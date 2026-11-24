@@ -227,7 +227,7 @@ export component BalanceScreen inherits RoundPage {
                     IceButton {
                         label: "How Refugium works";
                         grab: HelpBridge.header-grab;
-                        clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-open = true; }
+                        clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.intro-step = 0; HelpBridge.explainer-open = true; }
                     }
                 }
             }

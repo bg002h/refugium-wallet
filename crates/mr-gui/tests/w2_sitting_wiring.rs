@@ -1249,15 +1249,15 @@ fn scp_create_finish_bmo_step10() {
 }
 
 /// C9-1 on Build my own: the finish is on its last step, and at the end of the journey the
-/// dashboard shows the explainer by itself.
+/// dashboard shows no explainer (the intro shows once, on Start).
 #[test]
 fn c69_journey_bmo() {
     let (r, _d) = bmo_to_dashboard();
     assert!(
-        r.app
+        !r.app
             .global::<mr_gui::ui::HelpBridge>()
             .get_explainer_open(),
-        "the explainer shows at the end of the journey"
+        "no explainer at the end of the journey (the intro shows once, on Start)"
     );
 }
 

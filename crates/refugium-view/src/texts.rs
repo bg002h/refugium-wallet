@@ -204,6 +204,47 @@ pub fn first_defined_word(text: &str) -> Option<std::ops::Range<usize>> {
 pub const EXPLAINER_LINE: &str = "Turned off the definitions of Refugium words? Turn them back on in Settings, under Help while you learn.";
 /// The explainer's close button, by its accessible name (T-NV-02).
 pub const EXPLAINER_CLOSE: &str = NV_CLOSE;
+/// The three-panel intro in the "How Refugium works" modal (walk intro, Brian 2026-11-22):
+/// the title of panel one.
+pub const INTRO_1_TITLE: &str = "One backup, many wallets";
+/// Panel one's sentence.
+pub const INTRO_1_TEXT: &str = "One set of plates backs up every wallet in the grid.";
+/// The title of panel two.
+pub const INTRO_2_TITLE: &str = "Each row is a refuge";
+/// Panel two's sentence.
+pub const INTRO_2_TEXT: &str =
+    "A refuge says who can spend, and when: you any time, your heir after a date or a wait.";
+/// The title of panel three.
+pub const INTRO_3_TITLE: &str = "Each column is an epoch";
+/// Panel three's sentence.
+pub const INTRO_3_TEXT: &str =
+    "Before a wallet opens to your heir, Move forward or Refresh the wait to keep the coins yours.";
+/// The step marks, "1 of 3" to "3 of 3".
+pub const INTRO_STEPS: [&str; 3] = ["1 of 3", "2 of 3", "3 of 3"];
+/// The intro's Back button.
+pub const INTRO_BACK: &str = "Back";
+/// The intro's Next button.
+pub const INTRO_NEXT: &str = "Next";
+/// The intro's Done button (step three).
+pub const INTRO_DONE: &str = "Done";
+/// The intro's Skip button (steps one and two).
+pub const INTRO_SKIP: &str = "Skip";
+/// The accessible names of the three drawings.
+pub const INTRO_1_DRAWING: &str = "Plates feeding a grid of wallets";
+/// Panel two's drawing.
+pub const INTRO_2_DRAWING: &str =
+    "A refuge row: you any time, then your heir after a date or a wait";
+/// Panel three's drawing.
+pub const INTRO_3_DRAWING: &str = "An amber cell, an arrow, then a newer cell";
+/// The accessible name of a step: the modal's name, the step and its title.
+pub fn intro_step_name(step: usize) -> String {
+    let (n, t) = match step {
+        0 => (INTRO_STEPS[0], INTRO_1_TITLE),
+        1 => (INTRO_STEPS[1], INTRO_2_TITLE),
+        _ => (INTRO_STEPS[2], INTRO_3_TITLE),
+    };
+    format!("{HOW_REFUGIUM_WORKS}, step {n}: {t}")
+}
 /// The Settings page's kicker and title (C9-10 item 5).
 pub const SETTINGS_KICKER: &str = "SETTINGS";
 /// The Settings page's title.

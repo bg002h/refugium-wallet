@@ -349,29 +349,15 @@ const B_14: &str = "Turned off the definitions of Refugium words? Turn them back
 
 #[test]
 fn c69_explainer_first_open() {
+    // Walk intro: the dashboard no longer shows the explainer by itself (it shows once, on Start).
     let (app, installed, id, _sc) = dashboard("first_open", false);
-    assert!(modal_open(&app), "the modal shows by itself");
-    assert!(
-        app_settings::is_explained(&id),
-        "recorded as shown when it opens"
-    );
-    assert!(
-        has_label(&app, "Confirmed"),
-        "the Recheck balance read ran behind it"
-    );
+    assert!(!modal_open(&app), "no modal by itself on the dashboard");
+    assert!(!app_settings::is_explained(&id), "nothing recorded");
+    assert!(has_label(&app, "Confirmed"), "the Recheck balance read ran");
     assert_eq!(
         ElementHandle::find_by_element_type_name(&app, "ExplainerModal").count(),
-        1
+        0
     );
-    key(&app, slint::platform::Key::Escape);
-    assert!(!modal_open(&app));
-    // A second opening of the same Refugium shows no modal.
-    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
-    app.global::<ShellBridge>()
-        .invoke_navigate(Route::Dashboard);
-    app.global::<mr_gui::ui::BalanceBridge>().invoke_opened();
-    pump(&app);
-    assert!(!modal_open(&app), "no second modal");
     drop(installed);
 }
 
@@ -460,12 +446,15 @@ fn c69p_e_explainer_form() {
             .rect
     };
     let title = find("How Refugium works");
-    let panel = find(T_NV_01);
+    let panel = find("One backup, many wallets");
     let line = find(B_14);
-    assert_eq!(
-        modal_texts.iter().filter(|t| t.text == T_NV_01).count(),
-        1,
-        "T-NV-01 exactly once, in the panel area"
+    assert!(
+        modal_texts.iter().all(|t| t.text != T_NV_01),
+        "no T-NV-01 in the modal"
+    );
+    assert!(
+        modal_texts.iter().any(|t| t.text == "1 of 3"),
+        "step 1 of 3"
     );
     let close = y("Close", AccessibleRole::Button);
     let fyw = y("Finding your way", AccessibleRole::Button);
@@ -493,18 +482,25 @@ fn c69p_e_explainer_focus() {
     press(&app, "How Refugium works");
     assert_eq!(
         focused(&app).as_deref(),
-        Some("Close"),
-        "close button on open"
+        Some("Next"),
+        "Next on open (walk intro)"
     );
     let mut seen = vec![];
-    for _ in 0..4 {
+    for _ in 0..6 {
         common::tab(app.window());
         pump(&app);
         seen.push(focused(&app).unwrap_or_default());
     }
     assert_eq!(
         seen,
-        ["Finding your way", "Recovery manual", "Glossary", "Close"],
+        [
+            "Finding your way",
+            "Recovery manual",
+            "Glossary",
+            "Close",
+            "Skip",
+            "Next"
+        ],
         "Tab cycles inside the modal"
     );
     key(&app, slint::platform::Key::Escape);
@@ -518,17 +514,9 @@ fn c69p_e_explainer_focus() {
     press(&app, "How Refugium works");
     press(&app, "Close");
     assert!(!modal_open(&app));
-    // An automatic opening: the dashboard takes the focus silently (no header focus ring).
+    // The dashboard has no automatic opening any more (walk intro).
     let (app, _i, _id, _sc) = dashboard("focus_auto", false);
-    assert!(modal_open(&app));
-    assert_eq!(focused(&app).as_deref(), Some("Close"));
-    key(&app, slint::platform::Key::Escape);
     assert!(!modal_open(&app));
-    assert_ne!(
-        focused(&app).as_deref(),
-        Some("How Refugium works"),
-        "no focus on the header button after an automatic opening"
-    );
 }
 
 #[test]

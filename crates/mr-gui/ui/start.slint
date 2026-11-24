@@ -22,6 +22,11 @@ export component StartScreen inherits Rectangle {
     // T8, under the button, while the start screen shows it (SL-5).
     in property <string> open-refusal;
     callback connect-node();
+    // The three-panel intro (walk intro): Start's own button, and the focus returned to it.
+    callback how-works();
+    in property <int> how-grab: 0;
+    // The automatic showing closed: the first action takes the focus.
+    in property <int> first-grab: 0;
     // M7: the arrival plays; the shell replays the page glow.
     callback arrived();
 
@@ -115,7 +120,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    create-button := IceButton { label: "Create a New Refugium"; enabled: !root.covered; clicked => { root.create-setup(); } }
+                                    create-button := IceButton { label: "Create a New Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
                                 }
                             }
                             EntranceStep {
@@ -148,6 +153,16 @@ export component StartScreen inherits Rectangle {
                                 HorizontalLayout {
                                     alignment: start;
                                     node-button := IceButton { label: "Connect to your node"; enabled: !root.covered; clicked => { root.connect-node(); } }
+                                }
+                            }
+                            // Out of the arrow keys' chain (Tab reaches it): the four actions are the
+                            // Start list; this opens the intro.
+                            EntranceStep {
+                                step: 4;
+                                play: root.fresh;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    how-button := IceButton { label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
                                 }
                             }
                         }
