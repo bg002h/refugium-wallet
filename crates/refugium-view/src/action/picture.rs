@@ -257,6 +257,38 @@ fn amount_pair(existing: u64, moved: u64) -> String {
     }
 }
 
+/// The After tile and caption of a coin moved into the target wallet `f.t`, read from its label:
+/// a wait wallet's coins start a full wait now; a date wallet shows its date.
+fn target_after(f: &Facts) -> (TileView, String) {
+    let rt = f.tgt_label.and_then(read_label);
+    match &rt {
+        Some(rt) if rt.wait_blocks.is_some() => {
+            let wait = rt.wait_blocks.unwrap_or(MONTH_BLOCKS);
+            let (tile, caption, _) = after_tile(rt, f, f.t, months(wait), wait, false);
+            (tile, caption)
+        }
+        Some(rt) => (
+            calendar(f.t, false),
+            rt.epoch_date
+                .map(|h| {
+                    let mut s = format!("Opens to your heirs at {}", format::block(h));
+                    if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
+                        s.push_str(&format!(", {a}"));
+                    }
+                    s
+                })
+                .unwrap_or_default(),
+        ),
+        None => (calendar(f.t, false), String::new()),
+    }
+}
+
+/// The amber or ice calendar page of epoch `e` (the move-in's After tile when the moved coins'
+/// opening cannot be told).
+pub(crate) fn calendar_tile(e: u64, amber: bool) -> TileView {
+    calendar(e, amber)
+}
+
 /// The picture; `None` when the wallet's label gives no wait to draw (a date wallet).
 pub fn picture(f: &Facts) -> Option<PictureView> {
     let r = read_label(f.src_label)?;
@@ -287,7 +319,37 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 time_line,
             })
         }
-        ActionKind::MoveIn { .. } => todo!(),
+        ActionKind::MoveIn { slot } => {
+            // V's own reading alone decides the Before (`src_kind` is none): a no-wait variant
+            // is open now, any other variant with no wait shows the built Move's date.
+            let (before, before_caption) = if crate::variants::no_wait(&r) {
+                (calendar(f.e, true), OPEN_NOW.to_owned())
+            } else {
+                match before_wait(&r, f) {
+                    Some((t, c, _)) => (t, c),
+                    None => (
+                        calendar(f.e, false),
+                        r.epoch_date
+                            .map(|h| format!("Opens to your heirs at {}", format::block(h)))
+                            .unwrap_or_default(),
+                    ),
+                }
+            };
+            let (after, after_caption) = target_after(f);
+            Some(PictureView {
+                before_head: format!("Before, in {}", crate::variants::vshort(slot)),
+                before,
+                before_caption,
+                into_head: crate::variants::INTO_HEAD,
+                into_refuge: crate::variants::INTO_REFUGE.to_owned(),
+                into_epoch: epoch_title(f.e),
+                into_amount: amount_pair(f.target_existing, f.confirmed),
+                after_head: crate::variants::AFTER_HEAD.to_owned(),
+                after,
+                after_caption,
+                time_line: None,
+            })
+        }
         ActionKind::Move => {
             let src_open = f.src_kind == Some(Kind::Open);
             let (before, before_caption) = match before_wait(&r, f) {
@@ -300,27 +362,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                         .unwrap_or_default(),
                 ),
             };
-            let rt = f.tgt_label.and_then(read_label);
-            let (after, after_caption) = match &rt {
-                Some(rt) if rt.wait_blocks.is_some() => {
-                    let wait = rt.wait_blocks.unwrap_or(MONTH_BLOCKS);
-                    let (tile, caption, _) = after_tile(rt, f, f.t, months(wait), wait, false);
-                    (tile, caption)
-                }
-                Some(rt) => (
-                    calendar(f.t, false),
-                    rt.epoch_date
-                        .map(|h| {
-                            let mut s = format!("Opens to your heirs at {}", format::block(h));
-                            if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
-                                s.push_str(&format!(", {a}"));
-                            }
-                            s
-                        })
-                        .unwrap_or_default(),
-                ),
-                None => (calendar(f.t, false), String::new()),
-            };
+            let (after, after_caption) = target_after(f);
             Some(PictureView {
                 before_head: format!("Before, in {}", epoch_title(f.e)),
                 before,
@@ -410,7 +452,43 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 ));
             }
         }
-        ActionKind::MoveIn { .. } => todo!(),
+        ActionKind::MoveIn { slot } => {
+            let vr = read_label(f.src_label);
+            rows.push(row(
+                &format!(
+                    "{}{}",
+                    crate::variants::MOVED_LABEL,
+                    crate::variants::vname(slot, vr.as_ref())
+                ),
+                sbtc(f.confirmed),
+            ));
+            let [fee, arrives] = fee_rows(f, crate::variants::ARRIVES_LABEL.to_owned());
+            rows.extend([fee, arrives]);
+            if let Some(rt) = f.tgt_label.and_then(read_label) {
+                let (_, open) = after_line(&rt, f, f.t);
+                let h = open.or_else(|| u64::try_from(rt.epoch_date?).ok());
+                let k4 = crate::variants::opening_of(Some(&rt), rt.coin_open_height(f.blocks + 1))
+                    == crate::variants::Opening::K4;
+                if let (Some(h), false) = (h, k4) {
+                    let mut value = match about(h, f) {
+                        Some(a) => format!("{} · {a}", format::block(h as i64)),
+                        None => format::block(h as i64),
+                    };
+                    if open.is_some() && has_date(&rt) {
+                        value.push_str(&format!(
+                            ",\nor on {}'s date if that comes first",
+                            epoch_title(f.t)
+                        ));
+                    }
+                    let label = if rt.wait_blocks.is_some() {
+                        crate::variants::NEW_WAIT_LABEL
+                    } else {
+                        "Opens to your heirs"
+                    };
+                    rows.push(row(label, value));
+                }
+            }
+        }
         ActionKind::Move => {
             rows.push(row(
                 &format!("Coins moved, from {}", epoch_title(f.e)),

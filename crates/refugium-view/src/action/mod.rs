@@ -276,7 +276,7 @@ impl ActionModel {
         ActionModel::default()
     }
 
-    /// Open `kind` on wallet (k, e): every field empty and the tick box unticked.
+    /// Open `kind` on wallet (k, e): every field empty, the tick box unticked and the fold closed.
     pub fn open(&mut self, kind: ActionKind, k: usize, e: u64) {
         *self = ActionModel {
             kind,
@@ -699,7 +699,6 @@ impl ActionModel {
     }
 
     /// Step 1 of the move-in of variant `slot` (VM-6).
-    #[allow(unused_variables)]
     fn view_move_in(
         &self,
         balance: &BalanceModel,
@@ -707,7 +706,156 @@ impl ActionModel {
         node: &Node,
         slot: u64,
     ) -> Option<ActionView> {
-        todo!()
+        use crate::variants as vm;
+        let (k, e) = self.wallet;
+        let f = vm::move_facts(balance, restore, node, k, e, slot)?;
+        let all = vm::tally(&f.v_coins);
+        let mt = vm::tally(&f.m_coins);
+        let vr = crate::wallet::read_label(&f.v_label);
+        let mr = crate::wallet::read_label(&f.m_label);
+        let kind = vm::move_in_kind(e, &f.d, &f.o);
+        let ai = vm::AckInput {
+            kind,
+            e,
+            m_label: &f.m_label,
+            v_label: &f.v_label,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+            coins: &f.v_coins,
+        };
+        let hs = vm::heights(&ai);
+        let ack = vm::ack_kind(&ai);
+        let lead = vm::lead_text(&vm::LeadIn {
+            kind,
+            e,
+            slot,
+            vconf: all.confirmed,
+            v_reading: vr.as_ref(),
+            m_reading: mr.as_ref(),
+            heights: &hs,
+            ack: &ack,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+        });
+        let deposits = f.v_coins.iter().filter(|c| c.confirmations >= 1).count();
+        let fee = self.fee_value().and_then(|rate| {
+            let vsize = crate::send::rate::estimate_vsize(deposits, &f.v_descriptor)?;
+            crate::send::rate::estimate_fee(rate, vsize)
+        });
+        let pf = picture::Facts {
+            kind: self.kind,
+            e,
+            t: e,
+            refuge: "",
+            src_label: &f.v_label,
+            tgt_label: Some(&f.m_label),
+            src_kind: None,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+            confirmed: all.confirmed,
+            deposits,
+            unconfirmed: all.unconfirmed,
+            oldest: all.oldest,
+            target_existing: mt.all,
+            fee,
+        };
+        let mut picture = picture::picture(&pf);
+        let mut details = picture::details(&pf);
+        if hs.opening == vm::Opening::K4
+            && let Some(p) = picture.as_mut()
+        {
+            p.after = picture::calendar_tile(e, false);
+            p.after_caption = vm::CANNOT_TELL_AFTER.to_owned();
+        }
+        // T-VM-30 and T-VM-31, only when all four conditions hold.
+        if !f.other_variant_coins
+            && all.unconfirmed == 0
+            && mr.as_ref().is_some_and(|r| r.wait_blocks.is_some())
+            && let vm::Opening::K1 { h } = hs.opening
+        {
+            let hm = vm::open_of(mr.as_ref(), f.blocks, mt.oldest);
+            let first = hm.map_or(h, |m| m.min(h));
+            if first > f.blocks {
+                details.push(picture::DetailRow {
+                    label: format!(
+                        "After this, the {} cell",
+                        crate::dashboard::format::epoch_title(e)
+                    ),
+                    value: format!(
+                        "follows the Main wallet: {} left, no stack marks",
+                        vm::wait_words(first - f.blocks)
+                    ),
+                });
+            }
+        }
+        let fee_note = fee.filter(|v| *v >= all.confirmed).map(|v| {
+            format!(
+                "The network fee at this rate, about {}, is as much as these coins hold. Lower the fee rate, or leave them where they are.",
+                sbtc(v)
+            )
+        });
+        let fee_refusal = match self.fee.refusal() {
+            Some(r) => Some(r.to_owned()),
+            None => (!self.fee.text().is_empty() && self.fee_value().is_none())
+                .then(|| FEE_REFUSED_TEXT.to_owned()),
+        };
+        let cont = if let Some(line) = node.job_line() {
+            Gate::off(line)
+        } else if fee_note.is_some() {
+            Gate::off(vm::REASON_FEE)
+        } else if let Some(r) = fee_refusal.clone() {
+            Gate::off(r)
+        } else if self.fee_value().is_none() || kind.is_none() || all.confirmed == 0 {
+            Gate {
+                enabled: false,
+                reason: None,
+            }
+        } else {
+            Gate::on()
+        };
+        let paths = crate::send::any_time_parts(&f.v_label).join(" or ");
+        let short = vm::vshort(slot);
+        let fold = FoldView {
+            after: 2,
+            open: self.fold_open,
+            rows: vec![
+                (
+                    format!("Receive descriptor of {short}"),
+                    f.v_descriptor.clone(),
+                ),
+                (format!("Label of {short}"), f.v_label.clone()),
+            ],
+        };
+        Some(ActionView {
+            title: vm::BUTTON_LABEL,
+            stepper: STEPPER,
+            lead,
+            unconfirmed: (all.unconfirmed > 0).then(|| vm::unconfirmed_line(all.unconfirmed, slot)),
+            picture,
+            details,
+            block: None,
+            fee: FieldView {
+                text: self.fee.text().to_owned(),
+                refusal: fee_refusal,
+                value: self.fee_value(),
+            },
+            box_heading: BOX_HEADING,
+            box_lines: vec![
+                vm::box_line_1(&short),
+                vm::box_line_2(&short),
+                format!("It can be signed only by a path that spends at any time: {paths}."),
+                vm::BOX_LINE_NOTHING_MOVES.to_owned(),
+                BOX_LINE_3.to_owned(),
+            ],
+            cont,
+            target: Some((k, e)),
+            changed: self.changed.then_some(CHANGED_TEXT),
+            result: self.result.clone(),
+            shown: self.shown.clone(),
+            step2: self.step2.as_ref().map(|s| self.step2_view(s)),
+            fold: Some(fold),
+            fee_note,
+        })
     }
 
     /// The picture and the Details table of step 1; the fee is the estimate of the typed rate

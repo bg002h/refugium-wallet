@@ -599,7 +599,7 @@ fn vm_step1_picture() {
 /// VM-6 item 5: the Details rows in order.
 #[test]
 fn vm_step1_details() {
-    let f = open_fx(board(), 1, "1.5");
+    let f = open_fx(board().with_real(), 1, "1.5");
     let v = f.view();
     let fee = fee_of(&v);
     let h = TIP + 1 + 52_560;
@@ -816,7 +816,8 @@ fn vm_fee_estimate_blocks_continue() {
     let f = open_fx(
         Spec::kind(1, "deposits", MAIN_52)
             .with_main(&[("0.35000000", 10)])
-            .with_variant(1, VAR_26, &[("0.00002000", 2)]),
+            .with_variant(1, VAR_26, &[("0.00002000", 2)])
+            .with_real(),
         1,
         "100",
     );
@@ -1636,11 +1637,9 @@ fn vmp_continue_off_reasons() {
     assert_eq!(gate(&f2), (false, Some(T_AC_29.to_owned())));
     // (3) the block satisfied, the fee at or above the amount: T-VM-33.
     let mut f3 = open_fx(
-        Spec::kind(0, "open", &dated(52_560, 300_000)).with_variant(
-            1,
-            VAR_26,
-            &[("0.00002000", 2)],
-        ),
+        Spec::kind(0, "open", &dated(52_560, 300_000))
+            .with_variant(1, VAR_26, &[("0.00002000", 2)])
+            .with_real(),
         1,
         "100",
     );

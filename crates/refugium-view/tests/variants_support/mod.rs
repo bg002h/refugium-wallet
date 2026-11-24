@@ -112,7 +112,12 @@ pub struct Spec {
     pub o: FirstEpoch,
     /// Outputs of the variants' change chains: (slot, amount, confirmations).
     pub change_coins: Vec<(u64, String, u64)>,
+    /// Variant 1's receive descriptor is a real one ([`REAL_DESC`]), so step 1 can estimate a fee.
+    pub real: bool,
 }
+
+/// A real `wsh(` descriptor with an any-time path (its size is estimated by step 1).
+pub const REAL_DESC: &str = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98),and_v(v:pkh([5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18),after(1260000))))#shklljz2";
 
 pub const MAIN_52: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
 pub const VAR_26: &str = "@0 any time; @1 each UTXO's confirmation + 26,280 blocks";
@@ -146,7 +151,13 @@ impl Spec {
             d: FirstEpoch::Epoch(d),
             o: FirstEpoch::Epoch(o),
             change_coins: Vec::new(),
+            real: false,
         }
+    }
+    /// Variant 1's receive descriptor is [`REAL_DESC`].
+    pub fn with_real(mut self) -> Spec {
+        self.real = true;
+        self
     }
     pub fn with_main(mut self, list: &[(&str, u64)]) -> Spec {
         self.main_coins = coins(list);
@@ -170,12 +181,17 @@ pub fn main_descs(e: u64, paths: &str) -> Vec<WatchDescriptor> {
 }
 
 /// Variant (0, e, s)'s receive and change descriptors.
-pub fn variant_descs(e: u64, s: u64, paths: &str) -> Vec<WatchDescriptor> {
+pub fn variant_descs(e: u64, s: u64, paths: &str, real: bool) -> Vec<WatchDescriptor> {
     let label = format!(
         "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
     );
+    let receive = if real && s == 1 {
+        REAL_DESC.to_owned()
+    } else {
+        format!("wsh(k0e{e}v{s})#aaaaaaaa")
+    };
     vec![
-        send_support::wd(&label, &format!("wsh(k0e{e}v{s})#aaaaaaaa"), false),
+        send_support::wd(&label, &receive, false),
         send_support::wd("", &format!("wsh(k0e{e}v{s}c)#aaaaaaab"), true),
     ]
 }
@@ -183,8 +199,12 @@ pub fn variant_descs(e: u64, s: u64, paths: &str) -> Vec<WatchDescriptor> {
 pub fn main_parent(e: u64) -> String {
     format!("wsh(k0e{e})#aaaaaaaa")
 }
-pub fn var_parent(e: u64, s: u64) -> String {
-    format!("wsh(k0e{e}v{s})#aaaaaaaa")
+pub fn var_parent(e: u64, s: u64, real: bool) -> String {
+    if real && s == 1 {
+        REAL_DESC.to_owned()
+    } else {
+        format!("wsh(k0e{e}v{s})#aaaaaaaa")
+    }
 }
 pub fn var_change_parent(e: u64, s: u64) -> String {
     format!("wsh(k0e{e}v{s}c)#aaaaaaab")
@@ -204,7 +224,7 @@ pub fn outputs_of(s: &Spec) -> Vec<String> {
     }
     for v in &s.variants {
         for (a, c) in &v.coins {
-            add(a, *c, &var_parent(s.e, v.slot));
+            add(a, *c, &var_parent(s.e, v.slot, s.real));
         }
     }
     for (slot, a, c) in &s.change_coins {
@@ -229,7 +249,7 @@ pub struct Fx {
 pub fn fx(s: Spec) -> Fx {
     let mut descs = main_descs(s.e, &s.main_paths);
     for v in &s.variants {
-        descs.extend(variant_descs(s.e, v.slot, &v.paths));
+        descs.extend(variant_descs(s.e, v.slot, &v.paths, s.real));
     }
     let outs = outputs_of(&s);
     let (_, mut b, m, mut node, sc) = send_support::watching_set_in(restore_set(), descs, &outs);

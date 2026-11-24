@@ -15,7 +15,7 @@ use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 use crate::epoch::Kind;
 use crate::restore::RestoreModel;
 use crate::wallet::{
-    Coin, Lock, PartKind, Reading, read_label, wallet_descriptor, wallet_open_height,
+    Coin, Lock, PartKind, Reading, days_to_date, read_label, wallet_descriptor, wallet_open_height,
 };
 
 /// T-VM-06: the button, the crumb part and step 1's title.
@@ -35,10 +35,24 @@ pub const INTO_REFUGE: &str = "Main wallet";
 pub const AFTER_HEAD: &str = "After, in the Main wallet";
 /// T-VM-28: Details row 3's label.
 pub const ARRIVES_LABEL: &str = "Arrives in the Main wallet";
+/// T-VM-20: box line 1.
+pub(crate) fn box_line_1(vshort: &str) -> String {
+    format!(
+        "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs {vshort}'s descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version."
+    )
+}
+
+/// T-VM-21: box line 2.
+pub(crate) fn box_line_2(vshort: &str) -> String {
+    format!("Your signer needs {vshort}'s policy registered before it signs this.")
+}
+
+/// T-VM-27's lead: "Coins moved, from " and `<VNAME>` follow.
+pub const MOVED_LABEL: &str = "Coins moved, from ";
 /// T-VM-29: Details row 4's label.
 pub const NEW_WAIT_LABEL: &str = "Their new wait ends";
 /// T-VM-33: beside Continue, fee too high.
-pub const REASON_FEE: &str = "Continue turns on when the fee is below the amount.";
+pub(crate) const REASON_FEE: &str = "Continue turns on when the fee is below the amount.";
 /// T-VM-35: under the buttons, the PSBT check failed.
 pub const PSBT_CHECK_FAILED: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
 /// T-VM-40: the field label of the open, sooner, unknown-opening and cannot-tell blocks.
@@ -509,12 +523,220 @@ pub(crate) struct Heights {
     pub opening: Opening,
 }
 
+/// The moved coins' opening for wallet (k, e)'s reading `m` and the After height `h` (VM-2).
+pub(crate) fn opening_of(m: Option<&Reading>, h: Option<u64>) -> Opening {
+    let Some(m) = m else {
+        return Opening::K4;
+    };
+    let floored_date = m.parts.iter().any(|p| {
+        p.kind == PartKind::Floored && p.locks.iter().any(|l| matches!(l, Lock::FromDate(_)))
+    });
+    if m.seconds_wait || floored_date {
+        return Opening::K4;
+    }
+    match (&m.calendar_date, h) {
+        (None, None) => Opening::K4,
+        (None, Some(h)) => Opening::K1 { h },
+        (Some(date), Some(h)) => Opening::K2 {
+            h,
+            date: date.clone(),
+        },
+        (Some(date), None) => Opening::K3 { date: date.clone() },
+    }
+}
+
 /// `hv`, `hy`, `h` and the opening.
 pub(crate) fn heights(i: &AckInput<'_>) -> Heights {
-    todo!()
+    let v = read_label(i.v_label);
+    let m = read_label(i.m_label);
+    let t = tally(i.coins);
+    let h = m.as_ref().and_then(|r| r.coin_open_height(i.blocks + 1));
+    Heights {
+        hv: open_of(v.as_ref(), i.blocks, t.oldest),
+        hy: open_of(v.as_ref(), i.blocks, t.youngest),
+        h,
+        opening: opening_of(m.as_ref(), h),
+    }
 }
 
 /// The block of VM-6 item 8 that applies.
 pub(crate) fn ack_kind(i: &AckInput<'_>) -> AckKind {
-    todo!()
+    let Some(kind) = i.kind else {
+        return AckKind::None;
+    };
+    match kind {
+        Kind::Open => AckKind::Open,
+        Kind::InsideLead => AckKind::InsideLead,
+        Kind::TakesDeposits | Kind::Later => {
+            let hs = heights(i);
+            if read_label(i.v_label).as_ref().is_some_and(no_wait) {
+                return AckKind::None;
+            }
+            match (&hs.opening, hs.hv, hs.hy) {
+                (Opening::K1 { h }, _, Some(hy)) if *h >= hy => AckKind::None,
+                (Opening::K4, _, _) => AckKind::CannotTell,
+                (Opening::K1 { h }, Some(hv), Some(hy)) => {
+                    if *h <= hv {
+                        AckKind::Sooner { all: true }
+                    } else if *h < hy {
+                        AckKind::Sooner { all: false }
+                    } else {
+                        AckKind::None
+                    }
+                }
+                _ => AckKind::Unknown,
+            }
+        }
+    }
+}
+
+/// `<AFTER WHEN>`: the form of the moved coins' opening after "open to your heirs" (VM-2); none
+/// for K4.
+pub(crate) fn after_when(o: &Opening, blocks: u64) -> Option<String> {
+    let h_text = |h: u64| {
+        let base = format::block(i64::try_from(h).unwrap_or(i64::MAX));
+        match days_to_date(i64::try_from(h).unwrap_or(i64::MAX), blocks) {
+            Some(d) => format!("at {base}, {d} from now"),
+            None => format!("at {base}"),
+        }
+    };
+    match o {
+        Opening::K1 { h } => Some(h_text(*h)),
+        Opening::K2 { h, date } => Some(format!(
+            "{}, or on {date}, whichever comes first",
+            h_text(*h)
+        )),
+        Opening::K3 { date } => Some(format!("on {date}")),
+        Opening::K4 => None,
+    }
+}
+
+/// What the lead (VM-6 item 1) is drawn from.
+pub(crate) struct LeadIn<'a> {
+    pub kind: Option<Kind>,
+    pub e: u64,
+    pub slot: u64,
+    pub vconf: u64,
+    pub v_reading: Option<&'a Reading>,
+    pub m_reading: Option<&'a Reading>,
+    pub heights: &'a Heights,
+    pub ack: &'a AckKind,
+    pub blocks: u64,
+    pub mediantime: u64,
+}
+
+/// Step 1's lead (T-VM-19 and its endings).
+pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
+    let e_title = epoch_title(i.e);
+    let head = format!(
+        "The {} in {} moves into this Main wallet.",
+        sbtc(i.vconf),
+        vname(i.slot, i.v_reading)
+    );
+    if i.kind == Some(Kind::Open) {
+        return format!(
+            "{head} {e_title} has opened to your heirs, so they can spend these coins as soon as the move confirms."
+        );
+    }
+    let first = match i.m_reading.and_then(|r| r.wait_blocks.map(|n| (r, n))) {
+        Some((r, n)) if r.epoch_date.is_some() || r.calendar_date.is_some() => format!(
+            "{head} After it, those coins wait this wallet's {}, or until {e_title}'s date if that comes first",
+            wait_words(n)
+        ),
+        Some((_, n)) => format!(
+            "{head} After it, those coins wait this wallet's {}",
+            wait_words(n)
+        ),
+        None => format!("{head} After it, those coins open to your heirs with this wallet's coins"),
+    };
+    let ending = match i.kind {
+        None => ".".to_owned(),
+        Some(Kind::Open) => ".".to_owned(),
+        Some(Kind::InsideLead) => match after_when(&i.heights.opening, i.blocks) {
+            Some(a) => format!(": they open to your heirs {a}."),
+            None => ".".to_owned(),
+        },
+        Some(Kind::TakesDeposits | Kind::Later) => match i.ack {
+            AckKind::None => END_LATER.to_owned(),
+            AckKind::Sooner { all: true } => END_SOONER.to_owned(),
+            AckKind::Sooner { all: false } => match i.heights.h {
+                Some(h) => format!(
+                    ": some of them open to your heirs sooner than they do now, at {}.",
+                    when_h(h, i.blocks, i.mediantime)
+                ),
+                None => ".".to_owned(),
+            },
+            _ => ".".to_owned(),
+        },
+    };
+    format!("{first}{ending}")
+}
+
+/// What step 1 is drawn from, taken from the latest read with amounts.
+pub(crate) struct MoveFacts {
+    pub k: usize,
+    pub e: u64,
+    pub slot: u64,
+    pub v_label: String,
+    pub v_descriptor: String,
+    pub m_label: String,
+    /// V's counted outputs, both chains.
+    pub v_coins: Vec<Coin>,
+    /// Each counted output's (txid, vout), parallel to `v_coins`.
+    pub v_outpoints: Vec<Option<(String, u64)>>,
+    pub m_coins: Vec<Coin>,
+    pub blocks: u64,
+    pub mediantime: u64,
+    pub d: FirstEpoch,
+    pub o: FirstEpoch,
+    /// Whether another variant of wallet (k, e) holds counted outputs.
+    pub other_variant_coins: bool,
+    /// V's receive and change descriptors.
+    pub from: Vec<String>,
+}
+
+pub(crate) fn move_facts(
+    balance: &BalanceModel,
+    restore: &RestoreModel,
+    node: &Node,
+    k: usize,
+    e: u64,
+    slot: u64,
+) -> Option<MoveFacts> {
+    let c = balance.latest_counted(restore, node)?;
+    let kept = restore.kept(node)?;
+    let m_desc = wallet_descriptor(&kept.descriptors, k, e)?;
+    let (labels, of) = crate::balance::read::members(&kept.descriptors);
+    let at = places(&kept.descriptors, k, e);
+    let vi = at.iter().find(|(_, s)| *s == slot && slot >= 1)?.0;
+    let mi = at.iter().find(|(_, s)| *s == 0)?.0;
+    let v_label = labels.get(vi)?.clone();
+    let v_desc = kept
+        .descriptors
+        .iter()
+        .find(|w| !w.change && w.label == v_label)?;
+    Some(MoveFacts {
+        k,
+        e,
+        slot,
+        v_label,
+        v_descriptor: v_desc.descriptor.clone(),
+        m_label: m_desc.label.clone(),
+        v_coins: c.coins.get(vi)?.clone(),
+        v_outpoints: c.coin_outpoints.get(vi).cloned().unwrap_or_default(),
+        m_coins: c.coins.get(mi)?.clone(),
+        blocks: c.epochs.blocks,
+        mediantime: c.epochs.mediantime,
+        d: c.epochs.d.get(k)?.clone(),
+        o: c.epochs.o.get(k)?.clone(),
+        other_variant_coins: at
+            .iter()
+            .any(|(i, s)| *s >= 1 && *s != slot && c.coins.get(*i).is_some_and(|x| !x.is_empty())),
+        from: kept
+            .descriptors
+            .iter()
+            .filter(|w| of.get(&w.descriptor) == Some(&vi))
+            .map(|w| w.descriptor.clone())
+            .collect(),
+    })
 }
