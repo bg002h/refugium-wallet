@@ -39,6 +39,8 @@ export enum Route {
     // Screens plan E1 (SP-11): step 1 of Refresh the wait and of Move forward.
     round-refresh,
     round-move-forward,
+    // S-8: step 1 of a variant's move-in.
+    round-move-in,
 }
 
 // One profile as the shell shows it (UI §4.2), built in Rust from
@@ -71,6 +73,19 @@ export struct WalletControl {
     open-label: string,
     open-epoch: int,
     note: string,
+}
+
+// One variant notice of the wallet screen (S-8 VM-4): heading, body, T-VM-15, the label the
+// "Show details" fold holds, and the button with its off reason.
+export struct VariantNoticeView {
+    slot: int,
+    heading: string,
+    body: string,
+    unconfirmed: string,
+    details: string,
+    button-label: string,
+    button-enabled: bool,
+    button-reason: string,
 }
 
 // The wallet picture's deposit lane (D3): the bar runs x0 to x1 (0 to 1) on the time axis.
@@ -159,6 +174,9 @@ export global ShellBridge {
     // shows) and T-WS-15.
     in property <[WalletControl]> wallet-controls;
     in property <string> wallet-panel;
+    // S-8 (VM-3, VM-4): the header's epoch line and the variant notices.
+    in property <string> wallet-variant-line;
+    in property <[VariantNoticeView]> wallet-variants;
     in property <string> wallet-foot;
     in property <string> esc-hint;
     in property <bool> send-from-wallet;

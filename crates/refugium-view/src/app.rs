@@ -200,6 +200,7 @@ impl AppView {
                     | Route::Wallet
                     | Route::Refresh
                     | Route::MoveForward
+                    | Route::MoveIn
                     | Route::Send
                     | Route::RailPlates
                     | Route::RailSigners
@@ -285,6 +286,10 @@ impl AppView {
                 v.push(crate::action::MOVE_TITLE.to_owned());
                 v
             }
+            Route::MoveIn => {
+                v.push(crate::variants::BUTTON_LABEL.to_owned());
+                v
+            }
             _ => Vec::new(),
         }
     }
@@ -301,7 +306,7 @@ impl AppView {
     pub fn up_target(&self) -> Option<Route> {
         match self.route {
             Route::Wallet => Some(Route::Dashboard),
-            Route::Refresh | Route::MoveForward => Some(Route::Wallet),
+            Route::Refresh | Route::MoveForward | Route::MoveIn => Some(Route::Wallet),
             Route::Send if self.send_from_wallet => Some(Route::Wallet),
             Route::Send => Some(Route::Dashboard),
             Route::Node if self.rail_shown() => Some(Route::Dashboard),
