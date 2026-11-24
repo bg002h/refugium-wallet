@@ -21,8 +21,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, CreateBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
-    ShellBridge, Theme,
+    AppWindow, CreateBridge, NodeBridge, OverviewBridge, RestoreBridge, RoundBridge, Route,
+    SaveLoadBridge, ShellBridge, Theme,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -288,7 +288,7 @@ fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -375,7 +375,7 @@ fn sl1_open_button() {
     assert_eq!(
         buttons,
         [
-            "Create a Refugium",
+            "Create a New Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"
@@ -862,6 +862,118 @@ fn slp1_gui_export_refuses_open_file() {
             && !has_label(&app, texts::T15)
             && !has_label(&app, texts::T16),
         "the close question changed"
+    );
+}
+
+/// The shared setup of the export-by-identity rows: a window with `work.dat` saved and open
+/// (`.lock` held, the file's own lock held), its bytes read, and Create's "Save as text file…"
+/// dialog open. Returns the window, the home folder, the open file's path and its bytes.
+fn export_fixture(name: &str) -> (AppWindow, PathBuf, PathBuf, Vec<u8>) {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let home = dir.join("home");
+    let path = home.join("work.dat");
+    first_save(&app, &path);
+    let before = std::fs::read(&path).unwrap();
+    press(&app, "Save as text file…");
+    assert!(
+        app.global::<CreateBridge>().get_save_open(),
+        "the dialog did not open"
+    );
+    (app, home, path, before)
+}
+
+/// Save and then Replace at each of `names`: the dialog stays open on T29, no Replace question.
+fn assert_names_refused(app: &AppWindow, names: &[PathBuf]) {
+    const REFUSED: &str = "This is the open save file. Choose another name.";
+    let b = app.global::<CreateBridge>();
+    for name in names {
+        let shown = name.display().to_string();
+        b.set_save_path(shown.as_str().into());
+        b.invoke_save();
+        assert!(
+            !b.get_save_ask_replace(),
+            "{shown}: the Replace question was asked for an alias of the open save file"
+        );
+        assert!(b.get_save_open(), "{shown}: the dialog closed");
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}");
+        b.invoke_replace();
+        assert_eq!(b.get_save_message(), REFUSED, "{shown}: Replace");
+    }
+}
+
+#[test]
+fn sl1_export_refuses_hard_link() {
+    // SL-6 "Exports and the open file" (SL-E39): a hard link to the open save file, and a
+    // symbolic link to that hard link, are the open file under another name.
+    let (app, home, path, before) = export_fixture("export_hard_link");
+    let alias = home.join("alias.dat");
+    std::fs::hard_link(&path, &alias).unwrap();
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut names = vec![alias.clone()];
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(&alias, home.join("via-alias.dat")).unwrap();
+        names.push(home.join("via-alias.dat"));
+    }
+    assert_names_refused(&app, &names);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
+    );
+    assert!(
+        !home.join("alias.dat.lock").exists(),
+        "a lock file was made"
+    );
+    // A different file still asks Replace and is written.
+    let b = app.global::<CreateBridge>();
+    let notes = home.join("notes.txt");
+    std::fs::write(&notes, b"notes").unwrap();
+    b.set_save_path(notes.display().to_string().into());
+    b.invoke_save();
+    assert!(b.get_save_ask_replace(), "a different file asks Replace");
+    b.invoke_replace();
+    assert!(
+        !b.get_save_open(),
+        "Replace of a different file closes the dialog"
+    );
+    assert_ne!(
+        std::fs::read(&notes).unwrap(),
+        b"notes",
+        "the export was not written"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn sl1_export_refuses_open_file_lock_gone() {
+    // SL-6 "Exports and the open file" (SL-E39): the open file with its `.lock` deleted.
+    let (app, home, path, before) = export_fixture("export_lock_gone");
+    std::fs::remove_file(home.join("work.dat.lock")).unwrap();
+    assert_names_refused(&app, std::slice::from_ref(&path));
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn sl1_export_refuses_stream_name_windows() {
+    // SL-6 "Exports and the open file" (SL-E39): a stream name and a hard link of the open file.
+    let (app, home, path, before) = export_fixture("export_stream_name");
+    let alias = home.join("alias.dat");
+    std::fs::hard_link(&path, &alias).unwrap();
+    let stream = PathBuf::from(format!("{}::$DATA", path.display()));
+    assert_names_refused(&app, &[stream, alias]);
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the open save file was written"
     );
 }
 
@@ -1686,9 +1798,9 @@ fn slp5_gui_mint_with_restore_open() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     press(&app, "Back to start");
-    // FIX D4: "Create a Refugium" with Restore's draft open asks T42; "Close and start" closes
+    // FIX D4: "Create a New Refugium" with Restore's draft open asks T42; "Close and start" closes
     // the file and starts Create; the Mint is then in no file (T23, T24).
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     press_id(&app, OQS_CLOSE);
     assert_eq!(route(&app), Route::CreateSetup);
     assert!(!lock_held(&dir, &path), "the file closed");
@@ -2126,7 +2238,8 @@ fn sl5_gui_reopen_question() {
     drop(app);
     let items = items_in(&dir, &path);
     let name = text_of(&items[0], KIND_NAME);
-    let t30 = texts::fill(texts::T30, &[("name", &name), ("step", "Engrave")]);
+    let _ = &name;
+    let t30 = texts::fill(texts::FH_02, &[("file name", "work.dat")]);
 
     let fresh = || {
         let app = start_window(&dir, &knobs);
@@ -2144,7 +2257,7 @@ fn sl5_gui_reopen_question() {
     let ids = [
         "SlReopenQuestion::reopen-continue",
         "SlReopenQuestion::reopen-restore",
-        "SlReopenQuestion::reopen-back",
+        "OverviewBody::reopen-back",
     ];
     let labels: Vec<_> = ids
         .iter()
@@ -2159,14 +2272,16 @@ fn sl5_gui_reopen_question() {
         [
             Some("Continue at Engrave".to_owned()),
             Some("Open in Restore".to_owned()),
-            Some("Go back".to_owned())
+            Some("Close".to_owned())
         ]
     );
     assert!(ring_on_id(&app, ids[0]), "the focus is on Continue");
     common::tab(app.window());
     assert!(ring_on_id(&app, ids[1]), "Tab reaches Open in Restore");
+    // Save as… sits between Open in Restore and Close on the overview.
     common::tab(app.window());
-    assert!(ring_on_id(&app, ids[2]), "Tab reaches Go back");
+    common::tab(app.window());
+    assert!(ring_on_id(&app, ids[2]), "Tab reaches Close");
     // Closing the window while the question shows asks no close question.
     request_close(&app);
     assert!(
@@ -2296,7 +2411,7 @@ fn sl1_close_and_open() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
     press(&app, "Go back");
     // Create has input, no file: T33 with Save, Close without saving, Go back; Save is the default.
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     press(&app, "Open saved work");
@@ -2311,7 +2426,7 @@ fn sl1_close_and_open() {
     // Go back: nothing changes, the work is still there.
     press_id(&app, OQ_BACK);
     assert!(!has_label(&app, T33_TEXT) && !has_field(&app, "Open from"));
-    // FIX D12: the work is reached by "Return to your work" ("Create a Refugium" asks T43).
+    // FIX D12: the work is reached by "Return to your work" ("Create a New Refugium" asks T43).
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work went");
     // Close without saving: the work ends and the Open dialog shows.
@@ -2321,7 +2436,7 @@ fn sl1_close_and_open() {
     assert!(has_field(&app, "Open from"), "no Open dialog");
     assert!(!has_label(&app, T33_TEXT));
     press(&app, "Go back");
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert_eq!(
         app.global::<CreateBridge>().get_step(),
         1,
@@ -2373,7 +2488,8 @@ fn sl3_close_and_open_open_item() {
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "not that draft");
     // FIX D3: Close closes the file, so Open saved work shows the Open dialog, no list.
-    press_id(&app, "StartFlowHeader::header-close");
+    // The open item lands on its overview: its footer Close ends it.
+    press(&app, "Close");
     assert!(!lock_held(&dir, &path));
     press(&app, "Open saved work");
     assert!(has_field(&app, "Open from"), "no Open dialog");
@@ -2833,7 +2949,23 @@ fn g2_modal_keyboard_t30() {
             .is_empty()
     );
     assert_eq!(focus_label(&app).as_deref(), Some("Continue at Engrave"));
-    assert_trapped(&app, &["Continue at Engrave", "Open in Restore", "Go back"]);
+    assert_trapped(
+        &app,
+        &[
+            "Add a refuge (addendum)",
+            "Check",
+            "Continue at Engrave",
+            "Open in Restore",
+            "Save as…",
+            "Close",
+            "Create a New Refugium",
+            // Disabled buttons keep their place in the Tab order (IceButton's own rule).
+            "Edit The Refugium itself",
+            "Edit Owner and heir",
+            "Rename Owner and heir",
+            "Delete Owner and heir",
+        ],
+    );
     common::press(app.window(), slint::platform::Key::Escape);
     assert_eq!(route(&app), Route::Start);
     assert!(
@@ -3028,7 +3160,7 @@ fn sl3_h9_walk() {
     }
     assert_eq!(route(&app), Route::Restore);
     press(&app, "Back to start");
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert!(
         has_label(&app, &texts::fill(texts::T42, &[("file name", "work.dat")])),
         "no T42"
@@ -3069,7 +3201,7 @@ fn sl3_return_to_your_work() {
         by_role(&app, AccessibleRole::Button, "Return to your work").is_none(),
         "no work held"
     );
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     assert!(app.global::<SaveLoadBridge>().get_work_held());
@@ -3186,6 +3318,8 @@ fn sl3_several_read_only() {
         app.global::<SaveLoadBridge>().get_save_line().as_str(),
         texts::fill(texts::T46, &[("file name", "two.dat")])
     );
+    // The holder's Edit enters every step of a preset draft.
+    press(&app, "Edit The Refugium itself");
     rename(&app, "Ann1");
     assert_eq!(
         app.global::<SaveLoadBridge>().get_save_line().as_str(),
@@ -3208,7 +3342,7 @@ fn sl3_several_read_only() {
 #[test]
 fn sl3_new_question_keyboard() {
     let (app, _dir, _knobs) = create_work_on_start();
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     assert!(has_label(&app, texts::T43), "no T43");
     assert_eq!(route(&app), Route::Start);
     assert_eq!(
@@ -3239,7 +3373,8 @@ fn sl3_split_several_item_file_via_save() {
     handles(&app, "SlItemList::item-open")[0].invoke_accessible_default_action();
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
-    press_id(&app, "StartFlowHeader::header-save");
+    // The overview's footer "Save as…" (the header shows only Back to start there).
+    press(&app, "Save as…");
     assert!(has_field(&app, "Save to"), "Save did not open Save as");
     assert!(
         has_label(&app, &texts::fill(texts::T38, &[("file name", "two.dat")])),
@@ -3584,7 +3719,7 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
     shell::start_up_connect(&app);
     settle(&app);
     // The chooser opens on Create's screen, and the holder leaves for the start screen.
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3625,7 +3760,7 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3667,7 +3802,7 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     (app, installed, held, dir)
@@ -3711,4 +3846,380 @@ fn rr_chooser_answer_after_header_close_does_nothing() {
         "an answer acted on the fresh model after header Close"
     );
     std::mem::forget(installed);
+}
+
+// ---- mr-gui file handling (design note architect-mrgui-file-handling, section 9, GUI rows) ----
+
+/// A Build my own draft with two refuges, Everyday and Vault, one path each.
+fn fh_bmo_draft() -> Vec<u8> {
+    use create::menu::Band;
+    use create::menu::path::PathKind;
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    for band in [Band::Everyday, Band::Vault] {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(alice, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+    }
+    m.to_draft()
+}
+
+/// `<dir>/home/fh.dat` (password `PW`) holding that draft, made with no window.
+fn fh_bmo_file(dir: &Path) -> PathBuf {
+    let svc = services(dir, &Arc::new(Knobs::default()), true);
+    let path = dir.join("home").join("fh.dat");
+    let records = vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: fh_bmo_draft(),
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: b"Two refuges".to_vec(),
+        },
+    ];
+    OpenFile::create(&svc, &path, Password::new(PW), 1, records).unwrap();
+    path
+}
+
+/// A minted preset saved to `<dir>/home/work.dat` and the window dropped: opening it asks the
+/// minted overview.
+fn fh_minted_file(dir: &Path, knobs: &Arc<Knobs>) -> PathBuf {
+    let app = open_create(&script(), services(dir, knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+    path
+}
+
+/// Every element of the roles the note lists that does not report itself disabled, by label.
+fn fh_enabled_controls(app: &AppWindow) -> Vec<String> {
+    use AccessibleRole as R;
+    use i_slint_backend_testing::ElementRoot;
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        let listed = matches!(
+            e.accessible_role(),
+            Some(R::Button | R::Checkbox | R::RadioButton | R::Tab | R::Switch | R::TextInput)
+        );
+        if listed && e.accessible_enabled() != Some(false) {
+            out.push(e.accessible_label().unwrap_or_default().to_string());
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+#[test]
+fn fh_overview_disables() {
+    let allowed_always = [
+        "Back to start",
+        "Check",
+        "Save as…",
+        "Close",
+        "Create a New Refugium",
+    ];
+    // An unminted overview with no target chosen yet.
+    let dir = root("fh_disables");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(app.global::<OverviewBridge>().get_open(), "no overview");
+    for label in fh_enabled_controls(&app) {
+        let ok = allowed_always.contains(&label.as_str())
+            || label == "Mint…"
+            || label == "+ Add a refuge"
+            || label.starts_with("Edit ")
+            || label.starts_with("Rename ")
+            || label.starts_with("Delete ");
+        assert!(ok, "enabled under the overview: {label:?}");
+    }
+    drop(app);
+    // A minted overview.
+    let dir = root("fh_disables_minted");
+    let knobs = Arc::new(Knobs::default());
+    let path = fh_minted_file(&dir, &knobs);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert!(
+        app.global::<OverviewBridge>().get_minted_open(),
+        "no minted overview"
+    );
+    for label in fh_enabled_controls(&app) {
+        let ok = allowed_always.contains(&label.as_str())
+            || label.starts_with("Continue at ")
+            || label == "Open in Restore"
+            || label == "Add a refuge (addendum)";
+        assert!(ok, "enabled under the minted overview: {label:?}");
+    }
+}
+
+#[test]
+fn fh_header_by_focus() {
+    fn header(app: &AppWindow) -> Vec<String> {
+        [
+            "StartFlowHeader::header-done",
+            "StartFlowHeader::header-save",
+            "StartFlowHeader::header-save-as",
+            "StartFlowHeader::header-close",
+        ]
+        .iter()
+        .filter_map(|id| handles(app, id).first().and_then(|h| h.accessible_label()))
+        .map(|l| l.to_string())
+        .chain(
+            by_role(app, AccessibleRole::Button, "Back to start")
+                .map(|_| "Back to start".to_owned()),
+        )
+        .collect()
+    }
+    let dir = root("fh_header");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    // The overview: only Back to start.
+    assert_eq!(header(&app), ["Back to start"]);
+    // A refuge's target: Done, Save, Save as…, Close, Back to start.
+    press(&app, "Edit Vault");
+    settle(&app);
+    let all = ["Done", "Save", "Save as…", "Close", "Back to start"];
+    assert_eq!(header(&app), all);
+    press(&app, "Done");
+    settle(&app);
+    assert_eq!(header(&app), ["Back to start"]);
+    // The Refugium row's target.
+    press(&app, "Edit The Refugium itself");
+    settle(&app);
+    assert_eq!(header(&app), all);
+    press(&app, "Done");
+    settle(&app);
+    // New work with no file open: no Done.
+    drop(app);
+    let dir = root("fh_header_new");
+    let app = open_create(&script(), services(&dir, &Arc::new(Knobs::default()), true));
+    assert_eq!(header(&app), ["Save", "Back to start"]);
+    // The first Save keeps focus All: Done shows.
+    fill_steps_1_and_2(&app);
+    first_save(&app, &dir.join("home").join("n.dat"));
+    assert_eq!(header(&app), all);
+}
+
+#[test]
+fn fh_step1_locked_in_targets() {
+    for target in ["Edit Vault", "Edit The Refugium itself"] {
+        let dir = root(&format!("fh_step1_{}", target.len()));
+        let path = fh_bmo_file(&dir);
+        let knobs = Arc::new(Knobs::default());
+        let app = start_window(&dir, &knobs);
+        open_saved_work(&app, &path);
+        press(&app, target);
+        settle(&app);
+        // The holder opens step 1 through the rail.
+        app.global::<CreateBridge>().invoke_open_step(1);
+        mock_elapsed_time(Duration::from_millis(2500));
+        settle(&app);
+        let before = std::fs::read(&path).unwrap();
+        // A preset card under the lock: nothing changes.
+        let title = {
+            let b = app.global::<CreateBridge>();
+            slint::Model::row_data(&b.get_presets(), 0).unwrap().title
+        };
+        let card = common::by_label(&app, title.as_str());
+        card.invoke_accessible_default_action();
+        mock_elapsed_time(Duration::from_millis(2500));
+        settle(&app);
+        assert!(
+            app.global::<CreateBridge>().get_bmo(),
+            "{target}: the draft changed entry"
+        );
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            before,
+            "{target}: the file changed"
+        );
+        drop(app);
+    }
+}
+
+/// FH-21 at the window: while one refuge is edited, every other refuge's controls are off (the UI
+/// is their only guard), and under the Refugium's own target all of them are.
+#[test]
+fn fh_other_refuge_controls_locked() {
+    fn enabled(app: &AppWindow, label: &str) -> Vec<Option<bool>> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|h| h.accessible_enabled())
+            .collect()
+    }
+    let dir = root("fh_other_lock");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press(&app, "Edit Vault");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Everyday"),
+        [Some(false)],
+        "Everyday is locked"
+    );
+    assert_eq!(
+        enabled(&app, "Remove Vault"),
+        [Some(true)],
+        "Vault is being edited"
+    );
+    assert_eq!(
+        enabled(&app, "Refuge name"),
+        [Some(false), Some(true)],
+        "plane order: Everyday, then Vault"
+    );
+    press(&app, "Done");
+    settle(&app);
+    press(&app, "Edit The Refugium itself");
+    settle(&app);
+    app.global::<CreateBridge>().invoke_open_step(3);
+    settle(&app);
+    for label in ["Remove Everyday", "Remove Vault"] {
+        assert_eq!(
+            enabled(&app, label),
+            [Some(false)],
+            "{label} under the Refugium target"
+        );
+    }
+    assert_eq!(enabled(&app, "Refuge name"), [Some(false), Some(false)]);
+}
+
+/// Design section 4: "Remove refuge" on the refuge being edited returns to the overview after
+/// the save, and on the last refuge it is off with FH-18 (the last refuge cannot be deleted).
+#[test]
+fn fh_remove_target_refuge_returns_to_overview() {
+    fn enabled(app: &AppWindow, label: &str) -> Vec<Option<bool>> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|h| h.accessible_enabled())
+            .collect()
+    }
+    let dir = root("fh_remove_target");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press(&app, "Edit Vault");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Vault"),
+        [Some(true)],
+        "two refuges: Remove works"
+    );
+    press(&app, "Remove Vault");
+    settle(&app);
+    assert!(
+        app.global::<OverviewBridge>().get_open(),
+        "back on the overview"
+    );
+    assert_eq!(
+        ElementHandle::find_by_accessible_label(&app, "Edit Vault").count(),
+        0,
+        "Vault is gone"
+    );
+    // The last refuge: its Remove is off.
+    press(&app, "Edit Everyday");
+    settle(&app);
+    assert_eq!(
+        enabled(&app, "Remove Everyday"),
+        [Some(false)],
+        "FH-18: the last refuge stays"
+    );
+}
+
+#[path = "../../refugium-view/tests/support/menu_records.rs"]
+mod menu_records;
+
+/// A Build my own draft: Everyday (Alice) and Vault (Bob), both key records pasted.
+fn fh_keys_draft() -> Vec<u8> {
+    use create::Role;
+    use create::menu::Band;
+    use create::menu::path::PathKind;
+    let mut m = create::CreateModel::new();
+    assert!(m.choose_build_my_own());
+    let alice = m.people()[0];
+    m.set_person_name(alice, "Alice");
+    let bob = m.add_person();
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Cosigner, true);
+    for (band, who) in [(Band::Everyday, alice), (Band::Vault, bob)] {
+        let r = m.add_refuge(band).unwrap();
+        m.open_picker(r);
+        m.picker_tick(who, true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().unwrap();
+    }
+    for s in m.build_seeds() {
+        m.set_seed_make(s, create::menu::seeds::Make::Record);
+    }
+    let seeds = m.build_seeds();
+    m.set_seed_letter(seeds[0], 'H');
+    m.set_seed_letter(seeds[1], 'I');
+    assert!(m.set_seed_letter(seeds[0], 'B'));
+    assert!(m.set_seed_letter(seeds[1], 'G'));
+    for (s, word) in ["bacon", "gas"].iter().enumerate() {
+        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
+    }
+    m.to_draft()
+}
+
+/// I-7 at the window (a funds path): the Delete question names the key record the Delete also
+/// clears, and the overview shows the notice after it, so no cleared record is lost unseen.
+#[test]
+fn fh_delete_names_and_shows_cleared_keys() {
+    let dir = root("fh_delete_keys");
+    let svc = services(&dir, &Arc::new(Knobs::default()), true);
+    let path = dir.join("home").join("fh.dat");
+    let records = vec![
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: fh_keys_draft(),
+        },
+        Record {
+            kind: KIND_NAME,
+            tier: 1,
+            data: b"Keys".to_vec(),
+        },
+    ];
+    OpenFile::create(&svc, &path, Password::new(PW), 1, records).unwrap();
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert_eq!(app.global::<OverviewBridge>().get_notice(), "");
+    press(&app, "Delete Everyday");
+    settle(&app);
+    let q = app
+        .global::<OverviewBridge>()
+        .get_delete_question()
+        .to_string();
+    assert!(
+        q.contains("Deleting it also clears the key record of Bob"),
+        "{q}"
+    );
+    press_id(&app, "SlRefugeDelete::delete-confirm");
+    settle(&app);
+    let notice = app.global::<OverviewBridge>().get_notice().to_string();
+    assert!(
+        notice.contains("Bob"),
+        "the overview shows the cleared record: {notice:?}"
+    );
 }

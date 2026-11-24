@@ -670,6 +670,47 @@ fn grid_crumb_row_focus() {
     );
 }
 
+/// W-I2 (walk I), smoke test only: the crumb "<R>" lands on the refuge's first cell. It does NOT
+/// fail without the W-I2 change (the stub grid's own cell focus already reveals, and its pan does
+/// nothing); a real-round check is owed (FOLLOWUPS) and is the only W-I2 evidence.
+#[test]
+fn walk_i2_crumb_lands_on_first_cell() {
+    let app = dashboard_at(960.0);
+    let cs = cells(&app);
+    let (name, _) = cs.last().cloned().expect("a cell");
+    let r = refuge_of(&name);
+    let first_of_r = cs
+        .iter()
+        .find(|c| refuge_of(&c.0) == r)
+        .expect("first cell")
+        .0
+        .clone();
+    // The grid is scrolled away from the refuge's first cell (as on a real round, where the first
+    // cell lies years from "Today") when the wallet opens.
+    let g = bridge(&app);
+    g.set_scroll_width(3000.0);
+    g.invoke_pan(1000.0);
+    pump_until(&app, "the grid", |_| true);
+    let k = bridge(&app).get_rows().row_data(0).unwrap().k;
+    app.global::<mr_gui::ui::ShellBridge>()
+        .invoke_open_wallet(k, 0, r.as_str().into());
+    pump_until(&app, "the wallet", |_| true);
+    assert_eq!(route(&app), Route::Wallet);
+    bridge(&app).invoke_pan(1000.0);
+    ElementHandle::find_by_accessible_label(&app, &r)
+        .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+        .expect("the <R> crumb")
+        .invoke_accessible_default_action();
+    pump_until(&app, "the dashboard", |_| true);
+    assert_eq!(route(&app), Route::Dashboard, "<R> opens the dashboard");
+    assert_eq!(
+        focused(&app).as_deref(),
+        Some(first_of_r.as_str()),
+        "the first cell has the focus"
+    );
+    assert_eq!(scroll_x(&app), 0.0, "the first cell is revealed");
+}
+
 // ---- steps 1.6 and 1.7: the hover card and the variant marks ----------------------------------
 
 type Rgba = [u8; 4];

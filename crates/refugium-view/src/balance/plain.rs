@@ -165,6 +165,28 @@ fn path_part(p: &str) -> Option<((usize, usize), String)> {
 /// mr's member label in plain words (see the module's doc). `roles_known`:
 /// a later one-key path is an heir's (as the title line's words).
 pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
+    let lines: Vec<String> = plain_paths(label, roles_known)?
+        .into_iter()
+        .map(|(who, when, _)| format!("{who}: {when}"))
+        .collect();
+    Some(lines.join(PLAIN_SEP))
+}
+
+/// The role word of each path of `label` that ends ` any time`, in label order (canvas Q19: the
+/// Send Review's "Not signed" line prints these, never mr's "@0"). `None` when the plain rule
+/// cannot read the label: the caller prints mr's parts as they are.
+pub fn any_time_who(label: &str, roles_known: bool) -> Option<Vec<String>> {
+    Some(
+        plain_paths(label, roles_known)?
+            .into_iter()
+            .filter(|(_, _, any)| *any)
+            .map(|(who, _, _)| who)
+            .collect(),
+    )
+}
+
+/// Each path as (who, when, whether the path is an any-time one).
+fn plain_paths(label: &str, roles_known: bool) -> Option<Vec<(String, String, bool)>> {
     let parts: Vec<&str> = label.split("; ").collect();
     let (head, rest) = parts.split_first()?;
     let (shape, paths) = rest.split_last()?;
@@ -174,7 +196,7 @@ pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
     if paths.is_empty() {
         return None;
     }
-    let mut out: Vec<(String, String)> = Vec::new();
+    let mut out: Vec<(String, String, bool)> = Vec::new();
     for (i, p) in paths.iter().enumerate() {
         let ((m, n), when) = path_part(p)?;
         let who = match (i, n) {
@@ -184,19 +206,19 @@ pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
             (_, 1) => capital(ONE_KEY),
             _ => format!("{m}-of-{n}"),
         };
-        out.push((who, when));
+        out.push((who, when, p.ends_with(" any time")));
     }
     let mut seen: Vec<(String, usize)> = Vec::new();
-    for (w, _) in &out {
+    for (w, _, _) in &out {
         match seen.iter_mut().find(|(x, _)| x == w) {
             Some((_, c)) => *c += 1,
             None => seen.push((w.clone(), 1)),
         }
     }
     let mut nth: Vec<(String, usize)> = Vec::new();
-    let lines: Vec<String> = out
+    let lines: Vec<(String, String, bool)> = out
         .into_iter()
-        .map(|(w, when)| {
+        .map(|(w, when, any)| {
             let total = seen.iter().find(|(x, _)| *x == w).map_or(1, |(_, c)| *c);
             let who = if total > 1 {
                 let k = match nth.iter_mut().find(|(x, _)| *x == w) {
@@ -213,10 +235,10 @@ pub fn plain_conditions(label: &str, roles_known: bool) -> Option<String> {
             } else {
                 w
             };
-            format!("{who}: {when}")
+            (who, when, any)
         })
         .collect();
-    Some(lines.join(PLAIN_SEP))
+    Some(lines)
 }
 
 fn capital(s: &str) -> String {

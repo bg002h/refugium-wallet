@@ -10,6 +10,7 @@ import { NodeBridge, NodeOpener } from "node.slint";
 import { Modal } from "modal.slint";
 import { SaveLoadBridge } from "save_dialog.slint";
 import { RestoreBridge } from "restore.slint";
+import { OverviewBridge, OverviewPage } from "overview.slint";
 
 // One path line of a step 1 card: its text, and whether it is an heir's
 // (the `heir` dot) or the owner's or the quorum's (`ice`).
@@ -444,6 +445,10 @@ export struct CrRefuge {
     add-path-label: string,
     remove-spoken: string,
     picker: CrPicker,
+    // FH-21 while another target is edited; empty: this refuge may be changed.
+    lock: string,
+    // FH-18 for "Remove refuge" while a file's target is edited; empty: it may be removed.
+    remove-lock: string,
 }
 
 export struct CrOffer {
@@ -761,6 +766,8 @@ export global CreateBridge {
     // (D23-3 STOP 8).
     in property <bool> inputs-enabled: true;
     in property <string> inputs-reason;
+    // Step 3 while a target is edited: why the bands' offers and "Add a refuge here" are off.
+    in property <string> plane-lock;
     // Step 1.
     in property <bool> advanced;
     in property <string> manual-reason;
@@ -1896,10 +1903,11 @@ component MenuRefuge inherits Rectangle {
             holds-name: true;
             label: "Refuge name";
             font-family: Theme.body;
-            enabled: CreateBridge.inputs-enabled;
+            enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
             text: root.refuge.name;
             edited(t) => { CreateBridge.set-refuge-name(root.refuge.id, t); }
         }
+        if root.refuge.lock != "": Muted { text: root.refuge.lock; }
         if root.refuge.name-refusal != "": SelectableNotice { text: root.refuge.name-refusal; }
         for p[pi] in root.refuge.paths: VerticalLayout {
             spacing: 8px;
@@ -1913,13 +1921,13 @@ component MenuRefuge inherits Rectangle {
                 QuietButton {
                     label: "Edit";
                     spoken: p.edit-spoken;
-                    enabled: CreateBridge.inputs-enabled;
+                    enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.open-path-editor(root.refuge.index, pi + 1); }
                 }
                 QuietButton {
                     label: "Remove";
                     spoken: p.remove-spoken;
-                    enabled: CreateBridge.inputs-enabled;
+                    enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.remove-path(p.id); }
                 }
             }
@@ -1928,7 +1936,7 @@ component MenuRefuge inherits Rectangle {
                 for part in p.parts: MenuEdPart { part: part; path: p.id; }
                 IceButton {
                     label: "Done";
-                    enabled: CreateBridge.inputs-enabled;
+                    enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.close-editor(); }
                 }
             }
@@ -1939,7 +1947,7 @@ component MenuRefuge inherits Rectangle {
             IceButton {
                 label: root.refuge.add-path-label;
                 primary: true;
-                enabled: CreateBridge.inputs-enabled;
+                enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                 clicked => { CreateBridge.open-picker(root.refuge.id); }
             }
         }
@@ -1949,10 +1957,12 @@ component MenuRefuge inherits Rectangle {
             QuietButton {
                 label: "Remove refuge";
                 spoken: root.refuge.remove-spoken;
-                enabled: CreateBridge.inputs-enabled;
+                enabled: CreateBridge.inputs-enabled && root.refuge.lock == ""
+                    && root.refuge.remove-lock == "";
                 clicked => { CreateBridge.remove-refuge(root.refuge.id); }
             }
         }
+        if root.refuge.lock == "" && root.refuge.remove-lock != "": Muted { text: root.refuge.remove-lock; }
     }
 }
 
@@ -1973,12 +1983,12 @@ component MenuBand inherits Rectangle {
             alignment: start;
             for o in root.band.offers: IceButton {
                 label: o.label;
-                enabled: o.enabled && CreateBridge.inputs-enabled;
+                enabled: o.enabled && CreateBridge.inputs-enabled && CreateBridge.plane-lock == "";
                 clicked => { CreateBridge.press-offer(o.index); }
             }
             IceButton {
                 label: "Add a refuge here";
-                enabled: root.band.add-enabled && CreateBridge.inputs-enabled;
+                enabled: root.band.add-enabled && CreateBridge.inputs-enabled && CreateBridge.plane-lock == "";
                 clicked => { CreateBridge.add-refuge(root.band.index); }
             }
         }
@@ -3578,6 +3588,7 @@ component ActionBar inherits Rectangle {
             left := HorizontalLayout {
                 if CreateBridge.bar-back-label != "": IceButton {
                     label: CreateBridge.bar-back-label;
+                    enabled: !RoundBridge.covered;
                     clicked => { let ok = CreateBridge.open-step(CreateBridge.bar-back-to); }
                 }
             }
@@ -3601,20 +3612,20 @@ component ActionBar inherits Rectangle {
                 spacing: 16px;
                 if CreateBridge.bar-mint-secondary: WizButton {
                     label: CreateBridge.bar-mint-label;
-                    enabled: CreateBridge.bar-mint-enabled;
+                    enabled: CreateBridge.bar-mint-enabled && !RoundBridge.covered;
                     reason: CreateBridge.bar-reason;
                     clicked => { CreateBridge.mint(); }
                 }
                 if CreateBridge.bar-save-secondary: WizButton {
                     label: CreateBridge.bar-save-label;
-                    enabled: CreateBridge.bar-save-enabled;
+                    enabled: CreateBridge.bar-save-enabled && !RoundBridge.covered;
                     reason: CreateBridge.bar-reason;
                     clicked => { CreateBridge.open-save(); }
                 }
                 if CreateBridge.bar-show-primary: WizButton {
                     label: CreateBridge.bar-primary-label;
                     primary: true;
-                    enabled: CreateBridge.bar-primary-enabled;
+                    enabled: CreateBridge.bar-primary-enabled && !RoundBridge.covered;
                     reason: CreateBridge.bar-reason;
                     clicked => {
                         if (CreateBridge.bar-primary-to == 0) {
@@ -3739,6 +3750,13 @@ export component CreateScreen inherits Rectangle {
             }
         }
         if root.narrow: ActionBar { }
+    }
+    // A Create item opens on its overview, over the page area.
+    if OverviewBridge.open: OverviewPage {
+        x: root.narrow ? 0px : 280px;
+        y: 0px;
+        width: root.width - self.x;
+        height: root.height;
     }
     if CreateBridge.save-open: Modal {
         focus-first => { export-path.focus(); }

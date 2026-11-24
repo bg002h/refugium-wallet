@@ -32,6 +32,7 @@ pub mod kits;
 pub mod late;
 pub mod menu;
 pub mod minted;
+mod overview;
 pub mod phone;
 pub mod refusal;
 pub mod register;
@@ -56,6 +57,12 @@ use crate::wizard::texts::fill;
 
 pub use keys::KeyField;
 pub use menu::Entry;
+pub use overview::{
+    CheckItem, DELETE_LAST_REASON, GoesTo, PRESET_CANNOT_ADD, RefugeRow, StartFrom,
+};
+
+/// The Create draft's schema number (refuges live in the draft's plane; unchanged).
+pub const DRAFT_SCHEMA: u64 = draft::SCHEMA;
 pub use register::{
     RefugeChoice, RegisterView, Registration, RegistrationFile, SeatView, TickView,
 };
@@ -946,17 +953,33 @@ impl CreateModel {
                 .collect();
         let new_seeds = self.build_seeds();
         let old_seeds: Vec<menu::seeds::SeedId> = self.key_ids.iter().map(|(s, _)| *s).collect();
-        let mut held = Vec::new();
+        // The seeds whose record a field held, as they are after the change: a record is
+        // noted by its seed, so one that moved off its seat index is named too.
+        let had: Vec<menu::seeds::SeedId> = self
+            .key_ids
+            .iter()
+            .zip(&self.keys)
+            .filter(|(_, k)| !k.text.is_empty() || k.record.is_some())
+            .filter_map(|((o, _), _)| menu::seeds::carry(&old_seeds, &new_seeds, *o))
+            .collect();
         for (i, (s, l)) in ids.iter().enumerate() {
             // The same seed (S5-3's Identity) under the same letter keeps its field.
             let same = self.key_ids.get(i).is_some_and(|(o, ol)| {
                 ol == l && menu::seeds::carry(&old_seeds, &new_seeds, *o) == Some(*s)
             });
-            if !same && self.keys.get_mut(i).is_some_and(KeyField::clear) {
-                held.push(i);
+            if !same && let Some(k) = self.keys.get_mut(i) {
+                k.clear();
             }
         }
         self.keys.resize_with(ids.len(), KeyField::default);
+        let held: Vec<usize> = ids
+            .iter()
+            .enumerate()
+            .filter(|(j, (s, _))| {
+                had.contains(s) && self.keys[*j].text.is_empty() && self.keys[*j].record.is_none()
+            })
+            .map(|(j, _)| j)
+            .collect();
         self.seats = ids.iter().map(|(_, l)| *l).collect();
         let n = ids.len();
         self.key_ids = ids;
@@ -3310,6 +3333,21 @@ impl CreateModel {
         }
     }
 
+    /// The seats whose key record a change cleared, in seat order, joined by ", " (the names the
+    /// cleared-keys notice gives); `None` when no change cleared a seat's record.
+    pub fn cleared_seat_names(&self) -> Option<String> {
+        let Some(ClearedNotice::Seats(set)) = self.cleared.as_ref() else {
+            return None;
+        };
+        Some(
+            set.iter()
+                .filter(|s| **s < self.seat_count())
+                .map(|s| self.seat_name_of(*s))
+                .collect::<Vec<_>>()
+                .join(", "),
+        )
+    }
+
     /// The cleared-keys notice: from a change that cleared a key field
     /// holding text until step 3 is next opened (P-8, P-8b).
     pub fn cleared_notice(&self) -> Option<String> {
@@ -3322,13 +3360,8 @@ impl CreateModel {
                 Some(menu::BMO_CLEARED_STEP1.to_owned())
             }
             ClearedNotice::Step1 => Some(CLEARED_STEP1.to_owned()),
-            ClearedNotice::Seats(set) => {
-                let names = set
-                    .iter()
-                    .filter(|s| **s < self.seat_count())
-                    .map(|s| self.seat_name_of(*s))
-                    .collect::<Vec<_>>()
-                    .join(", ");
+            ClearedNotice::Seats(_) => {
+                let names = self.cleared_seat_names().unwrap_or_default();
                 let text = if self.entry == Entry::BuildMyOwn {
                     menu::BMO_CLEARED_SEATS
                 } else {

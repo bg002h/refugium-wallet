@@ -36,7 +36,7 @@ pub const ISMINE: &str = "This address belongs to this Refugium.";
 pub const BUILD_LINE: &str = "Refugium Wallet is building the PSBT.";
 pub const BUILDING: &str = "Building…";
 pub const SAVE_LABEL: &str = "Save unsigned PSBT…";
-pub const CHANGE_MARK: &str = "Change, back to this Refugium";
+pub const CHANGE_MARK: &str = "(Change, ";
 pub const FEE_WARNING: &str = "The fee is more than a tenth of the amount.";
 pub const SAME_COINS: &str = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
 /// The coins-gone line (architect xr-send-stale-review-s1).

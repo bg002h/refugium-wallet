@@ -32,7 +32,6 @@ use refugium_view::balance::{
 use refugium_view::create::{self, SaveResult};
 use refugium_view::mr_panel::{LegendContext, Panel};
 use refugium_view::saveload::file::{self, StdOps};
-use refugium_view::saveload::texts;
 use refugium_view::send::{self as send_model, BuildCall, BuildDone, SendModel, SendView};
 use refugium_view::wallet::ReceiveEntry;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
@@ -554,8 +553,8 @@ fn action_save(app: &AppWindow, c: &Shared, replace: bool) {
         let ctl = &mut *guard;
         let replace = replace && ctl.act_asked.as_deref() == Some(path.as_str());
         ctl.act_asked = None;
-        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
-            SaveResult::Failed(texts::T29.to_owned())
+        let result = if let Some(t) = file::export_refusal(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(t)
         } else {
             ctl.action.save(Path::new(&path), replace)
         };
@@ -593,6 +592,10 @@ fn refresh_action(
     a.set_has_step2(s2.is_some());
     a.set_step2_text(s2.map_or(String::new(), |s| s.lines.join("\n")).into());
     a.set_save_label(s2.map_or("", |s| s.save_label).into());
+    a.set_step2_lead(s2.map_or("", |s| s.lead).into());
+    a.set_step2_footer(s2.map_or("", |s| s.footer).into());
+    a.set_step2_cancel_label(s2.map_or("", |s| s.cancel_label).into());
+    a.set_save_heading(send_model::SAVE_HEADING.into());
     a.set_saved_text(block(s2.map_or(&[][..], |s| s.saved.as_slice())));
     a.set_back_label(s2.map_or("", |s| s.back.as_str()).into());
     a.set_changed(v.changed.unwrap_or_default().into());
@@ -720,6 +723,9 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
     s.set_fee_label(send_model::FEE_LABEL.into());
     s.set_build_label(send_model::BUILD_LABEL.into());
     s.set_save_label(send_model::SAVE_LABEL.into());
+    s.set_amount_suffix(refugium_view::balance::amount::UNIT.into());
+    s.set_fee_suffix("sat/vB".into());
+    s.set_save_heading(send_model::SAVE_HEADING.into());
     s.set_save_field_label(create::SAVE_FIELD_LABEL.into());
 
     // Opening Send makes no call (MD24-10): it only redraws.
@@ -947,8 +953,8 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
         ctl.asked = None;
         let (model, send, node) = (&ctl.model, &mut ctl.send, &ctl.node);
         // SL-6 "Exports and the open file": refused before the Replace question.
-        let result = if file::is_open_save_file(&StdOps, Path::new(&path)) {
-            SaveResult::Failed(texts::T29.to_owned())
+        let result = if let Some(t) = file::export_refusal(&StdOps, Path::new(&path)) {
+            SaveResult::Failed(t)
         } else {
             ctl.restore.with_model(|r| {
                 node.with_ref(|n| send.save(model, r, n, Path::new(&path), replace))
@@ -1079,6 +1085,7 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
     s.set_saved_text(block(&v.saved));
+    s.set_footer(v.footer.unwrap_or_default().into());
 }
 
 fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
@@ -1459,6 +1466,18 @@ fn wallet_body(
         })
         .flatten();
     sb.set_wallet_body(screen.is_some());
+    // Canvas Q10 (boards win): the wallet's title is "<R>, <E>".
+    let (refuge, epoch) = (
+        sb.get_wallet_title(),
+        refugium_view::dashboard::format::epoch_title(
+            u64::try_from(sb.get_wallet_e()).unwrap_or(0),
+        ),
+    );
+    sb.set_wallet_heading(if refuge.is_empty() {
+        epoch.into()
+    } else {
+        format!("{refuge}, {epoch}").into()
+    });
     let s = screen.unwrap_or_default();
     sb.set_wallet_subtitle_full(s.subtitle.as_str().into());
     sb.set_wallet_plain(s.plain.clone().unwrap_or_default().into());
@@ -1499,6 +1518,9 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
     sb.set_wallet_tag_kind(crate::grid_round::tag_kind(v.and_then(|v| v.tag)));
     sb.set_wallet_state(v.map_or("", |v| v.state()).into());
     sb.set_wallet_left(v.map(|v| v.left.as_str()).unwrap_or_default().into());
+    sb.set_wallet_ring_n(v.map(|v| v.ring_n.as_str()).unwrap_or_default().into());
+    sb.set_wallet_ring_of(v.map(|v| v.ring_of.as_str()).unwrap_or_default().into());
+    sb.set_wallet_dot(v.is_some_and(|v| v.dot()));
     let e = u64::try_from(sb.get_wallet_e()).unwrap_or(0);
     sb.set_wallet_numeral(refugium_view::dashboard::format::epoch_numeral(e).into());
     sb.set_wallet_origin(e == 0);
@@ -1568,7 +1590,9 @@ fn wallet_actions(
     let controls: Vec<crate::ui::WalletControl> = card
         .controls
         .iter()
-        .map(|c| crate::ui::WalletControl {
+        .enumerate()
+        .map(|(idx, c)| crate::ui::WalletControl {
+            idx: i32::try_from(idx).unwrap_or(0),
             label: c.label.as_str().into(),
             enabled: c.enabled,
             line: c.line.as_str().into(),
@@ -1583,6 +1607,9 @@ fn wallet_actions(
             note: c.note.clone().unwrap_or_default().into(),
         })
         .collect();
+    sb.set_wallet_action_controls(slint::ModelRc::new(slint::VecModel::from(
+        controls.iter().skip(2).cloned().collect::<Vec<_>>(),
+    )));
     sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
     sb.set_wallet_panel(mr_panel_text(&panel).into());
     sb.set_wallet_foot(card.foot.as_str().into());
