@@ -115,7 +115,7 @@ fn minted() -> AppWindow {
     app.show().unwrap();
     shell::start_up_connect(&app);
     pump_until(&app, "the start-up Connect", idle);
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
