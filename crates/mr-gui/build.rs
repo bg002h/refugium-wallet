@@ -14,6 +14,12 @@ fn main() {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     let stamp = stamp(&manifest).unwrap_or_else(|| "unknown".to_owned());
     println!("cargo:rustc-env=MR_GUI_GIT_COMMIT={stamp}");
+    // Live-preview marker (development only, scripts/dev-live-preview.sh): set
+    // for that build alone, so the normal build's window title is unchanged.
+    println!("cargo:rerun-if-env-changed=SLINT_LIVE_PREVIEW");
+    if std::env::var_os("SLINT_LIVE_PREVIEW").is_some() {
+        println!("cargo:rustc-env=MR_GUI_LIVE_PREVIEW=1");
+    }
 }
 
 /// `git -C <root> <args>`, its trimmed stdout when it succeeds.
