@@ -299,9 +299,10 @@ fn send_screen_builds_and_saves() {
     });
     let review: Vec<String> = s.get_review().iter().map(|l| l.to_string()).collect();
     assert!(
-        review
-            .iter()
-            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)")),
+        review.iter().any(|l| l
+            == &format!(
+                "{change}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)"
+            )),
         "{review:?}"
     );
     assert!(common::shows_line(&app, &format!("{PAY}: 0.00150000 sBTC")));
@@ -628,5 +629,8 @@ fn c1_send_suffixes_footer_cancel_heading() {
         common::shows_line(&app, "Nothing moves until the PSBT is signed and sent."),
         "the footer is on the screen"
     );
-    assert!(by_label(&app, "Cancel").accessible_label().is_some(), "Cancel stands where Back stood");
+    assert!(
+        by_label(&app, "Cancel").accessible_label().is_some(),
+        "Cancel stands where Back stood"
+    );
 }

@@ -2575,7 +2575,10 @@ fn stop_2_review_line_forms() {
 fn c1_q11_send_footer_lines_and_save_heading() {
     let (s, b, m, node, _) = built();
     let v = view(&s, &b, &m, &node);
-    assert_eq!(v.footer, Some("Nothing moves until the PSBT is signed and sent."));
+    assert_eq!(
+        v.footer,
+        Some("Nothing moves until the PSBT is signed and sent.")
+    );
     assert_eq!(refugium_view::send::SAVE_HEADING, "Save unsigned PSBT");
     assert_eq!(
         refugium_view::send::SAVED_FOOTER,

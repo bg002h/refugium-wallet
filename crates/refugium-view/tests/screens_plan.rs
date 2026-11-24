@@ -2532,10 +2532,10 @@ fn scpp_send_change_mark_stays() {
     let v = send_support::view(&s, &b, &m, &node);
     let review = v.review.expect("built");
     assert!(
-        review
-            .lines
-            .iter()
-            .any(|l| l == &format!("{CHANGE}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Epoch II)")),
+        review.lines.iter().any(|l| l
+            == &format!(
+                "{CHANGE}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Epoch II)"
+            )),
         "{:?}",
         review.lines
     );
@@ -4130,7 +4130,11 @@ fn c1_q11_move_lead_heirs_sentence() {
     );
     // A wallet still waiting: no sentence.
     let f = act(
-        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 52,560 blocks")],
+        &[(
+            0,
+            0,
+            "@0 any time; @1 each UTXO's confirmation + 52,560 blocks",
+        )],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),

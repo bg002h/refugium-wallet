@@ -1470,7 +1470,9 @@ fn wallet_body(
     // Canvas Q10 (boards win): the wallet's title is "<R>, <E>".
     let (refuge, epoch) = (
         sb.get_wallet_title(),
-        refugium_view::dashboard::format::epoch_title(u64::try_from(sb.get_wallet_e()).unwrap_or(0)),
+        refugium_view::dashboard::format::epoch_title(
+            u64::try_from(sb.get_wallet_e()).unwrap_or(0),
+        ),
     );
     sb.set_wallet_heading(if refuge.is_empty() {
         epoch.into()

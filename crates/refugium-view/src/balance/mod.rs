@@ -739,7 +739,9 @@ impl BalanceModel {
                 .first
                 .filter(|f| f.l > 0 && arc.is_some())
                 .zip(c.reading.as_ref().and_then(|r| r.wait_blocks))
-                .map(|(f, wait)| crate::action::picture::ring_centre(u64::try_from(f.l).unwrap_or(0), wait))
+                .map(|(f, wait)| {
+                    crate::action::picture::ring_centre(u64::try_from(f.l).unwrap_or(0), wait)
+                })
                 .unwrap_or_default();
             crate::wallet::Visual {
                 ring_n,

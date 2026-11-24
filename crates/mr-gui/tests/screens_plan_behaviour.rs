@@ -1655,7 +1655,10 @@ fn scpp_actions_card_layout() {
         .map(|l| button(&app, l).absolute_position())
         .collect();
     // Canvas Q10 (boards win): Receive then Send in the header, on one row; the card's two below.
-    assert!(pos[0].x < pos[1].x && (pos[0].y - pos[1].y).abs() < 1.0, "header row {pos:?}");
+    assert!(
+        pos[0].x < pos[1].x && (pos[0].y - pos[1].y).abs() < 1.0,
+        "header row {pos:?}"
+    );
     assert!(
         pos[1].y < pos[2].y && pos[2].y < pos[3].y,
         "buttons top to bottom {pos:?}"
@@ -2265,7 +2268,11 @@ fn scpp_receive_section() {
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
     let reason = format!("{FIXTURE_R} takes deposits in Epoch II now, not here.");
-    assert_eq!(count_of(&app, &reason), 1, "the section's only (canvas Q10)");
+    assert_eq!(
+        count_of(&app, &reason),
+        1,
+        "the section's only (canvas Q10)"
+    );
 }
 
 /// SP-9: the actions card's Receive scrolls to the section, focuses its button and presses it only
@@ -2919,7 +2926,10 @@ fn scpp_walk_refresh() {
         "T-AC-32"
     );
     // Canvas Q11 (board D6): step 2's lead, footer, Cancel and the save dialog's heading.
-    assert!(a.get_step2_lead().starts_with("Save this transaction as an unsigned PSBT file"));
+    assert!(
+        a.get_step2_lead()
+            .starts_with("Save this transaction as an unsigned PSBT file")
+    );
     assert_eq!(
         a.get_step2_footer(),
         "Nothing moves until the signed transaction is sent and confirms."
@@ -3169,7 +3179,9 @@ fn wv_gui_wait_wallet_shows_total_ring_lanes_activity() {
         format!(
             "{}, {}",
             sb.get_wallet_title(),
-            refugium_view::dashboard::format::epoch_title(u64::try_from(sb.get_wallet_e()).unwrap())
+            refugium_view::dashboard::format::epoch_title(
+                u64::try_from(sb.get_wallet_e()).unwrap()
+            )
         )
     );
     // Canvas Q14: an amber ring with a solid centre dot, no figure.

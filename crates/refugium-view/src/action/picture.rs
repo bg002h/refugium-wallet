@@ -683,10 +683,25 @@ mod tests {
         f.src_kind = Some(Kind::Open);
         f.mediantime = 1_763_000_000;
         let d = details(&f);
-        let new_wait = d.iter().find(|r| r.label == "Their new wait ends").expect("new wait row");
-        assert!(new_wait.value.starts_with("block 1,052,561"), "{}", new_wait.value);
-        let now = d.iter().find(|r| r.label == "Your heirs can spend them").expect("spend row");
-        assert!(now.value.starts_with("now: Epoch I opened at block 300,000"), "{}", now.value);
+        let new_wait = d
+            .iter()
+            .find(|r| r.label == "Their new wait ends")
+            .expect("new wait row");
+        assert!(
+            new_wait.value.starts_with("block 1,052,561"),
+            "{}",
+            new_wait.value
+        );
+        let now = d
+            .iter()
+            .find(|r| r.label == "Your heirs can spend them")
+            .expect("spend row");
+        assert!(
+            now.value
+                .starts_with("now: Epoch I opened at block 300,000"),
+            "{}",
+            now.value
+        );
         // Not open: the built "Opens to your heirs" row stays and neither new row shows.
         let d = details(&facts(Some(22_001), None));
         assert!(d.iter().any(|r| r.label == "Opens to your heirs"));

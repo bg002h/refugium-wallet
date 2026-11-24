@@ -36,8 +36,7 @@ pub const BOX_LINE_1: &str = "When you continue, Refugium saves this transaction
 /// T-AC-16.
 pub const BOX_LINE_3: &str = "Nothing changes until the transaction is signed and sent.";
 /// Canvas Q11 (board D5): the line before T-AC-16.
-pub const BOX_LINE_MOVES: &str =
-    "Nothing moves until the signed transaction is sent and confirms.";
+pub const BOX_LINE_MOVES: &str = "Nothing moves until the signed transaction is sent and confirms.";
 /// Canvas Q11 (board D6): step 2's lead.
 pub const STEP2_LEAD: &str = "Save this transaction as an unsigned PSBT file, then sign it on your signer and send it with your own tools.";
 /// T-AC-21: the field label.
