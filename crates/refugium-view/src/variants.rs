@@ -3,9 +3,6 @@
 //! holds the notice model (VM-3, VM-4), the button and its off reasons (VM-5), the moved coins'
 //! opening and the acknowledgement block (VM-2, VM-6 items 1 and 8) and every text of VM-11. The
 //! action model ([`crate::action`]) draws step 1 and runs Continue's Build job from it.
-//!
-//! Plan groups A and B are built; the later groups' bodies are still `todo!()`.
-#![allow(unused_variables, dead_code, clippy::too_many_arguments)]
 
 use mr_codec::api::WatchDescriptor;
 use refugium_node::node::Node;
@@ -503,16 +500,12 @@ pub(crate) enum AckKind {
 pub(crate) struct AckInput<'a> {
     /// The kind of wallet (k, e) (VM-2).
     pub kind: Option<Kind>,
-    /// Epoch e.
-    pub e: u64,
     /// Wallet (k, e)'s receive label.
     pub m_label: &'a str,
     /// The variant's receive label.
     pub v_label: &'a str,
     /// The tip.
     pub blocks: u64,
-    /// The tip's median time.
-    pub mediantime: u64,
     /// The variant's counted outputs: (satoshis, confirmations).
     pub coins: &'a [Coin],
 }
@@ -681,9 +674,6 @@ pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
 
 /// What step 1 is drawn from, taken from the latest read with amounts.
 pub(crate) struct MoveFacts {
-    pub k: usize,
-    pub e: u64,
-    pub slot: u64,
     pub v_label: String,
     pub v_descriptor: String,
     pub m_label: String,
@@ -723,9 +713,6 @@ pub(crate) fn move_facts(
         .iter()
         .find(|w| !w.change && w.label == v_label)?;
     Some(MoveFacts {
-        k,
-        e,
-        slot,
         v_label,
         v_descriptor: v_desc.descriptor.clone(),
         m_label: m_desc.label.clone(),
@@ -762,10 +749,8 @@ pub(crate) struct MoveBlock {
 /// What the block is drawn from.
 pub(crate) struct BlockIn<'a> {
     pub ack: &'a AckKind,
-    pub kind: Option<Kind>,
     pub e: u64,
     pub slot: u64,
-    pub v_reading: Option<&'a Reading>,
     pub m_reading: Option<&'a Reading>,
     pub heights: &'a Heights,
     pub blocks: u64,

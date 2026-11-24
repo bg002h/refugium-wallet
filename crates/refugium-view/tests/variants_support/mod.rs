@@ -116,6 +116,10 @@ pub struct Spec {
     pub real: bool,
 }
 
+/// What a Continue's script goes through after the tip: the outputs, the move set, the decoded
+/// outputs.
+pub type Through<'a> = Option<(&'a [String], &'a [(u64, u64)], &'a [(&'a str, String)])>;
+
 /// A real `wsh(` descriptor with an any-time path (its size is estimated by step 1).
 pub const REAL_DESC: &str = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98),and_v(v:pkh([5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18),after(1260000))))#shklljz2";
 
@@ -320,15 +324,11 @@ impl Fx {
     /// Core's replies of a Continue up to the tip read; with `through` the rest: the hand-out,
     /// `listunspent` over `outs`, and the PSBT's calls with `decodepsbt` over the inputs `set`
     /// (output number, satoshis) and the outputs `decoded` (address, Core's amount text).
-    pub fn script_continue(&self, through: Option<(&[String], &[(u64, u64)], &[(&str, String)])>) {
+    pub fn script_continue(&self, through: Through<'_>) {
         self.script_continue_at(TIP, through);
     }
     /// [`Self::script_continue`] with the tip Core reads at `blocks`.
-    pub fn script_continue_at(
-        &self,
-        blocks: u64,
-        through: Option<(&[String], &[(u64, u64)], &[(&str, String)])>,
-    ) {
+    pub fn script_continue_at(&self, blocks: u64, through: Through<'_>) {
         self.sc
             .reply(Method::GetBlockchainInfo, tip_reply(blocks, TIP_TIME));
         if let Some((outs, set, decoded)) = through {

@@ -72,7 +72,7 @@ pub fn target_epoch(kind: ActionKind, e: u64, d: &FirstEpoch) -> Option<u64> {
             FirstEpoch::Epoch(_) => Some(e + 1),
             _ => None,
         },
-        ActionKind::MoveIn { .. } => todo!(),
+        ActionKind::MoveIn { .. } => Some(e),
     }
 }
 
@@ -428,11 +428,9 @@ impl ActionModel {
         let kind = vm::move_in_kind(e, &f.d, &f.o);
         let held_ack = vm::ack_kind(&vm::AckInput {
             kind,
-            e,
             m_label: &f.m_label,
             v_label: &f.v_label,
             blocks: f.blocks,
-            mediantime: f.mediantime,
             coins: &f.v_coins,
         });
         let mut held_set: Vec<(String, u64)> = Vec::new();
@@ -855,11 +853,9 @@ impl ActionModel {
         let kind = vm::move_in_kind(e, &f.d, &f.o);
         let ai = vm::AckInput {
             kind,
-            e,
             m_label: &f.m_label,
             v_label: &f.v_label,
             blocks: f.blocks,
-            mediantime: f.mediantime,
             coins: &f.v_coins,
         };
         let hs = vm::heights(&ai);
@@ -878,10 +874,8 @@ impl ActionModel {
         });
         let mblock = vm::move_block(&vm::BlockIn {
             ack: &ack,
-            kind,
             e,
             slot,
-            v_reading: vr.as_ref(),
             m_reading: mr.as_ref(),
             heights: &hs,
             blocks: f.blocks,

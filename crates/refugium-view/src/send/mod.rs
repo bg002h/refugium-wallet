@@ -953,7 +953,7 @@ impl SendModel {
             }
             (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
             (build::Outcome::Built(built), None) => Shows::Built {
-                built,
+                built: *built,
                 saved: None,
                 failed: Vec::new(),
                 read,

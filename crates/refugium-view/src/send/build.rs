@@ -103,15 +103,15 @@ pub(crate) struct Built {
     pub(crate) vsize: Option<u64>,
     /// The typed Fee rate, in thousandths of a sat/vB.
     pub(crate) typed: u64,
-    /// The decoded transaction's inputs, as (txid, vout), from `decodepsbt`'s `tx.vin`.
-    pub(crate) decoded_spent: Vec<(String, u64)>,
+    /// Whether `decodepsbt`'s `tx.vin` is exactly the outputs given (as a set).
+    pub(crate) spent_matches: bool,
 }
 
 /// How a Build ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// `decodepsbt` returned: the PSBT and its Review.
-    Built(Built),
+    Built(Box<Built>),
     /// `validateaddress` returned `isvalid` false.
     PayToInvalid,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
@@ -471,7 +471,7 @@ fn calls(
         change.as_deref(),
         call.amount.is_none(),
     )
-    .map(Outcome::Built)
+    .map(|b| Outcome::Built(Box::new(b)))
 }
 
 /// Why [`sweep`] stopped.
@@ -622,7 +622,12 @@ fn fund(
         spent: mine.iter().map(|o| (o.txid.clone(), o.vout)).collect(),
         vsize,
         typed: fee_rate,
-        decoded_spent: decoded_vin(&raw).unwrap_or_default(),
+        spent_matches: decoded_vin(&raw).is_some_and(|mut v| {
+            let mut m: Vec<(String, u64)> = mine.iter().map(|o| (o.txid.clone(), o.vout)).collect();
+            v.sort();
+            m.sort();
+            v == m
+        }),
     })
 }
 

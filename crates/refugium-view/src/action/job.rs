@@ -229,11 +229,9 @@ fn calls_move_in(
         .collect();
     let ack = ack_kind(&AckInput {
         kind: Some(kind),
-        e,
         m_label: &mi.m_label,
         v_label: &mi.v_label,
         blocks: tip.blocks,
-        mediantime: tip.mediantime,
         coins: &coins,
     });
     if ack != mi.held_ack {
@@ -289,10 +287,8 @@ fn calls_move_in(
     };
     match fund_set(job, &call.wallet, &set, &address, call.fee) {
         Ok(b) => {
-            let mut decoded = b.decoded_spent.clone();
-            decoded.sort();
             let one_output = b.outputs.len() == 1 && b.outputs.iter().all(|o| o.address == address);
-            if decoded == now && one_output {
+            if b.spent_matches && one_output {
                 Ok(Outcome::Built(b, shown, name))
             } else {
                 Ok(Outcome::Mismatch)

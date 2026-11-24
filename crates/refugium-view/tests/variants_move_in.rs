@@ -1034,7 +1034,7 @@ fn vm_open_epoch_typed_confirm() {
     assert_eq!(f.view().block.unwrap().sentence.unwrap().hint, T_AC_24);
     f.build_ok();
     assert!(f.a.at_step2());
-    assert_eq!(sent(&f)[0].5, true, "accept_deadline");
+    assert!(sent(&f)[0].5, "accept_deadline");
 }
 
 /// VM-6 item 8 (inside the lead): the tick names `h`, the moved coins' opening.
@@ -1061,7 +1061,7 @@ fn vm_inside_lead_tick_names_after_height() {
         f.a.set_tick(true);
         assert_eq!(gate(&f), (true, None));
         f.build_ok();
-        assert_eq!(sent(&f)[0].5, true, "accept_deadline");
+        assert!(sent(&f)[0].5, "accept_deadline");
     }
 }
 
@@ -1093,7 +1093,7 @@ fn vm_deposits_no_block() {
     assert!(v.block.is_none());
     assert!(v.cont.enabled);
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, false, "accept_deadline");
+    assert!(!sent(&f)[0].5, "accept_deadline");
 }
 
 fn sooner_heading(h: u64) -> String {
@@ -1132,7 +1132,7 @@ fn vm_sooner_all_tick_names_after_height() {
     field_ok(&v);
     both_gate(&mut f);
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, false, "accept_deadline");
+    assert!(!sent(&f)[0].5, "accept_deadline");
 }
 
 /// T-VM-19h, T-VM-45 (oldest and newest).
@@ -1207,7 +1207,7 @@ fn vm_unknown_label_confirm() {
         field_ok(&v);
         both_gate(&mut f);
         f.build_ok();
-        assert_eq!(sent(&f)[0].5, false, "accept_deadline");
+        assert!(!sent(&f)[0].5, "accept_deadline");
     }
 }
 
@@ -1238,7 +1238,7 @@ fn vm_unknown_label_no_epoch_date_confirm() {
     field_ok(&v);
     both_gate(&mut f);
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, false);
+    assert!(!sent(&f)[0].5);
 }
 
 /// T-VM-48, T-VM-49b, T-VM-43 (K3): a date wallet whose date is not a height.
@@ -1279,7 +1279,7 @@ fn vm_unknown_date_confirm() {
     field_ok(&v);
     both_gate(&mut f);
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, false);
+    assert!(!sent(&f)[0].5);
 }
 
 /// T-VM-19d: `h` at or above `hy`: no block.
@@ -1381,7 +1381,7 @@ fn vm_inside_lead_calendar_forms() {
         f.a.set_tick(true);
         assert_eq!(gate(&f), (true, None));
         f.build_ok();
-        assert_eq!(sent(&f)[0].5, true, "accept_deadline");
+        assert!(sent(&f)[0].5, "accept_deadline");
     }
 }
 
@@ -1427,7 +1427,7 @@ fn vm_calendar_wallet_unknown_block() {
     field_ok(&v);
     both_gate(&mut f);
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, false);
+    assert!(!sent(&f)[0].5);
 }
 
 /// VM-2 `hv`: a `from <date>` lock in V's reading leaves `hv` none.
@@ -1564,7 +1564,7 @@ fn vm_cannot_tell_block() {
         assert!(v.details.iter().all(|r| r.label != "Their new wait ends"));
         both_gate(&mut f);
         f.build_ok();
-        assert_eq!(sent(&f)[0].5, false);
+        assert!(!sent(&f)[0].5);
     }
     // (5) inside the lead: the tick alone.
     let mut f = open_fx(
@@ -1582,7 +1582,7 @@ fn vm_cannot_tell_block() {
     f.a.set_tick(true);
     assert_eq!(gate(&f), (true, None));
     f.build_ok();
-    assert_eq!(sent(&f)[0].5, true);
+    assert!(sent(&f)[0].5);
     // (6) a no-wait variant: T-VM-19c then T-VM-19d, no block.
     let f = open_fx(
         Spec::kind(1, "deposits", VAR_SECONDS).with_variant(1, "@0 any time", &[("0.02000000", 2)]),
