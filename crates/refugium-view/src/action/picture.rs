@@ -287,6 +287,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 time_line,
             })
         }
+        ActionKind::MoveIn { .. } => todo!(),
         ActionKind::Move => {
             let src_open = f.src_kind == Some(Kind::Open);
             let (before, before_caption) = match before_wait(&r, f) {
@@ -409,6 +410,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                 ));
             }
         }
+        ActionKind::MoveIn { .. } => todo!(),
         ActionKind::Move => {
             rows.push(row(
                 &format!("Coins moved, from {}", epoch_title(f.e)),

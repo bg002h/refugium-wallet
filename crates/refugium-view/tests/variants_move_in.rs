@@ -10,7 +10,7 @@ mod support;
 mod variants_support;
 mod watch_support;
 
-use refugium_view::action::{ActionKind, ActionModel, ActionView, BlockView};
+use refugium_view::action::{ActionView, BlockView};
 use refugium_view::balance::{BalanceModel, FirstEpoch};
 use refugium_view::dashboard::format::{self as fmt, Dating};
 use refugium_view::variants::{ButtonInput, VariantNotice, button};
@@ -506,9 +506,6 @@ fn open_fx(s: Spec, slot: u64, rate: &str) -> Fx {
 }
 fn blockv(v: &ActionView) -> &BlockView {
     v.block.as_ref().expect("an acknowledgement block")
-}
-fn first_sentence_end(s: &str, ending: &str) -> String {
-    format!("{s}{ending}")
 }
 fn sent(f: &Fx) -> Vec<Sent> {
     f.api.sent()

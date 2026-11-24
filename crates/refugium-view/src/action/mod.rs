@@ -53,6 +53,12 @@ pub enum ActionKind {
     Refresh,
     /// Move forward: wallet (k, d(k)) when e is below d(k), else (k, e + 1).
     Move,
+    /// Move them into this wallet (S-8): the coins of variant `slot` go to wallet (k, e)'s own
+    /// receive chain.
+    MoveIn {
+        /// The variant's slot s (1 or more).
+        slot: u64,
+    },
 }
 
 /// The target epoch of `kind` from wallet epoch `e` and d(k) (SP-11 "The target"); `None` for a
@@ -65,6 +71,7 @@ pub fn target_epoch(kind: ActionKind, e: u64, d: &FirstEpoch) -> Option<u64> {
             FirstEpoch::Epoch(_) => Some(e + 1),
             _ => None,
         },
+        ActionKind::MoveIn { .. } => todo!(),
     }
 }
 
@@ -119,6 +126,21 @@ pub struct ActionView {
     pub shown: Option<crate::mr_panel::Shown>,
     /// Step 2, "Save for signing", while a PSBT is held.
     pub step2: Option<Step2View>,
+    /// The move-in's "Show details" fold under the box's second line (T-VM-46, T-VM-47).
+    pub fold: Option<FoldView>,
+    /// T-VM-32, amber under Details: the fee estimate is as much as the coins.
+    pub fee_note: Option<String>,
+}
+
+/// The move-in's policy fold of step 1 (VM-6 item 7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoldView {
+    /// How many of the box's lines come before the fold.
+    pub after: usize,
+    /// Whether the fold is open (closed on every open of step 1).
+    pub open: bool,
+    /// T-VM-46 and T-VM-47: each row's label and value.
+    pub rows: Vec<(String, String)>,
 }
 
 /// T-AC-33.
@@ -178,6 +200,8 @@ pub struct ActionModel {
     shown: Option<crate::mr_panel::Shown>,
     /// Step 2: the PSBT the latest Continue built.
     step2: Option<Step2>,
+    /// The move-in's fold is open.
+    fold_open: bool,
 }
 
 /// What step 2 holds.
@@ -241,6 +265,7 @@ impl Default for ActionModel {
             result: Vec::new(),
             shown: None,
             step2: None,
+            fold_open: false,
         }
     }
 }
@@ -286,6 +311,11 @@ impl ActionModel {
         self.ticked = on;
     }
 
+    /// Open or close the move-in's "Show details" fold.
+    pub fn set_fold(&mut self, open: bool) {
+        self.fold_open = open;
+    }
+
     /// Press Continue: the job's values and the lock; refused with Continue's gate while it is off.
     pub fn begin_continue(
         &mut self,
@@ -293,6 +323,9 @@ impl ActionModel {
         restore: &RestoreModel,
         node: &mut Node,
     ) -> Result<ActionCall, Gate> {
+        if let ActionKind::MoveIn { .. } = self.kind {
+            todo!()
+        }
         let off = Gate {
             enabled: false,
             reason: None,
@@ -552,6 +585,9 @@ impl ActionModel {
         restore: &RestoreModel,
         node: &Node,
     ) -> Option<ActionView> {
+        if let ActionKind::MoveIn { slot } = self.kind {
+            return self.view_move_in(balance, restore, node, slot);
+        }
         let (k, e) = self.wallet;
         let f = facts(balance, restore, node, k, e)?;
         let confirmed: u64 = f
@@ -585,10 +621,12 @@ impl ActionModel {
                 gloss(t)
             ),
             (ActionKind::Move, None) => String::new(),
+            (ActionKind::MoveIn { .. }, _) => String::new(),
         };
         let block = match self.kind {
             ActionKind::Refresh => block_text(f.kind, e, &f.label, &f.d, f.blocks, f.mediantime),
             ActionKind::Move => None,
+            ActionKind::MoveIn { .. } => None,
         };
         let block_view = block.as_ref().map(|b| self.block_view(b));
         let satisfied = block.as_ref().is_none_or(|b| match &b.ack {
@@ -625,6 +663,7 @@ impl ActionModel {
             title: match self.kind {
                 ActionKind::Refresh => REFRESH_TITLE,
                 ActionKind::Move => MOVE_TITLE,
+                ActionKind::MoveIn { .. } => crate::variants::BUTTON_LABEL,
             },
             stepper: STEPPER,
             lead,
@@ -654,7 +693,21 @@ impl ActionModel {
             result: self.result.clone(),
             shown: self.shown.clone(),
             step2: self.step2.as_ref().map(|s| self.step2_view(s)),
+            fold: None,
+            fee_note: None,
         })
+    }
+
+    /// Step 1 of the move-in of variant `slot` (VM-6).
+    #[allow(unused_variables)]
+    fn view_move_in(
+        &self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &Node,
+        slot: u64,
+    ) -> Option<ActionView> {
+        todo!()
     }
 
     /// The picture and the Details table of step 1; the fee is the estimate of the typed rate

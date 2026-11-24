@@ -112,6 +112,7 @@ fn calls(
     let off = match call.kind {
         ActionKind::Refresh => kind.is_none(),
         ActionKind::Move => target.is_none(),
+        ActionKind::MoveIn { .. } => todo!(),
     };
     if off {
         return Ok(Outcome::Off);
@@ -119,6 +120,7 @@ fn calls(
     let changed = match call.kind {
         ActionKind::Refresh => kind != call.held_kind,
         ActionKind::Move => target != call.held_target,
+        ActionKind::MoveIn { .. } => todo!(),
     };
     if changed {
         return Ok(Outcome::Changed);
