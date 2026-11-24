@@ -192,3 +192,34 @@ fn intro_e_no_t_nv_01_in_the_modal() {
         }
     }
 }
+
+#[test]
+fn intro_f_intro_auto_for_four_cases() {
+    use mr_gui::test_hooks::intro_auto_for;
+    assert!(!intro_auto_for(true, false));
+    assert!(intro_auto_for(true, true));
+    assert!(intro_auto_for(false, false));
+    assert!(intro_auto_for(false, true));
+}
+
+#[test]
+fn intro_g_launch_with_the_hook_on_opens_the_intro() {
+    // SAFETY: nextest runs each test in its own process; nothing else reads the environment here.
+    unsafe { std::env::set_var(mr_gui::test_hooks::HOOK_VAR, "intro-auto") };
+    let app = app("g");
+    mr_gui::help::launch(&app);
+    pump();
+    assert!(modal_open(&app), "the hook on: launch opens the intro");
+    assert!(on_step(&app, 0), "{:?}", modal_texts(&app));
+}
+
+#[test]
+fn intro_h_launch_with_the_hook_unset_does_not() {
+    // SAFETY: as in intro_g.
+    unsafe { std::env::remove_var(mr_gui::test_hooks::HOOK_VAR) };
+    let app = app("h");
+    mr_gui::help::launch(&app);
+    pump();
+    assert!(!modal_open(&app), "the hook unset: no intro in a debug build");
+    assert!(!app_settings::intro_seen());
+}

@@ -54,14 +54,13 @@ pub const INTRO_AUTO: &str = "intro-auto";
 /// Whether the intro opens by itself at launch: always in a release build, with the hook in a
 /// debug one.
 pub fn intro_auto() -> bool {
-    #[cfg(debug_assertions)]
-    {
-        on(INTRO_AUTO)
-    }
-    #[cfg(not(debug_assertions))]
-    {
-        true
-    }
+    intro_auto_for(cfg!(debug_assertions), on(INTRO_AUTO))
+}
+
+/// The rule behind [`intro_auto`], pure so a debug build tests all four cases.
+pub fn intro_auto_for(debug: bool, hook_on: bool) -> bool {
+    let _ = (debug, hook_on);
+    false
 }
 
 /// Whether the hook `name` is on.

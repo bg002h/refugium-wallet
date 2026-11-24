@@ -157,6 +157,11 @@ pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
 /// The app launched on Start: the first time on this computer the three-panel intro shows by
 /// itself, at step 1, and is recorded as shown when it opens. It is kept in `app-settings`,
 /// never in a `.refugium` file.
+pub fn launch(app: &AppWindow) {
+    let _ = app;
+}
+
+/// The intro itself, shown only if it has not been seen.
 pub fn start_opened(app: &AppWindow) {
     if app_settings::intro_seen() {
         return;
