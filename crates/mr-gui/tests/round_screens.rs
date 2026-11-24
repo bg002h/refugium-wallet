@@ -5651,13 +5651,17 @@ fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
 fn fold_rw181_i1_mint_gate_names_restore_step6() {
     let sc = ScriptedCore::new().synced(now());
     let app = at_wallet_file(&sc);
-    app.global::<ShellBridge>().invoke_navigate(Route::CreateSetup);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
     for _ in 0..5 {
         slint::quit_event_loop().unwrap();
         slint::run_event_loop_until_quit().unwrap();
     }
     let reason = app.global::<CreateBridge>().get_mint_reason().to_string();
-    assert_eq!(reason, RUN_WAITS_LINE, "Create step 4 has no wallet-file buttons");
+    assert_eq!(
+        reason, RUN_WAITS_LINE,
+        "Create step 4 has no wallet-file buttons"
+    );
 }
 
 #[test]
