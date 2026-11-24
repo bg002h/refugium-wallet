@@ -1587,7 +1587,8 @@ fn w_a2_4_open_reason_after_check() {
     assert!(app.global::<RestoreBridge>().invoke_open_step(5));
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Check");
-    app.global::<ShellBridge>().invoke_navigate(Route::CreateSetup);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
     pump_until(&app, "the Check ends", |a| {
         idle(a) && !has_label(a, "Your Refugium is ready")
     });
