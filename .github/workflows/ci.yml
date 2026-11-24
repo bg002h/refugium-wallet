@@ -64,7 +64,8 @@ on:
     # run gates nothing.
     - cron: '0 6 * * *'
   push:
-    branches: [main, master, 'ci/**']
+    # '!ci/land-*': land-queue.sh --batch dispatches the gating run itself; no push run on its temporary branches (Brian 2026-11-24).
+    branches: [main, master, 'ci/**', '!ci/land-*']
     # Every path but docs (design/**, **/*.md), except the docs files that
     # count as code: ci/run-decision.sh's CODE_DOCS, which the policy job's
     # ci/code-docs-check.sh keeps equal to the re-included files below. The
