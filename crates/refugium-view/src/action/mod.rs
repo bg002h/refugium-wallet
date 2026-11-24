@@ -876,6 +876,42 @@ impl ActionModel {
             blocks: f.blocks,
             mediantime: f.mediantime,
         });
+        let mblock = vm::move_block(&vm::BlockIn {
+            ack: &ack,
+            kind,
+            e,
+            slot,
+            v_reading: vr.as_ref(),
+            m_reading: mr.as_ref(),
+            heights: &hs,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+        });
+        let block_view = mblock.as_ref().map(|b| BlockView {
+            heading: Some(b.heading.clone()),
+            lines: b.body.clone(),
+            move_button: None,
+            sentence: b.sentence.then(|| SentenceView {
+                label: vm::SENTENCE_LABEL,
+                sentence: SENTENCE,
+                text: self.sentence.clone(),
+                hint: if sentence_matches(&self.sentence) {
+                    HINT_MATCH
+                } else {
+                    HINT_NO_MATCH
+                },
+            }),
+            tick: b.tick.clone().map(|label| TickView {
+                label,
+                ticked: self.ticked,
+            }),
+        });
+        let sentence_ok = mblock
+            .as_ref()
+            .is_none_or(|b| !b.sentence || sentence_matches(&self.sentence));
+        let tick_ok = mblock
+            .as_ref()
+            .is_none_or(|b| b.tick.is_none() || self.ticked);
         let deposits = f.v_coins.iter().filter(|c| c.confirmations >= 1).count();
         let fee = self.fee_value().and_then(|rate| {
             let vsize = crate::send::rate::estimate_vsize(deposits, &f.v_descriptor)?;
@@ -940,6 +976,10 @@ impl ActionModel {
         };
         let cont = if let Some(line) = node.job_line() {
             Gate::off(line)
+        } else if !sentence_ok {
+            Gate::off(REASON_SENTENCE)
+        } else if !tick_ok {
+            Gate::off(REASON_TICK)
         } else if fee_note.is_some() {
             Gate::off(vm::REASON_FEE)
         } else if let Some(r) = fee_refusal.clone() {
@@ -972,13 +1012,7 @@ impl ActionModel {
             unconfirmed: (all.unconfirmed > 0).then(|| vm::unconfirmed_line(all.unconfirmed, slot)),
             picture,
             details,
-            block: Some(BlockView {
-                heading: None,
-                lines: Vec::new(),
-                move_button: None,
-                sentence: None,
-                tick: None,
-            }), // RED placeholder (S8): replaced by group E
+            block: block_view,
             fee: FieldView {
                 text: self.fee.text().to_owned(),
                 refusal: fee_refusal,

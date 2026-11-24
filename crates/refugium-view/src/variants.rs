@@ -47,6 +47,8 @@ pub(crate) fn box_line_2(vshort: &str) -> String {
     format!("Your signer needs {vshort}'s policy registered before it signs this.")
 }
 
+/// T-VM-53: cannot-tell block heading.
+pub const CANNOT_TELL_HEAD: &str = "Refugium cannot tell when these coins open to your heirs once moved into <E>: your heirs may be able to spend them as soon as the move confirms";
 /// T-VM-27's lead: "Coins moved, from " and `<VNAME>` follow.
 pub const MOVED_LABEL: &str = "Coins moved, from ";
 /// T-VM-29: Details row 4's label.
@@ -746,4 +748,206 @@ pub(crate) fn move_facts(
             .map(|w| w.descriptor.clone())
             .collect(),
     })
+}
+
+/// What the move-in's acknowledgement block asks (VM-6 item 8).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MoveBlock {
+    pub heading: String,
+    pub body: Vec<String>,
+    /// The typed sentence is asked (T-VM-40, T-AC-22).
+    pub sentence: bool,
+    /// The tick box's label (T-VM-43 or T-VM-55), when one is asked.
+    pub tick: Option<String>,
+}
+
+/// What the block is drawn from.
+pub(crate) struct BlockIn<'a> {
+    pub ack: &'a AckKind,
+    pub kind: Option<Kind>,
+    pub e: u64,
+    pub slot: u64,
+    pub v_reading: Option<&'a Reading>,
+    pub m_reading: Option<&'a Reading>,
+    pub heights: &'a Heights,
+    pub blocks: u64,
+    pub mediantime: u64,
+}
+
+/// T-VM-43 / T-VM-55: the tick box's label by the moved coins' opening.
+fn tick_label(o: &Opening, blocks: u64) -> String {
+    let block = |h: u64| format::block(i64::try_from(h).unwrap_or(i64::MAX));
+    match o {
+        Opening::K1 { h } => match days_to_date(i64::try_from(*h).unwrap_or(i64::MAX), blocks) {
+            Some(d) => format!(
+                "I know my heir can spend this from {}, {d} from now.",
+                block(*h)
+            ),
+            None => format!("I know my heir can spend this from {}.", block(*h)),
+        },
+        Opening::K2 { h, date } => format!(
+            "I know my heir can spend this from {} or {date}, whichever comes first.",
+            block(*h)
+        ),
+        Opening::K3 { date } => format!("I know my heir can spend this from {date}."),
+        Opening::K4 => CANNOT_TELL_TICK.to_owned(),
+    }
+}
+
+/// T-VM-45's `<OPENS>`.
+fn opens_text(i: &BlockIn<'_>) -> Option<String> {
+    let (hv, hy) = (i.heights.hv?, i.heights.hy?);
+    let w = |h| when_h(h, i.blocks, i.mediantime);
+    Some(if hv == hy {
+        format!("these coins open to your heirs at {}", w(hv))
+    } else {
+        format!(
+            "your oldest coin opens to your heirs at {} and your newest at {}",
+            w(hv),
+            w(hy)
+        )
+    })
+}
+
+/// The block of VM-6 item 8, or none.
+pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
+    let e_title = epoch_title(i.e);
+    let vs = vshort(i.slot);
+    let hs = i.heights;
+    let after = after_when(&hs.opening, i.blocks);
+    let tick = tick_label(&hs.opening, i.blocks);
+    let w = |h: u64| when_h(h, i.blocks, i.mediantime);
+    let block = |h: i64| format::block(h);
+    let dates = i.m_reading.map(|r| crate::wallet::label::classes(r).dates);
+    let hv_above = |floor: u64| hs.hv.filter(|hv| *hv > floor);
+    if hs.opening == Opening::K4 && !matches!(i.ack, AckKind::None | AckKind::Open) {
+        return Some(MoveBlock {
+            heading: CANNOT_TELL_HEAD.replace("<E>", &e_title),
+            body: vec![CANNOT_TELL_BODY.to_owned()],
+            sentence: *i.ack != AckKind::InsideLead,
+            tick: Some(CANNOT_TELL_TICK.to_owned()),
+        });
+    }
+    match i.ack {
+        AckKind::None => None,
+        AckKind::Open => {
+            let bracket = hv_above(i.blocks)
+                .map(|hv| format!(", while in {vs} they open at {}", w(hv)))
+                .unwrap_or_default();
+            let when = match &dates {
+                Some(crate::wallet::label::Dates::Epoch(h)) => Some(format!("at {}", block(*h))),
+                Some(crate::wallet::label::Dates::Calendar(d)) => Some(format!("on {d}")),
+                Some(crate::wallet::label::Dates::Both(h, d)) => {
+                    Some(if u64::try_from(*h).is_ok_and(|h| h <= i.blocks) {
+                        format!("at {} or on {d}, whichever came first", block(*h))
+                    } else {
+                        format!("on {d}")
+                    })
+                }
+                _ => None,
+            };
+            let body = match when {
+                Some(wh) => format!(
+                    "{e_title} opened to your heirs {wh}. Moved into this wallet, these coins are under that date: your heirs can spend them as soon as the move confirms{bracket}."
+                ),
+                None => format!(
+                    "Moved into this wallet, your heirs can spend these coins as soon as the move confirms{bracket}."
+                ),
+            };
+            Some(MoveBlock {
+                heading: format!(
+                    "{e_title} has opened to your heirs: they can spend these coins as soon as this move confirms"
+                ),
+                body: vec![body],
+                sentence: true,
+                tick: None,
+            })
+        }
+        AckKind::InsideLead => {
+            let after = after?;
+            let es = match &dates {
+                Some(crate::wallet::label::Dates::Epoch(h)) => {
+                    days_to_date(*h, i.blocks).map(|d| {
+                        format!(
+                            "{e_title} opens to your heirs at {}, {d} from now, whatever the wait.",
+                            when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime)
+                        )
+                    })
+                }
+                Some(crate::wallet::label::Dates::Calendar(d)) => Some(format!(
+                    "{e_title} opens to your heirs on {d}, whatever the wait."
+                )),
+                Some(crate::wallet::label::Dates::Both(h, d)) => Some(format!(
+                    "{e_title} opens to your heirs at {} or on {d}, whichever comes first, whatever the wait.",
+                    when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime)
+                )),
+                _ => None,
+            };
+            let bracket = match (hs.hv, hs.h) {
+                (Some(hv), Some(h)) if hv > h => {
+                    format!(", sooner than in {vs}, at {}", w(hv))
+                }
+                _ => String::new(),
+            };
+            let tail =
+                format!("Moved into this wallet, these coins open to your heirs {after}{bracket}.");
+            Some(MoveBlock {
+                heading: format!(
+                    "These coins open to your heirs {after}, once moved into {e_title}"
+                ),
+                body: vec![match es {
+                    Some(es) => format!("{es} {tail}"),
+                    None => tail,
+                }],
+                sentence: false,
+                tick: Some(tick),
+            })
+        }
+        AckKind::Sooner { .. } => {
+            let h = hs.h?;
+            let hd = block(i64::try_from(h).unwrap_or(i64::MAX));
+            let days = days_to_date(i64::try_from(h).unwrap_or(i64::MAX), i.blocks)
+                .map(|d| format!(", {d} from now"))
+                .unwrap_or_default();
+            Some(MoveBlock {
+                heading: format!(
+                    "These coins open to your heirs sooner once moved into {e_title}: from {hd}{days}"
+                ),
+                body: vec![format!(
+                    "In {vs} {}. Moved into this wallet, they all open to your heirs at {}, so some or all of them open sooner than they do now.",
+                    opens_text(i)?,
+                    w(h)
+                )],
+                sentence: true,
+                tick: Some(tick),
+            })
+        }
+        AckKind::Unknown => {
+            let after = after?;
+            let body = if hs.hv.is_none() || hs.hy.is_none() {
+                format!(
+                    "Refugium cannot tell when the coins in {vs} open to your heirs, so it cannot tell whether this move opens them sooner. Moved into this wallet, these coins open to your heirs {after}."
+                )
+            } else {
+                format!(
+                    "Refugium cannot turn {e_title}'s date into a block height, so it cannot tell whether this move opens these coins sooner. In {vs} {}. Moved into this wallet, these coins open to your heirs {after}.",
+                    opens_text(i)?
+                )
+            };
+            Some(MoveBlock {
+                heading: format!(
+                    "Moved into {e_title}, these coins open to your heirs {after}, which may be sooner than they do now"
+                ),
+                body: vec![body],
+                sentence: true,
+                tick: Some(tick),
+            })
+        }
+        AckKind::CannotTell => Some(MoveBlock {
+            heading: CANNOT_TELL_HEAD.replace("<E>", &e_title),
+            body: vec![CANNOT_TELL_BODY.to_owned()],
+            sentence: true,
+            tick: Some(CANNOT_TELL_TICK.to_owned()),
+        }),
+    }
 }

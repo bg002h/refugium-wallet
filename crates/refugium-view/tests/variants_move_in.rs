@@ -1620,7 +1620,13 @@ fn vmp_continue_off_reasons() {
     let v = f.view();
     assert!(!v.cont.enabled);
     assert_eq!(v.cont.reason.as_deref(), f.node.job_line());
-    drop(ticket);
+    f.node.finish_job(
+        ticket,
+        refugium_node::job::JobEnd {
+            reply: None,
+            tip: None,
+        },
+    );
     // (2) the sentence unmatched, then the inside-the-lead box unticked.
     assert_eq!(gate(&f), (false, Some(T_AC_25.to_owned())));
     let f2 = open_fx(
