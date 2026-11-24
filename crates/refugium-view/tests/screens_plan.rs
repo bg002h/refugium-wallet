@@ -3,6 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod balance_support;
+#[path = "regtest_support/cards.rs"]
+mod cards;
 #[allow(dead_code)]
 mod support;
 mod watch_support;
@@ -1457,14 +1459,13 @@ fn scp_coin_opening_no_confirmed() {
         )],
         "T-WS-34"
     );
-    // One unconfirmed output: T-WS-07 at block 1,052,561 and its row T-WS-14.
+    // One unconfirmed output: T-WS-35 (its height is not known yet, W-E5) and its row T-WS-14.
     let w = Wal::new(paths).at(1_000_000).coins(&[(70_000, 0)]);
     let s = w.screen();
     assert_eq!(
         s.card,
         vec![format!(
-            "The oldest coins here open to your heirs at {}.",
-            w.when(1_052_561)
+            "The oldest coins here open to your heirs {WAIT_52560} after they confirm."
         )]
     );
     assert_eq!(
@@ -1521,6 +1522,7 @@ impl<'a> Act<'a> {
             d: &self.d,
             kind: self.kind,
             target_listed: self.target_listed,
+            target_pending: false,
             taproot_text: TAPROOT_TEXT,
             no_any_time_text: NO_ANYTIME_TEXT,
         })
@@ -3120,6 +3122,36 @@ fn act_in(
     answer: Answer,
     kind: ActionKind,
 ) -> ActFx {
+    act_in_at(set, wallets, extra, outs, from, answer, kind, TIP_HEIGHT)
+}
+
+/// [`act`] of one 0.75 sBTC coin, d(0) = Epoch 0, for Move forward at the tip `tip`.
+fn act_tip(wallets: &[(usize, u64, &str)], from: (usize, u64), tip: u64) -> ActFx {
+    let parent = format!("wsh(k{}e{})#aaaaaaaa", from.0, from.1);
+    act_in_at(
+        restore_set(),
+        wallets,
+        Vec::new(),
+        &[send_support::out(1, 0, "0.75000000", 3, &[&parent])],
+        from,
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Move,
+        tip,
+    )
+}
+
+/// [`act_in`] with the tip `tip` (blocks).
+#[allow(clippy::too_many_arguments)]
+fn act_in_at(
+    set: Restore,
+    wallets: &[(usize, u64, &str)],
+    extra: Vec<mr_codec::api::WatchDescriptor>,
+    outs: &[String],
+    from: (usize, u64),
+    answer: Answer,
+    kind: ActionKind,
+    tip: u64,
+) -> ActFx {
     let mut descs: Vec<mr_codec::api::WatchDescriptor> = wallets
         .iter()
         .flat_map(|&(k, e, paths)| send_descs_paths(k, e, paths))
@@ -3129,7 +3161,7 @@ fn act_in(
     let (_, mut b, m, mut node, sc) = send_support::watching_set_in(set, descs, &outs);
     script_read(
         &sc,
-        TIP_HEIGHT,
+        tip,
         &unspent(&outs),
         &balances("0.00000000", "0.00000000"),
     );
@@ -4815,14 +4847,8 @@ fn scp_move_forward_off_target_beyond_export() {
 #[test]
 fn scp_move_forward_target_must_be_listed() {
     let wallets = [(0usize, 0u64, DATE_H), (0, 1, DATE_H)];
-    let f = act(
-        &wallets,
-        (0, 1),
-        &[("0.75000000", 3)],
-        FirstEpoch::Epoch(0),
-        FirstEpoch::Epoch(0),
-        ActionKind::Move,
-    );
+    // Tip 700,000: mr hands out epoch 1 at most, so epoch 2 is beyond whatever the export lists.
+    let f = act_tip(&wallets, (0, 1), 700_000);
     let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 1, "R"));
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
@@ -4833,14 +4859,7 @@ fn scp_move_forward_target_must_be_listed() {
         "T-AC-43"
     );
     // From (0, 0) the target 1 is listed: on with T-AC-07, and T-AC-05 keeps its last sentence.
-    let f = act(
-        &wallets,
-        (0, 0),
-        &[("0.75000000", 3)],
-        FirstEpoch::Epoch(0),
-        FirstEpoch::Epoch(0),
-        ActionKind::Move,
-    );
+    let f = act_tip(&wallets, (0, 0), 700_000);
     let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
     assert_eq!(
         (v[3].1, v[3].2.as_str()),
@@ -4932,9 +4951,7 @@ fn confirm_picture_move_unconfirmed_keeps_cell_row_off() {
     );
     let v = f.view();
     assert!(
-        v.details
-            .iter()
-            .all(|r| r.value != "Empty; the arrival banner clears"),
+        v.details.iter().all(|r| r.value != "Empty"),
         "{:?}",
         v.details
     );
@@ -5011,5 +5028,159 @@ fn canvas_s9_open_epoch_wait_card() {
             .any(|l| l.starts_with("The oldest coins here open to your heirs at")),
         "a wallet not open keeps T-WS-07: {:?}",
         later.card
+    );
+}
+
+/// W-E5 (walk E): a wallet whose coins are all unconfirmed shows its wait counted from confirmation,
+/// not the epoch's date: no "blocks left" count, and the card names the wait, not a block.
+#[test]
+fn scp_walke_we5_unconfirmed_wait() {
+    let paths = wait_dated();
+    let f = act(
+        &[(0, 0, &paths)],
+        (0, 0),
+        &[("0.00150000", 0)],
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    assert_eq!(
+        s.card,
+        vec![format!(
+            "The oldest coins here open to your heirs {WAIT_52560} after they confirm."
+        )],
+        "T-WS-35"
+    );
+    let v = s.visual.expect("a picture");
+    assert_eq!(v.left, "", "no count to the epoch's date");
+}
+
+/// W-E6 and W-A2-3 (walk E, walk A2): Move forward is on only where mr hands the target out: at the
+/// tip 660,000 mr's e_hi is 1 but 0 at the tip less 180 days, so epoch 1 is refused (T-AC-43) though
+/// the export lists it; at tip 750,000 mr hands epoch 1 out.
+#[test]
+fn scp_walke_we6_move_target_range() {
+    let wallets = [(0usize, 0u64, DATE_H), (0, 1, DATE_H)];
+    let answer: Answer = Arc::new(|_, _| FirstEpoch::Epoch(0));
+    let f = act_in_at(
+        restore_set(),
+        &wallets,
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        answer.clone(),
+        ActionKind::Move,
+        660_000,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Epoch I (epoch 1 in mr) lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet."
+        ),
+        "T-AC-43"
+    );
+    let f = act_in_at(
+        restore_set(),
+        &wallets,
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        answer,
+        ActionKind::Move,
+        750_000,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert!(v[3].1, "on where mr hands epoch 1 out");
+    // W-A2-3: the export kept earlier lists epoch 0 only: off, with a reason that is true.
+    let f = act_in_at(
+        restore_set(),
+        &wallets[..1],
+        Vec::new(),
+        &[send_support::out(
+            1,
+            0,
+            "0.75000000",
+            3,
+            &["wsh(k0e0)#aaaaaaaa"],
+        )],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(0)),
+        ActionKind::Move,
+        750_000,
+    );
+    let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, 0, "R"));
+    assert_eq!(
+        (v[3].1, v[3].2.as_str()),
+        (
+            false,
+            "Epoch I (epoch 1 in mr) is within an heir's default recovery scan now, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium, and Move forward turns on."
+        ),
+        "T-AC-44"
+    );
+}
+
+/// W-E6 (review s2 I2a): on a card whose epoch axis is time, mr's e_hi uses the median time less
+/// 180 days (MARGIN_SECONDS), not the raw median time. The card has `after(T + 4,000,000 s)` and
+/// epochs one year apart: at the tip time e_hi is 11, at the tip time less 180 days it is 10. So
+/// epoch 10 is handed out and epoch 11 is refused with T-AC-43.
+#[test]
+fn scp_walke_we6_move_target_time_margin() {
+    let anchor = support::TIP_TIME + 4_000_000;
+    let minted = cards::mint(
+        &format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({anchor}))))"),
+        2,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::Seconds(31_536_000),
+    );
+    let go = |src: u64| {
+        let wallets = [(0usize, src, DATE_CAL), (0, src + 1, DATE_CAL)];
+        let f = act_in_at(
+            restore_set_in(&minted.card),
+            &wallets,
+            Vec::new(),
+            &[send_support::out(
+                1,
+                0,
+                "0.75000000",
+                3,
+                &[format!("wsh(k0e{src})#aaaaaaaa").as_str()],
+            )],
+            (0, src),
+            Arc::new(|_, _| FirstEpoch::Epoch(0)),
+            ActionKind::Move,
+            TIP_HEIGHT,
+        );
+        let v = lines(&f.b.wallet_actions(&f.m, &f.node, 0, src, "R"));
+        (v[3].1, v[3].2.clone())
+    };
+    let (on10, why10) = go(9);
+    assert!(
+        on10,
+        "target 10 is within e_hi at the tip time less 180 days: {why10}"
+    );
+    let (on, why) = go(10);
+    assert!(
+        !on,
+        "target 11 is beyond e_hi at the tip time less 180 days: {why}"
+    );
+    assert!(
+        why.contains("beyond what an heir's default recovery scan finds today"),
+        "T-AC-43: {why}"
     );
 }

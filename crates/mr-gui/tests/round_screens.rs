@@ -5647,6 +5647,25 @@ fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
+/// Fold rw181 I-1 (review-walk-create-1122): a run that waits from Restore's item 3, seen at Create's
+/// step 4 (no buttons below there), keeps Restore's own line: "open Restore, step 6".
+#[test]
+fn fold_rw181_i1_mint_gate_names_restore_step6() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = at_wallet_file(&sc);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    for _ in 0..5 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+    }
+    let reason = app.global::<CreateBridge>().get_mint_reason().to_string();
+    assert_eq!(
+        reason, RUN_WAITS_LINE,
+        "Create step 4 has no wallet-file buttons"
+    );
+}
+
 #[test]
 fn walk1_m2_wallet_file_wait_line() {
     let sc = ScriptedCore::new().synced(now());

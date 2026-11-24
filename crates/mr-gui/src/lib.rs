@@ -34,3 +34,4 @@ pub mod test_hooks;
 pub mod ui;
 pub mod wizard;
 pub mod worker;
+pub mod zero_free;

@@ -3015,6 +3015,7 @@ dependencies = [
  "i-slint-core",
  "libc",
  "mr-codec",
+ "mr-gui-ui",
  "png",
  "refugium-node",
  "refugium-view",
@@ -3023,9 +3024,16 @@ dependencies = [
  "sha2",
  "skrifa",
  "slint",
- "slint-build",
  "windows-sys 0.52.0",
  "zeroize",
+]
+
+[[package]]
+name = "mr-gui-ui"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "slint",
+ "slint-build",
 ]
 
 [[package]]

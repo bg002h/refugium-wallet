@@ -1,0 +1,28 @@
+[package]
+name = "mr-gui-ui"
+description = "Refugium Wallet desktop app: the Slint-generated UI module, compiled once in its own crate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+# No [lints] table here on purpose: the generated Slint module emits
+# `.unwrap()` (addendum G-5a). This crate holds no hand-written code beyond
+# the include and build.rs, which carries the deny.
+
+[lib]
+name = "mr_gui_ui"
+path = "src/lib.rs"
+# B1: the generated module (tens of MB of Rust) must compile once per job. A
+# test harness or doctest build of this crate would compile it a second time.
+test = false
+doctest = false
+
+[dependencies]
+slint = { workspace = true }
+
+[build-dependencies]
+slint-build = { workspace = true }

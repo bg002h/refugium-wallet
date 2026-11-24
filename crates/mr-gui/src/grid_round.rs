@@ -408,7 +408,8 @@ fn cell_tab(app: &AppWindow, k: i32, e: i32, back: bool) -> bool {
     };
     let Some(next) = next else { return false };
     let (scroll, track) = (b.get_scroll_x(), b.get_track_w());
-    let hidden = next.x < scroll || next.x + 124.0 > scroll + track;
+    // The marker's 104 px at the right edge are not cells' (W-E4, as the slint `reveal`).
+    let hidden = next.x < scroll || next.x + 124.0 > scroll + track - 104.0;
     if hidden {
         b.set_focus_k(next.k);
         b.set_focus_e(next.e);
@@ -441,7 +442,7 @@ pub fn refresh_markers(app: &AppWindow) {
         };
         let mut best: Option<(i32, i32, i32)> = None; // rank, tag kind, e
         for c in row.cells.iter() {
-            if c.x + 124.0 <= scroll + track {
+            if c.x + 124.0 <= scroll + track - 104.0 {
                 continue;
             }
             let rank = if c.tag_kind == 2 {
@@ -843,7 +844,7 @@ fn render(app: &AppWindow) {
     b.set_rows_h(y);
     b.set_earlier_button(layout.earlier_button.clone().unwrap_or_default().into());
     b.set_scroll_width(px(layout.scroll_width));
-    let max = (px(layout.scroll_width) - b.get_track_w()).max(0.0);
+    let max = (px(layout.scroll_width) - (b.get_track_w() - 104.0)).max(0.0);
     b.set_scroll_x(b.get_scroll_x().clamp(0.0, max));
     // The cells and the order button read a focus request when they are made (their `init`), so it is set
     // before the rows are; one not taken (its cell is not drawn) is cleared at the next read.

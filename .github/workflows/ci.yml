@@ -58,8 +58,14 @@ name: CI
 # (scripts/ci-windows-mingw.sh keeps its MinGW tree there).
 
 on:
+  schedule:
+    # Nightly, 06:00 UTC = 23:00 Phoenix (MST, no DST; Brian 2026-11-24): runs
+    # the Windows job and the regtest job (Brian 2026-11-24). A red nightly
+    # run gates nothing.
+    - cron: '0 6 * * *'
   push:
-    branches: [main, master, 'ci/**']
+    # '!ci/land-*': land-queue.sh --batch dispatches the gating run itself; no push run on its temporary branches (Brian 2026-11-24).
+    branches: [main, master, 'ci/**', '!ci/land-*']
     # Every path but docs (design/**, **/*.md), except the docs files that
     # count as code: ci/run-decision.sh's CODE_DOCS, which the policy job's
     # ci/code-docs-check.sh keeps equal to the re-included files below. The
@@ -156,6 +162,10 @@ on:
         type: choice
         options: [self-hosted, github, land]
         default: self-hosted
+      full:
+        description: "also run the Windows job and regtest (nightly-only otherwise)"
+        type: boolean
+        default: false
 
 # A newer push to a PR cancels that PR's stale run; runs on pushes to main (and
 # manual runs) are never cancelled.
@@ -285,7 +295,7 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo fmt --all --check
       # Debug profile at opt-level 2: debug_assertions (and the test hooks)
       # stay on. Never --release here.
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --exclude mr-gui-ui --all-targets --no-fail-fast
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
@@ -321,17 +331,18 @@ jobs:
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib --target x86_64-pc-windows-gnu -- -D warnings
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest; x86_64-pc-windows-gnu)
-    # Advisory (Brian 2026-11-04): runs on a push to the default branch or a
-    # tag, a manual run, and a ready (non-draft) pull request whose head branch
-    # does not start with `release-` and has no -alpha, -beta or -rc in it. A
-    # draft or prerelease pull request shows this job SKIPPED.
+    # Advisory. Nightly only (Brian 2026-11-24): runs on the schedule and on a
+    # manual run with `full` set; every push and pull request shows this job
+    # SKIPPED. A red nightly run gates nothing.
     needs: decide
-    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/'))) || (github.event_name == 'pull_request' && !github.event.pull_request.draft && !startsWith(github.head_ref, 'release-') && !contains(github.head_ref, '-alpha') && !contains(github.head_ref, '-beta') && !contains(github.head_ref, '-rc'))) }}
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"windows-latest"' || '["self-hosted", "Windows"]') }}
     env:
       RUSTUP_TOOLCHAIN: '1.92.0-x86_64-pc-windows-gnu'
@@ -426,25 +437,18 @@ jobs:
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: scripts/ci-fetch.sh
-      - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
+      - run: cargo nextest run --locked --workspace --exclude mr-gui-ui --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
       - run: cargo test --locked --workspace --doc --target x86_64-pc-windows-gnu
       # No clippy here: the clippy job runs the same clippy for this target on
       # every event this job runs on.
 
   policy:
     # cargo-deny against the pinned advisory DB, the codec check, and the
-    # unwrap/expect deny check (each with its self-test), then (folded in from
-    # the regtest job, CI speed-up B3) plan lane D23 (D23-2): the regtest rows
-    # on Bitcoin Core 31.1 and 26.0 (scripts/regtest.sh; each fails on a short
-    # or failing count), clippy on the feature-gated code, and checks that
-    # neither the release graph nor any Cargo.toml dependency enables
-    # `test-regtest` (PMD-1). Core is fetched by ci/regtest/get-core.sh,
-    # pinned by SHA-256; every build step runs offline. scripts/regtest.sh
-    # reads nextest's `Summary` line from its log; with the workflow's
-    # CARGO_TERM_COLOR=always that line carries colour codes and the script
-    # finds no count ("no rows run"), so its two steps set CARGO_TERM_COLOR
-    # to never.
-    name: regtest, deny, codec check, unwrap deny
+    # unwrap/expect deny check (each with its self-test), then plan lane D23
+    # (D23-2): clippy on the feature-gated code, and checks that neither the
+    # release graph nor any Cargo.toml dependency enables `test-regtest`
+    # (PMD-1). The regtest rows themselves run in the nightly `regtest` job.
+    name: deny, codec check, unwrap deny
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
@@ -480,6 +484,48 @@ jobs:
         run: bash ci/code-docs-check.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
+      - name: No release graph enables test-regtest
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
+      - name: No Cargo.toml dependency enables test-regtest (dev-dependencies included)
+        run: |
+          if git grep -nE '(^|[{,[:space:]])features *= *\[[^]]*test-regtest' -- '*Cargo.toml'; then
+            echo "a Cargo.toml dependency enables test-regtest" >&2
+            exit 1
+          fi
+
+  regtest:
+    # Nightly only (Brian 2026-11-24; split out of the policy job): the regtest
+    # rows on Bitcoin Core 31.1 and 26.0 (scripts/regtest.sh; each fails on a
+    # short or failing count). Core is fetched by ci/regtest/get-core.sh,
+    # pinned by SHA-256; every build step runs offline. scripts/regtest.sh
+    # reads nextest's `Summary` line from its log; with the workflow's
+    # CARGO_TERM_COLOR=always that line carries colour codes and the script
+    # finds no count ("no rows run"), so its two steps set CARGO_TERM_COLOR
+    # to never. A red nightly run gates nothing.
+    name: regtest (nightly)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
+    steps:
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
+      - name: Enter the devShell once (realises it; fails early without Nix)
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
       - name: Fetch Bitcoin Core 31.1 and 26.0 (pinned SHA-256)
         run: |
           core31=$(ci/regtest/get-core.sh 31.1)
@@ -492,12 +538,3 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/regtest.sh "$CORE26"
         env:
           CARGO_TERM_COLOR: never
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
-      - name: No release graph enables test-regtest
-        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'
-      - name: No Cargo.toml dependency enables test-regtest (dev-dependencies included)
-        run: |
-          if git grep -nE '(^|[{,[:space:]])features *= *\[[^]]*test-regtest' -- '*Cargo.toml'; then
-            echo "a Cargo.toml dependency enables test-regtest" >&2
-            exit 1
-          fi
