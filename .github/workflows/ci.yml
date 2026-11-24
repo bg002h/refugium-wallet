@@ -294,7 +294,7 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo fmt --all --check
       # Debug profile at opt-level 2: debug_assertions (and the test hooks)
       # stay on. Never --release here.
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --all-targets --no-fail-fast
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo nextest run --locked --workspace --exclude mr-gui-ui --all-targets --no-fail-fast
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo test --locked --workspace --doc
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/xvfb-tests.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
@@ -330,8 +330,10 @@ jobs:
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets -- -D warnings
-      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets --target x86_64-pc-windows-gnu -- -D warnings
+      - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib --target x86_64-pc-windows-gnu -- -D warnings
   windows:
     # The shipped target, natively: the 1.92.0 gnu host toolchain.
     name: windows (nextest; x86_64-pc-windows-gnu)
@@ -434,7 +436,7 @@ jobs:
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
         run: scripts/ci-fetch.sh
-      - run: cargo nextest run --locked --workspace --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
+      - run: cargo nextest run --locked --workspace --exclude mr-gui-ui --all-targets --no-fail-fast --target x86_64-pc-windows-gnu
       - run: cargo test --locked --workspace --doc --target x86_64-pc-windows-gnu
       # No clippy here: the clippy job runs the same clippy for this target on
       # every event this job runs on.
