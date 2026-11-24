@@ -35,6 +35,9 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod overview;
+pub(crate) use overview::refuge_removed;
+
 /// What a worker thread hands back.
 pub(crate) enum JobDone {
     Create(Result<OpenFile, CreateError>),
@@ -68,6 +71,9 @@ pub(crate) struct SaveState {
     session: SaveSession,
     save_dialog: Option<SaveDialog>,
     open_dialog: Option<OpenDialog>,
+    /// The overview's per-refuge state: the refuge whose Delete asked FH-17, and the rows,
+    /// check lines and choices last pushed to the bridge (so a redraw keeps a field's focus).
+    ov: overview::Ov,
     timer: AutosaveDelay,
     tx: Sender<JobDone>,
     rx: Receiver<JobDone>,
@@ -129,6 +135,7 @@ impl SaveState {
             session: SaveSession::new(),
             save_dialog: None,
             open_dialog: None,
+            ov: overview::Ov::default(),
             timer: AutosaveDelay::default(),
             tx,
             rx,
@@ -227,6 +234,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     b.set_save_reason(texts::T4.into());
     b.set_open_reason(texts::T9.into());
 
+    overview::wire(app, ctl);
     let svc = ctl.borrow().save.svc.clone();
     b.on_names_a_file(move |text| {
         let mut probe = SaveDialog::new(&svc.borrow());
@@ -606,6 +614,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     }
     b.set_delete_question(asked.unwrap_or_default().into());
     draw_list(&b, &mut ctl.save);
+    overview::push(app, ctl);
     if let Some(d) = &ctl.save.save_dialog {
         if ctl.save.save_as_waiting {
             // Save as waits for the save that runs (D5): T7 shows, the buttons wait.
@@ -1274,6 +1283,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         // SL-E36: a Close whose save failed asks the close question, the failure in its message line.
         ask_after_failed_close(app, c);
     }
+    overview::done_continue(app, c);
     refresh(app, c);
     let again = {
         let ctl = c.borrow();

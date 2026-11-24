@@ -5,7 +5,7 @@
 // rule and text is refugium-node's (src/node_screen.rs sets NodeBridge);
 // this screen only shows it and forwards the holder's actions.
 import { Motion, Theme } from "../theme.slint";
-import { ArriveIn, Heading, IceButton } from "../widgets.slint";
+import { ArriveIn, FadeInText, Heading, IceButton } from "../widgets.slint";
 import { GuardedField, PageTitle, RoundPage, SelectableNotice, SelectableText, StepKicker } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 
@@ -339,7 +339,8 @@ export component NodeForm inherits Rectangle {
                 enabled: NodeBridge.can-connect;
                 clicked => { NodeBridge.connect(); }
             }
-            if NodeBridge.job-running: Text {
+            // M4: the line arrives over 220 ms (it was the Footer's; the Footer left this round, E14).
+            if NodeBridge.job-running: FadeInText {
                 text: NodeBridge.job-line;
                 font-family: Theme.body;
                 font-size: Theme.body-size;

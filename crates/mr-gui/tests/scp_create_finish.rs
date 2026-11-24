@@ -419,8 +419,8 @@ fn minted_preset(app: &AppWindow) {
 /// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
 /// minted under it), not by pressing Mint.
 fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
-    by_role(app, AccessibleRole::Button, "Create a Refugium")
-        .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
+    by_role(app, AccessibleRole::Button, "Create a New Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a New Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
@@ -996,7 +996,7 @@ fn journey_back_to_start_from_dashboard() {
     press(&app, "Back to start");
     settle(&app);
     assert_eq!(route(&app), Route::Start);
-    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
+    assert!(has_label(&app, "Create a New Refugium"), "Start's entries");
     assert!(
         has_label(&app, "Return to your work"),
         "the unsaved work is offered back"
@@ -1030,7 +1030,7 @@ fn journey_second_refugium_is_fresh() {
     );
     press(&app, "Back to start");
     settle(&app);
-    press(&app, "Create a Refugium");
+    press(&app, "Create a New Refugium");
     settle(&app);
     assert!(has_label(&app, "Close without saving"), "the New question");
     press(&app, "Close without saving");

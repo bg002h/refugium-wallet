@@ -35,10 +35,10 @@ fn start_screen_lists_every_profile() {
     // Rewritten in D23-2 (plan lane D23, "Existing tests and goldens"; PMD-6,
     // UI §6 "This round"): no profile picker and no lost-computer report;
     // "Connect to your node" and "Open a Refugium from its plates". D23-3 adds
-    // "Create a Refugium" (UI §6 "This round": the first of the three).
+    // "Create a New Refugium" (UI §6 "This round": the first of the three).
     let app = app();
     assert_eq!(route(&app), Route::Start);
-    assert!(has_label(&app, "Create a Refugium"));
+    assert!(has_label(&app, "Create a New Refugium"));
     assert!(has_label(&app, "Connect to your node"));
     assert!(has_label(&app, "Open a Refugium from its plates"));
     assert!(has_label(&app, "Open saved work"));
@@ -59,7 +59,7 @@ fn start_screen_lists_every_profile() {
     assert_eq!(
         buttons,
         [
-            "Create a Refugium",
+            "Create a New Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node"

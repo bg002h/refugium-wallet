@@ -504,6 +504,26 @@ fn m4_action_notice_arrives_in_220ms() {
 }
 
 #[test]
+fn m4_job_line_arrives_in_220ms() {
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    app.show().unwrap();
+    let n = app.global::<NodeBridge>();
+    n.set_show_retry(true);
+    n.set_state_text("The node is not reachable.".into());
+    n.set_job_line("Connecting to your node".into());
+    app.global::<ShellBridge>().set_route(Route::Node);
+    let _ = rects(app.window());
+    ms(900);
+    origin(&app, true);
+    let before = rects(app.window());
+    n.set_job_running(true);
+    assert_arrives(app.window(), &before, "job line");
+}
+
+#[test]
 fn m4_start_refusal_arrives_in_220ms() {
     i_slint_backend_testing::init_no_event_loop();
     let app = AppWindow::new().unwrap();
@@ -513,7 +533,7 @@ fn m4_start_refusal_arrives_in_220ms() {
     // The start screen's own entrance (M6) is over before the refusal arrives.
     let _ = rects(app.window());
     ms(900);
-    pointer_origin(&app, "Create a Refugium");
+    pointer_origin(&app, "Create a New Refugium");
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
         .set_open_refusal("Nothing to open here.".into());
@@ -623,7 +643,7 @@ fn m4_job_line_after_a_key_arrives_at_once() {
     n.set_show_retry(true);
     n.set_state_text("The node is not reachable.".into());
     n.set_job_line("Connecting to your node".into());
-    pointer_origin(&app, "Create a Refugium");
+    pointer_origin(&app, "Create a New Refugium");
     key_origin(&app);
     let before = rects(app.window());
     n.set_job_running(true);
@@ -635,7 +655,7 @@ fn m4_job_line_after_a_key_arrives_at_once() {
 fn m4_start_refusal_after_a_key_arrives_at_once() {
     let app = start_app();
     ms(900);
-    pointer_origin(&app, "Create a Refugium");
+    pointer_origin(&app, "Create a New Refugium");
     key_origin(&app);
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
@@ -1391,7 +1411,7 @@ fn m11_minted_icon_and_title_show_at_once_by_key() {
 fn rw126_key_inside_a_dialog_then_next_dialog_shows_at_once() {
     let app = start_app();
     ms(900);
-    pointer_origin(&app, "Create a Refugium");
+    pointer_origin(&app, "Create a New Refugium");
     let sl = app.global::<SaveLoadBridge>();
     sl.set_mint_question("Mint it?".into());
     let _ = boxes(app.window());

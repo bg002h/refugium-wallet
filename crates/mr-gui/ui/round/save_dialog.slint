@@ -393,41 +393,6 @@ export component SlMintQuestion inherits Modal {
     }
 }
 
-// T30 (SL-11 "Continuing a minted setup"): on opening a minted setup with no engraving recorded.
-export component SlReopenQuestion inherits Modal {
-    init => { reopen-continue.focus(); }
-    focus-first => { reopen-continue.focus(); }
-    focus-last => { reopen-back.focus(); }
-    cancel => { if (SaveLoadBridge.reopen-back-enabled) { SaveLoadBridge.reopen-back(); } }
-    VerticalLayout {
-        spacing: 14px;
-        Text { text: SaveLoadBridge.reopen-question; color: Theme.text; wrap: word-wrap; }
-        if SaveLoadBridge.reopen-message != "": SelectableNotice { text: SaveLoadBridge.reopen-message; in-page: false; }
-        if SaveLoadBridge.reopen-busy: BusyLine { }
-        HorizontalLayout {
-            spacing: 12px;
-            alignment: start;
-            reopen-continue := IceButton {
-                label: SaveLoadBridge.reopen-continue-label;
-                primary: true;
-                enabled: SaveLoadBridge.reopen-continue-enabled;
-                clicked => { SaveLoadBridge.reopen-continue(); }
-            }
-            reopen-restore := IceButton {
-                label: "Open in Restore";
-                enabled: SaveLoadBridge.reopen-restore-enabled;
-                clicked => { SaveLoadBridge.reopen-restore(); }
-            }
-            reopen-back := IceButton {
-                label: "Go back";
-                enabled: SaveLoadBridge.reopen-back-enabled;
-                clicked => { SaveLoadBridge.reopen-back(); }
-            }
-        }
-    }
-}
-
-// The close-and-open question (SL-5, SL-E35), T32's saved form: "Close and open" is the default.
 export component SlOpenQuestionSaved inherits Modal {
     init => { oq-close.focus(); }
     focus-first => { oq-close.focus(); }
