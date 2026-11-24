@@ -186,8 +186,9 @@ pub fn main_descs(e: u64, paths: &str) -> Vec<WatchDescriptor> {
 
 /// Variant (0, e, s)'s receive and change descriptors.
 pub fn variant_descs(e: u64, s: u64, paths: &str, real: bool) -> Vec<WatchDescriptor> {
+    // mr writes `; row: <row>` into the label of every slot above 0.
     let label = format!(
-        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; row: keep keep; shape 0 (id 01020300)"
     );
     let receive = if real && s == 1 {
         REAL_DESC.to_owned()
@@ -412,8 +413,9 @@ impl Fx {
 
 /// Variant (0, e, s)'s receive label.
 pub fn variant_label(e: u64, s: u64, paths: &str) -> String {
+    // mr writes `; row: <row>` into the label of every slot above 0.
     format!(
-        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; row: keep keep; shape 0 (id 01020300)"
     )
 }
 

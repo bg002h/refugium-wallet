@@ -252,6 +252,12 @@ pub fn read_label(label: &str) -> Option<Reading> {
     if !head.starts_with("member (") || !head.contains(": chain ") || !shape.starts_with("shape ") {
         return None;
     }
+    // mr writes `row: <row>` into every variant's label; it is not a path part.
+    let paths: Vec<&str> = paths
+        .iter()
+        .copied()
+        .filter(|p| !p.starts_with("row: "))
+        .collect();
     if paths.is_empty() {
         return None;
     }
