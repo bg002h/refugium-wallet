@@ -7,7 +7,8 @@
 #
 # It refuses to run (exit 2, naming both versions) when the installed `mr` is
 # not the one the specs name ("Re-baselined pin" in the s4, s5 and s6 specs) or
-# the installed `mnemonic` is below the version the s5 spec names.
+# the `mnemonic` first in PATH is below the version the s5 spec names (the s5
+# gui-cmd rows run the bare word `mnemonic`, so PATH decides; MNEMONIC is not read).
 #
 # It does NOT check anything itself, and it does not run the plan gates
 # (plan-*-gate.sh) or w14s4-spec-gate.sh (not in the standing list).
@@ -24,19 +25,22 @@ export SL_BASE_REV=${SL_BASE_REV:-9565dc06a13cf1f9da5b21ab5122ffc4d93305b1}
 
 # Version guard: the specs' "Re-baselined pin" paragraphs name the mr the rows
 # were run on; the s5 spec's S5-C00 row names the least mnemonic.
-MR_BIN=${MR:-mr}; MNEMONIC_BIN=${MNEMONIC:-mnemonic}
+MR_BIN=${MR:-mr}
 pin_mr=$(grep -h '^\*\*Re-baselined pin' design/SPEC_w14s2_s4_create.md design/SPEC_w14s2_s5_seeds.md design/SPEC_w14s2_s6_kits.md | grep -o '`mr [^`]*`')
 [ "$(printf '%s\n' "$pin_mr" | wc -l)" = 3 ] && [ "$(printf '%s\n' "$pin_mr" | sort -u | wc -l)" = 1 ] || { echo "spec-gates: the s4, s5 and s6 specs do not each name the same one pinned mr" >&2; exit 2; }
 want_mr=$(printf '%s\n' "$pin_mr" | head -1); want_mr=${want_mr#\`}; want_mr=${want_mr%\`}
+command -v "$MR_BIN" >/dev/null 2>&1 || { echo "spec-gates: refusing to run: mr not found ('$MR_BIN'); the specs name '$want_mr' (build mr at that rev, or set MR=<path>)" >&2; exit 2; }
 have_mr=$("$MR_BIN" --version 2>&1 | head -1)
 if [ "$have_mr" != "$want_mr" ]; then
   echo "spec-gates: refusing to run: installed '$have_mr' but the specs name '$want_mr' (build mr at that rev, or set MR=<path>)" >&2
   exit 2
 fi
 want_mn=$(sed -n 's/^out>= mnemonic \([0-9.]*\)$/\1/p' design/SPEC_w14s2_s5_seeds.md | head -1)
-have_mn=$("$MNEMONIC_BIN" --version 2>&1 | sed -n 's/^mnemonic \([0-9][0-9.]*\).*/\1/p' | head -1)
+# the sub-gates take MNEMONIC from the environment: pin it to the PATH word the s5 rows run
+export MNEMONIC=mnemonic
+have_mn=$(command -v mnemonic >/dev/null 2>&1 && mnemonic --version 2>&1 | sed -n 's/^mnemonic \([0-9][0-9.]*\).*/\1/p' | head -1)
 if [ -z "$want_mn" ] || [ -z "$have_mn" ] || [ "$(printf '%s\n%s\n' "$want_mn" "$have_mn" | sort -V | head -1)" != "$want_mn" ]; then
-  echo "spec-gates: refusing to run: installed mnemonic '${have_mn:-none}' but the s5 spec names mnemonic $want_mn or later (set MNEMONIC=<path>)" >&2
+  echo "spec-gates: refusing to run: the mnemonic first in PATH is '${have_mn:-not found}' but the s5 spec names mnemonic $want_mn or later (put mnemonic $want_mn or later first in PATH)" >&2
   exit 2
 fi
 
