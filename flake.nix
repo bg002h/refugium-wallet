@@ -97,6 +97,23 @@
       mingwCC = "${mingw.stdenv.cc}/bin/${mingw.stdenv.cc.targetPrefix}cc";
       mingwAR = "${mingw.stdenv.cc.bintools.bintools}/bin/${mingw.stdenv.cc.targetPrefix}ar";
 
+      # Shared by the default and xvfb shells. The two must give cargo the same
+      # PKG_CONFIG_PATH, NIX_CFLAGS_COMPILE and NIX_LDFLAGS: the Linux CI jobs
+      # float over runners that keep one cargo target dir each, and a changed
+      # value reruns the fontconfig-sys and x11-dl build scripts and rebuilds
+      # the whole Slint chain and mr-gui (CI speed-up B8). The xvfb shell
+      # therefore adds its tools through PATH (shellHook), not nativeBuildInputs.
+      defaultShellAttrs = {
+        nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny ];
+        buildInputs = [ pkgs.fontconfig pkgs.freetype ];
+        depsBuildBuild = [ mingw.stdenv.cc ];
+        CC_x86_64_pc_windows_gnu = mingwCC;
+        AR_x86_64_pc_windows_gnu = mingwAR;
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
+        # Linking (not just clippy): std's `-l:libpthread.a`, as in `windows`.
+        CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
+      };
+
       # G-12: windows-sys's raw-dylib import libraries are made by rustc under
       # $TMPDIR/rustc*/ and passed by absolute path; mingw ld sorts .idata
       # sections by input path, so the import order would depend on where
@@ -198,16 +215,7 @@
       # A shell with the pinned toolchain and the mingw cross compiler, for
       # `cargo clippy --target x86_64-pc-windows-gnu` (CI) and local work.
       devShells.${system} = {
-        default = pkgs.mkShell {
-          nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny ];
-          buildInputs = [ pkgs.fontconfig pkgs.freetype ];
-          depsBuildBuild = [ mingw.stdenv.cc ];
-          CC_x86_64_pc_windows_gnu = mingwCC;
-          AR_x86_64_pc_windows_gnu = mingwAR;
-          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
-          # Linking (not just clippy): std's `-l:libpthread.a`, as in `windows`.
-          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
-        };
+        default = pkgs.mkShell defaultShellAttrs;
 
         # The G-13 job (scripts/ci-fetch.sh --nix, scripts/g13-repro.sh and
         # G-8's scripts/g8-portable-check.sh) takes its tools from here, not
@@ -255,9 +263,10 @@
                 <cachedir prefix="xdg">fontconfig</cachedir>
               </fontconfig>
             '';
-          in pkgs.mkShell {
-            nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.xorg-server pkgs.xdotool ];
-            buildInputs = [ pkgs.fontconfig pkgs.freetype ];
+          in pkgs.mkShell (defaultShellAttrs // {
+            shellHook = ''
+              export PATH=${pkgs.xorg-server}/bin:${pkgs.xdotool}/bin:$PATH
+            '';
             LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibs;
             __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
             LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
@@ -269,7 +278,7 @@
             XKB_CONFIG_ROOT = "${pkgs.xkeyboard_config}/share/X11/xkb";
             # scripts/w38-xvfb-diag.sh's real X11 key events (UI D24-E31 item 6).
             W38_XDOTOOL = "${pkgs.xdotool}/bin/xdotool";
-          };
+          });
       };
     };
 }
