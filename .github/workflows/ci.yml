@@ -59,10 +59,10 @@ name: CI
 
 on:
   schedule:
-    # Nightly, 10:00 UTC (03:00 MST), after the 01:30 MST mutation lane: runs
+    # Nightly, 06:00 UTC = 23:00 Phoenix (MST, no DST; Brian 2026-11-24): runs
     # the Windows job and the regtest job (Brian 2026-11-24). A red nightly
     # run gates nothing.
-    - cron: '0 10 * * *'
+    - cron: '0 6 * * *'
   push:
     branches: [main, master, 'ci/**']
     # Every path but docs (design/**, **/*.md), except the docs files that
