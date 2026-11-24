@@ -3614,6 +3614,10 @@ impl create::CreateApi for HoldApi {
     }
 }
 
+/// The rail's node mark (rw194 fold I-1, board D7 form) is a PulseDot drawn on every route that
+/// shows the rail; Start has none. After Open or Continue the route is Create's, so it adds one.
+const RAIL_NODE_DOT: usize = 1;
+
 fn pulse_dots(app: &AppWindow) -> usize {
     ElementHandle::find_by_element_type_name(app, "PulseDot").count()
 }
@@ -3668,8 +3672,12 @@ fn h2_continue_shows_working_pulse() {
     assert_eq!(route(&app), Route::CreateSetup);
     assert_eq!(
         pulse_dots(&app),
-        idle_dots,
+        idle_dots + RAIL_NODE_DOT,
         "the pulse stays after Continue"
+    );
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the working line stays after Continue"
     );
 }
 
@@ -3700,7 +3708,15 @@ fn h2_open_shows_working_pulse() {
     knobs.hold_read.store(false, Ordering::SeqCst);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
-    assert_eq!(pulse_dots(&app), idle_dots, "the pulse stays after Open");
+    assert_eq!(
+        pulse_dots(&app),
+        idle_dots + RAIL_NODE_DOT,
+        "the pulse stays after Open"
+    );
+    assert!(
+        !has_label(&app, refugium_view::mr_panel::WORKING),
+        "the working line stays after Open"
+    );
 }
 
 /// A chooser that stays open until the test answers it.
