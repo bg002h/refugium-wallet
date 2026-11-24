@@ -4,15 +4,19 @@
 //! opening and the acknowledgement block (VM-2, VM-6 items 1 and 8) and every text of VM-11. The
 //! action model ([`crate::action`]) draws step 1 and runs Continue's Build job from it.
 //!
-//! SKELETON (plan step S2): every function body is `todo!()`.
+//! Plan groups A and B are built; the later groups' bodies are still `todo!()`.
 #![allow(unused_variables, dead_code, clippy::too_many_arguments)]
 
+use mr_codec::api::WatchDescriptor;
 use refugium_node::node::Node;
 
-use crate::balance::{BalanceModel, FirstEpoch};
+use crate::balance::{BalanceModel, FirstEpoch, sbtc};
+use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 use crate::epoch::Kind;
 use crate::restore::RestoreModel;
-use crate::wallet::{Coin, Reading};
+use crate::wallet::{
+    Coin, Lock, PartKind, Reading, read_label, wallet_descriptor, wallet_open_height,
+};
 
 /// T-VM-06: the button, the crumb part and step 1's title.
 pub const BUTTON_LABEL: &str = "Move them into this wallet";
@@ -116,6 +120,137 @@ pub struct VariantNotices {
     pub notices: Vec<VariantNotice>,
 }
 
+/// One variant's counted outputs by kind.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Tally {
+    /// Every counted output.
+    pub all: u64,
+    /// The confirmed ones.
+    pub confirmed: u64,
+    /// The unconfirmed ones.
+    pub unconfirmed: u64,
+    /// The confirmations of the oldest confirmed output.
+    pub oldest: Option<u64>,
+    /// The confirmations of the youngest confirmed output.
+    pub youngest: Option<u64>,
+    /// How many outputs.
+    pub count: usize,
+}
+
+pub(crate) fn tally(coins: &[Coin]) -> Tally {
+    let mut t = Tally::default();
+    for c in coins {
+        t.count += 1;
+        t.all = t.all.saturating_add(c.sats);
+        if c.confirmations >= 1 {
+            t.confirmed = t.confirmed.saturating_add(c.sats);
+            t.oldest = Some(t.oldest.map_or(c.confirmations, |o| o.max(c.confirmations)));
+            t.youngest = Some(
+                t.youngest
+                    .map_or(c.confirmations, |o| o.min(c.confirmations)),
+            );
+        } else {
+            t.unconfirmed = t.unconfirmed.saturating_add(c.sats);
+        }
+    }
+    t
+}
+
+/// Whether some part of `r` has a `from <YYYY-MM-DD>` lock.
+pub(crate) fn has_from_date(r: &Reading) -> bool {
+    r.parts
+        .iter()
+        .any(|p| p.locks.iter().any(|l| matches!(l, Lock::FromDate(_))))
+}
+
+/// A no-wait variant: every part of its reading has kind `Open` (VM-2).
+pub(crate) fn no_wait(r: &Reading) -> bool {
+    r.parts.iter().all(|p| p.kind == PartKind::Open)
+}
+
+/// `<VSHORT>`.
+pub(crate) fn vshort(slot: u64) -> String {
+    format!("Variant {slot}")
+}
+
+/// A wait of `n` blocks as T-VM-01 writes it: "26,280-block wait (164 to 201 days)".
+fn block_wait(n: u64) -> String {
+    wait_words(n)
+        .replacen(" blocks (", "-block wait (", 1)
+        .replacen(" block (", "-block wait (", 1)
+}
+
+/// `wait_text(n)`, "26,280 blocks (164 to 201 days)".
+pub(crate) fn wait_words(n: u64) -> String {
+    format::wait_text(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// `<VNAME>`: T-VM-01 when the wait is a block count, T-VM-02 for a no-wait variant, else T-VM-03.
+pub(crate) fn vname(slot: u64, r: Option<&Reading>) -> String {
+    match r {
+        Some(r) if r.wait_blocks.is_some() => format!(
+            "Variant {slot}, {}",
+            block_wait(r.wait_blocks.unwrap_or_default())
+        ),
+        Some(r) if no_wait(r) => format!("Variant {slot}, no wait"),
+        _ => vshort(slot),
+    }
+}
+
+/// `<WHEN h>`: `format::block(h)`, then ", " and `about_when(h, tip)` when that answers.
+pub(crate) fn when_h(h: u64, blocks: u64, mediantime: u64) -> String {
+    let tip = Tip {
+        height: i64::try_from(blocks).unwrap_or(i64::MAX),
+        time: i64::try_from(mediantime).unwrap_or(i64::MAX),
+    };
+    let hi = i64::try_from(h).unwrap_or(i64::MAX);
+    match format::about_when(hi, Dating::Live(tip)) {
+        Some(a) => format!("{}, {a}", format::block(hi)),
+        None => format::block(hi),
+    }
+}
+
+/// A coin of `c` confirmations opens, by V's reading (`hv` or `hy`): none when V's reading is not
+/// read, has a `from <YYYY-MM-DD>` lock, or the coin is not confirmed (VM-2).
+pub(crate) fn open_of(r: Option<&Reading>, blocks: u64, c: Option<u64>) -> Option<u64> {
+    let r = r?;
+    if has_from_date(r) {
+        return None;
+    }
+    c?;
+    wallet_open_height(r, blocks, c)
+}
+
+const PRE_WAIT: &str = "A variant is a copy of this wallet with a different wait. ";
+const POST: &str = "A future version shows each variant as its own wallet.";
+
+fn counts(e: &str, sum: &str) -> String {
+    format!("The dashboard counts them in {e}'s {sum}. {POST}")
+}
+
+/// T-VM-15.
+pub(crate) fn unconfirmed_line(unconfirmed: u64, slot: u64) -> String {
+    format!(
+        "{} in {} is not confirmed yet and stays there. Once it confirms, move it too.",
+        sbtc(unconfirmed),
+        vshort(slot)
+    )
+}
+
+/// The members of wallet (k, e) in the latest read: each as its index in the read and its slot.
+fn places(descs: &[WatchDescriptor], k: usize, e: u64) -> Vec<(usize, u64)> {
+    let (labels, _) = crate::balance::read::members(descs);
+    labels
+        .iter()
+        .enumerate()
+        .filter(|(i, l)| !labels[..*i].contains(l))
+        .filter_map(|(i, l)| {
+            let (k2, e2, s) = crate::balance::grid_place(l)?;
+            (k2 == k && e2 == e).then_some((i, u64::try_from(s).ok()?))
+        })
+        .collect()
+}
+
 impl BalanceModel {
     /// The variant notices of wallet (k, e) of refuge `refuge` from the latest read with amounts;
     /// `None` without one (the panel's text stands, SP-6).
@@ -127,7 +262,122 @@ impl BalanceModel {
         e: u64,
         refuge: &str,
     ) -> Option<VariantNotices> {
-        todo!()
+        let c = self.latest_counted(restore, node)?;
+        let kept = restore.kept(node)?;
+        let blocks = c.epochs.blocks;
+        let mediantime = c.epochs.mediantime;
+        let at = places(&kept.descriptors, k, e);
+        let coins_of = |i: usize| c.coins.get(i).map(Vec::as_slice).unwrap_or_default();
+        let sum_all: u64 = at
+            .iter()
+            .map(|(i, _)| tally(coins_of(*i)).all)
+            .fold(0, u64::saturating_add);
+        let e_title = epoch_title(e);
+        let sum = sbtc(sum_all);
+        let target = wallet_descriptor(&kept.descriptors, k, e);
+        let m_coins = at
+            .iter()
+            .find(|(_, s)| *s == 0)
+            .map(|(i, _)| coins_of(*i))
+            .unwrap_or_default();
+        let m_reading = target.and_then(|w| read_label(&w.label));
+        let mt = tally(m_coins);
+        let hm = open_of(m_reading.as_ref(), blocks, mt.oldest);
+        let mut vs: Vec<(usize, u64)> = at.iter().copied().filter(|(_, s)| *s >= 1).collect();
+        vs.sort_by_key(|(_, s)| *s);
+        let mut notices = Vec::new();
+        for (i, slot) in vs {
+            let coins = coins_of(i);
+            let t = tally(coins);
+            if t.all == 0 {
+                continue;
+            }
+            let Some(label) = crate::balance::read::members(&kept.descriptors)
+                .0
+                .get(i)
+                .cloned()
+            else {
+                continue;
+            };
+            let v_reading = read_label(&label);
+            let hv = open_of(v_reading.as_ref(), blocks, t.oldest);
+            let name = vname(slot, v_reading.as_ref());
+            let heading = format!(
+                "This epoch also holds {} in {name}, which this version does not show",
+                sbtc(t.all)
+            );
+            let nv = v_reading.as_ref().and_then(|r| r.wait_blocks);
+            let nm = m_reading.as_ref().and_then(|r| r.wait_blocks);
+            let open_now = v_reading.as_ref().is_some_and(no_wait);
+            let mut details = None;
+            let body = if open_now {
+                format!(
+                    "{PRE_WAIT}This one has no wait: your heirs can spend its coins now. {}",
+                    counts(&e_title, &sum)
+                )
+            } else if hv.is_some_and(|h| h <= blocks) {
+                format!(
+                    "{PRE_WAIT}This one's wait has ended: your heirs can spend its coins now. {}",
+                    counts(&e_title, &sum)
+                )
+            } else if t.confirmed == 0 {
+                format!(
+                    "{PRE_WAIT}Its coins are not confirmed yet. {}",
+                    counts(&e_title, &sum)
+                )
+            } else if let (Some(nv), Some(nm), Some(hv)) = (nv, nm, hv)
+                && nv != nm
+                && hv > blocks
+            {
+                // T-VM-11 only when no coin of wallet (k, e) opens at or before `hv` and it holds
+                // one; T-VM-12 (it holds none) and T-VM-13 (one opens first) leave the clause out.
+                let before_here = mt.count > 0
+                    && hm.is_none_or(|h| h > hv)
+                    && !m_reading.as_ref().is_some_and(has_from_date);
+                let clause = if before_here {
+                    ", before any coins here"
+                } else {
+                    ""
+                };
+                format!(
+                    "{PRE_WAIT}This one waits {}, not {}: its coins have {} left and open to your heirs at {}{clause}. {}",
+                    wait_words(nv),
+                    wait_words(nm),
+                    wait_words(hv - blocks),
+                    when_h(hv, blocks, mediantime),
+                    counts(&e_title, &sum)
+                )
+            } else {
+                details = Some(label.clone());
+                format!(
+                    "A variant is a copy of this wallet with other locks, so its coins may open to your heirs at another time than the coins here. {}",
+                    counts(&e_title, &sum)
+                )
+            };
+            notices.push(VariantNotice {
+                slot,
+                heading,
+                body,
+                unconfirmed: (t.unconfirmed > 0 && t.confirmed > 0)
+                    .then(|| unconfirmed_line(t.unconfirmed, slot)),
+                details,
+                button: VariantButton {
+                    label: BUTTON_LABEL,
+                    enabled: true,
+                    reason: None,
+                    panel: false,
+                },
+            });
+        }
+        let header_line = match notices.len() {
+            0 => None,
+            1 => Some(format!("{sum} in {e_title} with a variant")),
+            _ => Some(format!("{sum} in {e_title} with variants")),
+        };
+        Some(VariantNotices {
+            header_line,
+            notices,
+        })
     }
 }
 
