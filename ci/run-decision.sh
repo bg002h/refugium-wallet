@@ -12,6 +12,11 @@
 #       Runs instead when BEFORE is empty, all zeros or malformed, either
 #       commit is missing from the clone, BEFORE is not an ancestor of AFTER
 #       (a force-push), the range is empty, or any commit is a merge.
+#       Runs too when RD_BASE (the pull request's base commit) is unusable
+#       or not in the clone, or when the pull request changes
+#       ci/run-decision.sh (RD_BASE...AFTER differs there): for a pull
+#       request ci.yml runs the base commit's copy of this script, and
+#       that copy never skips while the pull request edits it.
 # It also requires that BEFORE has a pull_request run of this same workflow
 # whose newest run concluded "success". A run that skipped concludes success
 # only through this same rule, so a skipped head is green only when a
@@ -37,8 +42,9 @@
 #
 # Input (environment): RD_EVENT (github.event_name), RD_ACTION
 # (github.event.action), RD_REF (github.ref), RD_BEFORE and RD_AFTER
-# (github.event.before and github.event.after). It reads the git repository
-# in the current directory, which must hold both commits (a full clone).
+# (github.event.before and github.event.after), RD_BASE
+# (github.event.pull_request.base.sha; pull_request only). It reads the git
+# repository in the current directory, which must hold both commits (a full clone).
 # The run lookup calls curl on the Actions API with RD_API_URL
 # (github.api_url), RD_REPO (github.repository), RD_WORKFLOW_FILE (ci.yml or
 # g13.yml) and RD_TOKEN (a token with actions: read); without all four it
@@ -57,6 +63,7 @@ ACTION=${RD_ACTION:-}
 REF=${RD_REF:-}
 BEFORE=${RD_BEFORE:-}
 AFTER=${RD_AFTER:-}
+BASE=${RD_BASE:-}
 
 # The reason can quote a file name; every non-printable byte (a newline
 # would add a line to $GITHUB_OUTPUT) becomes "?".
@@ -227,6 +234,14 @@ pr_synchronize() {
     [ "$path" = "status=0" ] || decide_run "cannot read the paths of commit $c"
     exec 3<&-
   done
+  # ci.yml runs the base commit's copy of this script for a pull request; it
+  # never skips while the pull request's own copy differs from it.
+  is_sha "$BASE" || decide_run "no usable base commit ('${BASE}')"
+  have_commit "$BASE" || decide_run "base $BASE is not in the clone"
+  local st=0
+  git diff --quiet "$BASE...$AFTER" -- ci/run-decision.sh 2>/dev/null || st=$?
+  [ "$st" != 1 ] || decide_run "the pull request changes ci/run-decision.sh ($BASE...$AFTER), so the jobs run"
+  [ "$st" = 0 ] || decide_run "cannot compare ci/run-decision.sh across $BASE...$AFTER"
   require_passed_run "$BEFORE" "before"
   decide_skip "all $n commit(s) in $BEFORE..$AFTER touch only docs (design/** or **/*.md, none listed as code), and before's run passed"
 }

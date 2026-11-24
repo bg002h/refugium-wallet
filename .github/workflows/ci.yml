@@ -44,7 +44,7 @@ name: CI
 # ci/run-decision.sh first, and every other job needs it and is SKIPPED when
 # it says run=false: a docs-only push to a PR whose previous head's run of this
 # workflow passed, or a push to main whose sha already has a green run or whose
-# tree is its second parent's (Brian 2026-11-20). Every other push runs. A path
+# tree is its second parent's (Brian 2026-11-20). Every other push runs. A pull request's decision is made by the base commit's copy of the script, never the pull request's own. A path
 # filter alone cannot make that skip, because on pull_request it is matched
 # against the whole PR diff. Docs files that a test or script reads count as code (ci/run-decision.sh's CODE_DOCS,
 # re-included in the path filters above). The policy job runs the script's
@@ -187,6 +187,10 @@ jobs:
     # and any doubt, run. A job skipped by it reports SKIPPED; this job
     # reports SUCCESS and prints its reason in the step summary. If this job
     # fails, the jobs still run.
+    # A pull request never decides with its own ci/run-decision.sh: this job
+    # runs the base commit's copy (github.event.pull_request.base.sha), which
+    # decides run=true while the pull request changes the script. If that
+    # copy cannot be read, this job fails, so the jobs run and the run is red.
     name: run decision
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
     permissions:
@@ -218,12 +222,21 @@ jobs:
           RD_REF: ${{ github.ref }}
           RD_BEFORE: ${{ github.event.before }}
           RD_AFTER: ${{ github.event.after }}
+          RD_BASE: ${{ github.event.pull_request.base.sha }}
           RD_API_URL: ${{ github.api_url }}
           RD_REPO: ${{ github.repository }}
           RD_WORKFLOW_FILE: ci.yml
           RD_TOKEN: ${{ github.token }}
         run: |
-          out=$(bash ci/run-decision.sh)
+          script=ci/run-decision.sh
+          if [ "$RD_EVENT" = pull_request ]; then
+            script="$RUNNER_TEMP/run-decision-base.sh"
+            if ! { [[ $RD_BASE =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] && git show "$RD_BASE:ci/run-decision.sh" > "$script"; }; then
+              echo "::error::run decision: cannot read ci/run-decision.sh at base commit '$RD_BASE'; the jobs run, and this job fails"
+              exit 1
+            fi
+          fi
+          out=$(bash "$script")
           echo "$out"
           echo "$out" >> "$GITHUB_OUTPUT"
           { echo '### Run decision'; echo; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
