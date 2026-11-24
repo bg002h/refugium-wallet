@@ -59,8 +59,7 @@ pub fn intro_auto() -> bool {
 
 /// The rule behind [`intro_auto`], pure so a debug build tests all four cases.
 pub fn intro_auto_for(debug: bool, hook_on: bool) -> bool {
-    let _ = (debug, hook_on);
-    false
+    !debug || hook_on
 }
 
 /// Whether the hook `name` is on.
