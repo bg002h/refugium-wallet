@@ -297,7 +297,14 @@ pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
 /// rule cannot read the label.
 pub(crate) fn any_time_words(label: &str, roles_known: bool) -> Vec<String> {
     let parts = any_time_parts(label);
-    match crate::balance::plain::any_time_who(label, roles_known) {
+    // mr writes `; row: <row>` into the label of every slot above 0 (a variant's): it is not a
+    // path part, so it is left out here, as `read_label` leaves it out. The plain rule itself is
+    // unchanged: a variant's Balance row keeps mr's label (`w3e_forms`).
+    let paths: Vec<&str> = label
+        .split("; ")
+        .filter(|p| !p.starts_with("row: "))
+        .collect();
+    match crate::balance::plain::any_time_who(&paths.join("; "), roles_known) {
         Some(w) if w.len() == parts.len() => w,
         _ => parts,
     }

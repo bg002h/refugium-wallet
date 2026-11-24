@@ -335,7 +335,7 @@ pub(crate) fn wallet_name(refuge: &str, e: u64) -> String {
 
 /// The grid's wallet (k, e, s) of a member's receive label: `None` when the label names no `member (e, s)` or no
 /// final `shape k`, so the grid has no cell for it (its funds show as T-DB-08).
-fn grid_place(label: &str) -> Option<(usize, u64, usize)> {
+pub(crate) fn grid_place(label: &str) -> Option<(usize, u64, usize)> {
     let (e, s) = title::member_of(label)?;
     Some((title::shape_of(label)?, e, s))
 }

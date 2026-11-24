@@ -564,7 +564,7 @@ export component AppWindow inherits Window {
             }
         }
         // Refresh the wait and Move forward, step 1 (SP-11), with the same status bar.
-        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward: action-keys := PageKeys {
+        if ShellBridge.route == Route.round-refresh || ShellBridge.route == Route.round-move-forward || ShellBridge.route == Route.round-move-in: action-keys := PageKeys {
             esc: !root.modal-open && !ActionBridge.save-open;
             escaped => { ActionBridge.escaped(); }
             init => { self.focus(); }
@@ -697,6 +697,7 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.dashboard
             && ShellBridge.route != Route.round-send
             && ShellBridge.route != Route.round-refresh && ShellBridge.route != Route.round-move-forward
+            && ShellBridge.route != Route.round-move-in
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
             && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page

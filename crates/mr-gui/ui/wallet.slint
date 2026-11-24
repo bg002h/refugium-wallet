@@ -3,7 +3,7 @@
 // the stand-in button of the built Send gate until B3b.
 import { Theme } from "theme.slint";
 import { IceButton } from "widgets.slint";
-import { Route, ShellBridge } from "bridge.slint";
+import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
@@ -391,6 +391,81 @@ component LanesCard inherits Card {
         }
 }
 
+// One variant notice (S-8 VM-4): the info-blue note with its heading, body, T-VM-15, the fold
+// holding the variant's label (case (d)) and the button with its off reason beside it.
+component VariantNotice inherits Rectangle {
+    in property <VariantNoticeView> n;
+    property <bool> open: false;
+    border-width: 1px;
+    border-color: Theme.ice;
+    background: #0E2240;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 6px;
+        Text {
+            text: root.n.heading;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: 600;
+            color: Theme.ice;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.n.body;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if root.n.unconfirmed != "": Text {
+            text: root.n.unconfirmed;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if root.n.details != "": HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: root.open ? "Hide details" : "Show details";
+                expandable: true;
+                expanded: root.open;
+                clicked => { root.open = !root.open; }
+            }
+        }
+        if root.n.details != "" && root.open: Text {
+            text: root.n.details;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            WizButton {
+                max-height: Theme.min-target;
+                fit-label: true;
+                label: root.n.button-label;
+                enabled: root.n.button-enabled;
+                reason: root.n.button-reason;
+                clicked => {
+                    BalanceBridge.variant-move-in(root.n.slot);
+                    ShellBridge.navigate(Route.round-move-in);
+                }
+            }
+            Text {
+                text: root.n.button-reason;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
 // The lower row's three cards. Each is a component so the row is laid out by plain Horizontal and
 // Vertical layouts: a GridLayout solves both axes from one pass, and its cards' wrapped text then
 // measured their height before the width settled (canvas S-10: mr's panel ran below its card).
@@ -761,6 +836,14 @@ export component WalletScreen inherits RoundPage {
                         color: Theme.text;
                     }
                 }
+                if ShellBridge.wallet-variant-line != "": Text {
+                    text: ShellBridge.wallet-variant-line;
+                    horizontal-alignment: right;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
                 if BalanceBridge.has-sums: wallet-read-line := SelectableText {
                     text: BalanceBridge.read-line;
                     font-family: Theme.body;
@@ -817,6 +900,10 @@ export component WalletScreen inherits RoundPage {
         }
         // Canvas Q10 (boards win, G2-W4): the boards draw no plain line, no "Show details" and no mr
         // label on the wallet screen; the subtitle, the picture cards and the lanes carry the facts.
+        if ShellBridge.wallet-body && ShellBridge.wallet-variants.length > 0: VerticalLayout {
+            spacing: 8px;
+            for n in ShellBridge.wallet-variants: VariantNotice { n: n; }
+        }
         if ShellBridge.wallet-has-note: Rectangle {
             border-width: 1px;
             border-color: Theme.amber;

@@ -112,3 +112,7 @@ required-features = ["test-regtest"]
 [[test]]
 name = "regtest_grid"
 required-features = ["test-regtest"]
+
+[[test]]
+name = "regtest_variants"
+required-features = ["test-regtest"]

@@ -31,5 +31,6 @@ pub mod route;
 pub mod saveload;
 pub mod send;
 pub mod texts;
+pub mod variants;
 pub mod wallet;
 pub mod wizard;
