@@ -1815,6 +1815,15 @@ fn vm_build_call_exact() {
             .contains(&refugium_node::core::Method::GetAddressInfo)
     );
     assert_eq!(sent(&f), vec![(1, 0, None, false, 180, false)]);
+    // The destination is derived from wallet (0, 1)'s own receive descriptor, never a variant's.
+    let derived: Vec<_> = balance_support::calls_with(&f.sc, 0)
+        .into_iter()
+        .filter(|(_, m, _)| *m == refugium_node::core::Method::DeriveAddresses)
+        .collect();
+    assert!(!derived.is_empty(), "the target address was derived");
+    for (_, _, params) in &derived {
+        assert_eq!(params[0], serde_json::json!(main_parent(1)));
+    }
 }
 
 /// VM-7 step 2, F6: the kind changed between step 1 and Continue (and, plan leg, a block mined

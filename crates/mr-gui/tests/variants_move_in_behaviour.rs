@@ -324,6 +324,11 @@ fn open_first_wallet(app: &AppWindow) {
 
 /// The dashboard of the card with a variant holding coins, then wallet (0, 0) opened.
 fn variant_wallet() -> AppWindow {
+    variant_wallet_with(FirstEpoch::Epoch(0), FirstEpoch::Epoch(0))
+}
+
+/// As [`variant_wallet`], with the card's d(k) and o(k) given.
+fn variant_wallet_with(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
     let sc = script();
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());
@@ -333,10 +338,7 @@ fn variant_wallet() -> AppWindow {
         json!({ "wallet_name": RN, "descriptors": listed() }),
     );
     mr_gui::restore_round::set_test_api(Some(Arc::new(VariantApi)));
-    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake {
-        d: FirstEpoch::Epoch(0),
-        o: FirstEpoch::Epoch(0),
-    })));
+    mr_gui::balance_round::set_test_api(Some(Arc::new(EpochFake { d, o })));
     let app = restore_step5(&sc);
     mr_gui::restore_round::set_test_api(None);
     mr_gui::balance_round::set_test_api(None);
@@ -411,4 +413,16 @@ fn vm_gui_notice_shown() {
         )),
         "{texts:?}"
     );
+}
+
+/// VM-5 order 3 (window): o(k) refused while e is below d(k): the button is drawn and is off.
+#[test]
+fn vm_gui_button_off_o_refused() {
+    let app = variant_wallet_with(
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Refused("mr: no".to_owned()),
+    );
+    let b = by_role(&app, AccessibleRole::Button, "Move them into this wallet")
+        .expect("no Move them into this wallet button");
+    assert!(!b.accessible_enabled().unwrap_or(true), "the button is off");
 }
