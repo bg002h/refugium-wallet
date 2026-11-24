@@ -5,12 +5,14 @@
 # `slint::include_modules!` generates emits `.unwrap()`.
 #   1. Static: each hand-written mr-gui module (and build.rs, main.rs) starts with
 #      the deny; lib.rs holds module declarations only; ui.rs holds only the
-#      include; each other crate's Cargo.toml denies both lints; the root has no
+#      deny and the re-export of crates/mr-gui-ui (B1), whose lib.rs holds only
+#      the include and whose build.rs carries the deny; each other crate's Cargo.toml denies both lints; the root has no
 #      [workspace.lints].
 #   2. Planted: in a scratch copy of the tree, an `unwrap()` added to a
 #      hand-written mr-gui module, one added to refugium-view and one added to
-#      refugium-node (plan lane D23), each fail clippy, while the unplanted
-#      tree (generated module included) passes.
+#      refugium-node (plan lane D23), each fail clippy naming unwrap_used. There
+#      is no unplanted control run: the CI clippy job covers the unplanted tree
+#      (generated module included).
 # usage: scripts/check-unwrap-deny.sh [--static-only | --self-test]
 set -euo pipefail
 
@@ -27,6 +29,14 @@ fi
 # Every .rs file under src/, nested modules included (a child module file
 # carries its own deny too: stricter than relying on the parent's), and build.rs.
 mapfile -t files < <(find crates/mr-gui/src -name '*.rs' | sort; echo crates/mr-gui/build.rs)
+# B1: the one crate holding the generated module: its lib.rs holds only the
+# include, its build.rs carries the deny.
+if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' crates/mr-gui-ui/src/lib.rs | grep . > /dev/null; then
+  echo "unwrap-deny: crates/mr-gui-ui/src/lib.rs must hold only slint::include_modules!()" >&2; fail=1
+fi
+if ! grep -qE "$DENY_LINE" crates/mr-gui-ui/build.rs; then
+  echo "unwrap-deny: crates/mr-gui-ui/build.rs lacks $DENY" >&2; fail=1
+fi
 for f in "${files[@]}"; do
   case "$f" in
     crates/mr-gui/src/lib.rs)
@@ -34,8 +44,13 @@ for f in "${files[@]}"; do
         echo "unwrap-deny: $f must hold module declarations only" >&2; fail=1
       fi ;;
     crates/mr-gui/src/ui.rs)
-      if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' "$f" | grep . > /dev/null; then
-        echo "unwrap-deny: $f must hold only slint::include_modules!()" >&2; fail=1
+      # B1: the generated module lives in crates/mr-gui-ui; ui.rs re-exports it
+      # and carries the deny like any hand-written module.
+      if ! grep -qE "$DENY_LINE" "$f"; then
+        echo "unwrap-deny: $f lacks $DENY" >&2; fail=1
+      fi
+      if grep -vE '^\s*(//.*)?$|^#!\[deny\(clippy::unwrap_used, clippy::expect_used\)\]\s*$|^pub use mr_gui_ui::\*;$' "$f" | grep . > /dev/null; then
+        echo "unwrap-deny: $f must hold only the deny and pub use mr_gui_ui::*;" >&2; fail=1
       fi ;;
     *)
       if ! grep -qE "$DENY_LINE" "$f"; then
@@ -45,6 +60,7 @@ for f in "${files[@]}"; do
 done
 for m in crates/*/Cargo.toml; do
   [ "$m" = crates/mr-gui/Cargo.toml ] && continue
+  [ "$m" = crates/mr-gui-ui/Cargo.toml ] && continue
   for lint in unwrap_used expect_used; do
     if ! grep -qE "^$lint = \"deny\"" "$m"; then
       echo "unwrap-deny: $m does not deny clippy::$lint" >&2; fail=1
@@ -171,6 +187,8 @@ plant crates/mr-gui/src/shell.rs mr-gui
 plant crates/refugium-view/src/app.rs refugium-view
 plant crates/refugium-node/src/node.rs refugium-node
 rm -rf "$scratch" "$scratch.log"
-cargo clippy --locked -p mr-gui --lib -- -D warnings > /dev/null 2>&1 \
-  || { echo "unwrap-deny: the unplanted tree fails clippy" >&2; exit 1; }
-echo "unwrap-deny: the unplanted tree, generated Slint module included, passes"
+# No unplanted control run here (CI speed-up B4, Brian 2026-11-24): the CI
+# clippy job already runs `cargo clippy --workspace --all-targets -- -D warnings`
+# on the unplanted tree, and each plant above must fail naming unwrap_used, so a
+# plant that failed for another reason is still caught.
+echo "unwrap-deny: every planted unwrap() fails clippy"

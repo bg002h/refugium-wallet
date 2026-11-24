@@ -126,6 +126,11 @@ impl RestoreHandle {
         refresh(app, &self.ctl);
     }
 
+    /// Whether Restore holds Create's finish inputs, so Create's finish block shows (fold rw181).
+    pub(crate) fn finish_held(&self) -> bool {
+        self.ctl.try_borrow().is_ok_and(|ctl| ctl.model.held())
+    }
+
     /// Whether Create's finish run stands at Watching with Create's inputs held (C9-8 item 3).
     pub(crate) fn finish_watching(&self) -> bool {
         let Ok(ctl) = self.ctl.try_borrow() else {
@@ -752,7 +757,10 @@ fn draw(app: &AppWindow, c: &Shared) {
         // Step 5.
         let gate = m.check_gate(node);
         b.set_check_enabled(gate.enabled);
-        b.set_check_reason(gate.reason.unwrap_or_default().into());
+        let check_reason = gate.reason.unwrap_or_default();
+        // Create's finish block shows the wallet-file question's buttons below it (fold rw181 M-1).
+        b.set_finish_check_reason(refugium_view::create::texts::on_create(&check_reason).into());
+        b.set_check_reason(check_reason.into());
         let s = m.step5(node);
         b.set_s5_kind(match s.state {
             Step5State::WaitsForCheck => 0,
@@ -822,7 +830,9 @@ fn draw(app: &AppWindow, c: &Shared) {
         }
         let watch = m.watch_gate(node);
         b.set_watch_enabled(watch.enabled);
-        b.set_watch_reason(watch.reason.unwrap_or_default().into());
+        let watch_reason = watch.reason.unwrap_or_default();
+        b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
+        b.set_watch_reason(watch_reason.into());
 
         // Step 6.
         let s6 = m.step6(node, ctl.clock.since_start());

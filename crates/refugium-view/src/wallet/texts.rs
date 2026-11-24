@@ -104,6 +104,10 @@ pub const DUE_REFRESH: &str = "Your heirs can spend the oldest coins here now: t
 pub fn card_wait(oldest_when: &str) -> String {
     format!("The oldest coins here open to your heirs at {oldest_when}.")
 }
+/// T-WS-35: the oldest coins are all unconfirmed, so the height is not yet known.
+pub fn card_wait_unconfirmed(wait: &str) -> String {
+    format!("The oldest coins here open to your heirs {wait} after they confirm.")
+}
 /// T-WS-24.
 pub fn card_wait_calendar(e: &str, date: &str) -> String {
     format!("{e} itself opens to your heirs on {date}, if that comes first.")

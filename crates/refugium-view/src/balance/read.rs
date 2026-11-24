@@ -385,7 +385,54 @@ pub fn epoch_calls(
             .push(first_epoch(card, k, LEAD_DAYS, network, tip, api));
         out.o.push(first_epoch(card, k, 0, network, tip, api));
     }
+    out.limit = hand_out_limits(card, refuges, network, tip);
     out
+}
+
+/// Per refuge, the last epoch mr hands out: `guard::e_hi` at the tip less 180 days with the card's
+/// horizon (mr-codec guard.rs `beyond_horizon_verdict`, the test `mr member` and `mr address`
+/// apply); `None` where the card has no epoch axis (no limit) or cannot be read. Runs on a thread
+/// with the codec's stack.
+fn hand_out_limits(
+    card: &[String],
+    refuges: usize,
+    network: mr_codec::api::Network,
+    tip: refugium_node::node::Tip,
+) -> Vec<Option<u64>> {
+    let card = card.to_vec();
+    let none = vec![None; refuges];
+    let run = move || -> Option<Vec<Option<u64>>> {
+        let c = mr_codec::app::common::read_card_any_network(&card, network).ok()?;
+        let years = c
+            .header
+            .horizon
+            .map_or(mr_codec::guard::DEFAULT_HORIZON_YEARS, u32::from);
+        let less = mr_codec::eval::Tip {
+            height: i64::try_from(tip.blocks)
+                .ok()?
+                .saturating_sub(mr_codec::guard::MARGIN_BLOCKS as i64),
+            time: i64::try_from(tip.mediantime)
+                .ok()?
+                .saturating_sub(mr_codec::guard::MARGIN_SECONDS as i64),
+        };
+        Some(
+            (0..refuges)
+                .map(|k| {
+                    let ev = c.shape(k).ok()?.evaluator().clone();
+                    ev.axis()
+                        .has_axis()
+                        .then(|| mr_codec::guard::e_hi(&ev, less, years))
+                })
+                .collect(),
+        )
+    };
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(run)
+        .ok()
+        .and_then(|h| h.join().ok())
+        .flatten()
+        .unwrap_or(none)
 }
 
 /// One `api::first_receivable_epoch` call for refuge k at `min_lead` with `tip` (SP-2); a tip out

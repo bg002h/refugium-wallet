@@ -117,10 +117,10 @@ pub const CONTINUE_WAITS: &str =
 /// `getwalletinfo` `txcount`.
 pub fn holds_text(n: u64) -> String {
     match n {
-        0 => "This Refugium's watch wallet in Bitcoin Core holds no transactions.".to_owned(),
-        1 => "This Refugium's watch wallet in Bitcoin Core holds 1 transaction.".to_owned(),
+        0 => "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions.".to_owned(),
+        1 => "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1 transaction.".to_owned(),
         _ => format!(
-            "This Refugium's watch wallet in Bitcoin Core holds {} transactions.",
+            "When this run ended, this Refugium's watch wallet in Bitcoin Core held {} transactions.",
             mr_codec::tip::fmt_int(i128::from(n))
         ),
     }

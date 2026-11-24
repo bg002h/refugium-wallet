@@ -89,6 +89,10 @@ export global RestoreBridge {
     in property <PanelView> interrupted-panel;
     in property <bool> watch-enabled;
     in property <string> watch-reason;
+    // The two reasons as Create's finish block shows them (the wallet-file question's buttons
+    // are below it there).
+    in property <string> finish-check-reason;
+    in property <string> finish-watch-reason;
     // Step 6 (refugium-view's `restore::Step6`): 0 "Watch this setup", 1 a
     // run in progress, 2 the wallet-file screen, 3 a run's end state with
     // its text, 4 Watching.

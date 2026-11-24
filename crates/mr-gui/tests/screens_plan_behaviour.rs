@@ -437,9 +437,14 @@ fn set_descs() -> Vec<String> {
         .collect()
 }
 
+/// The tip the balance read scripts (`tip()`): a test that moves a wallet forward sets one at which
+/// mr hands the target epoch out (W-E6; mr's e_hi at the tip less 180 days).
+static READ_BLOCKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(324_700);
+
 fn tip() -> serde_json::Value {
+    let b = READ_BLOCKS.load(std::sync::atomic::Ordering::SeqCst);
     json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "chain": "signet", "blocks": b, "headers": b, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
 }
@@ -2672,6 +2677,7 @@ fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
 
 /// [`wait_wallet`] with `api::address` answering `addr`; the script is given back.
 fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWindow, ScriptedCore) {
+    READ_BLOCKS.store(800_000, std::sync::atomic::Ordering::SeqCst);
     let sc = script();
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());

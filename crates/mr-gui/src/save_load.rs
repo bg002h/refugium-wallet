@@ -543,7 +543,13 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     // One Refugium per file: the title, the file line, whether work is held, the Save as
     // dialog's first line, the list's first line and the question's first button.
     with_restore(&restore, |r| {
-        b.set_window_title(window_title(&ctl.model, r, &ctl.save.session).into());
+        b.set_window_title(
+            with_live_preview_marker(
+                window_title(&ctl.model, r, &ctl.save.session),
+                option_env!("MR_GUI_LIVE_PREVIEW").is_some(),
+            )
+            .into(),
+        );
         b.set_file_line(file_line(&ctl.model, r, &ctl.save.session).into());
         b.set_dashboard_eyebrow(dashboard_eyebrow(&ctl.save.session).into());
         b.set_work_held(holds_work(&ctl.model, r, &ctl.save.session));
@@ -1686,5 +1692,43 @@ pub(crate) fn close_now(app: &AppWindow, c: &Shared) {
     }
     if let Err(e) = app.hide() {
         diag!("window hide failed: {e}");
+    }
+}
+
+/// The window title of a live-preview build (scripts/dev-live-preview.sh, a
+/// development tool) ends with this, so nobody mistakes it for the shipped
+/// program; the normal build's title is unchanged.
+const LIVE_PREVIEW_SUFFIX: &str = " (live preview)";
+
+/// `title`, with the live-preview suffix when `live` (the build was made with
+/// `SLINT_LIVE_PREVIEW` set).
+fn with_live_preview_marker(mut title: String, live: bool) -> String {
+    if live {
+        title.push_str(LIVE_PREVIEW_SUFFIX);
+    }
+    title
+}
+
+#[cfg(test)]
+mod live_preview_title_tests {
+    use super::with_live_preview_marker;
+
+    /// The normal build carries no marker, and its title is byte-identical.
+    #[test]
+    fn live_preview_title_normal_build_unchanged() {
+        assert!(option_env!("MR_GUI_LIVE_PREVIEW").is_none());
+        assert_eq!(
+            with_live_preview_marker("a.dat - Refugium Wallet".to_owned(), false),
+            "a.dat - Refugium Wallet"
+        );
+    }
+
+    /// A live-preview build ends the title with " (live preview)".
+    #[test]
+    fn live_preview_title_marker_appended() {
+        assert_eq!(
+            with_live_preview_marker("Refugium Wallet".to_owned(), true),
+            "Refugium Wallet (live preview)"
+        );
     }
 }
