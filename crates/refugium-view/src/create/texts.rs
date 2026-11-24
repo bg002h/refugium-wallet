@@ -1124,3 +1124,32 @@ pub const READY_TITLE: &str = "Your Refugium is ready";
 /// T-CE-30: the ready note's line.
 pub const READY_LINE: &str =
     "Every step is done. The dashboard shows where your bitcoin rests and what needs you next.";
+
+/// W-A4 (walk A, walk E): Create's finish shows the wallet-file question's two buttons below, so
+/// the run's waiting line points there, not away to Restore's step 6. Logged choice (speed
+/// ruling 2026-11-22), for design/WORDING_REVIEW.md.
+pub const RUN_WAITS_LINE_CREATE: &str = "Refugium Wallet is waiting for your answer about Bitcoin Core's wallet file: press 'Create the wallet' or 'Back' below.";
+
+/// A run line as Create's finish shows it: the run's waiting line worded for Create when the
+/// buttons are below, any other line as it is.
+pub fn on_create(line: &str) -> String {
+    if line == refugium_node::job::RUN_WAITS_LINE {
+        RUN_WAITS_LINE_CREATE.to_owned()
+    } else {
+        line.to_owned()
+    }
+}
+
+/// The node's running-job line as Create shows it. `buttons_below` is true when Create's finish
+/// block shows the wallet-file question's buttons (Restore holds the finish's inputs): the run's
+/// waiting line is worded for Create then; otherwise it keeps its own sense, "open Restore,
+/// step 6", where the buttons are.
+pub fn job_line_on_create(node: &refugium_node::node::Node, buttons_below: bool) -> Option<String> {
+    node.job_line().map(|l| {
+        if buttons_below {
+            on_create(l)
+        } else {
+            l.to_owned()
+        }
+    })
+}

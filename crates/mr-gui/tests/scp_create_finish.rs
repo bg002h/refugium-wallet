@@ -1393,3 +1393,193 @@ fn c69_finish_runs_on_reopen_same_window() {
     );
     assert!(after > before, "the run starts again on this opening");
 }
+
+// ---- walk fixes 1122, cluster create -------------------------------------------------
+
+/// Create's finish at item 3's screen: the node has no watch wallet, so the run waits for the
+/// holder's answer about Bitcoin Core's wallet file.
+fn finish_at_wallet_question() -> (AppWindow, shell::Installed, ScriptedCore) {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the wallet-file question", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    (app, installed, sc)
+}
+
+/// The number of drawn texts that contain `part`.
+fn texts_with(app: &AppWindow, part: &str) -> usize {
+    common::texts(app.window())
+        .iter()
+        .filter(|(t, _, _)| t.contains(part))
+        .count()
+}
+
+/// W-A4 (walk A, walk E): while item 3's question waits on Create's finish, the waiting line shows
+/// once, and says where the two buttons are (below), not "open Restore, step 6".
+#[test]
+fn w_a4_wallet_question_line_once_and_below() {
+    let (app, _installed, _sc) = finish_at_wallet_question();
+    assert_eq!(
+        texts_with(
+            &app,
+            "waiting for your answer about Bitcoin Core's wallet file"
+        ),
+        1,
+        "the waiting line shows once"
+    );
+    assert_eq!(
+        texts_with(&app, "open Restore, step 6"),
+        0,
+        "it points away"
+    );
+    assert_eq!(
+        texts_with(&app, "press 'Create the wallet' or 'Back' below."),
+        1,
+        "it names the buttons below"
+    );
+    assert!(
+        has_label(&app, "Create the wallet"),
+        "the buttons are on this page"
+    );
+}
+
+/// Fold rw181 M-1 (review-walk-create-1122): while the question waits on Create's finish, the
+/// Check button's reason (its accessible description) is the one line the page shows, the Create
+/// wording, not Restore's "open Restore, step 6".
+#[test]
+fn fold_rw181_m1_check_button_reason_matches_page() {
+    let (app, _installed, _sc) = finish_at_wallet_question();
+    let b = by_role(&app, AccessibleRole::Button, "Check").expect("no button Check");
+    let d = b.accessible_description().unwrap_or_default().to_string();
+    assert!(
+        d.contains("press 'Create the wallet' or 'Back' below."),
+        "Check's reason: {d:?}"
+    );
+    assert!(!d.contains("open Restore, step 6"), "Check's reason: {d:?}");
+}
+
+/// W-A3 (walk A, walk E): after "Create the wallet" the run reaches Watching and the ready note
+/// shows with "Open your Refugium" enabled; the route stays on Create (SPEC_create_6_9 C9-8 item 4:
+/// T-EN-01 opens the dashboard). Holds on the base too: it pins the decided behaviour, since the
+/// SP-4 item 3 sentence that said the run itself opens the dashboard is stale (corrected in the
+/// spec by this change).
+#[test]
+fn w_a3_answered_question_ends_at_ready_note() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": rn, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(descs.iter().map(|_| json!({ "success": true })).collect()),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the wallet-file question", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    assert!(!enabled(&app, "Open your Refugium"), "off while it waits");
+    press(&app, "Create the wallet");
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    assert_eq!(
+        route(&app),
+        Route::CreateSetup,
+        "C9-8: T-EN-01 opens the dashboard"
+    );
+    assert!(enabled(&app, "Open your Refugium"));
+}
+
+/// W-A2-4 (b) (walk A2): after a Check from Create's step 9 the ready note is gone and "Open your
+/// Refugium" is off; the bar says why, with Restore's own line for the same state.
+#[test]
+fn w_a2_4_open_reason_after_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Check");
+    pump_until(&app, "the Check ends", |a| {
+        idle(a) && !has_label(a, "Your Refugium is ready")
+    });
+    assert!(!enabled(&app, "Open your Refugium"), "off after the Check");
+    assert_eq!(
+        app.global::<CreateBridge>().get_bar_reason().as_str(),
+        "Open your Refugium works once Bitcoin Core is watching this Refugium.",
+        "the off button says why"
+    );
+}
+
+/// W-E1 (walk E): on step 1's cards each bullet dot stands level with the first line of its text,
+/// within 8 px (the base drew them about 35 px below it).
+#[test]
+fn w_e1_card_dots_level_with_first_line() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, _installed) = app_with_api(&sc, None, spy);
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_role(&app, AccessibleRole::Button, "Create a Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Create a Refugium").next())
+        .expect("the Create entry")
+        .invoke_accessible_default_action();
+    settle(&app);
+    let items = common::text_items(app.window());
+    let dots: Vec<(f32, f32)> = common::boxes(app.window())
+        .into_iter()
+        .filter(|b| (b.rect.2 - 8.0).abs() < 0.6 && (b.rect.3 - 8.0).abs() < 0.6 && b.radius > 3.0)
+        .map(|b| (b.rect.0, b.rect.1 + 4.0))
+        .collect();
+    assert!(!dots.is_empty(), "the cards' dots are drawn");
+    let mut bad = Vec::new();
+    for (dx, dy) in &dots {
+        // The text drawn right of the dot, the nearest one at or above its centre.
+        let first = items
+            .iter()
+            .filter(|t| t.rect.0 > dx + 14.0 && t.rect.0 < dx + 22.0 && t.rect.1 <= dy + 8.0)
+            .map(|t| t.rect.1)
+            .fold(f32::MIN, f32::max);
+        if first == f32::MIN || (dy - (first + 9.0)).abs() > 8.0 {
+            bad.push((*dx, *dy, first));
+        }
+    }
+    assert!(bad.is_empty(), "dots off their first line: {bad:?}");
+}

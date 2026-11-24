@@ -1127,10 +1127,15 @@ export component ShapeCard inherits Rectangle {
             Rectangle { height: 1px; background: Theme.line-soft; }
             VerticalLayout {
                 spacing: 8px;
+                // W-E1: the rows keep their own height at the card's top, and each dot
+                // stands at the middle of its text's first line (a row stretched by a
+                // taller neighbour card drew the dot below the text).
+                alignment: start;
                 for l in root.card.lines: HorizontalLayout {
                     spacing: 10px;
                     VerticalLayout {
-                        alignment: center;
+                        alignment: start;
+                        padding-top: 5px;
                         // Decorative: the text carries the meaning.
                         Rectangle {
                             width: 8px;
@@ -3061,12 +3066,13 @@ component FinishBlock inherits VerticalLayout {
             WizButton {
                 label: RestoreBridge.check-label;
                 enabled: RestoreBridge.check-enabled;
-                reason: RestoreBridge.check-reason;
+                reason: RestoreBridge.finish-check-reason;
                 clicked => { RestoreBridge.check(); }
             }
         }
-        if RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
-        if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
+        // W-A4: while item 3's question waits, its own text and the bar's reason say so once.
+        if RestoreBridge.finish-check-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-check-reason; }
+        if RestoreBridge.finish-watch-reason != "" && RestoreBridge.s6-kind != 2: Muted { text: RestoreBridge.finish-watch-reason; }
         if RestoreBridge.s6-state-name != "": Text {
             text: RestoreBridge.s6-state-name;
             font-family: Theme.body;
@@ -3345,7 +3351,9 @@ component FirstAddressStep inherits VerticalLayout {
                 clicked => { CreateBridge.show-first-address(); }
             }
         }
-        if CreateBridge.first-button-reason != "": Muted { text: CreateBridge.first-button-reason; }
+        // W-A4: the bar's reason, when it is the same line, says it once (the button keeps it as
+        // its accessible description).
+        if CreateBridge.first-button-reason != "" && CreateBridge.first-button-reason != CreateBridge.bar-reason: Muted { text: CreateBridge.first-button-reason; }
         if CreateBridge.first-too-close != "": create-first-too-close := SelectableNotice { text: CreateBridge.first-too-close; }
         for l in CreateBridge.first-lines: create-first-line := SelectableNotice { text: l; }
         if CreateBridge.first-address != "": create-first-address := SelectableText {

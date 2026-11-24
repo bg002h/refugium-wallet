@@ -1,22 +1,22 @@
-//! [W3d] `holds_text`: what the watch wallet holds, in each of its three forms.
+//! [W3d, W-A2-4 (a)] `holds_text`: what the watch wallet holds, in each of its three forms.
 use refugium_view::restore::texts::holds_text;
 
 #[test]
-fn w3d_holds_text_none_one_many() {
+fn w_a2_4_holds_text_dated_none_one_many() {
     assert_eq!(
         holds_text(0),
-        "This Refugium's watch wallet in Bitcoin Core holds no transactions."
+        "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions."
     );
     assert_eq!(
         holds_text(1),
-        "This Refugium's watch wallet in Bitcoin Core holds 1 transaction."
+        "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1 transaction."
     );
     assert_eq!(
         holds_text(2),
-        "This Refugium's watch wallet in Bitcoin Core holds 2 transactions."
+        "When this run ended, this Refugium's watch wallet in Bitcoin Core held 2 transactions."
     );
     assert_eq!(
         holds_text(1234),
-        "This Refugium's watch wallet in Bitcoin Core holds 1,234 transactions."
+        "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1,234 transactions."
     );
 }
