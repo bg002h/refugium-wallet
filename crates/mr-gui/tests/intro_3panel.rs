@@ -220,6 +220,9 @@ fn intro_h_launch_with_the_hook_unset_does_not() {
     let app = app("h");
     mr_gui::help::launch(&app);
     pump();
-    assert!(!modal_open(&app), "the hook unset: no intro in a debug build");
+    assert!(
+        !modal_open(&app),
+        "the hook unset: no intro in a debug build"
+    );
     assert!(!app_settings::intro_seen());
 }

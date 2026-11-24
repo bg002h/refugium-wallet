@@ -162,7 +162,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    how-button := IceButton { label: "How Refugium works"; grab: root.how-grab; clicked => { root.how-works(); } }
+                                    how-button := IceButton { label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
                                 }
                             }
                         }
