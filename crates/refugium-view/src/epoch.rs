@@ -46,6 +46,10 @@ pub struct EpochValues {
     pub d: Vec<FirstEpoch>,
     /// o(k), the first unopened epoch (`min_lead` 0).
     pub o: Vec<FirstEpoch>,
+    /// The last epoch mr hands out of refuge k (`mr_codec::guard::e_hi` at the tip less 180 days,
+    /// the range `beyond_horizon_verdict` allows); `None` for no limit or a card that cannot be read
+    /// (W-E6).
+    pub limit: Vec<Option<u64>>,
 }
 
 impl EpochValues {

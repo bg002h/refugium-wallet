@@ -5346,6 +5346,11 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   in freed memory until it is reused. No full secret is ever assembled outside the
   locked buffer. Core dumps stay off while a secret is held (framework addendum P-13,
   accepted by Brian's decision, 2026-10-05 10:35Z; O-11 closed).
+- Freed heap: mr-gui's global allocator zeroes every block it frees and moves every
+  reallocation, so a copy that Rust code in mr-gui makes and frees (the app, zxcvbn,
+  serde_json, Slint's Rust side) does not stay in freed memory. It does not wipe live
+  buffers, the stack, or memory that C or C++ libraries, the graphics driver or the OS
+  allocate outside it.
 - By default a secret field is exposed without its value (its role and a label such as
   "Passphrase, hidden"), so a screen-reader user can find it. Its value, and its length,
   are exposed only after the user turns that on for the screen, with a warning that
@@ -5792,10 +5797,11 @@ the wallet named N (`-rpcwallet` / the wallet endpoint):
    Core 26.0 and 31.1 help) at or past the `lastprocessedblock` `height` of the
    `getwalletinfo` read after it, and item 7's last `getwalletinfo` shows `scanning`
    false. Otherwise row E37. No call is added: these are the replies item 7 reads.
-8. The state **Watching**; under its name, "This Refugium's watch wallet in Bitcoin Core
-   holds <n> transactions." (<n> the run's last `getwalletinfo` `txcount`, with thousands
-   separators: "holds no transactions." for 0 and "holds 1 transaction." for 1; its own
-   selectable block) [W3d]; step 6's Continue opens §12.2. While Continue is disabled,
+8. The state **Watching**; under its name, "When this run ended, this Refugium's watch wallet in Bitcoin Core
+   held <n> transactions." (<n> the run's last `getwalletinfo` `txcount`, with thousands
+   separators: "held no transactions." for 0 and "held 1 transaction." for 1; its own
+   selectable block; dated "When this run ended" because the line stays on screen while the
+   wallet goes on changing, walk fix W-A2-4 (a)) [W3d]; step 6's Continue opens §12.2. While Continue is disabled,
    under it: "Continue opens Balance once Bitcoin Core is watching this Refugium." [W3b]
 
 **Elapsed-time display** (Brian's ruling MD24-2, 2026-10-19). It starts when the run

@@ -98,6 +98,12 @@ pub struct WalletScreen {
 pub const LANE_SPAN: i64 = 52_560;
 
 impl Visual {
+    /// Canvas Q14: an open wallet's picture is an amber ring with a solid centre dot, no arc and
+    /// no figure.
+    pub fn dot(&self) -> bool {
+        self.is_wait && self.tag == Some(crate::dashboard::grid::Tag::OpenToHeir)
+    }
+
     /// The picture's state word: a wait wallet's are Plenty of time, Refresh soon and Open to
     /// heir; a date wallet's are the grid's tag words (Funded, Move soon, Open to heir).
     pub fn state(&self) -> &'static str {
@@ -156,6 +162,10 @@ pub struct Visual {
     pub tag: Option<crate::dashboard::grid::Tag>,
     /// The first coins' blocks left, with thousands separators; empty when none.
     pub left: String,
+    /// Canvas Q12: the ring centre's big figure, the months left rounded up; empty with no arc.
+    pub ring_n: String,
+    /// "of <M> months left", under the figure; empty with no arc.
+    pub ring_of: String,
     /// Funded with nothing opening the coins inside the lead: the only case a wait picture
     /// says Plenty of time (architect rw169 Q1).
     pub plenty: bool,
@@ -294,7 +304,16 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         } else if input.kind == Some(Kind::Open) {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
         } else if let Some(open) = wallet_open {
-            s.card.push(texts::card_wait(&when(open)));
+            // No confirmed coin and the wait path opens it: its height is not known yet, so the
+            // card names the wait counted from confirmation (W-E5, T-WS-35).
+            let unknown = oldest.is_none()
+                && r.wait_blocks
+                    .is_some_and(|n| open == blocks.saturating_add(1).saturating_add(n));
+            if unknown {
+                s.card.push(texts::card_wait_unconfirmed(&wait));
+            } else {
+                s.card.push(texts::card_wait(&when(open)));
+            }
             if let (Some(d), false) = (&r.calendar_date, calendar_reached) {
                 s.card.push(texts::card_wait_calendar(&e, d));
             }

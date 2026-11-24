@@ -14,9 +14,28 @@ use crate::protocol::{self, Record};
 use crate::ui::MessageWindow;
 use crate::{diag, test_hooks};
 
+/// Ask the system to stop this process when its launcher dies (W-I8): a launcher stopped by
+/// SIGTERM left its message window open, with nothing to supervise it. A no-op off Linux.
+pub fn die_with_parent() {
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: prctl with PR_SET_PDEATHSIG takes one signal number and no pointers;
+        // getppid takes no arguments.
+        unsafe {
+            libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM);
+            // The launcher may have died before the request took hold (this process now has the
+            // init process as its parent): end as the request would have.
+            if libc::getppid() == 1 {
+                libc::raise(libc::SIGTERM);
+            }
+        }
+    }
+}
+
 /// Run the message-only child.
 pub fn run(message: &str) -> ExitCode {
     install_panic_hook();
+    die_with_parent();
     if test_hooks::on(test_hooks::MESSAGE_CHILD_FAIL) {
         return ExitCode::FAILURE;
     }

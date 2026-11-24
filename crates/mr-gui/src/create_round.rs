@@ -1146,8 +1146,8 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
         let replace = replace && ctl.asked.as_deref() == Some(path.as_str());
         ctl.asked = None;
         // SL-6 "Exports and the open file": refused before the Replace question.
-        let result = if ctl.save.export_refused(Path::new(&path)) {
-            SaveResult::Failed(refugium_view::saveload::texts::T29.to_owned())
+        let result = if let Some(t) = ctl.save.export_refused(Path::new(&path)) {
+            SaveResult::Failed(t)
         } else {
             match ctl.save_target {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
@@ -2265,6 +2265,8 @@ fn draw(app: &AppWindow, c: &Shared) {
         .restore_handle()
         .is_some_and(|r| r.finish_watching());
     ctl.model.set_run_watching(watching);
+    let holds = ctl.save.restore_handle().is_some_and(|r| r.finish_held());
+    ctl.model.set_finish_holds(holds);
     let b = app.global::<CreateBridge>();
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;

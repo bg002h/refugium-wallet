@@ -3129,6 +3129,8 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             if s.get_enabled() {
                 // D1: the lead T-SD-02 heads the screen.
                 some("send-lead-text", s.get_lead_text(), &mut out);
+                // Canvas Q11: the footer line under the form is a selectable block too.
+                some("send-footer", s.get_footer(), &mut out);
                 // [W4a] Each From item's sum, plain line and (when there is
                 // no plain line) mr's label, as blocks under its tick box.
                 for f in s.get_from().iter() {
@@ -5644,6 +5646,25 @@ fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
     app
+}
+
+/// Fold rw181 I-1 (review-walk-create-1122): a run that waits from Restore's item 3, seen at Create's
+/// step 4 (no buttons below there), keeps Restore's own line: "open Restore, step 6".
+#[test]
+fn fold_rw181_i1_mint_gate_names_restore_step6() {
+    let sc = ScriptedCore::new().synced(now());
+    let app = at_wallet_file(&sc);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    for _ in 0..5 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+    }
+    let reason = app.global::<CreateBridge>().get_mint_reason().to_string();
+    assert_eq!(
+        reason, RUN_WAITS_LINE,
+        "Create step 4 has no wallet-file buttons"
+    );
 }
 
 #[test]

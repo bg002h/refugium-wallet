@@ -6,8 +6,9 @@
 # possibly from another branch's CI run) built into the shared directory leaves
 # artefacts that a later build of the real tree reuses as fresh.
 # A stub `cargo` records each call's directory and CARGO_TARGET_DIR; the script
-# is then checked: every planted call uses the plant target dir, the final
-# unplanted call (run in the real tree) uses the shared dir.
+# is then checked: every planted call uses the plant target dir, and no
+# unplanted control call is made in the real tree (CI speed-up B4: the CI clippy
+# job covers the unplanted tree).
 # usage: scripts/check-unwrap-deny-plant-target-test.sh
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
@@ -31,7 +32,7 @@ planted=$(grep -c '/unwrap-plant|' "$STUB_LOG" || true)
 [ "$planted" -eq 3 ] || { echo "plant-target-test: expected 3 planted calls, saw $planted" >&2; fail=1; }
 bad=$(grep '/unwrap-plant|' "$STUB_LOG" | grep -vc "|$tmp/shared/unwrap-plant-target\$" || true)
 [ "$bad" -eq 0 ] || { echo "plant-target-test: $bad planted call(s) not in <shared>/unwrap-plant-target:" >&2; grep '/unwrap-plant|' "$STUB_LOG" >&2; fail=1; }
-last=$(tail -n 1 "$STUB_LOG")
-[ "$last" = "$root|$tmp/shared" ] || { echo "plant-target-test: the unplanted call ran as '$last'" >&2; fail=1; }
+total=$(wc -l < "$STUB_LOG")
+[ "$total" -eq 3 ] || { echo "plant-target-test: expected only the 3 planted calls, saw $total cargo calls (an unplanted control run?)" >&2; fail=1; }
 [ "$fail" -eq 0 ] && echo "plant-target-test: passed"
 exit "$fail"

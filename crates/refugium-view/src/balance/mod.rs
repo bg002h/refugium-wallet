@@ -689,7 +689,13 @@ impl BalanceModel {
         let v = &c.epochs;
         let d = v.d.get(k)?;
         // Move forward has a target: d(k) is an epoch and the kept export lists wallet (k, t).
-        let move_target = move_target_listed(&kept.descriptors, k, e, d);
+        let move_target = move_target_listed(
+            &kept.descriptors,
+            k,
+            e,
+            d,
+            v.limit.get(k).copied().flatten(),
+        );
         let mut screen = crate::wallet::wallet_screen(&crate::wallet::WalletInput {
             refuge,
             e,
@@ -733,7 +739,19 @@ impl BalanceModel {
             // them (GR-6 "no arc once due"; architect rw169 Q1, s2 M-2).
             let drawn = !date_soon && tag != Some(Tag::OpenToHeir);
             let arc = ring.and_then(|r| r.arc).filter(|_| drawn);
+            // Canvas Q12: the ring's centre is months, from the oldest coins' blocks left and the
+            // wallet's wait; drawn only with an arc.
+            let (ring_n, ring_of) = c
+                .first
+                .filter(|f| f.l > 0 && arc.is_some())
+                .zip(c.reading.as_ref().and_then(|r| r.wait_blocks))
+                .map(|(f, wait)| {
+                    crate::action::picture::ring_centre(u64::try_from(f.l).unwrap_or(0), wait)
+                })
+                .unwrap_or_default();
             crate::wallet::Visual {
+                ring_n,
+                ring_of,
                 is_wait: ring.is_some(),
                 arc,
                 amber: ring.is_some_and(|r| r.amber) && drawn,
@@ -784,6 +802,7 @@ impl BalanceModel {
                 d: &none,
                 kind: None,
                 target_listed: false,
+                target_pending: false,
                 taproot_text: crate::send::texts::TAPROOT_TEXT,
                 no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
             });
@@ -805,7 +824,9 @@ impl BalanceModel {
         let Some(d) = v.d.get(k) else {
             return crate::wallet::Actions::default();
         };
-        let target_listed = move_target_listed(&kept.descriptors, k, e, d);
+        let limit = v.limit.get(k).copied().flatten();
+        let target_listed = move_target_listed(&kept.descriptors, k, e, d, limit);
+        let target_pending = move_target_pending(&kept.descriptors, k, e, d, limit);
         let reading = crate::wallet::read_label(&desc.label);
         crate::wallet::actions(&crate::wallet::ActionsInput {
             refuge,
@@ -817,6 +838,7 @@ impl BalanceModel {
             d,
             kind: v.kind(k, e),
             target_listed,
+            target_pending,
             taproot_text: crate::send::texts::TAPROOT_TEXT,
             no_any_time_text: crate::send::texts::NO_ANYTIME_TEXT,
         })
@@ -1170,16 +1192,32 @@ impl BalanceModel {
     }
 }
 
-/// Move forward has a target (SP-8 item 2): d(k) is an epoch and the kept export lists wallet
-/// (k, t), t Move forward's target from `e` (SP-11).
+/// Move forward has a target (SP-8 item 2): d(k) is an epoch, t Move forward's target from `e`
+/// (SP-11) is within what mr hands out (`limit`, `None` for no limit; W-E6) and the kept export lists
+/// wallet (k, t).
 fn move_target_listed(
     descs: &[mr_codec::api::WatchDescriptor],
     k: usize,
     e: u64,
     d: &FirstEpoch,
+    limit: Option<u64>,
 ) -> bool {
-    crate::action::target_epoch(crate::action::ActionKind::Move, e, d)
-        .is_some_and(|t| crate::wallet::wallet_descriptor(descs, k, t).is_some())
+    crate::action::target_epoch(crate::action::ActionKind::Move, e, d).is_some_and(|t| {
+        limit.is_none_or(|l| t <= l) && crate::wallet::wallet_descriptor(descs, k, t).is_some()
+    })
+}
+
+/// mr hands t out (within `limit`) but the kept export does not list wallet (k, t) (W-A2-3).
+fn move_target_pending(
+    descs: &[mr_codec::api::WatchDescriptor],
+    k: usize,
+    e: u64,
+    d: &FirstEpoch,
+    limit: Option<u64>,
+) -> bool {
+    crate::action::target_epoch(crate::action::ActionKind::Move, e, d).is_some_and(|t| {
+        limit.is_some_and(|l| t <= l) && crate::wallet::wallet_descriptor(descs, k, t).is_none()
+    })
 }
 
 #[cfg(test)]
