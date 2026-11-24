@@ -52,14 +52,14 @@ pub enum Reason {
 
 /// Reason U1's whole state text (UI §4.2.1, D24-E15; PROVISIONAL P-1), with
 /// `<path>` for the cookie file's path.
-pub const U1_TEXT: &str = "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with `-signet` and `-server`, then press Retry. If it is running on signet but was started without `-server` (the Bitcoin Core app needs `-server`, `server=1` in its `bitcoin.conf`, or its option \"Enable RPC server\"), restart it with that, then press Retry. If it is running on signet with `-server`, it keeps its files in another folder: on the Node screen, put in Cookie file the file `signet/.cookie` inside the folder it was started with (its `-datadir`), or the file its `-rpccookiefile` names, then press Connect. A Bitcoin Core started with `-rpcpassword` writes no cookie file, and Refugium Wallet signs in with the cookie file only in this version.";
+pub const U1_TEXT: &str = "Refugium Wallet cannot reach Bitcoin Core: there is no cookie file at <path>. If Bitcoin Core is not running on signet, start it with -signet and -server, then press Retry. If it is running on signet but was started without -server (the Bitcoin Core app needs -server, server=1 in its bitcoin.conf, or its option \"Enable RPC server\"), restart it with that, then press Retry. If it is running on signet with -server, it keeps its files in another folder: on the Node screen, put in Cookie file the file signet/.cookie inside the folder it was started with (its -datadir), or the file its -rpccookiefile names, then press Connect. A Bitcoin Core started with -rpcpassword writes no cookie file, and Refugium Wallet signs in with the cookie file only in this version.";
 /// Reason U1a's head (PROVISIONAL P-1), with `<path>` and `<error>` (the
 /// error's text, as the system gives it).
 pub const U1A_HEAD: &str =
     "Refugium Wallet cannot reach Bitcoin Core: it cannot read the cookie file <path> (<error>).";
 /// U1a's ending when the path is a folder (PROVISIONAL P-1).
-pub const U1A_FOLDER: &str = "This is a folder: Cookie file needs the file `.cookie` in the \
-`signet` folder inside the folder Bitcoin Core was started with (its `-datadir`). Put that file in \
+pub const U1A_FOLDER: &str = "This is a folder: Cookie file needs the file .cookie in the \
+signet folder inside the folder Bitcoin Core was started with (its -datadir). Put that file in \
 Cookie file, then press Connect.";
 /// U1a's ending for a permission refusal (PROVISIONAL P-1).
 pub const U1A_PERMISSION: &str =
@@ -103,8 +103,8 @@ impl Reason {
                 format!("{a}{b}{c} {ending}")
             }
             Reason::U2 { port } => wrap(format!(
-                "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with `-signet` and \
-                 `-server`, or correct the port"
+                "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -signet and \
+                 -server, or correct the port"
             )),
             Reason::U3 => wrap("Bitcoin Core is shutting down".to_owned()),
             Reason::U4 { message } => wrap(format!("Bitcoin Core is starting: {message}")),

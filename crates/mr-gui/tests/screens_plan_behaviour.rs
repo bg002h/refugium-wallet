@@ -1363,7 +1363,7 @@ fn scpp_wallet_frame() {
     pump_until(&app, "the wallet", |_| true);
     assert_eq!(route(&app), Route::Wallet);
     let (r, e) = split_cell(&label);
-    let want_first = ["All refuges", r.as_str(), e.as_str(), "Esc up one level"];
+    let want_first = ["All refuges", r.as_str(), e.as_str(), "Esc", "up one level"];
     let texts = texts_of(&app);
     for w in want_first {
         assert!(texts.contains(&w.to_string()), "{w:?} in {texts:?}");
@@ -3400,7 +3400,10 @@ fn canvas_q20_rail_mark_block_line() {
         .iter()
         .find(|t| t.within("RailNodeMark") && t.text == "Block 324,700")
         .expect("the Block line in the mark");
-    assert!(block.rect.1 >= name.rect.1 + name.rect.3 - 0.5, "under the name");
+    assert!(
+        block.rect.1 >= name.rect.1 + name.rect.3 - 0.5,
+        "under the name"
+    );
     n.set_block_line("".into());
     pump_until(&app, "no line", |_| true);
     assert!(
@@ -3421,12 +3424,18 @@ fn canvas_esc_hint_top_right_keycap() {
     pump_until(&app, "the wallet", |_| true);
     assert_eq!(route(&app), Route::Wallet);
     let texts = common::text_items(app.window());
-    let key = texts.iter().find(|t| t.text == "Esc").expect("the Esc keycap");
+    let key = texts
+        .iter()
+        .find(|t| t.text == "Esc")
+        .expect("the Esc keycap");
     let rest = texts
         .iter()
         .find(|t| t.text == "up one level")
         .expect("the words after it");
-    assert!(key.rect.0 + key.rect.2 <= rest.rect.0 + 0.5, "keycap, then the words");
+    assert!(
+        key.rect.0 + key.rect.2 <= rest.rect.0 + 0.5,
+        "keycap, then the words"
+    );
     assert!(
         rest.rect.0 + rest.rect.2 >= 1440.0 - 80.0,
         "at the right edge: {:?}",
@@ -3434,7 +3443,7 @@ fn canvas_esc_hint_top_right_keycap() {
     );
     let crumb_end = texts
         .iter()
-        .filter(|t| t.rect.1 < 120.0 && t.text != "Esc" && t.text != "up one level")
+        .filter(|t| t.within("Crumb") && t.text != "Esc" && t.text != "up one level")
         .map(|t| t.rect.0 + t.rect.2)
         .fold(0.0, f32::max);
     assert!(crumb_end < key.rect.0 - 100.0, "well apart from the crumb");

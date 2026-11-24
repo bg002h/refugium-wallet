@@ -353,6 +353,7 @@ fn refresh(app: &AppWindow, ctl: &NodeCtl) {
     b.set_state_name(n.state().name().into());
     b.set_state_text(n.state().text().unwrap_or_default().into());
     b.set_show_retry(n.state().shows_retry());
+    b.set_block_line(n.block_line().unwrap_or_default().into());
     b.set_synced(n.state() == &NodeState::Synced);
     let connecting = n.running() == Some(JobKind::Connect);
     b.set_connecting(connecting);

@@ -1254,8 +1254,8 @@ fn round_entry_points() {
     let sc = ScriptedCore::new();
     let app = app_with(&sc, &TestClock::default());
     assert!(
-        has_label(&app, "Network: Signet"),
-        "the Signet profile's band"
+        !has_label(&app, "Network: Signet"),
+        "no network band (SPEC_screens_plan E14)"
     );
     let labels: Vec<String> = interactive(&app).into_iter().map(|n| n.label).collect();
     assert_eq!(
@@ -1662,630 +1662,6 @@ fn stop_1_retry_beside_check_state_text() {
 
 /// Node not reachable's text with reason U2 at the default port (§4.2.1).
 const NOT_REACHABLE_U2: &str = "Refugium Wallet cannot reach Bitcoin Core: no node answers at 127.0.0.1:38332. Start Bitcoin Core with -signet and -server, or correct the port. Press Retry when Bitcoin Core is running.";
-/// A Connect's line (§4.2.1 "One Core job at a time").
-const CONNECT_LINE: &str = "Refugium Wallet is connecting to Bitcoin Core.";
-
-/// A step that opens a screen.
-type Open = fn(&AppWindow);
-
-/// The status bar on screen (`Footer`, ui/shell.slint): exactly one.
-fn status_bar(app: &AppWindow) -> ElementHandle {
-    let mut bars: Vec<ElementHandle> =
-        ElementHandle::find_by_element_type_name(app, "Footer").collect();
-    assert_eq!(bars.len(), 1, "status bars on screen");
-    bars.remove(0)
-}
-
-/// The status bar's texts, in tree order.
-fn bar_texts(app: &AppWindow) -> Vec<String> {
-    status_bar(app)
-        .query_descendants()
-        .match_accessible_role(AccessibleRole::Text)
-        .find_all()
-        .iter()
-        .map(|e| e.accessible_label().unwrap_or_default().to_string())
-        .collect()
-}
-
-/// The status bar's "Retry", if it shows one.
-fn bar_retry(app: &AppWindow) -> Option<ElementHandle> {
-    let mut found: Vec<ElementHandle> = status_bar(app)
-        .query_descendants()
-        .match_accessible_role(AccessibleRole::Button)
-        .find_all()
-        .into_iter()
-        .filter(|e| e.accessible_label().as_deref() == Some("Retry"))
-        .collect();
-    assert!(
-        found.len() <= 1,
-        "{} Retry buttons on the status bar",
-        found.len()
-    );
-    found.pop()
-}
-
-/// The status bar's texts and buttons that reach outside it (a wrapping text
-/// measured short makes the bar clip its text or Retry).
-fn bar_clipped(app: &AppWindow) -> Vec<String> {
-    let bar = status_bar(app);
-    let (p, s) = (bar.absolute_position(), bar.size());
-    let mut out = Vec::new();
-    for role in [AccessibleRole::Text, AccessibleRole::Button] {
-        for e in bar
-            .query_descendants()
-            .match_accessible_role(role)
-            .find_all()
-        {
-            let (q, t) = (e.absolute_position(), e.size());
-            if q.y < p.y - 0.5 || q.y + t.height > p.y + s.height + 0.5 {
-                out.push(format!(
-                    "{:?} at y {}..{}, the bar {}..{}",
-                    e.accessible_label().unwrap_or_default(),
-                    q.y,
-                    q.y + t.height,
-                    p.y,
-                    p.y + s.height
-                ));
-            }
-        }
-    }
-    out
-}
-
-/// The status bar when any part of it lies outside the window (walk1 N-8:
-/// a screen taller than the window pushed it off).
-fn bar_outside_window(app: &AppWindow) -> Option<String> {
-    let Some(bar) = ElementHandle::find_by_element_type_name(app, "Footer").next() else {
-        return Some("no status bar in the window".into());
-    };
-    let (p, s) = (bar.absolute_position(), bar.size());
-    let win = app.window().size().to_logical(app.window().scale_factor());
-    (p.y < -0.5
-        || p.y + s.height > win.height + 0.5
-        || p.x < -0.5
-        || p.x + s.width > win.width + 0.5)
-        .then(|| {
-            format!(
-                "the status bar at ({}, {}) {}x{} is outside the {}x{} window",
-                p.x, p.y, s.width, s.height, win.width, win.height
-            )
-        })
-}
-
-#[test]
-fn fold_i1_status_bar_not_reachable_text_and_retry() {
-    // §4.2.1 Node not reachable: "On the Node screen, on the status bar's
-    // state, and in place of every amount and address on every screen that
-    // shows node data, its text is …, with 'Retry'"; §12.1 row E18 "… on the
-    // Node screen and on the status bar". Built in D23-8 at Brian's word
-    // (2026-10-21, whole-diff r1 I-1). The other states that show Retry are
-    // row fold_i1_status_bar_every_retry_state_text_and_retry (D23-8 fold
-    // STOP 1, ruled B).
-
-    // Not connected and Synced: the state's name only, no text and no Retry.
-    let sc = ScriptedCore::new().synced(now());
-    let app = app_with(&sc, &TestClock::default());
-    for (case, name) in [
-        ("before the start-up try", "Not connected"),
-        ("Synced", "Synced"),
-    ] {
-        if name == "Synced" {
-            start_up(&app);
-        }
-        assert_eq!(state_name(&app), name, "{case}");
-        let texts = bar_texts(&app);
-        assert!(
-            texts.iter().any(|t| t == name),
-            "{case}: the name in {texts:?}"
-        );
-        assert!(
-            !texts
-                .iter()
-                .any(|t| t.starts_with("Refugium Wallet cannot reach")),
-            "{case}: Node not reachable's text in {texts:?}"
-        );
-        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
-    }
-
-    // Node not reachable (check 2, reason U2) at the start-up try: the Node
-    // screen opens.
-    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
-    let app = app_with(&sc, &TestClock::default());
-    start_up(&app);
-    assert_eq!(route(&app), Route::Node);
-    assert_eq!(state_name(&app), "Node not reachable");
-    let nb = app.global::<NodeBridge>();
-    assert_eq!(nb.get_state_text().as_str(), NOT_REACHABLE_U2);
-
-    // The Node screen and Restore step 1 (it opens at step 1 while not
-    // Synced) show the Node form, with the text and Retry: the status bar
-    // shows the state's name only (D24-E14, walk2 r1 I-2).
-    let name_only: [(&str, Open, Route); 2] = [
-        ("Node", |_| {}, Route::Node),
-        (
-            "Restore",
-            |a| {
-                to_start(a);
-                by_label(a, "Open a Refugium from its plates").invoke_accessible_default_action();
-            },
-            Route::Restore,
-        ),
-    ];
-    for (case, open, at) in name_only {
-        open(&app);
-        assert_eq!(route(&app), at, "{case}");
-        let texts = bar_texts(&app);
-        assert!(
-            texts.iter().any(|t| t == "Node not reachable"),
-            "{case}: the name in {texts:?}"
-        );
-        assert!(
-            !texts.iter().any(|t| t == NOT_REACHABLE_U2),
-            "{case}: the text in {texts:?}"
-        );
-        assert!(bar_retry(&app).is_none(), "{case}: Retry on the status bar");
-        assert_eq!(
-            bar_clipped(&app),
-            Vec::<String>::new(),
-            "{case}: the bar clips"
-        );
-    }
-    // Every other screen with the status bar, the start screen and Create and
-    // Restore's other steps among them (no node data there): the name, the
-    // text once, and one Retry, enabled exactly as the Node screen's Connect.
-    let screens: [(&str, Open, Route); 3] = [
-        (
-            "Restore step 2",
-            |a| {
-                to_start(a);
-                by_label(a, "Open a Refugium from its plates").invoke_accessible_default_action();
-                assert!(a.global::<RestoreBridge>().invoke_open_step(2));
-            },
-            Route::Restore,
-        ),
-        ("the start screen", to_start, Route::Start),
-        ("Create step 4", create_step4, Route::CreateSetup),
-    ];
-    for (case, open, at) in screens {
-        open(&app);
-        assert_eq!(route(&app), at, "{case}");
-        let texts = bar_texts(&app);
-        assert!(
-            texts.iter().any(|t| t == "Node not reachable"),
-            "{case}: the name in {texts:?}"
-        );
-        assert_eq!(
-            texts.iter().filter(|t| *t == NOT_REACHABLE_U2).count(),
-            1,
-            "{case}: the text in {texts:?}"
-        );
-        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
-        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
-        assert_eq!(
-            bar_clipped(&app),
-            Vec::<String>::new(),
-            "{case}: the bar clips"
-        );
-        // The narrowest window (UI §6): the text wraps onto more lines. At
-        // the AppWindow's minimum size the whole bar is in the window (walk1
-        // N-8).
-        app.window().set_size(slint::LogicalSize::new(MIN_W, MIN_H));
-        pump_once();
-        assert_eq!(
-            bar_clipped(&app),
-            Vec::<String>::new(),
-            "{case}: the narrow bar clips"
-        );
-        assert_eq!(bar_outside_window(&app), None, "{case}: at {MIN_W}x{MIN_H}");
-        app.window()
-            .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-        // Port holds no port: disabled, as Connect and every Retry (D23-2
-        // STOP 1, `NodeBridge.can-connect`).
-        nb.invoke_edit_port("".into());
-        assert!(!nb.get_can_connect(), "{case}");
-        assert_eq!(
-            bar_retry(&app).map(|r| r.accessible_enabled()),
-            Some(Some(false)),
-            "{case}: Retry with no port"
-        );
-        nb.invoke_edit_port("38332".into());
-        assert!(nb.get_can_connect(), "{case}");
-        assert_eq!(
-            bar_retry(&app).map(|r| r.accessible_enabled()),
-            Some(Some(true)),
-            "{case}: Retry with the port back"
-        );
-    }
-
-    // Retry from Create step 4: a Connect with the Node screen's values (row
-    // N7), disabled with its line while it runs; Create stays open with
-    // every input kept.
-    let _ = sc.clone().synced(now());
-    let before = sc.calls().len();
-    let retry = bar_retry(&app).expect("Retry on Create step 4's status bar");
-    retry.invoke_accessible_default_action();
-    assert_eq!(
-        bar_retry(&app).map(|r| r.accessible_enabled()),
-        Some(Some(false)),
-        "Retry while its Connect runs"
-    );
-    assert!(
-        bar_texts(&app).iter().any(|t| t == CONNECT_LINE),
-        "the running job's line beside Retry: {:?}",
-        bar_texts(&app)
-    );
-    assert_eq!(bar_clipped(&app), Vec::<String>::new(), "the bar clips");
-    pump_until(&app, "the Connect", idle);
-    assert_eq!(
-        sc.calls()[before..],
-        [
-            Method::GetNetworkInfo,
-            Method::GetBlockchainInfo,
-            Method::ListWallets
-        ],
-        "the status bar's Retry runs a Connect"
-    );
-    assert_eq!(route(&app), Route::CreateSetup, "the open screen");
-    let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 4, "Create's step");
-    let keys: Vec<String> = {
-        use slint::Model;
-        b.get_seats().iter().map(|s| s.key.to_string()).collect()
-    };
-    assert_eq!(keys, [REC0, REC1], "Create's key fields");
-    let names: Vec<String> = {
-        use slint::Model;
-        b.get_rows().iter().map(|r| r.name.to_string()).collect()
-    };
-    assert_eq!(names, ["Ann", "Ben"], "Create's names");
-    assert_eq!(state_name(&app), "Synced");
-    assert!(
-        bar_retry(&app).is_none(),
-        "Retry on the status bar while Synced"
-    );
-    assert!(
-        !bar_texts(&app).iter().any(|t| t == NOT_REACHABLE_U2),
-        "Node not reachable's text while Synced"
-    );
-
-    // Balance, a screen that shows node data: the status bar's Retry beside
-    // the screen's own; it keeps Balance open.
-    let (sc, app) = watching_then(lost_on_balance);
-    assert_eq!(route(&app), Route::Dashboard);
-    assert_eq!(state_name(&app), "Node not reachable");
-    assert_eq!(
-        bar_texts(&app)
-            .iter()
-            .filter(|t| *t == NOT_REACHABLE_U2)
-            .count(),
-        1,
-        "Balance: the text on the status bar"
-    );
-    let _ = sc.clone().synced(now());
-    let before = sc.calls().len();
-    bar_retry(&app)
-        .expect("Balance: Retry on the status bar")
-        .invoke_accessible_default_action();
-    pump_until(&app, "the Connect", idle);
-    assert_eq!(
-        sc.calls()[before..],
-        [
-            Method::GetNetworkInfo,
-            Method::GetBlockchainInfo,
-            Method::ListWallets
-        ],
-        "Balance: the status bar's Retry runs a Connect"
-    );
-    assert_eq!(route(&app), Route::Dashboard, "Balance: the open screen");
-    assert_eq!(
-        node_data_text(&app),
-        [CHECK_AGAIN_TEXT],
-        "Balance: after Retry"
-    );
-}
-
-#[test]
-fn fold_i1_status_bar_every_retry_state_text_and_retry() {
-    // D23-8 fold STOP 1, ruled B by Brian (2026-10-21): the status bar shows
-    // the state's text and "Retry" in every state that shows Retry
-    // (`NodeState::shows_retry`: every state but Synced and Not connected),
-    // as §4.2.1 binds for Node not reachable. Node not reachable is row
-    // fold_i1_status_bar_not_reachable_text_and_retry.
-
-    // Wrong network (check 5): on the Node screen and on the start screen,
-    // the name, the text once and one Retry; Retry runs a Connect and keeps
-    // the open screen.
-    let sc = ScriptedCore::new().synced_but(
-        now(),
-        Method::GetBlockchainInfo,
-        bci(json!({ "chain": "test" })),
-    );
-    let app = app_with(&sc, &TestClock::default());
-    start_up(&app);
-    assert_eq!(route(&app), Route::Node);
-    assert_eq!(state_name(&app), "Wrong network");
-    const WRONG_NETWORK: &str =
-        "This node is on test, not signet. Start it with -signet, then press Retry.";
-    assert_eq!(
-        app.global::<NodeBridge>().get_state_text().as_str(),
-        WRONG_NETWORK
-    );
-    // The Node screen: the state's name only (D24-E14).
-    assert_eq!(route(&app), Route::Node);
-    let texts = bar_texts(&app);
-    assert!(
-        texts.iter().any(|t| t == "Wrong network"),
-        "Node: the name in {texts:?}"
-    );
-    assert!(
-        !texts.iter().any(|t| t == WRONG_NETWORK),
-        "Node: the text in {texts:?}"
-    );
-    assert!(bar_retry(&app).is_none(), "Node: Retry on the status bar");
-    let screens: [(&str, Open, Route); 1] = [("the start screen", to_start, Route::Start)];
-    for (case, open, at) in screens {
-        open(&app);
-        assert_eq!(route(&app), at, "{case}");
-        let texts = bar_texts(&app);
-        assert!(
-            texts.iter().any(|t| t == "Wrong network"),
-            "{case}: the name in {texts:?}"
-        );
-        assert_eq!(
-            texts.iter().filter(|t| *t == WRONG_NETWORK).count(),
-            1,
-            "{case}: the text in {texts:?}"
-        );
-        let retry = bar_retry(&app).unwrap_or_else(|| panic!("{case}: no Retry on the status bar"));
-        assert_eq!(retry.accessible_enabled(), Some(true), "{case}: Retry");
-        assert_eq!(
-            bar_clipped(&app),
-            Vec::<String>::new(),
-            "{case}: the bar clips"
-        );
-    }
-    sc.clear();
-    let _ = sc.clone().synced(now());
-    let before = sc.calls().len();
-    bar_retry(&app)
-        .expect("Retry on the start screen's status bar")
-        .invoke_accessible_default_action();
-    pump_until(&app, "the Connect", idle);
-    assert_eq!(
-        sc.calls()[before..],
-        [
-            Method::GetNetworkInfo,
-            Method::GetBlockchainInfo,
-            Method::ListWallets
-        ],
-        "the status bar's Retry runs a Connect"
-    );
-    assert_eq!(route(&app), Route::Start, "the open screen");
-    assert_eq!(state_name(&app), "Synced");
-    assert!(
-        bar_retry(&app).is_none(),
-        "Retry on the status bar while Synced"
-    );
-    assert!(
-        !bar_texts(&app).iter().any(|t| t == WRONG_NETWORK),
-        "Wrong network's text while Synced"
-    );
-
-    // Every other state that shows Retry: the name, the text once and one
-    // Retry, unclipped at the widest and the narrowest window (UI §6).
-    // Pruned's text is longer than Node not reachable's U2 and holds a line
-    // break; Node error's detail is Core's message, of any length.
-    let long = "x ".repeat(200);
-    let old = ScriptedCore::new();
-    old.cookie("__cookie__:aaaa");
-    old.reply(Method::GetNetworkInfo, json!({ "version": 250_200 }));
-    let states: Vec<(&str, ScriptedCore)> = vec![
-        ("Node too old", old),
-        (
-            "Syncing",
-            ScriptedCore::new().synced_but(
-                now(),
-                Method::GetBlockchainInfo,
-                bci(json!({ "blocks": 10, "headers": 20 })),
-            ),
-        ),
-        (
-            "Tip old",
-            ScriptedCore::new().synced_but(
-                now(),
-                Method::GetBlockchainInfo,
-                bci(json!({ "time": now() - 7201 })),
-            ),
-        ),
-        (
-            "Wallets disabled",
-            ScriptedCore::new().synced_failing(
-                now(),
-                Method::ListWallets,
-                Failure::Rpc {
-                    code: -32601,
-                    message: "Method not found".into(),
-                },
-            ),
-        ),
-        (
-            "Pruned",
-            ScriptedCore::new().synced_but(
-                now(),
-                Method::GetBlockchainInfo,
-                bci(json!({ "pruned": true })),
-            ),
-        ),
-        (
-            "Node error",
-            ScriptedCore::new().synced_failing(
-                now(),
-                Method::ListWallets,
-                Failure::Rpc {
-                    code: -1,
-                    message: long.trim_end().into(),
-                },
-            ),
-        ),
-    ];
-    for (name, sc) in states {
-        let app = app_with(&sc, &TestClock::default());
-        start_up(&app);
-        assert_eq!(state_name(&app), name);
-        let text = app.global::<NodeBridge>().get_state_text().to_string();
-        assert!(!text.is_empty(), "{name}: no text");
-        // The start-up try opened the Node screen: the name only (D24-E14).
-        assert_eq!(route(&app), Route::Node, "{name}");
-        let texts = bar_texts(&app);
-        assert!(
-            texts.iter().any(|t| t == name),
-            "{name} on the Node screen: the name in {texts:?}"
-        );
-        assert!(
-            !texts.contains(&text),
-            "{name} on the Node screen: the text in {texts:?}"
-        );
-        assert!(
-            bar_retry(&app).is_none(),
-            "{name}: Retry on the Node screen's bar"
-        );
-        to_start(&app);
-        // The widest window, and the AppWindow's minimum size, where the
-        // whole bar must be in the window (walk1 N-8).
-        for (width, height) in [(1440.0, 40000.0), (MIN_W, MIN_H)] {
-            app.window()
-                .set_size(slint::LogicalSize::new(width, height));
-            pump_once();
-            assert_eq!(bar_outside_window(&app), None, "{name} at {width}x{height}");
-            let texts = bar_texts(&app);
-            assert!(
-                texts.iter().any(|t| t == name),
-                "{name} at {width}: the name in {texts:?}"
-            );
-            assert_eq!(
-                texts.iter().filter(|t| **t == text).count(),
-                1,
-                "{name} at {width}: the text in {texts:?}"
-            );
-            let retry = bar_retry(&app)
-                .unwrap_or_else(|| panic!("{name} at {width}: no Retry on the status bar"));
-            assert_eq!(
-                retry.accessible_enabled(),
-                Some(true),
-                "{name} at {width}: Retry"
-            );
-            assert_eq!(
-                bar_clipped(&app),
-                Vec::<String>::new(),
-                "{name} at {width}: the bar clips"
-            );
-        }
-    }
-}
-
-/// D24-E14 (walk2 r1 I-2): the status bar shows the state's name only on the
-/// Node screen and Restore step 1, which show the Node form; elsewhere every
-/// state that shows Retry shows its text and Retry there.
-#[test]
-fn status_bar_name_only_on_node_form() {
-    let tagline = refugium_view::texts::FOOTER_TAGLINE;
-    let name_only = |app: &AppWindow, name: &str, case: &str| {
-        assert_eq!(
-            bar_texts(app),
-            // The band "Signet" is spoken "Network: Signet".
-            [name, "Network: Signet", tagline],
-            "{case}: the status bar's texts"
-        );
-        assert!(bar_retry(app).is_none(), "{case}: Retry on the status bar");
-    };
-    let with_text = |app: &AppWindow, name: &str, case: &str| {
-        let text = app.global::<NodeBridge>().get_state_text().to_string();
-        let texts = bar_texts(app);
-        assert!(
-            texts.iter().any(|t| t == name),
-            "{case}: the name in {texts:?}"
-        );
-        assert_eq!(
-            texts.iter().filter(|t| **t == text).count(),
-            1,
-            "{case}: the text once in {texts:?}"
-        );
-        assert!(
-            bar_retry(app).is_some(),
-            "{case}: no Retry on the status bar"
-        );
-    };
-    let restore_step = |app: &AppWindow, step: i32| {
-        to_start(app);
-        by_label(app, "Open a Refugium from its plates").invoke_accessible_default_action();
-        let b = app.global::<RestoreBridge>();
-        if b.get_step() != step {
-            assert!(b.invoke_open_step(step));
-        }
-        assert_eq!(b.get_step(), step);
-    };
-    let wrong = || {
-        ScriptedCore::new().synced_but(
-            now(),
-            Method::GetBlockchainInfo,
-            bci(json!({ "chain": "test" })),
-        )
-    };
-    for (name, sc) in [
-        (
-            "Node not reachable",
-            failing(Method::GetNetworkInfo, Failure::NoReply),
-        ),
-        ("Wrong network", wrong()),
-    ] {
-        let app = app_with(&sc, &TestClock::default());
-        start_up(&app);
-        assert_eq!(state_name(&app), name);
-        assert_eq!(route(&app), Route::Node);
-        name_only(&app, name, &format!("{name}, the Node screen"));
-        restore_step(&app, 1);
-        name_only(&app, name, &format!("{name}, Restore step 1"));
-        restore_step(&app, 2);
-        with_text(&app, name, &format!("{name}, Restore step 2"));
-        to_start(&app);
-        with_text(&app, name, &format!("{name}, the start screen"));
-        create_step4(&app);
-        with_text(&app, name, &format!("{name}, Create step 4"));
-    }
-    // Balance: the node lost (U2), then a Retry giving Wrong network.
-    let (sc, app) = watching_then(lost_on_balance);
-    assert_eq!(route(&app), Route::Dashboard);
-    with_text(&app, "Node not reachable", "Node not reachable, Balance");
-    let _ = sc.clone().synced_but(
-        now(),
-        Method::GetBlockchainInfo,
-        bci(json!({ "chain": "test" })),
-    );
-    bar_retry(&app).unwrap().invoke_accessible_default_action();
-    pump_until(&app, "the Connect", idle);
-    assert_eq!(state_name(&app), "Wrong network");
-    assert_eq!(route(&app), Route::Dashboard);
-    with_text(&app, "Wrong network", "Wrong network, Balance");
-    // Synced and Not connected: the name only everywhere, each on a new
-    // window (Create keeps its entries through Back to start).
-    for name in ["Not connected", "Synced"] {
-        let sc = ScriptedCore::new().synced(now());
-        let app = app_with(&sc, &TestClock::default());
-        if name == "Synced" {
-            start_up(&app);
-        }
-        assert_eq!(state_name(&app), name);
-        to_start(&app);
-        name_only(&app, name, &format!("{name}, the start screen"));
-        open_node_screen(&app);
-        name_only(&app, name, &format!("{name}, the Node screen"));
-        to_start(&app);
-        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
-        name_only(&app, name, &format!("{name}, Restore"));
-        create_step4(&app);
-        name_only(&app, name, &format!("{name}, Create step 4"));
-    }
-}
 
 // ---- Walk-2 PR 1: Continue to <place> (D24-E16, D24-E32 (1), (2)) -----------
 
@@ -2484,104 +1860,6 @@ fn synced_after_leaving_node_moves_no_focus() {
 
 // ---- Walk-2 PR 1: selectable blocks (D24-E30) -------------------------------
 
-/// The status bar's read-only text inputs (its selectable blocks).
-fn bar_blocks(app: &AppWindow) -> Vec<ElementHandle> {
-    status_bar(app)
-        .query_descendants()
-        .match_predicate(|e| {
-            e.type_name().as_deref() == Some("TextInput") && e.accessible_read_only() == Some(true)
-        })
-        .find_all()
-}
-
-#[test]
-fn status_bar_state_text_block() {
-    // Node not reachable on Create step 2 (STOP 2 ruling: its page scrolls at
-    // 1440 x 560).
-    let sc = failing(Method::GetNetworkInfo, Failure::NoReply);
-    let app = app_with(&sc, &TestClock::default());
-    start_up(&app);
-    create_steps_1_and_2(&app);
-    assert_eq!(app.global::<CreateBridge>().get_step(), 2);
-    assert_eq!(state_name(&app), "Node not reachable");
-    let blocks = bar_blocks(&app);
-    let values: Vec<String> = blocks
-        .iter()
-        .map(|e| e.accessible_value().unwrap_or_default().to_string())
-        .collect();
-    assert_eq!(values, [NOT_REACHABLE_U2], "one block, the state's text");
-    let name: Vec<ElementHandle> = status_bar(&app)
-        .query_descendants()
-        .match_predicate(|e| e.accessible_label().as_deref() == Some("Node not reachable"))
-        .find_all();
-    assert_eq!(name.len(), 1, "the state's name once");
-    assert_eq!(
-        name[0].type_name().as_deref(),
-        Some("Text"),
-        "the name a plain Text"
-    );
-    // At 1440 x 560 the page, at its top, can scroll.
-    app.window()
-        .set_size(slint::LogicalSize::new(1440.0, 560.0));
-    pump_once();
-    let page = ElementHandle::find_by_element_type_name(&app, "RoundPage")
-        .next()
-        .expect("the round page");
-    let marker = page
-        .query_descendants()
-        .match_predicate(|e| e.accessible_label().as_deref() == Some("Who holds each seat?"))
-        .find_first()
-        .expect("the step's page title in the page");
-    let (page_h, top) = (page.size().height, marker.absolute_position().y);
-    let over = slint::LogicalPosition::new(
-        page.absolute_position().x + 40.0,
-        page.absolute_position().y + page_h / 2.0,
-    );
-    let wheel = |dy: f32| {
-        app.window().dispatch_event(WindowEvent::PointerScrolled {
-            position: over,
-            delta_x: 0.0,
-            delta_y: dy,
-        });
-        pump_once();
-    };
-    wheel(-200.0);
-    assert!(
-        marker.absolute_position().y < top - 0.5,
-        "the page's content is not taller than the page ({page_h} px)"
-    );
-    wheel(400.0);
-    assert_eq!(marker.absolute_position().y, top, "the page at its top");
-    // With nothing focused, Shift+Tab: the bar's Retry, then its block; the
-    // page stays at its top after each (D24-E32 (5)).
-    common::press(app.window(), slint::platform::Key::Backtab);
-    pump_once();
-    let f = focused(&app).expect("the first Shift+Tab focuses");
-    assert_eq!(
-        (f.type_name.as_str(), f.label.as_str()),
-        ("IceButton", "Retry"),
-        "first Shift+Tab"
-    );
-    assert_eq!(
-        marker.absolute_position().y,
-        top,
-        "after the first Shift+Tab"
-    );
-    common::press(app.window(), slint::platform::Key::Backtab);
-    pump_once();
-    let f = focused(&app).expect("the second Shift+Tab focuses");
-    assert_eq!(
-        (f.type_name.as_str(), f.value.as_str()),
-        ("TextInput", NOT_REACHABLE_U2),
-        "the second Shift+Tab: the bar's block"
-    );
-    assert_eq!(
-        marker.absolute_position().y,
-        top,
-        "focusing the bar's block scrolled the page"
-    );
-}
-
 /// The element `id := Type { … }` in `text`: its type and its own property
 /// lines (depth 1).
 fn element_at(text: &str, id: &str) -> Option<(String, Vec<(String, String)>)> {
@@ -2743,17 +2021,6 @@ const LOOKS_S5A: &[Look] = &[
         "Theme.ice",
     ),
     (
-        "bar-state",
-        "shell.slint",
-        "bar-state",
-        "SelectableText",
-        "Theme.body",
-        "Theme.body-min",
-        "Theme.text",
-        "",
-        "",
-    ),
-    (
         "node-remembered-heading",
         "round/node.slint",
         "node-remembered-heading",
@@ -2880,11 +2147,6 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
     let r = app.global::<RestoreBridge>();
     let node_form =
         route(app) == Route::Node || (route(app) == Route::Restore && r.get_step() == 1);
-    // The status bar's block: every state that shows Retry, but on the
-    // Node form (D24-E14).
-    if nb.get_show_retry() && !node_form {
-        out.push(("bar-state", nb.get_state_text().to_string()));
-    }
     if node_form {
         out.push(("node-address", "127.0.0.1".into()));
         out.push(("node-signin", "Cookie file".into()));
@@ -5298,7 +4560,7 @@ const WALK1_SIZES: [(f32, f32); 3] = [(1512.0, 1230.0), (720.0, 1080.0), (MIN_W,
 const MIN_W: f32 = 360.0;
 const MIN_H: f32 = 560.0;
 
-/// The scrolled content's area: below the flow's header, above the footer.
+/// The scrolled content's area: below the flow's header, above the window's bottom.
 fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
     let edge = |name: &str| {
         ElementHandle::find_by_element_type_name(app, name)
@@ -5307,8 +4569,9 @@ fn content_area(app: &AppWindow) -> Result<(f32, f32), String> {
     };
     let h = edge("StartFlowHeader")?;
     let top = h.absolute_position().y + h.size().height;
-    let bottom = edge("Footer")?.absolute_position().y;
-    Ok((top, bottom))
+    // No status bar (SPEC_screens_plan E14): the area ends at the window's bottom.
+    let win = app.window().size().to_logical(app.window().scale_factor());
+    Ok((top, win.height))
 }
 
 /// Run the window's queued work once (a `changed` handler included).
@@ -6047,6 +5310,50 @@ fn page_nodes(app: &AppWindow) -> Vec<Node> {
 }
 
 #[test]
+fn canvas_q26_state_text_and_retry_once_in_the_panel() {
+    // Q20 and Q26 (architect-canvas-q12-27.md): the status bar is gone, so the dashboard shows Node
+    // not reachable's text and "Retry" once, in its panel; Retry runs a Connect and the screen stays.
+    let (sc, app) = watching_then(lost_on_balance);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(state_name(&app), "Node not reachable");
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "Footer").count(),
+        0,
+        "no status bar"
+    );
+    assert_eq!(
+        node_data_text(&app),
+        [NOT_REACHABLE_U2],
+        "the text in the panel"
+    );
+    let texts = common::text_items(app.window());
+    assert_eq!(
+        texts.iter().filter(|t| t.text == NOT_REACHABLE_U2).count(),
+        1,
+        "the text once"
+    );
+    let retries: Vec<_> = ElementHandle::find_by_accessible_label(&app, "Retry")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    assert_eq!(retries.len(), 1, "one Retry");
+    let _ = sc.clone().synced(now());
+    let before = sc.calls().len();
+    retries[0].invoke_accessible_default_action();
+    pump_until(&app, "the Connect", idle);
+    assert_eq!(
+        sc.calls()[before..],
+        [
+            Method::GetNetworkInfo,
+            Method::GetBlockchainInfo,
+            Method::ListWallets
+        ],
+        "Retry runs a Connect"
+    );
+    assert_eq!(route(&app), Route::Dashboard, "the screen stays");
+    assert_eq!(node_data_text(&app), [CHECK_AGAIN_TEXT], "after Retry");
+}
+
+#[test]
 fn walk1_n2_not_reachable_text_once_on_the_page() {
     // walk1 N-2: Node not reachable's text showed three times on Balance and
     // Receive. §4.2.1 puts it in place of every amount and address, and on
@@ -6070,10 +5377,6 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         if on_page != 1 {
             failures.push(format!("{case}: the text {on_page} times on the page"));
         }
-        let on_bar = bar_texts(&app).iter().filter(|t| **t == text).count();
-        if on_bar != 1 {
-            failures.push(format!("{case}: the text {on_bar} times on the status bar"));
-        }
         match page
             .iter()
             .find(|n| n.role == AccessibleRole::Button && n.label == "Recheck balance")
@@ -6087,11 +5390,8 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
             .iter()
             .filter(|n| n.role == AccessibleRole::Button && n.label == "Retry")
             .count();
-        if retries != 1 || bar_retry(&app).is_none() {
-            failures.push(format!(
-                "{case}: {retries} Retry on the page, {} on the status bar",
-                usize::from(bar_retry(&app).is_some())
-            ));
+        if retries != 1 {
+            failures.push(format!("{case}: {retries} Retry on the page"));
         }
     }
 
@@ -6367,13 +5667,6 @@ fn walk1_n8_every_screen_fits_minimum_window() {
         for (w, h) in [(MIN_W, MIN_H), (1176.0, 625.0)] {
             app.window().set_size(slint::LogicalSize::new(w, h));
             pump_once();
-            if let Some(e) = bar_outside_window(app) {
-                failures.push(format!("{name} at {w}x{h}: {e}"));
-            } else {
-                for c in bar_clipped(app) {
-                    failures.push(format!("{name} at {w}x{h}: the bar clips {c}"));
-                }
-            }
             app.window().set_size(slint::LogicalSize::new(w, 40000.0));
             pump_once();
             for n in interactive(app) {
@@ -6465,7 +5758,14 @@ fn round_rail_roman_discs() {
         let mut discs = texts_of(&common::text_items(app.window()), "Disc");
         discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
         let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-        if got != ROMAN[..n] {
+        // Q21: a done step's disc draws a tick, not its numeral: steps 1 and 2 of Create, step 1 of
+        // Restore are done here.
+        let want = if name == "Create step 2" {
+            &ROMAN[2..n]
+        } else {
+            &ROMAN[1..n]
+        };
+        if got != want {
             failures.push(format!("{name}: the discs read {got:?}"));
         }
         let mut labels = Vec::new();
@@ -6838,17 +6138,6 @@ fn round_type_roles() {
                 fail(&mut failures, "a section title", t);
             }
         }
-        // The status bar's state name.
-        let state = state_name(app);
-        for t in items
-            .iter()
-            .filter(|t| t.within("Footer") && !t.input && t.text == state)
-        {
-            found.insert("state name");
-            if !look_is(t, SANS, 500, 14.0, 0.0, Some(C_TEXT)) {
-                fail(&mut failures, "the status bar's state name", t);
-            }
-        }
         let c = app.global::<CreateBridge>();
         if name == "Create step 4, Minted" {
             let card = c.get_card_text().to_string();
@@ -7015,7 +6304,6 @@ fn round_type_roles() {
         }
     }
     for want in [
-        "state name",
         "card strings",
         "name field",
         "card strings field",
@@ -7171,14 +6459,16 @@ fn create_action_bar_on_screen() {
         if (bar_rect(&app)?.1 - by).abs() > 0.5 {
             return Err("the bar moved with the page".to_owned());
         }
-        let footer = ElementHandle::find_by_element_type_name(&app, "Footer")
-            .next()
-            .ok_or("no status bar")?;
-        if (by + bh - footer.absolute_position().y).abs() > 0.5 {
+        // No status bar (SPEC_screens_plan E14): the bar's bottom is the window's.
+        let win_h = app
+            .window()
+            .size()
+            .to_logical(app.window().scale_factor())
+            .height;
+        if (by + bh - win_h).abs() > 0.5 {
             return Err(format!(
-                "the bar's bottom {} is not the status bar's top {}",
-                by + bh,
-                footer.absolute_position().y
+                "the bar's bottom {} is not the window's bottom {win_h}",
+                by + bh
             ));
         }
         if (bx - page.absolute_position().x).abs() > 0.5 || (bx + bw - 1440.0).abs() > 0.5 {
@@ -7470,7 +6760,7 @@ fn create_rail_on_screen() {
         2,
         "Step 2, People and roles, current step, done",
         check,
-        C_ICE,
+        C_ON_FROST,
     );
     // The rail's note under the steps' reason line (C9-16 row 4: T-CE-40; steps 1 and 2 are
     // filled, so step 3 is the first not done).
@@ -7513,7 +6803,8 @@ fn create_rail_on_screen() {
     let mut discs = texts_of(&common::text_items(app.window()), "Disc");
     discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-    if got != ROMAN {
+    // Q21: steps 1 and 2 are done: a tick in place of the numeral.
+    if got != ROMAN[2..] {
         failures.push(format!("the discs read {got:?}"));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -7562,7 +6853,6 @@ fn canvas_q21_done_disc_tick() {
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
     assert_eq!(got, &ROMAN[2..], "numerals only on the steps not done");
 }
-
 
 // ---- Walk-2 PR 3, S8: the Minted section and "This Mint was refused" -------
 // (D24-E26, D24-E27, D24-E29)

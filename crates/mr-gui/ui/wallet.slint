@@ -13,7 +13,6 @@ import { WizButton } from "wizard/parts.slint";
 // is a button.
 export component Crumb inherits HorizontalLayout {
     spacing: 8px;
-    alignment: start;
     for part[i] in ShellBridge.crumb: HorizontalLayout {
         spacing: 8px;
         if i < ShellBridge.crumb.length - 1: IceButton {
@@ -36,12 +35,38 @@ export component Crumb inherits HorizontalLayout {
             vertical-alignment: center;
         }
     }
-    Text {
-        text: ShellBridge.esc-hint;
-        font-family: Theme.body;
-        font-size: Theme.body-min;
-        color: Theme.text-muted;
-        vertical-alignment: center;
+    Rectangle { horizontal-stretch: 1; }
+    // T-SH-03 at the top right, a keycap "Esc" then "up one level" (board R2 frame 2, SP-5 E15).
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 0;
+        HorizontalLayout {
+            spacing: 8px;
+            esc-cap := Rectangle {
+                border-width: 1px;
+                border-color: Theme.control-edge;
+                border-radius: 4px;
+                min-width: esc-key.preferred-width + 12px;
+                min-height: esc-key.preferred-height + 6px;
+                esc-key := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: ShellBridge.esc-key;
+                    font-family: Theme.mono;
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: ShellBridge.esc-hint;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
     }
 }
 

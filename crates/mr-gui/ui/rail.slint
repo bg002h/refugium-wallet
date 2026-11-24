@@ -3,7 +3,7 @@
 // round caps and joins); a rect or circle of the board is written as the
 // equal path (Slint's Path takes path data only).
 import { Theme, Motion } from "theme.slint";
-import { Dot, FocusRing, Icon } from "widgets.slint";
+import { FocusRing, Icon, PulseDot } from "widgets.slint";
 import { NodeBridge } from "round/node.slint";
 
 export global RailGlyphs {
@@ -123,7 +123,8 @@ export component RailNodeMark inherits Rectangle {
         padding-right: 4px;
         HorizontalLayout {
             alignment: center;
-            Dot {
+            PulseDot {
+                running: NodeBridge.job-running;
                 tone: root.fine ? Theme.ice : root.dim ? Theme.control-edge : Theme.amber;
                 cross: !root.fine && !root.dim;
             }
@@ -136,21 +137,39 @@ export component RailNodeMark inherits Rectangle {
             font-size: 12px;
             color: Theme.text-muted;
         }
+        if NodeBridge.block-line != "": Text {
+            text: NodeBridge.block-line;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: 12px;
+            color: Theme.text-muted;
+        }
     }
     if root.bar: HorizontalLayout {
         spacing: 8px;
         alignment: end;
-        Dot {
+        PulseDot {
+            running: NodeBridge.job-running;
             tone: root.fine ? Theme.ice : root.dim ? Theme.control-edge : Theme.amber;
             cross: !root.fine && !root.dim;
             y: (parent.height - self.height) / 2;
         }
-        Text {
-            text: root.name;
-            vertical-alignment: center;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text;
+        VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.name;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text;
+            }
+            if NodeBridge.block-line != "": Text {
+                text: NodeBridge.block-line;
+                font-family: Theme.body;
+                font-size: 12px;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
         }
     }
 }

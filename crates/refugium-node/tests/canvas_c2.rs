@@ -29,7 +29,12 @@ fn canvas_q27_node_texts_have_no_backticks() {
         let t = r.text();
         assert!(!t.contains('`'), "backtick in {t}");
     }
-    for t in [reply::U1_TEXT, reply::U1A_FOLDER, reply::U1A_PERMISSION, reply::U1A_OTHER] {
+    for t in [
+        reply::U1_TEXT,
+        reply::U1A_FOLDER,
+        reply::U1A_PERMISSION,
+        reply::U1A_OTHER,
+    ] {
         assert!(!t.contains('`'), "backtick in {t}");
     }
     let states = [

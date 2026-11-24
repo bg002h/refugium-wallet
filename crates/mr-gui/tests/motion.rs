@@ -407,11 +407,12 @@ fn assert_pulse(win: &slint::Window, start: impl Fn(), stop: impl Fn(), what: &s
 
 #[test]
 fn m3_status_dot_pulses_while_a_node_job_runs() {
-    i_slint_backend_testing::init_no_event_loop();
-    let app = mr_gui::ui::AppWindow::new().unwrap();
-    app.window()
-        .set_size(slint::LogicalSize::new(1000.0, 700.0));
-    app.show().unwrap();
+    // The status mark is the rail's node mark now (SPEC_screens_plan E14): the Node screen with
+    // the rail shown.
+    let app = start_app();
+    let shell = app.global::<mr_gui::ui::ShellBridge>();
+    shell.set_route(mr_gui::ui::Route::Node);
+    shell.set_rail_shown(true);
     let n = app.global::<NodeBridge>();
     assert_pulse(
         app.window(),
@@ -500,23 +501,6 @@ fn m4_action_notice_arrives_in_220ms() {
     let before = rects(h.window());
     h.set_notice("Check this first".into());
     assert_arrives(h.window(), &before, "ActionNotice");
-}
-
-#[test]
-fn m4_job_line_arrives_in_220ms() {
-    i_slint_backend_testing::init_no_event_loop();
-    let app = AppWindow::new().unwrap();
-    app.window()
-        .set_size(slint::LogicalSize::new(1000.0, 700.0));
-    app.show().unwrap();
-    let n = app.global::<NodeBridge>();
-    n.set_show_retry(true);
-    n.set_state_text("The node is not reachable.".into());
-    n.set_job_line("Connecting to your node".into());
-    pointer_origin(&app, "Create a Refugium");
-    let before = rects(app.window());
-    n.set_job_running(true);
-    assert_arrives(app.window(), &before, "job line");
 }
 
 #[test]
@@ -1072,6 +1056,7 @@ fn status_dot(app: &AppWindow) -> Rgba {
         .into_iter()
         .filter(|b| {
             b.within("PulseDot")
+                && b.within("RailNodeMark")
                 && ((b.rect.2 - 8.0).abs() < 0.6 || (b.rect.2 - 10.0).abs() < 0.6)
                 && (b.rect.2 - b.rect.3).abs() < 0.6
         })
@@ -1087,13 +1072,16 @@ const STATUS_X: &str = "M5 5 L19 19 M19 5 L5 19";
 fn status_x(app: &AppWindow) -> Vec<common::PathItem> {
     common::paths(app.window())
         .into_iter()
-        .filter(|p| p.within("PulseDot"))
+        .filter(|p| p.within("PulseDot") && p.within("RailNodeMark"))
         .collect()
 }
 
 #[test]
 fn g13_status_dot_tone_follows_the_node_state() {
     let app = start_app();
+    let shell = app.global::<mr_gui::ui::ShellBridge>();
+    shell.set_route(mr_gui::ui::Route::Node);
+    shell.set_rail_shown(true);
     let node = app.global::<NodeBridge>();
     // Ice disc: fine. Dim control-edge disc: not connected.
     let discs: &[(&str, Rgba)] = &[

@@ -3,7 +3,7 @@
 // work" talk through, and the two dialogs. Every rule and text is
 // refugium-view's `saveload` model (src/save_load.rs sets this bridge).
 import { Theme } from "../theme.slint";
-import { FocusRing, IceButton } from "../widgets.slint";
+import { FocusRing, Heading, IceButton } from "../widgets.slint";
 import { BusyLine, GuardedField, RoundBridge, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 
@@ -58,6 +58,8 @@ export global SaveLoadBridge {
     // "Close and start").
     in property <string> window-title: "Refugium Wallet";
     in property <string> file-line;
+    // The dashboard's eyebrow (architect Q25): "Dashboard" or "Dashboard · <file name>".
+    in property <string> dashboard-eyebrow: "Dashboard";
     in property <bool> work-held;
     in property <string> save-intro;
     in property <string> list-intro;
@@ -323,6 +325,8 @@ export component SlItemList inherits Modal {
     changed asking => { if (!self.asking) { list-go-back.focus(); } }
     VerticalLayout {
         spacing: 14px;
+        // Board D7 frame 2 (Brian 11-22 Q11): the list's heading.
+        Heading { text: "Open saved work"; font-size: 22px; }
         if SaveLoadBridge.list-intro != "": list-intro-line := Text { text: SaveLoadBridge.list-intro; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {

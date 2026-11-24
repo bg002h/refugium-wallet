@@ -11,6 +11,7 @@ import { PageTitle } from "parts.slint";
 import { Route, ShellBridge } from "../bridge.slint";
 import { HelpBridge } from "../help.slint";
 import { NodeActions, NodeBridge } from "node.slint";
+import { SaveLoadBridge } from "save_dialog.slint";
 import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.slint";
 
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
@@ -181,6 +182,13 @@ export component BalanceScreen inherits RoundPage {
         padding: 32px;
         spacing: 18px;
         alignment: start;
+        // The eyebrow above the title (board D1, architect Q25).
+        Text {
+            text: SaveLoadBridge.dashboard-eyebrow;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+        }
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         HorizontalLayout {

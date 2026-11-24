@@ -215,9 +215,12 @@ impl Grid {
         earlier_set.dedup();
         let earlier = earlier_set.len();
         let edge = if show_earlier {
+            // Q24: 0.875 pitch before Origin's date, the default start's rule, so Origin's tag and
+            // amount are not clipped.
             self.rows
                 .iter()
                 .filter_map(|r| r.cells.iter().find(|c| c.e == 0).and_then(date_h))
+                .map(|h| h - EDGE_PITCHES * p as f64)
                 .fold(edge0, f64::min)
         } else {
             edge0

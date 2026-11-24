@@ -1351,8 +1351,8 @@ use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
 use refugium_view::saveload::model::{
     Closing, NewWork, OpenDialog, SaveDialog, SaveLine, SaveSession, Then, close_question,
-    close_question_with, dashboard_eyebrow, file_line, header_close_question_with, holds_work, window_title,
-    work_on_restore,
+    close_question_with, dashboard_eyebrow, file_line, header_close_question_with, holds_work,
+    window_title, work_on_restore,
 };
 use serde_json::{Value, json};
 

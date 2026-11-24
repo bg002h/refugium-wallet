@@ -244,8 +244,10 @@ pub const OFF_KEEP_OFF: &str = "Keep them off";
 
 /// T-SH-02: the crumb's first part (SP-5).
 pub const ALL_REFUGES: &str = "All refuges";
-/// T-SH-03: beside the crumb.
-pub const ESC_HINT: &str = "Esc up one level";
+/// T-SH-03's keycap (SP-5 E15: top right of the screen, as the boards draw it).
+pub const ESC_KEY: &str = "Esc";
+/// T-SH-03's words after the keycap.
+pub const ESC_HINT: &str = "up one level";
 /// T-SD-01: Send's crumb part and title.
 pub const SEND_TITLE: &str = "Send";
 /// A wallet screen's subtitle after `<GLOSS e>` (SP-8 item 1).

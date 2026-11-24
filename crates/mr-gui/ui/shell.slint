@@ -154,6 +154,9 @@ component Content inherits Rectangle {
     }
 }
 
+// The stand-in shell's footer only (profile-chrome fixtures): this round's screens carry no
+// status bar (SPEC_screens_plan E14; Brian 2026-11-22). Its `round` and `name-only` forms are
+// unused.
 // UI §6: the node state, the network band when not mainnet, and the tagline.
 // On a narrow window the tagline wraps onto its own line instead of being
 // dropped (R1-I3). On this round's screens (`round`) the state is NodeBridge's,
@@ -413,13 +416,6 @@ export component AppWindow inherits Window {
                     connect-node => { ShellBridge.navigate(Route.node); }
                     arrived => { ground.replay(); }
                 }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
-                }
             }
         }
         if ShellBridge.route == Route.node: node-keys := PageKeys {
@@ -434,14 +430,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     node-screen := NodeScreen { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        name-only: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -465,13 +453,6 @@ export component AppWindow inherits Window {
                     vertical-stretch: 1;
                     step-opened(s) => { create-keys.focus(); }
                 }
-                Footer {
-                    round: true;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
-                }
             }
         }
         // The round's Restore (D23-4), with the same status bar.
@@ -492,14 +473,6 @@ export component AppWindow inherits Window {
                     vertical-stretch: 1;
                     step-opened(s) => { if (s != 1) { restore-keys.focus(); } }
                 }
-                Footer {
-                    round: true;
-                    name-only: RestoreBridge.step == 1;
-                    node-label: NodeBridge.state-name;
-                    band: NodeBridge.band;
-                    tagline: root.tagline;
-                    narrow: root.narrow;
-                }
             }
         }
         // Balance and the round's Receive (D23-6), with the same status bar.
@@ -512,13 +485,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     balance-screen := BalanceScreen { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -537,13 +503,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     send-screen := SendScreen { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -560,13 +519,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     action-screen := ActionScreen { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -584,13 +536,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -611,13 +556,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     settings-page := SettingsPage { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -644,13 +582,6 @@ export component AppWindow inherits Window {
                             else { ShellBridge.navigate(Route.glossary-page); }
                         }
                     }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }
@@ -666,13 +597,6 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
                     finding-page := FindingPage { vertical-stretch: 1; }
-                    Footer {
-                        round: true;
-                        node-label: NodeBridge.state-name;
-                        band: NodeBridge.band;
-                        tagline: root.tagline;
-                        narrow: root.narrow;
-                    }
                 }
             }
         }

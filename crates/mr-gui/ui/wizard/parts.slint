@@ -243,7 +243,8 @@ component Disc inherits Rectangle {
     border-width: root.state == WizStepState.current ? 0px : 1px;
     border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
     accessible-role: none;
-    Text {
+    // Q21: a done step draws the board's tick in place of the numeral.
+    if !root.done: Text {
         text: root.numeral;
         font-family: Theme.display;
         font-weight: 700;
@@ -251,6 +252,14 @@ component Disc inherits Rectangle {
         color: root.state == WizStepState.current ? Theme.on-frost
             : root.state == WizStepState.locked ? Theme.text-muted : Theme.text;
         accessible-role: none;
+    }
+    if root.done: Icon {
+        d: WizIcons.check;
+        stroke: root.state == WizStepState.current ? Theme.on-frost : Theme.ice;
+        width: 16px;
+        height: 16px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
     }
 }
 
@@ -278,13 +287,6 @@ component RailBody inherits HorizontalLayout {
                 && (root.item.state == WizStepState.done || root.item.status == WizRailStatus.done) ? Theme.ice
             : Theme.text;
         accessible-role: none;
-    }
-    if root.item.state == WizStepState.done || root.item.status == WizRailStatus.done: Icon {
-        d: WizIcons.check;
-        stroke: Theme.ice;
-        width: 16px;
-        height: 16px;
-        y: (parent.height - self.height) / 2;
     }
     if root.item.status == WizRailStatus.attention: Icon {
         d: WizIcons.warning;

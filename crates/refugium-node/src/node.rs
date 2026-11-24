@@ -179,7 +179,7 @@ impl NodeState {
                 (version / 100) % 100
             )),
             NodeState::WrongNetwork { chain } => Some(format!(
-                "This node is on {chain}, not signet. Start it with `-signet`, then press Retry."
+                "This node is on {chain}, not signet. Start it with -signet, then press Retry."
             )),
             NodeState::Syncing { blocks, headers } => Some(format!(
                 "Your node is still syncing (block {blocks} of {headers}). Press Retry when it has caught up."
@@ -190,7 +190,7 @@ impl NodeState {
                     .to_owned(),
             ),
             NodeState::WalletsDisabled => Some(
-                "Your node runs with wallets disabled. Restart it without `-disablewallet`, then \
+                "Your node runs with wallets disabled. Restart it without -disablewallet, then \
                  press Retry."
                     .to_owned(),
             ),
@@ -475,6 +475,19 @@ impl Node {
             (version / 100) % 100,
             group_thousands(blocks)
         ))
+    }
+
+    /// The node mark's second line (architect Q20; board "Block [HEIGHT]"): "Block <height>"
+    /// with thousands separators, the tip the latest Connect read (while Synced, the newest tip a
+    /// job read). None while no Connect has read a tip.
+    pub fn block_line(&self) -> Option<String> {
+        let latest = self.latest.as_ref()?;
+        let tip = if self.state == NodeState::Synced {
+            self.session_tip.or(latest.tip)?
+        } else {
+            latest.tip?
+        };
+        Some(format!("Block {}", group_thousands(tip.blocks)))
     }
 
     /// The latest Connect's `getnetworkinfo` `version`.

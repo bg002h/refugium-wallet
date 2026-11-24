@@ -2303,6 +2303,19 @@ pub fn window_title(create: &CreateModel, restore: &RestoreModel, session: &Save
     }
 }
 
+/// The dashboard's eyebrow (architect Q25): "Dashboard", then " · " and the open save file's name
+/// without its extension; "Dashboard" alone with no file open.
+pub fn dashboard_eyebrow(session: &SaveSession) -> String {
+    if !session.is_open() || session.file_name.is_empty() {
+        return "Dashboard".to_owned();
+    }
+    let stem = Path::new(&session.file_name).file_stem().map_or_else(
+        || session.file_name.clone(),
+        |s| s.to_string_lossy().into_owned(),
+    );
+    format!("Dashboard \u{b7} {stem}")
+}
+
 /// The file line (FIX D11): which file is open (T48a, T48b), then, when the close question
 /// would ask, what is not saved (T48c to T48g), joined by one space. Empty: no line.
 pub fn file_line(create: &CreateModel, restore: &RestoreModel, session: &SaveSession) -> String {

@@ -169,7 +169,6 @@ fn node_screen_only_when_defaults_fail() {
     assert!(silent.events().is_empty(), "shell::install made a call");
     assert!(silent.made_jobs().is_empty());
     assert_eq!(status(&app), "Not connected");
-    assert!(has_label(&app, "Not connected"));
     // "Connect to your node" opens the Node screen, and opening it calls nothing.
     open_node_screen(&app);
     assert!(
@@ -390,12 +389,7 @@ fn node_screen_state_text_and_retry() {
         open_node_screen(&app);
         by_label(&app, "Connect").invoke_accessible_default_action();
         settle(&app);
-        assert_eq!(
-            status(&app),
-            name,
-            "{case}: the status bar shows the state's name"
-        );
-        assert!(has_label(&app, name), "{case}: status bar");
+        assert_eq!(status(&app), name, "{case}: the node state's name");
         if case == "Node error" {
             let shown = app.global::<NodeBridge>().get_state_text().to_string();
             assert!(
@@ -1504,11 +1498,13 @@ fn node_screen_keeps_focused_block_in_view() {
     let header = ElementHandle::find_by_element_type_name(&app, "StartFlowHeader")
         .next()
         .unwrap();
-    let footer = ElementHandle::find_by_element_type_name(&app, "Footer")
-        .next()
-        .unwrap();
+    // No status bar (SPEC_screens_plan E14): the view ends at the window's bottom.
     let (_, hy, _, hh) = rect(&header);
-    let (_, fy, _, _) = rect(&footer);
+    let fy = app
+        .window()
+        .size()
+        .to_logical(app.window().scale_factor())
+        .height;
     let (_, _, _, ch) = rect(&column(&app));
     assert!(
         ch + 80.0 > fy - (hy + hh),
