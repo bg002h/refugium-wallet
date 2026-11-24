@@ -454,9 +454,13 @@ fn vm_button_off_o_refused() {
     assert!(!b.enabled);
     assert!(b.panel, "mr's panel's text");
     assert_eq!(b.reason, None);
-    let mut f = f;
-    f.open(1);
-    assert!(f.view().block.is_none(), "no block drawn");
+    // The kind of epoch e cannot be told, so no block is drawn (step 1's own view is checked at
+    // the end of `vm_step1_lead_cases`, group C).
+    let (d, o) = (
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Refused("mr: no".to_owned()),
+    );
+    assert_eq!(refugium_view::variants::move_in_kind(1, &d, &o), None);
 }
 
 /// VM-5 orders 5 and 6.
@@ -727,7 +731,13 @@ fn vm_step1_lead_cases() {
             blk(h),
             days(h)
         )
-    );
+    ); // (8) o(k) refused while e < d(k) (VM-5 order 3): the kind cannot be told, no block is drawn.
+    let mut s = board();
+    s.d = FirstEpoch::Epoch(2);
+    s.o = FirstEpoch::Refused("mr: no".to_owned());
+    let mut f = fx(s);
+    f.open(1);
+    assert!(f.view().block.is_none(), "no block drawn");
 }
 
 /// VM-6 item 7 and item 2: the box lines in order, the fold closed.

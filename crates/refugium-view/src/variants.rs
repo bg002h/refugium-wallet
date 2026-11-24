@@ -91,7 +91,51 @@ pub struct ButtonInput<'a> {
 
 /// The button: on, or off with the reason of the first row of VM-5 that applies.
 pub fn button(input: &ButtonInput<'_>) -> VariantButton {
-    todo!()
+    let off = |reason: Option<String>, panel: bool| VariantButton {
+        label: BUTTON_LABEL,
+        enabled: false,
+        reason,
+        panel,
+    };
+    if let Some(line) = input.job_line {
+        return off(Some(line.to_owned()), false);
+    }
+    if matches!(input.d, FirstEpoch::Refused(_)) {
+        return off(Some(crate::wallet::texts::d_unknown(input.refuge)), true);
+    }
+    if matches!(input.o, FirstEpoch::Refused(_))
+        && matches!(input.d, FirstEpoch::Epoch(x) if input.e < *x)
+    {
+        return off(None, true);
+    }
+    if !input.confirmed_coins {
+        return off(
+            Some(format!(
+                "{} holds no confirmed coins to move yet.",
+                vshort(input.slot)
+            )),
+            false,
+        );
+    }
+    if input.descriptor.starts_with("tr(") {
+        return off(Some(crate::send::texts::TAPROOT_TEXT.to_owned()), false);
+    }
+    let any_time = input
+        .reading
+        .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
+    if !input.descriptor.starts_with("wsh(") || !any_time {
+        return off(Some(crate::send::texts::NO_ANYTIME_TEXT.to_owned()), false);
+    }
+    if !input.target_listed {
+        let name = crate::balance::wallet_name(input.refuge, input.e);
+        return off(Some(crate::balance::no_member_for(&name)), false);
+    }
+    VariantButton {
+        label: BUTTON_LABEL,
+        enabled: true,
+        reason: None,
+        panel: false,
+    }
 }
 
 /// One variant's notice (VM-4).
@@ -361,14 +405,22 @@ impl BalanceModel {
                 unconfirmed: (t.unconfirmed > 0 && t.confirmed > 0)
                     .then(|| unconfirmed_line(t.unconfirmed, slot)),
                 details,
-                // Group B decides the button; until then it is off with no reason, so that no row
-                // of group B passes at its RED proof.
-                button: VariantButton {
-                    label: BUTTON_LABEL,
-                    enabled: false,
-                    reason: None,
-                    panel: false,
-                },
+                button: button(&ButtonInput {
+                    refuge,
+                    e,
+                    slot,
+                    job_line: node.job_line(),
+                    d: c.epochs.d.get(k).unwrap_or(&FirstEpoch::None),
+                    o: c.epochs.o.get(k).unwrap_or(&FirstEpoch::None),
+                    confirmed_coins: t.confirmed > 0,
+                    descriptor: kept
+                        .descriptors
+                        .iter()
+                        .find(|w| !w.change && w.label == label)
+                        .map_or("", |w| w.descriptor.as_str()),
+                    reading: v_reading.as_ref(),
+                    target_listed: target.is_some(),
+                }),
             });
         }
         let header_line = match notices.len() {
@@ -381,6 +433,15 @@ impl BalanceModel {
             notices,
         })
     }
+}
+
+/// The kind of wallet (k, e) for the move-in (VM-2): SP-2's kind, except that o(k) refused while
+/// e is below d(k) leaves it unknown (VM-5 order 3), so no block is drawn.
+pub fn move_in_kind(e: u64, d: &FirstEpoch, o: &FirstEpoch) -> Option<Kind> {
+    if matches!(o, FirstEpoch::Refused(_)) && matches!(d, FirstEpoch::Epoch(x) if e < *x) {
+        return None;
+    }
+    crate::epoch::kind_of(e, d, o)
 }
 
 /// The moved coins' opening (VM-2): K1 to K4.
