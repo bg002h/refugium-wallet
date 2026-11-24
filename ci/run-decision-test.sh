@@ -250,19 +250,14 @@ expect false "push to base: prior green run at the sha" push "" "$MAIN" "$m_same
 grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$nonmerge&status=completed&per_page=1" "$RD_TEST_CURL_LOG" &&
   { passed=$((passed + 1)); echo "ok   push lookup URL asks for the newest completed run at the sha"; } ||
   { failed=$((failed + 1)); echo "FAIL push lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
-# C1: a green run counts only when its Windows job passed.
+# Rule (B) needs only a successful run: the Windows job runs nightly only, so a
+# skipped (or failed, or absent) Windows job does not matter (rw#199 follow-up).
 ran "$nonmerge" success skipped
-expect true "push to base: green run but Windows skipped" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
-grep -qE "https://api.example.invalid/repos/o/r/actions/runs/[0-9]+/jobs\\?per_page=100" "$RD_TEST_CURL_LOG" &&
-  { passed=$((passed + 1)); echo "ok   push jobs lookup URL asks for the run's jobs"; } ||
-  { failed=$((failed + 1)); echo "FAIL push jobs lookup URL: $(cat "$RD_TEST_CURL_LOG")" >&2; }
-ran "$nonmerge" success failure
-expect true "push to base: green run but Windows failed" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+expect false "push to base: earlier run concluded success with Windows SKIPPED" push "" "$MAIN" "$m_same" "$nonmerge" "already has a successful"
 ran "$nonmerge" success absent
-expect true "push to base: green run with no Windows job" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
+expect false "push to base: green run with no Windows job" push "" "$MAIN" "$m_same" "$nonmerge" "already has a successful"
 ran "$nonmerge" success success
-RD_TEST_JOBS_FAIL=1 expect true "push to base: green run, jobs lookup fails" push "" "$MAIN" "$m_same" "$nonmerge" "no successful run"
-expect false "push to base: green run, Windows passed" push "" "$MAIN" "$m_same" "$nonmerge" "Windows job passed"
+expect false "push to base: green run, Windows passed" push "" "$MAIN" "$m_same" "$nonmerge" "already has a successful"
 ran "$nonmerge" failure
 expect true "push to base: the sha's newest run failed" push "" "$MAIN" "$m_same" "$nonmerge"
 ran "$nonmerge" null
@@ -283,7 +278,7 @@ m_diff=$(git rev-parse HEAD)
 [ "$(git rev-parse "$m_diff^{tree}")" != "$(git rev-parse "$m_diff^2^{tree}")" ] || { echo "push setup: tree == parent 2" >&2; exit 1; }
 ran "$f2" success
 expect true "push to base: merge, tree != parent 2, no run at the sha" push "" "$MAIN" "$other" "$m_diff" "no successful run"
-# I1: tree == second parent skips only when the parent's own run passed Windows.
+# Tree == second parent skips when the parent's own run concluded success.
 git checkout -q -b feat3 "$m_diff"
 f3=$(commit src/feat3.rs)
 git checkout -q main
@@ -291,11 +286,10 @@ git merge -q --no-ff --no-edit feat3
 m_p2none=$(git rev-parse HEAD)
 [ "$(git rev-parse "$m_p2none^{tree}")" = "$(git rev-parse "$m_p2none^2^{tree}")" ] || { echo "push setup: tree != parent 2" >&2; exit 1; }
 expect true "push to base: tree == parent 2, no run at parent 2" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
+ran "$f3" failure
+expect true "push to base: tree == parent 2, parent 2 run failed" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
 ran "$f3" success skipped
-expect true "push to base: tree == parent 2, parent 2 green but Windows skipped" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
-ran "$f3" success success
-expect false "push to base: tree == parent 2, parent 2 Windows-green" push "" "$MAIN" "$m_diff" "$m_p2none" "second parent"
-RD_TEST_JOBS_FAIL=1 expect true "push to base: tree == parent 2, parent 2 jobs lookup fails" push "" "$MAIN" "$m_diff" "$m_p2none" "no successful run"
+expect false "push to base: tree == parent 2, parent 2 green with Windows skipped" push "" "$MAIN" "$m_diff" "$m_p2none" "second parent"
 # Every other branch and event decides as before.
 ran "$m_same" success
 expect true "push to a feature branch: tree == parent 2 and a green run" push "" refs/heads/feat "$base" "$m_same" "push to refs/heads/feat always runs"
