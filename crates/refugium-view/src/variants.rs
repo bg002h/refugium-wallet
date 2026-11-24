@@ -361,9 +361,11 @@ impl BalanceModel {
                 unconfirmed: (t.unconfirmed > 0 && t.confirmed > 0)
                     .then(|| unconfirmed_line(t.unconfirmed, slot)),
                 details,
+                // Group B decides the button; until then it is off with no reason, so that no row
+                // of group B passes at its RED proof.
                 button: VariantButton {
                     label: BUTTON_LABEL,
-                    enabled: true,
+                    enabled: false,
                     reason: None,
                     panel: false,
                 },
