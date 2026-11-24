@@ -106,8 +106,8 @@ pub struct ButtonInput<'a> {
     pub confirmed_coins: bool,
     /// The variant's receive descriptor (orders 5 and 6).
     pub descriptor: &'a str,
-    /// V's label read.
-    pub reading: Option<&'a Reading>,
+    /// V's label (order 6: a part ending " any time").
+    pub label: &'a str,
     /// Whether the kept export lists wallet (k, e)'s receive descriptor (order 7).
     pub target_listed: bool,
 }
@@ -143,9 +143,7 @@ pub fn button(input: &ButtonInput<'_>) -> VariantButton {
     if input.descriptor.starts_with("tr(") {
         return off(Some(crate::send::texts::TAPROOT_TEXT.to_owned()), false);
     }
-    let any_time = input
-        .reading
-        .is_some_and(|r| r.parts.iter().any(|p| p.text.ends_with(" any time")));
+    let any_time = !crate::send::any_time_parts(input.label).is_empty();
     if !input.descriptor.starts_with("wsh(") || !any_time {
         return off(Some(crate::send::texts::NO_ANYTIME_TEXT.to_owned()), false);
     }
@@ -441,7 +439,7 @@ impl BalanceModel {
                         .iter()
                         .find(|w| !w.change && w.label == label)
                         .map_or("", |w| w.descriptor.as_str()),
-                    reading: v_reading.as_ref(),
+                    label: &label,
                     target_listed: target.is_some(),
                 }),
             });

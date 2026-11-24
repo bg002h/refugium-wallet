@@ -14,7 +14,7 @@ use refugium_view::action::{ActionView, BlockView};
 use refugium_view::balance::{BalanceModel, FirstEpoch};
 use refugium_view::dashboard::format::{self as fmt, Dating};
 use refugium_view::variants::{ButtonInput, VariantNotice, button};
-use refugium_view::wallet::{days_to_date, read_label};
+use refugium_view::wallet::days_to_date;
 use variants_support::*;
 use watch_support::TIP_TIME;
 
@@ -380,7 +380,7 @@ fn vm_after_move_read() {
 fn input<'a>(
     d: &'a FirstEpoch,
     o: &'a FirstEpoch,
-    reading: Option<&'a refugium_view::wallet::Reading>,
+    label: &'a str,
     descriptor: &'a str,
 ) -> ButtonInput<'a> {
     ButtonInput {
@@ -392,7 +392,7 @@ fn input<'a>(
         o,
         confirmed_coins: true,
         descriptor,
-        reading,
+        label,
         target_listed: true,
     }
 }
@@ -400,16 +400,16 @@ fn input<'a>(
 /// VM-5 orders 2 and 7 (plan row).
 #[test]
 fn vmp_button_off_d_refused_no_target() {
-    let any = read_label(&variant_label(1, 1, VAR_26)).unwrap();
+    let any = variant_label(1, 1, VAR_26);
     let refused = FirstEpoch::Refused("mr: no".to_owned());
     let ok = FirstEpoch::Epoch(1);
     // (1) d(k) refused: T-WS-19 and mr's panel.
-    let b = button(&input(&refused, &ok, Some(&any), "wsh(a)#aaaaaaaa"));
+    let b = button(&input(&refused, &ok, &any, "wsh(a)#aaaaaaaa"));
     assert!(!b.enabled);
     assert_eq!(b.reason.as_deref(), Some(T_WS_19));
     assert!(b.panel, "mr's panel shows");
     // (2) wallet (k, e)'s receive descriptor absent: T-RH-06.
-    let mut i = input(&ok, &ok, Some(&any), "wsh(a)#aaaaaaaa");
+    let mut i = input(&ok, &ok, &any, "wsh(a)#aaaaaaaa");
     i.target_listed = false;
     let b = button(&i);
     assert!(!b.enabled);
@@ -421,7 +421,7 @@ fn vmp_button_off_d_refused_no_target() {
     );
     assert!(!b.panel);
     // (3) both: the order-2 reason.
-    let mut i = input(&refused, &ok, Some(&any), "wsh(a)#aaaaaaaa");
+    let mut i = input(&refused, &ok, &any, "wsh(a)#aaaaaaaa");
     i.target_listed = false;
     assert_eq!(button(&i).reason.as_deref(), Some(T_WS_19));
 }
@@ -467,17 +467,12 @@ fn vm_button_off_o_refused() {
 #[test]
 fn vm_button_off_taproot() {
     let d = FirstEpoch::Epoch(1);
-    let any = read_label(&variant_label(1, 1, VAR_26)).unwrap();
-    let b = button(&input(&d, &d, Some(&any), "tr(abc)#aaaaaaaa"));
+    let any = variant_label(1, 1, VAR_26);
+    let b = button(&input(&d, &d, &any, "tr(abc)#aaaaaaaa"));
     assert!(!b.enabled);
     assert_eq!(b.reason.as_deref(), Some(refugium_view::send::TAPROOT_TEXT));
-    let none = read_label(&variant_label(
-        1,
-        1,
-        "@1 each UTXO's confirmation + 26,280 blocks",
-    ))
-    .unwrap();
-    let b = button(&input(&d, &d, Some(&none), "wsh(a)#aaaaaaaa"));
+    let none = variant_label(1, 1, "@1 each UTXO's confirmation + 26,280 blocks");
+    let b = button(&input(&d, &d, &none, "wsh(a)#aaaaaaaa"));
     assert!(!b.enabled);
     assert_eq!(
         b.reason.as_deref(),
@@ -489,8 +484,8 @@ fn vm_button_off_taproot() {
 #[test]
 fn vm_button_order() {
     let d = FirstEpoch::Epoch(1);
-    let any = read_label(&variant_label(1, 1, VAR_26)).unwrap();
-    let mut i = input(&d, &d, Some(&any), "tr(abc)#aaaaaaaa");
+    let any = variant_label(1, 1, VAR_26);
+    let mut i = input(&d, &d, &any, "tr(abc)#aaaaaaaa");
     i.job_line = Some("Refugium Wallet is reading this Refugium's amounts from Bitcoin Core.");
     let b = button(&i);
     assert!(!b.enabled);
