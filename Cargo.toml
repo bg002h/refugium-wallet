@@ -71,6 +71,15 @@ debug = "line-tables-only"
 opt-level = 2
 debug = "line-tables-only"
 
+# One-crate exception to opt-level 2 (Brian 2026-11-24): the generated Slint
+# module compiles far faster unoptimised; debug assertions and overflow checks
+# stay on. Release is untouched.
+[profile.dev.package.mr-gui-ui]
+opt-level = 0
+
+[profile.test.package.mr-gui-ui]
+opt-level = 0
+
 # Addendum G-11.
 [profile.release]
 codegen-units = 1
