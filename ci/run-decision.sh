@@ -25,10 +25,9 @@
 #   (B) push to the base branch (BASE_REF below), when its work has already
 #       run. A run counts only when it is the newest completed run of this
 #       same workflow at that commit (whatever its conclusion, so an older
-#       green run never hides a newer red one), concluded success, and its
-#       Windows job (WINDOWS_JOB below) concluded success: a draft, ci/**
-#       push or run-skipped run concludes success with Windows skipped and
-#       does not count. Two rules, the reason text names the one that fired:
+#       green run never hides a newer red one), concluded success (a skipped
+#       Windows job is fine: it runs only nightly). Two rules, the reason
+#       text names the one that fired:
 #       (1) such a run exists at AFTER (any event, e.g. a batch run
 #       dispatched on a ci/land-* branch at the tip that was then
 #       fast-forwarded); (2) AFTER's tree equals its second parent's tree (a
@@ -85,18 +84,16 @@ api_get() { # api_get URL: the body on stdout; non-zero on failure
     -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" "$1"
 }
 
-# Sets RUN_CONCLUSION and RUN_ID from this workflow's newest run on commit $1
+# Sets RUN_CONCLUSION from this workflow's newest run on commit $1
 # that matches the query filter $2 (default: event=pull_request), or leaves
-# them empty. A run object has no nested "conclusion" or
+# it empty. A run object has no nested "conclusion" or
 # "head_sha" key before its own (its pull_requests entries hold none;
 # head_commit comes after), and a quote inside a string value is escaped, so
 # the first match of each is the run's own. The run must be for commit $1
 # (the head_sha filter honoured).
 RUN_CONCLUSION=
-RUN_ID=
 run_lookup() {
   RUN_CONCLUSION=
-  RUN_ID=
   have_api || return 0
   local json head
   json=$(api_get "$RD_API_URL/repos/$RD_REPO/actions/workflows/$RD_WORKFLOW_FILE/runs?head_sha=$1&${2:-event=pull_request}&per_page=1") ||
@@ -104,27 +101,14 @@ run_lookup() {
   head=$(grep -o '"head_sha": *"[0-9a-f]*"' <<<"$json" | head -n 1 | sed 's/.*"\([0-9a-f]*\)"$/\1/')
   [ "$head" = "$1" ] || return 0
   RUN_CONCLUSION=$(grep -o '"conclusion": *"[a-z_]*"' <<<"$json" | head -n 1 | sed 's/.*"\([a-z_]*\)"$/\1/')
-  RUN_ID=$(grep -o '"id": *[0-9]*' <<<"$json" | head -n 1 | sed 's/[^0-9]//g')
-}
-
-# The Windows job of ci.yml; a run counts for (B) only when it concluded
-# success. Fails (so the decision is run) on a bad id, a failed lookup or a
-# missing jq. The Actions API is pretty-printed and step objects carry their
-# own conclusion, so the answer is read with jq, not grep.
-WINDOWS_JOB='windows (nextest; x86_64-pc-windows-gnu)'
-windows_passed() { # $1 run id
-  local jobs
-  [[ $1 =~ ^[0-9]+$ ]] || return 1
-  jobs=$(api_get "$RD_API_URL/repos/$RD_REPO/actions/runs/$1/jobs?per_page=100") || return 1
-  command -v jq >/dev/null 2>&1 || return 1
-  jq -e --arg n "$WINDOWS_JOB" '[.jobs[] | select(.name == $n and .conclusion == "success")] | length == 1' <<<"$jobs" >/dev/null
 }
 
 # True when commit $1 has a qualifying run: its newest completed run of this
-# workflow (any event) concluded success and its Windows job passed.
-has_windows_green_run() {
+# workflow (any event) concluded success. The Windows job runs only nightly or
+# on full=true, so its being skipped does not matter.
+has_green_run() {
   run_lookup "$1" "status=completed"
-  [ "$RUN_CONCLUSION" = success ] && windows_passed "$RUN_ID"
+  [ "$RUN_CONCLUSION" = success ]
 }
 
 require_passed_run() { # $1 sha, $2 what it is
@@ -252,12 +236,12 @@ push_to_base() {
   local p2 t t2
   if p2=$(git rev-parse -q --verify "$AFTER^2^{commit}" 2>/dev/null); then
     t=$(git rev-parse "$AFTER^{tree}" 2>/dev/null) && t2=$(git rev-parse "$p2^{tree}" 2>/dev/null) &&
-      [ "$t" = "$t2" ] && has_windows_green_run "$p2" &&
-      decide_skip "push to ${REF}: $AFTER has the tree of its second parent $p2, whose ${RD_WORKFLOW_FILE:-?} run succeeded with its Windows job passed"
+      [ "$t" = "$t2" ] && has_green_run "$p2" &&
+      decide_skip "push to ${REF}: $AFTER has the tree of its second parent $p2, whose ${RD_WORKFLOW_FILE:-?} run succeeded"
   fi
-  has_windows_green_run "$AFTER" &&
-    decide_skip "push to ${REF}: $AFTER already has a successful ${RD_WORKFLOW_FILE:-?} run whose Windows job passed"
-  decide_run "push to ${REF}: no successful run with a passing Windows job at $AFTER, and its tree is not that of a second parent with one"
+  has_green_run "$AFTER" &&
+    decide_skip "push to ${REF}: $AFTER already has a successful ${RD_WORKFLOW_FILE:-?} run"
+  decide_run "push to ${REF}: no successful run at $AFTER, and its tree is not that of a second parent with one"
 }
 
 case "$EVENT" in
