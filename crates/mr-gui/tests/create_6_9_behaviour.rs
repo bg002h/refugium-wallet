@@ -104,7 +104,7 @@ fn open_create(sc: &ScriptedCore) -> (AppWindow, Installed) {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     (app, installed)
 }

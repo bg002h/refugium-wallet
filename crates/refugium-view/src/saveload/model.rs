@@ -16,7 +16,7 @@ use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
 use super::last;
 use super::texts::{
-    T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
+    FH_SAVED, T1, T2, T4, T5, T6, T6B, T7, T8B, T9, T10, T11, T12, T13, T14, T15, T15_RESTORE, T16,
     T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30,
     T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38,
     T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B,
@@ -26,6 +26,12 @@ use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_repl
 use crate::restore::RestoreModel;
 use crate::restore::scan_record::{ConfigOs, config_dir};
 use zeroize::{Zeroize, Zeroizing};
+
+mod overview;
+pub use overview::{
+    AddDialog, AddStage, CheckLine, CheckResult, Focus, MintFromOverview, OverviewView, RowView,
+    StepAccess, target_gate,
+};
 
 /// The save line under the header Save (SL-4).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +48,10 @@ pub enum SaveLine {
     Changed(String),
     /// T8b: the open item is the other screen's (SL-10).
     OtherItem,
+    /// FH-15: a refuge or the Refugium row is being edited and nothing has been saved since.
+    Editing(String),
+    /// "Saved": a save inside a target wrote.
+    Saved,
 }
 
 impl SaveLine {
@@ -51,6 +61,8 @@ impl SaveLine {
             SaveLine::Nothing => None,
             SaveLine::NotSaved => Some(T1),
             SaveLine::OtherItem => Some(T8B),
+            SaveLine::Saved => Some(FH_SAVED),
+            SaveLine::Editing(t) => Some(t),
             SaveLine::On(t) | SaveLine::Failed(t) | SaveLine::Changed(t) => Some(t),
         }
     }
@@ -669,6 +681,7 @@ impl OpenDialog {
                     [row] => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {
                             session.install(file, Some(row.id), bytes, shape);
+                            session.land_on_overview();
                             self.message = None;
                             return true;
                         }
@@ -682,6 +695,7 @@ impl OpenDialog {
                                 Shape::Create,
                             );
                             session.question = Some(*question);
+                            session.land_on_overview();
                             self.message = None;
                             return true;
                         }
@@ -796,6 +810,12 @@ struct Reopen {
     busy: bool,
     /// Continue gave T31.
     failed: bool,
+    /// The minted overview's refuge rows, from the item's draft.
+    rows: Vec<crate::create::RefugeRow>,
+    /// The Refugium row's line.
+    refugium_line: String,
+    /// What Check can still find in a minted file (people and refuge items).
+    items: Vec<crate::create::CheckItem>,
 }
 
 /// Which of the question's buttons are enabled (FIX D6, D7).
@@ -859,6 +879,22 @@ pub struct SaveSession {
     question: Option<Reopen>,
     /// The open file holds several items: it is read only in this window (D8).
     several: bool,
+    /// What the holder is editing (session state, never saved): `Overview` writes nothing.
+    focus: Focus,
+    /// An overview action changed the draft and its write has not landed: the change is due.
+    overview_dirty: bool,
+    /// An overview action changed the draft while a save ran: it stays due after that save.
+    overview_more: bool,
+    /// A save inside a target wrote since the target was entered ("Saved" instead of FH-15).
+    target_saved: bool,
+    /// Done was pressed and waits for the saves to end.
+    done_wanted: bool,
+    /// The last Check's result, shown under the overview's footer.
+    check: Option<overview::CheckResult>,
+    /// The add dialog while it shows.
+    add: Option<overview::AddDialog>,
+    /// FH-28 shows under the placeholder.
+    addendum: bool,
 }
 
 impl Default for SaveSession {
@@ -888,6 +924,14 @@ impl SaveSession {
             mint_offer: false,
             question: None,
             several: false,
+            focus: Focus::All,
+            overview_dirty: false,
+            overview_more: false,
+            target_saved: false,
+            done_wanted: false,
+            check: None,
+            add: None,
+            addendum: false,
         }
     }
 
@@ -920,6 +964,7 @@ impl SaveSession {
         self.tried = None;
         self.mint_offer = false;
         self.question = None;
+        self.reset_focus();
     }
 
     /// W2-V-07 for a Receive read of `card` (its strings): the warnings of the saved minted
@@ -999,6 +1044,9 @@ impl SaveSession {
         if self.several && self.is_open() && self.last_error.is_none() && !self.close_failed {
             return SaveLine::Failed(fill(T46, &[("file name", &self.file_name)]));
         }
+        if let Some(line) = self.target_line(create) {
+            return line;
+        }
         let has_input = if on_restore {
             restore.has_input()
         } else {
@@ -1046,6 +1094,19 @@ impl SaveSession {
     /// item's own screen only; with no item open, Create's work first, then
     /// Restore's, each as a new item.
     fn pending(
+        &self,
+        create: &CreateModel,
+        restore: &RestoreModel,
+    ) -> Option<(Action, Zeroizing<Vec<u8>>, Vec<Record>)> {
+        // The one choke point of the write gate: nothing is due on the overview.
+        if self.write_blocked() {
+            return None;
+        }
+        self.pending_raw(create, restore)
+    }
+
+    /// [`SaveSession::pending`] without the overview's gate: the explicit overview actions use it.
+    fn pending_raw(
         &self,
         create: &CreateModel,
         restore: &RestoreModel,
@@ -1337,6 +1398,15 @@ impl SaveSession {
                     self.last_written = Some(draft);
                     self.last_error = None;
                     self.tried = None;
+                    // An overview action's own write keeps FH-15 ("Editing <name>.").
+                    self.target_saved = self.target_saved || !self.overview_dirty;
+                    self.overview_dirty = std::mem::take(&mut self.overview_more);
+                    // Section 4: Mint -> All (the setup is minted; steps 6-10 continue).
+                    if shape == Shape::SetupCreate {
+                        self.focus = Focus::All;
+                        self.done_wanted = false;
+                        self.target_saved = false;
+                    }
                 }
                 self.file = Some(file);
                 return;
@@ -1391,6 +1461,7 @@ impl SaveSession {
         self.question = None;
         self.open_q = None;
         self.several = false;
+        self.reset_focus();
     }
 
     /// Press "Open saved work": the dialog (no file open and no input), or
@@ -1619,6 +1690,7 @@ impl SaveSession {
                 });
                 self.list = None;
                 self.list_message = None;
+                self.land_on_overview();
                 return false;
             }
             None => return false,
@@ -1629,6 +1701,7 @@ impl SaveSession {
         self.last_error = None;
         self.list = None;
         self.list_message = None;
+        self.land_on_overview();
         true
     }
 
@@ -1736,6 +1809,7 @@ impl SaveSession {
         self.shape = Shape::SetupCreate;
         self.last_written = Some(key);
         self.last_error = None;
+        self.reset_focus();
     }
 
     /// "Open in Restore": the item opens as a finished setup does in Restore (SL-10); `false`
@@ -1759,6 +1833,7 @@ impl SaveSession {
         self.shape = Shape::SetupRestore;
         self.last_written = Some(records_bytes(&restore.to_draft(), false));
         self.last_error = None;
+        self.reset_focus();
         true
     }
 
@@ -2067,13 +2142,26 @@ fn load_item(
         ITEM_KIND_SETUP => {
             let restore = restore?;
             if let Some(cont) = items::continuation(item) {
+                let mut scratch = CreateModel::new();
+                let held = scratch.from_draft(&cont.draft);
                 return Some(Loaded::Ask(Box::new(Reopen {
                     id,
                     name: items::setup_display_name(item),
-                    cont,
                     from_list: false,
                     busy: false,
                     failed: false,
+                    rows: if held {
+                        scratch.overview_rows()
+                    } else {
+                        Vec::new()
+                    },
+                    refugium_line: scratch.refugium_line(),
+                    items: if held {
+                        scratch.check_settled()
+                    } else {
+                        Vec::new()
+                    },
+                    cont,
                 })));
             }
             restore.from_setup(&item.records).then(|| {
