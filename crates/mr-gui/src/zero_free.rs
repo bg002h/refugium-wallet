@@ -14,8 +14,24 @@ use std::alloc::{GlobalAlloc, Layout};
 /// An allocator that zeroes every block it frees and moves every resize.
 pub struct ZeroFree<A: GlobalAlloc>(pub A);
 
-// SAFETY: every method defers to the inner allocator (the base's behaviour: the
-// production block of FIX_sec-rw-mrgui-zero-free replaces `dealloc` and `realloc`).
+/// Writes zeros over the `len` bytes at `p`. The write is kept: the
+/// optimization barrier makes the compiler treat the bytes as read after it,
+/// so it cannot drop the write as dead before the free (the same memset plus
+/// barrier glibc's `explicit_bzero` is).
+///
+/// # Safety
+/// `p` holds `len` writable bytes.
+unsafe fn wipe(p: *mut u8, len: usize) {
+    // SAFETY: the caller guarantees `p` holds `len` writable bytes.
+    unsafe { std::ptr::write_bytes(p, 0, len) };
+    // SAFETY: as above; the bytes were just written, so they are initialized.
+    zeroize::optimization_barrier(unsafe { std::slice::from_raw_parts(p, len) });
+}
+
+// SAFETY: `alloc` and `alloc_zeroed` defer to the inner allocator; `dealloc`
+// only writes zeros into the block it is given before the inner allocator
+// frees it; `realloc` is the inner `alloc`, a copy of the kept bytes and this
+// `dealloc`, and a failed `alloc` leaves the old block live and unchanged.
 unsafe impl<A: GlobalAlloc> GlobalAlloc for ZeroFree<A> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         // SAFETY: the caller's guarantees for `layout` pass through.
@@ -26,12 +42,27 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for ZeroFree<A> {
         unsafe { self.0.alloc_zeroed(layout) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: the caller's guarantees for `ptr` and `layout` pass through.
+        // SAFETY: `ptr` is a live block of this allocator with `layout`, so it
+        // holds `layout.size()` writable bytes until it is freed below.
+        unsafe { wipe(ptr, layout.size()) };
+        // SAFETY: `ptr` was allocated by the inner allocator with `layout`.
         unsafe { self.0.dealloc(ptr, layout) }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        // SAFETY: the caller's guarantees pass through.
-        unsafe { self.0.realloc(ptr, layout, new_size) }
+        // SAFETY: the caller guarantees `new_size` is non-zero and, rounded up
+        // to `layout.align()`, fits an isize; `layout.align()` is valid.
+        let new = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
+        // SAFETY: `new` has a non-zero size.
+        let q = unsafe { self.0.alloc(new) };
+        if !q.is_null() {
+            // SAFETY: `ptr` holds `layout.size()` bytes and `q` holds
+            // `new_size`; both are live, so they do not overlap.
+            unsafe { std::ptr::copy_nonoverlapping(ptr, q, layout.size().min(new_size)) };
+            // SAFETY: `ptr` is a live block of this allocator with `layout`.
+            unsafe { self.dealloc(ptr, layout) };
+        }
+        // A null `q` leaves `ptr` live and unchanged, as `GlobalAlloc` requires.
+        q
     }
 }
 

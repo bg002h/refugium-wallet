@@ -5346,6 +5346,11 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   in freed memory until it is reused. No full secret is ever assembled outside the
   locked buffer. Core dumps stay off while a secret is held (framework addendum P-13,
   accepted by Brian's decision, 2026-10-05 10:35Z; O-11 closed).
+- Freed heap: mr-gui's global allocator zeroes every block it frees and moves every
+  reallocation, so a copy that Rust code in mr-gui makes and frees (the app, zxcvbn,
+  serde_json, Slint's Rust side) does not stay in freed memory. It does not wipe live
+  buffers, the stack, or memory that C or C++ libraries, the graphics driver or the OS
+  allocate outside it.
 - By default a secret field is exposed without its value (its role and a label such as
   "Passphrase, hidden"), so a screen-reader user can find it. Its value, and its length,
   are exposed only after the user turns that on for the screen, with a warning that
