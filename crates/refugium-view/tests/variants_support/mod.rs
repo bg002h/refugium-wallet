@@ -1,0 +1,316 @@
+//! Shared fixtures of the S-8 variants move-in rows (`variants_move_in.rs`, `regtest_variants.rs`):
+//! a restore set with wallet (0, e) and its variants watched, a read with amounts of scripted
+//! `listunspent` entries, a recording stand-in for mr's `api::address` and
+//! `api::first_receivable_epoch`, and the scripted Core of a Continue.
+#![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+
+use std::sync::{Arc, Mutex};
+
+use mr_codec::api::{Io, Network, Outcome as MrOutcome, WatchDescriptor};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::Node;
+use refugium_view::action::{ActionKind, ActionModel, ActionView};
+use refugium_view::balance::{AddressApi, BalanceModel, FirstEpoch};
+use refugium_view::create::Gate;
+use refugium_view::restore::RestoreModel;
+use serde_json::json;
+
+use crate::balance_support::*;
+use crate::send_support;
+use crate::watch_support::*;
+
+pub const TARGET: &str = "tb1qtargetofvariants";
+/// The tip every fixture reads (`TIP_HEIGHT` of the watch support).
+pub const TIP: u64 = TIP_HEIGHT;
+
+/// One `api::address` request seen: epoch, slot, shape, change, `min_lead`, `accept_deadline`.
+pub type Sent = (u64, usize, Option<usize>, bool, u32, bool);
+
+/// A stand-in for `api::first_receivable_epoch` (answering from `ask`) and `api::address`
+/// (handing out [`TARGET`]).
+#[derive(Clone)]
+pub struct FakeApi {
+    pub ask: Arc<Mutex<(FirstEpoch, FirstEpoch)>>,
+    pub sent: Arc<Mutex<Vec<Sent>>>,
+    pub epoch_calls: Arc<Mutex<usize>>,
+    pub warnings: Vec<String>,
+}
+
+impl FakeApi {
+    pub fn new(d: FirstEpoch, o: FirstEpoch) -> Self {
+        FakeApi {
+            ask: Arc::new(Mutex::new((d, o))),
+            sent: Arc::default(),
+            epoch_calls: Arc::default(),
+            warnings: Vec::new(),
+        }
+    }
+    pub fn set(&self, d: FirstEpoch, o: FirstEpoch) {
+        *self.ask.lock().unwrap() = (d, o);
+    }
+    pub fn sent(&self) -> Vec<Sent> {
+        self.sent.lock().unwrap().clone()
+    }
+}
+
+impl AddressApi for FakeApi {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> MrOutcome<Option<String>> {
+        self.sent.lock().unwrap().push((
+            req.epoch,
+            req.slot,
+            req.shape,
+            req.change,
+            req.guards.min_lead,
+            req.guards.accept_deadline,
+        ));
+        let mut out = MrOutcome {
+            report: Default::default(),
+            result: Ok((0, Some(TARGET.to_owned()))),
+        };
+        out.report.warnings.extend(self.warnings.iter().cloned());
+        out
+    }
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        _: Network,
+        _: &mut dyn Io,
+    ) -> FirstEpoch {
+        *self.epoch_calls.lock().unwrap() += 1;
+        let a = self.ask.lock().unwrap();
+        if req.min_lead == 180 {
+            a.0.clone()
+        } else {
+            a.1.clone()
+        }
+    }
+}
+
+/// One variant (0, e, slot): its label's spending paths and its counted outputs
+/// (Core amount text, confirmations).
+#[derive(Clone)]
+pub struct VSpec {
+    pub slot: u64,
+    pub paths: String,
+    pub coins: Vec<(String, u64)>,
+}
+
+/// What a fixture holds.
+#[derive(Clone)]
+pub struct Spec {
+    pub e: u64,
+    pub main_paths: String,
+    pub main_coins: Vec<(String, u64)>,
+    pub variants: Vec<VSpec>,
+    pub d: FirstEpoch,
+    pub o: FirstEpoch,
+    /// Outputs of the variants' change chains: (slot, amount, confirmations).
+    pub change_coins: Vec<(u64, String, u64)>,
+}
+
+pub const MAIN_52: &str = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+pub const VAR_26: &str = "@0 any time; @1 each UTXO's confirmation + 26,280 blocks";
+
+pub fn coins(list: &[(&str, u64)]) -> Vec<(String, u64)> {
+    list.iter().map(|(a, c)| ((*a).to_owned(), *c)).collect()
+}
+
+pub fn vspec(slot: u64, paths: &str, list: &[(&str, u64)]) -> VSpec {
+    VSpec {
+        slot,
+        paths: paths.to_owned(),
+        coins: coins(list),
+    }
+}
+
+impl Spec {
+    /// Wallet (0, e) with `main_paths` and no coins; `d` and `o` as the kind `kind` needs:
+    /// "open" (d = e + 2, o = e + 1), "lead" (d = e + 1, o = e), "deposits" (d = e, o = e).
+    pub fn kind(e: u64, kind: &str, main_paths: &str) -> Spec {
+        let (d, o) = match kind {
+            "open" => (e + 2, e + 1),
+            "lead" => (e + 1, e),
+            _ => (e, e),
+        };
+        Spec {
+            e,
+            main_paths: main_paths.to_owned(),
+            main_coins: Vec::new(),
+            variants: Vec::new(),
+            d: FirstEpoch::Epoch(d),
+            o: FirstEpoch::Epoch(o),
+            change_coins: Vec::new(),
+        }
+    }
+    pub fn with_main(mut self, list: &[(&str, u64)]) -> Spec {
+        self.main_coins = coins(list);
+        self
+    }
+    pub fn with_variant(mut self, slot: u64, paths: &str, list: &[(&str, u64)]) -> Spec {
+        self.variants.push(vspec(slot, paths, list));
+        self
+    }
+}
+
+/// Wallet (0, e)'s receive and change descriptors: label `member (e, 0) ...`.
+pub fn main_descs(e: u64, paths: &str) -> Vec<WatchDescriptor> {
+    let label = format!(
+        "member ({e}, 0) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    );
+    vec![
+        send_support::wd(&label, &format!("wsh(k0e{e})#aaaaaaaa"), false),
+        send_support::wd("", &format!("wsh(k0e{e}c)#aaaaaaab"), true),
+    ]
+}
+
+/// Variant (0, e, s)'s receive and change descriptors.
+pub fn variant_descs(e: u64, s: u64, paths: &str) -> Vec<WatchDescriptor> {
+    let label = format!(
+        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    );
+    vec![
+        send_support::wd(&label, &format!("wsh(k0e{e}v{s})#aaaaaaaa"), false),
+        send_support::wd("", &format!("wsh(k0e{e}v{s}c)#aaaaaaab"), true),
+    ]
+}
+
+pub fn main_parent(e: u64) -> String {
+    format!("wsh(k0e{e})#aaaaaaaa")
+}
+pub fn var_parent(e: u64, s: u64) -> String {
+    format!("wsh(k0e{e}v{s})#aaaaaaaa")
+}
+pub fn var_change_parent(e: u64, s: u64) -> String {
+    format!("wsh(k0e{e}v{s}c)#aaaaaaab")
+}
+
+/// The scripted `listunspent` entries of `s`, numbered from 1: the Main wallet's first, then each
+/// variant's receive-chain coins, then the variants' change-chain coins.
+pub fn outputs_of(s: &Spec) -> Vec<String> {
+    let mut outs = Vec::new();
+    let mut n = 0u64;
+    let mut add = |amount: &str, conf: u64, parent: &str| {
+        n += 1;
+        outs.push(send_support::out(n, 0, amount, conf, &[parent]));
+    };
+    for (a, c) in &s.main_coins {
+        add(a, *c, &main_parent(s.e));
+    }
+    for v in &s.variants {
+        for (a, c) in &v.coins {
+            add(a, *c, &var_parent(s.e, v.slot));
+        }
+    }
+    for (slot, a, c) in &s.change_coins {
+        add(a, *c, &var_change_parent(s.e, *slot));
+    }
+    outs
+}
+
+/// A watching restore set with `s`, read with amounts (d and o as the fake answers them), and
+/// the action model closed.
+pub struct Fx {
+    pub a: ActionModel,
+    pub b: BalanceModel,
+    pub m: RestoreModel,
+    pub node: Node,
+    pub sc: ScriptedCore,
+    pub api: FakeApi,
+    pub spec: Spec,
+    pub outs: Vec<String>,
+}
+
+pub fn fx(s: Spec) -> Fx {
+    let mut descs = main_descs(s.e, &s.main_paths);
+    for v in &s.variants {
+        descs.extend(variant_descs(s.e, v.slot, &v.paths));
+    }
+    let outs = outputs_of(&s);
+    let (_, mut b, m, mut node, sc) = send_support::watching_set_in(restore_set(), descs, &outs);
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&outs),
+        &balances("0.00000000", "0.00000000"),
+    );
+    let api = FakeApi::new(s.d.clone(), s.o.clone());
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &api)
+        .unwrap();
+    sc.clear();
+    Fx {
+        a: ActionModel::new(),
+        b,
+        m,
+        node,
+        sc,
+        api,
+        spec: s,
+        outs,
+    }
+}
+
+impl Fx {
+    /// Open step 1 of the move-in of variant `slot` on wallet (0, e).
+    pub fn open(&mut self, slot: u64) {
+        let e = self.spec.e;
+        self.a.open(ActionKind::MoveIn { slot }, 0, e);
+    }
+    pub fn view(&self) -> ActionView {
+        self.a.view(&self.b, &self.m, &self.node).expect("step 1")
+    }
+    pub fn notices(&self) -> Option<refugium_view::variants::VariantNotices> {
+        self.b
+            .variant_notices(&self.m, &self.node, 0, self.spec.e, "Rainy-day refuge")
+    }
+    /// Core's replies of a Continue: the tip, then (with `through`) the hand-out, `listunspent`
+    /// over `outs`, and the PSBT's calls over `inputs` (amounts) with one output of `sum`.
+    pub fn script_continue(&self, through: Option<(&[String], &[&str], &str)>) {
+        self.script_continue_at(TIP, through);
+    }
+    /// [`Self::script_continue`] with the tip Core reads at `blocks`.
+    pub fn script_continue_at(&self, blocks: u64, through: Option<(&[String], &[&str], &str)>) {
+        self.sc
+            .reply(Method::GetBlockchainInfo, tip_reply(blocks, TIP_TIME));
+        if let Some((outs, inputs, sum)) = through {
+            self.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            self.sc
+                .reply_text(Method::GetReceivedByAddress, "0.00000000");
+            self.sc.reply_text(Method::ListUnspent, &unspent(outs));
+            send_support::script_funded(&self.sc, "0.00000141", -1);
+            send_support::script_decode(&self.sc, &[(TARGET, sum)], inputs, "0.00000141");
+        }
+    }
+    /// Press Continue and run the job on a `STACK_BYTES` thread.
+    pub fn go(&mut self) -> Result<(), Gate> {
+        let mut core = self.sc.clone();
+        let api = self.api.clone();
+        big(|| {
+            self.a.continue_run(
+                &mut self.b,
+                &self.m,
+                &mut self.node,
+                &mut core,
+                &CLOCK,
+                &api,
+            )
+        })
+    }
+}
+
+/// Variant (0, e, s)'s receive label.
+pub fn variant_label(e: u64, s: u64, paths: &str) -> String {
+    format!(
+        "member ({e}, {s}) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    )
+}
+
+/// The Core amount text of `sats`: `0.00001000`.
+pub fn core_amount(sats: u64) -> String {
+    format!("{}.{:08}", sats / 100_000_000, sats % 100_000_000)
+}
