@@ -1,0 +1,9 @@
+# CI speed-up B5 (Brian 2026-11-24: "B5 approved"). The mr-gui `grid_behaviour`
+# test binary is flaky on the Windows runner only; nextest retries it twice
+# there instead of the whole 18-minute job being rerun. Not a global retry:
+# no other test and no other platform retries. A test that passes on a retry is
+# reported FLAKY in the nextest summary (it stays visible) and counts as passed.
+[[profile.default.overrides]]
+filter = 'binary(grid_behaviour)'
+platform = { host = "cfg(windows)", target = "cfg(windows)" }
+retries = 2

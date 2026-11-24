@@ -105,6 +105,8 @@ pub(crate) struct Built {
     pub(crate) typed: u64,
     /// Whether `decodepsbt`'s `tx.vin` is exactly the outputs given (as a set).
     pub(crate) spent_matches: bool,
+    /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
+    pub(crate) change_name: Option<String>,
 }
 
 /// How a Build ended.
@@ -368,7 +370,7 @@ fn change_step(
     tip: Tip,
     api: &dyn AddressApi,
     d_none: &mut Option<bool>,
-) -> Result<String, Stop> {
+) -> Result<(String, String), Stop> {
     let Some((k, e)) = call.at else {
         let name = crate::balance::wallet_name(&call.refuge, 0);
         return Err(Stop::Outcome(Outcome::NoMember { name }));
@@ -378,7 +380,8 @@ fn change_step(
     match first_epoch(card, k, LEAD_DAYS, network, tip, api) {
         FirstEpoch::Epoch(d) => {
             *d_none = Some(false);
-            change_address(call, job, tip, api, (k, e.max(d)), false)
+            let name = crate::balance::wallet_name(&call.refuge, e.max(d));
+            change_address(call, job, tip, api, (k, e.max(d)), false).map(|a| (a, name))
         }
         FirstEpoch::Refused(line) => Err(Stop::Outcome(Outcome::DepositRefused(line))),
         FirstEpoch::None => {
@@ -398,7 +401,8 @@ fn change_step(
                 );
                 return Err(Stop::Outcome(Outcome::Fallback { kind, text }));
             }
-            change_address(call, job, tip, api, (k, e), true)
+            let name = crate::balance::wallet_name(&call.refuge, e);
+            change_address(call, job, tip, api, (k, e), true).map(|a| (a, name))
         }
     }
 }
@@ -436,10 +440,12 @@ fn calls(
     );
 
     // The change step: only a Build that sends an amount makes change (SP-10).
-    let change = if call.amount.is_some() {
-        Some(change_step(call, job, tip, api, d_none)?)
-    } else {
-        None
+    let (change, change_name) = match call.amount {
+        Some(_) => {
+            let (a, n) = change_step(call, job, tip, api, d_none)?;
+            (Some(a), Some(n))
+        }
+        None => (None, None),
     };
 
     let raw = job
@@ -471,7 +477,10 @@ fn calls(
         change.as_deref(),
         call.amount.is_none(),
     )
-    .map(|b| Outcome::Built(Box::new(b)))
+    .map(|mut b| {
+        b.change_name = change_name;
+        Outcome::Built(Box::new(b))
+    })
 }
 
 /// Why [`sweep`] stopped.
@@ -628,6 +637,7 @@ fn fund(
             m.sort();
             v == m
         }),
+        change_name: None,
     })
 }
 

@@ -36,6 +36,10 @@ pub const BOX_HEADING: &str = "Signing and sending";
 pub const BOX_LINE_1: &str = "When you continue, Refugium saves this transaction as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.";
 /// T-AC-16.
 pub const BOX_LINE_3: &str = "Nothing changes until the transaction is signed and sent.";
+/// Canvas Q11 (board D5): the line before T-AC-16.
+pub const BOX_LINE_MOVES: &str = "Nothing moves until the signed transaction is sent and confirms.";
+/// Canvas Q11 (board D6): step 2's lead.
+pub const STEP2_LEAD: &str = "Save this transaction as an unsigned PSBT file, then sign it on your signer and send it with your own tools.";
 /// T-AC-21: the field label.
 pub const SENTENCE_LABEL: &str = "To refresh anyway, type this sentence:";
 /// T-AC-25: beside Continue while off, open.
@@ -241,6 +245,12 @@ pub fn output_mark(name: &str) -> String {
 /// Step 2, "Save for signing".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step2View {
+    /// Canvas Q11 (board D6): the lead under the title.
+    pub lead: &'static str,
+    /// The line under the buttons, before and after a save.
+    pub footer: &'static str,
+    /// Cancel: leaves the action (Esc does the same).
+    pub cancel_label: &'static str,
     /// The Review's lines: the output marked T-AC-30, the fee, the inputs, the fee warning when
     /// it applies, then "Not signed".
     pub lines: Vec<String>,
@@ -539,19 +549,18 @@ impl ActionModel {
             (_, Some(r)) => self.result = r.text().into_iter().collect(),
             (job::Outcome::Built(built, panel, name), None) => {
                 // The move-in is signed by the variant's any-time paths, the others by the
-                // source wallet's.
-                let source = match self.kind {
+                // source wallet's (canvas Q19: role words where the plain rule reads the label).
+                let any_time = match self.kind {
                     ActionKind::MoveIn { slot } => {
                         crate::variants::move_facts(balance, restore, node, at.0, at.1, slot)
-                            .map(|f| f.v_label)
+                            .map(|f| crate::send::any_time_parts(&f.v_label))
                     }
                     _ => restore.kept(node).and_then(|kept| {
-                        wallet_descriptor(&kept.descriptors, at.0, at.1).map(|d| d.label.clone())
+                        wallet_descriptor(&kept.descriptors, at.0, at.1)
+                            .map(|d| crate::send::any_time_words(&d.label, kept.roles_known))
                     }),
-                };
-                let any_time = source
-                    .map(|l| crate::send::any_time_parts(&l))
-                    .unwrap_or_default();
+                }
+                .unwrap_or_default();
                 self.step2 = Some(Step2 {
                     built,
                     panel,
@@ -672,17 +681,18 @@ impl ActionModel {
         let paid: u64 = s.built.outputs.iter().map(|o| o.sats).sum();
         let fee_warning = (u128::from(s.built.fee) * 10 > u128::from(paid))
             .then_some(crate::send::FEE_WARNING_TEXT);
-        let mut lines: Vec<String> = s
-            .built
-            .outputs
-            .iter()
-            .map(|o| format!("{}: {} {}", o.address, sbtc(o.sats), output_mark(&s.name)))
-            .collect();
+        let mut lines: Vec<String> =
+            vec![crate::send::inputs_line(s.built.inputs, s.built.inputs_sum)];
+        lines.extend(
+            s.built
+                .outputs
+                .iter()
+                .map(|o| format!("{}: {} {}", o.address, sbtc(o.sats), output_mark(&s.name))),
+        );
         lines.push(crate::send::fee_line(
             s.built.fee,
             crate::send::built_rate(&s.built, s.any_time.len()),
         ));
-        lines.push(crate::send::inputs_line(s.built.inputs, s.built.inputs_sum));
         if let Some(w) = fee_warning {
             lines.push(w.to_owned());
         }
@@ -701,6 +711,9 @@ impl ActionModel {
             None => (Vec::new(), BACK_TO_STEP1.to_owned()),
         };
         Step2View {
+            lead: STEP2_LEAD,
+            footer: BOX_LINE_MOVES,
+            cancel_label: CANCEL_LABEL,
             lines,
             panel: s.panel.clone(),
             save_label: crate::send::SAVE_LABEL,
@@ -751,11 +764,21 @@ impl ActionModel {
                 sbtc(confirmed),
                 crate::dashboard::format::epoch_title(e)
             ),
-            (ActionKind::Move, Some(t)) => format!(
-                "All {} of confirmed coins in this wallet go to a new address of {}.",
-                sbtc(confirmed),
-                gloss(t)
-            ),
+            (ActionKind::Move, Some(t)) => {
+                let mut l = format!(
+                    "All {} of confirmed coins in this wallet go to a new address of {}.",
+                    sbtc(confirmed),
+                    gloss(t)
+                );
+                // Canvas Q11 (board D5): the heirs sentence, for coins the heirs can spend now.
+                if f.kind == Some(Kind::Open) {
+                    l.push_str(&format!(
+                        " Your heirs can spend these coins now; after the move, not before {} opens.",
+                        crate::dashboard::format::epoch_title(t)
+                    ));
+                }
+                l
+            }
             (ActionKind::Move, None) => String::new(),
             (ActionKind::MoveIn { .. }, _) => String::new(),
         };
@@ -792,7 +815,8 @@ impl ActionModel {
         } else {
             Gate::on()
         };
-        let paths = crate::send::any_time_parts(&f.label).join(" or ");
+        let roles_known = restore.kept(node).is_some_and(|k| k.roles_known);
+        let paths = crate::send::any_time_words(&f.label, roles_known).join(" or ");
         let (picture, details) =
             self.picture_and_details(balance, restore, node, &f, target, confirmed, unconfirmed);
         Some(ActionView {
@@ -821,6 +845,7 @@ impl ActionModel {
             box_lines: vec![
                 BOX_LINE_1.to_owned(),
                 format!("It can be signed only by a path that spends at any time: {paths}."),
+                BOX_LINE_MOVES.to_owned(),
                 BOX_LINE_3.to_owned(),
             ],
             cont,

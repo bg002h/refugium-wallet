@@ -1945,12 +1945,13 @@ fn vmp_step2_lines() {
     f.build_ok();
     let v = f.view();
     let s = v.step2.expect("step 2");
+    // Canvas C1 (boards win): Inputs, the outputs, the fee.
+    assert_eq!(s.lines[0], "Inputs: 1, 0.02000000 sBTC");
     assert_eq!(
-        s.lines[0],
+        s.lines[1],
         format!("{TARGET}: 0.01999859 sBTC (Owner and heir or emergency key, Epoch I)")
     );
-    assert_eq!(s.lines[1], "Fee: 0.00000141 sBTC");
-    assert_eq!(s.lines[2], "Inputs: 1, 0.02000000 sBTC");
+    assert_eq!(s.lines[2], "Fee: 0.00000141 sBTC");
     assert_eq!(
         s.lines.last().unwrap(),
         &refugium_view::send::not_signed(&["@0 any time".to_owned()])

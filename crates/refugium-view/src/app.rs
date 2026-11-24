@@ -127,10 +127,15 @@ impl AppView {
         if route == Route::Node && self.route != Route::Node {
             self.node_opened_from = Some(self.route);
         }
-        if route == Route::Send {
+        // Send reached again by the Node screen's Continue keeps where it came from (W-I3).
+        let send_via_node = self.route == Route::Node && self.node_opened_from == Some(Route::Send);
+        if route == Route::Send && !send_via_node {
             self.send_from_wallet = self.route == Route::Wallet && self.wallet.is_some();
         }
+        // A page reached again by the Node screen's Continue keeps the place it was opened from.
+        let page_via_node = self.route == Route::Node && self.node_opened_from == Some(route);
         if route != self.route
+            && !page_via_node
             && matches!(
                 route,
                 Route::Tour | Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage
@@ -175,7 +180,8 @@ impl AppView {
             Some(Route::Restore) => (Route::Restore, texts::CONTINUE_RESTORE.to_owned()),
             Some(Route::Dashboard) => (Route::Dashboard, texts::CONTINUE_DASHBOARD.to_owned()),
             Some(Route::Send) => (Route::Send, texts::CONTINUE_SEND.to_owned()),
-            Some(Route::Wallet) if self.wallet.is_some() => {
+            // The wallet's own action screens return to the wallet (W-I1).
+            Some(Route::Wallet | Route::Refresh | Route::MoveForward) if self.wallet.is_some() => {
                 let w = self.wallet.as_ref();
                 let label = w.map_or_else(String::new, |w| {
                     format!("Continue to {}, {}", w.refuge, w.epoch())
@@ -185,6 +191,10 @@ impl AppView {
             Some(Route::RailPlates) => (Route::RailPlates, texts::CONTINUE_PLATES.to_owned()),
             Some(Route::RailSigners) => (Route::RailSigners, texts::CONTINUE_SIGNERS.to_owned()),
             Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS.to_owned()),
+            // The pages the rail counts as its places (W-I1): back to the page itself.
+            Some(
+                r @ (Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay | Route::Tour),
+            ) => (r, format!("Continue to {}", r.label())),
             _ => (Route::Start, texts::CONTINUE_START.to_owned()),
         }
     }

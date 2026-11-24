@@ -114,8 +114,8 @@ pub struct Review {
     pub fee_warning: Option<&'static str>,
     /// "Not signed. …".
     pub not_signed: String,
-    /// The block's lines, in order (D23-7 STOP 2's forms): the outputs,
-    /// the fee, the inputs, the warning, the "Not signed" text.
+    /// The block's lines, in order (D23-7 STOP 2's forms, board R1 f2): the inputs, the outputs,
+    /// the fee, the warning, the "Not signed" text.
     pub lines: Vec<String>,
 }
 
@@ -203,6 +203,9 @@ pub struct SendView {
     pub save_label: Option<&'static str>,
     /// After Save: "Saved to <path>." and the same-coins line.
     pub saved: Vec<String>,
+    /// The line under the buttons (canvas Q11, board R1): the form's, or the saved one after a
+    /// save; none while Send is off.
+    pub footer: Option<&'static str>,
 }
 
 #[derive(Clone, Debug)]
@@ -236,6 +239,8 @@ struct Latest {
 #[derive(Debug, Default)]
 pub struct SendModel {
     from: Option<String>,
+    /// The From row's roles_known, as its plain line uses it (canvas Q19).
+    roles_known: bool,
     /// The wallet (k, e) Send was opened from ([`Self::open_wallet`]).
     wallet: Option<(usize, u64)>,
     pay_to: GuardedText,
@@ -287,6 +292,17 @@ pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
         .collect()
 }
 
+/// What the Review's "Not signed" line (and the confirm box) names for each any-time path of
+/// `label` (canvas Q19): the role word of the plain rule, or mr's part as it is when the plain
+/// rule cannot read the label.
+pub(crate) fn any_time_words(label: &str, roles_known: bool) -> Vec<String> {
+    let parts = any_time_parts(label);
+    match crate::balance::plain::any_time_who(label, roles_known) {
+        Some(w) if w.len() == parts.len() => w,
+        _ => parts,
+    }
+}
+
 /// Whether `label` is wallet (k, e)'s member: `member (e, 0) ...`, shape k (SP-2).
 fn is_wallet_member(label: &str, k: usize, e: u64) -> bool {
     crate::balance::title::member_of(label) == Some((e, 0)) && shape_of(label) == Some(k)
@@ -310,13 +326,15 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
     let not_signed = not_signed(any_time);
-    let mut lines: Vec<String> = built
-        .outputs
-        .iter()
-        .map(|o| output_line(&o.address, o.sats, o.change))
-        .collect();
+    // Inputs first, then each output, then the fee (canvas Q10, board R1 f2).
+    let mut lines: Vec<String> = vec![inputs_line(built.inputs, built.inputs_sum)];
+    lines.extend(built.outputs.iter().map(|o| {
+        let change = o
+            .change
+            .then(|| built.change_name.as_deref().unwrap_or_default());
+        output_line(&o.address, o.sats, change)
+    }));
     lines.push(fee_line(built.fee, built_rate(built, any_time.len())));
-    lines.push(inputs_line(built.inputs, built.inputs_sum));
     if let Some(w) = fee_warning {
         lines.push(w.to_owned());
     }
@@ -599,6 +617,7 @@ impl SendModel {
             review: None,
             save_label: None,
             saved: Vec::new(),
+            footer: enabled.then_some(FORM_FOOTER),
         };
         if !enabled {
             v.lines = bv.lines;
@@ -631,6 +650,7 @@ impl SendModel {
                             saved_to(&p.display().to_string()),
                             SAME_COINS_TEXT.to_owned(),
                         ];
+                        v.footer = Some(SAVED_FOOTER);
                     }
                 }
                 Shows::Text(lines) => v.result = lines.clone(),
@@ -651,11 +671,25 @@ impl SendModel {
     }
 
     /// Leaving Send by Back, Esc or the crumb (SP-5): what it built is dropped,
-    /// as a field change drops it. Not while a Build runs.
+    /// as a field change drops it, and so is what was typed (Pay to, Amount, "everything",
+    /// Fee rate and the fallback block's entries). Not while a Build runs.
     pub fn drop_result(&mut self) {
         if !self.building {
             self.changed();
+            self.clear_typed();
         }
+    }
+
+    /// Forget what was typed and the fallback block (every fresh open of Send and `drop_result`).
+    fn clear_typed(&mut self) {
+        self.pay_to = GuardedText::default();
+        self.amount = GuardedText::default();
+        self.fee = GuardedText::default();
+        self.everything = false;
+        self.pay_to_invalid = false;
+        self.ismine = false;
+        self.sum_short = None;
+        self.fallback = None;
     }
 
     /// Send opened from wallet (k, e) (SP-10): From is that wallet's member (e, 0) of shape k.
@@ -668,6 +702,7 @@ impl SendModel {
         e: u64,
     ) {
         self.opened += 1;
+        self.clear_typed();
         self.wallet = Some((k, e));
         self.fallback = None;
         self.from = None;
@@ -680,6 +715,7 @@ impl SendModel {
                 .find(|r| is_wallet_member(&r.label, k, e))
         {
             self.from = Some(row.label.clone());
+            self.roles_known = counted.roles_known;
         }
     }
 
@@ -700,6 +736,7 @@ impl SendModel {
     /// Send opened from the dashboard's own Send button (no wallet): From is the list.
     pub fn open_without_wallet(&mut self) {
         self.opened += 1;
+        self.clear_typed();
         self.wallet = None;
         self.fallback = None;
     }
@@ -755,6 +792,9 @@ impl SendModel {
         let Some(item) = items.get(i).filter(|f| f.selectable) else {
             return false;
         };
+        self.roles_known = balance
+            .latest_counted(restore, node)
+            .is_some_and(|c| c.roles_known);
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
             self.fallback = None;
@@ -937,7 +977,11 @@ impl SendModel {
         if let Some(m) = ismine {
             self.ismine = m;
         }
-        let any_time = self.from.as_deref().map(any_time_parts).unwrap_or_default();
+        let any_time = self
+            .from
+            .as_deref()
+            .map(|l| any_time_words(l, self.roles_known))
+            .unwrap_or_default();
         let shows = match (outcome, reply) {
             (_, Some(Reply::NotReachable { .. })) => {
                 // Row E18: a PSBT not yet saved is dropped.

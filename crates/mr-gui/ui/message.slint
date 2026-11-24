@@ -6,34 +6,45 @@ import { IceButton, Shield } from "widgets.slint";
 export component MessageWindow inherits Window {
     title: "Refugium Wallet";
     preferred-width: 560px;
-    min-width: 360px;
+    // Wide enough that the hint's flag ("--software-render") stays on one line (W-I5).
+    min-width: 440px;
     background: Theme.ground;
     default-font-family: Theme.body;
     in property <string> message;
     callback dismiss();
-    VerticalLayout {
-        padding: 28px;
-        spacing: 22px;
-        alignment: start;
-        HorizontalLayout {
-            spacing: 16px;
-            alignment: start;
-            Shield { scale: 0.8; }
-            Text {
-                text: root.message;
-                font-size: Theme.body-size;
-                color: Theme.text;
-                wrap: word-wrap;
-                horizontal-stretch: 1;
-                vertical-alignment: center;
+    // Escape dismisses as Close does (W-I5): the keys reach this scope from the focused button.
+    FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                root.dismiss();
+                return accept;
             }
+            reject
         }
-        HorizontalLayout {
-            alignment: end;
-            close-button := IceButton {
-                label: "Close";
-                primary: true;
-                clicked => { root.dismiss(); }
+        VerticalLayout {
+            padding: 28px;
+            spacing: 22px;
+            alignment: start;
+            HorizontalLayout {
+                spacing: 16px;
+                alignment: start;
+                Shield { scale: 0.8; }
+                Text {
+                    text: root.message;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                close-button := IceButton {
+                    label: "Close";
+                    primary: true;
+                    clicked => { root.dismiss(); }
+                }
             }
         }
     }
