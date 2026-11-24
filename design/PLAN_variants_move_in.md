@@ -281,6 +281,7 @@ COV T-VM-19e :: vm_sooner_all_tick_names_after_height, vm_step1_lead_cases
 COV T-VM-19f :: vm_open_epoch_typed_confirm, vm_step1_lead_cases
 COV T-VM-19g :: vm_inside_lead_calendar_forms, vm_step1_lead_cases
 COV T-VM-19h :: vm_sooner_some_tick_names_after_height, vm_step1_lead_cases
+COV T-VM-19i :: vm_same_opening_19i, vm_same_opening_not_later
 COV T-VM-20 :: vm_box_lines
 COV T-VM-21 :: vm_box_lines, vm_policy_fold_shown
 COV T-VM-22 :: vm_box_lines

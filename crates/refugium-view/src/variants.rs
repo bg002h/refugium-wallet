@@ -489,6 +489,9 @@ pub(crate) enum AckKind {
         /// Every coin sooner (T-VM-19e), else some (T-VM-19h).
         all: bool,
     },
+    /// An epoch that takes deposits or later, the moved coins' opening is `hy` itself (T-VM-19i):
+    /// no block.
+    Same,
     /// An epoch that takes deposits or later, `hv`, `hy` unknown or K2 or K3: sentence and tick.
     Unknown,
     /// An epoch that takes deposits or later, K4: sentence and the cannot-tell tick.
@@ -573,7 +576,8 @@ pub(crate) fn ack_kind(i: &AckInput<'_>) -> AckKind {
                 return AckKind::None;
             }
             match (&hs.opening, hs.hv, hs.hy) {
-                (Opening::K1 { h }, _, Some(hy)) if *h >= hy => AckKind::None,
+                (Opening::K1 { h }, _, Some(hy)) if *h == hy => AckKind::Same,
+                (Opening::K1 { h }, _, Some(hy)) if *h > hy => AckKind::None,
                 (Opening::K4, _, _) => AckKind::CannotTell,
                 (Opening::K1 { h }, Some(hv), Some(hy)) => {
                     if *h <= hv {
@@ -658,6 +662,13 @@ pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
         },
         Some(Kind::TakesDeposits | Kind::Later) => match i.ack {
             AckKind::None => END_LATER.to_owned(),
+            AckKind::Same => match i.heights.h {
+                Some(h) => format!(
+                    ": they open to your heirs no sooner than they do now, at {}.",
+                    when_h(h, i.blocks, i.mediantime)
+                ),
+                None => ".".to_owned(),
+            },
             AckKind::Sooner { all: true } => END_SOONER.to_owned(),
             AckKind::Sooner { all: false } => match i.heights.h {
                 Some(h) => format!(
@@ -812,7 +823,7 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
         });
     }
     match i.ack {
-        AckKind::None => None,
+        AckKind::None | AckKind::Same => None,
         AckKind::Open => {
             let bracket = hv_above(i.blocks)
                 .map(|hv| format!(", while in {vs} they open at {}", w(hv)))

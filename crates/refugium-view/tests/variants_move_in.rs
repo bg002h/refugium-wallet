@@ -2061,3 +2061,52 @@ fn vm_no_seed_prompt() {
         assert!(allowed.contains(m), "{m:?}");
     }
 }
+
+/// VM-2 erratum: V's reading of a real mr variant label, whose `row: ...` part is not a path.
+#[test]
+fn vm_notice_real_label() {
+    let f = fx(Spec::kind(1, "deposits", MAIN_52)
+        .with_main(&[("0.35000000", 10)])
+        .with_variant(1, &format!("{VAR_26}; row: keep keep"), &[("0.02000000", 2)]));
+    let n = notice(&f, 1);
+    assert_eq!(
+        n.heading,
+        format!(
+            "This epoch also holds 0.02000000 sBTC in {}, which this version does not show",
+            vname(1, 26_280)
+        )
+    );
+    assert_eq!(
+        n.body,
+        t11(26_280, 52_560, opens(2, 26_280), "0.37000000 sBTC", ", before any coins here")
+    );
+}
+
+/// VM-6 item 1: an opening that equals `hy` is not drawn as "later".
+#[test]
+fn vm_same_opening_not_later() {
+    let paths = format!("@0 any time; @1 from height {}", TIP + 40_000);
+    let mut f = fx(Spec::kind(1, "deposits", &paths)
+        .with_main(&[("0.35000000", 10)])
+        .with_variant(1, &paths, &[("0.02000000", 2)]));
+    f.open(1);
+    let lead = f.view().lead;
+    assert!(!lead.ends_with(END_D), "{lead}");
+}
+
+/// T-VM-19i: an opening that equals `hy`, the ending and no block.
+#[test]
+fn vm_same_opening_19i() {
+    let h = TIP + 40_000;
+    let paths = format!("@0 any time; @1 from height {h}");
+    let mut f = fx(Spec::kind(1, "deposits", &paths)
+        .with_main(&[("0.35000000", 10)])
+        .with_variant(1, &paths, &[("0.02000000", 2)]));
+    f.open(1);
+    let lead = f.view().lead;
+    let end = format!(
+        ": they open to your heirs no sooner than they do now, at {}.",
+        when_h(h)
+    );
+    assert!(lead.ends_with(&end), "{lead}");
+}
