@@ -1560,7 +1560,9 @@ fn w_a3_answered_question_ends_at_ready_note() {
 }
 
 /// W-A2-4 (b) (walk A2): after a Check from Create's step 9 the ready note is gone and "Open your
-/// Refugium" is off; the bar says why, with Restore's own line for the same state.
+/// Refugium" is off; the bar says why, with Restore's own line for the same state. Board D7 frame
+/// 3 draws the finish at Watching with no Check button (C2 G5-8), so the Check is pressed on its
+/// other home, Restore's step 5 page, and Create is then shown again.
 #[test]
 fn w_a2_4_open_reason_after_check() {
     let sc = script();
@@ -1577,8 +1579,15 @@ fn w_a2_4_open_reason_after_check() {
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Check").is_none(),
+        "G5-8: no Check at Watching"
+    );
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    assert!(app.global::<RestoreBridge>().invoke_open_step(5));
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Check");
+    app.global::<ShellBridge>().invoke_navigate(Route::CreateSetup);
     pump_until(&app, "the Check ends", |a| {
         idle(a) && !has_label(a, "Your Refugium is ready")
     });
