@@ -111,7 +111,7 @@ pub(crate) struct Built {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
     /// `decodepsbt` returned: the PSBT and its Review.
-    Built(Built),
+    Built(Box<Built>),
     /// `validateaddress` returned `isvalid` false.
     PayToInvalid,
     /// From's outputs in Build's `listunspent` sum to less than Amount.
@@ -467,7 +467,7 @@ fn calls(
     )
     .map(|mut b| {
         b.change_name = change_name;
-        Outcome::Built(b)
+        Outcome::Built(Box::new(b))
     })
 }
 

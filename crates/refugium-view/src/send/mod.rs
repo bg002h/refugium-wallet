@@ -239,6 +239,8 @@ struct Latest {
 #[derive(Debug, Default)]
 pub struct SendModel {
     from: Option<String>,
+    /// The From row's roles_known, as its plain line uses it (canvas Q19).
+    roles_known: bool,
     /// The wallet (k, e) Send was opened from ([`Self::open_wallet`]).
     wallet: Option<(usize, u64)>,
     pay_to: GuardedText,
@@ -293,9 +295,9 @@ pub(crate) fn any_time_parts(label: &str) -> Vec<String> {
 /// What the Review's "Not signed" line (and the confirm box) names for each any-time path of
 /// `label` (canvas Q19): the role word of the plain rule, or mr's part as it is when the plain
 /// rule cannot read the label.
-pub(crate) fn any_time_words(label: &str) -> Vec<String> {
+pub(crate) fn any_time_words(label: &str, roles_known: bool) -> Vec<String> {
     let parts = any_time_parts(label);
-    match crate::balance::plain::any_time_who(label, true) {
+    match crate::balance::plain::any_time_who(label, roles_known) {
         Some(w) if w.len() == parts.len() => w,
         _ => parts,
     }
@@ -698,6 +700,7 @@ impl SendModel {
                 .find(|r| is_wallet_member(&r.label, k, e))
         {
             self.from = Some(row.label.clone());
+            self.roles_known = counted.roles_known;
         }
     }
 
@@ -773,6 +776,9 @@ impl SendModel {
         let Some(item) = items.get(i).filter(|f| f.selectable) else {
             return false;
         };
+        self.roles_known = balance
+            .latest_counted(restore, node)
+            .is_some_and(|c| c.roles_known);
         if self.from.as_deref() != Some(item.label.as_str()) {
             self.from = Some(item.label.clone());
             self.fallback = None;
@@ -955,7 +961,11 @@ impl SendModel {
         if let Some(m) = ismine {
             self.ismine = m;
         }
-        let any_time = self.from.as_deref().map(any_time_words).unwrap_or_default();
+        let any_time = self
+            .from
+            .as_deref()
+            .map(|l| any_time_words(l, self.roles_known))
+            .unwrap_or_default();
         let shows = match (outcome, reply) {
             (_, Some(Reply::NotReachable { .. })) => {
                 // Row E18: a PSBT not yet saved is dropped.
@@ -971,7 +981,7 @@ impl SendModel {
             }
             (_, Some(r)) => Shows::Text(r.text().into_iter().collect()),
             (build::Outcome::Built(built), None) => Shows::Built {
-                built,
+                built: *built,
                 saved: None,
                 failed: Vec::new(),
                 read,

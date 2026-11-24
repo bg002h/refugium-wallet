@@ -1663,6 +1663,12 @@ fn scpp_actions_card_layout() {
         pos[1].y < pos[2].y && pos[2].y < pos[3].y,
         "buttons top to bottom {pos:?}"
     );
+    for l in order {
+        let n = ElementHandle::find_by_accessible_label(&app, l)
+            .filter(|x| x.accessible_role() == Some(AccessibleRole::Button))
+            .count();
+        assert_eq!(n, 1, "one {l} button, not a copy in the card");
+    }
     // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
     let on = order.map(|l| enabled(&app, l));
     assert_eq!(on, [true, true, false, false], "the on and off states");

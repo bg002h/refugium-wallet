@@ -49,6 +49,7 @@ fn assert_disabled(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &Nod
     assert!(!v.build.enabled, "{case}: Build disabled");
     assert!(v.review.is_none(), "{case}: no Review");
     assert!(v.save_label.is_none(), "{case}: no Save");
+    assert!(v.footer.is_none(), "{case}: no footer while Send is off");
     assert!(
         !s.gate(b, m, node).enabled,
         "{case}: the Send button is disabled"
@@ -1489,7 +1490,12 @@ fn send_review() {
     .unwrap();
     let v = view(&s, &b, &m, &node);
     let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
-    assert_eq!(r.not_signed, not_signed("Owner or Heir"));
+    assert_eq!(r.not_signed, not_signed("Owner or Heir or emergency key"));
+    // The same wallet's own plain line uses these role words (canvas Q19).
+    assert_eq!(
+        v.from[0].plain.as_deref(),
+        Some("Owner: any time · Heir or emergency key: any time")
+    );
 }
 
 // ---- send-actual-fee-rate (architect-send-actual-fee-rate, Brian 2026-11-20) -----------

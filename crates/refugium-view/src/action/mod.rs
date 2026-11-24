@@ -404,7 +404,7 @@ impl ActionModel {
                     .kept(node)
                     .and_then(|kept| {
                         wallet_descriptor(&kept.descriptors, at.0, at.1)
-                            .map(|d| crate::send::any_time_words(&d.label))
+                            .map(|d| crate::send::any_time_words(&d.label, kept.roles_known))
                     })
                     .unwrap_or_default();
                 self.step2 = Some(Step2 {
@@ -642,7 +642,8 @@ impl ActionModel {
         } else {
             Gate::on()
         };
-        let paths = crate::send::any_time_words(&f.label).join(" or ");
+        let roles_known = restore.kept(node).is_some_and(|k| k.roles_known);
+        let paths = crate::send::any_time_words(&f.label, roles_known).join(" or ");
         let (picture, details) =
             self.picture_and_details(balance, restore, node, &f, target, confirmed, unconfirmed);
         Some(ActionView {
