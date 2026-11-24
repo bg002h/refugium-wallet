@@ -64,57 +64,11 @@ on:
     # run gates nothing.
     - cron: '0 6 * * *'
   push:
-    # '!ci/land-*': land-queue.sh --batch dispatches the gating run itself; no push run on its temporary branches (Brian 2026-11-24).
-    branches: [main, master, 'ci/**', '!ci/land-*']
+    branches: [main]
     # Every path but docs (design/**, **/*.md), except the docs files that
     # count as code: ci/run-decision.sh's CODE_DOCS, which the policy job's
     # ci/code-docs-check.sh keeps equal to the re-included files below. The
     # dot lines are there in case '**' does not match a dot-segment.
-    paths:
-      - '**'
-      - '.*'
-      - '.*/**'
-      - '**/.*'
-      - '**/.*/**'
-      - '!design/**'
-      - '!**/*.md'
-      - 'design/SPEC_ui_refugium_wallet.md'
-      - 'design/IMPLEMENTATION_PLAN_mr_gui_v1.md'
-      - 'design/SPEC_framework_slint.md'
-      - 'design/SPEC_w2_mr_gui_sitting.md'
-      - 'design/SPEC_w14s2_s4_create.md'
-      - 'design/SPEC_w14s2_s5_seeds.md'
-      - 'design/SPEC_gui_save_load_v0.md'
-      - 'design/SPEC_preset_multi_role.md'
-      - 'design/PLAN_preset_multi_role.md'
-      - 'design/PLAN_preset_multi_role-coverage.tsv'
-      - 'design/SPEC_w14s2_s6_kits.md'
-      - 'design/PLAN_w14s2_s6.md'
-      - 'design/PLAN_w14s2_s6-coverage.tsv'
-      - 'design/SPEC_w14s4_root.md'
-      - 'design/PLAN_w14s4.md'
-      - 'design/PLAN_w14s4-coverage.tsv'
-      - 'design/PLAN_gui_save_load_v0.md'
-      - 'design/PLAN_gui_save_load_v0-coverage.tsv'
-      - 'design/SPEC_screens_plan.md'
-      - 'design/SPEC_grid.md'
-      - 'design/PLAN_grid.md'
-      - 'design/PLAN_variants_move_in.md'
-      - 'design/SPEC_variants_move_in.md'
-      - 'design/agent-reports/ui-spec-create-restore-cite-check.py'
-      - 'design/agent-reports/GUI-M1-ci-fix.md'
-      - 'design/agent-reports/GUI-M1-shell-R1-fold.md'
-      - 'design/agent-reports/gui-d23-2-stops-decided.md'
-      - 'design/agent-reports/gui-d23-3-stop-4.md'
-      - 'design/agent-reports/gui-d23-3-stop-5.md'
-      - 'design/agent-reports/gui-d23-3-stop-7.md'
-      - 'design/agent-reports/gui-d23-3-stops-decided.md'
-      - 'design/agent-reports/gui-d23-4-stops-decided.md'
-  pull_request:
-    # The same paths as push.
-    # ready_for_review: a PR leaving draft gets the Windows job (the default
-    # types, plus that one).
-    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '**'
       - '.*'
@@ -167,11 +121,9 @@ on:
         type: boolean
         default: false
 
-# A newer push to a PR cancels that PR's stale run; runs on pushes to main (and
-# manual runs) are never cancelled.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -301,10 +253,10 @@ jobs:
       - run: nix --extra-experimental-features 'nix-command flakes' develop .#xvfb -c scripts/w38-xvfb-diag.sh
 
   clippy:
-    # clippy, native and cross for the shipped x86_64-pc-windows-gnu target
-    # through the devShell's mingw (CI speed-up B3: its own job, so the two
-    # clippy passes run beside the test job, not after it).
-    name: clippy (native, windows-gnu)
+    # clippy, native (CI speed-up B3: its own job, so it runs beside the test
+    # job, not after it). The windows-gnu cross clippy is the nightly job
+    # clippy-windows-gnu (alpha mode, Brian 2026-11-24).
+    name: clippy (native)
     needs: decide
     if: ${{ !cancelled() && needs.decide.outputs.run != 'false' }}
     runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
@@ -333,6 +285,38 @@ jobs:
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib -- -D warnings
+  clippy-windows-gnu:
+    # clippy cross for the shipped x86_64-pc-windows-gnu target through the
+    # devShell's mingw. Nightly only (alpha mode, Brian 2026-11-24): runs on the
+    # schedule and on a manual run with `full` set. A red nightly run gates
+    # nothing.
+    name: clippy (windows-gnu; nightly)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
+    steps:
+      # G-13 now runs on its own runner (see g13.yml), so a stopped G-13 run no
+      # longer touches this workspace. This clears read-only store trees under
+      # target/g13 that G-13 runs from before that runner left here, which
+      # checkout's clean cannot remove.
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
+        run: |
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Enter the devShell once (realises it; fails early without Nix)
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Fetch dependencies (the only step with the read token)
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked --workspace --exclude mr-gui-ui --all-targets --target x86_64-pc-windows-gnu -- -D warnings
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p mr-gui-ui --lib --target x86_64-pc-windows-gnu -- -D warnings
   windows:

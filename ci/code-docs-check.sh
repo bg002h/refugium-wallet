@@ -10,8 +10,8 @@
 #      'design/notes/'), or, in a .sh or .py file, unquoted;
 #   3. a scanned file outside .github/ globs docs: `*.md`, or a design/
 #      path followed by `*`;
-#   4. ci.yml's path filters do not re-include exactly the
-#      listed files, once for push and once for pull_request.
+#   4. ci.yml's path filter does not re-include exactly the
+#      listed files, once (the push filter; no pull_request trigger).
 #
 # Scanned: every tracked *.rs, *.sh, *.py, *.nix, *.slint, *.toml, *.yml and
 # *.yaml file that is not docs, plus listed docs files of those types (they
@@ -101,7 +101,7 @@ if [ ${#code[@]} -gt 0 ]; then
 fi
 
 # 4. ci.yml's path filters re-include exactly the listed files.
-want=$(for d in "${CODE_DOCS[@]}"; do echo "$d"; echo "$d"; done | sort)
+want=$(for d in "${CODE_DOCS[@]}"; do echo "$d"; done | sort)
 for w in .github/workflows/ci.yml; do
   if [ ! -f "$w" ]; then
     fail "$w is missing"
@@ -109,7 +109,7 @@ for w in .github/workflows/ci.yml; do
   fi
   got=$(sed -n "s/^ *- '\([^'*!]*\)'\$/\1/p" "$w" | sort)
   [ "$got" = "$want" ] ||
-    fail "$w: its path filters must re-include each CODE_DOCS file once for push and once for pull_request:"$'\n'"$(diff <(echo "$want") <(echo "$got") || true)"
+    fail "$w: its path filters must re-include each CODE_DOCS file once (the push filter; alpha mode has no pull_request trigger):"$'\n'"$(diff <(echo "$want") <(echo "$got") || true)"
 done
 
 if [ "$fails" -gt 0 ]; then
