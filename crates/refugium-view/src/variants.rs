@@ -55,6 +55,13 @@ pub const NEW_WAIT_LABEL: &str = "Their new wait ends";
 pub(crate) const REASON_FEE: &str = "Continue turns on when the fee is below the amount.";
 /// T-VM-35: under the buttons, the PSBT check failed.
 pub const PSBT_CHECK_FAILED: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
+/// T-VM-34: under the buttons, nothing to move at Continue.
+pub(crate) fn empty_set_text(slot: u64) -> String {
+    format!(
+        "{} holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again.",
+        vshort(slot)
+    )
+}
 /// T-VM-40: the field label of the open, sooner, unknown-opening and cannot-tell blocks.
 pub const SENTENCE_LABEL: &str = "To move them anyway, type this sentence:";
 /// T-VM-54: the cannot-tell block's body.

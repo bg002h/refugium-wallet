@@ -951,12 +951,6 @@ fn vmp_step1_details_conditions() {
 
 // ---- group E: the acknowledgement blocks ---------------------------------------------------
 
-/// A Continue that builds: Core's replies over the move set `inputs` summing to `sum`.
-fn build(f: &mut Fx, inputs: &[&str], sum: &str) {
-    let outs = f.outs.clone();
-    f.script_continue(Some((&outs, inputs, sum)));
-    f.go().unwrap();
-}
 fn gate(f: &Fx) -> (bool, Option<String>) {
     let v = f.view();
     (v.cont.enabled, v.cont.reason)
@@ -1043,7 +1037,7 @@ fn vm_open_epoch_typed_confirm() {
     f.a.edit_sentence("  i KNOW my heir  can spend this immediately ");
     assert_eq!(gate(&f), (true, None));
     assert_eq!(f.view().block.unwrap().sentence.unwrap().hint, T_AC_24);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert!(f.a.at_step2());
     assert_eq!(sent(&f)[0].5, true, "accept_deadline");
 }
@@ -1071,7 +1065,7 @@ fn vm_inside_lead_tick_names_after_height() {
         assert_eq!(gate(&f), (false, Some(T_AC_29.to_owned())));
         f.a.set_tick(true);
         assert_eq!(gate(&f), (true, None));
-        build(&mut f, &["0.02000000"], "0.02000000");
+        f.build_ok();
         assert_eq!(sent(&f)[0].5, true, "accept_deadline");
     }
 }
@@ -1103,7 +1097,7 @@ fn vm_deposits_no_block() {
     let v = f.view();
     assert!(v.block.is_none());
     assert!(v.cont.enabled);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, false, "accept_deadline");
 }
 
@@ -1142,7 +1136,7 @@ fn vm_sooner_all_tick_names_after_height() {
     assert_eq!(b.tick.as_ref().unwrap().label, tick_k1(h));
     field_ok(&v);
     both_gate(&mut f);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, false, "accept_deadline");
 }
 
@@ -1217,7 +1211,7 @@ fn vm_unknown_label_confirm() {
         assert_eq!(b.tick.as_ref().unwrap().label, tick_k1(h));
         field_ok(&v);
         both_gate(&mut f);
-        build(&mut f, &["0.02000000"], "0.02000000");
+        f.build_ok();
         assert_eq!(sent(&f)[0].5, false, "accept_deadline");
     }
 }
@@ -1248,7 +1242,7 @@ fn vm_unknown_label_no_epoch_date_confirm() {
     assert_eq!(b.tick.as_ref().unwrap().label, tick_k1(h));
     field_ok(&v);
     both_gate(&mut f);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, false);
 }
 
@@ -1289,7 +1283,7 @@ fn vm_unknown_date_confirm() {
     );
     field_ok(&v);
     both_gate(&mut f);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, false);
 }
 
@@ -1391,7 +1385,7 @@ fn vm_inside_lead_calendar_forms() {
         assert_eq!(gate(&f), (false, Some(T_AC_29.to_owned())));
         f.a.set_tick(true);
         assert_eq!(gate(&f), (true, None));
-        build(&mut f, &["0.02000000"], "0.02000000");
+        f.build_ok();
         assert_eq!(sent(&f)[0].5, true, "accept_deadline");
     }
 }
@@ -1437,7 +1431,7 @@ fn vm_calendar_wallet_unknown_block() {
     );
     field_ok(&v);
     both_gate(&mut f);
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, false);
 }
 
@@ -1574,7 +1568,7 @@ fn vm_cannot_tell_block() {
         );
         assert!(v.details.iter().all(|r| r.label != "Their new wait ends"));
         both_gate(&mut f);
-        build(&mut f, &["0.02000000"], "0.02000000");
+        f.build_ok();
         assert_eq!(sent(&f)[0].5, false);
     }
     // (5) inside the lead: the tick alone.
@@ -1592,7 +1586,7 @@ fn vm_cannot_tell_block() {
     assert_eq!(gate(&f), (false, Some(T_AC_29.to_owned())));
     f.a.set_tick(true);
     assert_eq!(gate(&f), (true, None));
-    build(&mut f, &["0.02000000"], "0.02000000");
+    f.build_ok();
     assert_eq!(sent(&f)[0].5, true);
     // (6) a no-wait variant: T-VM-19c then T-VM-19d, no block.
     let f = open_fx(
@@ -1763,12 +1757,17 @@ fn vm_build_call_exact() {
     s.change_coins = vec![(1, "0.00030000".to_owned(), 2)];
     let mut f = open_fx(s, 1, "1.5");
     // outputs: M = 1, A = 2, B = 3, C = 4 (unconfirmed), V2 = 5, change-chain coin = 6.
-    build(
-        &mut f,
-        &["0.00100000", "0.00050000", "0.00030000"],
-        "0.00180000",
+    f.build_ok();
+    assert!(
+        f.a.at_step2(),
+        "{:?} {:?}",
+        f.a.view(&f.b, &f.m, &f.node).map(|v| v.result),
+        (
+            f.a.left(),
+            f.b.epoch_values(&f.m, &f.node).is_some(),
+            f.m.kept(&f.node).is_some()
+        )
     );
-    assert!(f.a.at_step2(), "{:?}", f.view().result);
     let (_, p) = send_support::funded_call(&f.sc);
     let mut spent: Vec<(String, u64)> = p["inputs"]
         .as_array()
@@ -1834,7 +1833,9 @@ fn vm_build_kind_changed() {
     // Plan leg: a block mined, the same kind.
     let mut f = open_fx(board(), 1, "1.5");
     let outs = f.outs.clone();
-    f.script_continue_at(TIP + 5, Some((&outs, &["0.02000000"], "0.02000000")));
+    let set = f.move_set();
+    let decoded = f.good_decoded(&set);
+    f.script_continue_at(TIP + 5, Some((&outs, &set, &decoded)));
     f.go().unwrap();
     assert!(
         f.a.at_step2(),
@@ -1849,26 +1850,10 @@ fn vm_build_kind_changed() {
 fn vm_build_decoded_mismatch_stops() {
     let mut f = open_fx(board(), 1, "1.5");
     let outs = f.outs.clone();
-    send_support::script_tip(&f.sc);
-    f.sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!([TARGET]),
-    );
-    f.sc.reply_text(
-        refugium_node::core::Method::GetReceivedByAddress,
-        "0.00000000",
-    );
-    f.sc.reply_text(
-        refugium_node::core::Method::ListUnspent,
-        &balance_support::unspent(&outs),
-    );
-    send_support::script_funded(&f.sc, "0.00000141", -1);
-    send_support::script_decode(
-        &f.sc,
-        &[(TARGET, "0.01999859"), ("tb1qsomeoneelse", "0.00000001")],
-        &["0.02000000"],
-        "0.00000141",
-    );
+    let set = f.move_set();
+    let mut decoded = f.good_decoded(&set);
+    decoded.push(("tb1qsomeoneelse", "0.00000001".to_owned()));
+    f.script_continue(Some((&outs, &set, &decoded)));
     f.go().unwrap();
     assert!(!f.a.at_step2());
     assert!(f.a.psbt().is_none(), "no PSBT kept");
@@ -1883,9 +1868,9 @@ fn vm_core_refusal_shown() {
     let mut f = open_fx(board(), 1, "1.5");
     let outs = f.outs.clone();
     send_support::script_tip(&f.sc);
+    f.sc.reply_text(Method::ListUnspent, &balance_support::unspent(&outs));
     f.sc.reply(Method::DeriveAddresses, serde_json::json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    f.sc.reply_text(Method::ListUnspent, &balance_support::unspent(&outs));
     f.sc.fail(
         Method::WalletCreateFundedPsbt,
         balance_support::rpc(-4, "The transaction amount is too small to pay the fee"),
@@ -1899,19 +1884,16 @@ fn vm_core_refusal_shown() {
     // Plan leg: a transport error on decodepsbt.
     let mut f = open_fx(board(), 1, "1.5");
     send_support::script_tip(&f.sc);
+    f.sc.reply_text(Method::ListUnspent, &balance_support::unspent(&outs));
     f.sc.reply(Method::DeriveAddresses, serde_json::json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    f.sc.reply_text(Method::ListUnspent, &balance_support::unspent(&outs));
     send_support::script_funded(&f.sc, "0.00000141", -1);
     f.sc.fail(Method::DecodePsbt, Failure::Http { status: 503 });
     f.go().unwrap();
-    let r = f.view().result;
-    assert!(
-        !r.is_empty() && !r[0].starts_with("Bitcoin Core refused"),
-        "{r:?}"
-    );
-    assert!(r[0].contains("503"), "{r:?}");
-    assert_eq!(f.view().fee.text, "1.5");
+    // A transport error is the node's own row (R1): the node is Not reachable, step 1 is not
+    // drawn (as Send's Build, send_node_not_reachable_drops_unsaved) and nothing was kept.
+    assert_eq!(f.node.state().name(), "Node not reachable");
+    assert!(f.a.view(&f.b, &f.m, &f.node).is_none());
     assert!(!f.a.at_step2());
 }
 
@@ -1923,6 +1905,7 @@ fn vmp_build_not_synced() {
         refugium_node::core::Method::GetBlockchainInfo,
         watch_support::chain_info("signet", 10, 20, watch_support::NOW, TIP_TIME),
     );
+    let before = f.sc.calls().len();
     f.go().unwrap();
     let r = f.view().result;
     assert_eq!(
@@ -1930,8 +1913,11 @@ fn vmp_build_not_synced() {
         ["Your node is still syncing (block 10 of 20). Press Continue when it has caught up."]
     );
     assert!(sent(&f).is_empty());
-    let calls = f.sc.calls();
-    assert!(!calls.contains(&refugium_node::core::Method::ListUnspent));
+    assert_eq!(
+        f.sc.calls()[before..],
+        [refugium_node::core::Method::GetBlockchainInfo],
+        "no listunspent and no api::address call"
+    );
 }
 
 // ---- group F: step 2, after a save ----------------------------------------------------------
@@ -1946,7 +1932,7 @@ fn vmp_step2_lines() {
     std::fs::create_dir_all(&home).unwrap();
     let mut f = open_fx(board(), 1, "1.5");
     f.api.warnings = vec!["M-08: a hand-out line".to_owned()];
-    build(&mut f, &["0.02000000"], "0.01999859");
+    f.build_ok();
     let v = f.view();
     let s = v.step2.expect("step 2");
     assert_eq!(
@@ -1975,7 +1961,7 @@ fn vmp_step2_lines() {
     assert!(f.view().step2.is_none());
     assert_eq!(f.view().fee.text, "1.5");
     // After a save.
-    build(&mut f, &["0.02000000"], "0.01999859");
+    f.build_ok();
     let path = home.join("unsigned.psbt");
     let _ = std::fs::remove_file(&path);
     assert!(matches!(f.a.save(&path, false), SaveResult::Saved));
@@ -2016,7 +2002,7 @@ fn vmp_step2_lines() {
         } else {
             f.a.set_tick(true);
         }
-        build(&mut f, &["0.02000000"], "0.01999859");
+        f.build_ok();
         let s = f.view().step2.expect("step 2");
         for w in &warnings {
             assert!(
@@ -2035,7 +2021,7 @@ fn vmp_after_save_keeps_notice() {
     std::fs::create_dir_all(&home).unwrap();
     let mut f = open_fx(board(), 1, "1.5");
     let before = f.notices().unwrap();
-    build(&mut f, &["0.02000000"], "0.01999859");
+    f.build_ok();
     let path = home.join("unsigned2.psbt");
     let _ = std::fs::remove_file(&path);
     let _ = f.a.save(&path, false);
@@ -2054,10 +2040,11 @@ fn vm_no_seed_prompt() {
     use refugium_node::core::Method;
     let mut f = open_fx(board(), 1, "1.5");
     *f.api.epoch_calls.lock().unwrap() = 0;
+    let before = f.sc.calls().len();
     let v1 = f.view();
     // Step 1's entry fields: Fee rate, and the acknowledgement's own (none here).
     assert!(v1.block.is_none());
-    build(&mut f, &["0.02000000"], "0.01999859");
+    f.build_ok();
     assert!(f.view().step2.is_some());
     assert_eq!(*f.api.epoch_calls.lock().unwrap(), 2, "d(k) and o(k) only");
     assert_eq!(sent(&f).len(), 1, "one api::address call");
@@ -2069,7 +2056,7 @@ fn vm_no_seed_prompt() {
         Method::WalletCreateFundedPsbt,
         Method::DecodePsbt,
     ];
-    for m in f.sc.calls() {
-        assert!(allowed.contains(&m), "{m:?}");
+    for m in &f.sc.calls()[before..] {
+        assert!(allowed.contains(m), "{m:?}");
     }
 }

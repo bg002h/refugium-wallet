@@ -236,6 +236,8 @@ pub fn outputs_of(s: &Spec) -> Vec<String> {
 /// A watching restore set with `s`, read with amounts (d and o as the fake answers them), and
 /// the action model closed.
 pub struct Fx {
+    /// The slot of the variant opened.
+    pub slot: u64,
     pub a: ActionModel,
     pub b: BalanceModel,
     pub m: RestoreModel,
@@ -264,6 +266,7 @@ pub fn fx(s: Spec) -> Fx {
         .unwrap();
     sc.clear();
     Fx {
+        slot: 1,
         a: ActionModel::new(),
         b,
         m,
@@ -278,6 +281,7 @@ pub fn fx(s: Spec) -> Fx {
 impl Fx {
     /// Open step 1 of the move-in of variant `slot` on wallet (0, e).
     pub fn open(&mut self, slot: u64) {
+        self.slot = slot;
         let e = self.spec.e;
         self.a.open(ActionKind::MoveIn { slot }, 0, e);
     }
@@ -288,23 +292,106 @@ impl Fx {
         self.b
             .variant_notices(&self.m, &self.node, 0, self.spec.e, "Rainy-day refuge")
     }
-    /// Core's replies of a Continue: the tip, then (with `through`) the hand-out, `listunspent`
-    /// over `outs`, and the PSBT's calls over `inputs` (amounts) with one output of `sum`.
-    pub fn script_continue(&self, through: Option<(&[String], &[&str], &str)>) {
+    /// The move set of the variant opened: each confirmed counted output of V, both chains, as its
+    /// number in [`outputs_of`] and its satoshis.
+    pub fn move_set(&self) -> Vec<(u64, u64)> {
+        let s = &self.spec;
+        let mut n = 0u64;
+        let mut set = Vec::new();
+        let mut take = |sats: &str, conf: u64, mine: bool| {
+            n += 1;
+            if mine && conf >= 1 {
+                set.push((n, parse_sats(sats)));
+            }
+        };
+        for (a, c) in &s.main_coins {
+            take(a, *c, false);
+        }
+        for v in &s.variants {
+            for (a, c) in &v.coins {
+                take(a, *c, v.slot == self.slot);
+            }
+        }
+        for (slot, a, c) in &s.change_coins {
+            take(a, *c, *slot == self.slot);
+        }
+        set
+    }
+    /// Core's replies of a Continue up to the tip read; with `through` the rest: the hand-out,
+    /// `listunspent` over `outs`, and the PSBT's calls with `decodepsbt` over the inputs `set`
+    /// (output number, satoshis) and the outputs `decoded` (address, Core's amount text).
+    pub fn script_continue(&self, through: Option<(&[String], &[(u64, u64)], &[(&str, String)])>) {
         self.script_continue_at(TIP, through);
     }
     /// [`Self::script_continue`] with the tip Core reads at `blocks`.
-    pub fn script_continue_at(&self, blocks: u64, through: Option<(&[String], &[&str], &str)>) {
+    pub fn script_continue_at(
+        &self,
+        blocks: u64,
+        through: Option<(&[String], &[(u64, u64)], &[(&str, String)])>,
+    ) {
         self.sc
             .reply(Method::GetBlockchainInfo, tip_reply(blocks, TIP_TIME));
-        if let Some((outs, inputs, sum)) = through {
+        if let Some((outs, set, decoded)) = through {
+            self.sc.reply_text(Method::ListUnspent, &unspent(outs));
             self.sc.reply(Method::DeriveAddresses, json!([TARGET]));
             self.sc
                 .reply_text(Method::GetReceivedByAddress, "0.00000000");
-            self.sc.reply_text(Method::ListUnspent, &unspent(outs));
             send_support::script_funded(&self.sc, "0.00000141", -1);
-            send_support::script_decode(&self.sc, &[(TARGET, sum)], inputs, "0.00000141");
+            self.script_decode_set(decoded, set);
         }
+    }
+    /// `decodepsbt`'s reply: inputs `set` and outputs `decoded`.
+    pub fn script_decode_set(&self, decoded: &[(&str, String)], set: &[(u64, u64)]) {
+        let vin: Vec<String> = set
+            .iter()
+            .map(|(n, _)| {
+                format!(
+                    "{{\"txid\": \"{}\", \"vout\": 0, \"sequence\": 4294967293}}",
+                    send_support::txid(*n)
+                )
+            })
+            .collect();
+        let vout: Vec<String> = decoded
+            .iter()
+            .enumerate()
+            .map(|(n, (a, v))| {
+                format!(
+                    "{{\"value\": {v}, \"n\": {n}, \"scriptPubKey\": {{\"asm\": \"\", \"hex\": \"00\", \"address\": \"{a}\", \"type\": \"witness_v0_keyhash\"}}}}"
+                )
+            })
+            .collect();
+        let ins: Vec<String> = set
+            .iter()
+            .map(|(_, v)| {
+                format!(
+                    "{{\"witness_utxo\": {{\"amount\": {}, \"scriptPubKey\": {{\"hex\": \"00\"}}}}, \"bip32_derivs\": []}}",
+                    core_amount(*v)
+                )
+            })
+            .collect();
+        self.sc.reply_text(
+            Method::DecodePsbt,
+            &format!(
+                "{{\"tx\": {{\"txid\": \"{}\", \"version\": 2, \"locktime\": 0, \"vin\": [{}], \"vout\": [{}]}}, \"global_xpubs\": [], \"unknown\": {{}}, \"inputs\": [{}], \"outputs\": [], \"fee\": 0.00000141}}",
+                send_support::txid(99),
+                vin.join(", "),
+                vout.join(", "),
+                ins.join(", ")
+            ),
+        );
+    }
+    /// The decoded outputs of a good PSBT over `set`: one output to [`TARGET`], the sum less 141.
+    pub fn good_decoded(&self, set: &[(u64, u64)]) -> Vec<(&'static str, String)> {
+        let sum: u64 = set.iter().map(|(_, v)| *v).sum();
+        vec![(TARGET, core_amount(sum - 141))]
+    }
+    /// A Continue that builds over the move set of the variant opened.
+    pub fn build_ok(&mut self) {
+        let outs = self.outs.clone();
+        let set = self.move_set();
+        let decoded = self.good_decoded(&set);
+        self.script_continue(Some((&outs, &set, &decoded)));
+        self.go().unwrap();
     }
     /// Press Continue and run the job on a `STACK_BYTES` thread.
     pub fn go(&mut self) -> Result<(), Gate> {
@@ -333,4 +420,10 @@ pub fn variant_label(e: u64, s: u64, paths: &str) -> String {
 /// The Core amount text of `sats`: `0.00001000`.
 pub fn core_amount(sats: u64) -> String {
     format!("{}.{:08}", sats / 100_000_000, sats % 100_000_000)
+}
+
+/// Core's amount text to satoshis: `0.00100000` is 100,000.
+pub fn parse_sats(text: &str) -> u64 {
+    let (whole, frac) = text.split_once('.').unwrap_or((text, "0"));
+    whole.parse::<u64>().unwrap() * 100_000_000 + format!("{frac:0<8}").parse::<u64>().unwrap()
 }

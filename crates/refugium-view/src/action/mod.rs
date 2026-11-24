@@ -7,6 +7,7 @@ mod job;
 pub mod picture;
 
 pub use job::{ActionCall, ActionDone, run_continue};
+use job::{MoveCoin, MoveInCall};
 
 use refugium_node::core::Core;
 use refugium_node::node::{Clock, Node};
@@ -202,6 +203,8 @@ pub struct ActionModel {
     step2: Option<Step2>,
     /// The move-in's fold is open.
     fold_open: bool,
+    /// The move-in's move set as the latest Continue found it, when it differed from the read's.
+    held: Option<Vec<MoveCoin>>,
 }
 
 /// What step 2 holds.
@@ -266,6 +269,7 @@ impl Default for ActionModel {
             shown: None,
             step2: None,
             fold_open: false,
+            held: None,
         }
     }
 }
@@ -323,8 +327,8 @@ impl ActionModel {
         restore: &RestoreModel,
         node: &mut Node,
     ) -> Result<ActionCall, Gate> {
-        if let ActionKind::MoveIn { .. } = self.kind {
-            todo!()
+        if let ActionKind::MoveIn { slot } = self.kind {
+            return self.begin_continue_move_in(balance, restore, node, slot);
         }
         let off = Gate {
             enabled: false,
@@ -387,7 +391,120 @@ impl ActionModel {
             from,
             refuge,
             fee,
+            move_in: None,
         })
+    }
+
+    /// The move-in's Continue (VM-7): the values step 1 was drawn for are the job's to compare.
+    fn begin_continue_move_in(
+        &mut self,
+        balance: &BalanceModel,
+        restore: &RestoreModel,
+        node: &mut Node,
+        slot: u64,
+    ) -> Result<ActionCall, Gate> {
+        use crate::variants as vm;
+        let off = Gate {
+            enabled: false,
+            reason: None,
+        };
+        let Some(v) = self.view(balance, restore, node) else {
+            return Err(off);
+        };
+        if !v.cont.enabled {
+            return Err(v.cont);
+        }
+        let (k, e) = self.wallet;
+        let (Some(_), Some(kept), Some((inputs, _)), Some(fee), Some(mut f)) = (
+            restore.watch_stamp(node),
+            restore.kept(node),
+            restore.kept_inputs(node),
+            self.fee_value(),
+            vm::move_facts(balance, restore, node, k, e, slot),
+        ) else {
+            return Err(off);
+        };
+        self.apply_held(&mut f);
+        let kind = vm::move_in_kind(e, &f.d, &f.o);
+        let held_ack = vm::ack_kind(&vm::AckInput {
+            kind,
+            e,
+            m_label: &f.m_label,
+            v_label: &f.v_label,
+            blocks: f.blocks,
+            mediantime: f.mediantime,
+            coins: &f.v_coins,
+        });
+        let mut held_set: Vec<(String, u64)> = Vec::new();
+        let mut coins: Vec<(u64, u64)> = Vec::new();
+        for (c, o) in f.v_coins.iter().zip(f.v_outpoints.iter()) {
+            if c.confirmations >= 1 {
+                if let Some(o) = o {
+                    held_set.push(o.clone());
+                }
+                coins.push((c.sats, (f.blocks + 1).saturating_sub(c.confirmations)));
+            }
+        }
+        held_set.sort();
+        let refuge = balance
+            .latest_counted(restore, node)
+            .and_then(|c| c.refuges.get(k).cloned())
+            .unwrap_or_default();
+        let inputs = inputs.clone();
+        let ticket = node
+            .begin_job_as(refugium_node::job::JobKind::Build, CONTINUE_LABEL)
+            .map_err(|_| {
+                self.view(balance, restore, node)
+                    .map_or(off.clone(), |v| v.cont)
+            })?;
+        self.changed = false;
+        self.result.clear();
+        self.shown = None;
+        Ok(ActionCall {
+            ticket,
+            wallet: kept.wallet,
+            descriptors: kept.descriptors.clone(),
+            inputs,
+            kind: self.kind,
+            at: (k, e),
+            opened: self.opened,
+            held_kind: kind,
+            held_target: Some(e),
+            from: f.from.clone(),
+            refuge,
+            fee,
+            move_in: Some(MoveInCall {
+                held_ack,
+                held_set,
+                v_label: f.v_label.clone(),
+                m_label: f.m_label.clone(),
+                coins,
+            }),
+        })
+    }
+
+    /// The move set the latest Continue found replaces the read's confirmed coins of the variant.
+    fn apply_held(&self, f: &mut crate::variants::MoveFacts) {
+        let Some(h) = &self.held else {
+            return;
+        };
+        let (mut coins, mut outpoints): (Vec<Coin>, Vec<Option<(String, u64)>>) =
+            (Vec::new(), Vec::new());
+        for (c, o) in f.v_coins.iter().zip(f.v_outpoints.iter()) {
+            if c.confirmations == 0 {
+                coins.push(*c);
+                outpoints.push(o.clone());
+            }
+        }
+        for m in h {
+            coins.push(Coin {
+                sats: m.sats,
+                confirmations: m.confirmations,
+            });
+            outpoints.push(Some(m.outpoint.clone()));
+        }
+        f.v_coins = coins;
+        f.v_outpoints = outpoints;
     }
 
     /// A Continue ended: the node takes its end, Balance the values it read, and step 1 its
@@ -423,12 +540,19 @@ impl ActionModel {
             (_, Some(Reply::NotReachable { .. })) => self.left = true,
             (_, Some(r)) => self.result = r.text().into_iter().collect(),
             (job::Outcome::Built(built, panel, name), None) => {
-                let any_time = restore
-                    .kept(node)
-                    .and_then(|kept| {
-                        wallet_descriptor(&kept.descriptors, at.0, at.1)
-                            .map(|d| crate::send::any_time_parts(&d.label))
-                    })
+                // The move-in is signed by the variant's any-time paths, the others by the
+                // source wallet's.
+                let source = match self.kind {
+                    ActionKind::MoveIn { slot } => {
+                        crate::variants::move_facts(balance, restore, node, at.0, at.1, slot)
+                            .map(|f| f.v_label)
+                    }
+                    _ => restore.kept(node).and_then(|kept| {
+                        wallet_descriptor(&kept.descriptors, at.0, at.1).map(|d| d.label.clone())
+                    }),
+                };
+                let any_time = source
+                    .map(|l| crate::send::any_time_parts(&l))
                     .unwrap_or_default();
                 self.step2 = Some(Step2 {
                     built,
@@ -457,6 +581,20 @@ impl ActionModel {
             (job::Outcome::Refused { shown }, None) => self.shown = Some(shown),
             (job::Outcome::Unreadable(m), None) => {
                 self.result = vec![crate::balance::read::unreadable_text(m)];
+            }
+            (job::Outcome::SetChanged(coins), None) => {
+                self.held = Some(coins);
+                self.changed = true;
+            }
+            (job::Outcome::EmptySet, None) => {
+                let slot = match self.kind {
+                    ActionKind::MoveIn { slot } => slot,
+                    _ => 0,
+                };
+                self.result = vec![crate::variants::empty_set_text(slot)];
+            }
+            (job::Outcome::Mismatch, None) => {
+                self.result = vec![crate::variants::PSBT_CHECK_FAILED.to_owned()];
             }
             (job::Outcome::Ended, None) => {}
         }
@@ -708,7 +846,8 @@ impl ActionModel {
     ) -> Option<ActionView> {
         use crate::variants as vm;
         let (k, e) = self.wallet;
-        let f = vm::move_facts(balance, restore, node, k, e, slot)?;
+        let mut f = vm::move_facts(balance, restore, node, k, e, slot)?;
+        self.apply_held(&mut f);
         let all = vm::tally(&f.v_coins);
         let mt = vm::tally(&f.m_coins);
         let vr = crate::wallet::read_label(&f.v_label);
