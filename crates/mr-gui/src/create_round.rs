@@ -2497,6 +2497,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_finish_reason(finish.reason.unwrap_or_default().into());
         let ready = m.ready_note();
         b.set_ready_shown(ready.is_some());
+        b.set_run_watching(watching);
         b.set_ready_title(ready.map_or("", |r| r.0).into());
         b.set_ready_line(ready.map_or("", |r| r.1).into());
         b.set_job_text(m.job_text().unwrap_or_default().into());

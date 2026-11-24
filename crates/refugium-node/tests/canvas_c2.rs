@@ -88,7 +88,11 @@ fn canvas_q20_block_line_follows_the_session_tip() {
     let mut n = Node::new(Network::signet(), PathBuf::from("c"));
     n.connect_with(&sc.factory(), &clock, &|| PathBuf::from("c"))
         .unwrap();
-    assert_eq!(n.block_line().as_deref(), Some("Block 100"), "the Connect's");
+    assert_eq!(
+        n.block_line().as_deref(),
+        Some("Block 100"),
+        "the Connect's"
+    );
     let sc = ScriptedCore::new();
     sc.reply(
         Method::GetBlockchainInfo,

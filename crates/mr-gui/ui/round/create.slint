@@ -807,6 +807,8 @@ export global CreateBridge {
     in property <bool> finish-enabled;
     in property <string> finish-reason;
     in property <bool> ready-shown;
+    // The finish's run stands at Watching (independent of the steps' ticks).
+    in property <bool> run-watching;
     in property <string> ready-title;
     in property <string> ready-line;
     in property <string> job-text;
@@ -3055,9 +3057,9 @@ component FinishBlock inherits VerticalLayout {
         if RestoreBridge.s5-tie != "": create-finish-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
         for w in RestoreBridge.s5-warnings: create-finish-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.has-interrupted: create-finish-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
-        // G5-8 (C9-8 item 2): once the run stands at Watching (the ready note shows) only the run's
-        // own actions start it again, so the plain Check goes.
-        if !CreateBridge.ready-shown: HorizontalLayout {
+        // G5-8 (C9-8 item 2): once the run stands at Watching only the run's own actions start it
+        // again, so the plain Check goes, even if a step later becomes not done.
+        if !CreateBridge.run-watching: HorizontalLayout {
             alignment: start;
             WizButton {
                 label: RestoreBridge.check-label;
@@ -3066,7 +3068,7 @@ component FinishBlock inherits VerticalLayout {
                 clicked => { RestoreBridge.check(); }
             }
         }
-        if !CreateBridge.ready-shown && RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
+        if !CreateBridge.run-watching && RestoreBridge.check-reason != "": Muted { text: RestoreBridge.check-reason; }
         if RestoreBridge.watch-reason != "": Muted { text: RestoreBridge.watch-reason; }
         if RestoreBridge.s6-state-name != "": Text {
             text: RestoreBridge.s6-state-name;

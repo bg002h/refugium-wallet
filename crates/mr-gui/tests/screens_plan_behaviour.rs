@@ -3407,7 +3407,7 @@ fn canvas_q20_no_status_bar_on_any_round_screen() {
         Route::ManualPage,
         Route::GlossaryPage,
     ] {
-        shell.set_route(r.clone());
+        shell.set_route(r);
         pump_until(&app, "the route", |_| true);
         assert_eq!(
             ElementHandle::find_by_element_type_name(&app, "Footer").count(),
