@@ -299,9 +299,10 @@ fn send_screen_builds_and_saves() {
     });
     let review: Vec<String> = s.get_review().iter().map(|l| l.to_string()).collect();
     assert!(
-        review
-            .iter()
-            .any(|l| l == &format!("{change}: 0.00049859 sBTC (Change, back to this Refugium)")),
+        review.iter().any(|l| l
+            == &format!(
+                "{change}: 0.00049859 sBTC (Change, Owner and heir or emergency key, Origin)"
+            )),
         "{review:?}"
     );
     assert!(common::shows_line(&app, &format!("{PAY}: 0.00150000 sBTC")));
@@ -339,6 +340,38 @@ fn send_screen_builds_and_saves() {
     );
     assert_eq!(std::fs::read(&open).unwrap(), b"a save file");
     drop(held);
+    // SL-E39: a hard link to a save file this process holds (a real OpenFile) is refused too.
+    {
+        use refugium_view::restore::scan_record::ConfigEnv;
+        use refugium_view::saveload::file::{
+            OpenFile, OsRandom, SaveServices, StdOps, SystemClock,
+        };
+        use refugium_view::saveload::format::{KdfParams, Password};
+        let svc = SaveServices {
+            clock: std::sync::Arc::new(SystemClock),
+            ops: std::sync::Arc::new(StdOps),
+            kdf: KdfParams::TEST,
+            random: std::sync::Arc::new(OsRandom),
+            env: ConfigEnv::default(),
+        };
+        let held_file = dir.join("held.dat");
+        let file = OpenFile::create(&svc, &held_file, Password::new("pw"), 1, Vec::new()).unwrap();
+        let held_bytes = std::fs::read(&held_file).unwrap();
+        let alias = dir.join("held-alias.psbt");
+        std::fs::hard_link(&held_file, &alias).unwrap();
+        s.set_save_path(alias.display().to_string().into());
+        press(&app, "Save");
+        assert!(
+            s.get_save_open() && !s.get_save_ask_replace(),
+            "a hard link to the held save file was not refused"
+        );
+        assert_eq!(
+            s.get_save_message(),
+            "This is the open save file. Choose another name."
+        );
+        assert_eq!(std::fs::read(&held_file).unwrap(), held_bytes);
+        drop(file);
+    }
     let path = dir.join("unsigned.psbt");
     s.set_save_path(path.display().to_string().into());
     press(&app, "Save");
@@ -606,4 +639,30 @@ fn w3e_send_from_show_details_opens_mrs_label() {
     assert!(!common::shows_line(&app, &label), "folded to begin with");
     press(&app, "Show details");
     pump_until(&app, "details", |a| common::shows_line(a, &label));
+}
+
+/// Canvas C1 (Q11, Q18): the Amount and Fee rate fields carry their units inside the frame
+/// (the app's unit, "sat/vB"), the footer line stands under the form, the leaving button reads
+/// Cancel, and the save dialog has its heading.
+#[test]
+fn c1_send_suffixes_footer_cancel_heading() {
+    let (app, _sc, _label) = to_balance((1440.0, 40000.0));
+    press(&app, "Send");
+    pump_until(&app, "Send open", |a| common::shows_line(a, "Pay to"));
+    let s = app.global::<SendBridge>();
+    assert_eq!(s.get_amount_suffix(), refugium_view::balance::amount::UNIT);
+    assert_eq!(s.get_fee_suffix(), "sat/vB");
+    assert_eq!(s.get_save_heading(), "Save unsigned PSBT");
+    assert_eq!(
+        s.get_footer(),
+        "Nothing moves until the PSBT is signed and sent."
+    );
+    assert!(
+        common::shows_line(&app, "Nothing moves until the PSBT is signed and sent."),
+        "the footer is on the screen"
+    );
+    assert!(
+        by_label(&app, "Cancel").accessible_label().is_some(),
+        "Cancel stands where Back stood"
+    );
 }

@@ -403,6 +403,8 @@ export component GuardedField inherits VerticalLayout {
     // The input's spoken label when not empty (else the label).
     in property <string> spoken;
     in property <bool> multi-line: false;
+    // The unit the field's value is in, drawn inside the frame at its right end (canvas Q18).
+    in property <string> suffix;
     // A one-line field that holds a name (the length rule's Name class).
     in property <bool> holds-name: false;
     in property <bool> enabled: true;
@@ -437,7 +439,7 @@ export component GuardedField inherits VerticalLayout {
         input := TextInput {
             x: 12px;
             y: root.multi-line ? 10px : 0px;
-            width: parent.width - 24px;
+            width: parent.width - 24px - (root.suffix != "" ? suffix-text.preferred-width + 8px : 0px);
             height: root.multi-line ? parent.height - 20px : parent.height;
             vertical-alignment: root.multi-line ? top : center;
             text <=> root.text;
@@ -472,6 +474,17 @@ export component GuardedField inherits VerticalLayout {
                 }
                 root.edited(self.text);
             }
+        }
+        suffix-text := Text {
+            x: parent.width - self.preferred-width - 12px;
+            y: 0px;
+            height: parent.height;
+            text: root.suffix;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text-muted;
+            accessible-role: none;
         }
         if input.has-focus: FocusRing {
             x: -4px; y: -4px; width: frame.width + 8px; height: frame.height + 8px;

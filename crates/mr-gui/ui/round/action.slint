@@ -50,6 +50,12 @@ export global ActionBridge {
     in property <string> fee-label;
     in property <string> stepper;
     in property <string> cancel-label;
+    // Canvas Q11 (board D6): step 2's lead, the line under its buttons and its Cancel; the save
+    // dialog's heading.
+    in property <string> step2-lead;
+    in property <string> step2-footer;
+    in property <string> step2-cancel-label;
+    in property <string> save-heading;
     in property <string> continue-label;
 
     // Step 1 drawn from the latest read; false until a read with amounts shows the wallet.
@@ -432,6 +438,7 @@ export component ActionScreen inherits Rectangle {
             // Step 2, "Save for signing".
             if ActionBridge.has-view && ActionBridge.has-step2: VerticalLayout {
                 spacing: 18px;
+                action-lead2 := Line { text: ActionBridge.step2-lead; }
                 action-stepper2 := Muted { text: ActionBridge.stepper; }
                 action-review := SelectableText { text: ActionBridge.step2-text; }
                 if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
@@ -443,11 +450,17 @@ export component ActionScreen inherits Rectangle {
                     }
                 }
                 if ActionBridge.saved-text != "": action-saved := Line { text: ActionBridge.saved-text; }
+                action-footer2 := Muted { text: ActionBridge.step2-footer; }
                 HorizontalLayout {
                     alignment: start;
+                    spacing: 16px;
                     IceButton {
                         label: ActionBridge.back-label;
                         clicked => { ActionBridge.back-pressed(); }
+                    }
+                    if ActionBridge.saved-text == "": IceButton {
+                        label: ActionBridge.step2-cancel-label;
+                        clicked => { ShellBridge.close-page(); }
                     }
                 }
             }
@@ -457,6 +470,13 @@ export component ActionScreen inherits Rectangle {
         focus-first => { action-export-path.focus(); }
         focus-last => { action-export-go-back.focus(); }
         cancel => { ActionBridge.cancel-save(); }
+        Text {
+            text: ActionBridge.save-heading;
+            font-family: Theme.display;
+            font-weight: 700;
+            font-size: 17px;
+            color: Theme.text;
+        }
         action-export-path := GuardedField {
             label: ActionBridge.save-field-label;
             in-page: false;

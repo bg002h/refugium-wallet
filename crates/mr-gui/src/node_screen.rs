@@ -341,7 +341,8 @@ fn continue_pressed(c: &Shared, app: &AppWindow) {
     let balance = app.global::<BalanceBridge>();
     match to {
         Route::Dashboard => balance.invoke_opened(),
-        Route::Send => balance.invoke_send_opened(),
+        // Send is shown again as it was left (its wallet and what was typed): no reopen (W-I3).
+        Route::Send => app.global::<crate::ui::SendBridge>().invoke_opened(),
         _ => {}
     }
 }

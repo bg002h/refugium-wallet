@@ -38,6 +38,12 @@ export global SendBridge {
     in property <string> fee-label;
     in property <string> build-label;
     in property <string> save-label;
+    // Canvas Q18: the units drawn inside Amount and Fee rate.
+    in property <string> amount-suffix;
+    in property <string> fee-suffix;
+    // Canvas Q11: the save dialog's heading and the line under the form.
+    in property <string> save-heading;
+    in property <string> footer;
 
     // The Send button on Balance: enabled only while Balance shows amounts.
     in property <bool> send-enabled;
@@ -240,6 +246,7 @@ component Fields inherits VerticalLayout {
     if SendBridge.ismine != "": send-ismine := SelectableNotice { text: SendBridge.ismine; }
     GuardedField {
         label: SendBridge.amount-label;
+        suffix: SendBridge.amount-suffix;
         enabled: !SendBridge.read-only && !SendBridge.everything;
         text <=> SendBridge.amount;
         edited(t) => { SendBridge.amount-edited(t); }
@@ -253,6 +260,7 @@ component Fields inherits VerticalLayout {
     }
     GuardedField {
         label: SendBridge.fee-label;
+        suffix: SendBridge.fee-suffix;
         enabled: !SendBridge.read-only;
         text <=> SendBridge.fee;
         edited(t) => { SendBridge.fee-edited(t); }
@@ -360,10 +368,16 @@ export component SendScreen inherits Rectangle {
                 color: Theme.text;
             }
             if SendBridge.enabled: Fields { }
+            if SendBridge.footer != "": send-footer := SelectableText {
+                text: SendBridge.footer;
+                font-family: Theme.body;
+                font-size: Theme.body-min;
+                color: Theme.text-muted;
+            }
             HorizontalLayout {
                 alignment: start;
                 IceButton {
-                    label: "Back";
+                    label: "Cancel";
                     clicked => { ShellBridge.close-page(); }
                 }
             }
@@ -373,6 +387,13 @@ export component SendScreen inherits Rectangle {
         focus-first => { send-export-path.focus(); }
         focus-last => { send-export-go-back.focus(); }
         cancel => { SendBridge.cancel-save(); }
+        Text {
+            text: SendBridge.save-heading;
+            font-family: Theme.display;
+            font-weight: 700;
+            font-size: 17px;
+            color: Theme.text;
+        }
         send-export-path := GuardedField {
             label: SendBridge.save-field-label;
             in-page: false;
