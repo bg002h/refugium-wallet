@@ -46,7 +46,7 @@ export global ActionBridge {
     in property <string> pic-after-caption;
     in property <string> pic-now-ends;
     in property <string> pic-will-end;
-    // The dashed curve of the time line (dash segments on a 600 x 22 box; Rust draws it).
+    // The dashed curve of the time line (dash segments on a 600 x 12 box; Rust draws it).
     in property <string> pic-curve-path;
     in property <string> details-heading;
     in property <[DetailRowView]> details;
@@ -340,12 +340,13 @@ component TimeLineView inherits Rectangle {
         color: Theme.ice;
     }
     tl-curve := Path {
+        // A path scales uniformly to its box, so the box has the path's 600 x 12 shape; its bottom is the arrow's tip.
         x: root.before-x;
-        y: 0px;
+        y: 22px - self.height;
         width: root.after-x - root.before-x;
-        height: 22px;
+        height: self.width * 12 / 600;
         viewbox-width: 600;
-        viewbox-height: 22;
+        viewbox-height: 12;
         commands: root.curve;
         fill: transparent;
         stroke-width: 1px;

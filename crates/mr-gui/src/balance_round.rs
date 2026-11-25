@@ -717,14 +717,14 @@ fn ring_lines(small: &str) -> (&str, &str) {
         .map_or((small, ""), |(a, b)| (a, b))
 }
 
-/// The time line's dashed curve on a 600 x 22 box: a quadratic arc from the lower left to the lower
+/// The time line's dashed curve on a 600 x 12 box: a quadratic arc from the lower left to the lower
 /// right with its crest near the top, drawn as short dashes (Slint paths have no dash style).
 pub(crate) fn time_line_curve() -> String {
     const N: u32 = 70;
     let point = |t: f64| {
         let u = 1.0 - t;
         let x = 2.0 * u * t * 300.0 + t * t * 600.0;
-        let y = u * u * 22.0 + 2.0 * u * t * -18.0 + t * t * 22.0;
+        let y = u * u * 12.0 + 2.0 * u * t * -10.0 + t * t * 12.0;
         (x, y)
     };
     let mut d = String::new();

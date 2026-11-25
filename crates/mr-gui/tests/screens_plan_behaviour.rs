@@ -4832,6 +4832,14 @@ fn confirm_timeline_curve_between_the_dots() {
         arrow.absolute_position().y < ad.absolute_position().y,
         "above the dot"
     );
+    // The path scales uniformly to its box: the box has the path's 600 x 12 shape, so the dashes reach both dots.
+    let sz = curve.size();
+    assert!(
+        (sz.height - sz.width * 12.0 / 600.0).abs() <= 1.0,
+        "the curve's box is {} x {}",
+        sz.width,
+        sz.height
+    );
     let path = app
         .global::<mr_gui::ui::ActionBridge>()
         .get_pic_curve_path();
