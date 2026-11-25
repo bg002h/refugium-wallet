@@ -896,6 +896,62 @@ fn send_build_psbt_checked() {
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     let v = view(&s, &b, &m, &node);
     assert!(v.review.is_some(), "{:?}", v.result);
+
+    // Bug hunt fix review (Fable) F1: the paid output is bound to the Pay to typed, not to
+    // `validateaddress`'s reply. (case, Pay to typed, validateaddress's address, the address the
+    // PSBT and its decoding pay, Review kept)
+    let upper = PAY.to_ascii_uppercase();
+    let cases: [(&str, &str, &str, &str, bool); 3] = [
+        (
+            "validateaddress names another address, the PSBT pays it",
+            PAY,
+            FOREIGN,
+            FOREIGN,
+            false,
+        ),
+        (
+            "Pay to in capitals, validateaddress echoes the capitals",
+            &upper,
+            &upper,
+            PAY,
+            true,
+        ),
+        (
+            "Pay to in capitals, validateaddress names another address",
+            &upper,
+            FOREIGN,
+            FOREIGN,
+            false,
+        ),
+    ];
+    for (case, typed, validated, paid, kept) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        assert!(!s.edit_pay_to(typed));
+        script_tip(&sc);
+        script_validate(&sc, validated, true);
+        script_addressinfo(&sc, validated, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &outputs_confirmed());
+        script_built(
+            &sc,
+            "0.00000141",
+            1,
+            &[(paid, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            "0.00000141",
+        );
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review.is_some(), kept, "{case}: {:?}", v.result);
+        if !kept {
+            assert_eq!(
+                v.result,
+                [refugium_view::variants::PSBT_CHECK_FAILED],
+                "{case}"
+            );
+            assert_eq!(v.save_label, None, "{case}: nothing to save");
+        }
+    }
 }
 
 /// Bug hunt 2026-11-25 fix review r3 F1: the checks read the PSBT bytes the wallet keeps and

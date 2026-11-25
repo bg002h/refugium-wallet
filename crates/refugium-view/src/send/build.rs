@@ -150,9 +150,9 @@ impl Built {
     /// Send's check of the decoded PSBT (bug hunt 2026-11-25 wallet#3): it spends exactly the
     /// outputs given and its values balance ([`Built::balances`], so the change output, too,
     /// holds exactly what is left after Amount and the fee); with an amount, exactly one output
-    /// not marked change pays `pay` exactly `amount` satoshis and the change output, if any, is
-    /// at the cross-checked `change` address; with "Send everything", its one output pays `pay`
-    /// and none is change.
+    /// not marked change pays `pay` (the Pay to typed, compared by script) exactly `amount`
+    /// satoshis and the change output, if any, is at the cross-checked `change` address; with
+    /// "Send everything", its one output pays `pay` and none is change.
     pub(crate) fn pays(&self, pay: &str, amount: Option<u64>, change: Option<&str>) -> bool {
         if !self.sound() {
             return false;
@@ -572,12 +572,6 @@ fn calls(
     if !valid {
         return Ok(Outcome::PayToInvalid);
     }
-    // Pay to as Core writes it (a bech32 address typed in capitals is the same address): what
-    // the decoded PSBT's output must carry.
-    let pay = validated
-        .as_ref()
-        .and_then(|o| text(o, "address"))
-        .unwrap_or_else(|| call.pay_to.clone());
     let raw = job
         .call(n, Method::GetAddressInfo, vec![json!(call.pay_to)])
         .map_err(|_| Stop::Reply)?;
@@ -627,7 +621,10 @@ fn calls(
         call.amount.is_none(),
     )
     .map(|mut b| {
-        if !b.pays(&pay, call.amount, change.as_deref()) {
+        // The paid output is bound to the Pay to typed, by script (a bech32 address typed in
+        // capitals is the same address), never to `validateaddress`'s reply (bug hunt fix review
+        // Fable F1: a node naming another address there would otherwise be paid).
+        if !b.pays(&call.pay_to, call.amount, change.as_deref()) {
             return Outcome::Mismatch;
         }
         b.change_name = change_name;
