@@ -5522,7 +5522,8 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
         )],
         "a reached calendar floor opens at h + N"
     );
-    assert_eq!(s.activity[0].opens, floor.when(1_052_551));
+    assert_eq!(s.activity[0].opens, floor.about(1_052_551));
+    assert_eq!(s.activity[0].opens_hover, floor.when(1_052_551));
     let by_height = Wal::new(WAIT_BOTH)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
@@ -5553,6 +5554,13 @@ fn rw207_open_epoch_before_its_date_opens_no_coin() {
     assert_eq!(lanes, vec![(row.as_str(), true)]);
     assert_eq!(
         s.activity[0].opens,
+        format!(
+            "{} or on 2033-05-18, if that comes first",
+            w.about(1_052_551)
+        )
+    );
+    assert_eq!(
+        s.activity[0].opens_hover,
         format!("{open} or on 2033-05-18, if that comes first")
     );
 }
