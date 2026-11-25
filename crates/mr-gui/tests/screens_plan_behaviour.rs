@@ -4726,7 +4726,9 @@ fn confirm_timeline_kicker_text_per_action() {
     assert!(t.iter().any(|x| x == "Same wallet"), "Refresh: {t:?}");
     assert!(!t.iter().any(|x| x == "Into"), "Refresh keeps no Into");
     press(&app, "Move forward to Epoch II instead");
-    pump_until(&app, "Move forward", |a| route(a) == Route::RoundMoveForward);
+    pump_until(&app, "Move forward", |a| {
+        route(a) == Route::RoundMoveForward
+    });
     tall(&app);
     let t = texts_of_all(&app);
     assert!(t.iter().any(|x| x == "Into"), "Move forward: {t:?}");
@@ -4754,14 +4756,24 @@ fn confirm_timeline_accessible_text_open() {
         .iter()
         .map(|r| (r.label.to_string(), r.value.to_string()))
         .collect();
-    let val = |l: &str| rows.iter().find(|r| r.0 == l).unwrap_or_else(|| panic!("{l}: {rows:?}")).1.clone();
+    let val = |l: &str| {
+        rows.iter()
+            .find(|r| r.0 == l)
+            .unwrap_or_else(|| panic!("{l}: {rows:?}"))
+            .1
+            .clone()
+    };
     let want = format!(
         "Today; ended {}; will end {}",
         about_of(&val("Your heirs can spend them")),
         about_of(&val("Their new wait ends"))
     );
     let el = ElementHandle::find_by_accessible_label(&app, &want).next();
-    assert!(el.is_some(), "no accessible {want:?}; texts {:?}", texts_of_all(&app));
+    assert!(
+        el.is_some(),
+        "no accessible {want:?}; texts {:?}",
+        texts_of_all(&app)
+    );
 }
 
 /// The time line's one accessible text, a wait running (the bridge given the model's texts).
@@ -4807,10 +4819,22 @@ fn confirm_timeline_curve_between_the_dots() {
         "the curve starts at the Before dot"
     );
     let end = curve.absolute_position().x + curve.size().width;
-    assert!((end - centre(&ad)).abs() <= 2.0, "end {end} vs After dot {}", centre(&ad));
-    assert!((centre(&arrow) - centre(&ad)).abs() <= 2.0, "the arrowhead is on the After dot");
-    assert!(arrow.absolute_position().y < ad.absolute_position().y, "above the dot");
-    let path = app.global::<mr_gui::ui::ActionBridge>().get_pic_curve_path();
+    assert!(
+        (end - centre(&ad)).abs() <= 2.0,
+        "end {end} vs After dot {}",
+        centre(&ad)
+    );
+    assert!(
+        (centre(&arrow) - centre(&ad)).abs() <= 2.0,
+        "the arrowhead is on the After dot"
+    );
+    assert!(
+        arrow.absolute_position().y < ad.absolute_position().y,
+        "above the dot"
+    );
+    let path = app
+        .global::<mr_gui::ui::ActionBridge>()
+        .get_pic_curve_path();
     assert!(path.matches('M').count() >= 20, "a dashed curve: {path}");
 }
 
@@ -4837,9 +4861,15 @@ fn confirm_ring_outline_and_stem() {
     let (crown, outline, track) = (one("ring-crown"), one("ring-outline"), one("ring-track"));
     let (cs, os, ts) = (crown.size(), outline.size(), track.size());
     assert_eq!((os.width, os.height), (122.0, 122.0), "the outline circle");
-    assert!(ts.width < os.width && ts.width == 106.0, "the track is inside the outline");
+    assert!(
+        ts.width < os.width && ts.width == 106.0,
+        "the track is inside the outline"
+    );
     let mid = |e: &ElementHandle| e.absolute_position().x + e.size().width / 2.0;
-    assert!((mid(&crown) - mid(&outline)).abs() <= 0.5, "the stem is centred");
+    assert!(
+        (mid(&crown) - mid(&outline)).abs() <= 0.5,
+        "the stem is centred"
+    );
     assert!((cs.width, cs.height) == (22.0, 10.0), "the stem's size");
     assert!(
         (crown.absolute_position().y + cs.height - outline.absolute_position().y).abs() <= 1.0,
@@ -4870,16 +4900,24 @@ fn confirm_ring_centre_text_three_lines() {
     let find = |s: &str| {
         items
             .iter()
-            .filter(|i| i.text == s && i.within("PicTileView"))
-            .next()
+            .find(|i| i.text == s && i.within("PicTileView"))
             .unwrap_or_else(|| panic!("no ring text {s:?}"))
     };
     let (n, of, left) = (find("1"), find("of 12 months"), find("left"));
     assert_eq!(n.size, Some(20.0));
     assert_eq!(of.size, Some(13.0));
     assert_eq!(left.size, Some(13.0));
-    assert!(n.rect.1 < of.rect.1 && of.rect.1 < left.rect.1, "three lines, top to bottom");
-    let outline = by_id(&app, "PicTileView::ring-outline").into_iter().next().unwrap();
+    assert!(
+        n.rect.1 < of.rect.1 && of.rect.1 < left.rect.1,
+        "three lines, top to bottom"
+    );
+    let outline = by_id(&app, "PicTileView::ring-outline")
+        .into_iter()
+        .next()
+        .unwrap();
     let (oy, oh) = (outline.absolute_position().y, outline.size().height);
-    assert!(n.rect.1 >= oy && left.rect.1 + left.rect.3 <= oy + oh, "inside the outline");
+    assert!(
+        n.rect.1 >= oy && left.rect.1 + left.rect.3 <= oy + oh,
+        "inside the outline"
+    );
 }

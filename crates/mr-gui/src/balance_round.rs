@@ -729,7 +729,10 @@ pub(crate) fn time_line_curve() -> String {
     };
     let mut d = String::new();
     for i in 0..N {
-        let (a, b) = (f64::from(i) / f64::from(N), (f64::from(i) + 0.55) / f64::from(N));
+        let (a, b) = (
+            f64::from(i) / f64::from(N),
+            (f64::from(i) + 0.55) / f64::from(N),
+        );
         let (ax, ay) = point(a);
         let (bx, by) = point(b);
         d.push_str(&format!("M {ax:.2} {ay:.2} L {bx:.2} {by:.2} "));

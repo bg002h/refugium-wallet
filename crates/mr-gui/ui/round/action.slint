@@ -174,7 +174,7 @@ component PicTileView inherits Rectangle {
             width: 22px;
             height: 10px;
             border-radius: 3px;
-            background: Theme.button-pressed;
+            background: Theme.control-edge;
         }
         // The outline circle and its dial.
         ring-outline := Rectangle {
@@ -184,7 +184,7 @@ component PicTileView inherits Rectangle {
             height: 122px;
             border-radius: 61px;
             border-width: 1px;
-            border-color: Theme.button-pressed;
+            border-color: Theme.control-edge;
             background: Theme.panel-deep;
         }
         // The progress track.
@@ -324,14 +324,14 @@ component TimeLineView inherits Rectangle {
         x: root.before-x - 32px;
         y: 8px;
         width: 2px;
-        height: 40px;
+        height: 38px;
         background: Theme.ice;
     }
     Text {
         accessible-role: none;
-        x: root.before-x - 54px;
+        x: root.before-x - 55px;
         y: 52px;
-        width: 44px;
+        width: 46px;
         text: "Today";
         horizontal-alignment: center;
         font-family: Theme.body;

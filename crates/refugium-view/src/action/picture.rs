@@ -1056,7 +1056,10 @@ mod tests {
         let t = picture(&f).unwrap().time_line.expect("a time line");
         assert_eq!(
             t.now_ends,
-            format!("ended {}", about(1_000_000 - 60_000 + 1 + 52_560, &f).unwrap())
+            format!(
+                "ended {}",
+                about(1_000_000 - 60_000 + 1 + 52_560, &f).unwrap()
+            )
         );
     }
 }

@@ -920,8 +920,9 @@ fn round_screens_contrast() {
     let separators = ["line", "line-soft"];
     // Decorations: step 1's 8 px heir dots ("decorative, the text carries
     // the meaning", §8.3); no text is drawn on them. The confirm picture's calendar page
-    // tab (`ice-deep`, as the grid's) is one too.
-    let decorations = ["heir", "ice-deep"];
+    // tab (`ice-deep`, as the grid's) is one too, and so is the wait ring's crown (`control-edge`, the stopwatch's
+    // stem, board SynthConfirm): no text is drawn on it.
+    let decorations = ["heir", "ice-deep", "control-edge"];
     // The secondary button's pressed ground (walk M1a, set C): transient, and
     // the pressed button draws only its own label (`text`) on it, checked
     // below; the grounds' other pairs do not apply to it.
