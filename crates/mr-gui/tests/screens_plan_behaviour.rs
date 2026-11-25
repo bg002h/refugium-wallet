@@ -1071,11 +1071,11 @@ fn scp_unbuilt_target_page() {
     // rows open the pages, whose Close returns to Settings; Esc returns to the dashboard.
     rail_to(&app, "Settings", Route::RailSettings);
     assert!(
-        has_label(&app, "Recovery manual \u{203a}") && has_label(&app, "Glossary \u{203a}"),
+        has_label(&app, "Recovery manual") && has_label(&app, "Glossary"),
         "Settings rows"
     );
     assert!(!has_label(&app, NV), "no T-NV-01 on Settings");
-    press(&app, "Glossary \u{203a}");
+    press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
     assert_eq!(
         page_texts(&app),
@@ -4007,4 +4007,56 @@ fn canvas_g5_n1_rail_mark_at_foot_board_form() {
             );
         }
     }
+}
+
+/// G5-N7 (board HoverDefsRuledV2 part 02, ruling 2026-11-24): on Settings the two entries under
+/// "Help while you learn" are plain list rows (a chevron at the right, a separator between them)
+/// in a card at most about half the page wide, not two IceButtons; each is still a button by
+/// accessible label and navigates.
+#[test]
+fn g5_n7_settings_rows_are_list_rows() {
+    let app = dashboard_at(1440.0);
+    rail_to(&app, "Settings", Route::RailSettings);
+    let rows = |app: &AppWindow| -> Vec<ElementHandle> {
+        ["Recovery manual", "Glossary"]
+            .iter()
+            .map(|l| {
+                ElementHandle::find_by_accessible_label(app, l)
+                    .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+                    .unwrap_or_else(|| panic!("no button {l:?}"))
+            })
+            .collect()
+    };
+    let r = rows(&app);
+    for e in &r {
+        assert_ne!(
+            e.type_name().as_deref(),
+            Some("IceButton"),
+            "{:?} is still an IceButton",
+            e.accessible_label()
+        );
+    }
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "ListRow").count(),
+        2,
+        "the two list rows"
+    );
+    let (a, b) = (r[0].absolute_position(), r[1].absolute_position());
+    let h = r[0].size().height;
+    assert!(
+        (b.y - a.y - h).abs() <= 2.0 && (b.x - a.x).abs() < 0.5,
+        "the second row sits under the first, one row height apart (rows {a:?} {b:?}, height {h})"
+    );
+    // The card holds the rows with 20 px of padding: its right edge is at most 60 % of 1440 px.
+    let right = a.x + r[0].size().width + 20.0;
+    assert!(right <= 0.6 * 1440.0, "the card's right edge is at {right}");
+    // Both still navigate.
+    r[0].invoke_accessible_default_action();
+    pump_until(&app, "manual", |_| true);
+    assert_eq!(route(&app), Route::ManualPage);
+    press(&app, "Close");
+    assert_eq!(route(&app), Route::RailSettings);
+    rows(&app)[1].invoke_accessible_default_action();
+    pump_until(&app, "glossary", |_| true);
+    assert_eq!(route(&app), Route::GlossaryPage);
 }

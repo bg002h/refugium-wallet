@@ -146,7 +146,7 @@ It closes on Esc (focus stays on the word), on Tab away	C9-10	c69_def_card_close
 At most one card shows	C9-10	c69p_e_card_pointer_rest
 opens Settings with keyboard focus on the switch	C9-10	c69_def_link_focuses_switch
 Kicker "SETTINGS", title "Settings"	C9-10	c69_settings_page
-then the built rows "Recovery manual ›" and "Glossary ›"	C9-10	c69p_e_settings_rows_and_keys,c69_settings_page
+then the built rows "Recovery manual" and "Glossary" (a chevron drawn at the right; G5-N7)	C9-10	c69p_e_settings_rows_and_keys,c69_settings_page
 Esc returns to the dashboard	C9-10	c69p_e_settings_rows_and_keys
 The default is On	C9-10	c69p_e_settings_rows_and_keys
 Each time the switch goes from On to Off, it shows Off and the modal opens at once	C9-10	c69_off_modal

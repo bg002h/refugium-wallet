@@ -262,10 +262,10 @@ pub const HELP_KEPT: &str =
 pub const STATE_ON: &str = "On";
 /// The switch's two states.
 pub const STATE_OFF: &str = "Off";
-/// The Settings rows that open the Recovery manual and the glossary pages.
-pub const ROW_MANUAL: &str = "Recovery manual \u{203a}";
+/// The Settings rows that open the Recovery manual and the glossary pages (the chevron is drawn).
+pub const ROW_MANUAL: &str = "Recovery manual";
 /// The Settings row that opens the glossary page.
-pub const ROW_GLOSSARY: &str = "Glossary \u{203a}";
+pub const ROW_GLOSSARY: &str = "Glossary";
 /// B-29: the off modal's title.
 pub const OFF_TITLE: &str = "Definitions are off";
 /// B-30: its body.

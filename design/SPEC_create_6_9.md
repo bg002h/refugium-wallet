@@ -312,7 +312,7 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 5. **Settings** (the rail's Settings, which replaces SP-13's T-NV-01 page; B-24 to B-28). Kicker "SETTINGS", title
    "Settings". One card holds the heading "Help while you learn", a row with the label "Show definitions of Refugium
    words", its description B-26 and a switch whose state text reads "On" or "Off" beside it, then the line B-27 (hint
-   role), then the built rows "Recovery manual ›" and "Glossary ›", each opening its T-NV-01 page. T-NV-01 and the
+   role), then the built rows "Recovery manual" and "Glossary" (a chevron drawn at the right; G5-N7), each opening its T-NV-01 page. T-NV-01 and the
    page's Close button leave Settings. Esc returns to the dashboard (rail target, SP-13). The default is On.
 6. **Turning it off** (B-29 to B-33). Each time the switch goes from On to Off, it shows Off and the modal opens at
    once: title "Definitions are off", body B-30, bold line "To turn them back on", then the numbered steps B-31 and
