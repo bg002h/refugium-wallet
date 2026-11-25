@@ -122,18 +122,18 @@ fn scan(props: &[&str], flag: &[u32]) -> Vec<Hit> {
                         && !vc.get(e + 2).is_some_and(|c| is_ident(*c));
                     let before = vc[..k].iter().rev().find(|c| **c != ' ' && **c != '\n');
                     let operand = matches!(before, None | Some('?') | Some(':'));
-                    if is_px && operand {
-                        if let Ok(px) = num.parse::<u32>() {
-                            if flag.contains(&px) {
-                                let nl = vc[..k].iter().filter(|c| **c == '\n').count();
-                                hits.push(Hit {
-                                    file: rel.clone(),
-                                    line: line + nl,
-                                    prop: prop.to_string(),
-                                    px,
-                                });
-                            }
-                        }
+                    if is_px
+                        && operand
+                        && let Ok(px) = num.parse::<u32>()
+                        && flag.contains(&px)
+                    {
+                        let nl = vc[..k].iter().filter(|c| **c == '\n').count();
+                        hits.push(Hit {
+                            file: rel.clone(),
+                            line: line + nl,
+                            prop: prop.to_string(),
+                            px,
+                        });
                     }
                     k = e;
                 } else {
@@ -279,4 +279,175 @@ fn item3_theme_has_the_type_scale_tokens() {
 fn item3_no_font_size_literal_has_a_token() {
     assert!(TYPE_ALLOW.iter().all(|v| !TYPE_VALUES.contains(v)));
     assert_none("font-size", &scan(&["font-size"], &TYPE_VALUES));
+}
+
+// Item 4: control sizes, migrated by ROLE (an element that IS that control), never by
+// value alone. A literal of the same value in another role stays and is named in
+// CONTROL_ALLOW with its reason. The scan counts (file, property, px) triples, so the
+// test fails on a migrated pair coming back and on any new literal not named here.
+const CONTROL_TOKENS: [(&str, &str); 7] = [
+    ("rail-w", "88px"),
+    ("rail-item-h", "60px"),
+    ("topbar-h", "52px"),
+    ("node-mark-h", "40px"),
+    ("disc", "36px"),
+    ("tile", "96px"),
+    ("min-target", "44px"),
+];
+const CONTROL_PROPS: [&str; 6] = [
+    "width",
+    "height",
+    "min-height",
+    "min-width",
+    "rail-w",
+    "bar-h",
+];
+const CONTROL_VALUES: [u32; 7] = [88, 60, 52, 40, 36, 96, 44];
+// (file, property, px, count, reason). grid.slint is not touched (data-driven geometry).
+const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
+    (
+        "dashboard/grid.slint",
+        "height",
+        44,
+        5,
+        "grid geometry, not touched",
+    ),
+    (
+        "dashboard/grid.slint",
+        "width",
+        44,
+        3,
+        "grid geometry, not touched",
+    ),
+    (
+        "dashboard/grid.slint",
+        "width",
+        96,
+        2,
+        "grid geometry, not touched",
+    ),
+    (
+        "dashboard/grid.slint",
+        "height",
+        40,
+        1,
+        "grid geometry, not touched",
+    ),
+    (
+        "intro.slint",
+        "height",
+        44,
+        2,
+        "Cell and Plate are display shapes, not controls",
+    ),
+    (
+        "help.slint",
+        "height",
+        44,
+        1,
+        "DefWord is a word display, not a button (R1, unsure: left)",
+    ),
+    (
+        "help.slint",
+        "width",
+        52,
+        1,
+        "HelpSwitch width: a width, not the top bar",
+    ),
+    (
+        "shell.slint",
+        "min-height",
+        52,
+        1,
+        "the footer bar, not the top bar",
+    ),
+    (
+        "dashboard/dashboard.slint",
+        "width",
+        36,
+        2,
+        "a chart bar, not a disc",
+    ),
+    (
+        "round/action.slint",
+        "height",
+        96,
+        1,
+        "a box beside the tiles, not a tile (R1, unsure: left)",
+    ),
+    ("wallet.slint", "width", 96, 2, "a WHEN column width"),
+    (
+        "round/restore.slint",
+        "min-height",
+        96,
+        1,
+        "a multi-line field, not a tile",
+    ),
+    (
+        "round/create.slint",
+        "min-height",
+        96,
+        1,
+        "a multi-line field, not a tile",
+    ),
+    (
+        "round/create.slint",
+        "min-width",
+        44,
+        1,
+        "a width stays literal (R2)",
+    ),
+    (
+        "round/create.slint",
+        "height",
+        44,
+        0,
+        "moved to Theme.min-target (TickBox)",
+    ),
+    ("rail.slint", "width", 88, 0, "moved to Theme.rail-w"),
+    ("rail.slint", "bar-h", 52, 0, "moved to Theme.topbar-h"),
+    ("wizard/parts.slint", "width", 36, 0, "moved to Theme.disc"),
+    (
+        "wallet.slint",
+        "height",
+        96,
+        0,
+        "moved to Theme.tile (DateTile)",
+    ),
+];
+
+#[test]
+fn item4_theme_has_the_control_size_tokens() {
+    assert_tokens(&CONTROL_TOKENS);
+}
+
+#[test]
+fn item4_control_literals_are_exactly_the_allowlist() {
+    let hits = scan(&CONTROL_PROPS, &CONTROL_VALUES);
+    let mut got: std::collections::BTreeMap<(String, String, u32), usize> = Default::default();
+    for h in &hits {
+        *got.entry((h.file.clone(), h.prop.clone(), h.px))
+            .or_default() += 1;
+    }
+    let mut want: std::collections::BTreeMap<(String, String, u32), usize> = Default::default();
+    for (f, p, px, n, _why) in CONTROL_ALLOW {
+        if n > 0 {
+            want.insert((f.to_string(), p.to_string(), px), n);
+        }
+    }
+    let mut msg = String::new();
+    for (k, n) in &got {
+        if want.get(k) != Some(n) {
+            msg.push_str(&format!("  {k:?} found {n}, allowed {:?}\n", want.get(k)));
+        }
+    }
+    for (k, n) in &want {
+        if !got.contains_key(k) {
+            msg.push_str(&format!("  {k:?} allowed {n}, found none\n"));
+        }
+    }
+    assert!(
+        msg.is_empty(),
+        "control-size literals differ from the allowlist:\n{msg}"
+    );
 }

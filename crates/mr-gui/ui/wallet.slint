@@ -211,7 +211,7 @@ component DateTile inherits Rectangle {
     // ring), as the state word under it is; a Funded wallet's tile is slate (S-7).
     property <bool> act: ShellBridge.wallet-ring-amber || ShellBridge.wallet-tag-kind == 2 || ShellBridge.wallet-tag-kind == 3;
     width: 86px;
-    height: 96px;
+    height: Theme.tile;
     Rectangle {
         y: 4px;
         width: 86px;

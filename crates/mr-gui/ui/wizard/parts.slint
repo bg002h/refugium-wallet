@@ -235,8 +235,8 @@ component Disc inherits Rectangle {
     in property <WizStepState> state;
     // R4: a done step (the stand-in's state, or the round rails' done status).
     in property <bool> done: root.state == WizStepState.done;
-    width: 36px;
-    height: 36px;
+    width: Theme.disc;
+    height: Theme.disc;
     border-radius: 18px;
     background: root.state == WizStepState.current ? Theme.frost
         : root.done ? Theme.surface-done : transparent;

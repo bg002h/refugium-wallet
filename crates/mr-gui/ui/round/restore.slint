@@ -431,7 +431,7 @@ component RestoreRail inherits VerticalLayout {
     // G5-N1 (SP-3, E21): the node mark at the rail's foot: the stretch takes
     // the pane's spare height, so the mark ends at the pane's bottom.
     Rectangle { vertical-stretch: 1; }
-    RailNodeMark { wide: true; min-height: 40px; }
+    RailNodeMark { wide: true; min-height: Theme.node-mark-h; }
 }
 
 // UI §6: on a narrow window the step rail stacks above the step, in the

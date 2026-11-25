@@ -157,8 +157,8 @@ component BlockCard inherits Rectangle {
 // A wait ring (the grid's ring at twice the size) or a calendar page.
 component PicTileView inherits Rectangle {
     in property <PicTile> t;
-    width: 96px;
-    height: 96px;
+    width: Theme.tile;
+    height: Theme.tile;
     if root.t.ring: Rectangle {
         Rectangle {
             x: 8px;

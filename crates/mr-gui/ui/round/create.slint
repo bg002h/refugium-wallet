@@ -1485,7 +1485,7 @@ component PersonCard inherits Rectangle {
                     x: mod(i, parent.per-row) * 60px;
                     y: floor(i / parent.per-row) * 52px;
                     width: max(44px, self.preferred-width);
-                    height: 44px;
+                    height: Theme.min-target;
                     label: l.letter;
                     checked: l.on;
                     enabled: l.enabled && CreateBridge.inputs-enabled;
@@ -3558,7 +3558,7 @@ component CreateRail inherits VerticalLayout {
     // G5-N1 (SP-3, E21): the node mark at the rail's foot: the stretch takes
     // the pane's spare height, so the mark ends at the pane's bottom.
     Rectangle { vertical-stretch: 1; }
-    RailNodeMark { wide: true; min-height: 40px; }
+    RailNodeMark { wide: true; min-height: Theme.node-mark-h; }
 }
 
 // §8.3 "The action bar" [D24-E21] (P-21): below the step page, outside its

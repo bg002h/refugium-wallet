@@ -21,7 +21,7 @@ export component RailItem inherits Rectangle {
     in property <bool> selected;
     in property <bool> bar;
     callback activated;
-    min-height: bar ? Theme.min-target : 60px;
+    min-height: bar ? Theme.min-target : Theme.rail-item-h;
     min-width: bar ? 0px : Theme.min-target;
     // G1-N11: the places pack at the top of the rail; they do not stretch to the window height.
     vertical-stretch: bar ? 1 : 0;
@@ -220,12 +220,12 @@ export component RailFrame inherits Rectangle {
     property <bool> wide: root.width >= 1200px;
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
-    property <length> rail-w: root.shown && root.wide ? 88px : 0px;
-    property <length> bar-h: root.shown && !root.wide ? 52px : 0px;
+    property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
+    property <length> bar-h: root.shown && !root.wide ? Theme.topbar-h : 0px;
     if root.shown && root.wide: Rectangle {
         x: 0px;
         y: 0px;
-        width: 88px;
+        width: Theme.rail-w;
         height: root.height;
         background: Theme.panel-deep;
         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
@@ -247,7 +247,7 @@ export component RailFrame inherits Rectangle {
         x: 0px;
         y: 0px;
         width: root.width;
-        height: 52px;
+        height: Theme.topbar-h;
         background: Theme.panel-deep;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         HorizontalLayout {
