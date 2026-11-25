@@ -7,7 +7,7 @@
 //! build M-5), its clear on the mock time.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::cell::RefCell;
 use std::rc::Rc;

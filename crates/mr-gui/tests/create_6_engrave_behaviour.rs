@@ -3,7 +3,7 @@
 //! function carries its TRACE or plan row name (`c6e_` and `c6ep_`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};

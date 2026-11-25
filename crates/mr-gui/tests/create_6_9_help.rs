@@ -5,7 +5,7 @@
 //! system-time backend are in `create_6_9_behaviour.rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};

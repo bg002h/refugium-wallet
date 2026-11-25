@@ -6,7 +6,7 @@
 //! `selectable_drag.rs` (the harness).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};

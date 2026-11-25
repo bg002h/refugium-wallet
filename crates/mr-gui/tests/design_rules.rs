@@ -3,7 +3,7 @@
 //! R17 and R18. The motion and cursor rows (G3, G4, M12-M14) are in `motion.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::{boxes, shadows, text_items};
 use mr_gui::ui::{

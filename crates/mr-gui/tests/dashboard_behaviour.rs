@@ -4,7 +4,7 @@
 //! stand-in actions sign, send and hand out nothing.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};

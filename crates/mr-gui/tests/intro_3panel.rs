@@ -4,7 +4,7 @@
 //! focus on return, (e) T-NV-01 no longer shows in the modal.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-mod common;
+use crate::common;
 
 use common::text_items;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};

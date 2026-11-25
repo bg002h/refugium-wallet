@@ -6,7 +6,7 @@
 //! own windows where a row needs a screen).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::time::Duration;
 

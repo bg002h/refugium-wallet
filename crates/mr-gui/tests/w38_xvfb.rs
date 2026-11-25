@@ -10,10 +10,10 @@
 //! Ignored: run by `scripts/w38-xvfb-diag.sh` (CI's `xvfb` job) under an Xvfb
 //! it starts on a free display (never the desktop's), with WAYLAND_DISPLAY
 //! unset: `DISPLAY=:N W38_XDOTOOL=/path/to/xdotool cargo nextest run -p mr-gui
-//! --test w38_xvfb --run-ignored only --no-capture`.
+//! --test gui_tests w38_xvfb:: --run-ignored only --no-capture`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};

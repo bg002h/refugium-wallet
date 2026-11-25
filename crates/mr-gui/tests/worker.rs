@@ -2,7 +2,7 @@
 //! back on the UI thread through `slint::invoke_from_event_loop`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex};
 

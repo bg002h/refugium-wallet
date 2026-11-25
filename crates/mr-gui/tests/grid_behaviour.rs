@@ -3,7 +3,7 @@
 //! `screens_plan_behaviour.rs` (a restore set read to Watching, then a Balance read).
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};

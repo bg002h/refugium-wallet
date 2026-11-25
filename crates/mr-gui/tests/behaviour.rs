@@ -3,7 +3,7 @@
 //! renders it and forwards the user's actions.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::{by_label, has_label};
 use mr_gui::shell;

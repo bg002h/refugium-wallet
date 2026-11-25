@@ -21,5 +21,6 @@ if ! command -v "$xvfb" > /dev/null; then
 fi
 cd "$(git rev-parse --show-toplevel)"
 # The ignored tests are exactly the real-window ones; none may be skipped.
-cargo nextest run --locked -p mr-gui --test xvfb --run-ignored only \
+# (mr-gui's tests are one binary, `gui_tests`; `xvfb` is a module of it.)
+cargo nextest run --locked -p mr-gui --test gui_tests -E 'test(/^xvfb::/)' --run-ignored only \
   --no-fail-fast --no-tests=fail "$@"
