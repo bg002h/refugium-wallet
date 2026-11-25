@@ -4262,6 +4262,37 @@ fn c3d_item9_g4_r3_1_wallet_buttons_glyphs_and_recheck_outlined() {
     }
 }
 
+/// Canvas C3d item 9 (G4-R3-1, board R3 frame 1): on the dashboard header Recheck balance, Receive and How Refugium
+/// works each carry a glyph, and Recheck balance is the outlined button (no frost fill).
+#[test]
+fn c3d_item9_g4_r3_1_dashboard_header_glyphs_and_recheck_outlined() {
+    let app = dashboard_at(1440.0);
+    for label in ["Recheck balance", "Receive", "How Refugium works"] {
+        let b = ElementHandle::find_by_accessible_label(&app, label)
+            .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+            .unwrap_or_else(|| panic!("{label:?} button"));
+        assert!(
+            b.query_descendants()
+                .match_type_name("Icon")
+                .find_all()
+                .len()
+                == 1,
+            "{label:?} carries one glyph"
+        );
+        if label == "Recheck balance" {
+            let (p, s) = (b.absolute_position(), b.size());
+            let frost = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
+            let filled = common::boxes(app.window()).into_iter().any(|x| {
+                x.background == frost
+                    && (x.rect.0 - p.x).abs() < 2.0
+                    && (x.rect.1 - p.y).abs() < 2.0
+                    && (x.rect.2 - s.width).abs() < 2.0
+            });
+            assert!(!filled, "Recheck balance is outlined, not frost-filled");
+        }
+    }
+}
+
 /// Canvas C3e (item 6, board D1 frame 3): the Receive picker's title has the Receive arrow icon
 /// before it, on the title's line.
 #[test]
