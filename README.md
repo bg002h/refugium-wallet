@@ -57,7 +57,7 @@ test hooks stay on; never use `--release` for tests):
 cargo nextest run --locked                     # behaviour, accessibility, keyboard, scrolling,
                                                # contrast, fonts (G-18 fallback), launcher,
                                                # screenshot goldens at 1x, 1.5x and 2x
-REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -E 'binary(screenshots)'
+REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -E 'binary(gui_tests) & test(/^screenshots::/)'
 cargo clippy --locked --all-targets -- -D warnings
 cargo fmt --check
 scripts/deny.sh [--self-test]                  # cargo-deny, pinned advisory DB, offline
@@ -74,7 +74,7 @@ scripts/ci-fetch.sh [--nix]                    # CI: the one online, credentiale
 Windows: `tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
 the `x86_64-pc-windows-gnu` host toolchain. Locally it cross-builds in the devShell
-(`cargo test --target x86_64-pc-windows-gnu -p mr-gui --test launcher_windows
+(`cargo test --target x86_64-pc-windows-gnu -p mr-gui --test gui_tests
 --no-run`) and runs under Wine with an X server (an approximation of Windows).
 
 Reproducible release builds come from the flake: `nix build .#linux-portable`

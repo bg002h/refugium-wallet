@@ -2,7 +2,7 @@
 //! (UI §5.5; addendum §3), on the headless platform's real layout (G-19).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeSet;
 

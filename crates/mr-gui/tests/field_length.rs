@@ -6,7 +6,7 @@
 //! window for which class each field is.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 

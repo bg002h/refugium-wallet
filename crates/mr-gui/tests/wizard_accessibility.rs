@@ -4,7 +4,7 @@
 //! screenshot harness renders.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::INTERACTIVE;
 use i_slint_backend_testing::AccessibleRole;

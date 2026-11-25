@@ -3,7 +3,7 @@
 //! exactly as its row. The helpers are copied from `screens_plan_behaviour.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::sync::Arc;

@@ -7,7 +7,7 @@
 //! writes the PSBT's bytes through the in-app save dialog (PMD-4).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::rc::Rc;

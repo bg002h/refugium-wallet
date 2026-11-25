@@ -8,6 +8,9 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 build = "build.rs"
+# One integration-test binary (tests/all.rs; each tests/*.rs is a module of it), so
+# the test build links Slint and the generated UI once, not once per file.
+autotests = false
 
 # No [lints] table here on purpose: the generated Slint module emits
 # `.unwrap()`. Each hand-written module carries
@@ -20,6 +23,15 @@ path = "src/lib.rs"
 [[bin]]
 name = "mr-gui"
 path = "src/main.rs"
+
+[[test]]
+name = "gui_tests"
+path = "tests/all.rs"
+
+# Its own binary: it installs a #[global_allocator], which would otherwise govern every test.
+[[test]]
+name = "zero_free_residue"
+path = "tests/zero_free_residue.rs"
 
 [dependencies]
 slint = { workspace = true }

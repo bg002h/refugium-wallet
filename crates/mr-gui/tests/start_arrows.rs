@@ -3,7 +3,7 @@
 //! itself.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use mr_gui::ui::{AppWindow, NodeBridge, Route, ShellBridge};
 use slint::ComponentHandle;
