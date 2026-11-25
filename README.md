@@ -57,7 +57,7 @@ test hooks stay on; never use `--release` for tests):
 cargo nextest run --locked                     # behaviour, accessibility, keyboard, scrolling,
                                                # contrast, fonts (G-18 fallback), launcher,
                                                # screenshot goldens at 1x, 1.5x and 2x
-REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -E 'binary(screenshots)'
+REFUGIUM_UPDATE_GOLDENS=1 cargo nextest run --locked -E 'binary(gui_tests) & test(/^screenshots::/)'
 cargo clippy --locked --all-targets -- -D warnings
 cargo fmt --check
 scripts/deny.sh [--self-test]                  # cargo-deny, pinned advisory DB, offline

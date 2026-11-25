@@ -28,6 +28,11 @@ path = "src/main.rs"
 name = "gui_tests"
 path = "tests/all.rs"
 
+# Its own binary: it installs a #[global_allocator], which would otherwise govern every test.
+[[test]]
+name = "zero_free_residue"
+path = "tests/zero_free_residue.rs"
+
 [dependencies]
 slint = { workspace = true }
 # B1: the generated Slint module, compiled once in its own crate.
