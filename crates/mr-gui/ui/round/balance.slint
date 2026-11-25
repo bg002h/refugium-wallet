@@ -219,7 +219,8 @@ export component BalanceScreen inherits RoundPage {
                     font-size: Theme.body-min;
                     color: Theme.text-muted;
                 }
-                RefreshRow {
+                // D2 (boards win): with no read the header has no Recheck balance; it stands with the panel's text.
+                if BalanceBridge.has-sums: RefreshRow {
                     primary: true;
                     grab: GridBridge.grab-recheck;
                     enabled: BalanceBridge.refresh-enabled;
@@ -263,6 +264,15 @@ export component BalanceScreen inherits RoundPage {
             }
         }
         if !NodeBridge.synced: NodeActions { }
+        // D2 frames 4 and 5 (boards win): node synced and nothing read, Recheck balance stands with the panel's text.
+        if !BalanceBridge.has-sums && NodeBridge.synced: RefreshRow {
+            primary: true;
+            grab: GridBridge.grab-recheck;
+            enabled: BalanceBridge.refresh-enabled;
+            reason: BalanceBridge.refresh-reason;
+            show-reason: BalanceBridge.refresh-reason-shown;
+            pressed => { BalanceBridge.refresh(); }
+        }
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
