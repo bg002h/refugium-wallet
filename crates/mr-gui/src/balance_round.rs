@@ -1128,6 +1128,21 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
     s.set_saved_text(block(&v.saved));
+    // R1 board (G4-R1-11): after a save from a wallet, the foot button is "Back to <E>", <E> the wallet's epoch
+    // as action step 2's own "Back to ..." writes it (T-AC-31).
+    let sb = app.global::<crate::ui::ShellBridge>();
+    let back = if !v.saved.is_empty() && sb.get_send_from_wallet() {
+        format!(
+            "{}{}",
+            refugium_view::action::BACK_AFTER_SAVE,
+            refugium_view::dashboard::format::epoch_title(
+                u64::try_from(sb.get_wallet_e()).unwrap_or(0)
+            )
+        )
+    } else {
+        String::new()
+    };
+    s.set_back_label(back.into());
     s.set_footer(v.footer.unwrap_or_default().into());
 }
 

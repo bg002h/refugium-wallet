@@ -2592,6 +2592,69 @@ fn scpp_send_texts_on_screen() {
     assert!(common::shows_line(&app, t_sd_07), "T-SD-07 after a save");
 }
 
+/// R1 board (canvas C3b item 9, boards win): after a save on Send the foot button reads "Back to <E>" as a primary
+/// button, not the outlined "Cancel"; it returns to the wallet.
+#[test]
+fn canvas_c3b_g4_r1_11_back_to_after_save() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1300.0));
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Cancel").is_some(),
+        "Cancel before a save"
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Back to Origin").is_none());
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-c3b-back")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    s.set_save_path(dir.join("unsigned.psbt").display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Cancel").is_none(),
+        "no Cancel button after a save"
+    );
+    let back = button(&app, "Back to Origin");
+    // A primary button: the same fill as Build PSBT.
+    let fill = |e: &ElementHandle| {
+        let (p, z) = (e.absolute_position(), e.size());
+        common::boxes(app.window())
+            .into_iter()
+            .find(|b| {
+                b.within("WizButton")
+                    && (b.rect.0 - p.x).abs() < 1.0
+                    && (b.rect.1 - p.y).abs() < 1.0
+                    && (b.rect.2 - z.width).abs() < 1.0
+            })
+            .map(|b| b.background)
+    };
+    assert_eq!(fill(&back), fill(&button(&app, "Build PSBT")), "primary");
+    press(&app, "Back to Origin");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
 /// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
 /// stops and the block shows between Fee rate and Build (T-SD-09, T-SD-10, T-SD-13, T-AC-22,
 /// T-AC-23, T-SD-14 beside the off Build); the typed sentence turns Build on (T-AC-24).

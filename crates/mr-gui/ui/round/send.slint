@@ -115,6 +115,9 @@ export global SendBridge {
     in property <[string]> saved;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> saved-text;
+    // R1 board (boards win): after a save from a wallet's Send, the foot button reads "Back to <E>" (primary) in
+    // place of Cancel; empty otherwise.
+    in property <string> back-label;
 
     // The save dialog (PMD-4; D23-3 STOP 7's words).
     in property <bool> save-open;
@@ -376,8 +379,13 @@ export component SendScreen inherits Rectangle {
             }
             HorizontalLayout {
                 alignment: start;
-                IceButton {
+                if SendBridge.back-label == "": IceButton {
                     label: "Cancel";
+                    clicked => { ShellBridge.close-page(); }
+                }
+                if SendBridge.back-label != "": WizButton {
+                    label: SendBridge.back-label;
+                    primary: true;
                     clicked => { ShellBridge.close-page(); }
                 }
             }
