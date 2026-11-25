@@ -2562,6 +2562,12 @@ fn create_texts_are_the_specs() {
         .chain(restore.iter())
         .chain(at_item4.iter())
     {
+        // Canvas C3d item 5 (G5-6, boards win): the kickers carry the flow's name before the spec's
+        // "STEP <n> OF N"; the spec erratum is owed, so the check reads the part after the prefix.
+        let t = ["CREATE A REFUGIUM · ", "OPEN A REFUGIUM FROM ITS PLATES · "]
+            .iter()
+            .find_map(|p| t.strip_prefix(p))
+            .unwrap_or(t);
         if t.trim().is_empty() || !spec.contains(&fold(t)) {
             missing.push(format!("{at}: {t:?}"));
         }
@@ -2714,11 +2720,14 @@ fn pmp_texts_in_spec_ui() {
 #[test]
 fn create_kickers_and_numerals() {
     use refugium_view::restore::{RestoreModel, texts as rtexts};
-    assert_eq!(create::kicker(1), "STEP 1 OF 9");
-    assert_eq!(create::kicker(2), "STEP 2 OF 9");
-    assert_eq!(create::kicker(5), "STEP 5 OF 9");
+    assert_eq!(create::kicker(1), "CREATE A REFUGIUM · STEP 1 OF 9");
+    assert_eq!(create::kicker(2), "CREATE A REFUGIUM · STEP 2 OF 9");
+    assert_eq!(create::kicker(5), "CREATE A REFUGIUM · STEP 5 OF 9");
     assert_eq!(create::kicker_spoken(2), "Step 2 of 9");
-    assert_eq!(rtexts::kicker(6), "STEP 6 OF 6");
+    assert_eq!(
+        rtexts::kicker(6),
+        "OPEN A REFUGIUM FROM ITS PLATES · STEP 6 OF 6"
+    );
     assert_eq!(rtexts::kicker_spoken(6), "Step 6 of 6");
     let roman = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     let rail = CreateModel::new().rail();

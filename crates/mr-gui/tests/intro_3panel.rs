@@ -1,7 +1,8 @@
 //! Walk intro (Brian 2026-11-22): the three-panel "How Refugium works" intro on the Start screen.
-//! Each test function carries its row name: (a) first launch shows step 1 on Start, (b) the
-//! second launch does not, (c) Start's button opens step 1, (d) Next, Back, Done, Esc and the
-//! focus on return, (e) T-NV-01 no longer shows in the modal.
+//! Each test function carries its row name: (a) first launch shows the three panels on Start,
+//! (b) the second launch does not, (c) Start's button opens them, (d) canvas C3d ruling 1 (G5-N8):
+//! all three titles and sentences at once, no Skip, Next or "1 of 3", focus on X, Esc returns
+//! focus, (e) T-NV-01 no longer shows in the modal, and the 960 x 560 fit row.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
 use crate::common;
@@ -19,7 +20,11 @@ const TITLES: [&str; 3] = [
     "Each row is a refuge",
     "Each column is an epoch",
 ];
-const STEPS: [&str; 3] = ["1 of 3", "2 of 3", "3 of 3"];
+const SENTENCES: [&str; 3] = [
+    "One set of plates backs up every wallet in the grid.",
+    "A refuge says who can spend, and when: you any time, your heir after a date or a wait.",
+    "Before a wallet opens to your heir, Move forward or Refresh the wait to keep the coins yours.",
+];
 
 fn app(name: &str) -> AppWindow {
     let d = std::env::temp_dir().join(format!("intro-{name}-{}", std::process::id()));
@@ -99,9 +104,15 @@ fn focused(app: &AppWindow) -> Option<String> {
         .map(|n| n.label)
 }
 
-fn on_step(app: &AppWindow, i: usize) -> bool {
+/// All three titles and sentences show at once, and no stepper text or button.
+fn all_three(app: &AppWindow) -> bool {
     let t = modal_texts(app);
-    t.contains(&TITLES[i].to_owned()) && t.contains(&STEPS[i].to_owned())
+    TITLES.iter().all(|x| t.contains(&(*x).to_owned()))
+        && SENTENCES.iter().all(|x| t.contains(&(*x).to_owned()))
+        && !t.iter().any(|x| x.ends_with(" of 3"))
+        && !["Skip", "Next", "Back", "Done"]
+            .iter()
+            .any(|b| has_button(app, b))
 }
 
 #[test]
@@ -112,7 +123,7 @@ fn intro_a_first_launch_shows_step_1_on_start() {
     pump();
     assert!(modal_open(&app), "the intro opens by itself");
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
-    assert!(on_step(&app, 0), "{:?}", modal_texts(&app));
+    assert!(all_three(&app), "{:?}", modal_texts(&app));
     assert!(app_settings::intro_seen(), "recorded as shown");
 }
 
@@ -136,38 +147,20 @@ fn intro_c_start_button_opens_step_1() {
     assert!(!modal_open(&a));
     press(&a, "How Refugium works");
     assert!(modal_open(&a));
-    assert!(on_step(&a, 0));
-    // Reopened after a step 3 visit, it starts at step 1 again.
-    press(&a, "Next");
-    press(&a, "Next");
-    assert!(on_step(&a, 2));
+    assert!(all_three(&a));
     key(&a, Key::Escape);
     press(&a, "How Refugium works");
-    assert!(on_step(&a, 0), "step 1 again");
+    assert!(all_three(&a), "the same three panels again");
 }
 
 #[test]
-fn intro_d_next_back_done_esc_and_focus() {
+fn intro_d_three_panels_focus_and_esc() {
     let a = app("d");
     mr_gui::help::start_opened(&a);
     pump();
-    assert_eq!(focused(&a).as_deref(), Some("Next"), "focus lands on Next");
-    assert!(!has_button(&a, "Back"), "no Back on step 1");
-    press(&a, "Next");
-    assert!(on_step(&a, 1));
-    assert_eq!(focused(&a).as_deref(), Some("Next"));
-    press(&a, "Back");
-    assert!(on_step(&a, 0));
-    key(&a, Key::RightArrow);
-    assert!(on_step(&a, 1), "Right arrow is Next");
-    key(&a, Key::LeftArrow);
-    assert!(on_step(&a, 0), "Left arrow is Back");
-    press(&a, "Next");
-    press(&a, "Next");
-    assert!(on_step(&a, 2));
-    assert!(!has_button(&a, "Next"), "no Next on step 3");
-    // Enter on the focused Done (a key press, so the focus ring shows).
-    key(&a, Key::Return);
+    assert!(all_three(&a), "{:?}", modal_texts(&a));
+    assert_eq!(focused(&a).as_deref(), Some("Close"), "focus lands on X");
+    key(&a, Key::Escape);
     assert!(!modal_open(&a));
     assert_eq!(
         focused(&a).as_deref(),
@@ -181,15 +174,54 @@ fn intro_d_next_back_done_esc_and_focus() {
     assert_eq!(focused(&a).as_deref(), Some("How Refugium works"));
 }
 
+/// Canvas C3d ruling 1 (G5-N8): at the smallest window the dialog fits and the three panels stand
+/// side by side, left to right, level.
+#[test]
+fn intro_i_three_panels_side_by_side_at_960() {
+    let a = app("i");
+    a.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    press(&a, "How Refugium works");
+    let panels: Vec<_> = TITLES
+        .iter()
+        .map(|t| {
+            let e = by_role(&a, AccessibleRole::Groupbox, t)
+                .unwrap_or_else(|| panic!("no panel {t:?}"));
+            (e.absolute_position(), e.size())
+        })
+        .collect();
+    assert!(
+        panels[0].0.x < panels[1].0.x && panels[1].0.x < panels[2].0.x,
+        "x strictly increasing: {panels:?}"
+    );
+    assert!(
+        (panels[0].0.y - panels[1].0.y).abs() < 1.0 && (panels[1].0.y - panels[2].0.y).abs() < 1.0,
+        "level: {panels:?}"
+    );
+    assert!(
+        (panels[0].1.width - panels[1].1.width).abs() < 1.0
+            && (panels[1].1.width - panels[2].1.width).abs() < 1.0,
+        "equal widths: {panels:?}"
+    );
+    for (p, z) in &panels {
+        assert!(
+            p.x >= 0.0 && p.x + z.width <= 960.0,
+            "panel inside the window: {p:?} {z:?}"
+        );
+    }
+    // The dialog (980 px, or the window less 16 px a side) fits: the panel row spans at most 928 px.
+    let right = panels[2].0.x + panels[2].1.width;
+    assert!(
+        right <= 960.0 - 16.0,
+        "the row ends inside the dialog: {right}"
+    );
+}
+
 #[test]
 fn intro_e_no_t_nv_01_in_the_modal() {
     let a = app("e");
     press(&a, "How Refugium works");
     for i in 0..3 {
         assert!(!modal_texts(&a).contains(&T_NV_01.to_owned()), "step {i}");
-        if i < 2 {
-            press(&a, "Next");
-        }
     }
 }
 
@@ -210,7 +242,7 @@ fn intro_g_launch_with_the_hook_on_opens_the_intro() {
     mr_gui::help::launch(&app);
     pump();
     assert!(modal_open(&app), "the hook on: launch opens the intro");
-    assert!(on_step(&app, 0), "{:?}", modal_texts(&app));
+    assert!(all_three(&app), "{:?}", modal_texts(&app));
 }
 
 #[test]

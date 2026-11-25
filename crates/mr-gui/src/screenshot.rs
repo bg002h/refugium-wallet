@@ -141,10 +141,9 @@ fn open(
     }
 }
 
-/// Start with the three-panel intro open at `step`.
-fn intro_shot(app: &AppWindow, step: i32) {
+/// Start with the three-panel intro open.
+fn intro_shot(app: &AppWindow) {
     let b = app.global::<crate::ui::HelpBridge>();
-    b.set_intro_step(step);
     b.set_explainer_start(true);
     b.set_explainer_open(true);
 }
@@ -158,19 +157,14 @@ pub const SHOTS: &[Shot] = &[
         set: |_, _| {},
     },
     Shot {
-        name: "intro-step-1",
+        name: "intro",
         size: WIDE,
-        set: |_, a| intro_shot(a, 0),
+        set: |_, a| intro_shot(a),
     },
     Shot {
-        name: "intro-step-2",
-        size: WIDE,
-        set: |_, a| intro_shot(a, 1),
-    },
-    Shot {
-        name: "intro-step-3",
-        size: WIDE,
-        set: |_, a| intro_shot(a, 2),
+        name: "intro-960",
+        size: (960, 560),
+        set: |_, a| intro_shot(a),
     },
     Shot {
         name: "shell-start-narrow",

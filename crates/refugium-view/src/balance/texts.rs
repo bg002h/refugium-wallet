@@ -29,7 +29,9 @@ pub fn read_scanning_text(p: u32) -> String {
 
 /// Under the amounts: when the read ended, and its tip read's `blocks`.
 pub fn read_line(at: ClockTime, blocks: u64) -> String {
-    format!("Read from Bitcoin Core at {at}, block {blocks}. Press Recheck balance to read again.")
+    // Canvas C3d ruling 3 (G1-N12): the height is grouped like every other height on the screen.
+    let block = crate::dashboard::format::block(i64::try_from(blocks).unwrap_or(i64::MAX));
+    format!("Read from Bitcoin Core at {at}, {block}. Press Recheck balance to read again.")
 }
 
 /// The `getbalances` check line, `difference` with 8 decimals.

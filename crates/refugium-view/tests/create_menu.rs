@@ -198,8 +198,8 @@ fn s4_rail_ten_steps() {
             "First address"
         ]
     );
-    assert_eq!(m.kicker(3), "STEP 3 OF 10");
-    assert_eq!(m.kicker(10), "STEP 10 OF 10");
+    assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
+    assert_eq!(m.kicker(10), "CREATE A REFUGIUM · STEP 10 OF 10");
     assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
     // Steps 7 to 10 (C9-16 row 2): locked with T-CE-40 naming the first step before them that
     // is not done, no Q-6 text. Step 7 opens once a card is Minted.
@@ -222,7 +222,7 @@ fn s4_rail_ten_steps() {
     // The preset entry's rail is the nine-step one.
     let p = CreateModel::new();
     assert_eq!(p.rail().len(), 9);
-    assert_eq!(p.kicker(3), "STEP 3 OF 9");
+    assert_eq!(p.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 9");
     assert_eq!(p.kicker_spoken(3), "Step 3 of 9");
 }
 
@@ -6325,7 +6325,7 @@ fn s6_page_title_intro() {
         "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version."
     );
     // Plan leg (b): the kicker stays "STEP 6 OF 10".
-    assert_eq!(m.kicker(6), "STEP 6 OF 10");
+    assert_eq!(m.kicker(6), "CREATE A REFUGIUM · STEP 6 OF 10");
     assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
 }
 

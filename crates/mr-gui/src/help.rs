@@ -48,13 +48,6 @@ pub fn install(app: &AppWindow) {
         texts::INTRO_2_DRAWING,
         texts::INTRO_3_DRAWING,
     ]));
-    b.set_intro_steps(strs(&texts::INTRO_STEPS));
-    let names: Vec<String> = (0..3).map(texts::intro_step_name).collect();
-    b.set_intro_names(strs(&names.iter().map(String::as_str).collect::<Vec<_>>()));
-    b.set_intro_back(texts::INTRO_BACK.into());
-    b.set_intro_next(texts::INTRO_NEXT.into());
-    b.set_intro_done(texts::INTRO_DONE.into());
-    b.set_intro_skip(texts::INTRO_SKIP.into());
     b.set_entry_finding(texts::FINDING_YOUR_WAY.into());
     b.set_entry_manual(texts::RECOVERY_MANUAL.into());
     b.set_entry_glossary(texts::GLOSSARY.into());
@@ -173,6 +166,5 @@ pub fn start_opened(app: &AppWindow) {
     let b = app.global::<HelpBridge>();
     b.set_explainer_header(false);
     b.set_explainer_start(false);
-    b.set_intro_step(0);
     b.set_explainer_open(true);
 }

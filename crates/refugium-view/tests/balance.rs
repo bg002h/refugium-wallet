@@ -689,6 +689,10 @@ fn balance_reads() {
     let v = view(&b, &m, &node);
     let s = v.sums.expect("amounts");
     assert_eq!(s.read_line, read_line("14:05", 324_700));
+    assert_eq!(
+        s.read_line,
+        "Read from Bitcoin Core at 14:05, block 324,700. Press Recheck balance to read again."
+    );
     assert!(v.refresh.enabled);
 
     // Refresh reads again.

@@ -453,9 +453,16 @@ fn c69p_e_explainer_form() {
         "no T-NV-01 in the modal"
     );
     assert!(
-        modal_texts.iter().any(|t| t.text == "1 of 3"),
-        "step 1 of 3"
+        modal_texts.iter().all(|t| !t.text.ends_with(" of 3")),
+        "no 1-of-3 mark (canvas C3d ruling 1)"
     );
+    for t in ["Each row is a refuge", "Each column is an epoch"] {
+        let r = find(t);
+        assert!(
+            r.1 > panel.1 - 1.0 && r.1 < panel.1 + 1.0,
+            "{t:?} level with panel one"
+        );
+    }
     let close = y("Close", AccessibleRole::Button);
     let fyw = y("Finding your way", AccessibleRole::Button);
     let man = y("Recovery manual", AccessibleRole::Button);
@@ -482,25 +489,18 @@ fn c69p_e_explainer_focus() {
     press(&app, "How Refugium works");
     assert_eq!(
         focused(&app).as_deref(),
-        Some("Next"),
-        "Next on open (walk intro)"
+        Some("Close"),
+        "X on open (canvas C3d ruling 1)"
     );
     let mut seen = vec![];
-    for _ in 0..6 {
+    for _ in 0..4 {
         common::tab(app.window());
         pump(&app);
         seen.push(focused(&app).unwrap_or_default());
     }
     assert_eq!(
         seen,
-        [
-            "Finding your way",
-            "Recovery manual",
-            "Glossary",
-            "Close",
-            "Skip",
-            "Next"
-        ],
+        ["Finding your way", "Recovery manual", "Glossary", "Close"],
         "Tab cycles inside the modal"
     );
     key(&app, slint::platform::Key::Escape);

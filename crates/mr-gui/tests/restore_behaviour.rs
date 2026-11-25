@@ -1172,3 +1172,27 @@ fn restore_step4_says_what_a_seat_check_is() {
         "step 4 shows no seat-check intro"
     );
 }
+
+/// Canvas C3d item 1 (G5-N9): the Restore step rail is a compact list too.
+#[test]
+fn c3d_item1_g5_n9_restore_rail_compact() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let mut tabs: Vec<(f32, f32)> = common::dump(&app)
+        .into_iter()
+        .filter(|n| {
+            (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
+                && n.label.starts_with("Step ")
+        })
+        .map(|n| (n.y, n.h))
+        .collect();
+    tabs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    assert!(tabs.len() >= 5, "rail tabs seen: {}", tabs.len());
+    for w in tabs.windows(2) {
+        let pitch = w[1].0 - w[0].0;
+        assert!(pitch < 60.0, "rail pitch {pitch} px is stretched");
+    }
+    for (_, h) in &tabs {
+        assert!(*h < 60.0, "rail item {h} px tall is stretched");
+    }
+}

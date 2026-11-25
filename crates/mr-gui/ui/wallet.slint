@@ -2,12 +2,64 @@
 // subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
 // the stand-in button of the built Send gate until B3b.
 import { Theme } from "theme.slint";
-import { HoverTip, IceButton } from "widgets.slint";
+import { FocusRing, HoverTip, IceButton } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
+
+// A crumb part before the last (canvas C3d item 9, G4-R2-1, board R2): an underlined ice link, a button to the
+// keyboard and the screen reader.
+component CrumbLink inherits Rectangle {
+    in property <string> label;
+    callback clicked;
+    horizontal-stretch: 0;
+    min-width: max(Theme.min-target, txt.preferred-width);
+    min-height: Theme.min-target;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    txt := Text {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        color: touch.has-hover || focus.has-focus ? Theme.ice-light : Theme.ice;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: 0px;
+        y: (parent.height + txt.preferred-height) / 2;
+        width: txt.preferred-width;
+        height: 1px;
+        background: txt.color;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        clicked => { focus.focus(); root.clicked(); }
+        mouse-cursor: pointer;
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: false;
+    }
+}
 
 // "All refuges › <R> › <E>" with T-SH-03 beside it: every part but the last
 // is a button.
@@ -15,7 +67,7 @@ export component Crumb inherits HorizontalLayout {
     spacing: Theme.sp-8;
     for part[i] in ShellBridge.crumb: HorizontalLayout {
         spacing: Theme.sp-8;
-        if i < ShellBridge.crumb.length - 1: IceButton {
+        if i < ShellBridge.crumb.length - 1: CrumbLink {
             label: part;
             clicked => { ShellBridge.crumb-pressed(i); }
         }
@@ -869,8 +921,9 @@ export component WalletScreen inherits RoundPage {
                     font-size: Theme.body-min;
                     color: Theme.text-muted;
                 }
+                // Board R3 (G4-R3-1): Recheck balance is the outlined button here.
                 RefreshRow {
-                    primary: true;
+                    primary: false;
                     enabled: BalanceBridge.refresh-enabled;
                     reason: BalanceBridge.refresh-reason;
                     show-reason: BalanceBridge.refresh-reason-shown;
@@ -884,6 +937,8 @@ export component WalletScreen inherits RoundPage {
                         max-height: Theme.min-target;
                         fit-label: true;
                         label: ShellBridge.wallet-controls[0].label;
+                        // No glyph at the minimum width: the two buttons then fit the window.
+                        icon: root.compact ? "" : "M12 4v12 M6 10l6 6 6-6 M5 20h14";
                         enabled: ShellBridge.wallet-controls[0].enabled;
                         reason: ShellBridge.wallet-controls[0].line;
                         clicked => { root.go-receive(); }
@@ -892,6 +947,7 @@ export component WalletScreen inherits RoundPage {
                         max-height: Theme.min-target;
                         fit-label: true;
                         label: ShellBridge.wallet-controls[1].label;
+                        icon: root.compact ? "" : "M12 20V8 M6 14l6-6 6 6 M5 4h14";
                         enabled: ShellBridge.wallet-controls[1].enabled && BalanceBridge.send-enabled;
                         reason: ShellBridge.wallet-controls[1].enabled ? BalanceBridge.send-reason : ShellBridge.wallet-controls[1].line;
                         clicked => {

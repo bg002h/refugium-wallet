@@ -115,6 +115,8 @@ export global SendBridge {
     in property <[string]> saved;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> saved-text;
+    // R1 board (G4-R1-10): the same-coins line, drawn as the amber notice; empty when there is none.
+    in property <string> saved-warn;
     // R1 board (boards win): after a save from a wallet's Send, the foot button reads "Back to <E>" (primary) in
     // place of Cancel; empty otherwise.
     in property <string> back-label;
@@ -163,12 +165,19 @@ component Body inherits Text {
 // The three cards of Send (board R1, boards win): From, then Pay to / Amount / Fee rate / Build at the left, and
 // "The PSBT" with the Review at the right once a PSBT is built.
 component SendFromCard inherits Rectangle {
+    // G4-N1: a layout's own height estimate measures a wrapped text unwrapped, so the card
+    // ended above its last lines. Each wrapped text here reports its height at the width it
+    // really has (text-height), and the card's height follows the layout of those.
+    min-height: col.min-height + 2 * Theme.sp-18;
+    preferred-height: col.preferred-height + 2 * Theme.sp-18;
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.line-soft;
     border-radius: Theme.r-12;
-    VerticalLayout {
-        padding: Theme.sp-18;
+    col := VerticalLayout {
+        x: Theme.sp-18;
+        y: Theme.sp-18;
+        width: parent.width - 2 * Theme.sp-18;
         spacing: Theme.sp-14;
         alignment: start;
     Muted { text: SendBridge.from-label; }
@@ -176,12 +185,16 @@ component SendFromCard inherits Rectangle {
         spacing: Theme.sp-4;
         property <bool> card-details-open: false;
         send-card-line := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
             text: SendBridge.card-line;
             font-family: Theme.body;
             font-size: Theme.body-size;
             color: Theme.text;
         }
         if SendBridge.card-plain != "": send-card-plain := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
             text: SendBridge.card-plain;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -192,18 +205,24 @@ component SendFromCard inherits Rectangle {
             toggled => { card-details-open = !card-details-open; }
         }
         if SendBridge.card-plain == "" || card-details-open: send-card-label := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
             text: SendBridge.card-label;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;
         }
         send-card-note := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
             text: SendBridge.card-note;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;
         }
         for s in SendBridge.card-stays: send-card-stays := SelectableText {
+            min-height: self.text-height;
+            preferred-height: self.text-height;
             text: s;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -390,6 +409,7 @@ component SendPsbtCard inherits Rectangle {
             font-size: Theme.body-size;
             color: Theme.text;
         }
+        if SendBridge.saved-warn != "": send-saved-warn := SelectableNotice { text: SendBridge.saved-warn; }
     }
 }
 
@@ -407,6 +427,9 @@ component Fields inherits VerticalLayout {
         spacing: Theme.sp-24;
         VerticalLayout {
             horizontal-stretch: 2;
+            // G4-N3: the left card is never narrower than the board's 361 px (R1 frame 2), so the
+            // Pay to address and the Amount field have room.
+            min-width: 361px;
             spacing: Theme.sp-18;
             alignment: start;
             SendFromCard { }
@@ -420,9 +443,31 @@ component Fields inherits VerticalLayout {
     }
 }
 
+component SendFooterText inherits SelectableText {
+    text: SendBridge.footer;
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+}
+
+// The leaving button: Cancel, or after a save "Back to <E>".
+component SendLeave inherits HorizontalLayout {
+    alignment: end;
+    if SendBridge.back-label == "": IceButton {
+        label: "Cancel";
+        clicked => { ShellBridge.close-page(); }
+    }
+    if SendBridge.back-label != "": WizButton {
+        label: SendBridge.back-label;
+        primary: true;
+        clicked => { ShellBridge.close-page(); }
+    }
+}
+
 export component SendScreen inherits Rectangle {
     // Set from the window's width (below 960 px, as the wallet screen's).
     in property <bool> narrow;
+    property <bool> tight: root.narrow || root.width <= Theme.narrow-below;
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
         content-height: body.preferred-height;
@@ -453,23 +498,24 @@ export component SendScreen inherits Rectangle {
                 color: Theme.text;
             }
             if SendBridge.enabled: Fields { narrow: root.narrow || root.width <= Theme.narrow-below; }
-            if SendBridge.footer != "": send-footer := SelectableText {
-                text: SendBridge.footer;
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
+            // G4-N2 (board R1): a rule under the cards, then the footer line at the left and the
+            // leaving button at the right edge, on one row.
+            if SendBridge.enabled: Rectangle { height: 1px; background: Theme.line-soft; }
+            // At 960 px and under the footer line stands over the button, at the left (the cards stack).
+            if !root.tight: HorizontalLayout {
+                spacing: Theme.sp-16;
+                if SendBridge.footer != "": VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    SendFooterText { }
+                }
+                if SendBridge.footer == "": Rectangle { horizontal-stretch: 1; }
+                SendLeave { }
             }
-            HorizontalLayout {
-                alignment: start;
-                if SendBridge.back-label == "": IceButton {
-                    label: "Cancel";
-                    clicked => { ShellBridge.close-page(); }
-                }
-                if SendBridge.back-label != "": WizButton {
-                    label: SendBridge.back-label;
-                    primary: true;
-                    clicked => { ShellBridge.close-page(); }
-                }
+            if root.tight: VerticalLayout {
+                spacing: Theme.sp-18;
+                if SendBridge.footer != "": SendFooterText { }
+                HorizontalLayout { alignment: start; SendLeave { } }
             }
         }
     }

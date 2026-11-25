@@ -14,6 +14,8 @@ export component Modal inherits Rectangle {
     animate background { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
     // Slint animates from the value last read: read both starts, then show.
     init => { let _scrim = self.background; let _box = dialog.opacity; if (!root.shown) { root.shown = true; } }
+    // The dialog's preferred and maximum width (the explainer's three panels are wider).
+    in property <length> box-width: 720px;
     // Esc.
     callback cancel();
     // Tab left the last control: the first control takes the focus.
@@ -40,7 +42,7 @@ export component Modal inherits Rectangle {
                 root.focus-last();
             }
         }
-        // The dialog is 720 px wide, or the window less 16 px each side, so its
+        // The dialog is `box-width` (720 px) wide, or the window less 16 px each side, so its
         // fields fill it (walk1 N-4: the path field was 150 px wide).
         HorizontalLayout {
             alignment: center;
@@ -51,8 +53,8 @@ export component Modal inherits Rectangle {
                 dialog := Rectangle {
                     opacity: root.shown ? 1 : 0;
                     animate opacity { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
-                    preferred-width: 720px;
-                    max-width: 720px;
+                    preferred-width: root.box-width;
+                    max-width: root.box-width;
                     border-radius: Theme.r-14;
                     background: Theme.panel;
                     border-width: 1px;

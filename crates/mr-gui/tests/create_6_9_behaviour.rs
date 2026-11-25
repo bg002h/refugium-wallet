@@ -198,7 +198,7 @@ fn c69_engrave_list() {
     assert!(b.invoke_open_step(5));
     assert!(b.invoke_open_step(6));
     settle(&app);
-    assert_eq!(b.get_kicker(), "STEP 6 OF 9");
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 6 OF 9");
     assert_eq!(b.get_page_title(), "Engrave");
     assert!(shows_line(&app, b.get_page_intro().as_str()));
     // One group per kit, in kit order; a row per MR1 and MK1 card (E6-3 item 5); none for MS1.
@@ -298,7 +298,7 @@ fn c69_closing_bmo_block() {
     assert!(b.invoke_open_step(6));
     assert!(b.invoke_open_step(7));
     settle(&app);
-    assert_eq!(b.get_kicker(), "STEP 7 OF 10");
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 7 OF 10");
     let rows: Vec<_> = b
         .get_engrave_groups()
         .iter()
@@ -317,7 +317,7 @@ fn c69_closing_bmo_block() {
     });
     assert!(b.invoke_open_step(8), "step 8 opens once Engrave is done");
     settle(&app);
-    assert_eq!(b.get_kicker(), "STEP 8 OF 10");
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 8 OF 10");
     assert_eq!(b.get_page_title(), "Closing sitting");
     // The W2 closing block of step 6 is drawn on step 8 as well, from the same bridge data (a
     // records-only card has no sitting, so the data is set here, after the last redraw), and its
@@ -581,7 +581,7 @@ fn c69_ticks_saved_reopen() {
         assert!(m.open_step(m.continue_step(Some(&bytes))));
     });
     assert_eq!(b.get_step(), 8);
-    assert_eq!(b.get_kicker(), "STEP 8 OF 9");
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 8 OF 9");
     let seats: Vec<(bool, bool)> = b
         .get_register_seats()
         .iter()
