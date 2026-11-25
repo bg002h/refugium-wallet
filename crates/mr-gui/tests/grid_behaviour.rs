@@ -1216,6 +1216,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             d: vec![FirstEpoch::Epoch(0)],
             o: vec![FirstEpoch::Epoch(0)],
             limit: vec![],
+            time_axis: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
@@ -1350,6 +1351,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
             d: vec![FirstEpoch::Epoch(d)],
             o: vec![FirstEpoch::Epoch(d)],
             limit: vec![],
+            time_axis: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
@@ -1856,6 +1858,7 @@ fn multi_read(
             d: vec![FirstEpoch::Epoch(1); names.len()],
             o: vec![FirstEpoch::Epoch(1); names.len()],
             limit: vec![],
+            time_axis: vec![],
         },
         set_id: "2137a84b584e5429".to_owned(),
     }
