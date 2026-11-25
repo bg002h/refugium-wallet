@@ -6170,3 +6170,41 @@ fn c3f_g3_n18_three_opened_heirs_list_height_form() {
         )]
     );
 }
+
+/// Re-review rows (rereview-rw218-fold-1125): the named sentence is per path. Append to refugium-view/tests/screens_plan.rs.
+#[test]
+fn rvf_g3_n18_each_path_its_own_wait_and_floor_date() {
+    let hb = "from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+    let w = "each UTXO's confirmation + 52,560 blocks";
+    let card = |p: &str, blocks: u64, conf: u64, passed: bool| {
+        let cc = [(150_000u64, conf)];
+        let mut wal = Wal::new(p)
+            .at(blocks)
+            .coins(&cc)
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+        if !passed {
+            wal = wal.date_ahead();
+        }
+        wal.screen().card
+    };
+    assert_eq!(
+        card(&format!("@0 any time; @1 {w}; @1 each UTXO's confirmation + 100 blocks; @1 from 2033-05-18"), 1_000_000, 48_181, true),
+        vec!["Origin itself opened to Heir 2 and Heir 3 on 2033-05-18, so the wait no longer holds Heir 2 and Heir 3 back.".to_owned()]
+    );
+    assert_eq!(
+        card(&format!("@0 any time; @1 from 2040-01-01 and {w}; @1 from 2033-05-18"), 1_000_000, 52_561, true),
+        vec!["Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back.".to_owned()]
+    );
+    assert_eq!(
+        card(
+            &format!("@0 any time; @1 {w}; @1 {hb} and from 2033-05-18"),
+            1_300_000,
+            48_181,
+            false
+        ),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait."
+                .to_owned()
+        ]
+    );
+}
