@@ -1700,9 +1700,11 @@ fn c3e_g5_8_finish_back_open_inline() {
     assert_eq!(open.len(), 1, "one Open your Refugium button: {open:?}");
     let back: Vec<_> = nodes
         .iter()
-        .filter(|n| n.role == AccessibleRole::Button
+        .filter(|n| {
+            n.role == AccessibleRole::Button
                 && n.label.starts_with("Back to ")
-                && n.label != "Back to start")
+                && n.label != "Back to start"
+        })
         .collect();
     assert_eq!(back.len(), 1, "one Back button: {back:?}");
     let details = find("Show details");

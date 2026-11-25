@@ -4294,18 +4294,29 @@ fn c3e_g5_7_open_saved_work_row_layout() {
     assert!(has_label(&app, &line), "no one-line {line:?}");
     assert!(has_label(&app, r0.name.as_str()), "no name line");
     let nodes = common::dump(&app);
-    let name = nodes.iter().find(|n| n.label == r0.name.as_str()).expect("name");
+    let name = nodes
+        .iter()
+        .find(|n| n.label == r0.name.as_str())
+        .expect("name");
     let one = nodes.iter().find(|n| n.label == line).expect("line");
     let open: Vec<_> = nodes.iter().filter(|n| n.label == "Open").collect();
     let del: Vec<_> = nodes.iter().filter(|n| n.label == "Delete").collect();
     // The first row's Open and Delete stand right of its texts, within the two text lines' height.
     let o = open[0];
     let d = del[0];
-    assert!(o.x > name.x + name.w.min(200.0), "Open at x {} is not at the right of the row", o.x);
+    assert!(
+        o.x > name.x + name.w.min(200.0),
+        "Open at x {} is not at the right of the row",
+        o.x
+    );
     assert!(d.x > o.x, "Delete right of Open");
     assert!(
         o.y >= name.y - 20.0 && o.y + o.h <= one.y + one.h + 20.0,
         "Open y {}..{} beside the name {} and line {}..{}",
-        o.y, o.y + o.h, name.y, one.y, one.y + one.h
+        o.y,
+        o.y + o.h,
+        name.y,
+        one.y,
+        one.y + one.h
     );
 }

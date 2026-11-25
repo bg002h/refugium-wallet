@@ -4273,14 +4273,12 @@ fn c3e_item6_d1_picker_title_icon() {
         .iter()
         .find(|t| t.text == "Receive into which refuge?")
         .expect("the picker's title");
-    let icon = common::paths(app.window())
-        .into_iter()
-        .find(|p| {
-            p.within("ReceivePicker")
-                && p.commands.contains("M12 4v12")
-                && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
-                && p.rect.1 < title.rect.1 + title.rect.3
-                && p.rect.1 + p.rect.3 > title.rect.1
-        });
+    let icon = common::paths(app.window()).into_iter().find(|p| {
+        p.within("ReceivePicker")
+            && p.commands.contains("M12 4v12")
+            && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
+            && p.rect.1 < title.rect.1 + title.rect.3
+            && p.rect.1 + p.rect.3 > title.rect.1
+    });
     assert!(icon.is_some(), "no Receive icon before the title {title:?}");
 }

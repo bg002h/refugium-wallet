@@ -1105,7 +1105,8 @@ pub const FIRST_ADDRESS_TICK: &str = "My signer shows this same address";
 /// T-CE-28: Copy's reason while the tick is not ticked.
 pub const FIRST_ADDRESS_COPY_WAITS: &str = "Copy waits until your signer shows this same address.";
 /// T-CE-31: step 9's intro.
-pub const FIRST_ADDRESS_INTRO: &str = "The first deposit address of this Refugium, shown on a signer and ticked against this screen.";
+pub const FIRST_ADDRESS_INTRO: &str =
+    "The first deposit address of this Refugium, shown on a signer and ticked against this screen.";
 /// T-CE-32: under the address.
 pub const FIRST_ADDRESS_UNDER: &str =
     "On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one.";
