@@ -4345,7 +4345,8 @@ fn c3f_g2_w10_lane_note_right_of_bar_and_caption() {
     let app = wait_wallet(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
     let sb = app.global::<ShellBridge>();
     let cap = sb.get_wallet_lanes_caption().to_string();
-    assert_eq!(cap, "The ring follows the oldest coins here.");
+    // Open to heir: no arc, so no lane and no caption is the ring's (architect rw169 Q2).
+    assert_eq!(cap, "", "no ring caption on an Open to heir wallet");
     use slint::Model;
     let note = sb
         .get_wallet_lanes()
@@ -4355,7 +4356,20 @@ fn c3f_g2_w10_lane_note_right_of_bar_and_caption() {
         .to_string();
     pump_until(&app, "the lanes", |_| true);
     let texts = texts_of(&app);
-    assert!(texts.contains(&cap), "caption drawn: {texts:?}");
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "The ring follows the oldest coins here."),
+        "{texts:?}"
+    );
+    sb.set_wallet_lanes_caption("The ring follows the oldest coins here.".into());
+    pump_until(&app, "the caption", |_| true);
+    assert!(
+        texts_of(&app)
+            .iter()
+            .any(|t| t == "The ring follows the oldest coins here."),
+        "caption drawn when set"
+    );
     let axis_end = rect_of(&app, "in 12 months");
     let n = rect_of(&app, &note);
     assert!(

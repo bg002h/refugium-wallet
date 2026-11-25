@@ -5762,3 +5762,36 @@ fn canvas_c3a_open_ring_empty_amber() {
         assert!(t.dot, "{name}: the wallet's centre dot");
     }
 }
+
+/// RED row (rv-rw218 I-1): with a variant holding the first coins, the ring does not follow this wallet's coins, so the
+/// lanes' caption "The ring follows the oldest coins here." must not show (architect rw169 Q2's own condition).
+#[test]
+fn rv218_probe_w10_caption_when_variant_holds_first_coins() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+    let vlabel = format!(
+        "member (0, 1) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    );
+    let extra = vec![
+        send_support::wd(&vlabel, "wsh(k0e0v1)#aaaaaaaa", false),
+        send_support::wd("", "wsh(k0e0v1c)#aaaaaaab", true),
+    ];
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+        send_support::out(2, 0, "0.00070000", 40_000, &["wsh(k0e0v1)#aaaaaaaa"]),
+    ];
+    let f = act_outs(
+        &e2_wallets(paths),
+        extra,
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    assert!(
+        s.lanes_caption.is_empty(),
+        "caption claims the ring follows this wallet's coins: {:?}",
+        s.lanes_caption
+    );
+}

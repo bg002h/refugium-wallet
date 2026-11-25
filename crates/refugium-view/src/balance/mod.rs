@@ -775,6 +775,7 @@ impl BalanceModel {
             for l in &mut screen.lanes {
                 l.oldest = false;
             }
+            screen.lanes_caption.clear();
         }
         Some(screen)
     }
