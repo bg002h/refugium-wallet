@@ -4515,13 +4515,19 @@ fn c3f_g3_n1_numbered_stepper() {
     }
     let (two, save) = (rect_of(&app, "2"), rect_of(&app, "Save for signing"));
     assert!(two.0 + two.2 <= save.0 + 1.0, "the 2 before its label");
-    assert!((two.1 + two.3 / 2.0 - (save.1 + save.3 / 2.0)).abs() < 6.0, "one row");
+    assert!(
+        (two.1 + two.3 / 2.0 - (save.1 + save.3 / 2.0)).abs() < 6.0,
+        "one row"
+    );
     // Step 2: the first step carries the tick, no "1".
     let a = app.global::<mr_gui::ui::ActionBridge>();
     a.set_has_step2(true);
     a.set_step2_text("Review".into());
     pump_until(&app, "step 2", |_| true);
-    assert!(!texts_of_all(&app).iter().any(|t| t == "1"), "step 1 is ticked, not numbered");
+    assert!(
+        !texts_of_all(&app).iter().any(|t| t == "1"),
+        "step 1 is ticked, not numbered"
+    );
     let tick = common::paths(app.window())
         .into_iter()
         .any(|p| p.within("ActionStepper") && p.commands.contains("M5 12l5 5"));
@@ -4574,5 +4580,8 @@ fn c3f_g3_n10_transaction_card() {
         card.is_some(),
         "no card holding {head:?}, {review:?} and the Save button {sp:?}"
     );
-    assert!(head.1 < review.1 && review.1 < sp.y, "heading, review, Save in order");
+    assert!(
+        head.1 < review.1 && review.1 < sp.y,
+        "heading, review, Save in order"
+    );
 }
