@@ -60,7 +60,15 @@ const DESCRIPTORS: usize = 34;
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 /// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
 /// them in base64.
-const PSBT_B64: &str = "cHNidP8BAA==";
+/// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
+/// bytes pay it, so the scripted Build asserts the export gives it.
+const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
+/// The PSBT `walletcreatefundedpsbt` gives, in base64 (bug hunt fix review r3 F1: Build checks the
+/// bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0), each input's
+/// `witness_utxo` at its `listunspent` amount (150,000 and 50,000 sat), paying [`PAY`] 150,000 sat
+/// and the change address [`CHANGE0`] 49,859 sat. Generated once with `bitcoin` 0.32 (the shape of
+/// refugium-view's `send_support::psbt_bytes`).
+const PSBT_B64: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
 /// Seed words, refused by every round field (UI §4.6.1).
 const SEED_WORDS: &str = "bacon bacon bacon bacon bacon bacon";
 const SEED_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
@@ -257,6 +265,7 @@ fn add_build(sc: &ScriptedCore) {
         Method::GetAddressInfo,
         json!({ "address": PAY, "ismine": false }),
     );
+    assert_eq!(s.change0, CHANGE0, "the change address PSBT_B64 pays");
     sc.reply(Method::DeriveAddresses, json!([s.change0]));
     sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     sc.reply_text(Method::ListUnspent, &unspent());
