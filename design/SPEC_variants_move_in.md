@@ -274,7 +274,7 @@ mr's panel on step 2 carries the hand-out's warnings (M-03/M-04 for an open epoc
 
 Nothing is signed, sent or broadcast by Refugium Wallet; signing and sending are the holder's, with their own tools.
 No seed phrase, plate or key is asked for or read at any step of the move-in: the variant's descriptors are already in
-the node wallet (VM-2), so the line T-VM-20's "Refugium adds it from your seed phrases and Refugium plate" names what
+the node wallet (VM-2), so the line T-VM-20's "Refugium added it from your seed phrases and Refugium plate when it set up this wallet" names what
 Restore's watch step did (VM-12 item 4).
 
 ## VM-9 What the grid and the wallet show after
@@ -344,7 +344,7 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
 | T-VM-19f | step 1 lead, open epoch | The <VCONF> in <VNAME> moves into this Main wallet. <E> has opened to your heirs, so they can spend these coins as soon as the move confirms. | PROPOSED (review r1 I-1 item 9) |
 | T-VM-19g | lead ending, inside the lead | : they open to your heirs <AFTER WHEN>. | PROPOSED (review r1 I-1 item 9; r2 I-2) |
 | T-VM-19h | lead ending, some sooner | : some of them open to your heirs sooner than they do now, at <WHEN h>. | PROPOSED (review r1 I-2) |
-| T-VM-20 | box line 1 | When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs <VSHORT>'s descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version. | board D5 L117 (VM-12 item 4) |
+| T-VM-20 | box line 1 | When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs <VSHORT>'s descriptor to spend these coins: Refugium added it from your seed phrases and Refugium plate when it set up this wallet. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version. | board D5 L117 (VM-12 item 4) |
 | T-VM-21 | box line 2 | Your signer needs <VSHORT>'s policy registered before it signs this. | board D5 L118, Q8 (b) |
 | T-VM-22 | box line 4 | Nothing moves until the signed transaction is sent and confirms. | board D5 L120, Q11 adopted |
 | T-VM-23 | Before head | Before, in <VSHORT> | board D5 L102 |
@@ -396,9 +396,9 @@ Nothing here is new behaviour; it is what the built reads give, stated so the te
    PSBT never mixes two variants' inputs.
 3. The target is wallet (k, e)'s **receive** chain at its next unused index (SP-11's rule for Refresh), not its change
    chain: the change chain is Send's, and a receive address is what the holder can check on a signer.
-4. T-VM-20 is kept verbatim (board, wording final). Its "Refugium adds it from your seed phrases and Refugium plate"
+4. T-VM-20 is the board line with the tense ruled by Brian 2026-11-25 (past tense). Its "Refugium added it from your seed phrases and Refugium plate when it set up this wallet"
    is true of Restore's watch step, which imported the variant's descriptors; the move-in itself asks for and reads
-   nothing secret (VM-8, F11). Listed for WORDING_REVIEW as a question (VM-17 Q-1).
+   nothing secret (VM-8, F11). Listed for WORDING_REVIEW (VM-17 Q-1, ruled).
 5. Amounts carry the unit and 8 decimals (`sbtc`, ruled sBTC with 8 decimals); the boards' "0.37" is illustration.
 6. The Details height uses the built separator " · " (rw#167's Move form), not the board's ", ".
 7. The decoded-PSBT check (VM-7 step 6) and the move-set check before the hand-out (VM-7 step 3) are new against
@@ -560,12 +560,11 @@ new wait (the moved coins' real new opening), with the tick in T-VM-43's form: V
 
 Wallet (k, e)'s moved coins' opening is K4 (VM-2: its label is not read, a seconds wait, a calendar floor, or no height and no calendar date), so no block or date can be named. RULED as STOP-VM-2 and STOP-VM-3 were: the button stays on and the holder confirms; the cannot-tell block names the worst case, that heirs may be able to spend the coins as soon as the move confirms (T-VM-53, T-VM-54, T-VM-55). An epoch that takes deposits or later: T-AC-22 and the tick, BOTH; inside the lead: the tick alone; a no-wait variant: no block. Rejected: the button off (review r2 I-3's T-VM-53), and no block. Row `vm_cannot_tell_block`. No STOP remains.
 
-### Q-1 (wording, not a STOP) T-VM-20's "Refugium adds it from your seed phrases and Refugium plate"
+### Q-1 (wording, RULED) T-VM-20's "Refugium added it from your seed phrases and Refugium plate when it set up this wallet"
 
-The board's line is final and kept. The move-in asks for and reads no seed phrase (VM-8, F11); the descriptor was added
-by Restore's watch step. A holder may read "adds it from your seed phrases" as a request to enter them. For
-WORDING_REVIEW: keep, or a past-tense form such as "Refugium added it from your seed phrases and Refugium plate when it
-set up this wallet" (not proposed for the build).
+RULED by Brian 2026-11-25: the past tense, exact text "Refugium added it from your seed phrases and Refugium plate when
+it set up this wallet" (the board's present-tense "adds it" is replaced). The move-in asks for and reads no seed phrase
+(VM-8, F11); the descriptor was added by Restore's watch step, and the present tense read as a request to enter seeds.
 
 ## VM-18 Not in this spec
 

@@ -744,7 +744,7 @@ fn vm_box_lines() {
     assert_eq!(
         v.box_lines,
         vec![
-            "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs Variant 1's descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.".to_owned(),
+            "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs Variant 1's descriptor to spend these coins: Refugium added it from your seed phrases and Refugium plate when it set up this wallet. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.".to_owned(),
             "Your signer needs Variant 1's policy registered before it signs this.".to_owned(),
             "It can be signed only by a path that spends at any time: Owner.".to_owned(),
             "Nothing moves until the signed transaction is sent and confirms.".to_owned(),

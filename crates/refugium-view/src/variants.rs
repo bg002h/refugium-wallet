@@ -35,7 +35,7 @@ pub const ARRIVES_LABEL: &str = "Arrives in the Main wallet";
 /// T-VM-20: box line 1.
 pub(crate) fn box_line_1(vshort: &str) -> String {
     format!(
-        "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs {vshort}'s descriptor to spend these coins: Refugium adds it from your seed phrases and Refugium plate. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version."
+        "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs {vshort}'s descriptor to spend these coins: Refugium added it from your seed phrases and Refugium plate when it set up this wallet. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version."
     )
 }
 
