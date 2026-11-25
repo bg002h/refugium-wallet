@@ -50,6 +50,8 @@ export global ActionBridge {
     // The texts set once by Rust.
     in property <string> fee-label;
     in property <string> stepper;
+    // T-AC-45: the stepper's spoken text on step 2.
+    in property <string> stepper2;
     in property <string> cancel-label;
     // Canvas Q11 (board D6): step 2's lead, the line under its buttons and its Cancel; the save
     // dialog's heading.
@@ -305,6 +307,7 @@ component StepBadge inherits Rectangle {
     border-color: root.current || root.done ? Theme.ice : Theme.control-edge;
     if root.done: Icon { d: "M5 12l5 5L20 7"; width: 14px; height: 14px; x: 3px; y: 3px; stroke: Theme.ice; }
     if !root.done: Text {
+        accessible-role: none;
         text: root.n;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -318,11 +321,13 @@ component StepBadge inherits Rectangle {
 component ActionStepper inherits HorizontalLayout {
     in property <int> step;
     accessible-role: text;
-    accessible-label: ActionBridge.stepper;
+    // M-2: one label per step; the badges and the step words below are not read again.
+    accessible-label: root.step == 1 ? ActionBridge.stepper : ActionBridge.stepper2;
     alignment: start;
     spacing: Theme.sp-12;
     StepBadge { n: "1"; done: root.step > 1; current: root.step == 1; }
     Text {
+        accessible-role: none;
         text: "What changes";
         vertical-alignment: center;
         font-family: Theme.body;
@@ -332,6 +337,7 @@ component ActionStepper inherits HorizontalLayout {
     Rectangle { width: Theme.sp-12; }
     StepBadge { n: "2"; current: root.step == 2; }
     Text {
+        accessible-role: none;
         text: "Save for signing";
         vertical-alignment: center;
         font-family: Theme.body;

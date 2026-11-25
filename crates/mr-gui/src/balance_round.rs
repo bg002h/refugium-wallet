@@ -333,6 +333,7 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     let a = app.global::<ActionBridge>();
     a.set_fee_label(send_model::FEE_LABEL.into());
     a.set_stepper(action_model::STEPPER.into());
+    a.set_stepper2(action_model::STEPPER_2.into());
     a.set_cancel_label(action_model::CANCEL_LABEL.into());
     a.set_continue_label(action_model::CONTINUE_LABEL.into());
     a.set_details_heading(action_model::picture::DETAILS_HEADING.into());

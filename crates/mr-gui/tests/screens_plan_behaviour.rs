@@ -4598,3 +4598,106 @@ fn c3f_g3_n10_transaction_card() {
         "heading, review, Save in order"
     );
 }
+
+/// architect rw218 RULING 3 (M-2): the action stepper is spoken once per step, its step named.
+#[test]
+fn arc218_m2_stepper_one_label_per_step() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let target = addr_of(0, 0);
+    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    // M-2: one spoken label per step; the badge numerals and step words are not read again.
+    let spoken = |app: &AppWindow, label: &str| -> Vec<(Option<AccessibleRole>, f32)> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|e| (e.accessible_role(), e.absolute_position().y))
+            .collect()
+    };
+    let stepper_y = |app: &AppWindow, label: &str| {
+        let hits = spoken(app, label);
+        assert_eq!(hits.len(), 1, "{label:?}: {hits:?}");
+        assert_eq!(hits[0].0, Some(AccessibleRole::Text), "{label:?}");
+        hits[0].1
+    };
+    let y1 = stepper_y(&app, "Step 1 of 2: What changes");
+    for label in [
+        "What changes · Save for signing",
+        "Save for signing",
+        "1",
+        "2",
+        "Step 2 of 2: Save for signing",
+    ] {
+        assert!(
+            spoken(&app, label).is_empty(),
+            "step 1 reads {label:?}: {:?}",
+            spoken(&app, label)
+        );
+    }
+    assert!(
+        spoken(&app, "What changes")
+            .iter()
+            .all(|(_, y)| *y > y1 + 30.0),
+        "the stepper's own \"What changes\" is read: {:?}",
+        spoken(&app, "What changes")
+    );
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    assert!(!enabled(&app, "Continue"), "off until the sentence");
+    a.invoke_fee_edited("1.5".into());
+    a.invoke_sentence_edited("I know my heir can spend this immediately".into());
+    pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
+    let d = set_descs();
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    let script_continue = || {
+        sc.reply(Method::GetBlockchainInfo, tip());
+        sc.reply(Method::DeriveAddresses, json!([target]));
+        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+        sc.reply_text(
+            Method::ListUnspent,
+            &format!(
+                "[{}, {}]",
+                utxo(1, "0.00150000", &d[0]),
+                utxo(2, "0.00050000", &d[1])
+            ),
+        );
+        sc.reply_text(
+            Method::WalletCreateFundedPsbt,
+            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+        );
+        sc.reply_text(
+            Method::DecodePsbt,
+            &format!(
+                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                 {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
+                 \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+                 {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+            ),
+        );
+    };
+    script_continue();
+    press(&app, "Continue");
+    pump_until(&app, "step 2", |a| {
+        idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    stepper_y(&app, "Step 2 of 2: Save for signing");
+    for label in [
+        "What changes · Save for signing",
+        "Step 1 of 2: What changes",
+        "What changes",
+        "1",
+        "2",
+    ] {
+        assert!(
+            spoken(&app, label).is_empty(),
+            "step 2 reads {label:?}: {:?}",
+            spoken(&app, label)
+        );
+    }
+}
