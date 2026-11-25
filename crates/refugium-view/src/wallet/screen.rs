@@ -347,7 +347,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // opened once the oldest coin's own wait has ended; a date path once its own heights are reached and
             // its date is the label's reached calendar date. One heir is named alone, two as "A and B", three or
             // more as a list "A, B and C" (fold 8); no opened heir, or every heir open, keeps "your heirs".
-            let wait_over = oldest.is_some() && own_open.is_some() && left.is_none();
             let named = s.plain.as_deref().and_then(|plain| {
                 let entries: Vec<&str> = plain.split(crate::balance::plain::PLAIN_SEP).collect();
                 if entries.len() != r.parts.len() {
@@ -356,17 +355,21 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 let (mut opened_who, mut waiting) = (Vec::new(), false);
                 for (part, entry) in r.parts.iter().zip(entries) {
                     let who = entry.split_once(": ")?.0;
-                    let open = match part.kind {
-                        PartKind::Open => continue,
-                        PartKind::Wait | PartKind::Floored => wait_over,
-                        PartKind::Date => part.locks.iter().all(|l| match l {
-                            Lock::FromHeight(h) => u64::try_from(*h).is_ok_and(|h| h <= blocks),
+                    let open = part.kind != PartKind::Open
+                        && part.locks.iter().all(|l| match l {
+                            Lock::AnyTime => true,
+                            Lock::Wait { n, seconds } => {
+                                !seconds && oldest.is_some() && h.saturating_add(*n) <= blocks
+                            }
+                            Lock::FromHeight(x) => u64::try_from(*x).is_ok_and(|x| x <= blocks),
                             Lock::FromDate(d) => {
                                 calendar_reached && r.calendar_date.as_deref() == Some(d.as_str())
                             }
-                            _ => true,
-                        }),
-                    };
+                            Lock::FromNever => false,
+                        });
+                    if part.kind == PartKind::Open {
+                        continue;
+                    }
                     if open {
                         opened_who.push(who);
                     } else {
@@ -374,8 +377,11 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     }
                 }
                 match (waiting, opened_who.as_slice()) {
-                    (true, [one]) => Some((*one).to_owned()),
-                    (true, [init @ .., last]) => Some(format!("{} and {last}", init.join(", "))),
+                    (true, []) => Some(None),
+                    (true, [one]) => Some(Some((*one).to_owned())),
+                    (true, [init @ .., last]) => {
+                        Some(Some(format!("{} and {last}", init.join(", "))))
+                    }
                     _ => None,
                 }
             });
@@ -387,18 +393,21 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     None => format::block(d),
                 };
                 match &named {
-                    Some(who) => texts::card_open_epoch_named(&e, who, &at),
-                    None => texts::card_open_epoch(&e, &at),
+                    Some(Some(who)) => Some(texts::card_open_epoch_named(&e, who, &at)),
+                    Some(None) => None,
+                    None => Some(texts::card_open_epoch(&e, &at)),
                 }
             });
+            let opened = opened.flatten();
             // C3f G3-N18: an epoch opened by its calendar date says so in the date's own form.
             let opened = opened.or_else(|| {
                 r.calendar_date
                     .as_ref()
                     .filter(|_| calendar_reached)
-                    .map(|d| match &named {
-                        Some(who) => texts::card_open_calendar_named(&e, who, d),
-                        None => texts::card_open_calendar(&e, d),
+                    .and_then(|d| match &named {
+                        Some(Some(who)) => Some(texts::card_open_calendar_named(&e, who, d)),
+                        Some(None) => None,
+                        None => Some(texts::card_open_calendar(&e, d)),
                     })
             });
             let own = left.map(|n| {
