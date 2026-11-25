@@ -594,7 +594,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             if f.unconfirmed == 0 {
                 rows.push(row(
                     &format!("After this, the {} cell", epoch_title(f.e)),
-                    "Empty".to_owned(),
+                    "Empty; the arrival banner clears".to_owned(),
                 ));
             }
         }
@@ -605,6 +605,9 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Board D5:31 (canvas C3d item 3, G3-A1): the Move forward Details row after the move.
+    const EMPTY_ROW: &str = "Empty; the arrival banner clears";
 
     const LABEL: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 00000000)";
 
@@ -733,7 +736,7 @@ mod tests {
             f.kind = ActionKind::Move;
             f.t = 2;
             f.unconfirmed = unconfirmed;
-            details(&f).iter().any(|r| r.value == "Empty")
+            details(&f).iter().any(|r| r.value == EMPTY_ROW)
         };
         assert!(has(0));
         assert!(!has(5_000));
@@ -834,8 +837,8 @@ mod tests {
         );
     }
 
-    /// W-A2-5: a date refuge's Before caption carries the same date estimate as After, and Details
-    /// names no banner.
+    /// W-A2-5: a date refuge's Before caption carries the same date estimate as After. (Canvas C3d
+    /// item 3, G3-A1: Details carries the board's "arrival banner clears" clause again.)
     #[test]
     fn walka2_5_move_date_forms() {
         let mut f = facts(Some(100), None);
@@ -851,8 +854,7 @@ mod tests {
             p.before_caption
         );
         let d = details(&f);
-        assert!(d.iter().all(|r| !r.value.contains("banner")), "{d:?}");
-        assert!(d.iter().any(|r| r.value == "Empty"), "{d:?}");
+        assert!(d.iter().any(|r| r.value == EMPTY_ROW), "{d:?}");
     }
 
     const TGT_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
