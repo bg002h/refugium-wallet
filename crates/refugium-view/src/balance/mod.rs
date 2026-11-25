@@ -707,6 +707,7 @@ impl BalanceModel {
             kind: v.kind(k, e),
             d,
             move_target,
+            date_passed: v.date_passed(k, e),
         });
         // The picture's state is the grid's own cell for the wallet (ring, tag, blocks left).
         let cell = self

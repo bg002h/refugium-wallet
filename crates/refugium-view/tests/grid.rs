@@ -2715,3 +2715,55 @@ fn grp_move_target_stops_at_the_hand_out_limit() {
     fx.read.epochs.limit = vec![Some(0)];
     assert_eq!(on(&fx), Some(false), "target 1 beyond the limit 0");
 }
+
+#[test]
+fn grid_later_floored_date_part_is_not_reached() {
+    // Epoch 0 is open (set_o: first receivable epoch 1; d = 3). Part A is floored by the earliest
+    // date 2033-05-18 and waits 52,560 blocks; part B is floored by a LATER date 2040-01-01 and
+    // waits 100. Only the earliest date is the one the epoch's opening reaches, so B holds: the
+    // coin opens at h + 52,560, never at h + 100.
+    let paths = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks; \
+                 @2 from 2040-01-01 and each UTXO's confirmation + 100 blocks";
+    let mut fx = Fx::at(1_300_000);
+    fx.paths(2, 0, 0, paths);
+    fx.set_o(2, Epoch(1)).set_d(2, Epoch(3));
+    fx.coin(2, 0, 0, 1_299_990, 50_000);
+    let g = fx.grid();
+    assert_eq!(first_f(&g, 2, 0), Some(1_299_990 + 52_560));
+}
+
+#[test]
+fn rw207_grid_open_epoch_before_its_date_keeps_the_wait() {
+    let mut fx = Fx::at(1_300_000);
+    fx.paths(
+        2,
+        0,
+        0,
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18",
+    );
+    fx.set_o(2, Epoch(1)).set_d(2, Epoch(3));
+    fx.coin(2, 0, 0, 1_299_990, 50_000);
+    fx.read.epochs.time_axis = vec![None, None, Some((2_000_000_000, 31_536_000))];
+    assert_eq!(first_f(&fx.grid(), 2, 0), Some(1_352_550));
+    fx.read.epochs.time_axis = vec![None, None, Some((1_800_000_000, 31_536_000))];
+    assert_eq!(
+        first_f(&fx.grid(), 2, 0),
+        Some(1_300_000),
+        "a passed date opens at the tip"
+    );
+}
+
+#[test]
+fn rw207_date_passed_is_the_time_deadline_below_the_mtp() {
+    let mut v = refugium_view::epoch::EpochValues {
+        mediantime: 2_000_000_000,
+        time_axis: vec![None, Some((1_968_464_000, 31_536_000))],
+        ..Default::default()
+    };
+    assert!(!v.date_passed(1, 1), "D = MTP is not below it");
+    assert!(v.date_passed(1, 0));
+    assert!(v.date_passed(0, 7));
+    v.mediantime = 2_000_000_001;
+    assert!(v.date_passed(1, 1));
+    assert!(!v.date_passed(1, u64::MAX));
+}

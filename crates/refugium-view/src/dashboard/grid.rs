@@ -427,11 +427,13 @@ fn axis_of(read: &GridRead, k: usize) -> Axis {
 
 /// The opening heights of a coin confirmed at `h` (`None`: unconfirmed) under `r` (GR-2): on the
 /// date path (parts with a `from` lock and no wait) and on the wait path (parts with a wait).
-/// A part opens at the latest of its locks; a part with a date lock counts only once epoch e is
-/// open (the date is reached), and then a part of nothing but that date opens at `blocks`.
+/// A part opens at the latest of its locks; a part with a date lock counts only once the date is
+/// reached (`open`: the epoch open and its time deadline passed) and only for the label's earliest
+/// date, and then a part of nothing but that date opens at `blocks`.
 fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64>, Option<u64>) {
     let mut date = None::<u64>;
     let mut wait = None::<u64>;
+    let earliest = r.earliest_date();
     for p in r.parts.iter().filter(|p| p.kind != PartKind::Open) {
         let mut at = 0u64;
         let mut only_date = true;
@@ -452,8 +454,9 @@ fn openings(r: &Reading, h: Option<u64>, blocks: u64, open: bool) -> (Option<u64
                         Err(_) => ok = false,
                     }
                 }
-                Lock::FromDate(_) => {
-                    if !open {
+                Lock::FromDate(d) => {
+                    // Only the earliest date is the one a reached date reaches (rw#143 C-A).
+                    if !open || Some(d.as_str()) != earliest {
                         ok = false;
                     }
                 }
@@ -493,7 +496,8 @@ fn build_cell(read: &GridRead, k: usize, e: u64) -> Cell {
     } else {
         read.epochs.kind(k, e)
     };
-    let open = kind == Some(Kind::Open);
+    // A date counts once the epoch is open and its time deadline is passed (SP-2 Unordered locks).
+    let open = kind == Some(Kind::Open) && read.epochs.date_passed(k, e);
     let sum = |f: &dyn Fn(&GridWallet, &GridCoin) -> bool| {
         wallets
             .iter()
