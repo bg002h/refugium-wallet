@@ -1205,7 +1205,8 @@ component LabelCard inherits Rectangle {
     in property <length> rows-top;
     property <bool> held: GridBridge.drag-k == root.r.k;
     width: 224px;
-    height: 203px;
+    // Board D1: the card fills the row, 7 px under its top down to the tiles' bottom edge (5 px above the row's).
+    height: root.r.h - 12px;
     background: root.held ? Theme.panel-deep : Theme.card;
     border-top-left-radius: 14px;
     border-top-right-radius: 0px;

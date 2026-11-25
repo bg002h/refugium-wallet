@@ -467,7 +467,50 @@ fn grp_panel_replaces_stub() {
     let _ = CHECK_AGAIN_TEXT;
 }
 
-/// GR-4.3, GR-4.4: the card 224 x 203 px, name, rule line, row total, accessible name T-GR-14, role groupbox;
+/// Board D1 (supersedes GR-4.3's 203 px; no TRACE row): the label card fills its row, its bottom edge on the
+/// bottom of the row's epoch tiles (within 1 px), its top unchanged (7 px under the row top), at every row
+/// height the fixtures give: the one-refuge read at 1440 and 1000 px, the three-refuge read at 1440 px.
+#[test]
+fn grp_label_card_fills_row() {
+    for (width, refuges) in [(1440.0, 1), (1000.0, 1), (1440.0, 3)] {
+        let app = dashboard_at(width);
+        if refuges == 3 {
+            three(&app);
+        }
+        let mut cards: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "LabelCard").collect();
+        cards.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+        assert_eq!(cards.len(), refuges, "the refuges drawn");
+        let cells: Vec<ElementHandle> =
+            ElementHandle::find_by_element_type_name(&app, "GridCell").collect();
+        let mut heights = Vec::new();
+        for (i, card) in cards.iter().enumerate() {
+            let top = card.absolute_position().y;
+            let next = cards
+                .get(i + 1)
+                .map_or(f32::MAX, |n| n.absolute_position().y);
+            let bottom = cells
+                .iter()
+                .map(|c| (c.absolute_position().y, c.size().height))
+                .filter(|(y, _)| *y >= top && *y < next)
+                .map(|(y, h)| y + h)
+                .fold(f32::MIN, f32::max);
+            assert!(bottom > top, "row {i} has epoch tiles");
+            let card_bottom = top + card.size().height;
+            assert!(
+                (card_bottom - bottom).abs() <= 1.0,
+                "row {i} at {width}: card bottom {card_bottom} vs tile bottom {bottom}"
+            );
+            heights.push(card.size().height);
+        }
+        assert!(
+            heights.iter().all(|h| *h > 203.0),
+            "taller than the old 203 px: {heights:?}"
+        );
+    }
+}
+
+/// GR-4.3, GR-4.4: the card 224 px wide (its height is the row's fill, `grp_label_card_fills_row`), name, rule line, row total, accessible name T-GR-14, role groupbox;
 /// rows the tallest cell plus 32 px.
 #[test]
 fn grp_label_card() {
@@ -477,12 +520,7 @@ fn grp_label_card() {
     assert!(!cards.is_empty());
     let k = cards.len();
     for card in &cards {
-        let s = card.size();
-        assert_eq!(
-            (s.width, s.height),
-            (224.0, 203.0),
-            "the card is 224 x 203 px"
-        );
+        assert_eq!(card.size().width, 224.0, "the card is 224 px wide");
         assert_eq!(card.accessible_role(), Some(AccessibleRole::Groupbox));
         let name = card.accessible_label().unwrap_or_default().to_string();
         assert!(
