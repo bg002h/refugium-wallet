@@ -1862,7 +1862,10 @@ fn vm_build_decoded_mismatch_stops() {
     let outs = f.outs.clone();
     let set = f.move_set();
     let mut decoded = f.good_decoded(&set);
-    decoded.push(("tb1qsomeoneelse", "0.00000001".to_owned()));
+    decoded.push((
+        "tb1qvj940lnx02qk7hn75gm4rx3ldxaeg9wfdpsngxmav0eftcy2t5gsy43far",
+        "0.00000001".to_owned(),
+    ));
     f.script_continue(Some((&outs, &set, &decoded)));
     f.go().unwrap();
     assert!(!f.a.at_step2());
@@ -1905,9 +1908,59 @@ fn vm_build_decoded_fee_lie_stops() {
             refugium_node::core::Method::GetReceivedByAddress,
             "0.00000000",
         );
-        send_support::script_funded(&f.sc, "0.00000141", -1);
+        let psbt = f.set_psbt(&decoded, &decoded_set);
+        send_support::script_funded_psbt(&f.sc, "0.00000141", -1, &psbt);
         f.script_decode_set(&decoded, &decoded_set);
         f.go().unwrap();
+        assert!(!f.a.at_step2(), "{case}");
+        assert!(f.a.psbt().is_none(), "{case}: no PSBT kept");
+        assert_eq!(f.view().result, vec![T_VM_35.to_owned()], "{case}");
+    }
+}
+
+/// Bug hunt 2026-11-25 fix review r3 F1: the move-in checks the PSBT bytes it holds, not only
+/// `decodepsbt`'s account of them, which here always describes the honest move to the target.
+#[test]
+fn vm_build_psbt_bytes_lie_stops() {
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    for case in ["honest", "bytes pay another address", "bytes hide a fee"] {
+        let mut f = open_fx(board(), 1, "1.5");
+        let outs = f.outs.clone();
+        let set = f.move_set();
+        let decoded = f.good_decoded(&set);
+        let mut lie = decoded.clone();
+        let sum: u64 = set.iter().map(|(_, v)| *v).sum();
+        match case {
+            "bytes pay another address" => lie[0].0 = FOREIGN,
+            "bytes hide a fee" => lie[0].1 = core_amount(sum - 141 - 10_000),
+            _ => {}
+        }
+        f.script_continue(None);
+        f.sc.reply_text(
+            refugium_node::core::Method::ListUnspent,
+            &balance_support::unspent(&outs),
+        );
+        f.sc.reply(
+            refugium_node::core::Method::DeriveAddresses,
+            serde_json::json!([TARGET]),
+        );
+        f.sc.reply_text(
+            refugium_node::core::Method::GetReceivedByAddress,
+            "0.00000000",
+        );
+        let psbt = f.set_psbt(&lie, &set);
+        send_support::script_funded_psbt(&f.sc, "0.00000141", -1, &psbt);
+        f.script_decode_set(&decoded, &set);
+        f.go().unwrap();
+        if case == "honest" {
+            assert!(f.a.at_step2(), "{case}: {:?}", f.view().result);
+            assert_eq!(
+                f.a.psbt(),
+                Some(psbt.as_slice()),
+                "{case}: the bytes are held"
+            );
+            continue;
+        }
         assert!(!f.a.at_step2(), "{case}");
         assert!(f.a.psbt().is_none(), "{case}: no PSBT kept");
         assert_eq!(f.view().result, vec![T_VM_35.to_owned()], "{case}");
@@ -1940,7 +1993,9 @@ fn vm_core_refusal_shown() {
     f.sc.reply_text(Method::ListUnspent, &balance_support::unspent(&outs));
     f.sc.reply(Method::DeriveAddresses, serde_json::json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
-    send_support::script_funded(&f.sc, "0.00000141", -1);
+    let set = f.move_set();
+    let psbt = f.set_psbt(&f.good_decoded(&set), &set);
+    send_support::script_funded_psbt(&f.sc, "0.00000141", -1, &psbt);
     f.sc.fail(Method::DecodePsbt, Failure::Http { status: 503 });
     f.go().unwrap();
     // A transport error is the node's own row (R1): the node is Not reachable, step 1 is not

@@ -10,8 +10,10 @@
 //! result back ([`super::SendModel::finish_build`]).
 
 use std::collections::HashMap;
+use std::str::FromStr;
 
 use base64::Engine;
+use miniscript::bitcoin::{Address, Psbt, ScriptBuf};
 use mr_codec::api::{AddressRequest, ScriptedIo, TipRequest, WatchDescriptor};
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
@@ -107,6 +109,9 @@ pub(crate) struct Built {
     pub(crate) spent_matches: bool,
     /// The sum of the outputs given, at `listunspent`'s amounts, in satoshis.
     pub(crate) selected_sum: u64,
+    /// Whether the PSBT bytes `psbt` (what is kept, saved and signed) are the transaction
+    /// `decodepsbt` described, input by input and output by output ([`bytes_agree`]).
+    pub(crate) bytes_agree: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
 }
@@ -116,9 +121,16 @@ impl Built {
     /// `address` that is not marked change: the move-in's check (VM-7 step 5), also made for
     /// Refresh the wait and Move forward (bug hunt 2026-11-25 wallet#3).
     pub(crate) fn sweeps_to(&self, address: &str) -> bool {
-        self.spent_matches
-            && self.balances()
-            && matches!(&self.outputs[..], [o] if o.address == address && !o.change)
+        self.sound()
+            && matches!(&self.outputs[..], [o] if same_address(&o.address, address) && !o.change)
+    }
+
+    /// Whether the PSBT bytes are what `decodepsbt` described ([`bytes_agree`], bug hunt
+    /// 2026-11-25 fix review r3 F1), it spends exactly the outputs given, and its values
+    /// balance ([`Built::balances`]). Every other check reads `outputs`, which the bytes then
+    /// hold exactly.
+    fn sound(&self) -> bool {
+        self.bytes_agree && self.spent_matches && self.balances()
     }
 
     /// Whether the values balance (bug hunt 2026-11-25 fix review r2 F1): the decoded inputs'
@@ -142,18 +154,19 @@ impl Built {
     /// at the cross-checked `change` address; with "Send everything", its one output pays `pay`
     /// and none is change.
     pub(crate) fn pays(&self, pay: &str, amount: Option<u64>, change: Option<&str>) -> bool {
-        if !self.spent_matches || !self.balances() {
+        if !self.sound() {
             return false;
         }
         match amount {
-            None => matches!(&self.outputs[..], [o] if o.address == pay && !o.change),
+            None => matches!(&self.outputs[..], [o] if same_address(&o.address, pay) && !o.change),
             Some(a) => {
                 let (chg, paid): (Vec<&ReviewOutput>, Vec<&ReviewOutput>) =
                     self.outputs.iter().partition(|o| o.change);
-                let paid_ok = matches!(&paid[..], [o] if o.address == pay && o.sats == a);
+                let paid_ok =
+                    matches!(&paid[..], [o] if same_address(&o.address, pay) && o.sats == a);
                 let change_ok = match &chg[..] {
                     [] => true,
-                    [o] => change == Some(o.address.as_str()),
+                    [o] => change.is_some_and(|c| same_address(&o.address, c)),
                     _ => false,
                 };
                 paid_ok && change_ok
@@ -389,13 +402,78 @@ fn decoded(raw: &RawValue, changepos: i64) -> Option<(Vec<ReviewOutput>, usize, 
             })
         })
         .collect::<Option<Vec<_>>>()?;
-    let inputs = list(&top, "inputs")?;
-    let mut sum: u64 = 0;
-    for i in &inputs {
-        let utxo = object(i.get("witness_utxo")?)?;
-        sum = sum.checked_add(sats(utxo.get("amount")?.get())?)?;
+    let amounts = decoded_amounts(raw)?;
+    let sum = amounts.iter().try_fold(0u64, |s, a| s.checked_add(*a))?;
+    Some((outputs, amounts.len(), sum))
+}
+
+/// `decodepsbt`'s `inputs[i].witness_utxo.amount`, in satoshis (`None` when an input has none).
+fn decoded_amounts(raw: &RawValue) -> Option<Vec<u64>> {
+    let top = object(raw)?;
+    list(&top, "inputs")?
+        .iter()
+        .map(|i| sats(object(i.get("witness_utxo")?)?.get("amount")?.get()))
+        .collect()
+}
+
+/// The script an address pays to (`None`: not an address). Only the script is compared, so
+/// the network is not checked here: Pay to's was by `validateaddress`, the change and target
+/// addresses' by the cross-check against mr.
+fn script_of(address: &str) -> Option<ScriptBuf> {
+    Address::from_str(address)
+        .ok()
+        .map(|a| a.assume_checked().script_pubkey())
+}
+
+/// Whether two addresses pay to the same script (both readable).
+fn same_address(a: &str, b: &str) -> bool {
+    matches!((script_of(a), script_of(b)), (Some(x), Some(y)) if x == y)
+}
+
+/// Bug hunt 2026-11-25 fix review r3 F1: whether `psbt`, the bytes Core's
+/// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
+/// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
+/// node's account of them. The bytes must parse as a PSBT whose unsigned transaction spends
+/// `decodepsbt`'s `tx.vin` in order; each input carries `witness_utxo` of exactly
+/// `decodepsbt`'s amount for it, which is `listunspent`'s for that output among `mine`; an
+/// input that carries `non_witness_utxo` has it be the transaction it spends (its txid), whose
+/// output at the input's vout is exactly `witness_utxo` (so a signer that prefers it signs for
+/// the same amount); and the outputs are `outputs`, in order, by script and exact satoshis.
+fn bytes_agree(psbt: &[u8], raw: &RawValue, outputs: &[ReviewOutput], mine: &[&Unspent]) -> bool {
+    bytes_agree_at(psbt, raw, outputs, mine).is_some()
+}
+
+fn bytes_agree_at(
+    psbt: &[u8],
+    raw: &RawValue,
+    outputs: &[ReviewOutput],
+    mine: &[&Unspent],
+) -> Option<()> {
+    let p = Psbt::deserialize(psbt).ok()?;
+    let tx = &p.unsigned_tx;
+    let vin = decoded_vin(raw)?;
+    let amounts = decoded_amounts(raw)?;
+    let n = vin.len();
+    (tx.input.len() == n && p.inputs.len() == n && amounts.len() == n).then_some(())?;
+    for ((txin, input), ((txid, vout), amount)) in
+        tx.input.iter().zip(&p.inputs).zip(vin.iter().zip(&amounts))
+    {
+        let at = txin.previous_output;
+        (at.txid.to_string() == *txid && u64::from(at.vout) == *vout).then_some(())?;
+        let utxo = input.witness_utxo.as_ref()?;
+        let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
+        (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
+        if let Some(prev) = &input.non_witness_utxo {
+            (prev.compute_txid() == at.txid).then_some(())?;
+            (prev.output.get(usize::try_from(at.vout).ok()?) == Some(utxo)).then_some(())?;
+        }
     }
-    Some((outputs, inputs.len(), sum))
+    (tx.output.len() == outputs.len()).then_some(())?;
+    for (out, shown) in tx.output.iter().zip(outputs) {
+        let script = script_of(&shown.address)?;
+        (out.value.to_sat() == shown.sats && out.script_pubkey == script).then_some(())?;
+    }
+    Some(())
 }
 
 /// `decodepsbt`'s `tx.vin` as (txid, vout).
@@ -693,6 +771,7 @@ fn fund(
         .ok_or(unreadable(Method::ListUnspent))?;
     let descs: Vec<Option<&str>> = mine.iter().map(|o| o.desc.as_deref()).collect();
     let vsize = tx_weight(&raw).and_then(|w| super::rate::vsize(w, &descs));
+    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine);
     Ok(Built {
         psbt,
         outputs,
@@ -709,6 +788,7 @@ fn fund(
             v == m
         }),
         selected_sum,
+        bytes_agree,
         change_name: None,
     })
 }
