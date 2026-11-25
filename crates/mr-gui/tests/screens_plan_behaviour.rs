@@ -3335,7 +3335,7 @@ fn journey_back_to_start_from_wallet() {
     press(&app, "Back to start");
     settle(&app);
     assert_eq!(route(&app), Route::Start);
-    assert!(has_label(&app, "Create a New Refugium"), "Start's entries");
+    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
     assert!(!has_label(&app, "Refresh the wait"), "the wallet is gone");
     assert!(!has_label(&app, "Confirmed"), "the dashboard is gone");
 }

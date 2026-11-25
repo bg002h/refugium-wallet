@@ -533,7 +533,7 @@ fn m4_start_refusal_arrives_in_220ms() {
     // The start screen's own entrance (M6) is over before the refusal arrives.
     let _ = rects(app.window());
     ms(900);
-    pointer_origin(&app, "Create a New Refugium");
+    pointer_origin(&app, "Create a Refugium");
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
         .set_open_refusal("Nothing to open here.".into());
@@ -658,7 +658,7 @@ fn m4_job_line_after_a_key_arrives_at_once() {
 fn m4_start_refusal_after_a_key_arrives_at_once() {
     let app = start_app();
     ms(900);
-    pointer_origin(&app, "Create a New Refugium");
+    pointer_origin(&app, "Create a Refugium");
     key_origin(&app);
     let before = rects(app.window());
     app.global::<SaveLoadBridge>()
@@ -1418,7 +1418,7 @@ fn m11_minted_icon_and_title_show_at_once_by_key() {
 fn rw126_key_inside_a_dialog_then_next_dialog_shows_at_once() {
     let app = start_app();
     ms(900);
-    pointer_origin(&app, "Create a New Refugium");
+    pointer_origin(&app, "Create a Refugium");
     let sl = app.global::<SaveLoadBridge>();
     sl.set_mint_question("Mint it?".into());
     let _ = boxes(app.window());
