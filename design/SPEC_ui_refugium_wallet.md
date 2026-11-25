@@ -976,7 +976,7 @@
 > texts no longer say member: a Balance or Send row is an epoch of a refuge, and mr's member (0, 0)
 > is "this refuge's Origin epoch" (§12.2, §12.3); (3) restarting a wait is "refresh", never "move" (§8.3
 > heir 1's note; S4 §S4-5 and the short-wait warning); (4) D12's visual exception is withdrawn: the
-> rail disc and the step kicker show Arabic numerals ("STEP 2 OF 9", "STEP 2 OF 6", "STEP 2 OF 10"), and
+> rail disc and the step kicker show Arabic numerals ("CREATE A REFUGIUM · STEP 2 OF 9", "OPEN A REFUGIUM FROM ITS PLATES · STEP 2 OF 6", "CREATE A REFUGIUM · STEP 2 OF 10"), and
 > Roman numerals mean epochs only (D9); this replaces D24-E18's Roman discs and kickers. Why: one word
 > for each thing a holder sees, and a step number that never reads as an epoch.
 > **GUI title line: erratum D24-E38** (Brian 2026-11-17, S-B; `agent-reports/architect-title-line-texts.md`). Balance rows and Send's From items show a title line, "<REFUGE> · <epoch>": <REFUGE> the refuge's name from the setup's kit notes, else its shape in words (lead path "Owner" or "<m>-of-<n>", its longest wait ", wait <N days>"; then each "<m>-of-<n>", each "a path with no key", and last its one-key paths, "heir or emergency key" / "<two> heirs or emergency keys" ("heir" / "<two> heirs" for a preset-made setup, whose one-key paths are heirs', PM-1)), a later equal one numbered " 2", " 3"; in capitals; <epoch> as §5.4 writes it. Spoken "<Refuge>, <epoch's accessible name>". mr's label stays beneath, smaller.
@@ -4394,7 +4394,7 @@ card `mr1q2qyytesqqsgqprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcfk6qa6dkvly3
 **Numerals** [D24-E18, D24-E37] (signet walk 2, W-37). As D12 says, the rail disc and the step
 kicker are Arabic: the rail disc of step n shows 1 to 9 (Create; steps 6 to 9 too, in
 their disabled rows) or 1 to 6 (Restore, §12.1), and each step page starts with the
-kicker "STEP <n> OF 9" (Create) or "STEP <n> OF 6" (Restore), in
+kicker "CREATE A REFUGIUM · STEP <n> OF 9" (Create; "CREATE A REFUGIUM · STEP <n> OF 10" on Build my own) or "OPEN A REFUGIUM FROM ITS PLATES · STEP <n> OF 6" (Restore), in
 capitals, spoken "Step <n> of 9" or "Step <n> of 6". Every spoken text and every other
 text uses Arabic numbers; a rail step is still spoken "Step <n>, <its title>, <its
 state>" (for example "Step 2, People and roles, current step"). The kicker is not a selectable
@@ -5592,7 +5592,7 @@ sets nor changes the session's setup (MD24-3). Why: Brian 2026-10-19 accepted MD
 makes no wallet), so it cannot bring back the per-wallet facts S3 removes.
 
 The flow has a step rail of six steps, each a screen; every step can be revisited.
-The rail discs show 1 to 6, and each step page starts with the kicker "STEP <n>
+The rail discs show 1 to 6, and each step page starts with the kicker "OPEN A REFUGIUM FROM ITS PLATES · STEP <n>
 OF 6", spoken "Step <n> of 6", then its title in the page title role: the step's rail
 title ("Card", "Key plates", "Seat checks", "Check", "Watch wallet"), or, on step 1, the Node
 form's own title "Node" (§8.3 "Numerals", §5.2 "Type roles") [D24-E18, D24-E19]. With
