@@ -102,6 +102,10 @@ pub fn card_open_epoch(epoch: &str, about: &str) -> String {
         "{epoch} itself opened to your heirs at {about}, so the wait no longer holds them back."
     )
 }
+/// The same sentence for an epoch opened by its calendar date (C3f G3-N18; the board draws the height form).
+pub fn card_open_calendar(epoch: &str, date: &str) -> String {
+    format!("{epoch} itself opened to your heirs on {date}, so the wait no longer holds them back.")
+}
 /// The Activity card's heading (W-A2-2): the list is the coins held, not a transaction history.
 pub const ACTIVITY_HEADING: &str = "Activity";
 /// The line under that heading (W-A2-2).

@@ -4885,6 +4885,24 @@ fn c3f_g2_w10_lanes_caption() {
     assert!(Wal::new(DATE_H).screen().lanes_caption.is_empty());
 }
 
+/// C3f G3-N18 (board R5): the open epoch whose own opening is a calendar date (no height) also gets the second
+/// sentence, in the date's own form.
+#[test]
+fn c3f_g3_n18_open_epoch_wait_card_calendar_date() {
+    let s = Wal::new(WAIT_CAL)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(
+        s.card,
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs on 2033-05-18, so the wait no longer holds them back."
+                .to_owned()
+        ]
+    );
+}
+
 /// A wait wallet whose coins a date inside the lead can open (a calendar date not reached, or a
 /// calendar floor) says Move soon, with no arc and no blocks left; a plain wait in the same
 /// epoch still says Plenty of time (architect rw169 Q1).

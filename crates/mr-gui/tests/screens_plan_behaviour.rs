@@ -535,6 +535,15 @@ fn rect_of(app: &AppWindow, text: &str) -> (f32, f32, f32, f32) {
         .rect
 }
 
+/// The picture's "What changes" heading: the stepper (G3-N1) carries the same words above it, so take the last.
+fn picture_y(app: &AppWindow) -> f32 {
+    common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == "What changes")
+        .map(|t| t.rect.1)
+        .fold(f32::MIN, f32::max)
+}
+
 fn enabled(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label)
         .unwrap_or_else(|| panic!("no button {label:?}"))
@@ -3040,7 +3049,7 @@ fn scpp_action_step1_layout() {
     let boxed = y("Signing and sending");
     let cancel = button(&app, "Cancel").absolute_position().y;
     let cont = button(&app, "Continue").absolute_position().y;
-    let order = [y(lead), y("What changes"), y(heading), fee, boxed, cancel];
+    let order = [y(lead), picture_y(&app), y(heading), fee, boxed, cancel];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
         "lead, picture, block, Fee rate, box, buttons: {order:?}"
@@ -3080,7 +3089,7 @@ fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
     let y = |t: &str| rect_of(&app, t).1;
     let heading = "Your heirs can spend these coins now, and this refresh does not change that";
     assert!(
-        y("What changes") < y(heading),
+        picture_y(&app) < y(heading),
         "the picture comes before the warning card"
     );
     let card = common::boxes(app.window())
@@ -4490,4 +4499,80 @@ fn c3d_item9_g4_r3_1_dashboard_header_glyphs_and_recheck_outlined() {
             assert!(!filled, "Recheck balance is outlined, not frost-filled");
         }
     }
+}
+
+/// Canvas C3f (G3-N1, board D6): the action screens' stepper is two numbered steps, the first ticked once step 2 shows.
+#[test]
+fn c3f_g3_n1_numbered_stepper() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let texts = texts_of_all(&app);
+    for want in ["1", "2", "Save for signing"] {
+        assert!(texts.iter().any(|t| t == want), "no {want:?} in {texts:?}");
+    }
+    let (two, save) = (rect_of(&app, "2"), rect_of(&app, "Save for signing"));
+    assert!(two.0 + two.2 <= save.0 + 1.0, "the 2 before its label");
+    assert!((two.1 + two.3 / 2.0 - (save.1 + save.3 / 2.0)).abs() < 6.0, "one row");
+    // Step 2: the first step carries the tick, no "1".
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_has_step2(true);
+    a.set_step2_text("Review".into());
+    pump_until(&app, "step 2", |_| true);
+    assert!(!texts_of_all(&app).iter().any(|t| t == "1"), "step 1 is ticked, not numbered");
+    let tick = common::paths(app.window())
+        .into_iter()
+        .any(|p| p.within("ActionStepper") && p.commands.contains("M5 12l5 5"));
+    assert!(tick, "a tick before What changes");
+}
+
+/// Canvas C3f (G3-N2, board D5/R5): "Signing and sending" is a card beside the Details card, level with it.
+#[test]
+fn c3f_g3_n2_signing_card_beside_details() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let details = rect_of(&app, a.get_details_heading().as_str());
+    let signing = rect_of(&app, "Signing and sending");
+    assert!(
+        (details.1 - signing.1).abs() < 4.0 && signing.0 > details.0 + 100.0,
+        "Details {details:?} and Signing and sending {signing:?} side by side"
+    );
+}
+
+/// Canvas C3f (G3-N10, board D6 frame 1): step 2's review and Save button are one card headed "The transaction".
+#[test]
+fn c3f_g3_n10_transaction_card() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_has_step2(true);
+    a.set_step2_text("Inputs: 1, 0.05000000 sBTC".into());
+    a.set_save_label("Save unsigned PSBT…".into());
+    pump_until(&app, "step 2", |_| true);
+    let head = rect_of(&app, "The transaction");
+    let review = rect_of(&app, "Inputs: 1, 0.05000000 sBTC");
+    let save = button(&app, a.get_save_label().as_str());
+    let (sp, ss) = (save.absolute_position(), save.size());
+    let card = common::boxes(app.window()).into_iter().find(|b| {
+        b.border_width == 1.0
+            && b.radius == 12.0
+            && b.rect.0 <= head.0
+            && b.rect.1 <= head.1
+            && b.rect.0 + b.rect.2 >= review.0 + review.2
+            && b.rect.1 + b.rect.3 >= sp.y + ss.height
+    });
+    assert!(
+        card.is_some(),
+        "no card holding {head:?}, {review:?} and the Save button {sp:?}"
+    );
+    assert!(head.1 < review.1 && review.1 < sp.y, "heading, review, Save in order");
 }

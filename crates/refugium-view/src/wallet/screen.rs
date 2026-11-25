@@ -351,6 +351,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 };
                 texts::card_open_epoch(&e, &at)
             });
+            // C3f G3-N18: an epoch opened by its calendar date says so in the date's own form.
+            let opened = opened.or_else(|| {
+                r.calendar_date
+                    .as_ref()
+                    .filter(|_| calendar_reached)
+                    .map(|d| texts::card_open_calendar(&e, d))
+            });
             let own = left.map(|n| {
                 texts::card_open_wait_left(&format::wait_text(u32::try_from(n).unwrap_or(u32::MAX)))
             });
