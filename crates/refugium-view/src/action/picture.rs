@@ -15,6 +15,8 @@ use super::ActionKind;
 pub const MONTH_BLOCKS: u64 = 4380;
 /// The Details table's heading.
 pub const DETAILS_HEADING: &str = "Details";
+/// Refresh's middle-box kicker (board SynthConfirm): the coins stay in this wallet.
+pub const SAME_WALLET: &str = "Same wallet";
 /// The Before caption of coins that are open to the heirs now.
 pub const OPEN_NOW: &str = "Open to your heirs now";
 /// The Before caption of a wait that is nearly over.
@@ -60,7 +62,7 @@ pub struct PictureView {
     pub before: TileView,
     /// Under it.
     pub before_caption: String,
-    /// "Into" (canvas Q16: both actions).
+    /// "Same wallet" (Refresh) or "Into" (Move forward and the move-in).
     pub into_head: &'static str,
     /// The refuge's name.
     pub into_refuge: String,
@@ -158,6 +160,30 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
         (None, Some(c)) => Some(format!("or on {e}'s date, {c}, if that comes first")),
         (None, None) => None,
     }
+}
+
+/// The time line under Refresh's picture (board SynthConfirm): "now ends <DATE>" the oldest coins'
+/// opening while a wait runs, "ended <DATE>" (coordinator wording 2026-11-25) when they are open
+/// already, and "will end <DATE>" the new wait's. The dates are the ones the Details rows give;
+/// `None` when the new wait has no height to give or a date cannot be told.
+fn time_line(
+    r: &Reading,
+    f: &Facts,
+    wait: u64,
+    open: Option<u64>,
+    new_open: Option<u64>,
+) -> Option<TimeLine> {
+    let src_open = f.src_kind == Some(Kind::Open);
+    let now_ends = match open {
+        Some(h) => format!("now ends {}", about(h, f)?),
+        None if src_open => format!("ended {}", about(u64::try_from(r.epoch_date?).ok()?, f)?),
+        None => format!("ended {}", about(open_now(r, f)?, f)?),
+    };
+    let will = new_open.or_else(|| src_open.then(|| f.blocks + 1 + wait))?;
+    Some(TimeLine {
+        now_ends,
+        will_end: format!("will end {}", about(will, f)?),
+    })
 }
 
 /// The ring's centre for `left` blocks of a `wait`-block wait (canvas Q12): "<n>" and
@@ -355,17 +381,12 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let of = months(wait);
             let (after, after_caption, new_open) =
                 after_tile(&r, f, f.e, of, wait, f.src_kind == Some(Kind::Open));
-            let time_line = open.zip(new_open).and_then(|(a, b)| {
-                Some(TimeLine {
-                    now_ends: format!("now ends {}", about(a, f)?),
-                    will_end: format!("will end {}", about(b, f)?),
-                })
-            });
+            let time_line = time_line(&r, f, wait, open, new_open);
             Some(PictureView {
                 before_head: "Before, oldest coins".to_owned(),
                 before,
                 before_caption,
-                into_head: "Into",
+                into_head: SAME_WALLET,
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.e),
                 into_amount: sbtc(f.confirmed),
@@ -986,13 +1007,56 @@ mod tests {
         assert!(!d.iter().any(|r| r.label == "Their new wait ends"));
     }
 
-    /// Canvas Q16: both actions label the middle box "Into".
+    /// Board SynthConfirm (Brian 2026-11-25): Refresh labels the middle box "Same wallet" (it
+    /// stays in this wallet); Move forward keeps "Into" (board D5 draws "Into" there, and no time
+    /// line). Supersedes canvas Q16 for Refresh.
     #[test]
-    fn c1_q16_into_head_both_actions() {
+    fn confirm_timeline_kicker_per_action() {
         let mut f = facts(Some(22_001), None);
-        assert_eq!(picture(&f).unwrap().into_head, "Into");
+        assert_eq!(picture(&f).unwrap().into_head, "Same wallet");
         f.kind = ActionKind::Move;
         f.t = 2;
-        assert_eq!(picture(&f).unwrap().into_head, "Into");
+        let p = picture(&f).unwrap();
+        assert_eq!(p.into_head, "Into");
+        assert!(p.time_line.is_none(), "Move forward draws no time line");
+    }
+
+    /// The time line's two dates, a wait running: "now ends" the oldest coins' opening, "will end"
+    /// the new wait's (tip + 1 + wait), each as the Details rows date them.
+    #[test]
+    fn confirm_timeline_dates_wait_running() {
+        let f = facts(Some(22_001), None);
+        let t = picture(&f).unwrap().time_line.expect("a time line");
+        assert_eq!(
+            t.now_ends,
+            format!("now ends {}", about(1_030_560, &f).unwrap())
+        );
+        assert_eq!(
+            t.will_end,
+            format!("will end {}", about(1_052_561, &f).unwrap())
+        );
+    }
+
+    /// The time line when the coins are already open to the heirs: "ended <DATE>" (coordinator
+    /// wording 2026-11-25) for the date they opened, then "will end" the new wait's.
+    #[test]
+    fn confirm_timeline_dates_open() {
+        let mut f = facts(Some(100), None);
+        f.src_label = PAST_H;
+        f.src_kind = Some(Kind::Open);
+        let t = picture(&f).unwrap().time_line.expect("a time line");
+        assert_eq!(t.now_ends, format!("ended {}", about(300_000, &f).unwrap()));
+        assert_eq!(
+            t.will_end,
+            format!("will end {}", about(1_052_561, &f).unwrap())
+        );
+        // A wait that ran out while the wallet is not an open epoch: opened at its own height.
+        let mut f = facts(Some(60_000), None);
+        f.src_kind = Some(Kind::TakesDeposits);
+        let t = picture(&f).unwrap().time_line.expect("a time line");
+        assert_eq!(
+            t.now_ends,
+            format!("ended {}", about(1_000_000 - 60_000 + 1 + 52_560, &f).unwrap())
+        );
     }
 }

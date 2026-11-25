@@ -4646,7 +4646,7 @@ fn confirm_picture_refresh_step1() {
     let v = f.view();
     let p = v.picture.expect("the picture");
     assert_eq!(p.before_head, "Before, oldest coins");
-    assert_eq!(p.into_head, "Into");
+    assert_eq!(p.into_head, "Same wallet");
     assert_eq!(p.into_epoch, "Epoch I");
     assert_eq!(p.into_amount, "0.00150000 sBTC");
     assert_eq!(p.after_head, "After, every coin");

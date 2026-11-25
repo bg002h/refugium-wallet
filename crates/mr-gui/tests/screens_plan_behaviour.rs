@@ -4701,3 +4701,185 @@ fn arc218_m2_stepper_one_label_per_step() {
         );
     }
 }
+
+// ---- Brian 2026-11-25: the confirm picture's "Same wallet" kicker, time line and stopwatch rings.
+// No TRACE rows exist for these; the names are the builder's (build-rw-confirm-timeline-1125).
+
+fn refresh_step1() -> AppWindow {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    app
+}
+
+fn by_id(app: &AppWindow, id: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_element_id(app, id).collect()
+}
+
+/// The middle box's kicker: "Same wallet" on Refresh, "Into" on Move forward (board D5 draws "Into" there).
+#[test]
+fn confirm_timeline_kicker_text_per_action() {
+    let app = refresh_step1();
+    let t = texts_of_all(&app);
+    assert!(t.iter().any(|x| x == "Same wallet"), "Refresh: {t:?}");
+    assert!(!t.iter().any(|x| x == "Into"), "Refresh keeps no Into");
+    press(&app, "Move forward to Epoch II instead");
+    pump_until(&app, "Move forward", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let t = texts_of_all(&app);
+    assert!(t.iter().any(|x| x == "Into"), "Move forward: {t:?}");
+    assert!(!t.iter().any(|x| x == "Same wallet"));
+    assert!(
+        by_id(&app, "TimeLineView::tl-curve").is_empty(),
+        "Move forward draws no time line (board D5)"
+    );
+}
+
+/// The date words of a Details row value: the text after ", about ".
+fn about_of(v: &str) -> String {
+    let i = v.find("about ").expect("an about date");
+    v[i..].lines().next().unwrap().to_owned()
+}
+
+/// The time line's one accessible text carries the true dates, coins open now (the fixture's Origin).
+#[test]
+fn confirm_timeline_accessible_text_open() {
+    use slint::Model as _;
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let rows: Vec<(String, String)> = a
+        .get_details()
+        .iter()
+        .map(|r| (r.label.to_string(), r.value.to_string()))
+        .collect();
+    let val = |l: &str| rows.iter().find(|r| r.0 == l).unwrap_or_else(|| panic!("{l}: {rows:?}")).1.clone();
+    let want = format!(
+        "Today; ended {}; will end {}",
+        about_of(&val("Your heirs can spend them")),
+        about_of(&val("Their new wait ends"))
+    );
+    let el = ElementHandle::find_by_accessible_label(&app, &want).next();
+    assert!(el.is_some(), "no accessible {want:?}; texts {:?}", texts_of_all(&app));
+}
+
+/// The time line's one accessible text, a wait running (the bridge given the model's texts).
+#[test]
+fn confirm_timeline_accessible_text_running() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_pic_now_ends("now ends about Feb 2036".into());
+    a.set_pic_will_end("will end about Feb 2037".into());
+    pump_until(&app, "the line", |_| true);
+    let el = ElementHandle::find_by_accessible_label(
+        &app,
+        "Today; now ends about Feb 2036; will end about Feb 2037",
+    )
+    .next()
+    .expect("the time line's accessible text");
+    assert_eq!(el.accessible_role(), Some(AccessibleRole::Text));
+    // The drawing is not read: the curve and the dots carry no accessible role.
+    for id in ["tl-curve", "tl-arrow", "tl-before-dot", "tl-after-dot"] {
+        let d = by_id(&app, &format!("TimeLineView::{id}"));
+        assert_eq!(d.len(), 1, "{id}");
+        assert_ne!(d[0].accessible_role(), Some(AccessibleRole::Text), "{id}");
+    }
+}
+
+/// The drawing: the curve runs from the Before dot to the After dot (its end x within 2 px of the
+/// After dot's centre), the arrowhead sits on that end, and the dashes are drawn.
+#[test]
+fn confirm_timeline_curve_between_the_dots() {
+    let app = refresh_step1();
+    let one = |id: &str| {
+        by_id(&app, &format!("TimeLineView::{id}"))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    let centre = |e: &ElementHandle| e.absolute_position().x + e.size().width / 2.0;
+    let (bd, ad) = (one("tl-before-dot"), one("tl-after-dot"));
+    let (curve, arrow) = (one("tl-curve"), one("tl-arrow"));
+    assert!(centre(&bd) < centre(&ad), "Before is left of After");
+    assert!(
+        (curve.absolute_position().x - centre(&bd)).abs() <= 2.0,
+        "the curve starts at the Before dot"
+    );
+    let end = curve.absolute_position().x + curve.size().width;
+    assert!((end - centre(&ad)).abs() <= 2.0, "end {end} vs After dot {}", centre(&ad));
+    assert!((centre(&arrow) - centre(&ad)).abs() <= 2.0, "the arrowhead is on the After dot");
+    assert!(arrow.absolute_position().y < ad.absolute_position().y, "above the dot");
+    let path = app.global::<mr_gui::ui::ActionBridge>().get_pic_curve_path();
+    assert!(path.matches('M').count() >= 20, "a dashed curve: {path}");
+}
+
+/// The wait ring is a stopwatch: an outline circle round the track (a double line) and a crown
+/// centred on top.
+#[test]
+fn confirm_ring_outline_and_stem() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let mut t = a.get_pic_before();
+    t.ring = true;
+    t.dot = false;
+    t.big = "1".into();
+    t.small = "of 12 months".into();
+    t.left = "left".into();
+    a.set_pic_before(t);
+    pump_until(&app, "the ring", |_| true);
+    let one = |id: &str| {
+        by_id(&app, &format!("PicTileView::{id}"))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    let (crown, outline, track) = (one("ring-crown"), one("ring-outline"), one("ring-track"));
+    let (cs, os, ts) = (crown.size(), outline.size(), track.size());
+    assert_eq!((os.width, os.height), (122.0, 122.0), "the outline circle");
+    assert!(ts.width < os.width && ts.width == 106.0, "the track is inside the outline");
+    let mid = |e: &ElementHandle| e.absolute_position().x + e.size().width / 2.0;
+    assert!((mid(&crown) - mid(&outline)).abs() <= 0.5, "the stem is centred");
+    assert!((cs.width, cs.height) == (22.0, 10.0), "the stem's size");
+    assert!(
+        (crown.absolute_position().y + cs.height - outline.absolute_position().y).abs() <= 1.0,
+        "the stem sits on top of the outline"
+    );
+    assert!(
+        (mid(&track) - mid(&outline)).abs() <= 0.5
+            && track.absolute_position().y > outline.absolute_position().y,
+        "the track is inside, centred"
+    );
+}
+
+/// A waiting ring's centre is three lines at the board's sizes: "N" (20 px), "of 12 months" and "left" (13 px),
+/// stacked inside the outline; the model's "of 12 months left" is split into the two small lines.
+#[test]
+fn confirm_ring_centre_text_three_lines() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let mut t = a.get_pic_before();
+    t.ring = true;
+    t.dot = false;
+    t.big = "1".into();
+    t.small = "of 12 months".into();
+    t.left = "left".into();
+    a.set_pic_before(t);
+    pump_until(&app, "the ring", |_| true);
+    let items = common::text_items(app.window());
+    let find = |s: &str| {
+        items
+            .iter()
+            .filter(|i| i.text == s && i.within("PicTileView"))
+            .next()
+            .unwrap_or_else(|| panic!("no ring text {s:?}"))
+    };
+    let (n, of, left) = (find("1"), find("of 12 months"), find("left"));
+    assert_eq!(n.size, Some(20.0));
+    assert_eq!(of.size, Some(13.0));
+    assert_eq!(left.size, Some(13.0));
+    assert!(n.rect.1 < of.rect.1 && of.rect.1 < left.rect.1, "three lines, top to bottom");
+    let outline = by_id(&app, "PicTileView::ring-outline").into_iter().next().unwrap();
+    let (oy, oh) = (outline.absolute_position().y, outline.size().height);
+    assert!(n.rect.1 >= oy && left.rect.1 + left.rect.3 <= oy + oh, "inside the outline");
+}
