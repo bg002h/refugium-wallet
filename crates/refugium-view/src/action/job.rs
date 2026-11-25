@@ -225,6 +225,7 @@ fn calls_move_in(
         .map(|(sats, at)| Coin {
             sats: *sats,
             confirmations: (tip.blocks + 1).saturating_sub(*at),
+            block_time: None,
         })
         .collect();
     let ack = ack_kind(&AckInput {

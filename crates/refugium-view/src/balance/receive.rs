@@ -191,7 +191,7 @@ pub fn receive_wait(body: &crate::saveload::format::Body, card: &[String]) -> Op
 pub enum ReceiveStart {
     /// A Recheck balance press on a wallet that shows an address.
     Recheck,
-    /// T-RH-02, "Show the next address".
+    /// T-RH-02, the Receive button.
     ShowNext,
 }
 

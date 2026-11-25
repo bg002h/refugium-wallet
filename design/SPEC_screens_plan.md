@@ -205,7 +205,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-EN-05 | Create's finish, 'Checked, not every seat tied' | mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes. | architect D1b |
 | T-DB-01 | dashboard title | Where your bitcoin rests | Brian 2026-11-21 (the canvas boards; was "Dashboard", the rail caption) |
 | T-DB-02 | dashboard total line | Total in this Refugium: <TOTAL>, of which <UNCONFIRMED> unconfirmed | pass 1 board D1, author |
-| T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium: not read yet | pass 1 W-D2-3 |
+| T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium, a line break, then Not read yet (C3b: the board's two lines) | pass 1 W-D2-3 |
 | T-DB-04 | wait wallet cell with an epoch date | opens <EPOCH WHEN> at the latest | pass 2 Q9 (a) |
 | T-DB-05 | key line, wait wallets, some with a date | Opens <WAIT> after each deposit, or on a date | pass 2 Q9 (a) |
 | T-DB-06 | key line, wait wallets, none with a date | Opens <WAIT> after each deposit | author, from T-DB-05 |
@@ -220,16 +220,16 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-RB-06 | under a shown address | Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address. | pass 2 W-R3-3 |
 | T-RC-01 | picker title | Receive into which refuge? | pass 1 board D1 |
 | T-RC-02 | picker lead | Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen. | pass 1 board D1 |
-| T-RC-03 | picker row, date wallet | <R>: deposits go to <E>, which opens to your heirs at <EPOCH WHEN>. | pass 1 board D1 |
-| T-RC-04 | picker row, wait wallet with a date | <R>: deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, or at <EPOCH WHEN> if that comes first. | pass 2 Q9 (a) |
-| T-RC-05 | picker row, wait wallet, no date | <R>: deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives. | pass 1 board D1 |
-| T-RC-06 | picker row, neither | <R>: deposits go to <E>. | author |
-| T-RC-07 | picker row, date wallet, calendar date | <R>: deposits go to <E>, which opens to your heirs on <DATE>. | STOP-R3-B, from T-RC-03 |
-| T-RC-08 | picker row, wait wallet with a calendar date | <R>: deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, or on <DATE> if that comes first. | architect lock-kind sweep truth QT (a), from T-RC-04 |
-| T-RC-09 | picker row, date wallet, both dates | <R>: deposits go to <E>, which opens to your heirs at <EPOCH WHEN> or on <DATE>, whichever comes first. | architect lock-kind sweep truth QT (a), from T-RC-03 |
-| T-RC-10 | picker row, wait wallet, both dates | <R>: deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, at <EPOCH WHEN> or on <DATE>, whichever comes first. | architect lock-kind sweep truth QT (a), from T-RC-04 |
-| T-RC-11 | picker row, wait wallet with a calendar floor | <R>: deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives or on <FLOOR>, whichever comes later. | architect lock-kind sweep truth QT (a), from T-RC-05 |
-| T-RC-12 | picker row, wait wallet with a `from` lock, ordered | <R>: deposits go to <E>. A deposit confirmed in the next block opens to your heirs at <NEW WHEN>. | Brian 2026-11-19 truth ruling, from T-RC-04 |
+| T-RC-03 | picker row, date wallet | Deposits go to <E>, which opens to your heirs at <EPOCH WHEN>. | pass 1 board D1 |
+| T-RC-04 | picker row, wait wallet with a date | Deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, or at <EPOCH WHEN> if that comes first. | pass 2 Q9 (a) |
+| T-RC-05 | picker row, wait wallet, no date | Deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives. | pass 1 board D1 |
+| T-RC-06 | picker row, neither | Deposits go to <E>. | author |
+| T-RC-07 | picker row, date wallet, calendar date | Deposits go to <E>, which opens to your heirs on <DATE>. | STOP-R3-B, from T-RC-03 |
+| T-RC-08 | picker row, wait wallet with a calendar date | Deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, or on <DATE> if that comes first. | architect lock-kind sweep truth QT (a), from T-RC-04 |
+| T-RC-09 | picker row, date wallet, both dates | Deposits go to <E>, which opens to your heirs at <EPOCH WHEN> or on <DATE>, whichever comes first. | architect lock-kind sweep truth QT (a), from T-RC-03 |
+| T-RC-10 | picker row, wait wallet, both dates | Deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives, at <EPOCH WHEN> or on <DATE>, whichever comes first. | architect lock-kind sweep truth QT (a), from T-RC-04 |
+| T-RC-11 | picker row, wait wallet with a calendar floor | Deposits go to <E>. Each deposit opens to your heirs <WAIT> after it arrives or on <FLOOR>, whichever comes later. | architect lock-kind sweep truth QT (a), from T-RC-05 |
+| T-RC-12 | picker row, wait wallet with a `from` lock, ordered | Deposits go to <E>. A deposit confirmed in the next block opens to your heirs at <NEW WHEN>. | Brian 2026-11-19 truth ruling, from T-RC-04 |
 | T-WS-01 | subtitle kind | opens <WAIT> after each deposit or on its date | pass 2 W-R5-1 |
 | T-WS-02 | subtitle kind | opens <WAIT> after each deposit | pass 2 W-R5-1 |
 | T-WS-03 | subtitle kind | opens on a date | pass 1 board D4 |
@@ -266,7 +266,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-WS-34 | deposits lead, a `from` lock, ordered | A deposit confirmed in the next block opens to your heirs at <NEW WHEN>. | Brian 2026-11-19 truth ruling, from T-WS-11 and T-WS-12 |
 | T-WS-35 | card, all coins unconfirmed, the wait path opens the wallet | The oldest coins here open to your heirs <WAIT> after they confirm. | W-E5, builder choice 2026-11-22 (speed ruling) |
 | T-RH-01 | section heading | Receive here | pass 1 Q2 |
-| T-RH-02 | section button | Show the next address | pass 1 Q2 (b) |
+| T-RH-02 | section button (C3b: removed; the name row R14 gives is now "Receive") | Receive | board D3 (E16) |
 | T-RH-03 | empty address box | Press Receive to get this wallet's next address. | board D3 (E16) |
 | T-RH-04 | No unused address | Every address 0 to 999 of <W> has received a payment. This version cannot hand out another. | author, from Q-16 |
 | T-RH-05 | Addresses disagree | Refugium Wallet (mr) and Bitcoin Core derived different addresses for <W>, address <i>. Do not deposit to either. This is a bug in Refugium Wallet. | author, from Q-17 |
@@ -440,7 +440,7 @@ The run: card template `wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))` on te
 - **E13 (§12.2 "What Balance shows", G-S3, Brian 2026-11-21; architect rw166 Q1).** Strike the bullet "One row per refuge and epoch (D24-E38) ... its label as its only line.": the dashboard shows the grid (SP-6), no member list, and Send opens only from a wallet (SP-10). In its place: "A member with funds whose label names no `member (e, s)` or no final `shape k` has no grid cell: under the amounts, one line T-DB-08 per such member, in the export's order." In the `getbalances` bullet "outside the epochs listed above" reads "outside the wallets shown above" (T-DB-09). Why: G-S3 removed the list; coins the grid cannot place must still show where.
 - **E14 (SP-8 item 1; Brian 11-22 Q10, boards win).** The wallet title is "<R>, <E>" with the stopwatch or calendar glyph; the plain line, "Show details" and mr's label are not drawn on the wallet screen. Why: boards D3 and D4 draw neither.
 - **E15 (SP-8 item 6 and SP-9; Brian 11-22 Q10).** Receive and Send stand in the header beside Recheck balance; the actions card holds Refresh the wait and Move forward; "Open Epoch <D>" and the hands-out line stand in Receive here. Why: boards D3 and D4.
-- **E16 (T-RH-03; Brian 11-22 Q10).** T-RH-03 reads "Press Receive to get this wallet's next address." Why: board D3 f1. The button T-RH-02 stays as the control the header's Receive presses.
+- **E16 (T-RH-03; Brian 11-22 Q10).** T-RH-03 reads "Press Receive to get this wallet's next address." Why: board D3 f1. C3b (boards win): the section has no button; the Receive button starts the read, and row R14's text names "Receive".
 - **E17 (SP-10 Review; Brian 11-22 Q10, Q19).** The Review lists Inputs first, then each output, then the fee; the change mark is "Change, <R>, <E>"; "Not signed" names the role words of the any-time paths ("Owner"), never mr's "@0". Why: boards R1 f2 and D6, architect Q19.
 - **E18 (Send, SP-11 step 2; Brian 11-22 Q11, Q18).** Send's leaving button reads Cancel; Amount shows the app's unit and Fee rate "sat/vB" inside the field; the footer lines and the save dialog's heading "Save unsigned PSBT" are drawn as boards R1 and D6 draw them; step 2 has the D6 lead, its footer and a Cancel. Why: Brian 11-22 Q10 and Q11.
 - **E19 (SP-11 step 1; Brian 11-22 Q11, architect Q15, Q16).** The move lead of an open wallet ends with "Your heirs can spend these coins now; after the move, not before <E> opens."; the box gains "Nothing moves until the signed transaction is sent and confirms." before T-AC-16; the middle box of the picture is "Into" for both actions; an open wallet's Refresh Details gains "Their new wait ends" and "Your heirs can spend them". Why: boards D5 and R5 f2.
@@ -451,6 +451,7 @@ The run: card template `wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))` on te
 - **E24 (§8 "The rail", P-19; architect Q21).** A done step's disc draws the board's tick (`M5 12l5 5 9-10`) in place of the numeral, keeping the R4 fill and the ice title; the 16 px check after the title is dropped. The warning icon of a step that needs attention stays after the title.
 - **E25 (design/SPEC_gui_save_load_v0.md SL-5, T20 list; Brian 2026-11-22 Q11).** The list of saved work opens under the heading "Open saved work".
 - **E26 (SP-6 header; architect Q25).** The dashboard's eyebrow reads "Dashboard · <NAME>": NAME is the open save file's name without its extension; with no file open it reads "Dashboard". The board's "example data" is an annotation and is not built.
+- **E27 (SP-9 picker rows, T-RC-03 to T-RC-12; boards win 11-24, Brian's date-form ruling H1).** A row is the refuge's name as a heading line with the stopwatch (wait refuge) or calendar (date refuge) glyph, the sentence below it (the text in each T-RC row, which no longer starts with `<R>: d` but with `Deposits go to <E>`), and a chevron at the right; the accessible label is the whole sentence with the refuge's name, `<R>: deposits go to <E>...`. In the row's sentence a block height reads `block <H>, about <Mon YYYY>` (the short form of a small cell), and mr's full `block <H>, estimated between <A> and <B>` form is the row's hover text and the label's. T-RC-05 and T-RC-06 greyed texts (T-SD-10, T-WS-19) keep their own text with no heading. Why: board D1 part02, canvas rulings 2026-11-22 amended 11-24, memory date-form-by-space-1124.
 
 ## SP-18 Decided by the author (technical mapping, each with its reason)
 

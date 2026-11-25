@@ -115,6 +115,9 @@ export global SendBridge {
     in property <[string]> saved;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> saved-text;
+    // R1 board (boards win): after a save from a wallet's Send, the foot button reads "Back to <E>" (primary) in
+    // place of Cancel; empty otherwise.
+    in property <string> back-label;
 
     // The save dialog (PMD-4; D23-3 STOP 7's words).
     in property <bool> save-open;
@@ -157,8 +160,17 @@ component Body inherits Text {
     wrap: word-wrap;
 }
 
-component Fields inherits VerticalLayout {
-    spacing: 14px;
+// The three cards of Send (board R1, boards win): From, then Pay to / Amount / Fee rate / Build at the left, and
+// "The PSBT" with the Review at the right once a PSBT is built.
+component SendFromCard inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        alignment: start;
     Muted { text: SendBridge.from-label; }
     if SendBridge.has-card: VerticalLayout {
         spacing: 4px;
@@ -236,6 +248,18 @@ component Fields inherits VerticalLayout {
             color: Theme.text-muted;
         }
     }
+    }
+}
+
+component SendFormCard inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+        alignment: start;
     GuardedField {
         label: SendBridge.pay-to-label;
         enabled: !SendBridge.read-only;
@@ -244,20 +268,30 @@ component Fields inherits VerticalLayout {
     }
     if SendBridge.pay-to-refusal != "": send-pay-to-refusal := SelectableNotice { text: SendBridge.pay-to-refusal; }
     if SendBridge.ismine != "": send-ismine := SelectableNotice { text: SendBridge.ismine; }
-    GuardedField {
-        label: SendBridge.amount-label;
-        suffix: SendBridge.amount-suffix;
-        enabled: !SendBridge.read-only && !SendBridge.everything;
-        text <=> SendBridge.amount;
-        edited(t) => { SendBridge.amount-edited(t); }
-    }
-    if SendBridge.amount-refusal != "": send-amount-refusal := SelectableNotice { text: SendBridge.amount-refusal; }
-    TickBox {
-        label: SendBridge.everything-label;
-        checked: SendBridge.everything;
-        enabled: !SendBridge.read-only;
-        toggled => { SendBridge.everything-toggled(); }
-    }
+        // Send everything stands beside Amount (board R1).
+        HorizontalLayout {
+            spacing: 16px;
+            GuardedField {
+                horizontal-stretch: 1;
+                min-width: 120px;
+                label: SendBridge.amount-label;
+                suffix: SendBridge.amount-suffix;
+                enabled: !SendBridge.read-only && !SendBridge.everything;
+                text <=> SendBridge.amount;
+                edited(t) => { SendBridge.amount-edited(t); }
+            }
+            VerticalLayout {
+                alignment: end;
+                width: 160px;
+            TickBox {
+                label: SendBridge.everything-label;
+                checked: SendBridge.everything;
+                enabled: !SendBridge.read-only;
+                toggled => { SendBridge.everything-toggled(); }
+            }
+            }
+        }
+        if SendBridge.amount-refusal != "": send-amount-refusal := SelectableNotice { text: SendBridge.amount-refusal; }
     GuardedField {
         label: SendBridge.fee-label;
         suffix: SendBridge.fee-suffix;
@@ -313,11 +347,33 @@ component Fields inherits VerticalLayout {
     }
     if SendBridge.build-reason != "": Muted { text: SendBridge.build-reason; }
     if SendBridge.building != "": Body { text: SendBridge.building; }
-    for l in SendBridge.result: send-result := SelectableNotice { text: l; font-size: Theme.body-size; }
-    for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
-    if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
-    if SendBridge.has-review: VerticalLayout {
-        spacing: 8px;
+        for l in SendBridge.result: send-result := SelectableNotice { text: l; font-size: Theme.body-size; }
+        if !SendBridge.has-review: VerticalLayout {
+            spacing: 8px;
+            for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
+            if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
+        }
+    }
+}
+
+component SendPsbtCard inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "The PSBT";
+            font-family: Theme.display;
+            font-weight: 700;
+            font-size: 17px;
+            color: Theme.text;
+        }
+        for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
+        if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
         // One selectable text, one Tab stop (walk1 I-1).
         send-review := SelectableText { text: SendBridge.review-text; }
         HorizontalLayout {
@@ -337,7 +393,36 @@ component Fields inherits VerticalLayout {
     }
 }
 
+component Fields inherits VerticalLayout {
+    // True at 960 px and under: the cards stack in one column.
+    in property <bool> narrow;
+    spacing: 18px;
+    if root.narrow: VerticalLayout {
+        spacing: 18px;
+        SendFromCard { }
+        SendFormCard { }
+        if SendBridge.has-review: SendPsbtCard { }
+    }
+    if !root.narrow: HorizontalLayout {
+        spacing: 24px;
+        VerticalLayout {
+            horizontal-stretch: 2;
+            spacing: 18px;
+            alignment: start;
+            SendFromCard { }
+            SendFormCard { }
+        }
+        VerticalLayout {
+            horizontal-stretch: 3;
+            alignment: start;
+            if SendBridge.has-review: SendPsbtCard { }
+        }
+    }
+}
+
 export component SendScreen inherits Rectangle {
+    // Set from the window's width (below 960 px, as the wallet screen's).
+    in property <bool> narrow;
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
         content-height: body.preferred-height;
@@ -367,7 +452,7 @@ export component SendScreen inherits Rectangle {
                 font-size: Theme.body-size;
                 color: Theme.text;
             }
-            if SendBridge.enabled: Fields { }
+            if SendBridge.enabled: Fields { narrow: root.narrow || root.width <= Theme.narrow-below; }
             if SendBridge.footer != "": send-footer := SelectableText {
                 text: SendBridge.footer;
                 font-family: Theme.body;
@@ -376,8 +461,13 @@ export component SendScreen inherits Rectangle {
             }
             HorizontalLayout {
                 alignment: start;
-                IceButton {
+                if SendBridge.back-label == "": IceButton {
                     label: "Cancel";
+                    clicked => { ShellBridge.close-page(); }
+                }
+                if SendBridge.back-label != "": WizButton {
+                    label: SendBridge.back-label;
+                    primary: true;
                     clicked => { ShellBridge.close-page(); }
                 }
             }

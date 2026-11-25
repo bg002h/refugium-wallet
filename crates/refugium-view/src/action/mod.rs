@@ -508,6 +508,7 @@ impl ActionModel {
             coins.push(Coin {
                 sats: m.sats,
                 confirmations: m.confirmations,
+                block_time: None,
             });
             outpoints.push(Some(m.outpoint.clone()));
         }
@@ -762,11 +763,48 @@ impl ActionModel {
             )
         };
         let lead = match (self.kind, target) {
-            (ActionKind::Refresh, _) => format!(
-                "All {} of confirmed coins in this wallet go to a new address of {}, so each coin's wait starts again.",
-                sbtc(confirmed),
-                crate::dashboard::format::epoch_title(e)
-            ),
+            (ActionKind::Refresh, _) => {
+                let title = crate::dashboard::format::epoch_title(e);
+                let reading = crate::wallet::read_label(&f.label);
+                // Board R5 and D5 (G3-N19): the lead names the wait, `...so every coin starts its wait again:
+                // 52,560 blocks (328 to 402 days)`, with `, or until <E>'s date if that comes first` when a
+                // calendar date or the epoch's date can open the coins before the wait does (not a later floor).
+                let mut l = match reading.as_ref().and_then(|r| r.wait_words.as_deref()) {
+                    Some(wait) => {
+                        let r = reading.as_ref();
+                        let earlier = r.is_some_and(|r| {
+                            let c = crate::wallet::label::classes(r);
+                            matches!(
+                                c.dates,
+                                crate::wallet::label::Dates::Calendar(_)
+                                    | crate::wallet::label::Dates::Both(..)
+                            ) && !matches!(r.floor, crate::wallet::label::Floor::Calendar(_))
+                        });
+                        let tail = if earlier {
+                            format!(", or until {title}'s date if that comes first")
+                        } else {
+                            String::new()
+                        };
+                        format!(
+                            "All {} of confirmed coins in this wallet go to a new address of {title}, so every coin starts its wait again: {wait}{tail}.",
+                            sbtc(confirmed)
+                        )
+                    }
+                    None => format!(
+                        "All {} of confirmed coins in this wallet go to a new address of {title}, so each coin's wait starts again.",
+                        sbtc(confirmed)
+                    ),
+                };
+                // H3 (boards win): a variant's coins are not part of the refresh.
+                for slot in crate::variants::variant_slots_with_coins(balance, restore, node, k, e)
+                {
+                    l.push_str(&format!(
+                        " {}'s coins are not part of this.",
+                        crate::variants::vshort(slot)
+                    ));
+                }
+                l
+            }
             (ActionKind::Move, Some(t)) => {
                 let mut l = format!(
                     "All {} of confirmed coins in this wallet go to a new address of {}.",

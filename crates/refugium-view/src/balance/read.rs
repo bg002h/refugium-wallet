@@ -238,6 +238,7 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
             c.push(Coin {
                 sats: o.sats,
                 confirmations: o.confirmations,
+                block_time: None,
             });
         }
         if let Some(c) = coin_outpoints.get_mut(i) {
@@ -262,6 +263,38 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
         coins,
         coin_outpoints,
     )
+}
+
+/// G2-W7: `gettransaction <txid>` once per distinct txid of the confirmed coins, for the `blocktime` of its
+/// confirming block (the Activity list's WHEN). An answer that fails or has no `blocktime` leaves that coin's
+/// `block_time` `None` (the built confirmations text stays); after the first call that gets no answer none is
+/// asked again, and nothing here changes an amount or stops the read.
+fn block_times(
+    job: &mut JobRun<'_>,
+    wallet: Option<&str>,
+    coins: &mut [Vec<Coin>],
+    outpoints: &[Vec<Option<(String, u64)>>],
+) {
+    let mut times: HashMap<String, Option<u64>> = HashMap::new();
+    for (cs, ops) in coins.iter_mut().zip(outpoints) {
+        for (coin, op) in cs.iter_mut().zip(ops) {
+            let Some((txid, _)) = op else { continue };
+            if coin.confirmations == 0 {
+                continue;
+            }
+            if !times.contains_key(txid) {
+                let asked = job.call(wallet, Method::GetTransaction, vec![json!(txid)]);
+                let Ok(raw) = asked else {
+                    return;
+                };
+                let time = serde_json::from_str::<Value>(raw.get())
+                    .ok()
+                    .and_then(|v| v.get("blocktime")?.as_u64());
+                times.insert(txid.clone(), time);
+            }
+            coin.block_time = times.get(txid).copied().flatten();
+        }
+    }
 }
 
 fn tip_blocks(raw: &RawValue) -> Option<u64> {
@@ -312,8 +345,9 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
     let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
-    let (members, confirmed_outputs, confirmed_outpoints, coins, coin_outpoints) =
+    let (members, confirmed_outputs, confirmed_outpoints, mut coins, coin_outpoints) =
         count(&call.descriptors, &outs);
+    block_times(job, n, &mut coins, &coin_outpoints);
     let total: u128 = members
         .iter()
         .map(|m| u128::from(m.confirmed) + u128::from(m.unconfirmed))

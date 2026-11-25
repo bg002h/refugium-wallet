@@ -438,6 +438,42 @@ fn reply_r9_not_built() {
     }
 }
 
+/// C3b item 3 (G2-W7): a `gettransaction` that fails (an RPC error, here) is a row R10 reply to its caller, but it
+/// does not end the job: the call after it is sent and answered.
+#[test]
+fn canvas_c3b_g2_w7_gettransaction_failure_does_not_end_job() {
+    let mut h = synced("c3b-gt");
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &[
+            Method::GetBlockchainInfo,
+            Method::GetWalletInfo,
+            Method::GetTransaction,
+            Method::GetBalances,
+        ],
+        vec![
+            Answer::result(bci()),
+            Answer::result(json!({})),
+            Answer::rpc_error(500, -5, "Invalid or non-wallet transaction id"),
+            Answer::result(json!({})),
+        ],
+    );
+    assert!(
+        matches!(
+            ran.results[2],
+            Err(Reply::JobError {
+                method: Method::GetTransaction,
+                ..
+            })
+        ),
+        "{:?}",
+        ran.results[2]
+    );
+    assert_eq!(ran.ended(), None, "the job goes on");
+    assert!(ran.results[3].is_ok(), "the next call is sent");
+}
+
 #[test]
 fn reply_r10_job_error() {
     // (job, the calls before the failing one, the failing call).

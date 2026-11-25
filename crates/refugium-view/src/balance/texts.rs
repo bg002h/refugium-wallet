@@ -75,8 +75,9 @@ balance gives a new address.";
 
 /// T-RH-01: the Receive here section's heading.
 pub const RECEIVE_HERE_HEADING: &str = "Receive here";
-/// T-RH-02: the section's button.
-pub const SHOW_NEXT_LABEL: &str = "Show the next address";
+/// T-RH-02: the button that starts the hand-out read, now the Receive button (G2-W5, boards win:
+/// the section has no "Show the next address" button); row R14 names it.
+pub const SHOW_NEXT_LABEL: &str = "Receive";
 /// T-RH-03: the empty address box.
 pub const EMPTY_BOX_TEXT: &str = "Press Receive to get this wallet's next address.";
 /// T-RH-04: No unused address, naming wallet `w` (`<W>`).
@@ -102,8 +103,12 @@ pub fn no_member_for(w: &str) -> String {
 pub const RECHECK_LABEL: &str = "Recheck balance";
 /// T-DB-01: the dashboard title.
 pub const DASHBOARD_TITLE: &str = "Where your bitcoin rests";
-/// T-DB-03: the total line with no read with amounts.
-pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
+/// T-DB-03: the total line with no read with amounts, as the board draws it (D2, W-D2-3): the label, then "Not read
+/// yet" on a line of its own.
+pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium\nNot read yet";
+/// T-DB-04 (board D2, W-D2-2): the line under the header buttons while the header's Receive is switched off.
+pub const RECEIVE_NEEDS_TEXT: &str =
+    "Receive needs a synced node and this Refugium's amounts read.";
 /// T-EN-01: Restore step 6's last button.
 pub const ENTER_LABEL: &str = "Open your Refugium";
 /// T-EN-02: the dashboard panel's button with no kept results.

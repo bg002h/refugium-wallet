@@ -526,7 +526,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    send-screen := SendScreen { vertical-stretch: 1; }
+                    send-screen := SendScreen { vertical-stretch: 1; narrow: root.narrow; }
                 }
             }
         }

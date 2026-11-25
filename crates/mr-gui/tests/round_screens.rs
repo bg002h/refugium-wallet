@@ -1332,7 +1332,9 @@ fn round_entry_points() {
             Method::GetBlockchainInfo,
             Method::GetWalletInfo,
             Method::ListUnspent,
-            Method::GetBalances
+            Method::GetBalances,
+            // G2-W7: one gettransaction for the confirmed coin's txid.
+            Method::GetTransaction
         ],
         "opening Balance runs its read"
     );
@@ -4010,7 +4012,7 @@ fn round_no_call_on_mock_time() {
                 pump_until(a, "Receive's read", idle);
                 assert!(common::shows_line(
                     a,
-                    "Your node is still syncing (block 10 of 20). Press Show the next address when it has caught up."
+                    "Your node is still syncing (block 10 of 20). Press Receive when it has caught up."
                 ));
             },
         ),
@@ -5399,14 +5401,13 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         if on_page != 1 {
             failures.push(format!("{case}: the text {on_page} times on the page"));
         }
-        match page
+        // C3b item 5a (D2 board, frame 3 serves Node not reachable): with the node not synced and nothing
+        // shown, the dashboard has no Recheck balance at all; Retry is the button.
+        if let Some(n) = page
             .iter()
             .find(|n| n.role == AccessibleRole::Button && n.label == "Recheck balance")
         {
-            Some(n) if n.description == text => {}
-            other => failures.push(format!(
-                "{case}: Refresh is not disabled with the text: {other:?}"
-            )),
+            failures.push(format!("{case}: a Recheck balance button stands: {n:?}"));
         }
         let retries = page
             .iter()

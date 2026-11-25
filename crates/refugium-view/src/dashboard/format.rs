@@ -123,6 +123,17 @@ pub fn when(height: i64, dating: Dating) -> String {
     }
 }
 
+/// The short form of [`when`] for a small cell (H1, Brian 2026-11-24): `block 922,345, about Nov 2025`, the
+/// month and year of the early edge of mr's date band, with [`when`] (the range) kept for the cell's hover text.
+/// A height the tip has reached, or no tip at all, reads as [`when`] does.
+pub fn when_about(height: i64, dating: Dating) -> String {
+    let full = when(height, dating);
+    match about_when(height, dating) {
+        Some(a) if !full.ends_with("reached") => format!("{}, {a}", block(height)),
+        _ => full,
+    }
+}
+
 /// A relative wait of `blocks` in the library's own form, "52,560 blocks (328
 /// to 402 days)" (`mr_codec::hot::blocks_wait_text`, SP-23): no conversion of
 /// ours.

@@ -16,7 +16,16 @@ import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.s
 
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
 export struct PickerItem {
+    // The sentence under the refuge's name (a greyed row: its whole text).
     text: string,
+    // The accessible label: the whole sentence with the refuge's name.
+    label: string,
+    // The hover text: the sentence with mr's full date form; empty when it reads as `text` does.
+    hover: string,
+    // The refuge's name, drawn as the row's heading; empty on a greyed row (C3b, boards win).
+    refuge: string,
+    // The glyph beside the name: 0 none, 1 the stopwatch (a wait refuge), 2 the calendar (a date refuge).
+    kind: int,
     enabled: bool,
 }
 
@@ -25,6 +34,8 @@ export global BalanceBridge {
     // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
     in property <bool> header-receive-enabled;
     in property <string> header-receive-reason;
+    // The visible line under the header buttons while Receive is off (board D2, W-D2-2).
+    in property <string> header-receive-needs;
     callback header-receive();
     // The picker over the dashboard: rows set by Rust, closed by Cancel, Esc or a choice.
     in-out property <bool> picker-open;
@@ -100,7 +111,6 @@ export global BalanceBridge {
     // The Receive here section (SP-9): its texts (set once by Rust), and T-RH-02's press, a
     // Receive read for the wallet shown.
     in property <string> receive-here-heading;
-    in property <string> show-next-label;
     in property <string> empty-box-text;
     callback show-address();
     // Send is opened from Balance: no call (MD24-10).
@@ -178,6 +188,20 @@ export component RefreshRow inherits VerticalLayout {
     if root.show-reason && root.reason != "": Muted { text: root.reason; }
 }
 
+// The panel card of the no-sums dashboard (board D2): the panel with its 1 px edge.
+component PanelCard inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: start;
+        @children
+    }
+}
+
 export component BalanceScreen inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
@@ -211,7 +235,8 @@ export component BalanceScreen inherits RoundPage {
                     font-size: Theme.body-min;
                     color: Theme.text-muted;
                 }
-                RefreshRow {
+                // D2 (boards win): with no read the header has no Recheck balance; it stands with the panel's text.
+                if BalanceBridge.has-sums: RefreshRow {
                     primary: true;
                     grab: GridBridge.grab-recheck;
                     enabled: BalanceBridge.refresh-enabled;
@@ -238,23 +263,58 @@ export component BalanceScreen inherits RoundPage {
                         clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.intro-step = 0; HelpBridge.explainer-open = true; }
                     }
                 }
+                // D2 (boards win): the Receive reason as a visible line, not only the button's description.
+                if !BalanceBridge.header-receive-enabled && BalanceBridge.header-receive-needs != "": Muted {
+                    text: BalanceBridge.header-receive-needs;
+                }
             }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
-        if !BalanceBridge.has-sums: TextLines {
-            lines: BalanceBridge.lines;
-            amber: BalanceBridge.amber;
-            rest: BalanceBridge.lines-rest;
-            elapsed: BalanceBridge.elapsed;
+        // D2 (boards win): with no read, the panel's text and its buttons stand in one card headed
+        // "Your refuges on one time line"; node synced, Recheck balance is there too (frames 4 and 5).
+        if !BalanceBridge.has-sums: PanelCard {
+            accessible-role: groupbox;
+            accessible-label: "Your refuges on one time line";
+            Text {
+                text: "Your refuges on one time line";
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            TextLines {
+                lines: BalanceBridge.lines;
+                amber: BalanceBridge.amber;
+                rest: BalanceBridge.lines-rest;
+                elapsed: BalanceBridge.elapsed;
+            }
+            if BalanceBridge.enter-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: BalanceBridge.enter-label;
+                    clicked => { BalanceBridge.enter-restore(); }
+                }
+            }
+            if !NodeBridge.synced: NodeActions { }
+            if NodeBridge.synced: RefreshRow {
+                primary: true;
+                grab: GridBridge.grab-recheck;
+                enabled: BalanceBridge.refresh-enabled;
+                reason: BalanceBridge.refresh-reason;
+                show-reason: BalanceBridge.refresh-reason-shown;
+                pressed => { BalanceBridge.refresh(); }
+            }
         }
-        if BalanceBridge.enter-label != "": HorizontalLayout {
+        if BalanceBridge.has-sums && BalanceBridge.enter-label != "": HorizontalLayout {
             alignment: start;
             IceButton {
                 label: BalanceBridge.enter-label;
                 clicked => { BalanceBridge.enter-restore(); }
             }
         }
-        if !NodeBridge.synced: NodeActions { }
+        if BalanceBridge.has-sums && !NodeBridge.synced: NodeActions { }
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }

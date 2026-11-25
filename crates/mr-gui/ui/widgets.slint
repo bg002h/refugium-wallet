@@ -68,6 +68,39 @@ export global LineIcons {
     out property <string> shield: "M12 2.8 L4.5 5.8 V11.2 C4.5 15.8 7.6 19.6 12 21.2 C16.4 19.6 19.5 15.8 19.5 11.2 V5.8 Z";
 }
 
+// A small cell's hover text (H1, Brian 2026-11-24): the cell shows mr's short form ("block H, about Mon YYYY") and
+// the pointer over it shows `tip`, mr's full form with the range, in a small card under the cell. The same text is
+// the cell text's accessible description (set by the user of this component), so it is reachable without a pointer.
+export component HoverTip inherits Rectangle {
+    in property <string> tip;
+    in property <length> tip-width: 300px;
+    touch := TouchArea { }
+    VerticalLayout { @children }
+    if root.tip != "" && touch.has-hover: Rectangle {
+        x: 0px;
+        y: root.height + 4px;
+        z: 100;
+        width: root.tip-width;
+        height: tip-text.preferred-height + 20px;
+        background: Theme.card;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: Theme.control-edge;
+        accessible-role: none;
+        tip-text := Text {
+            x: 12px;
+            y: 10px;
+            width: parent.width - 24px;
+            text: root.tip;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            accessible-role: none;
+        }
+    }
+}
+
 // The calendar line icon: a date refuge or a date wallet. Named as on the board by `name`.
 export component CalendarIcon inherits Path {
     in property <string> name: "Calendar: opens by date";

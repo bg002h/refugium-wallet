@@ -178,9 +178,9 @@ pub fn install(
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
+    b.set_header_receive_needs(balance::RECEIVE_NEEDS_TEXT.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
     b.set_receive_here_heading(balance::RECEIVE_HERE_HEADING.into());
-    b.set_show_next_label(balance::SHOW_NEXT_LABEL.into());
     b.set_empty_box_text(balance::EMPTY_BOX_TEXT.into());
     b.set_refresh_label(balance::RECHECK_LABEL.into());
     b.set_copy_label(balance::COPY_LABEL.into());
@@ -225,7 +225,7 @@ pub fn install(
         }
         start_read(&app, &c);
     });
-    // T-RH-02, "Show the next address": a Receive read for the wallet shown.
+    // T-RH-02, the Receive button (G2-W5: no "Show the next address" button): a Receive read for the wallet shown.
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_show_address(move || {
         let Some(app) = w.upgrade() else { return };
@@ -1128,6 +1128,21 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
     s.set_saved_text(block(&v.saved));
+    // R1 board (G4-R1-11): after a save from a wallet, the foot button is "Back to <E>", <E> the wallet's epoch
+    // as action step 2's own "Back to ..." writes it (T-AC-31).
+    let sb = app.global::<crate::ui::ShellBridge>();
+    let back = if !v.saved.is_empty() && sb.get_send_from_wallet() {
+        format!(
+            "{}{}",
+            refugium_view::action::BACK_AFTER_SAVE,
+            refugium_view::dashboard::format::epoch_title(
+                u64::try_from(sb.get_wallet_e()).unwrap_or(0)
+            )
+        )
+    } else {
+        String::new()
+    };
+    s.set_back_label(back.into());
     s.set_footer(v.footer.unwrap_or_default().into());
 }
 
@@ -1482,6 +1497,19 @@ fn header_receive(b: &BalanceBridge, entry: ReceiveEntry) {
         .iter()
         .map(|r| crate::ui::PickerItem {
             text: r.text.as_str().into(),
+            label: r.label.as_str().into(),
+            hover: r.hover.as_str().into(),
+            // A greyed row draws its whole text, with no heading.
+            refuge: if r.enabled {
+                r.refuge.as_str().into()
+            } else {
+                Default::default()
+            },
+            kind: match r.wait {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 0,
+            },
             enabled: r.enabled,
         })
         .collect();
@@ -1589,6 +1617,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
             block: a.block.as_str().into(),
             amount: a.amount.as_str().into(),
             opens: a.opens.as_str().into(),
+            opens_hover: a.opens_hover.as_str().into(),
         })
         .collect();
     sb.set_wallet_activity(ModelRc::new(VecModel::from(activity)));
@@ -1662,9 +1691,15 @@ fn wallet_actions(
     let controls: Vec<crate::ui::WalletControl> = card
         .controls
         .iter()
-        .enumerate()
-        .map(|(idx, c)| crate::ui::WalletControl {
-            idx: i32::try_from(idx).unwrap_or(0),
+        .map(|c| crate::ui::WalletControl {
+            // The button's own number, whatever its place in the card (G2-W3: a date wallet lists
+            // Move forward before Refresh the wait).
+            idx: match c.label.as_str() {
+                "Receive" => 0,
+                "Send" => 1,
+                "Refresh the wait" => 2,
+                _ => 3,
+            },
             label: c.label.as_str().into(),
             enabled: c.enabled,
             line: c.line.as_str().into(),

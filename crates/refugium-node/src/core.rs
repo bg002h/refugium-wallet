@@ -23,6 +23,7 @@ pub enum Method {
     GetWalletInfo,
     ListDescriptors,
     ListUnspent,
+    GetTransaction,
     GetBalances,
     DeriveAddresses,
     GetReceivedByAddress,
@@ -47,6 +48,7 @@ impl Method {
             Method::GetWalletInfo => "getwalletinfo",
             Method::ListDescriptors => "listdescriptors",
             Method::ListUnspent => "listunspent",
+            Method::GetTransaction => "gettransaction",
             Method::GetBalances => "getbalances",
             Method::DeriveAddresses => "deriveaddresses",
             Method::GetReceivedByAddress => "getreceivedbyaddress",
@@ -165,6 +167,10 @@ pub trait Core {
     /// `listunspent`.
     fn listunspent(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {
         self.call(Some(wallet), Method::ListUnspent, params)
+    }
+    /// `gettransaction` (the Activity list's WHEN, a confirming block's `blocktime`).
+    fn gettransaction(&mut self, wallet: &str, params: Vec<Value>) -> CallResult {
+        self.call(Some(wallet), Method::GetTransaction, params)
     }
     /// `getbalances`.
     fn getbalances(&mut self, wallet: &str) -> CallResult {

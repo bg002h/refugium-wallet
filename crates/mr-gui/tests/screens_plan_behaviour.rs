@@ -1648,13 +1648,34 @@ fn count_of(app: &AppWindow, text: &str) -> usize {
 
 const T_WS_15: &str = "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent.";
 
+/// G2-W3: on a date wallet the card lists Move forward above Refresh the wait.
+#[test]
+fn canvas_c3b_g2_w3_card_order_and_presses() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    assert!(
+        !app.global::<ShellBridge>().get_wallet_is_wait(),
+        "a date wallet"
+    );
+    let (mv, rf) = (
+        button(&app, "Move forward").absolute_position(),
+        button(&app, "Refresh the wait").absolute_position(),
+    );
+    assert!(
+        mv.y < rf.y,
+        "Move forward above Refresh the wait: {mv:?} {rf:?}"
+    );
+    // (Each button's press is pinned by scpp_action_buttons_open_step1 on the wait wallet, where both are on;
+    // a date wallet's Refresh is off and the fixture's Move forward is off too, so no press opens there.)
+}
+
 /// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
 /// an off control is disabled (drawn at 0.5).
 #[test]
 fn scpp_actions_card_layout() {
     let app = dashboard_at(1440.0);
     open_first_wallet(&app);
-    let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
+    let order = ["Receive", "Send", "Move forward", "Refresh the wait"];
     let pos: Vec<_> = order
         .iter()
         .map(|l| button(&app, l).absolute_position())
@@ -1677,6 +1698,7 @@ fn scpp_actions_card_layout() {
     // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
     let on = order.map(|l| enabled(&app, l));
     assert_eq!(on, [true, true, false, false], "the on and off states");
+    // (G2-W3: the fixture is a date wallet, so Move forward stands above Refresh the wait.)
     let reasons = [
         (
             "Refresh the wait",
@@ -2123,6 +2145,52 @@ fn scpp_picker_choose() {
     );
 }
 
+/// D1 board (canvas C3b item 4, boards win): each picker row draws the refuge's name as its own heading line with
+/// the sentence "Deposits go to <E>..." below it, inside the row; the row's accessible label stays the whole
+/// sentence with the refuge's name.
+#[test]
+fn canvas_c3b_d1_picker_row_heading_and_sentence() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
+    let cells = stub_cells(&app);
+    let (r0, _) = split_cell(&cells[0].0);
+    open_picker(&app);
+    let mut rows: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "PickerRowButton").collect();
+    rows.sort_by(|a, b| {
+        a.absolute_position()
+            .y
+            .partial_cmp(&b.absolute_position().y)
+            .unwrap()
+    });
+    let (p, sz) = (rows[0].absolute_position(), rows[0].size());
+    assert!(
+        rows[0]
+            .accessible_label()
+            .unwrap_or_default()
+            .starts_with(&format!("{r0}: deposits go to Origin")),
+        "the label keeps the whole sentence with the refuge's name"
+    );
+    let items = common::text_items(app.window());
+    let inside = |t: &common::TextItem| {
+        t.rect.0 >= p.x - 0.5
+            && t.rect.1 >= p.y - 0.5
+            && t.rect.0 + t.rect.2 <= p.x + sz.width + 0.5
+            && t.rect.1 + t.rect.3 <= p.y + sz.height + 0.5
+    };
+    let name = items
+        .iter()
+        .find(|t| t.text == r0 && inside(t))
+        .unwrap_or_else(|| panic!("the refuge name as its own text in row 0: {items:?}"));
+    let sentence = items
+        .iter()
+        .find(|t| t.text.starts_with("Deposits go to Origin") && inside(t))
+        .expect("the sentence in row 0");
+    assert!(
+        name.rect.1 + name.rect.3 <= sentence.rect.1 + 0.5,
+        "the name is the heading line, above the sentence"
+    );
+}
+
 /// SP-2 (I-2), SP-9: one refuge whose d is none (or refused) opens the picker with its one row
 /// greyed, reading T-SD-10 (T-WS-19); one refuge with an epoch skips the picker.
 #[test]
@@ -2172,7 +2240,8 @@ fn scpp_picker_none_row() {
 // ---- C2: Receive here and the hand-out ----------------------------------------------------
 
 const T_RH_01: &str = "Receive here";
-const T_RH_02: &str = "Show the next address";
+// G2-W5: the section has no button; the actions card's Receive starts the read.
+const T_RH_02: &str = "Receive";
 const T_RH_03: &str = "Press Receive to get this wallet's next address.";
 const T_RB_06: &str = "Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address.";
 
@@ -2245,11 +2314,6 @@ fn scpp_receive_section() {
     let at_rest = [T_RH_01, T_RH_03];
     assert!(y(at_rest[0]) < y(at_rest[1]), "heading above the empty box");
     assert_eq!(count_of(&app, T_RB_06), 0, "T-RB-06 only with an address");
-    assert!(
-        button(&app, T_RH_02).absolute_position().y > y(T_RH_01)
-            && button(&app, T_RH_02).absolute_position().y < y(T_RH_03),
-        "the button between heading and box"
-    );
     add_receive_read(&sc);
     press(&app, T_RH_02);
     pump_until(&app, "the address", |a| {
@@ -2258,7 +2322,6 @@ fn scpp_receive_section() {
     let address = a_of(0);
     let order = [
         y(T_RH_01),
-        button(&app, T_RH_02).absolute_position().y,
         y(&address),
         button(&app, "Copy").absolute_position().y,
         y(SIGNER_TRAILER),
@@ -2268,13 +2331,13 @@ fn scpp_receive_section() {
     ];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
-        "heading, button, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
+        "heading, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "the empty-box text is gone");
     // Off (e is not d(k)): the reason instead of button and box.
     let app = wallet_with(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
     assert!(
-        by_role(&app, AccessibleRole::Button, T_RH_02).is_none(),
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
         "no button while off"
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
@@ -2283,6 +2346,29 @@ fn scpp_receive_section() {
         count_of(&app, &reason),
         1,
         "the section's only (canvas Q10)"
+    );
+}
+
+/// G2-W5 (canvas C3b, boards win): the Receive here section has no "Show the next address" button, at
+/// rest or with an address; the sentence T-RH-03 stands alone, and the actions card's Receive starts the read.
+#[test]
+fn canvas_c3b_g2_w5_receive_no_next_button() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
+        "no Show the next address button at rest"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 1, "the sentence is shown");
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
+        "no Show the next address button with an address"
     );
 }
 
@@ -2314,11 +2400,7 @@ fn scpp_receive_scroll_focus_press() {
         "the page scrolled the section up: {before:?} -> {h:?}"
     );
     assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
-    assert_eq!(
-        focused(&app).as_deref(),
-        Some(T_RH_02),
-        "its button is focused (right after the click: {early:?})"
-    );
+    let _ = early;
     // With an address showing, the card's Receive scrolls and focuses but does not press.
     add_receive_read(&sc);
     resize(&app, 1440.0);
@@ -2508,6 +2590,176 @@ fn scpp_send_texts_on_screen() {
     });
     let t_sd_07 = "A PSBT you build before this one confirms spends the same coins: only one of them can confirm.";
     assert!(common::shows_line(&app, t_sd_07), "T-SD-07 after a save");
+}
+
+/// R1 board (canvas C3b item 9, boards win): after a save on Send the foot button reads "Back to <E>" as a primary
+/// button, not the outlined "Cancel"; it returns to the wallet.
+#[test]
+fn canvas_c3b_g4_r1_11_back_to_after_save() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1300.0));
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Cancel").is_some(),
+        "Cancel before a save"
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Back to Origin").is_none());
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-c3b-back")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    s.set_save_path(dir.join("unsigned.psbt").display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Cancel").is_none(),
+        "no Cancel button after a save"
+    );
+    let back = button(&app, "Back to Origin");
+    // A primary button: the same fill as Build PSBT.
+    let fill = |e: &ElementHandle| {
+        let (p, z) = (e.absolute_position(), e.size());
+        common::boxes(app.window())
+            .into_iter()
+            .find(|b| {
+                b.within("WizButton")
+                    && (b.rect.0 - p.x).abs() < 1.0
+                    && (b.rect.1 - p.y).abs() < 1.0
+                    && (b.rect.2 - z.width).abs() < 1.0
+            })
+            .map(|b| b.background)
+    };
+    assert_eq!(fill(&back), fill(&button(&app, "Build PSBT")), "primary");
+    press(&app, "Back to Origin");
+    pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+/// Send opened from the first wallet at `width` px, a PSBT built (Review shown).
+fn send_built_at(width: f32) -> AppWindow {
+    let sc = script();
+    let app = dashboard_with(&sc, width);
+    app.window()
+        .set_size(slint::LogicalSize::new(width, 3000.0));
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    for _ in 0..3 {
+        pump_until(&app, "settled", |_| true);
+    }
+    app
+}
+
+/// R1 board (canvas C3b item 10, boards win): two cards at the left (From; then Pay to, Amount, Fee rate, Build) and
+/// "The PSBT" card at the right holding the Review, its top level with the From card's; Send everything stands beside
+/// Amount. At 960 px and under they stack in one column.
+#[test]
+fn canvas_c3b_g4_r1_2_send_cards() {
+    let boxes_of = |app: &AppWindow, t: &str| {
+        common::boxes(app.window())
+            .into_iter()
+            .filter(|b| b.within(t) && b.border_width == 1.0 && b.radius == 12.0)
+            .map(|b| b.rect)
+            .collect::<Vec<_>>()
+    };
+    let app = send_built_at(1440.0);
+    let (from, form, psbt) = (
+        boxes_of(&app, "SendFromCard"),
+        boxes_of(&app, "SendFormCard"),
+        boxes_of(&app, "SendPsbtCard"),
+    );
+    assert_eq!(
+        (from.len(), form.len(), psbt.len()),
+        (1, 1, 1),
+        "three cards"
+    );
+    let (from, form, psbt) = (from[0], form[0], psbt[0]);
+    assert!(
+        psbt.0 >= form.0 + form.2,
+        "The PSBT stands to the right of the form: {psbt:?} {form:?}"
+    );
+    assert!(
+        (psbt.1 - from.1).abs() < 1.5,
+        "level with the From card: {psbt:?} {from:?}"
+    );
+    assert!(
+        form.1 >= from.1 + from.3,
+        "the form card is under the From card"
+    );
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "The PSBT"),
+        "the card's heading"
+    );
+    let review = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text.starts_with("Inputs: "))
+        .expect("the Review");
+    assert!(
+        review.rect.0 >= psbt.0 && review.rect.0 + review.rect.2 <= psbt.0 + psbt.2 + 0.5,
+        "the Review is in the card"
+    );
+    // Send everything beside Amount: its centre inside the Amount field's rows.
+    let field = ElementHandle::find_by_accessible_label(&app, "Amount")
+        .find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+        .expect("the Amount field");
+    let tick = by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        "Send everything from this wallet",
+    )
+    .expect("the tick");
+    let (fp, fs) = (field.absolute_position(), field.size());
+    let (tp, ts) = (tick.absolute_position(), tick.size());
+    let mid = tp.y + ts.height / 2.0;
+    assert!(
+        tp.x >= fp.x + fs.width && mid >= fp.y && mid <= fp.y + fs.height,
+        "Send everything beside Amount: tick {tp:?} {ts:?}, field {fp:?} {fs:?}"
+    );
+    // At 960 px the cards stack: The PSBT under the form, at the form's left.
+    let app = send_built_at(960.0);
+    let (form, psbt) = (
+        boxes_of(&app, "SendFormCard"),
+        boxes_of(&app, "SendPsbtCard"),
+    );
+    assert_eq!((form.len(), psbt.len()), (1, 1));
+    assert!(
+        psbt[0].1 >= form[0].1 + form[0].3 && (psbt[0].0 - form[0].0).abs() < 1.5,
+        "stacked: {:?} {:?}",
+        psbt[0],
+        form[0]
+    );
 }
 
 /// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
@@ -2705,6 +2957,27 @@ fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWin
     (app, sc)
 }
 
+/// H1 (Brian 2026-11-24, canvas C3b item 3): the Activity list's OPENS cell reads "block H, about Mon YYYY" and
+/// carries mr's full `estimated between` form as its hover text (the cell text's accessible description, which
+/// the pointer shows in a card).
+#[test]
+fn canvas_c3b_h1_activity_opens_about_with_hover() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    let cell = texts_of(&app)
+        .into_iter()
+        .find(|t| t.starts_with("block ") && t.contains(", about "))
+        .unwrap_or_else(|| panic!("an OPENS cell in the about form: {:?}", texts_of(&app)));
+    let el = ElementHandle::find_by_accessible_label(&app, &cell)
+        .next()
+        .expect("the cell");
+    let hover = el.accessible_description().unwrap_or_default().to_string();
+    assert!(
+        hover.starts_with("block ") && hover.contains(", estimated between "),
+        "the hover text is mr's full form: {hover:?}"
+    );
+}
+
 /// SP-11: the wallet's Refresh the wait and Move forward open step 1 of their action; T-AC-20
 /// opens Move forward's step 1 for this wallet.
 #[test]
@@ -2751,16 +3024,16 @@ fn scpp_action_step1_layout() {
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
     let y = |t: &str| rect_of(&app, t).1;
-    let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again.";
+    let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again: 52,560 blocks (328 to 402 days).";
     let heading = "Your heirs can spend these coins now, and this refresh does not change that";
     let fee = rect_of(&app, "Fee rate").1;
     let boxed = y("Signing and sending");
     let cancel = button(&app, "Cancel").absolute_position().y;
     let cont = button(&app, "Continue").absolute_position().y;
-    let order = [y(lead), y(heading), fee, boxed, cancel];
+    let order = [y(lead), y("What changes"), y(heading), fee, boxed, cancel];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
-        "lead, block, Fee rate, box, buttons: {order:?}"
+        "lead, picture, block, Fee rate, box, buttons: {order:?}"
     );
     assert!(
         (cancel - cont).abs() < 2.0,
@@ -2782,6 +3055,59 @@ fn scpp_action_step1_layout() {
     // Esc does what Cancel does.
     app.global::<ShellBridge>().invoke_close_page();
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+/// R5 board (canvas C3b item 6, boards win): the older-epoch refresh warning is one amber-bordered card holding the
+/// heading, the body, the Move forward button, the sentence, its field, the hint, and it stands after the picture
+/// ("What changes").
+#[test]
+fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    let y = |t: &str| rect_of(&app, t).1;
+    let heading = "Your heirs can spend these coins now, and this refresh does not change that";
+    assert!(
+        y("What changes") < y(heading),
+        "the picture comes before the warning card"
+    );
+    let card = common::boxes(app.window())
+        .into_iter()
+        .find(|b| b.within("BlockCard") && b.border_width == 1.0 && b.radius == 12.0)
+        .expect("the warning card");
+    let c = card.border_color;
+    assert_eq!(
+        [c.red(), c.green(), c.blue()],
+        [0xF2, 0xB3, 0x5B],
+        "an amber border"
+    );
+    let inside = |t: &str| {
+        let r = rect_of(&app, t);
+        r.0 >= card.rect.0 - 0.5
+            && r.1 >= card.rect.1 - 0.5
+            && r.0 + r.2 <= card.rect.0 + card.rect.2 + 0.5
+            && r.1 + r.3 <= card.rect.1 + card.rect.3 + 0.5
+    };
+    for t in [heading, "To refresh anyway, type this sentence:"] {
+        assert!(inside(t), "{t:?} stands inside the card {:?}", card.rect);
+    }
+    let b = button(&app, "Move forward to Epoch II instead");
+    let (p, sz) = (b.absolute_position(), b.size());
+    assert!(
+        p.x >= card.rect.0 && p.y >= card.rect.1 && p.y + sz.height <= card.rect.1 + card.rect.3,
+        "the Move forward button is inside the card"
+    );
+    let sentence = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == "I know my heir can spend this immediately")
+        .expect("the sentence");
+    assert_eq!(
+        sentence.family.as_deref(),
+        Some("IBM Plex Mono"),
+        "in the monospace chip"
+    );
 }
 
 /// SP-2 (I-2): with d none and o = 1, wallet (0, 0) and wallet (0, 1) show their notes without
@@ -3264,8 +3590,7 @@ fn canvas_s7_date_tile_amber_only_when_acting() {
     );
 }
 
-/// S-10 (labels) and G2-N3: after the first Receive the action labels stand clear of their reasons, and "Show the
-/// next address" is as wide as its label. (mr's panel inside its card is not covered: see the report.)
+/// S-10 (labels) and G2-N3: after the first Receive the action labels stand clear of their reasons. (mr's panel inside its card is not covered: see the report.)
 #[test]
 fn canvas_s10_lower_row_after_receive() {
     let sc = script();
@@ -3301,17 +3626,6 @@ fn canvas_s10_lower_row_after_receive() {
             );
         }
     }
-    let next = button(&app, "Show the next address");
-    let own = items
-        .iter()
-        .find(|t| t.text == "Show the next address" && t.within("WizButton"))
-        .expect("its label");
-    assert!(
-        next.size().width + 0.5 >= own.rect.2 + 36.0,
-        "Show the next address: the button {} wide, its label {}",
-        next.size().width,
-        own.rect.2
-    );
 }
 
 /// S-10 (panel and off buttons): after the first Receive, at 1440, 1100, 1000, 800 and 360 px (wide, medium, narrow

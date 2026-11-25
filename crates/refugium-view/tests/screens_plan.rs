@@ -66,7 +66,7 @@ fn scpp_dashboard_no_sums_panel() {
     let b = BalanceModel::new();
     let v = view(&b, &m, &node);
     assert_eq!(
-        v.total_line, "Total in this Refugium: not read yet",
+        v.total_line, "Total in this Refugium\nNot read yet",
         "T-DB-03"
     );
     assert_eq!(v.item, Some(8));
@@ -79,7 +79,7 @@ fn scpp_dashboard_no_sums_panel() {
     let v = view(&b, &m, &node);
     assert_eq!(v.item, Some(2));
     assert_eq!(v.lines, vec![CHECK_AGAIN.to_owned()], "Q-03");
-    assert_eq!(v.total_line, "Total in this Refugium: not read yet");
+    assert_eq!(v.total_line, "Total in this Refugium\nNot read yet");
     assert_eq!(
         v.enter_button.as_deref(),
         Some("Open Restore, step 5"),
@@ -961,6 +961,7 @@ impl<'a> Wal<'a> {
             .map(|&(sats, confirmations)| Coin {
                 sats,
                 confirmations,
+                block_time: None,
             })
             .collect();
         wallet_screen(&WalletInput {
@@ -976,6 +977,16 @@ impl<'a> Wal<'a> {
             move_target: self.move_target,
             date_passed: self.date_passed,
         })
+    }
+    /// The short form of a small cell (H1): `block H, about Mon YYYY`.
+    fn about(&self, h: u64) -> String {
+        fmt::when_about(
+            i64::try_from(h).unwrap(),
+            Dating::Live(fmt::Tip {
+                height: i64::try_from(self.blocks).unwrap(),
+                time: i64::from(support::TIP_TIME),
+            }),
+        )
     }
     fn when(&self, h: u64) -> String {
         fmt::when(
@@ -1537,12 +1548,21 @@ impl<'a> Act<'a> {
     }
 }
 
-/// (label, enabled, line or reason) of the four buttons.
+/// (label, enabled, line or reason) of the four buttons, in the fixed order Receive, Send, Refresh the wait,
+/// Move forward (a date wallet's card lists the last two the other way round: G2-W3, tested on its own).
 fn lines(a: &Actions) -> Vec<(String, bool, String)> {
-    a.controls
+    let rank = |l: &str| {
+        ["Receive", "Send", "Refresh the wait", "Move forward"]
+            .iter()
+            .position(|x| *x == l)
+    };
+    let mut v: Vec<_> = a
+        .controls
         .iter()
         .map(|c| (c.label.clone(), c.enabled, c.line.clone()))
-        .collect()
+        .collect();
+    v.sort_by_key(|c| rank(&c.0));
+    v
 }
 
 const T_AC_03: &str =
@@ -1653,6 +1673,31 @@ fn scpp_actions_table() {
     assert_eq!(
         Act::on(WAIT_ONLY).card().foot,
         "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent."
+    );
+}
+
+/// G2-W3 (canvas C3b, D4 board): a date wallet lists Move forward before Refresh the wait; a wait wallet
+/// keeps Refresh first (board D3).
+#[test]
+fn canvas_c3b_g2_w3_date_wallet_move_forward_first() {
+    let labels = |a: &Act<'_>| {
+        a.card()
+            .controls
+            .iter()
+            .map(|c| c.label.clone())
+            .collect::<Vec<_>>()
+    };
+    for paths in [DATE_H, DATE_CAL] {
+        assert_eq!(
+            labels(&Act::on(paths)),
+            ["Receive", "Send", "Move forward", "Refresh the wait"],
+            "date wallet {paths}"
+        );
+    }
+    assert_eq!(
+        labels(&Act::on(WAIT_ONLY)),
+        ["Receive", "Send", "Refresh the wait", "Move forward"],
+        "wait wallet"
     );
 }
 
@@ -1804,18 +1849,18 @@ fn scpp_picker_rows() {
     ];
     for (name, paths, want) in cases {
         let got = row(paths);
-        assert_eq!(got.text, want, "{name} on {paths}");
+        assert_eq!(got.label, want, "{name} on {paths}");
         assert!(got.enabled, "{name} is enabled");
         assert_eq!((got.k, got.e), (0, 1), "{name} opens wallet (0, 1)");
         assert_eq!(got.refuge, "Family vault");
         assert!(
-            !got.text.contains("after it arrives, or at"),
+            !got.label.contains("after it arrives, or at"),
             "{name}: T-RC-04 is retired"
         );
     }
     let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
     assert_eq!(
-        (none.text.as_str(), none.enabled),
+        (none.label.as_str(), none.enabled),
         (
             "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
             false
@@ -1824,7 +1869,7 @@ fn scpp_picker_rows() {
     );
     let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
     assert_eq!(
-        (refused.text.as_str(), refused.enabled),
+        (refused.label.as_str(), refused.enabled),
         (
             "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
             false
@@ -1839,7 +1884,61 @@ fn scpp_picker_rows() {
         blocks,
         mediantime: u64::from(support::TIP_TIME),
     });
-    assert_eq!(lacking.text, r("."), "no wallet in the export: T-RC-06");
+    assert_eq!(lacking.label, r("."), "no wallet in the export: T-RC-06");
+}
+
+/// D1 board (canvas C3b item 4, boards win; H1): a picker row is the refuge's name as its own heading, a glyph by
+/// its kind and the sentence `Deposits go to <E>, ...` below it, the dates in the short form with the full form
+/// as hover text; the accessible label stays the whole sentence with the refuge's name.
+#[test]
+fn canvas_c3b_d1_picker_row_heading_and_sentence() {
+    let blocks = 1_000_000;
+    let d = pick(DATE_H, FirstEpoch::Epoch(1), blocks);
+    let about = fmt::when_about(
+        1_260_000,
+        Dating::Live(fmt::Tip {
+            height: blocks as i64,
+            time: i64::from(support::TIP_TIME),
+        }),
+    );
+    assert_eq!(d.refuge, "Family vault");
+    assert_eq!(
+        d.text,
+        format!("Deposits go to Epoch I, which opens to your heirs at {about}.")
+    );
+    assert!(d.text.starts_with(
+        "Deposits go to Epoch I, which opens to your heirs at block 1,260,000, about "
+    ));
+    assert_eq!(
+        d.hover,
+        format!(
+            "Deposits go to Epoch I, which opens to your heirs at {}.",
+            when_at(blocks, 1_260_000)
+        ),
+        "H1: the range on hover"
+    );
+    assert_eq!(
+        d.label,
+        format!(
+            "Family vault: deposits go to Epoch I, which opens to your heirs at {}.",
+            when_at(blocks, 1_260_000)
+        )
+    );
+    assert_eq!(d.wait, Some(false), "a date refuge: the calendar");
+    let w = pick(WAIT_ONLY, FirstEpoch::Epoch(1), blocks);
+    assert_eq!(
+        w.text,
+        format!(
+            "Deposits go to Epoch I. Each deposit opens to your heirs {WAIT_52560} after it arrives."
+        )
+    );
+    assert_eq!(w.hover, "", "no date, no hover");
+    assert_eq!(w.wait, Some(true), "a wait refuge: the stopwatch");
+    let g = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    assert_eq!(
+        (g.text.as_str(), g.hover.as_str(), g.wait),
+        (g.label.as_str(), "", None)
+    );
 }
 
 /// SP-2 Label parts: a part is read by what it contains (never split at ` and `), the calendar
@@ -1850,7 +1949,7 @@ fn scp_label_parts_split_date() {
     // A wait wallet with the calendar date 2033-05-18: picker T-RC-08, wait card T-WS-07 then T-WS-24.
     let row = pick(WAIT_CAL, FirstEpoch::Epoch(0), blocks);
     assert_eq!(
-        row.text,
+        row.label,
         format!(
             "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
         ),
@@ -1917,7 +2016,7 @@ fn scp_coin_opening_oldest() {
     );
     let row = pick(WAIT_FROM_H, FirstEpoch::Epoch(0), 1_250_000);
     assert_eq!(
-        row.text,
+        row.label,
         format!(
             "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
             w.when(1_260_000)
@@ -2158,14 +2257,11 @@ fn scpp_receive_address_stays() {
 }
 
 /// SP-7, row R14: a Syncing reply to a Receive read names the button that started it: T-RH-02's
-/// "Show the next address", or "Recheck balance" for a Recheck-started read.
+/// "Receive", or "Recheck balance" for a Recheck-started read.
 #[test]
 fn scpp_r14_receive_buttons() {
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
-    for (start, button) in [
-        (ShowNext, "Show the next address"),
-        (Recheck, "Recheck balance"),
-    ] {
+    for (start, button) in [(ShowNext, "Receive"), (Recheck, "Recheck balance")] {
         let (mut b, m, mut node, sc) = amounts_a();
         sc.reply(
             Method::GetBlockchainInfo,
@@ -3193,6 +3289,103 @@ const T_AC_23: &str = "Type the sentence above. Letter case and extra spaces do 
 const T_AC_25: &str = "Continue turns on when the sentence matches.";
 const T_AC_29: &str = "Continue turns on when the box is ticked.";
 
+/// G3-N19 (canvas C3b item 7, boards win; class B: the wait length is the existing `wait_words`): the Refresh lead
+/// ends with the wait, `...so every coin starts its wait again: 52,560 blocks (328 to 402 days).`; a wait wallet
+/// with a date that can open the coins first adds `, or until <E>'s date if that comes first`; a Variant's coins
+/// are named as not part of it (H3).
+#[test]
+fn canvas_c3b_g3_n19_refresh_lead_names_the_wait() {
+    let lead = |paths: &str| {
+        let f = act(
+            &[(0, 0, paths)],
+            (0, 0),
+            &[("0.00150000", 3)],
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        f.view().lead
+    };
+    let head = "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again:";
+    assert_eq!(lead(WAIT_ONLY), format!("{head} {WAIT_52560}."));
+    assert_eq!(
+        lead(WAIT_CAL),
+        format!("{head} {WAIT_52560}, or until Origin's date if that comes first.")
+    );
+    // A wallet with no wait words keeps the old sentence.
+    assert_eq!(
+        lead("@0 any time"),
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again."
+    );
+}
+
+/// G3-N19: the `, or until <E>'s date if that comes first` clause only where a calendar date (alone or with the
+/// epoch's date) can open the coins before the wait does: not for the epoch's date alone, not under a calendar floor.
+#[test]
+fn canvas_c3b_g3_n19_or_until_clause_cases() {
+    let lead = |paths: &str| {
+        act(
+            &[(0, 0, paths)],
+            (0, 0),
+            &[("0.00150000", 3)],
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        )
+        .view()
+        .lead
+    };
+    let head = "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again:";
+    assert_eq!(
+        lead(WAIT_FROM_H),
+        format!("{head} {WAIT_52560}."),
+        "the epoch's date alone: no clause"
+    );
+    assert_eq!(
+        lead(WAIT_BOTH),
+        format!("{head} {WAIT_52560}, or until Origin's date if that comes first."),
+        "calendar date and epoch date: the clause"
+    );
+    assert_eq!(
+        lead(FLOOR_CAL),
+        format!("{head} {WAIT_52560}."),
+        "a calendar floor is the later date: no clause"
+    );
+    // A calendar floor and a separate calendar date part: the floor is still the later date, no clause.
+    assert_eq!(
+        lead(&format!("{FLOOR_CAL}; @1 from 2034-01-01")),
+        format!("{head} {WAIT_52560}."),
+        "a calendar floor with a calendar date part: no clause"
+    );
+}
+
+/// H3 (Brian 2026-11-24, boards win): a variant's coins are named as not part of the refresh, `Variant 1's coins are
+/// not part of this.`, <n> from the variant's slot.
+#[test]
+fn canvas_c3b_h3_refresh_lead_names_the_variant() {
+    let parent = "wsh(k0e0)#aaaaaaaa";
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &[parent]),
+        send_support::out(2, 0, "0.00020000", 3, &["wsh(k0e0v1)#aaaaaaaa"]),
+    ];
+    let f = act_outs(
+        &[(0, 0, WAIT_ONLY)],
+        variant_descs(0, 0, 1),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let lead = f.view().lead;
+    assert!(
+        lead.ends_with(&format!(
+            "{WAIT_52560}. Variant 1's coins are not part of this."
+        )),
+        "{lead}"
+    );
+}
+
 /// SP-11 open epoch: the typed sentence matches after trimming, collapsing white space and
 /// ignoring letter case; Continue stays off until it does.
 #[test]
@@ -3759,7 +3952,7 @@ fn scp_action_psbt_call() {
 }
 
 /// SP-7 (I-9): row R14's text names the button that started the job: Continue for an action,
-/// "Show the next address" for T-RH-02's read, "Recheck balance" for a read a Recheck press
+/// "Receive" for T-RH-02's read, "Recheck balance" for a read a Recheck press
 /// started.
 #[test]
 fn scp_r14_names_pressed_button() {
@@ -3797,10 +3990,7 @@ fn scp_r14_names_pressed_button() {
     );
     // T-RH-02's read, and a read a Recheck press started.
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
-    for (start, button) in [
-        (ShowNext, "Show the next address"),
-        (Recheck, "Recheck balance"),
-    ] {
+    for (start, button) in [(ShowNext, "Receive"), (Recheck, "Recheck balance")] {
         let sc = f.sc.clone();
         sc.clear();
         syncing(&sc);
@@ -4412,10 +4602,13 @@ fn rr_two_floors_only_the_earliest_date_is_reached() {
     let w = Wal::new(two)
         .coins(&[(150_000u64, 10u64)])
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
-    assert_eq!(
-        w.screen().card,
-        Vec::<String>::new(),
-        "canvas S-9: an open epoch names no future heir block in its card"
+    assert!(
+        w.screen()
+            .card
+            .iter()
+            .all(|l| !l.contains("open to your heirs at")),
+        "canvas S-9: an open epoch names no future heir block in its card: {:?}",
+        w.screen().card
     );
 }
 
@@ -4426,10 +4619,10 @@ fn rr_date_only_part_beside_a_wait_opens_now_when_reached() {
         .coins(&[(150_000u64, 10u64)])
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
     let s = w.screen();
-    assert_eq!(
-        s.card,
-        Vec::<String>::new(),
-        "canvas S-9: an open epoch names no future heir block in its card"
+    assert!(
+        s.card.iter().all(|l| !l.contains("open to your heirs at")),
+        "canvas S-9: an open epoch names no future heir block in its card: {:?}",
+        s.card
     );
     assert_eq!(s.rows, vec![sbtc(150_000)], "T-WS-13 with no block");
 }
@@ -4567,7 +4760,15 @@ fn wv_activity_rows_with_opens() {
     assert_eq!(s.activity[0].opens, "");
     assert_eq!(s.activity[1].amount, sbtc(15_000_000));
     assert_eq!(s.activity[1].block, "block 999,996");
-    assert_eq!(s.activity[1].opens, w.when(999_996 + 52_560));
+    // H1 (Brian 2026-11-24): the short cell reads "block H, about Mon YYYY"; its hover text is mr's full form.
+    assert_eq!(s.activity[1].opens, w.about(999_996 + 52_560));
+    assert_eq!(s.activity[1].opens_hover, w.when(999_996 + 52_560));
+    assert!(
+        s.activity[1].opens.contains(", about "),
+        "{:?}",
+        s.activity[1].opens
+    );
+    assert_eq!(s.activity[0].opens_hover, "", "no hover without an opening");
     assert_eq!(s.activity[2].block, "block 999,991");
     assert_eq!(s.activity[2].when, "10 confirmations");
     assert_eq!(s.activity[1].when, "5 confirmations");
@@ -4593,7 +4794,12 @@ fn w_a2_2_activity_rows_are_coins_not_receipts() {
 fn wv_activity_opens_on_a_date_wallet() {
     let w = Wal::new(DATE_H);
     let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
-    assert_eq!(s.activity[0].opens, w.when(1_260_000));
+    assert_eq!(s.activity[0].opens, w.about(1_260_000));
+    assert_eq!(
+        s.activity[0].opens_hover,
+        w.when(1_260_000),
+        "H1: the range on hover"
+    );
     let s = Wal::new(DATE_H)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
@@ -4664,9 +4870,16 @@ fn wv_activity_opens_names_a_calendar_date_that_comes_first() {
     assert!(s.card[0].contains("2027-01-01"), "{:?}", s.card);
     let o = &s.activity[0].opens;
     assert!(
-        o.starts_with("block 1,260,000, estimated between ")
+        o.starts_with("block 1,260,000, about ")
             && o.ends_with(" or on 2027-01-01, whichever comes first"),
         "date wallet: {o:?}"
+    );
+    assert!(
+        s.activity[0]
+            .opens_hover
+            .starts_with("block 1,260,000, estimated between "),
+        "{:?}",
+        s.activity[0].opens_hover
     );
     let s =
         Wal::new("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-10-05")
@@ -5020,7 +5233,15 @@ fn canvas_s9_open_epoch_wait_card() {
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen();
     assert!(open.note.is_some(), "the open note shows");
-    assert_eq!(open.card, Vec::<String>::new(), "no future heir block");
+    // G3-N18: the card now says what is left of the coin's own wait and when the epoch opened; none of it
+    // names a future heir block (T-WS-07's `open to your heirs at`).
+    assert!(
+        open.card
+            .iter()
+            .all(|l| !l.contains("open to your heirs at")),
+        "no future heir block: {:?}",
+        open.card
+    );
     let later = Wal::new(WAIT_FROM_H)
         .at(1_200_000)
         .coins(&coins)
@@ -5033,6 +5254,83 @@ fn canvas_s9_open_epoch_wait_card() {
             .any(|l| l.starts_with("The oldest coins here open to your heirs at")),
         "a wallet not open keeps T-WS-07: {:?}",
         later.card
+    );
+}
+
+/// G3-N18 (canvas C3b item 8, boards win; class B: a block count): the wait card of an open epoch says what is left of
+/// the oldest coin's own wait and when the epoch itself opened; a coin whose own wait has ended gets the second
+/// sentence only; no line names a future heir block.
+#[test]
+fn canvas_c3b_g3_n18_open_epoch_wait_card() {
+    // WAIT_FROM_H: wait 52,560 blocks, the epoch opens at block 1,260,000; tip 1,300,000. A coin with 48,181
+    // confirmations was confirmed at 1,251,820 and has 4,380 blocks of its own wait left.
+    let opened_at = format!(
+        "block 1,260,000, {}",
+        fmt::about_when(
+            1_260_000,
+            Dating::Live(fmt::Tip {
+                height: 1_300_000,
+                time: i64::from(support::TIP_TIME),
+            })
+        )
+        .expect("a date")
+    );
+    let open = |conf: u64| {
+        Wal::new(WAIT_FROM_H)
+            .at(1_300_000)
+            .coins(&[(150_000u64, conf)])
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+    };
+    assert_eq!(
+        open(48_181).card,
+        vec![format!(
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+        )]
+    );
+    assert_eq!(
+        open(52_561).card,
+        vec![format!(
+            "Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+        )],
+        "the coin's own wait has ended: no `still have` clause"
+    );
+    for conf in [48_181, 52_561, 10] {
+        assert!(
+            open(conf)
+                .card
+                .iter()
+                .all(|l| !l.contains("open to your heirs at")),
+            "no line names a future heir block: {:?}",
+            open(conf).card
+        );
+    }
+}
+
+#[test]
+fn canvas_c3b_g3_n18_open_by_date_names_no_unreached_block() {
+    let s = Wal::new(WAIT_BOTH)
+        .at(1_000_000)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert!(
+        s.card.iter().all(|l| !l.contains("block 1,260,000")),
+        "{:?}",
+        s.card
+    );
+}
+
+#[test]
+fn canvas_c3b_g3_n18_two_floors_wait_left_is_the_open_paths() {
+    let two = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks; @1 from 2040-01-01 and each UTXO's confirmation + 100 blocks";
+    let s = Wal::new(two)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(
+        s.card,
+        vec!["The oldest coins here still have 52,551 blocks (328 to 402 days) left on their own wait.".to_owned()]
     );
 }
 
@@ -5224,7 +5522,8 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
         )],
         "a reached calendar floor opens at h + N"
     );
-    assert_eq!(s.activity[0].opens, floor.when(1_052_551));
+    assert_eq!(s.activity[0].opens, floor.about(1_052_551));
+    assert_eq!(s.activity[0].opens_hover, floor.when(1_052_551));
     let by_height = Wal::new(WAIT_BOTH)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
@@ -5255,6 +5554,13 @@ fn rw207_open_epoch_before_its_date_opens_no_coin() {
     assert_eq!(lanes, vec![(row.as_str(), true)]);
     assert_eq!(
         s.activity[0].opens,
+        format!(
+            "{} or on 2033-05-18, if that comes first",
+            w.about(1_052_551)
+        )
+    );
+    assert_eq!(
+        s.activity[0].opens_hover,
         format!("{open} or on 2033-05-18, if that comes first")
     );
 }

@@ -32,8 +32,18 @@ pub struct PickerRow {
     pub refuge: String,
     /// d(k) (0 on a greyed row).
     pub e: u64,
-    /// The row's text.
+    /// The row's visible sentence, below the refuge's name (C3b, boards win): `Deposits go to <E>, ...`, its
+    /// dates in the short form of a small cell (H1: `block H, about Mon YYYY`). A greyed row's text is its
+    /// whole sentence (T-SD-10, T-WS-19) and has no heading.
     pub text: String,
+    /// The row's accessible label: the whole sentence with the refuge's name, `<R>: deposits go to <E>, ...`,
+    /// in mr's full date form.
+    pub label: String,
+    /// The hover text: the sentence with mr's full date form; empty when it reads as `text` does.
+    pub hover: String,
+    /// The refuge's kind for the glyph beside its name: `Some(true)` a wait refuge (the stopwatch),
+    /// `Some(false)` a date refuge (the calendar), `None` when the label was not read.
+    pub wait: Option<bool>,
     /// Whether choosing it opens wallet (k, d(k)).
     pub enabled: bool,
 }
@@ -76,11 +86,6 @@ pub const LEAD: &str = "Refugium gives you the next address of the epoch that ta
 /// The picker's Cancel button.
 pub const CANCEL: &str = "Cancel";
 
-/// T-RC-06, and the head every other row starts with (`<R>: deposits go to <E>`).
-fn head(refuge: &str, e: &str) -> String {
-    format!("{refuge}: deposits go to {e}")
-}
-
 /// One row of the picker for refuge `input.k` (SP-9): the row's text by the wallet's kind.
 /// Decisions the spec leaves open: a refuge whose wallet (k, d(k)) the kept export lacks reads
 /// T-RC-06; a wait wallet whose wait has no words (none read) reads T-RC-06; a wait wallet with a
@@ -94,28 +99,46 @@ pub fn picker_row(input: &PickerRowInput<'_>) -> PickerRow {
     let e = match input.d {
         FirstEpoch::None => {
             row.text = texts::none_receivable(input.refuge);
+            row.label = row.text.clone();
             return row;
         }
         FirstEpoch::Refused(_) => {
             row.text = texts::d_unknown(input.refuge);
+            row.label = row.text.clone();
             return row;
         }
         FirstEpoch::Epoch(e) => *e,
     };
     row.e = e;
     row.enabled = true;
-    let head = head(input.refuge, &epoch_title(e));
     let tip = Tip {
         height: i64::try_from(input.blocks).unwrap_or(i64::MAX),
         time: i64::try_from(input.mediantime).unwrap_or(i64::MAX),
     };
-    let when = |h: i64| format::when(h, Dating::Live(tip));
+    let full = |h: i64| format::when(h, Dating::Live(tip));
+    let about = |h: i64| format::when_about(h, Dating::Live(tip));
+    row.text = sentence(input, e, &about);
+    let whole = sentence(input, e, &full);
+    row.label = format!(
+        "{}: {}",
+        input.refuge,
+        whole.replacen("Deposits", "deposits", 1)
+    );
+    if whole != row.text {
+        row.hover = whole;
+    }
+    row.wait = input.label.and_then(read_label).map(|r| r.is_wait);
+    row
+}
+
+/// The row's sentence, `Deposits go to <E>...`, with block heights written by `when`.
+fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) -> String {
+    let head = format!("Deposits go to {}", epoch_title(e));
     let Some(r) = input.label.and_then(read_label) else {
-        row.text = format!("{head}.");
-        return row;
+        return format!("{head}.");
     };
     let c = classes(&r);
-    row.text = if !r.is_wait {
+    if !r.is_wait {
         match &c.dates {
             Dates::Epoch(h) => format!("{head}, which opens to your heirs at {}.", when(*h)),
             Dates::Calendar(d) => format!("{head}, which opens to your heirs on {d}."),
@@ -148,6 +171,5 @@ pub fn picker_row(input: &PickerRowInput<'_>) -> PickerRow {
         }
     } else {
         format!("{head}.")
-    };
-    row
+    }
 }
