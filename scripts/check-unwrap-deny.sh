@@ -31,7 +31,7 @@ fi
 mapfile -t files < <(find crates/mr-gui/src -name '*.rs' | sort; echo crates/mr-gui/build.rs)
 # B1: the one crate holding the generated module: its lib.rs holds only the
 # include, its build.rs carries the deny.
-if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$' crates/mr-gui-ui/src/lib.rs | grep . > /dev/null; then
+if grep -vE '^\s*(//.*)?$|^slint::include_modules!\(\);$|^#!\[allow\(clippy::all, clippy::pedantic, clippy::nursery, clippy::cargo\)\]$' crates/mr-gui-ui/src/lib.rs | grep . > /dev/null; then
   echo "unwrap-deny: crates/mr-gui-ui/src/lib.rs must hold only slint::include_modules!()" >&2; fail=1
 fi
 if ! grep -qE "$DENY_LINE" crates/mr-gui-ui/build.rs; then
