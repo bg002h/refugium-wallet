@@ -1127,7 +1127,13 @@ fn refresh_send(app: &AppWindow, v: &SendView, drawn: &mut Option<Panel>) {
     s.set_review(strings(review));
     s.set_review_text(review.join("\n").into());
     s.set_saved(strings(&v.saved));
-    s.set_saved_text(block(&v.saved));
+    // R1 board (G4-R1-10): the same-coins line is the amber notice, the other saved lines one plain block.
+    let (warn, plain): (Vec<&String>, Vec<&String>) = v
+        .saved
+        .iter()
+        .partition(|l| l.as_str() == refugium_view::send::SAME_COINS_TEXT);
+    s.set_saved_text(block(&plain));
+    s.set_saved_warn(block(&warn));
     // R1 board (G4-R1-11): after a save from a wallet, the foot button is "Back to <E>", <E> the wallet's epoch
     // as action step 2's own "Back to ..." writes it (T-AC-31).
     let sb = app.global::<crate::ui::ShellBridge>();

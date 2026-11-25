@@ -4145,3 +4145,116 @@ fn c3d_item2_g4_n3_left_column_width() {
         .collect();
     assert!(form[0].2 >= 361.0, "the left card is {} px wide", form[0].2);
 }
+
+/// Canvas C3d item 9 (G4-R1-10, board R1 frame 4): after a save, the same-coins line in The PSBT card is amber
+/// (the board's notice colour); the "Saved to <path>." line stays plain text.
+#[test]
+fn c3d_item9_g4_r1_10_same_coins_line_amber() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1300.0));
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |a| {
+        a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("mr-gui-c3d-amber")
+        .join(std::process::id().to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    s.set_save_path(dir.join("unsigned.psbt").display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |a| {
+        !a.global::<mr_gui::ui::SendBridge>().get_save_open()
+    });
+    let items = common::text_items(app.window());
+    let same = items
+        .iter()
+        .find(|t| t.text.starts_with("A PSBT you build before this one confirms"))
+        .expect("the same-coins line");
+    assert_eq!(
+        same.color,
+        slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B),
+        "amber"
+    );
+    let saved = items
+        .iter()
+        .find(|t| t.text.starts_with("Saved to "))
+        .expect("the Saved to line");
+    assert_ne!(saved.color, same.color, "the Saved to line is plain");
+}
+
+/// Canvas C3d item 9 (G4-R2-1, board R2): the crumb's earlier parts are underlined ice links, not boxed buttons:
+/// still buttons (44 px target, UI 5.5) but no outlined box, and the text is ice.
+#[test]
+fn c3d_item9_g4_r2_1_crumb_parts_are_links() {
+    let app = dashboard_at(1440.0);
+    let (label, cell) = stub_cells(&app).into_iter().next().expect("a cell");
+    let (r, _e) = split_cell(&label);
+    cell.invoke_accessible_default_action();
+    pump_until(&app, "the wallet", |_| true);
+    for part in ["All refuges", r.as_str()] {
+        let b = ElementHandle::find_by_accessible_label(&app, part)
+            .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+            .unwrap_or_else(|| panic!("{part:?} crumb button"));
+        let (p, sz) = (b.absolute_position(), b.size());
+        let boxed = common::boxes(app.window()).into_iter().any(|x| {
+            x.border_width > 0.0
+                && x.rect.0 >= p.x - 1.0
+                && x.rect.0 + x.rect.2 <= p.x + sz.width + 1.0
+                && x.rect.1 >= p.y - 1.0
+                && x.rect.1 + x.rect.3 <= p.y + sz.height + 1.0
+        });
+        assert!(!boxed, "{part:?} is a link, not an outlined box");
+        let t = common::text_items(app.window())
+            .into_iter()
+            .find(|t| t.text == part && t.within("Crumb"))
+            .expect("the crumb text");
+        assert_eq!(t.color, slint::Color::from_rgb_u8(0x7C, 0xC4, 0xFF), "ice");
+    }
+}
+
+/// Canvas C3d item 9 (G4-R3-1, board R3): on the wallet screen Recheck balance, Receive and Send each carry a
+/// glyph, and Recheck balance is the outlined button (no frost fill).
+#[test]
+fn c3d_item9_g4_r3_1_wallet_buttons_glyphs_and_recheck_outlined() {
+    let app = dashboard_at(1440.0);
+    open_first_wallet(&app);
+    for label in ["Recheck balance", "Receive", "Send"] {
+        let b = ElementHandle::find_by_accessible_label(&app, label)
+            .find(|x| x.accessible_role() == Some(AccessibleRole::Button))
+            .unwrap_or_else(|| panic!("{label:?} button"));
+        assert!(
+            b.query_descendants()
+                .match_type_name("Icon")
+                .find_all()
+                .len()
+                == 1,
+            "{label:?} carries one glyph"
+        );
+        if label == "Recheck balance" {
+            let (p, s) = (b.absolute_position(), b.size());
+            let frost = slint::Color::from_rgb_u8(0xCF, 0xE9, 0xFF);
+            let filled = common::boxes(app.window()).into_iter().any(|x| {
+                x.background == frost
+                    && (x.rect.0 - p.x).abs() < 2.0
+                    && (x.rect.1 - p.y).abs() < 2.0
+                    && (x.rect.2 - s.width).abs() < 2.0
+            });
+            assert!(!filled, "Recheck balance is outlined, not frost-filled");
+        }
+    }
+}

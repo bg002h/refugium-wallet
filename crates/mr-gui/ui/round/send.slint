@@ -115,6 +115,8 @@ export global SendBridge {
     in property <[string]> saved;
     // The same lines, joined with line breaks: one selectable block (D24-E30).
     in property <string> saved-text;
+    // R1 board (G4-R1-10): the same-coins line, drawn as the amber notice; empty when there is none.
+    in property <string> saved-warn;
     // R1 board (boards win): after a save from a wallet's Send, the foot button reads "Back to <E>" (primary) in
     // place of Cancel; empty otherwise.
     in property <string> back-label;
@@ -407,6 +409,7 @@ component SendPsbtCard inherits Rectangle {
             font-size: Theme.body-size;
             color: Theme.text;
         }
+        if SendBridge.saved-warn != "": send-saved-warn := SelectableNotice { text: SendBridge.saved-warn; }
     }
 }
 

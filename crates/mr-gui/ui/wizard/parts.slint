@@ -99,6 +99,8 @@ export component WizButton inherits Rectangle {
     in property <bool> amber: false;
     in property <bool> enabled: true;
     in property <string> reason;
+    // A glyph before the label (canvas C3d item 9, G4-R3-1); empty: none.
+    in property <string> icon;
     // A counter: each change moves the keyboard focus here (GR-10.5: a read without amounts).
     in property <int> grab: 0;
     changed grab => { focus.focus(); }
@@ -107,7 +109,7 @@ export component WizButton inherits Rectangle {
     // With `fit-label`, the label's own width and its 18 px paddings: a layout can never squeeze the button under
     // its label (S-10). Off, as everywhere else, the button may be narrower (the Create wizard at 360 px).
     in property <bool> fit-label: false;
-    min-width: root.fit-label ? max(Theme.min-target, label-text.preferred-width + 36px) : Theme.min-target;
+    min-width: root.fit-label ? max(Theme.min-target, label-text.preferred-width + 36px + (root.icon != "" ? 26px : 0px)) : Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: Theme.r-10;
@@ -152,7 +154,13 @@ export component WizButton inherits Rectangle {
     HorizontalLayout {
         padding-left: Theme.sp-18;
         padding-right: Theme.sp-18;
+        spacing: Theme.sp-8;
         alignment: center;
+        if root.icon != "": Icon {
+            d: root.icon;
+            y: (parent.height - self.height) / 2;
+            stroke: root.primary ? Theme.on-frost : Theme.text;
+        }
         label-text := Text {
             text: root.label;
             vertical-alignment: center;
