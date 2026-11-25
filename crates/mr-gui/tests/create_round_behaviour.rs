@@ -3601,3 +3601,32 @@ fn h11_gui_preset_fills_the_rows() {
     b.invoke_choose_preset("owner-heir".into());
     assert_eq!(slint::Model::row_count(&b.get_rows()), 2);
 }
+
+/// The visible step-rail tabs ("Step N, ..."), top to bottom, as (y, height).
+fn rail_tabs(app: &AppWindow) -> Vec<(f32, f32)> {
+    let mut v: Vec<(f32, f32)> = common::dump(app)
+        .into_iter()
+        .filter(|n| (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
+                && n.label.starts_with("Step "))
+        .map(|n| (n.y, n.h))
+        .collect();
+    v.sort_by(|a, b| a.0.total_cmp(&b.0));
+    v
+}
+
+/// Canvas C3d item 1 (G5-N9): the Create step rail is a compact list (board
+/// pitch about 33 px), not items stretched over the window height.
+#[test]
+fn c3d_item1_g5_n9_create_rail_compact() {
+    let sc = script();
+    let app = open_create(&sc);
+    let tabs = rail_tabs(&app);
+    assert!(tabs.len() >= 5, "rail tabs seen: {}", tabs.len());
+    for w in tabs.windows(2) {
+        let pitch = w[1].0 - w[0].0;
+        assert!(pitch < 60.0, "rail pitch {pitch} px is stretched");
+    }
+    for (_, h) in &tabs {
+        assert!(*h < 60.0, "rail item {h} px tall is stretched");
+    }
+}

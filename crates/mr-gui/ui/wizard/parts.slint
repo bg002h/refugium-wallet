@@ -313,6 +313,9 @@ export component RailStep inherits Rectangle {
         : root.item.status == WizRailStatus.attention ? ", needs attention" : "";
     property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words + root.status-words;
     min-height: Theme.min-target;
+    // G5-N9: the steps pack at the top of the rail (board form); the spacer under
+    // them, not the items, takes the pane's spare height.
+    vertical-stretch: 0;
     border-radius: Theme.r-10;
     // M14: the current step's ground eases in over 180 ms, strong ease-out, by a
     // pointer press only (by a key: at once). `a.mix(b, f)` weighs `a` by f.
