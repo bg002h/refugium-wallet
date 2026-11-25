@@ -70,6 +70,8 @@ fn ymd(t: u64) -> String {
 fn block_of(text: &str) -> u64 {
     let at = text
         .find("at block ")
+        .or_else(|| text.find("At block "))
+        .or_else(|| text.find("Since block ").map(|i| i + 3))
         .unwrap_or_else(|| panic!("no block in {text:?}"));
     text[at + 9..]
         .chars()
@@ -410,8 +412,9 @@ fn scpp_regtest_coin_opening() {
         let c1 = fx.pay(0);
         let w = fx.read();
         assert!(
-            w.card[0].starts_with("Every coin in this wallet opens"),
-            "T-WS-09"
+            w.card[0].starts_with("At block 200, "),
+            "T-WS-09: {:?}",
+            w.card
         );
         let x = block_of(&w.card[0]);
         assert_eq!(block_of(&fx.picker()), x, "T-RC-03");
@@ -611,15 +614,14 @@ fn unordered_b2() {
         let c1 = fx.pay(0);
         let w = fx.read();
         assert_eq!(w.card.len(), 1, "T-WS-30: {:?}", w.card);
+        has(&w.card, 0, "At block 200, ");
         has(
             &w.card,
             0,
-            "Every coin in this wallet opens to your heirs at block 200",
-        );
-        has(
-            &w.card,
-            0,
-            &format!("or on {}, whichever comes first.", ymd(t)),
+            &format!(
+                ", or on {}, whichever comes first, your heirs can spend every coin in this wallet.",
+                ymd(t)
+            ),
         );
         fx.expect(
             "the height's heir",
@@ -664,7 +666,12 @@ fn unordered_b2() {
             LOCKTIME,
         );
         let w = fx.read();
-        has(&w.card, 0, "reached");
+        has(&w.card, 0, "Since block 200, ");
+        has(
+            &w.card,
+            0,
+            &format!(", or since {}, whichever came first, your heirs", ymd(t)),
+        );
         let note = w.note.as_ref().expect("the open note");
         assert!(
             note.body
@@ -690,10 +697,13 @@ fn unordered_b2() {
                 && !note.body.contains("block"),
             "T-WS-21: {note:?}"
         );
-        has(
-            &w.card,
-            0,
-            &format!("or on {}, whichever comes first.", ymd(t)),
+        assert_eq!(
+            w.card,
+            vec![format!(
+                "Since {}, your heirs can spend every coin in this wallet.",
+                ymd(t)
+            )],
+            "T-WS-37"
         );
         fx.expect(
             "the date's heir",
@@ -752,8 +762,8 @@ fn unordered_s4() {
         let heir = fx.signer("heir", &[1]);
         let c1 = fx.pay(0);
         let w = fx.read();
-        // The date is reached, so the floor's text (T-WS-32, both locks) is gone and, the epoch
-        // being open, the card is empty (canvas S-9); h + N is the block Core accepts the heir's spend in.
+        // The date is reached, so the floor's text (T-WS-32, both locks) is gone and the card holds only the
+        // wait's own line (G3-N18: the floor's wait still runs); h + N is the block Core accepts the heir's spend in.
         assert!(
             w.card.iter().all(|l| !l.contains("whichever")),
             "T-WS-32 is gone: {:?}",
@@ -768,8 +778,8 @@ fn unordered_s4() {
         let x = mined["blockheight"].as_u64().unwrap() + 50;
         assert_eq!(
             w.card,
-            Vec::<String>::new(),
-            "canvas S-9: the open epoch shows no future heir block, so no T-WS-07 line: {:?}",
+            vec!["The oldest coins here still have 50 blocks (7 to 10 hours) left on their own wait.".to_owned()],
+            "the date is reached; the floor's wait still runs (G3-N18): {:?}",
             w.card
         );
         for at in [x - 2, x - 1] {
