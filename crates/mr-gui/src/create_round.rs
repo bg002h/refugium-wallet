@@ -1222,7 +1222,6 @@ fn set_texts(b: &CreateBridge) {
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
     b.set_add_person_label(create::menu::ADD_PERSON.into());
-    b.set_rail_note(create::RAIL_NOTE.into());
     b.set_key_record_text(create::KEY_RECORD_TEXT.into());
     b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
     b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());

@@ -382,8 +382,6 @@ pub const PAGE_INTROS: [&str; 5] = [
 pub const KICKER: &str = "STEP <n> OF 9";
 /// The step kicker, spoken.
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
-/// The rail's note (P-19).
-pub const RAIL_NOTE: &str = "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium Wallet.";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
 pub const PICK_SHAPE_FIRST: &str = "Pick a refuge for this Refugium first.";
 /// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
@@ -427,7 +425,6 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 PAGE_INTROS[4]", PAGE_INTROS[4]),
     ("§8.3 KICKER", KICKER),
     ("§8.3 KICKER_SPOKEN", KICKER_SPOKEN),
-    ("§8.3 RAIL_NOTE", RAIL_NOTE),
     ("§8.3 PICK_SHAPE_FIRST", PICK_SHAPE_FIRST),
     ("§8.3 CARD_TITLES[0]", CARD_TITLES[0]),
     ("§8.3 CARD_TITLES[1]", CARD_TITLES[1]),

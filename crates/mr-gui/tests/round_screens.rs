@@ -6719,7 +6719,6 @@ fn create_action_bar_keyboard() {
 
 #[test]
 fn create_rail_on_screen() {
-    use refugium_view::create::RAIL_NOTE;
     let sc = ScriptedCore::new().synced(now());
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
@@ -6791,23 +6790,21 @@ fn create_rail_on_screen() {
         check,
         C_ON_FROST,
     );
-    // The rail's note under the steps' reason line (C9-16 row 4: T-CE-40; steps 1 and 2 are
-    // filled, so step 3 is the first not done).
+    // G5-N4 (board D7 frame 3, ruling 2026-11-24): the rail draws no note under the steps'
+    // reason line; the reason line itself stays (C9-16 row 4: T-CE-40; steps 1 and 2 are filled,
+    // so step 3 is the first not done).
     let items = common::text_items(app.window());
-    let reason = items
+    if !items
         .iter()
-        .find(|t| t.text == "Finish Seeds and keys first." && !t.within("ActionBar"));
-    let note = items.iter().find(|t| t.text == RAIL_NOTE);
-    match (reason, note) {
-        (Some(r), Some(n)) => {
-            if n.rect.1 < r.rect.1 + r.rect.3 {
-                failures.push("the note not under the reason line".to_owned());
-            }
-            if !look_is(n, SANS, 400, 14.0, 0.0, Some(C_MUTED)) || n.input {
-                failures.push(format!("the note's look: {}", describe(n)));
-            }
-        }
-        other => failures.push(format!("the reason line and the note: {other:?}")),
+        .any(|t| t.text == "Finish Seeds and keys first." && !t.within("ActionBar"))
+    {
+        failures.push("no reason line under the steps".to_owned());
+    }
+    if let Some(n) = items
+        .iter()
+        .find(|t| t.text.starts_with("Go back to any step"))
+    {
+        failures.push(format!("the rail still draws its note: {}", describe(n)));
     }
     // A cleared key record: step 3 needs attention.
     let c = app.global::<CreateBridge>();

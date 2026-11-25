@@ -4440,10 +4440,7 @@ description). Keyboard order: the page's controls first, then Back, then the bar
 buttons from left to right. The in-page "Continue" buttons and step 4's in-page Mint are
 gone. "Back to start" stays in the header and keeps every entry (below).
 
-**The rail** [D24-E21] (W-23, W-28; PROVISIONAL owed-to-brian, P-19). Under the rail's
-steps and their reason line, the note (hint role): "Go back to any step you have reached: what you entered is kept, also through Back to start, until you close Refugium Wallet." (True of
-this round: Create's entries live in memory from Refugium's start to its close, and Back
-to start only changes the screen.) It is not a selectable block. Each reached step's row
+**The rail** [D24-E21] (W-23, W-28; P-19 closed 2026-11-24: the rail draws no note, as the board D7 frame 3 draws none; erratum, G5-N4). Each reached step's row
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
 current step: **done**, a 16 px check mark in `ice` (`M5 12l5 5 9-10`), spoken ", done"
 after the row's state; or **needs attention**, a 16 px warning icon in `amber`, spoken ",

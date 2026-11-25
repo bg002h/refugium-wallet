@@ -653,8 +653,6 @@ export global CreateBridge {
     in property <string> page-title;
     in property <string> page-intro;
     in property <string> steps-reason;
-    // The rail's note (§8.3 "The rail", P-19).
-    in property <string> rail-note;
     // The action bar (§8.3 "The action bar", D24-E21, P-21): Back (its label
     // empty for none) and the step it opens; the primary button, the step it
     // opens (0: Mint), the Save secondary (C9-3 item 3), whether it shows and is
@@ -3557,8 +3555,6 @@ component CreateRail inherits VerticalLayout {
         picked => { let ok = CreateBridge.open-step(r.number); }
     }
     Muted { text: CreateBridge.steps-reason; }
-    // Not a selectable block (§8.3 "The rail").
-    Muted { text: CreateBridge.rail-note; }
     // G5-N1 (SP-3, E21): the node mark at the rail's foot: the stretch takes
     // the pane's spare height, so the mark ends at the pane's bottom.
     Rectangle { vertical-stretch: 1; }
