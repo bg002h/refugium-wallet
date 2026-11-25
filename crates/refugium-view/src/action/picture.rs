@@ -173,8 +173,16 @@ fn ring(left: u64, of: u64, arc: Option<u32>, amber: bool) -> TileView {
         ring: true,
         amber,
         arc,
-        big: if open { String::new() } else { left.to_string() },
-        small: if open { String::new() } else { format!("of {of} months left") },
+        big: if open {
+            String::new()
+        } else {
+            left.to_string()
+        },
+        small: if open {
+            String::new()
+        } else {
+            format!("of {of} months left")
+        },
         shield: false,
         dot: open,
     }

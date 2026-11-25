@@ -5211,7 +5211,11 @@ fn canvas_c3a_open_ring_empty_amber() {
     let p = picture(&f).expect("the picture");
     for (name, t) in [("before", &p.before), ("after", &p.after)] {
         assert!(t.ring && t.amber && t.arc.is_none(), "{name}: {t:?}");
-        assert_eq!((t.big.as_str(), t.small.as_str()), ("", ""), "{name}: {t:?}");
+        assert_eq!(
+            (t.big.as_str(), t.small.as_str()),
+            ("", ""),
+            "{name}: {t:?}"
+        );
         assert!(t.dot, "{name}: the wallet's centre dot");
     }
 }
