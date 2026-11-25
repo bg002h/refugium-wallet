@@ -105,6 +105,9 @@ pub const RECHECK_LABEL: &str = "Recheck balance";
 pub const DASHBOARD_TITLE: &str = "Where your bitcoin rests";
 /// T-DB-03: the total line with no read with amounts.
 pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
+/// T-DB-04 (board D2, W-D2-2): the line under the header buttons while the header's Receive is switched off.
+pub const RECEIVE_NEEDS_TEXT: &str =
+    "Receive needs a synced node and this Refugium's amounts read.";
 /// T-EN-01: Restore step 6's last button.
 pub const ENTER_LABEL: &str = "Open your Refugium";
 /// T-EN-02: the dashboard panel's button with no kept results.

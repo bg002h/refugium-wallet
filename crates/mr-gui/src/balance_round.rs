@@ -178,6 +178,7 @@ pub fn install(
     }));
     let b = app.global::<BalanceBridge>();
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
+    b.set_header_receive_needs(balance::RECEIVE_NEEDS_TEXT.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
     b.set_receive_here_heading(balance::RECEIVE_HERE_HEADING.into());
     b.set_empty_box_text(balance::EMPTY_BOX_TEXT.into());

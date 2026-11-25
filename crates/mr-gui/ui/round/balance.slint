@@ -34,6 +34,8 @@ export global BalanceBridge {
     // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
     in property <bool> header-receive-enabled;
     in property <string> header-receive-reason;
+    // The visible line under the header buttons while Receive is off (board D2, W-D2-2).
+    in property <string> header-receive-needs;
     callback header-receive();
     // The picker over the dashboard: rows set by Rust, closed by Cancel, Esc or a choice.
     in-out property <bool> picker-open;
@@ -260,6 +262,10 @@ export component BalanceScreen inherits RoundPage {
                         grab: HelpBridge.header-grab;
                         clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.intro-step = 0; HelpBridge.explainer-open = true; }
                     }
+                }
+                // D2 (boards win): the Receive reason as a visible line, not only the button's description.
+                if !BalanceBridge.header-receive-enabled && BalanceBridge.header-receive-needs != "": Muted {
+                    text: BalanceBridge.header-receive-needs;
                 }
             }
         }

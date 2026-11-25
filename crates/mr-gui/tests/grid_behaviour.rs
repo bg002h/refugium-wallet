@@ -3472,3 +3472,26 @@ fn canvas_c3b_d2_panel_card_holds_the_text() {
         t.rect
     );
 }
+
+/// D2 frames 1 to 5 (c): with Receive switched off the line "Receive needs a synced node and this Refugium's
+/// amounts read." stands as visible text under the header buttons (above the panel card), not only as the button's
+/// accessible description.
+#[test]
+fn canvas_c3b_d2_receive_reason_is_visible_text() {
+    let app = no_sums_dashboard();
+    let b = app.global::<BalanceBridge>();
+    assert!(!b.get_header_receive_enabled(), "Receive is off");
+    let line = "Receive needs a synced node and this Refugium's amounts read.";
+    let items = common::text_items(app.window());
+    let t = items
+        .iter()
+        .find(|t| t.text == line)
+        .unwrap_or_else(|| panic!("the line {line:?} as visible text"));
+    let card = ElementHandle::find_by_accessible_label(&app, D2_CARD)
+        .next()
+        .expect("the panel card");
+    assert!(
+        t.rect.1 + t.rect.3 <= box_of(&card).1 + 0.5,
+        "under the header buttons, above the card"
+    );
+}
