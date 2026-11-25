@@ -4084,6 +4084,7 @@ fn scpp_continue_psbt_checked() {
     // scpp_continue_target_hand_out.
     for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
         // (what the decoded PSBT pays, its inputs' txid count, whether step 2 shows)
+        #[allow(clippy::type_complexity)]
         let cases: [(&[(&str, &str)], usize, bool); 4] = [
             (&[(TARGET, "0.00149859")], 1, true),
             (&[(FOREIGN, "0.00149859")], 1, false),
