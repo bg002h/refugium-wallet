@@ -16,7 +16,16 @@ import { GridBanners, GridBridge, GridKey, GridPanel } from "../dashboard/grid.s
 
 // One row of the Receive picker (SP-9): its text, and whether choosing it opens a wallet.
 export struct PickerItem {
+    // The sentence under the refuge's name (a greyed row: its whole text).
     text: string,
+    // The accessible label: the whole sentence with the refuge's name.
+    label: string,
+    // The hover text: the sentence with mr's full date form; empty when it reads as `text` does.
+    hover: string,
+    // The refuge's name, drawn as the row's heading; empty on a greyed row (C3b, boards win).
+    refuge: string,
+    // The glyph beside the name: 0 none, 1 the stopwatch (a wait refuge), 2 the calendar (a date refuge).
+    kind: int,
     enabled: bool,
 }
 

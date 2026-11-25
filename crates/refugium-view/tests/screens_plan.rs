@@ -1841,18 +1841,18 @@ fn scpp_picker_rows() {
     ];
     for (name, paths, want) in cases {
         let got = row(paths);
-        assert_eq!(got.text, want, "{name} on {paths}");
+        assert_eq!(got.label, want, "{name} on {paths}");
         assert!(got.enabled, "{name} is enabled");
         assert_eq!((got.k, got.e), (0, 1), "{name} opens wallet (0, 1)");
         assert_eq!(got.refuge, "Family vault");
         assert!(
-            !got.text.contains("after it arrives, or at"),
+            !got.label.contains("after it arrives, or at"),
             "{name}: T-RC-04 is retired"
         );
     }
     let none = pick(WAIT_ONLY, FirstEpoch::None, blocks);
     assert_eq!(
-        (none.text.as_str(), none.enabled),
+        (none.label.as_str(), none.enabled),
         (
             "Every epoch of Family vault has opened to your heirs or opens within 180 days, so none of them takes deposits.",
             false
@@ -1861,7 +1861,7 @@ fn scpp_picker_rows() {
     );
     let refused = pick(WAIT_ONLY, FirstEpoch::Refused("mr: no".to_owned()), blocks);
     assert_eq!(
-        (refused.text.as_str(), refused.enabled),
+        (refused.label.as_str(), refused.enabled),
         (
             "Refugium Wallet cannot tell which epoch of Family vault takes deposits: mr refused, as shown below.",
             false
@@ -1876,7 +1876,61 @@ fn scpp_picker_rows() {
         blocks,
         mediantime: u64::from(support::TIP_TIME),
     });
-    assert_eq!(lacking.text, r("."), "no wallet in the export: T-RC-06");
+    assert_eq!(lacking.label, r("."), "no wallet in the export: T-RC-06");
+}
+
+/// D1 board (canvas C3b item 4, boards win; H1): a picker row is the refuge's name as its own heading, a glyph by
+/// its kind and the sentence `Deposits go to <E>, ...` below it, the dates in the short form with the full form
+/// as hover text; the accessible label stays the whole sentence with the refuge's name.
+#[test]
+fn canvas_c3b_d1_picker_row_heading_and_sentence() {
+    let blocks = 1_000_000;
+    let d = pick(DATE_H, FirstEpoch::Epoch(1), blocks);
+    let about = fmt::when_about(
+        1_260_000,
+        Dating::Live(fmt::Tip {
+            height: blocks as i64,
+            time: i64::from(support::TIP_TIME),
+        }),
+    );
+    assert_eq!(d.refuge, "Family vault");
+    assert_eq!(
+        d.text,
+        format!("Deposits go to Epoch I, which opens to your heirs at {about}.")
+    );
+    assert!(d.text.starts_with(
+        "Deposits go to Epoch I, which opens to your heirs at block 1,260,000, about "
+    ));
+    assert_eq!(
+        d.hover,
+        format!(
+            "Deposits go to Epoch I, which opens to your heirs at {}.",
+            when_at(blocks, 1_260_000)
+        ),
+        "H1: the range on hover"
+    );
+    assert_eq!(
+        d.label,
+        format!(
+            "Family vault: deposits go to Epoch I, which opens to your heirs at {}.",
+            when_at(blocks, 1_260_000)
+        )
+    );
+    assert_eq!(d.wait, Some(false), "a date refuge: the calendar");
+    let w = pick(WAIT_ONLY, FirstEpoch::Epoch(1), blocks);
+    assert_eq!(
+        w.text,
+        format!(
+            "Deposits go to Epoch I. Each deposit opens to your heirs {WAIT_52560} after it arrives."
+        )
+    );
+    assert_eq!(w.hover, "", "no date, no hover");
+    assert_eq!(w.wait, Some(true), "a wait refuge: the stopwatch");
+    let g = pick(WAIT_ONLY, FirstEpoch::None, blocks);
+    assert_eq!(
+        (g.text.as_str(), g.hover.as_str(), g.wait),
+        (g.label.as_str(), "", None)
+    );
 }
 
 /// SP-2 Label parts: a part is read by what it contains (never split at ` and `), the calendar
@@ -1887,7 +1941,7 @@ fn scp_label_parts_split_date() {
     // A wait wallet with the calendar date 2033-05-18: picker T-RC-08, wait card T-WS-07 then T-WS-24.
     let row = pick(WAIT_CAL, FirstEpoch::Epoch(0), blocks);
     assert_eq!(
-        row.text,
+        row.label,
         format!(
             "Family vault: deposits go to Origin. Each deposit opens to your heirs {WAIT_52560} after it arrives, or on 2033-05-18 if that comes first."
         ),
@@ -1954,7 +2008,7 @@ fn scp_coin_opening_oldest() {
     );
     let row = pick(WAIT_FROM_H, FirstEpoch::Epoch(0), 1_250_000);
     assert_eq!(
-        row.text,
+        row.label,
         format!(
             "Family vault: deposits go to Origin. A deposit confirmed in the next block opens to your heirs at {}.",
             w.when(1_260_000)

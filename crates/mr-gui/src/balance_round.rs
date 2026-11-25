@@ -1481,6 +1481,19 @@ fn header_receive(b: &BalanceBridge, entry: ReceiveEntry) {
         .iter()
         .map(|r| crate::ui::PickerItem {
             text: r.text.as_str().into(),
+            label: r.label.as_str().into(),
+            hover: r.hover.as_str().into(),
+            // A greyed row draws its whole text, with no heading.
+            refuge: if r.enabled {
+                r.refuge.as_str().into()
+            } else {
+                Default::default()
+            },
+            kind: match r.wait {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 0,
+            },
             enabled: r.enabled,
         })
         .collect();

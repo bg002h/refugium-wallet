@@ -2145,6 +2145,52 @@ fn scpp_picker_choose() {
     );
 }
 
+/// D1 board (canvas C3b item 4, boards win): each picker row draws the refuge's name as its own heading line with
+/// the sentence "Deposits go to <E>..." below it, inside the row; the row's accessible label stays the whole
+/// sentence with the refuge's name.
+#[test]
+fn canvas_c3b_d1_picker_row_heading_and_sentence() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
+    let cells = stub_cells(&app);
+    let (r0, _) = split_cell(&cells[0].0);
+    open_picker(&app);
+    let mut rows: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "PickerRowButton").collect();
+    rows.sort_by(|a, b| {
+        a.absolute_position()
+            .y
+            .partial_cmp(&b.absolute_position().y)
+            .unwrap()
+    });
+    let (p, sz) = (rows[0].absolute_position(), rows[0].size());
+    assert!(
+        rows[0]
+            .accessible_label()
+            .unwrap_or_default()
+            .starts_with(&format!("{r0}: deposits go to Origin")),
+        "the label keeps the whole sentence with the refuge's name"
+    );
+    let items = common::text_items(app.window());
+    let inside = |t: &common::TextItem| {
+        t.rect.0 >= p.x - 0.5
+            && t.rect.1 >= p.y - 0.5
+            && t.rect.0 + t.rect.2 <= p.x + sz.width + 0.5
+            && t.rect.1 + t.rect.3 <= p.y + sz.height + 0.5
+    };
+    let name = items
+        .iter()
+        .find(|t| t.text == r0 && inside(t))
+        .unwrap_or_else(|| panic!("the refuge name as its own text in row 0: {items:?}"));
+    let sentence = items
+        .iter()
+        .find(|t| t.text.starts_with("Deposits go to Origin") && inside(t))
+        .expect("the sentence in row 0");
+    assert!(
+        name.rect.1 + name.rect.3 <= sentence.rect.1 + 0.5,
+        "the name is the heading line, above the sentence"
+    );
+}
+
 /// SP-2 (I-2), SP-9: one refuge whose d is none (or refused) opens the picker with its one row
 /// greyed, reading T-SD-10 (T-WS-19); one refuge with an epoch skips the picker.
 #[test]
