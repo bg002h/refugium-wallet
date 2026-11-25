@@ -4,7 +4,7 @@
 //! pressed with enter key").
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::rc::Rc;

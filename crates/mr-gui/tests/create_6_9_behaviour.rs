@@ -3,10 +3,9 @@
 //! TRACE row name.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
-#[path = "../../refugium-view/tests/support/menu_records.rs"]
-mod menu_records;
+use crate::menu_records;
 
 use std::rc::Rc;
 use std::time::{Duration, Instant};

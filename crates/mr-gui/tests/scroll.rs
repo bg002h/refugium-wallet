@@ -13,7 +13,7 @@
 //! `content-height` allows, which is what these tests check.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::{INTERACTIVE, Node, focus_rings, tab};
 use mr_gui::screenshot::{self, NARROW, WIDE};

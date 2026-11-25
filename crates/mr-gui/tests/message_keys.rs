@@ -1,7 +1,7 @@
 //! The crash message window's keys (walk I, W-I5): Escape dismisses as Close does.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::rc::Rc;

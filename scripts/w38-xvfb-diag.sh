@@ -39,5 +39,5 @@ if [ -n "${2:-}" ]; then
 fi
 cd "$(git rev-parse --show-toplevel)"
 DISPLAY=":$n" W38_XDOTOOL="$xdotool" XMODIFIERS= \
-  cargo nextest run --locked -p mr-gui --test w38_xvfb --run-ignored only --no-capture \
+  cargo nextest run --locked -p mr-gui --test gui_tests -E 'test(/^w38_xvfb::/)' --run-ignored only --no-capture \
   --no-fail-fast --no-tests=fail

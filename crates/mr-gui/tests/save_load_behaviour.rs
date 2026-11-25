@@ -6,7 +6,7 @@
 //! with the services' folder environment pointing there too.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeSet;
 use std::io;
@@ -4185,8 +4185,7 @@ fn fh_remove_target_refuge_returns_to_overview() {
     );
 }
 
-#[path = "../../refugium-view/tests/support/menu_records.rs"]
-mod menu_records;
+use crate::menu_records;
 
 /// A Build my own draft: Everyday (Alice) and Vault (Bob), both key records pasted.
 fn fh_keys_draft() -> Vec<u8> {

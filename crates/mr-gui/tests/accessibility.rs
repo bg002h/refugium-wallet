@@ -7,7 +7,7 @@
 //! in this milestone; see the U1 report.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use common::{INTERACTIVE, Node};
 use mr_gui::screenshot::{self, SHOTS};

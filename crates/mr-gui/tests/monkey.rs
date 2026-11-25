@@ -24,10 +24,10 @@
 //!   that panics, never returns, or is over the memory cap on a marked control.
 //!
 //! Run what the failure prints:
-//! `MONKEY_REPLAY=<log> cargo nextest run --locked -p mr-gui --test monkey monkey_env --no-capture`.
+//! `MONKEY_REPLAY=<log> cargo nextest run --locked -p mr-gui --test gui_tests monkey_env --no-capture`.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-mod common;
+use crate::common;
 
 use std::collections::{BTreeSet, VecDeque};
 use std::io::Write as _;
@@ -589,7 +589,7 @@ fn report(ctx: &Shared, why: &str) -> String {
     ));
     s.push_str(&format!("action log: {}\n", c.log_path.display()));
     s.push_str(&format!(
-        "replay: MONKEY_REPLAY={} cargo nextest run --locked -p mr-gui --test monkey monkey_env --no-capture\n",
+        "replay: MONKEY_REPLAY={} cargo nextest run --locked -p mr-gui --test gui_tests monkey_env --no-capture\n",
         c.log_path.display()
     ));
     s.push_str(&format!("last {} actions:\n", c.tail.len()));
@@ -1542,7 +1542,12 @@ impl Job {
             ));
         let _ = std::fs::remove_dir_all(&sand);
         let mut cmd = Command::new(std::env::current_exe().unwrap());
-        cmd.args(["monkey_walk", "--exact", "--nocapture", "--test-threads=1"]);
+        cmd.args([
+            "monkey::monkey_walk",
+            "--exact",
+            "--nocapture",
+            "--test-threads=1",
+        ]);
         // Every place a program writes, in a fresh folder; nowhere to reach a
         // desktop's clipboard or a window.
         for (k, d) in [

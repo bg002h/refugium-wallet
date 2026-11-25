@@ -3,7 +3,7 @@
 //! from `screens_plan_behaviour.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
 
-mod common;
+use crate::common;
 
 use std::io;
 use std::path::{Path, PathBuf};

@@ -12,7 +12,7 @@
 //! mr-sitting` in a checkout of mr at the pin; Linux with `unshare -rn`, as mr's own rows):
 //!
 //! `MR_SITTING_BIN=/scratch/cache/mr-pin-target/debug/mr-sitting cargo nextest run --locked
-//! -p mr-gui --test w2_cross_repo_sitting --run-ignored all`
+//! -p mr-gui --test gui_tests w2_cross_repo_sitting:: --run-ignored all`
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
