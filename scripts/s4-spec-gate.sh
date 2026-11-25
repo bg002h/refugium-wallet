@@ -99,7 +99,8 @@ def record(word, j):
 rows = re.findall(r"^```mr-row (\S+)[^\n]*\n(.*?)^```", text, re.M | re.S)
 if not rows: fail("no mr rows")
 tmp = tempfile.mkdtemp(prefix="s4gate-")
-atexit.register(shutil.rmtree, tmp, True)  # removed on every exit path
+keep = False  # kept only when a failing row prints its path; removed on every other exit path
+atexit.register(lambda: None if keep else shutil.rmtree(tmp, True))
 for rid, body in rows:
     seats = []; args = []; shapes = []; exp_exit = None; expects = []; keyless = False
     for line in body.rstrip("\n").split("\n"):
@@ -130,7 +131,7 @@ for rid, body in rows:
         lines = [x.strip() for x in s.split("\n")]
         hit = (v in lines) if not k.endswith("~") else any(v in x for x in lines)
         if not hit: bad.append(f"{k} not printed: {v[:90]!r}")
-    if bad: fail(f"row {rid}: " + "; ".join(bad) + f" (output in {tmp})")
+    if bad: keep = True; fail(f"row {rid}: " + "; ".join(bad) + f" (output kept in {tmp}; remove it when done)")
     else: ok(f"row {rid}")
 if not cites: print("no cites")
 else: print(f"cites {len(cites)}, W {len(ws)}, U {len(us)}, mr rows {len(rows)}, failures {len(fails)}")
@@ -144,7 +145,7 @@ if [[ ${1:-} == --self-test ]]; then
   plant() { # name sed-expression
     sed "$2" "$spec" > "$t/$1.md"
     if cmp -s "$spec" "$t/$1.md"; then echo "self-test $1: plant did not apply"; rc=1; return; fi
-    if run_gate "$t/$1.md" > "$t/$1.log" 2>&1; then echo "self-test $1: gate PASSED a planted fault"; rc=1
+    if TMPDIR="$t" run_gate "$t/$1.md" > "$t/$1.log" 2>&1; then echo "self-test $1: gate PASSED a planted fault"; rc=1
     else echo "self-test $1: caught ($(grep -m1 '^FAIL' "$t/$1.log"))"; fi
   }
   plant cite   '0,/"Step 1.s cards")/s//"Step 9 cards")/'
