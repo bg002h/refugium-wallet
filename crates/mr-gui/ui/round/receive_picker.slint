@@ -2,7 +2,7 @@
 // naming the epoch that takes deposits, then Cancel. A modal over the dashboard: Esc and Cancel
 // close it and nothing else; a row opens wallet (k, d(k)) with Receive pressed (Rust decides).
 import { Theme } from "../theme.slint";
-import { CalendarIcon, FocusRing, StopwatchIcon } from "../widgets.slint";
+import { CalendarIcon, FocusRing, Icon, StopwatchIcon } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { Modal } from "modal.slint";
 import { BalanceBridge } from "balance.slint";
@@ -130,13 +130,19 @@ export component ReceivePicker inherits Modal {
     cancel => { BalanceBridge.picker-open = false; }
     VerticalLayout {
         spacing: Theme.sp-14;
-        Text {
-            text: BalanceBridge.picker-title;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            font-weight: 600;
-            color: Theme.text;
-            wrap: word-wrap;
+        // Board D1 frame 3: the Receive arrow before the title.
+        HorizontalLayout {
+            spacing: Theme.sp-10;
+            Icon { d: "M12 4v12 M6 10l6 6 6-6 M5 20h14"; stroke: Theme.text; y: 2px; }
+            Text {
+                horizontal-stretch: 1;
+                text: BalanceBridge.picker-title;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
         }
         Text {
             text: BalanceBridge.picker-lead;
