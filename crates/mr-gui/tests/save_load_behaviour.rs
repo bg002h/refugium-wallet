@@ -1464,7 +1464,7 @@ fn canvas_q11_open_saved_work_heading() {
         .expect("the list's heading");
     let first_row = texts
         .iter()
-        .filter(|t| t.within("SlItemList") && t.text == "Create draft")
+        .filter(|t| t.within("SlItemList") && t.text.starts_with("Create draft"))
         .map(|t| t.rect.1)
         .fold(f32::INFINITY, f32::min);
     assert!(head.rect.1 < first_row, "the heading stands above the rows");
@@ -1486,25 +1486,15 @@ fn slp3_gui_list_row_lines() {
     for i in 0..rows.row_count() {
         let row = rows.row_data(i).unwrap();
         assert!(row.step.starts_with("Step "), "{:?}", row.step);
-        assert!(
-            has_label(&app, row.kind.as_str()),
-            "no kind line {:?}",
-            row.kind
-        );
-        assert!(
-            has_label(&app, row.step.as_str()),
-            "no step line {:?}",
-            row.step
-        );
-        assert!(
-            has_label(&app, row.last_saved.as_str()),
-            "no time line {:?}",
-            row.last_saved
-        );
+        // C3e (G5-7): one muted line, "<kind> · <step> · <last saved>".
+        let line = format!("{} · {} · {}", row.kind, row.step, row.last_saved);
+        assert!(has_label(&app, &line), "no one-line {line:?}");
     }
     // The test clock reads 1000 s past the epoch, and the services' offset is 0.
-    assert!(has_label(&app, "Create draft"));
-    assert!(has_label(&app, "Last saved 1970-01-01 00:16"));
+    assert!(has_label(
+        &app,
+        "Create draft · Step 2: People and roles · Last saved 1970-01-01 00:16"
+    ));
     // The buttons are named as the spec names them (SL-9).
     for label in ["Open", "Delete", "Go back"] {
         assert!(has_label(&app, label), "no {label:?} button");
@@ -4283,5 +4273,39 @@ fn fh_delete_names_and_shows_cleared_keys() {
     assert!(
         notice.contains("Bob"),
         "the overview shows the cleared record: {notice:?}"
+    );
+}
+
+/// Canvas C3e (G5-7, board D7 frame 2): a row of "Open saved work" is the name over one muted
+/// line "<kind> · <step> · <last saved>", with Open and Delete at the right of the row.
+#[test]
+fn c3e_g5_7_open_saved_work_row_layout() {
+    use slint::Model;
+    let dir = root("c3e_row_layout");
+    let knobs = Arc::new(Knobs::default());
+    let path = file_with(&dir, "two.dat", &TWO);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    let b = app.global::<SaveLoadBridge>();
+    let rows = b.get_list_rows();
+    assert_eq!(rows.row_count(), 2);
+    let r0 = rows.row_data(0).unwrap();
+    let line = format!("{} · {} · {}", r0.kind, r0.step, r0.last_saved);
+    assert!(has_label(&app, &line), "no one-line {line:?}");
+    assert!(has_label(&app, r0.name.as_str()), "no name line");
+    let nodes = common::dump(&app);
+    let name = nodes.iter().find(|n| n.label == r0.name.as_str()).expect("name");
+    let one = nodes.iter().find(|n| n.label == line).expect("line");
+    let open: Vec<_> = nodes.iter().filter(|n| n.label == "Open").collect();
+    let del: Vec<_> = nodes.iter().filter(|n| n.label == "Delete").collect();
+    // The first row's Open and Delete stand right of its texts, within the two text lines' height.
+    let o = open[0];
+    let d = del[0];
+    assert!(o.x > name.x + name.w.min(200.0), "Open at x {} is not at the right of the row", o.x);
+    assert!(d.x > o.x, "Delete right of Open");
+    assert!(
+        o.y >= name.y - 20.0 && o.y + o.h <= one.y + one.h + 20.0,
+        "Open y {}..{} beside the name {} and line {}..{}",
+        o.y, o.y + o.h, name.y, one.y, one.y + one.h
     );
 }

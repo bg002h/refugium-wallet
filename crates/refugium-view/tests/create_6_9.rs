@@ -1365,7 +1365,7 @@ fn c69p_d_head() {
     assert_eq!(m.page_intro(9), cr::FIRST_ADDRESS_INTRO);
     assert_eq!(
         cr::FIRST_ADDRESS_INTRO,
-        "The first deposit address of this Refugium, shown on a registered signer and checked against this screen."
+        "The first deposit address of this Refugium, shown on a signer and ticked against this screen."
     );
     let v = m.first_address_view(&node).unwrap();
     assert_eq!(v.button_label, "Show the first address");

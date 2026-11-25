@@ -3124,15 +3124,34 @@ component FinishBlock inherits VerticalLayout {
         for a in RestoreBridge.s6-actions: VerticalLayout {
             if a.reason != "": Muted { text: a.reason; }
         }
-        if RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted: DetailsButton {
+    }
+    // G5-8 (board D7 frame 3): Back and "Open your Refugium" stand inline under the Watching
+    // lines, with "Show details" on the same row, instead of in the window-foot action bar.
+    HorizontalLayout {
+        spacing: Theme.sp-16;
+        alignment: start;
+        if CreateBridge.bar-back-label != "": IceButton {
+            label: CreateBridge.bar-back-label;
+            enabled: !RoundBridge.covered;
+            clicked => { let ok = CreateBridge.open-step(CreateBridge.bar-back-to); }
+        }
+        if CreateBridge.bar-show-primary: WizButton {
+            label: CreateBridge.bar-primary-label;
+            primary: true;
+            enabled: CreateBridge.bar-primary-enabled && !RoundBridge.covered;
+            reason: CreateBridge.bar-reason;
+            clicked => { CreateBridge.open-refugium(); }
+        }
+        if RestoreBridge.finish-shown && (RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted): DetailsButton {
             open: RestoreBridge.details-open;
             toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
         }
-        if RestoreBridge.details-open: VerticalLayout {
-            spacing: Theme.sp-18;
-            for c in RestoreBridge.panels: MrPanel { view: c.panel; }
-            if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
-        }
+    }
+    if CreateBridge.bar-reason != "": Muted { text: CreateBridge.bar-reason; }
+    if RestoreBridge.finish-shown && RestoreBridge.details-open: VerticalLayout {
+        spacing: Theme.sp-18;
+        for c in RestoreBridge.panels: MrPanel { view: c.panel; }
+        if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
     }
 }
 
@@ -3773,10 +3792,10 @@ export component CreateScreen inherits Rectangle {
                     }
                 }
                 // Across the page's column (the narrow layout: the window's).
-                if !root.narrow: ActionBar { }
+                if !root.narrow && CreateBridge.bar-primary-to != -1: ActionBar { }
             }
         }
-        if root.narrow: ActionBar { }
+        if root.narrow && CreateBridge.bar-primary-to != -1: ActionBar { }
     }
     // A Create item opens on its overview, over the page area.
     if OverviewBridge.open: OverviewPage {
