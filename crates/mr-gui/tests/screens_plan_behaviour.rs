@@ -2655,6 +2655,113 @@ fn canvas_c3b_g4_r1_11_back_to_after_save() {
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
 }
 
+/// Send opened from the first wallet at `width` px, a PSBT built (Review shown).
+fn send_built_at(width: f32) -> AppWindow {
+    let sc = script();
+    let app = dashboard_with(&sc, width);
+    app.window()
+        .set_size(slint::LogicalSize::new(width, 3000.0));
+    open_first_wallet(&app);
+    press(&app, "Send");
+    pump_until(&app, "Send", |_| true);
+    assert_eq!(route(&app), Route::RoundSend);
+    let s = app.global::<mr_gui::ui::SendBridge>();
+    s.invoke_pay_to_edited(SEND_PAY.into());
+    s.invoke_amount_edited("0.0015".into());
+    s.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "the Build", |a| {
+        idle(a) && a.global::<mr_gui::ui::SendBridge>().get_has_review()
+    });
+    for _ in 0..3 {
+        pump_until(&app, "settled", |_| true);
+    }
+    app
+}
+
+/// R1 board (canvas C3b item 10, boards win): two cards at the left (From; then Pay to, Amount, Fee rate, Build) and
+/// "The PSBT" card at the right holding the Review, its top level with the From card's; Send everything stands beside
+/// Amount. At 960 px and under they stack in one column.
+#[test]
+fn canvas_c3b_g4_r1_2_send_cards() {
+    let boxes_of = |app: &AppWindow, t: &str| {
+        common::boxes(app.window())
+            .into_iter()
+            .filter(|b| b.within(t) && b.border_width == 1.0 && b.radius == 12.0)
+            .map(|b| b.rect)
+            .collect::<Vec<_>>()
+    };
+    let app = send_built_at(1440.0);
+    let (from, form, psbt) = (
+        boxes_of(&app, "SendFromCard"),
+        boxes_of(&app, "SendFormCard"),
+        boxes_of(&app, "SendPsbtCard"),
+    );
+    assert_eq!(
+        (from.len(), form.len(), psbt.len()),
+        (1, 1, 1),
+        "three cards"
+    );
+    let (from, form, psbt) = (from[0], form[0], psbt[0]);
+    assert!(
+        psbt.0 >= form.0 + form.2,
+        "The PSBT stands to the right of the form: {psbt:?} {form:?}"
+    );
+    assert!(
+        (psbt.1 - from.1).abs() < 1.5,
+        "level with the From card: {psbt:?} {from:?}"
+    );
+    assert!(
+        form.1 >= from.1 + from.3,
+        "the form card is under the From card"
+    );
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == "The PSBT"),
+        "the card's heading"
+    );
+    let review = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text.starts_with("Inputs: "))
+        .expect("the Review");
+    assert!(
+        review.rect.0 >= psbt.0 && review.rect.0 + review.rect.2 <= psbt.0 + psbt.2 + 0.5,
+        "the Review is in the card"
+    );
+    // Send everything beside Amount: its centre inside the Amount field's rows.
+    let field = ElementHandle::find_by_accessible_label(&app, "Amount")
+        .find(|e| e.accessible_role() != Some(AccessibleRole::Text))
+        .expect("the Amount field");
+    let tick = by_role(
+        &app,
+        AccessibleRole::Checkbox,
+        "Send everything from this wallet",
+    )
+    .expect("the tick");
+    let (fp, fs) = (field.absolute_position(), field.size());
+    let (tp, ts) = (tick.absolute_position(), tick.size());
+    let mid = tp.y + ts.height / 2.0;
+    assert!(
+        tp.x >= fp.x + fs.width && mid >= fp.y && mid <= fp.y + fs.height,
+        "Send everything beside Amount: tick {tp:?} {ts:?}, field {fp:?} {fs:?}"
+    );
+    // At 960 px the cards stack: The PSBT under the form, at the form's left.
+    let app = send_built_at(960.0);
+    let (form, psbt) = (
+        boxes_of(&app, "SendFormCard"),
+        boxes_of(&app, "SendPsbtCard"),
+    );
+    assert_eq!((form.len(), psbt.len()), (1, 1));
+    assert!(
+        psbt[0].1 >= form[0].1 + form[0].3 && (psbt[0].0 - form[0].0).abs() < 1.5,
+        "stacked: {:?} {:?}",
+        psbt[0],
+        form[0]
+    );
+}
+
 /// SP-10 Change fallback (D3), on the real screen: with d none and an open epoch the first Build
 /// stops and the block shows between Fee rate and Build (T-SD-09, T-SD-10, T-SD-13, T-AC-22,
 /// T-AC-23, T-SD-14 beside the off Build); the typed sentence turns Build on (T-AC-24).
