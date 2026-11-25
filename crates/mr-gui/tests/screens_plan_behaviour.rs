@@ -1648,13 +1648,28 @@ fn count_of(app: &AppWindow, text: &str) -> usize {
 
 const T_WS_15: &str = "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent.";
 
+/// G2-W3: on a date wallet the card lists Move forward above Refresh the wait.
+#[test]
+fn canvas_c3b_g2_w3_card_order_and_presses() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    assert!(!app.global::<ShellBridge>().get_wallet_is_wait(), "a date wallet");
+    let (mv, rf) = (
+        button(&app, "Move forward").absolute_position(),
+        button(&app, "Refresh the wait").absolute_position(),
+    );
+    assert!(mv.y < rf.y, "Move forward above Refresh the wait: {mv:?} {rf:?}");
+    // (Each button's press is pinned by scpp_action_buttons_open_step1 on the wait wallet, where both are on;
+    // a date wallet's Refresh is off and the fixture's Move forward is off too, so no press opens there.)
+}
+
 /// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
 /// an off control is disabled (drawn at 0.5).
 #[test]
 fn scpp_actions_card_layout() {
     let app = dashboard_at(1440.0);
     open_first_wallet(&app);
-    let order = ["Receive", "Send", "Refresh the wait", "Move forward"];
+    let order = ["Receive", "Send", "Move forward", "Refresh the wait"];
     let pos: Vec<_> = order
         .iter()
         .map(|l| button(&app, l).absolute_position())
@@ -1677,6 +1692,7 @@ fn scpp_actions_card_layout() {
     // The fixture's wallet: Receive and Send on; Refresh and Move forward off with a reason.
     let on = order.map(|l| enabled(&app, l));
     assert_eq!(on, [true, true, false, false], "the on and off states");
+    // (G2-W3: the fixture is a date wallet, so Move forward stands above Refresh the wait.)
     let reasons = [
         (
             "Refresh the wait",

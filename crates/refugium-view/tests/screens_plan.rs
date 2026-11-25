@@ -1529,12 +1529,17 @@ impl<'a> Act<'a> {
     }
 }
 
-/// (label, enabled, line or reason) of the four buttons.
+/// (label, enabled, line or reason) of the four buttons, in the fixed order Receive, Send, Refresh the wait,
+/// Move forward (a date wallet's card lists the last two the other way round: G2-W3, tested on its own).
 fn lines(a: &Actions) -> Vec<(String, bool, String)> {
-    a.controls
+    let rank = |l: &str| ["Receive", "Send", "Refresh the wait", "Move forward"].iter().position(|x| *x == l);
+    let mut v: Vec<_> = a
+        .controls
         .iter()
         .map(|c| (c.label.clone(), c.enabled, c.line.clone()))
-        .collect()
+        .collect();
+    v.sort_by_key(|c| rank(&c.0));
+    v
 }
 
 const T_AC_03: &str =
@@ -1645,6 +1650,31 @@ fn scpp_actions_table() {
     assert_eq!(
         Act::on(WAIT_ONLY).card().foot,
         "Each shows you what changes and the fee, then saves the transaction for signing. Nothing moves until it is signed and sent."
+    );
+}
+
+/// G2-W3 (canvas C3b, D4 board): a date wallet lists Move forward before Refresh the wait; a wait wallet
+/// keeps Refresh first (board D3).
+#[test]
+fn canvas_c3b_g2_w3_date_wallet_move_forward_first() {
+    let labels = |a: &Act<'_>| {
+        a.card()
+            .controls
+            .iter()
+            .map(|c| c.label.clone())
+            .collect::<Vec<_>>()
+    };
+    for paths in [DATE_H, DATE_CAL] {
+        assert_eq!(
+            labels(&Act::on(paths)),
+            ["Receive", "Send", "Move forward", "Refresh the wait"],
+            "date wallet {paths}"
+        );
+    }
+    assert_eq!(
+        labels(&Act::on(WAIT_ONLY)),
+        ["Receive", "Send", "Refresh the wait", "Move forward"],
+        "wait wallet"
     );
 }
 

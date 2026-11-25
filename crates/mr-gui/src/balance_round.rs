@@ -1661,9 +1661,15 @@ fn wallet_actions(
     let controls: Vec<crate::ui::WalletControl> = card
         .controls
         .iter()
-        .enumerate()
-        .map(|(idx, c)| crate::ui::WalletControl {
-            idx: i32::try_from(idx).unwrap_or(0),
+        .map(|c| crate::ui::WalletControl {
+            // The button's own number, whatever its place in the card (G2-W3: a date wallet lists
+            // Move forward before Refresh the wait).
+            idx: match c.label.as_str() {
+                "Receive" => 0,
+                "Send" => 1,
+                "Refresh the wait" => 2,
+                _ => 3,
+            },
             label: c.label.as_str().into(),
             enabled: c.enabled,
             line: c.line.as_str().into(),

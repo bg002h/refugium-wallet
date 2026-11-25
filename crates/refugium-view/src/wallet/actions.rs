@@ -55,7 +55,8 @@ pub struct Control {
 /// The card.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Actions {
-    /// Receive, Send, Refresh the wait, Move forward, in this order.
+    /// Receive, Send, Refresh the wait, Move forward, in this order; a date wallet lists Move forward
+    /// before Refresh the wait (G2-W3).
     pub controls: Vec<Control>,
     /// T-WS-15.
     pub foot: String,
@@ -236,8 +237,16 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         on("Refresh the wait", line)
     };
 
+    // G2-W3 (canvas C3b, board D4): a date wallet lists Move forward first; the wait wallet keeps
+    // Refresh the wait first (board D3). The card's own order is the Vec's.
+    let date_wallet = input.reading.is_some_and(|r| !r.is_wait);
+    let controls = if date_wallet {
+        vec![receive, send, move_forward, refresh]
+    } else {
+        vec![receive, send, refresh, move_forward]
+    };
     Actions {
-        controls: vec![receive, send, refresh, move_forward],
+        controls,
         foot: texts::ACTIONS_FOOT.to_owned(),
         panel: refused,
     }
