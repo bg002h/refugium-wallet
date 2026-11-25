@@ -920,6 +920,12 @@ fn send_build_psbt_bytes_checked() {
             script_pubkey: coin_script(),
         }],
     };
+    // The PSBT `bytes` with input 0's sighash type set to `n`.
+    let with_sighash = |bytes: &[u8], n: u32| {
+        let mut p = bitcoin::Psbt::deserialize(bytes).unwrap();
+        p.inputs[0].sighash_type = Some(bitcoin::psbt::PsbtSighashType::from_u32(n));
+        p.serialize()
+    };
     let real = prev(150_000).compute_txid().to_string();
     let vin = fixture_vin(2);
     let bound = vec![(real.clone(), 0u32), vin[1].clone()];
@@ -1036,6 +1042,38 @@ fn send_build_psbt_bytes_checked() {
                 &[],
             ),
             false,
+        ),
+        (
+            "bytes ask for SIGHASH_NONE|ANYONECANPAY",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            with_sighash(
+                &psbt_bytes(
+                    &vin,
+                    &[150_000, 50_000],
+                    &[(PAY, 150_000), (&change, 49_859)],
+                    &[],
+                ),
+                0x82,
+            ),
+            false,
+        ),
+        (
+            "bytes ask for SIGHASH_ALL",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            with_sighash(
+                &psbt_bytes(
+                    &vin,
+                    &[150_000, 50_000],
+                    &[(PAY, 150_000), (&change, 49_859)],
+                    &[],
+                ),
+                0x01,
+            ),
+            true,
         ),
         (
             "not bytes at all",

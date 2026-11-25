@@ -438,7 +438,8 @@ fn same_address(a: &str, b: &str) -> bool {
 /// `decodepsbt`'s amount for it, which is `listunspent`'s for that output among `mine`; an
 /// input that carries `non_witness_utxo` has it be the transaction it spends (its txid), whose
 /// output at the input's vout is exactly `witness_utxo` (so a signer that prefers it signs for
-/// the same amount); and the outputs are `outputs`, in order, by script and exact satoshis.
+/// the same amount); no input asks for a sighash type other than DEFAULT or ALL; and the
+/// outputs are `outputs`, in order, by script and exact satoshis.
 fn bytes_agree(psbt: &[u8], raw: &RawValue, outputs: &[ReviewOutput], mine: &[&Unspent]) -> bool {
     bytes_agree_at(psbt, raw, outputs, mine).is_some()
 }
@@ -461,6 +462,12 @@ fn bytes_agree_at(
         let at = txin.previous_output;
         (at.txid.to_string() == *txid && u64::from(at.vout) == *vout).then_some(())?;
         let utxo = input.witness_utxo.as_ref()?;
+        // Only SIGHASH_DEFAULT (0) or SIGHASH_ALL (1), if any: a signature under another type
+        // (NONE, SINGLE, ANYONECANPAY) would let whoever holds it change what it pays.
+        (input
+            .sighash_type
+            .is_none_or(|t| matches!(t.to_u32(), 0 | 1)))
+        .then_some(())?;
         let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
         (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
         if let Some(prev) = &input.non_witness_utxo {
