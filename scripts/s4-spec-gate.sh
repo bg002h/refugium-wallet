@@ -29,7 +29,7 @@ export WALK=${WALK:-/scratch/code/shibboleth/refugium-coordinator/coordinator/ha
 export STAGING_REF=${STAGING_REF:-origin/design/w14s2-staging}
 
 run_gate() { python3 -I - "$1" <<'PY'
-import os, re, subprocess, sys, tempfile
+import atexit, os, re, shutil, subprocess, sys, tempfile
 spec_path = sys.argv[1]
 root = os.environ["S4_ROOT"]
 text = open(spec_path, encoding="utf-8").read()
@@ -99,6 +99,7 @@ def record(word, j):
 rows = re.findall(r"^```mr-row (\S+)[^\n]*\n(.*?)^```", text, re.M | re.S)
 if not rows: fail("no mr rows")
 tmp = tempfile.mkdtemp(prefix="s4gate-")
+atexit.register(shutil.rmtree, tmp, True)  # removed on every exit path
 for rid, body in rows:
     seats = []; args = []; shapes = []; exp_exit = None; expects = []; keyless = False
     for line in body.rstrip("\n").split("\n"):
@@ -139,6 +140,7 @@ PY
 
 if [[ ${1:-} == --self-test ]]; then
   spec="$here/design/SPEC_w14s2_s4_create.md"; t=$(mktemp -d); rc=0
+  trap 'rm -r -- "$t"' EXIT
   plant() { # name sed-expression
     sed "$2" "$spec" > "$t/$1.md"
     if cmp -s "$spec" "$t/$1.md"; then echo "self-test $1: plant did not apply"; rc=1; return; fi
@@ -151,6 +153,6 @@ if [[ ${1:-} == --self-test ]]; then
   plant test   's/create_round::create_step1_guided_presets |/create_round::no_such_test_s4 |/'
   plant mrout  's/^out spending path 3: @2 (heir1) alone, 26,280 blocks (164 to 201 days)/out spending path 3: @2 (heir1) alone, 26,280 blocks (165 to 201 days)/'
   plant mrexit '0,/^exit 1$/s//exit 0/'
-  rm -rf "$t"; exit $rc
+  exit $rc
 fi
 run_gate "${1:-$here/design/SPEC_w14s2_s4_create.md}"
