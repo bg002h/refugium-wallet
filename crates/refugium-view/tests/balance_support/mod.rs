@@ -51,9 +51,9 @@ pub fn read_scanning(p: u32) -> String {
 }
 
 pub fn read_line(hhmm: &str, blocks: u64) -> String {
-    format!(
-        "Read from Bitcoin Core at {hhmm}, block {blocks}. Press Recheck balance to read again."
-    )
+    // Canvas C3d ruling 3 (G1-N12): the height is grouped, as `format::block` writes it.
+    let block = refugium_view::dashboard::format::block(i64::try_from(blocks).unwrap_or(i64::MAX));
+    format!("Read from Bitcoin Core at {hhmm}, {block}. Press Recheck balance to read again.")
 }
 
 pub fn core_line(difference: &str) -> String {
