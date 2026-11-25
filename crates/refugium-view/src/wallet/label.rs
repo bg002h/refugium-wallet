@@ -392,23 +392,42 @@ impl Reading {
         self.coin_open_height_reached(h, false)
     }
 
-    /// [`Self::coin_open_height`] with `date_reached`: a `from <date>` lock whose date the holder's
-    /// screen knows is reached (SP-2 "Once one is reached the opening is one answer again") does
-    /// not hold its part, so a wait beside a reached floor date opens at h + N. A part whose locks
-    /// are dates only still has no height here (its heirs open at once, a date's answer).
-    pub fn coin_open_height_reached(&self, h: u64, date_reached: bool) -> Option<u64> {
-        if self.seconds_wait {
-            return None;
-        }
-        let earliest = self
-            .parts
+    /// The earliest `from <YYYY-MM-DD>` date of the label: the one a reached epoch date reaches
+    /// (rw#143 C-A).
+    fn earliest_date(&self) -> Option<&str> {
+        self.parts
             .iter()
             .flat_map(|p| p.locks.iter())
             .filter_map(|l| match l {
                 Lock::FromDate(d) => Some(d.as_str()),
                 _ => None,
             })
-            .min();
+            .min()
+    }
+
+    /// SP-2 Unordered locks, separate parts: with `date_reached`, an heir part whose every lock is
+    /// `from` the earliest date has opened, so the coin is open now and has no block to name.
+    pub fn date_part_open(&self, date_reached: bool) -> bool {
+        let earliest = self.earliest_date();
+        date_reached
+            && self.parts.iter().any(|p| {
+                p.kind == PartKind::Date
+                    && p.locks
+                        .iter()
+                        .all(|l| matches!(l, Lock::FromDate(d) if Some(d.as_str()) == earliest))
+            })
+    }
+
+    /// [`Self::coin_open_height`] with `date_reached`: a `from <date>` lock whose date the holder's
+    /// screen knows is reached (SP-2 "Once one is reached the opening is one answer again") does
+    /// not hold its part, so a wait beside a reached floor date opens at h + N. A part whose locks
+    /// are that date only has opened (SP-2 "the reached one for separate parts"): the coin is open
+    /// now and this answers none ([`Self::date_part_open`]), never a later block of another part.
+    pub fn coin_open_height_reached(&self, h: u64, date_reached: bool) -> Option<u64> {
+        if self.seconds_wait || self.date_part_open(date_reached) {
+            return None;
+        }
+        let earliest = self.earliest_date();
         self.parts
             .iter()
             .filter(|p| p.kind != PartKind::Open)

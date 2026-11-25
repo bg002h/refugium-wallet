@@ -5210,7 +5210,10 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
     let s = floor.screen();
     assert_eq!(
         s.rows,
-        vec![format!("{amount} · opens to your heirs at {}", floor.when(1_052_551))],
+        vec![format!(
+            "{amount} · opens to your heirs at {}",
+            floor.when(1_052_551)
+        )],
         "a reached calendar floor opens at h + N"
     );
     assert_eq!(s.activity[0].opens, floor.when(1_052_551));
@@ -5220,7 +5223,10 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
         .coins(&coins);
     assert_eq!(
         by_height.screen().rows,
-        vec![format!("{amount} · opens to your heirs at {}", by_height.when(1_260_000))],
+        vec![format!(
+            "{amount} · opens to your heirs at {}",
+            by_height.when(1_260_000)
+        )],
         "an epoch opened by its height keeps the height"
     );
 }

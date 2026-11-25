@@ -424,6 +424,9 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let opens = if r.is_wait {
             if floor_ahead {
                 String::new()
+            } else if r.date_part_open(calendar_reached) {
+                // SP-2 Unordered locks: the reached date opened the coin (board D4's "open").
+                texts::ACTIVITY_OPEN.to_owned()
             } else {
                 let at = r
                     .coin_open_height_reached(h, calendar_reached)
