@@ -237,8 +237,9 @@ export component BalanceScreen inherits RoundPage {
                     color: Theme.text-muted;
                 }
                 // D2 (boards win): with no read the header has no Recheck balance; it stands with the panel's text.
+                // Board R3 frame 1 (G4-R3-1): the three header buttons are outlined, each with a glyph.
                 if BalanceBridge.has-sums: RefreshRow {
-                    primary: true;
+                    primary: false;
                     grab: GridBridge.grab-recheck;
                     enabled: BalanceBridge.refresh-enabled;
                     reason: BalanceBridge.refresh-reason;
@@ -250,6 +251,7 @@ export component BalanceScreen inherits RoundPage {
                     alignment: start;
                     WizButton {
                         label: BalanceBridge.receive-label;
+                        icon: "M17 7 7 17 M7 9v8h8";
                         enabled: BalanceBridge.header-receive-enabled;
                         reason: BalanceBridge.header-receive-reason;
                         clicked => { BalanceBridge.header-receive(); }
@@ -260,6 +262,7 @@ export component BalanceScreen inherits RoundPage {
                     alignment: start;
                     IceButton {
                         label: "How Refugium works";
+                        icon: "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z M9 4v16";
                         grab: HelpBridge.header-grab;
                         clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.explainer-open = true; }
                     }
