@@ -4459,6 +4459,7 @@ fn c3f_g2_c7_reason_stacked_under_button() {
         (reason.0 - btn.x).abs() < 2.0,
         "reason aligned with its button"
     );
+}
 
 /// Canvas C3d item 9 (G4-R3-1, board R3 frame 1): on the dashboard header Recheck balance, Receive and How Refugium
 /// works each carry a glyph, and Recheck balance is the outlined button (no frost fill).

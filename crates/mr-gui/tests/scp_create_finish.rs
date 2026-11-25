@@ -1725,4 +1725,14 @@ fn c3e_g5_8_finish_back_open_inline() {
         back[0].x < open[0].x && open[0].x < details[0].x,
         "order Back, Open, Show details"
     );
+    // The narrow layout draws the bar outside the page: it is absent there too.
+    app.window()
+        .set_size(slint::LogicalSize::new(900.0, 40000.0));
+    settle(&app);
+    let narrow = common::dump(&app);
+    let opens = narrow
+        .iter()
+        .filter(|n| n.role == AccessibleRole::Button && n.label == "Open your Refugium")
+        .count();
+    assert_eq!(opens, 1, "narrow: one Open your Refugium button");
 }
