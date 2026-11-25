@@ -1,0 +1,15 @@
+# refugium-wallet fold review r2 (e85df8c)
+
+0 Critical, 1 Important (M1 re-graded), 1 Minor, 1 Nit.
+
+## Checks
+1. FOLLOWUPS: M1 -> rw-bughunt-1125-psbt-fee-sum (M, elevated, funds). M3 -> ...first-address-digest-row (M). N1 -> ...payto-fallback-case (N). M4 -> split into wallet4 entry (grade N: BELOW r1's Minor, see F2) and e101-now-owed (I, higher: fine). M2 -> rw146-s1-m1-record-plates-prefix closed@22e579a; 22e579a's finish.rs does exactly what the entry asked (map_err to FAILURE_PREFIX + message; test added). M5 is a PR-body item, present in the body. N2 is in the body. Format matches neighbouring entries.
+2. Saved report is byte-identical to the scratchpad r1 (cmp: identical).
+3. Fold touches only design/FOLLOWUPS.md and the new report: docs only.
+4. PR body: starts with the attribution comment then "Requested by"; ends with the Claude Code footer and session link. Merge order (#228, this PR, refugium PR, pin-bump PR), owed second pin move (c8cde234, miniscript ff4732e5 re-check), E101 owed, honest Slint-test statement (reviewer could not run; author per-process run; final full suite) and test counts all present and consistent with r1. Not verifiable here: the author's own run numbers.
+5. See F1.
+
+## Findings
+F1 (Important, was M1): fee/sum not checked. Evidence: build.rs `fund` takes `fee` straight from Core's walletcreatefundedpsbt reply (l.654) and `inputs_sum` from the PSBT's witness_utxo amounts (decoded, l.362-368); outputs come from decodepsbt vout. `pays`/`sweeps_to` check only addresses, the paid amount, and (sweep/Send everything) nothing about value. `inputs_sum` is not compared to the listunspent sum `sum` either. The Review's fee line and the fee warning (`fee*10 > paid`, send/mod.rs:334, action/mod.rs:686) both read `built.fee`, i.e. Core's number. So a lying/buggy node can return a sweep or Send-everything output below input_sum - fee, or (Send with amount) a change output at the right address but tiny, with a small `fee` field: the wallet shows a low fee and no warning while the real fee eats the difference. Nothing in the wallet bounds it; the fee_rate option is only a request, and Core's maxtxfee is the node's own code. What does bound it: addresses and the paid amount are checked, so funds cannot be redirected to an attacker address, only into fee (needs a colluding miner); the Review lists inputs sum and outputs, so a careful user could notice; the offline signer is expected to show the real fee (not verifiable from this repo). Same threat model as wallet#3, which this PR exists to close, and the fix is cheap (`inputs_sum.checked_sub(outputs_sum) == Some(fee)`, plus inputs_sum == listunspent sum). Re-grade to Important and fix in this PR; if Brian keeps it Minor it must stay logged as elevated, as now.
+F2 (Minor): wallet#4 entry (rw-bughunt-1125-wallet4-ui-thread-mr-calls) is graded N but its source finding was r1 M4 (Minor). Regrade to M.
+F3 (Nit): the fold commit's trailer says "Claude Opus 5.5", the session attribution asks for "Claude Sonnet 5.5" (applies to commits from here on).
