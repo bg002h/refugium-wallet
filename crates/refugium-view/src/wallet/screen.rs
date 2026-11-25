@@ -345,8 +345,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // Brian 2026-11-25 ("Name the heirs"): when only some heirs' paths have opened, the second sentence
             // names whose path opened, by the plain line's "Heir N" (the who-rows' labels). A wait path has
             // opened once the oldest coin's own wait has ended; a date path once its own heights are reached and
-            // its date is the label's reached calendar date. Only one or two named heirs are worded; any other
-            // case keeps the sentence about "your heirs".
+            // its date is the label's reached calendar date. One heir is named alone, two as "A and B", three or
+            // more as a list "A, B and C" (fold 8); no opened heir, or every heir open, keeps "your heirs".
             let wait_over = oldest.is_some() && own_open.is_some() && left.is_none();
             let named = s.plain.as_deref().and_then(|plain| {
                 let entries: Vec<&str> = plain.split(crate::balance::plain::PLAIN_SEP).collect();
@@ -375,7 +375,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 }
                 match (waiting, opened_who.as_slice()) {
                     (true, [one]) => Some((*one).to_owned()),
-                    (true, [a, b]) => Some(format!("{a} and {b}")),
+                    (true, [init @ .., last]) => Some(format!("{} and {last}", init.join(", "))),
                     _ => None,
                 }
             });

@@ -6121,3 +6121,52 @@ fn c3f_g3_n18_names_the_heirs_whose_path_opened() {
         ]
     );
 }
+
+/// Fold 8 (coordinator ruling Q1, 2026-11-25): three or more opened heirs while another still waits use a list
+/// ("Heir 2, Heir 3 and Heir 4"), in the date form; the old "your heirs ... them" sentence never appears here.
+#[test]
+fn c3f_g3_n18_three_opened_heirs_list_date_form() {
+    let three = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18; @1 from 2033-05-18; @1 from 2033-05-18";
+    let card = Wal::new(three)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .card;
+    assert_eq!(
+        card,
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2, Heir 3 and Heir 4 on 2033-05-18, so the wait no longer holds Heir 2, Heir 3 and Heir 4 back."
+                .to_owned()
+        ]
+    );
+}
+
+/// Fold 8 (Q1), the height form of the same list.
+#[test]
+fn c3f_g3_n18_three_opened_heirs_list_height_form() {
+    let three = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+    let opened_at = format!(
+        "block 1,260,000, {}",
+        fmt::about_when(
+            1_260_000,
+            Dating::Live(fmt::Tip {
+                height: 1_300_000,
+                time: i64::from(support::TIP_TIME),
+            })
+        )
+        .expect("a date")
+    );
+    let card = Wal::new(three)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .card;
+    assert_eq!(
+        card,
+        vec![format!(
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2, Heir 3 and Heir 4 at {opened_at}, so the wait no longer holds Heir 2, Heir 3 and Heir 4 back."
+        )]
+    );
+}
