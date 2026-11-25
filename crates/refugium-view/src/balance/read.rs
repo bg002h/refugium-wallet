@@ -386,7 +386,7 @@ pub fn epoch_calls(
         out.o.push(first_epoch(card, k, 0, network, tip, api));
     }
     out.limit = hand_out_limits(card, refuges, network, tip);
-    out.time_axis = vec![None; refuges];
+    out.time_axis = time_axes(card, refuges, network);
     out
 }
 
@@ -423,6 +423,39 @@ fn hand_out_limits(
                     ev.axis()
                         .has_axis()
                         .then(|| mr_codec::guard::e_hi(&ev, less, years))
+                })
+                .collect(),
+        )
+    };
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(run)
+        .ok()
+        .and_then(|h| h.join().ok())
+        .flatten()
+        .unwrap_or(none)
+}
+
+/// Per refuge, `EpochValues::time_axis`: the card's time-axis anchor (`Evaluator::anchor(Time)`) and
+/// the header's `delta_seconds`; `None` where the card has no time axis or cannot be read. Runs on a
+/// thread with the codec's stack.
+fn time_axes(
+    card: &[String],
+    refuges: usize,
+    network: mr_codec::api::Network,
+) -> Vec<Option<(i64, i64)>> {
+    let card = card.to_vec();
+    let none = vec![None; refuges];
+    let run = move || -> Option<Vec<Option<(i64, i64)>>> {
+        let c = mr_codec::app::common::read_card_any_network(&card, network).ok()?;
+        Some(
+            (0..refuges)
+                .map(|k| {
+                    let ev = c.shape(k).ok()?.evaluator().clone();
+                    Some((
+                        ev.anchor(mr_codec::tree::AbsKind::Time)?,
+                        i64::from(ev.axis().delta_time?),
+                    ))
                 })
                 .collect(),
         )

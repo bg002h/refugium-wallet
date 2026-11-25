@@ -67,7 +67,14 @@ impl EpochValues {
     /// `mediantime`, as mr's o(k) and Core (BIP 113) count it. True with no time axis (no label of
     /// such a card has a calendar date, and the kind decides); false when D_time(e) overflows.
     pub fn date_passed(&self, k: usize, e: u64) -> bool {
-        let _ = (k, e);
-        true
+        let Some(Some((a, d))) = self.time_axis.get(k) else {
+            return true;
+        };
+        let mtp = i64::try_from(self.mediantime).unwrap_or(i64::MAX);
+        i64::try_from(e)
+            .ok()
+            .and_then(|e| e.checked_mul(*d))
+            .and_then(|x| x.checked_add(*a))
+            .is_some_and(|t| t < mtp)
     }
 }

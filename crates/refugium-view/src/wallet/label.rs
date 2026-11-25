@@ -394,7 +394,7 @@ impl Reading {
 
     /// The earliest `from <YYYY-MM-DD>` date of the label: the one a reached epoch date reaches
     /// (rw#143 C-A).
-    fn earliest_date(&self) -> Option<&str> {
+    pub fn earliest_date(&self) -> Option<&str> {
         self.parts
             .iter()
             .flat_map(|p| p.locks.iter())

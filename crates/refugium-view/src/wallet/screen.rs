@@ -224,11 +224,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
 
     let blocks = input.blocks;
     let last = !matches!(input.d, FirstEpoch::None);
-    // A calendar date is reached when the epoch is open while every `from height` lock is ahead.
+    // A calendar date is reached when the epoch is open, mr's time deadline is below the median time
+    // past and every `from height` lock is ahead (SP-2): an anchor-only axis can open the epoch first.
     let height_reached = r
         .epoch_date
         .is_some_and(|h| u64::try_from(h).is_ok_and(|h| h <= blocks));
     let calendar_reached = input.kind == Some(Kind::Open)
+        && input.date_passed
         && !r.parts.iter().any(|p| {
             p.locks.iter().any(
             |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
@@ -352,7 +354,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             let amount = sbtc(coin.sats);
             let row = if floor_ahead {
                 amount
-            } else if coin.confirmations == 0 {
+            } else if coin.confirmations == 0 && !r.date_part_open(calendar_reached) {
                 texts::row_unconfirmed(&amount)
             } else {
                 let h = blocks.saturating_sub(coin.confirmations) + 1;
@@ -379,7 +381,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 x0: 0.5,
                 x1: 0.5,
             };
-            if coin.confirmations == 0 {
+            if coin.confirmations == 0 && !r.date_part_open(calendar_reached) {
                 lane.note = texts::row_unconfirmed(&lane.amount);
             } else if !floor_ahead {
                 let h = blocks.saturating_sub(coin.confirmations) + 1;
