@@ -1161,3 +1161,43 @@ fn canvas_c3b_g2_w7_failed_answer_keeps_confirmations_and_amounts() {
     );
     assert_eq!(confirmed, 150_000);
 }
+
+/// G2-W7: `gettransaction` is asked once per distinct confirmed txid, and no more after the first call that gets no
+/// answer. (The fixture's txid is `confirmations + 7`, so equal confirmations are one txid.)
+#[test]
+fn canvas_c3b_g2_w7_once_per_txid_and_stops_after_no_answer() {
+    let asked_with = |coins: &[(&str, u64)], answers: usize| {
+        let (m, mut node, sc) = watching_fast();
+        let mut b = BalanceModel::new();
+        let utxos: Vec<String> = coins.iter().map(|(a, c)| utxo(a, *c, &[&d(0)])).collect();
+        script_read(
+            &sc,
+            TIP_HEIGHT,
+            &unspent(&utxos),
+            &balances("0.00300000", "0.00000000"),
+        );
+        for _ in 0..answers {
+            sc.reply(Method::GetTransaction, json!({"blocktime": 1_700_000_000u64}));
+        }
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        sc.calls()
+            .iter()
+            .filter(|c| **c == Method::GetTransaction)
+            .count()
+    };
+    assert_eq!(
+        asked_with(&[("0.00150000", 3), ("0.00150000", 3)], 2),
+        1,
+        "two coins of one txid: one call"
+    );
+    assert_eq!(
+        asked_with(&[("0.00150000", 3), ("0.00150000", 5)], 2),
+        2,
+        "two txids, both answered: two calls"
+    );
+    assert_eq!(
+        asked_with(&[("0.00150000", 3), ("0.00150000", 5)], 0),
+        1,
+        "the first call got no answer: no second call"
+    );
+}
