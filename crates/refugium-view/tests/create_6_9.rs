@@ -1549,6 +1549,24 @@ fn c69p_d_first_address_stale_generation_dropped() {
     assert_eq!(again.first_address_view(&node).unwrap().address, None);
 }
 
+/// Bug hunt 2026-11-25 X3: at the mr-codec pin `api::record_plates` refuses a record whose
+/// fingerprint no seat at its path declares (mnemonic-refugium 7ec17c9); the finish shows that
+/// refusal with mr's failure prefix, as every other mr refusal (FOLLOWUPS
+/// rw146-s1-m1-record-plates-prefix).
+#[test]
+fn c69p_d_held_inputs_refuse_foreign_record() {
+    let m = preset_minted();
+    let mut src = m.finish_source().unwrap();
+    assert!(src.keys[0].contains("9a6a2580"), "{:?}", src.keys);
+    src.keys[0] = src.keys[0].replace("9a6a2580", "deadbeef");
+    let err = refugium_view::create::finish::held_inputs(&src).unwrap_err();
+    assert!(err.starts_with("mr: record 1: "), "{err}");
+    assert!(err.contains("deadbeef"), "{err}");
+    // The Mint's own keys still give their plates.
+    let src = m.finish_source().unwrap();
+    assert!(refugium_view::create::finish::held_inputs(&src).is_ok());
+}
+
 #[test]
 fn c69p_d_new_mint_clears_ticks() {
     // Steps 6 and 7 ticked, setup not live: a change that clears the Minted card and a new

@@ -40,11 +40,14 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
-# Pinned by git rev to mnemonic-refugium master 2c67cebf (the merge of #218: `api::member_policy`; before it #210: W1T's closing-in `handback-sha256` and
-# `card` lines, the hot hand-back line's child letter, I9's `closing-in-sha256`). Pinned to master.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "2c67cebfae9963ffcdd78b35005a5473ad5b3b18", default-features = false }
+# Pinned by git rev to mnemonic-refugium master 25051a06 (bug hunt 2026-11-25 X3: takes the
+# security fixes made since 2c67cebf: `record_plates` refuses a foreign or misbound record
+# (7ec17c9), a time lock equal to the tip's median time is not yet reached (34abe18, E102),
+# the card-check and two-kits lines (3344f8a, a4cc2cc), the index-s ms1 refusal (875441d)).
+# It moves md-codec to 0.48.5 (c8bb97a5) with it. Pinned to master.
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "25051a06bbbcb6f18ca884d6b32809d27ad8df50", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (2c67cebf, master): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (25051a06, master): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop
