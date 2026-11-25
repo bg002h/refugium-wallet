@@ -4897,7 +4897,7 @@ fn c3f_g3_n18_open_epoch_wait_card_calendar_date() {
     assert_eq!(
         s.card,
         vec![
-            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs on 2033-05-18, so the wait no longer holds them back."
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back."
                 .to_owned()
         ]
     );
@@ -5371,7 +5371,7 @@ fn canvas_c3b_g3_n18_open_epoch_wait_card() {
     assert_eq!(
         open(48_181).card,
         vec![format!(
-            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 at {opened_at}, so the wait no longer holds Heir 2 back."
         )]
     );
     assert_eq!(
@@ -6080,5 +6080,44 @@ fn arc218_m3_epoch_two_heights_rows() {
     assert_eq!(
         w.screen().who[1..3].to_vec(),
         arc218_rows(&[("Heir 1", &a), ("Heir 2", &b)])
+    );
+}
+
+/// Brian 2026-11-25 ("Name the heirs"): when only some heirs' paths have opened, G3-N18's second sentence names
+/// exactly whose path opened (the same "Heir N" the who-rows use); "them" only when every heir's path has opened.
+#[test]
+fn c3f_g3_n18_names_the_heirs_whose_path_opened() {
+    let open = |label: &str, conf: u64| {
+        Wal::new(label)
+            .at(1_300_000)
+            .coins(&[(150_000u64, conf)])
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+            .card
+    };
+    // One heir's date path opened, the other's wait still runs.
+    assert_eq!(
+        open(WAIT_CAL, 48_181),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back."
+                .to_owned()
+        ]
+    );
+    // Two heirs' date paths opened.
+    let two = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18; @1 from 2033-05-18";
+    assert_eq!(
+        open(two, 48_181),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 and Heir 3 on 2033-05-18, so the wait no longer holds Heir 2 and Heir 3 back."
+                .to_owned()
+        ]
+    );
+    // Every heir's path has opened (the coin's own wait has ended): the sentence stands unchanged.
+    assert_eq!(
+        open(WAIT_CAL, 52_561),
+        vec![
+            "Origin itself opened to your heirs on 2033-05-18, so the wait no longer holds them back."
+                .to_owned()
+        ]
     );
 }

@@ -342,6 +342,43 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 .and(own_open)
                 .map(|o| o.saturating_sub(blocks))
                 .filter(|left| *left > 0);
+            // Brian 2026-11-25 ("Name the heirs"): when only some heirs' paths have opened, the second sentence
+            // names whose path opened, by the plain line's "Heir N" (the who-rows' labels). A wait path has
+            // opened once the oldest coin's own wait has ended; a date path once its own heights are reached and
+            // its date is the label's reached calendar date. Only one or two named heirs are worded; any other
+            // case keeps the sentence about "your heirs".
+            let wait_over = oldest.is_some() && own_open.is_some() && left.is_none();
+            let named = s.plain.as_deref().and_then(|plain| {
+                let entries: Vec<&str> = plain.split(crate::balance::plain::PLAIN_SEP).collect();
+                if entries.len() != r.parts.len() {
+                    return None;
+                }
+                let (mut opened_who, mut waiting) = (Vec::new(), false);
+                for (part, entry) in r.parts.iter().zip(entries) {
+                    let who = entry.split_once(": ")?.0;
+                    let open = match part.kind {
+                        PartKind::Open => continue,
+                        PartKind::Wait | PartKind::Floored => wait_over,
+                        PartKind::Date => part.locks.iter().all(|l| match l {
+                            Lock::FromHeight(h) => u64::try_from(*h).is_ok_and(|h| h <= blocks),
+                            Lock::FromDate(d) => {
+                                calendar_reached && r.calendar_date.as_deref() == Some(d.as_str())
+                            }
+                            _ => true,
+                        }),
+                    };
+                    if open {
+                        opened_who.push(who);
+                    } else {
+                        waiting = true;
+                    }
+                }
+                match (waiting, opened_who.as_slice()) {
+                    (true, [one]) => Some((*one).to_owned()),
+                    (true, [a, b]) => Some(format!("{a} and {b}")),
+                    _ => None,
+                }
+            });
             // (An epoch already open is in the past: mr's date for it, `about`, is the board's, where `when`
             // would only say "reached".)
             let opened = r.epoch_date.filter(|_| height_reached).map(|d| {
@@ -349,14 +386,20 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                     Some(a) => format!("{}, {a}", format::block(d)),
                     None => format::block(d),
                 };
-                texts::card_open_epoch(&e, &at)
+                match &named {
+                    Some(who) => texts::card_open_epoch_named(&e, who, &at),
+                    None => texts::card_open_epoch(&e, &at),
+                }
             });
             // C3f G3-N18: an epoch opened by its calendar date says so in the date's own form.
             let opened = opened.or_else(|| {
                 r.calendar_date
                     .as_ref()
                     .filter(|_| calendar_reached)
-                    .map(|d| texts::card_open_calendar(&e, d))
+                    .map(|d| match &named {
+                        Some(who) => texts::card_open_calendar_named(&e, who, d),
+                        None => texts::card_open_calendar(&e, d),
+                    })
             });
             let own = left.map(|n| {
                 texts::card_open_wait_left(&format::wait_text(u32::try_from(n).unwrap_or(u32::MAX)))

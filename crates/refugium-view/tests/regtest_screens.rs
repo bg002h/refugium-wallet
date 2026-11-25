@@ -585,9 +585,12 @@ fn unordered_b1() {
             "T-WS-21: {note:?}"
         );
         assert_eq!(
-            w.card.len(),
-            0,
-            "canvas S-9: the open epoch shows no future heir block, no T-WS-24: {:?}",
+            w.card,
+            vec![format!(
+                "The oldest coins here still have 50 blocks (7 to 10 hours) left on their own wait. Origin itself opened to Heir or emergency key 2 on {}, so the wait no longer holds Heir or emergency key 2 back.",
+                ymd(t)
+            )],
+            "G3-N18, Brian 2026-11-25 (name the heirs): the date's path (the plain line's second heir path) opened, the wait's path is still held: {:?}",
             w.card
         );
         fx.expect(
