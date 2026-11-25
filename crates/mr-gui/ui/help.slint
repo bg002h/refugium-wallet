@@ -120,7 +120,7 @@ export global HelpIcons {
 // or at once on focus. The word is its own text, so the control overlaps no other text.
 component DefWord inherits Rectangle {
     in property <string> word;
-    in property <length> font-size: 19px;
+    in property <length> font-size: Theme.fs-h-card;
     in property <string> family: Theme.display;
     in property <int> weight: 600;
     in property <length> spacing: 0px;
@@ -244,7 +244,7 @@ export component DefHeading inherits Rectangle {
         text: root.text;
         font-family: Theme.display;
         font-weight: 600;
-        font-size: 19px;
+        font-size: Theme.fs-h-card;
         letter-spacing: 0.76px;
         color: Theme.text;
         vertical-alignment: center;
@@ -255,7 +255,7 @@ export component DefHeading inherits Rectangle {
             text: root.before;
             font-family: Theme.display;
             font-weight: 600;
-            font-size: 19px;
+            font-size: Theme.fs-h-card;
             letter-spacing: 0.76px;
             color: Theme.text;
             vertical-alignment: center;
@@ -276,7 +276,7 @@ export component DefHeading inherits Rectangle {
             overflow: elide;
             font-family: Theme.display;
             font-weight: 600;
-            font-size: 19px;
+            font-size: Theme.fs-h-card;
             letter-spacing: 0.76px;
             color: Theme.text;
             vertical-alignment: center;
@@ -433,7 +433,7 @@ export component ExplainerModal inherits Modal {
             spacing: Theme.sp-12;
             Heading {
                 text: HelpBridge.explainer-title;
-                font-size: 26px;
+                font-size: Theme.fs-title-wallet;
                 wrap: word-wrap;
                 horizontal-stretch: 1;
                 vertical-alignment: center;
@@ -505,7 +505,7 @@ export component OffModal inherits Modal {
         spacing: Theme.sp-14;
         Heading {
             text: HelpBridge.off-title;
-            font-size: 26px;
+            font-size: Theme.fs-title-wallet;
             wrap: word-wrap;
         }
         Text {
@@ -670,7 +670,7 @@ export component SettingsPage inherits RoundPage {
         Kicker { text: HelpBridge.settings-kicker; }
         Heading {
             text: HelpBridge.settings-title;
-            font-size: 34px;
+            font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
         Rectangle {

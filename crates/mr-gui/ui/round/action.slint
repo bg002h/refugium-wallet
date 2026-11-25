@@ -210,7 +210,7 @@ component PicTileView inherits Rectangle {
                 horizontal-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 20px;
+                font-size: Theme.fs-h-section;
                 color: Theme.text;
             }
             Text {
@@ -315,7 +315,7 @@ export component ActionScreen inherits Rectangle {
                             text: "What changes";
                             font-family: Theme.display;
                             font-weight: 700;
-                            font-size: 17px;
+                            font-size: Theme.fs-h-modal;
                             color: Theme.text;
                         }
                         HorizontalLayout {
@@ -326,7 +326,7 @@ export component ActionScreen inherits Rectangle {
                                 caption: ActionBridge.pic-before-caption;
                                 caption-amber: ActionBridge.pic-before.amber;
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             VerticalLayout {
                                 width: 240px;
                                 spacing: Theme.sp-8;
@@ -353,7 +353,7 @@ export component ActionScreen inherits Rectangle {
                                     }
                                 }
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             PicColumn {
                                 head: ActionBridge.pic-after-head;
                                 t: ActionBridge.pic-after;
@@ -433,7 +433,7 @@ export component ActionScreen inherits Rectangle {
                                 text: ActionBridge.details-heading;
                                 font-family: Theme.display;
                                 font-weight: 700;
-                                font-size: 17px;
+                                font-size: Theme.fs-h-modal;
                                 color: Theme.text;
                             }
                             for row in ActionBridge.details: HorizontalLayout {
@@ -534,7 +534,7 @@ export component ActionScreen inherits Rectangle {
             text: ActionBridge.save-heading;
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 17px;
+            font-size: Theme.fs-h-modal;
             color: Theme.text;
         }
         action-export-path := GuardedField {

@@ -250,7 +250,7 @@ component Disc inherits Rectangle {
         text: root.numeral;
         font-family: Theme.display;
         font-weight: 700;
-        font-size: 12px;
+        font-size: Theme.tag-min;
         color: root.state == WizStepState.current ? Theme.on-frost
             : root.state == WizStepState.locked ? Theme.text-muted : Theme.text;
         accessible-role: none;
@@ -501,7 +501,7 @@ export component PresetCard inherits Rectangle {
         alignment: start;
         HorizontalLayout {
             spacing: Theme.sp-8;
-            Heading { text: root.preset.title; font-size: 19px; horizontal-stretch: 1; wrap: word-wrap; }
+            Heading { text: root.preset.title; font-size: Theme.fs-h-card; horizontal-stretch: 1; wrap: word-wrap; }
             if root.preset.selected: VerticalLayout {
                 alignment: start;
                 Tag { label: "Selected"; tone: Theme.ice-light; }

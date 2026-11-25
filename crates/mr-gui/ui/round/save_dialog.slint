@@ -326,7 +326,7 @@ export component SlItemList inherits Modal {
     VerticalLayout {
         spacing: Theme.sp-14;
         // Board D7 frame 2 (Brian 11-22 Q11): the list's heading.
-        Heading { text: "Open saved work"; font-size: 22px; }
+        Heading { text: "Open saved work"; font-size: Theme.fs-h-sub; }
         if SaveLoadBridge.list-intro != "": list-intro-line := Text { text: SaveLoadBridge.list-intro; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {

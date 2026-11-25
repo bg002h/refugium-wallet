@@ -248,3 +248,35 @@ fn item2_no_border_radius_literal_has_a_token() {
     assert!(RADIUS_ALLOW.iter().all(|v| !RADIUS_VALUES.contains(v)));
     assert_none("border-radius", &scan(&["border-radius"], &RADIUS_VALUES));
 }
+
+// Item 3: type scale. The roles share no value, so each literal has exactly one
+// token; 12, 14 and 15 are the EXISTING tag-min, body-min and body-size.
+const TYPE_TOKENS: [(&str, &str); 13] = [
+    ("fs-caption", "13px"),
+    ("fs-label", "16px"),
+    ("fs-h-modal", "17px"),
+    ("fs-h-card", "19px"),
+    ("fs-h-section", "20px"),
+    ("fs-h-sub", "22px"),
+    ("fs-numeral", "24px"),
+    ("fs-title-wallet", "26px"),
+    ("fs-title-wizard", "30px"),
+    ("fs-title-page", "34px"),
+    ("tag-min", "12px"),
+    ("body-min", "14px"),
+    ("body-size", "15px"),
+];
+const TYPE_VALUES: [u32; 13] = [12, 13, 14, 15, 16, 17, 19, 20, 22, 24, 26, 30, 34];
+// Allowlist (stay literal): 9, 10, 18, 28 (off-scale, three uses or fewer).
+const TYPE_ALLOW: [u32; 4] = [9, 10, 18, 28];
+
+#[test]
+fn item3_theme_has_the_type_scale_tokens() {
+    assert_tokens(&TYPE_TOKENS);
+}
+
+#[test]
+fn item3_no_font_size_literal_has_a_token() {
+    assert!(TYPE_ALLOW.iter().all(|v| !TYPE_VALUES.contains(v)));
+    assert_none("font-size", &scan(&["font-size"], &TYPE_VALUES));
+}

@@ -995,7 +995,7 @@ export component TickBox inherits Rectangle {
                 Text {
                     text: "✓";
                     color: Theme.on-frost;
-                    font-size: 14px;
+                    font-size: Theme.body-min;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     accessible-role: none;
@@ -1103,7 +1103,7 @@ export component ShapeCard inherits Rectangle {
                         Text {
                             text: "Selected";
                             font-family: Theme.body;
-                            font-size: 12px;
+                            font-size: Theme.tag-min;
                             font-weight: 600;
                             letter-spacing: 0.72px;
                             color: Theme.on-frost;
@@ -1369,7 +1369,7 @@ component GlanceCard inherits Rectangle {
                         width: i == 2 ? 64px : i == 1 ? table.spends-w : table.seat-w;
                         text: h;
                         font-family: Theme.body;
-                        font-size: 12px;
+                        font-size: Theme.tag-min;
                         letter-spacing: 1.44px;
                         color: Theme.caption;
                         wrap: word-wrap;
@@ -2630,7 +2630,7 @@ component MintSummaryCard inherits Rectangle {
                         width: i == 1 ? 64px : i == 3 ? table.key-w : table.seat-w;
                         text: h;
                         font-family: Theme.body;
-                        font-size: 12px;
+                        font-size: Theme.tag-min;
                         letter-spacing: 1.44px;
                         color: Theme.caption;
                         wrap: word-wrap;
@@ -2876,7 +2876,7 @@ component PlateTile inherits Rectangle {
         text: root.tile.label;
         horizontal-alignment: center;
         font-family: Theme.mono;
-        font-size: 12px;
+        font-size: Theme.tag-min;
         letter-spacing: 0.96px;
         color: #1D2A3C;
         accessible-role: none;
@@ -2888,7 +2888,7 @@ component PlateTile inherits Rectangle {
         text: root.tile.mark;
         horizontal-alignment: center;
         font-family: Theme.display;
-        font-size: 20px;
+        font-size: Theme.fs-h-section;
         font-weight: 700;
         color: #1D2A3C;
         accessible-role: none;
@@ -2949,7 +2949,7 @@ component KitCardView inherits Rectangle {
                         height: 16px;
                         text: "SEALED";
                         font-family: Theme.body;
-                        font-size: 12px;
+                        font-size: Theme.tag-min;
                         font-weight: 600;
                         letter-spacing: 0.72px;
                         color: Theme.heir;

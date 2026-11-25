@@ -577,7 +577,8 @@ fn grp_amount_fit() {
         assert!(t <= 124.0 - 12.0, "scale {scale}: the tag is {t} px");
     }
     assert!(
-        GRID_SRC.contains("font-family: Theme.mono;") && GRID_SRC.contains("font-size: 14px;"),
+        GRID_SRC.contains("font-family: Theme.mono;")
+            && GRID_SRC.contains("font-size: Theme.body-min;"),
         "the value is 14 px Plex Mono"
     );
 }

@@ -369,7 +369,7 @@ component SendPsbtCard inherits Rectangle {
             text: "The PSBT";
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 17px;
+            font-size: Theme.fs-h-modal;
             color: Theme.text;
         }
         for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
@@ -481,7 +481,7 @@ export component SendScreen inherits Rectangle {
             text: SendBridge.save-heading;
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 17px;
+            font-size: Theme.fs-h-modal;
             color: Theme.text;
         }
         send-export-path := GuardedField {

@@ -73,7 +73,7 @@ export component RailItem inherits Rectangle {
             text: root.label;
             horizontal-alignment: center;
             font-family: Theme.body;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             font-weight: 500;
             color: root.selected ? Theme.text : Theme.text-muted;
             accessible-role: none;
@@ -97,7 +97,7 @@ export component RailItem inherits Rectangle {
             text: root.label;
             vertical-alignment: center;
             font-family: Theme.body;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             font-weight: 500;
             color: root.selected ? Theme.text : Theme.text-muted;
             accessible-role: none;
@@ -139,7 +139,7 @@ export component RailNodeMark inherits Rectangle {
                 horizontal-alignment: left;
                 vertical-alignment: center;
                 font-family: Theme.body;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text-muted;
             }
         }
@@ -148,7 +148,7 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: left;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
     }
@@ -170,7 +170,7 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: center;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
         if NodeBridge.block-line != "": Text {
@@ -178,7 +178,7 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: center;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
     }
@@ -202,7 +202,7 @@ export component RailNodeMark inherits Rectangle {
             if NodeBridge.block-line != "": Text {
                 text: NodeBridge.block-line;
                 font-family: Theme.body;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }

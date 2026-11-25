@@ -355,7 +355,7 @@ export component EpochColumn inherits Rectangle {
                 vertical-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 24px;
+                font-size: Theme.fs-numeral;
                 letter-spacing: 1.4px;
                 color: Theme.text;
                 accessible-label: root.epoch.name;
@@ -394,7 +394,7 @@ export component EpochColumn inherits Rectangle {
             text: root.epoch.amount;
             horizontal-alignment: center;
             font-family: Theme.mono;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             color: Theme.text;
             wrap: word-wrap;
         }
@@ -513,7 +513,7 @@ component BalanceCard inherits Panel {
                 text: root.item.amount;
                 font-family: Theme.mono;
                 font-weight: 500;
-                font-size: 24px;
+                font-size: Theme.fs-numeral;
                 color: Theme.text;
                 wrap: word-wrap;
             }
@@ -560,7 +560,7 @@ component AmberFrame inherits Rectangle {
 }
 
 component SectionTitle inherits Heading {
-    font-size: 20px;
+    font-size: Theme.fs-h-section;
     wrap: word-wrap;
 }
 
@@ -684,7 +684,7 @@ PageKeys {
                         spacing: Theme.sp-6;
                         horizontal-stretch: 1;
                         Kicker { text: DashboardBridge.kicker; }
-                        Heading { text: DashboardBridge.heading; font-size: 34px; wrap: word-wrap; }
+                        Heading { text: DashboardBridge.heading; font-size: Theme.fs-title-page; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         alignment: end;
@@ -712,7 +712,7 @@ PageKeys {
                         VerticalLayout {
                             horizontal-stretch: 1;
                             spacing: Theme.sp-4;
-                            Text { text: DashboardBridge.next-start; font-size: 16px; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
+                            Text { text: DashboardBridge.next-start; font-size: Theme.fs-label; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
                         }
                     }
                 }
@@ -738,7 +738,7 @@ PageKeys {
                                 text: line.text;
                                 horizontal-stretch: 1;
                                 vertical-alignment: center;
-                                font-size: i == 0 ? 16px : Theme.body-min;
+                                font-size: i == 0 ? Theme.fs-label : Theme.body-min;
                                 font-weight: i == 0 ? 600 : 400;
                                 color: i == 0 ? Theme.amber-pale : Theme.amber-soft;
                                 wrap: word-wrap;
@@ -826,7 +826,7 @@ PageKeys {
                                         horizontal-stretch: 1;
                                         spacing: Theme.sp-4;
                                         Kicker { text: root.epoch.title; }
-                                        Text { text: root.epoch.amount; font-family: Theme.mono; font-size: 20px; color: Theme.text; wrap: word-wrap; }
+                                        Text { text: root.epoch.amount; font-family: Theme.mono; font-size: Theme.fs-h-section; color: Theme.text; wrap: word-wrap; }
                                     }
                                     if root.epoch.plan-move: VerticalLayout {
                                         alignment: center;

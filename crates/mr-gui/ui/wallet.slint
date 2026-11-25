@@ -53,7 +53,7 @@ export component Crumb inherits HorizontalLayout {
                     height: parent.height;
                     text: ShellBridge.esc-key;
                     font-family: Theme.mono;
-                    font-size: 12px;
+                    font-size: Theme.tag-min;
                     color: Theme.text-muted;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -189,7 +189,7 @@ component WaitRing inherits Rectangle {
             text: ShellBridge.wallet-ring-n;
             horizontal-alignment: center;
             font-family: Theme.mono;
-            font-size: 22px;
+            font-size: Theme.fs-h-sub;
             font-weight: 700;
             color: Theme.text;
         }
@@ -246,7 +246,7 @@ component DateTile inherits Rectangle {
             vertical-alignment: center;
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 30px;
+            font-size: Theme.fs-title-wizard;
             color: Theme.text;
             accessible-role: none;
         }
@@ -850,7 +850,7 @@ export component WalletScreen inherits RoundPage {
                         text: ShellBridge.wallet-total;
                         horizontal-alignment: right;
                         font-family: Theme.mono;
-                        font-size: 26px;
+                        font-size: Theme.fs-title-wallet;
                         font-weight: 500;
                         color: Theme.text;
                     }

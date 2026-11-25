@@ -790,7 +790,7 @@ export component GridCell inherits Rectangle {
                 vertical-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text;
                 accessible-role: none;
             }
@@ -836,7 +836,7 @@ export component GridCell inherits Rectangle {
         Text {
             text: root.c.amount;
             font-family: Theme.mono;
-            font-size: 14px;
+            font-size: Theme.body-min;
             color: root.c.empty ? Theme.caption : Theme.text;
             overflow: clip;
             accessible-role: none;
@@ -1607,7 +1607,7 @@ export component GridBanners inherits VerticalLayout {
 // One line of the key: its entries side by side.
 component KeyText inherits Text {
     font-family: Theme.body;
-    font-size: 14px;
+    font-size: Theme.body-min;
     color: Theme.caption;
     wrap: word-wrap;
     accessible-role: none;
