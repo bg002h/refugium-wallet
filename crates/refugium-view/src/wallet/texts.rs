@@ -90,6 +90,18 @@ pub fn confirmations(n: u64) -> String {
 pub fn block_date(blocktime: u64) -> String {
     crate::create::menu::path::date_text(i64::try_from(blocktime / 86_400).unwrap_or(0))
 }
+/// The wait card of an open epoch, the first sentence (G3-N18, board R5): what is left of the oldest coin's own
+/// wait, `wait` in mr's form ("4,380 blocks (27 to 34 days)").
+pub fn card_open_wait_left(wait: &str) -> String {
+    format!("The oldest coins here still have {wait} left on their own wait.")
+}
+/// The wait card of an open epoch, the second sentence (G3-N18): the epoch's own opening, `about` in the short
+/// form ("block 1,260,000, about Nov 2034").
+pub fn card_open_epoch(epoch: &str, about: &str) -> String {
+    format!(
+        "{epoch} itself opened to your heirs at {about}, so the wait no longer holds them back."
+    )
+}
 /// The Activity card's heading (W-A2-2): the list is the coins held, not a transaction history.
 pub const ACTIVITY_HEADING: &str = "Activity";
 /// The line under that heading (W-A2-2).

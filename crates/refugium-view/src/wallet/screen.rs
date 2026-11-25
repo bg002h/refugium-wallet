@@ -186,6 +186,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         time: i64::try_from(input.mediantime).unwrap_or(i64::MAX),
     };
     let when = |h: u64| format::when(i64::try_from(h).unwrap_or(i64::MAX), Dating::Live(tip));
+    let about =
+        |h: u64| format::when_about(i64::try_from(h).unwrap_or(i64::MAX), Dating::Live(tip));
     let mut s = WalletScreen {
         title: input.refuge.to_owned(),
         plain: plain_conditions(input.label, input.roles_known),
@@ -309,6 +311,30 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             s.card.push(texts::card_calendar_floor(&when(h + n), d));
         } else if input.kind == Some(Kind::Open) {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
+            // G3-N18 (board R5): what is left of the oldest coin's own wait (its confirming block plus the
+            // wait, less the tip; none once it has ended), and the epoch's own opening in the short form.
+            let left = oldest
+                .and(r.wait_blocks)
+                .map(|n| (h.saturating_add(n)).saturating_sub(blocks))
+                .filter(|left| *left > 0);
+            // (An epoch already open is in the past: mr's date for it, `about`, is the board's, where `when`
+            // would only say "reached".)
+            let opened = r.epoch_date.map(|d| {
+                let at = match format::about_when(d, Dating::Live(tip)) {
+                    Some(a) => format!("{}, {a}", format::block(d)),
+                    None => format::block(d),
+                };
+                texts::card_open_epoch(&e, &at)
+            });
+            let own = left.map(|n| {
+                texts::card_open_wait_left(&format::wait_text(u32::try_from(n).unwrap_or(u32::MAX)))
+            });
+            let line = match (own, opened) {
+                (Some(a), Some(b)) => Some(format!("{a} {b}")),
+                (Some(a), None) => Some(a),
+                (None, b) => b,
+            };
+            s.card.extend(line);
         } else if let Some(open) = wallet_open {
             // No confirmed coin and the wait path opens it: its height is not known yet, so the
             // card names the wait counted from confirmation (W-E5, T-WS-35).

@@ -4554,10 +4554,13 @@ fn rr_two_floors_only_the_earliest_date_is_reached() {
     let w = Wal::new(two)
         .coins(&[(150_000u64, 10u64)])
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
-    assert_eq!(
-        w.screen().card,
-        Vec::<String>::new(),
-        "canvas S-9: an open epoch names no future heir block in its card"
+    assert!(
+        w.screen()
+            .card
+            .iter()
+            .all(|l| !l.contains("open to your heirs at")),
+        "canvas S-9: an open epoch names no future heir block in its card: {:?}",
+        w.screen().card
     );
 }
 
@@ -4567,10 +4570,10 @@ fn rr_date_only_part_beside_a_wait_keeps_the_wait_when_reached() {
         .coins(&[(150_000u64, 10u64)])
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
     let s = w.screen();
-    assert_eq!(
-        s.card,
-        Vec::<String>::new(),
-        "canvas S-9: an open epoch names no future heir block in its card"
+    assert!(
+        s.card.iter().all(|l| !l.contains("open to your heirs at")),
+        "canvas S-9: an open epoch names no future heir block in its card: {:?}",
+        s.card
     );
     assert!(
         s.rows[0].ends_with(&w.when(999_991 + 52_560)),
@@ -5185,7 +5188,15 @@ fn canvas_s9_open_epoch_wait_card() {
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen();
     assert!(open.note.is_some(), "the open note shows");
-    assert_eq!(open.card, Vec::<String>::new(), "no future heir block");
+    // G3-N18: the card now says what is left of the coin's own wait and when the epoch opened; none of it
+    // names a future heir block (T-WS-07's `open to your heirs at`).
+    assert!(
+        open.card
+            .iter()
+            .all(|l| !l.contains("open to your heirs at")),
+        "no future heir block: {:?}",
+        open.card
+    );
     let later = Wal::new(WAIT_FROM_H)
         .at(1_200_000)
         .coins(&coins)
@@ -5199,6 +5210,56 @@ fn canvas_s9_open_epoch_wait_card() {
         "a wallet not open keeps T-WS-07: {:?}",
         later.card
     );
+}
+
+/// G3-N18 (canvas C3b item 8, boards win; class B: a block count): the wait card of an open epoch says what is left of
+/// the oldest coin's own wait and when the epoch itself opened; a coin whose own wait has ended gets the second
+/// sentence only; no line names a future heir block.
+#[test]
+fn canvas_c3b_g3_n18_open_epoch_wait_card() {
+    // WAIT_FROM_H: wait 52,560 blocks, the epoch opens at block 1,260,000; tip 1,300,000. A coin with 48,181
+    // confirmations was confirmed at 1,251,820 and has 4,380 blocks of its own wait left.
+    let opened_at = format!(
+        "block 1,260,000, {}",
+        fmt::about_when(
+            1_260_000,
+            Dating::Live(fmt::Tip {
+                height: 1_300_000,
+                time: i64::from(support::TIP_TIME),
+            })
+        )
+        .expect("a date")
+    );
+    let open = |conf: u64| {
+        Wal::new(WAIT_FROM_H)
+            .at(1_300_000)
+            .coins(&[(150_000u64, conf)])
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+    };
+    assert_eq!(
+        open(48_181).card,
+        vec![format!(
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+        )]
+    );
+    assert_eq!(
+        open(52_561).card,
+        vec![format!(
+            "Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+        )],
+        "the coin's own wait has ended: no `still have` clause"
+    );
+    for conf in [48_181, 52_561, 10] {
+        assert!(
+            open(conf)
+                .card
+                .iter()
+                .all(|l| !l.contains("open to your heirs at")),
+            "no line names a future heir block: {:?}",
+            open(conf).card
+        );
+    }
 }
 
 /// W-E5 (walk E): a wallet whose coins are all unconfirmed shows its wait counted from confirmation,
