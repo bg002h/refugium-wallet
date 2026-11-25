@@ -109,6 +109,39 @@ pub(crate) struct Built {
     pub(crate) change_name: Option<String>,
 }
 
+impl Built {
+    /// Whether the decoded PSBT spends exactly the outputs given, all to one output at
+    /// `address` that is not marked change: the move-in's check (VM-7 step 5), also made for
+    /// Refresh the wait and Move forward (bug hunt 2026-11-25 wallet#3).
+    pub(crate) fn sweeps_to(&self, address: &str) -> bool {
+        self.spent_matches && matches!(&self.outputs[..], [o] if o.address == address && !o.change)
+    }
+
+    /// Send's check of the decoded PSBT (bug hunt 2026-11-25 wallet#3): it spends exactly the
+    /// outputs given; with an amount, exactly one output not marked change pays `pay` exactly
+    /// `amount` satoshis and the change output, if any, is at the cross-checked `change`
+    /// address; with "Send everything", its one output pays `pay` and none is change.
+    pub(crate) fn pays(&self, pay: &str, amount: Option<u64>, change: Option<&str>) -> bool {
+        if !self.spent_matches {
+            return false;
+        }
+        match amount {
+            None => matches!(&self.outputs[..], [o] if o.address == pay && !o.change),
+            Some(a) => {
+                let (chg, paid): (Vec<&ReviewOutput>, Vec<&ReviewOutput>) =
+                    self.outputs.iter().partition(|o| o.change);
+                let paid_ok = matches!(&paid[..], [o] if o.address == pay && o.sats == a);
+                let change_ok = match &chg[..] {
+                    [] => true,
+                    [o] => change == Some(o.address.as_str()),
+                    _ => false,
+                };
+                paid_ok && change_ok
+            }
+        }
+    }
+}
+
 /// How a Build ended.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Outcome {
@@ -142,6 +175,9 @@ pub(crate) enum Outcome {
     Ended,
     /// A result the Build cannot use (as the Balance read's).
     Unreadable(Method),
+    /// The decoded PSBT does not spend exactly the outputs given, or does not pay what Pay to,
+    /// Amount and the cross-checked change address say ([`Built::pays`]).
+    Mismatch,
 }
 
 /// A Build, ended, for [`super::SendModel::finish_build`].
@@ -422,13 +458,21 @@ fn calls(
     let raw = job
         .call(None, Method::ValidateAddress, vec![json!(call.pay_to)])
         .map_err(|_| Stop::Reply)?;
-    let valid = object(&raw)
-        .and_then(|o| val(&o, "isvalid"))
+    let validated = object(&raw);
+    let valid = validated
+        .as_ref()
+        .and_then(|o| val(o, "isvalid"))
         .and_then(|v| v.as_bool())
         .ok_or(unreadable(Method::ValidateAddress))?;
     if !valid {
         return Ok(Outcome::PayToInvalid);
     }
+    // Pay to as Core writes it (a bech32 address typed in capitals is the same address): what
+    // the decoded PSBT's output must carry.
+    let pay = validated
+        .as_ref()
+        .and_then(|o| text(o, "address"))
+        .unwrap_or_else(|| call.pay_to.clone());
     let raw = job
         .call(n, Method::GetAddressInfo, vec![json!(call.pay_to)])
         .map_err(|_| Stop::Reply)?;
@@ -478,6 +522,9 @@ fn calls(
         call.amount.is_none(),
     )
     .map(|mut b| {
+        if !b.pays(&pay, call.amount, change.as_deref()) {
+            return Outcome::Mismatch;
+        }
         b.change_name = change_name;
         Outcome::Built(Box::new(b))
     })

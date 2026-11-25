@@ -744,6 +744,133 @@ fn send_everything() {
     assert!(view(&s, &b, &m, &node).review.is_some());
 }
 
+/// Bug hunt 2026-11-25 wallet#3: Build checks the decoded PSBT as the move-in does. It must
+/// spend exactly the outputs given, pay Pay to exactly Amount in its one output not marked
+/// change, and put any change at the address mr and Core agreed on; "Send everything" makes one
+/// output to Pay to and no change. Otherwise no Review is kept and the check's text shows.
+#[test]
+fn send_build_psbt_checked() {
+    const FOREIGN: &str = "tb1qforeignaddr";
+    let change = addr(1, 0);
+    let both = ["0.00150000", "0.00050000"];
+    let three = ["0.00150000", "0.00050000", "0.00300000"];
+    // (case, Send everything, changepos, decoded outputs, decoded inputs, Review kept)
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(&str, bool, i64, Vec<(&str, &str)>, &[&str], bool)> = vec![
+        (
+            "honest",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            true,
+        ),
+        (
+            "pays another address",
+            false,
+            1,
+            vec![(FOREIGN, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            false,
+        ),
+        (
+            "pays another amount",
+            false,
+            1,
+            vec![(PAY, "0.00140000"), (&change, "0.00059859")],
+            &both,
+            false,
+        ),
+        (
+            "change to another address",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (FOREIGN, "0.00049859")],
+            &both,
+            false,
+        ),
+        (
+            "an output more",
+            false,
+            1,
+            vec![
+                (PAY, "0.00150000"),
+                (&change, "0.00039859"),
+                (FOREIGN, "0.00010000"),
+            ],
+            &both,
+            false,
+        ),
+        (
+            "spends another output",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00349859")],
+            &three,
+            false,
+        ),
+        (
+            "everything, honest",
+            true,
+            -1,
+            vec![(PAY, "0.00199859")],
+            &both,
+            true,
+        ),
+        (
+            "everything, with change",
+            true,
+            1,
+            vec![(PAY, "0.00100000"), (&change, "0.00099859")],
+            &both,
+            false,
+        ),
+        (
+            "everything, another address",
+            true,
+            -1,
+            vec![(FOREIGN, "0.00199859")],
+            &both,
+            false,
+        ),
+    ];
+    for (case, everything, changepos, outputs, inputs, kept) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        if everything {
+            assert!(!s.edit_amount(""));
+            s.set_everything(true);
+        }
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        if !everything {
+            script_change(&sc, 0);
+        }
+        script_unspent(&sc, &outputs_confirmed());
+        script_funded(&sc, "0.00000141", changepos);
+        script_decode(&sc, &outputs, inputs, "0.00000141");
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review.is_some(), kept, "{case}: {:?}", v.result);
+        if !kept {
+            assert_eq!(
+                v.result,
+                [refugium_view::variants::PSBT_CHECK_FAILED],
+                "{case}"
+            );
+            assert_eq!(v.save_label, None, "{case}: nothing to save");
+        }
+    }
+    // Pay to typed in capitals: Core's `validateaddress` writes it as the decoded PSBT does,
+    // so the honest PSBT is kept.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    assert!(!s.edit_pay_to(&PAY.to_ascii_uppercase()));
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_some(), "{:?}", v.result);
+}
+
 // ---- SND-9 ---------------------------------------------------------------------------
 
 #[test]

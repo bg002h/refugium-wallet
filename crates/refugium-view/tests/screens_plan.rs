@@ -4071,6 +4071,67 @@ fn scpp_continue_target_hand_out() {
     }
 }
 
+/// Bug hunt 2026-11-25 wallet#3: Refresh the wait and Move forward check the decoded PSBT as the
+/// move-in does: a PSBT that pays an address other than the one mr and Core agreed on, adds an
+/// output, or spends other outputs than the swept ones is not kept (no step 2, T-VM's check
+/// text); the honest PSBT still reaches step 2.
+#[test]
+fn scpp_continue_psbt_checked() {
+    const FOREIGN: &str = "tb1qforeignaddr";
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    // (kind, from epoch) as in scp_refresh_accept_deadline_only_when_acknowledged and
+    // scpp_continue_target_hand_out.
+    for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
+        // (what the decoded PSBT pays, its inputs' txid count, whether step 2 shows)
+        let cases: [(&[(&str, &str)], usize, bool); 4] = [
+            (&[(TARGET, "0.00149859")], 1, true),
+            (&[(FOREIGN, "0.00149859")], 1, false),
+            (&[(TARGET, "0.00100000"), (FOREIGN, "0.00049859")], 1, false),
+            (&[(TARGET, "0.00149859")], 2, false),
+        ];
+        for (decoded, vin, step2) in cases {
+            let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+            let fake = e2_fake(&ask);
+            let parent = format!("wsh(k0e{e})#aaaaaaaa");
+            let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+            let mut f = act_outs(
+                &wallets,
+                Vec::new(),
+                &outs,
+                (0, e),
+                FirstEpoch::Epoch(2),
+                FirstEpoch::Epoch(1),
+                kind,
+            );
+            assert!(!f.a.edit_fee("1.5"));
+            send_support::script_tip(&f.sc);
+            f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+            send_support::script_funded(&f.sc, "0.00000141", -1);
+            let inputs = vec!["0.00150000"; vin];
+            send_support::script_decode(&f.sc, decoded, &inputs, "0.00000141");
+            f.go(&fake).unwrap();
+            let v = f.view();
+            assert_eq!(
+                f.a.at_step2(),
+                step2,
+                "{kind:?} from epoch {e}, decoded {decoded:?} over {vin} input(s): {:?}",
+                v.result
+            );
+            if !step2 {
+                assert_eq!(
+                    v.result,
+                    [refugium_view::variants::PSBT_CHECK_FAILED],
+                    "{kind:?}: the check's text"
+                );
+                assert!(f.a.psbt().is_none(), "no PSBT is held");
+            }
+        }
+    }
+}
+
 /// SP-11: an mr refusal leaves step 1 with that state's text, its fields and the acknowledgement
 /// kept.
 #[test]

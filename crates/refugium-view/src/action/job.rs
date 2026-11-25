@@ -106,7 +106,8 @@ pub(crate) enum Outcome {
     SetChanged(Vec<MoveCoin>),
     /// The move-in's move set is empty.
     EmptySet,
-    /// The decoded PSBT does not spend exactly the move set to one output at the target.
+    /// The decoded PSBT does not spend exactly the set (the move set, or the swept outputs) to
+    /// one output at the target.
     Mismatch,
 }
 
@@ -190,7 +191,10 @@ fn calls(
         _ => return Ok(Outcome::Refused { shown }),
     };
     match sweep(job, &call.wallet, &call.from, &address, call.fee) {
-        Ok(b) => Ok(Outcome::Built(b, shown, name)),
+        // The move-in's check (bug hunt 2026-11-25 wallet#3): exactly the swept outputs, all
+        // to the one address mr and Core agreed on.
+        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(b, shown, name)),
+        Ok(_) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }
@@ -287,14 +291,8 @@ fn calls_move_in(
         _ => return Ok(Outcome::Refused { shown }),
     };
     match fund_set(job, &call.wallet, &set, &address, call.fee) {
-        Ok(b) => {
-            let one_output = b.outputs.len() == 1 && b.outputs.iter().all(|o| o.address == address);
-            if b.spent_matches && one_output {
-                Ok(Outcome::Built(b, shown, name))
-            } else {
-                Ok(Outcome::Mismatch)
-            }
-        }
+        Ok(b) if b.sweeps_to(&address) => Ok(Outcome::Built(b, shown, name)),
+        Ok(_) => Ok(Outcome::Mismatch),
         Err(SweepStop::Reply) => Err(Stop::Reply),
         Err(SweepStop::Unreadable(m)) => Ok(Outcome::Unreadable(m)),
     }

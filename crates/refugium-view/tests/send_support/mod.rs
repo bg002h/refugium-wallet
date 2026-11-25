@@ -301,10 +301,13 @@ pub fn script_decode_weight(
     let weight = weight
         .map(|w| format!("\"weight\": {w}, "))
         .unwrap_or_default();
+    // Input i spends (txid(i + 1), vout i): the outputs Build gives `walletcreatefundedpsbt`
+    // in this file's fixtures (`outputs_confirmed`'s member (0, 0) pair, or one `out(1, 0, ..)`),
+    // so the decoded PSBT spends exactly them (Send checks it, bug hunt 2026-11-25 wallet#3).
     let vin: Vec<String> = (0..inputs.len())
         .map(|i| {
             format!(
-                "{{\"txid\": \"{}\", \"vout\": 0, \"sequence\": 4294967293}}",
+                "{{\"txid\": \"{}\", \"vout\": {i}, \"sequence\": 4294967293}}",
                 txid(i as u64 + 1)
             )
         })

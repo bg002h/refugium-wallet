@@ -165,11 +165,13 @@ fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
     sc.reply_text(
         Method::DecodePsbt,
         &format!(
-            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+            "{{\"tx\": {{\"vin\": [{{\"txid\": \"{:064x}\", \"vout\": 0}}, {{\"txid\": \"{:064x}\", \"vout\": 0}}], \"vout\": [\
              {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
              {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
              \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}",
+            1u64,
+            2u64
         ),
     );
     sc
