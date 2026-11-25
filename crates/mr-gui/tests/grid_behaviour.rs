@@ -13,8 +13,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::{
-    AppWindow, GridBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
-    ShellBridge,
+    AppWindow, BalanceBridge, GridBridge, NodeBridge, RestoreBridge, RoundBridge, Route,
+    SaveLoadBridge, ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -452,8 +452,15 @@ fn grp_panel_replaces_stub() {
         .invoke_navigate(Route::Dashboard);
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
     assert!(!has_label(&app, "Confirmed"), "no read with amounts");
+    // C3b item 5b: the panel's text stands in a card with the heading (the grid itself writes the heading in
+    // pieces, so a read with amounts has no such single text).
     assert!(
-        !texts(&app).contains(&"Your refuges on one time line".to_owned()),
+        texts(&app).contains(&"Your refuges on one time line".to_owned()),
+        "the panel card's heading"
+    );
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&app, "LabelCard").count(),
+        0,
         "no grid without a read"
     );
     assert!(has_label(&app, TOTAL_NOT_READ_TEXT));
@@ -3377,4 +3384,91 @@ fn canvas_g513_hover_card_fits_lines() {
             c.h
         );
     }
+}
+
+// ---- C3b item 5 (D2, no-sums dashboard; boards win) -----------------------------------------------
+
+const D2_CARD: &str = "Your refuges on one time line";
+
+/// The dashboard with no read with amounts (Watching, no read yet), 1440 px wide.
+fn no_sums_dashboard() -> AppWindow {
+    let sc = script();
+    let app = watching(&sc);
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    resize(&app, 1440.0);
+    app
+}
+
+fn box_of(e: &ElementHandle) -> (f32, f32, f32, f32) {
+    let (p, s) = (e.absolute_position(), e.size());
+    (p.x, p.y, s.width, s.height)
+}
+
+/// D2 frames 1 to 5 (a): with no read, the header has no Recheck balance (Receive and How Refugium works only);
+/// with the node synced the button stands inside the panel card, with the node not synced there is none; with a
+/// read it is in the header again.
+#[test]
+fn canvas_c3b_d2_recheck_moves_into_the_panel() {
+    let app = no_sums_dashboard();
+    assert!(
+        app.global::<NodeBridge>().get_synced(),
+        "the fixture's node is synced"
+    );
+    let card = ElementHandle::find_by_accessible_label(&app, D2_CARD)
+        .next()
+        .expect("the panel card");
+    let c = box_of(&card);
+    let all: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(&app, "Recheck balance")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .collect();
+    assert_eq!(all.len(), 1, "one Recheck balance, no read");
+    let b = box_of(&all[0]);
+    assert!(
+        b.0 >= c.0 && b.1 >= c.1 && b.0 + b.2 <= c.0 + c.2 && b.1 + b.3 <= c.1 + c.3,
+        "inside the card: button {b:?} card {c:?}"
+    );
+    // The node not synced (frames 1 to 3): no Recheck anywhere.
+    app.global::<NodeBridge>().set_synced(false);
+    pump_until(&app, "the node states", |_| true);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Recheck balance").is_none(),
+        "no Recheck balance while the node is not synced and nothing is read"
+    );
+    // With a read: the button is in the header, above the grid's panel.
+    let app = dashboard_at(1440.0);
+    let b = by_role(&app, AccessibleRole::Button, "Recheck balance").expect("Recheck with a read");
+    let grid = ElementHandle::find_by_element_type_name(&app, "LabelCard")
+        .next()
+        .expect("the grid");
+    assert!(
+        b.absolute_position().y < grid.absolute_position().y,
+        "in the header"
+    );
+}
+
+/// D2 frames 1 to 5 (b): the panel's text and buttons stand inside a card headed "Your refuges on one time line".
+#[test]
+fn canvas_c3b_d2_panel_card_holds_the_text() {
+    let app = no_sums_dashboard();
+    let card = ElementHandle::find_by_accessible_label(&app, D2_CARD)
+        .next()
+        .expect("the panel card");
+    let c = box_of(&card);
+    let items = common::text_items(app.window());
+    let line = app
+        .global::<BalanceBridge>()
+        .get_lines()
+        .row_data(0)
+        .expect("a line");
+    let t = items
+        .iter()
+        .find(|t| t.text.contains(line.as_str()) || line.contains(t.text.as_str()))
+        .unwrap_or_else(|| panic!("the line {line:?} in {items:?}"));
+    assert!(
+        t.rect.0 >= c.0 && t.rect.1 >= c.1 && t.rect.1 + t.rect.3 <= c.1 + c.3,
+        "the line {:?} is inside the card {c:?}",
+        t.rect
+    );
 }

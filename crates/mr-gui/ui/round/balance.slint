@@ -186,6 +186,20 @@ export component RefreshRow inherits VerticalLayout {
     if root.show-reason && root.reason != "": Muted { text: root.reason; }
 }
 
+// The panel card of the no-sums dashboard (board D2): the panel with its 1 px edge.
+component PanelCard inherits Rectangle {
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line-soft;
+    border-radius: 12px;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 12px;
+        alignment: start;
+        @children
+    }
+}
+
 export component BalanceScreen inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
@@ -250,29 +264,51 @@ export component BalanceScreen inherits RoundPage {
             }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
-        if !BalanceBridge.has-sums: TextLines {
-            lines: BalanceBridge.lines;
-            amber: BalanceBridge.amber;
-            rest: BalanceBridge.lines-rest;
-            elapsed: BalanceBridge.elapsed;
+        // D2 (boards win): with no read, the panel's text and its buttons stand in one card headed
+        // "Your refuges on one time line"; node synced, Recheck balance is there too (frames 4 and 5).
+        if !BalanceBridge.has-sums: PanelCard {
+            accessible-role: groupbox;
+            accessible-label: "Your refuges on one time line";
+            Text {
+                text: "Your refuges on one time line";
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            TextLines {
+                lines: BalanceBridge.lines;
+                amber: BalanceBridge.amber;
+                rest: BalanceBridge.lines-rest;
+                elapsed: BalanceBridge.elapsed;
+            }
+            if BalanceBridge.enter-label != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: BalanceBridge.enter-label;
+                    clicked => { BalanceBridge.enter-restore(); }
+                }
+            }
+            if !NodeBridge.synced: NodeActions { }
+            if NodeBridge.synced: RefreshRow {
+                primary: true;
+                grab: GridBridge.grab-recheck;
+                enabled: BalanceBridge.refresh-enabled;
+                reason: BalanceBridge.refresh-reason;
+                show-reason: BalanceBridge.refresh-reason-shown;
+                pressed => { BalanceBridge.refresh(); }
+            }
         }
-        if BalanceBridge.enter-label != "": HorizontalLayout {
+        if BalanceBridge.has-sums && BalanceBridge.enter-label != "": HorizontalLayout {
             alignment: start;
             IceButton {
                 label: BalanceBridge.enter-label;
                 clicked => { BalanceBridge.enter-restore(); }
             }
         }
-        if !NodeBridge.synced: NodeActions { }
-        // D2 frames 4 and 5 (boards win): node synced and nothing read, Recheck balance stands with the panel's text.
-        if !BalanceBridge.has-sums && NodeBridge.synced: RefreshRow {
-            primary: true;
-            grab: GridBridge.grab-recheck;
-            enabled: BalanceBridge.refresh-enabled;
-            reason: BalanceBridge.refresh-reason;
-            show-reason: BalanceBridge.refresh-reason-shown;
-            pressed => { BalanceBridge.refresh(); }
-        }
+        if BalanceBridge.has-sums && !NodeBridge.synced: NodeActions { }
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
