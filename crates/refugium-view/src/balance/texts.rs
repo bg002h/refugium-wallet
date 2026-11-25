@@ -75,8 +75,9 @@ balance gives a new address.";
 
 /// T-RH-01: the Receive here section's heading.
 pub const RECEIVE_HERE_HEADING: &str = "Receive here";
-/// T-RH-02: the section's button.
-pub const SHOW_NEXT_LABEL: &str = "Show the next address";
+/// T-RH-02: the button that starts the hand-out read, now the Receive button (G2-W5, boards win:
+/// the section has no "Show the next address" button); row R14 names it.
+pub const SHOW_NEXT_LABEL: &str = "Receive";
 /// T-RH-03: the empty address box.
 pub const EMPTY_BOX_TEXT: &str = "Press Receive to get this wallet's next address.";
 /// T-RH-04: No unused address, naming wallet `w` (`<W>`).

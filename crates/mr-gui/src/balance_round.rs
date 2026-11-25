@@ -180,7 +180,6 @@ pub fn install(
     b.set_balance_title(balance::DASHBOARD_TITLE.into());
     b.set_receive_label(balance::RECEIVE_LABEL.into());
     b.set_receive_here_heading(balance::RECEIVE_HERE_HEADING.into());
-    b.set_show_next_label(balance::SHOW_NEXT_LABEL.into());
     b.set_empty_box_text(balance::EMPTY_BOX_TEXT.into());
     b.set_refresh_label(balance::RECHECK_LABEL.into());
     b.set_copy_label(balance::COPY_LABEL.into());
@@ -225,7 +224,7 @@ pub fn install(
         }
         start_read(&app, &c);
     });
-    // T-RH-02, "Show the next address": a Receive read for the wallet shown.
+    // T-RH-02, the Receive button (G2-W5: no "Show the next address" button): a Receive read for the wallet shown.
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_show_address(move || {
         let Some(app) = w.upgrade() else { return };

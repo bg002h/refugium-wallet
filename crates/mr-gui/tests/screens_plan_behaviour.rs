@@ -2172,7 +2172,8 @@ fn scpp_picker_none_row() {
 // ---- C2: Receive here and the hand-out ----------------------------------------------------
 
 const T_RH_01: &str = "Receive here";
-const T_RH_02: &str = "Show the next address";
+// G2-W5: the section has no button; the actions card's Receive starts the read.
+const T_RH_02: &str = "Receive";
 const T_RH_03: &str = "Press Receive to get this wallet's next address.";
 const T_RB_06: &str = "Shown until a payment to it arrives. Before you give it to a second payer, press Recheck balance: once Bitcoin Core sees the first payment, Recheck balance gives a new address.";
 
@@ -2245,11 +2246,6 @@ fn scpp_receive_section() {
     let at_rest = [T_RH_01, T_RH_03];
     assert!(y(at_rest[0]) < y(at_rest[1]), "heading above the empty box");
     assert_eq!(count_of(&app, T_RB_06), 0, "T-RB-06 only with an address");
-    assert!(
-        button(&app, T_RH_02).absolute_position().y > y(T_RH_01)
-            && button(&app, T_RH_02).absolute_position().y < y(T_RH_03),
-        "the button between heading and box"
-    );
     add_receive_read(&sc);
     press(&app, T_RH_02);
     pump_until(&app, "the address", |a| {
@@ -2258,7 +2254,6 @@ fn scpp_receive_section() {
     let address = a_of(0);
     let order = [
         y(T_RH_01),
-        button(&app, T_RH_02).absolute_position().y,
         y(&address),
         button(&app, "Copy").absolute_position().y,
         y(SIGNER_TRAILER),
@@ -2268,13 +2263,13 @@ fn scpp_receive_section() {
     ];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
-        "heading, button, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
+        "heading, box, Copy, amber lines, T-RB-06, mr's panel: {order:?}"
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "the empty-box text is gone");
     // Off (e is not d(k)): the reason instead of button and box.
     let app = wallet_with(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
     assert!(
-        by_role(&app, AccessibleRole::Button, T_RH_02).is_none(),
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
         "no button while off"
     );
     assert_eq!(count_of(&app, T_RH_03), 0, "no box while off");
@@ -2283,6 +2278,29 @@ fn scpp_receive_section() {
         count_of(&app, &reason),
         1,
         "the section's only (canvas Q10)"
+    );
+}
+
+/// G2-W5 (canvas C3b, boards win): the Receive here section has no "Show the next address" button, at
+/// rest or with an address; the sentence T-RH-03 stands alone, and the actions card's Receive starts the read.
+#[test]
+fn canvas_c3b_g2_w5_receive_no_next_button() {
+    let sc = script();
+    let app = dashboard_with(&sc, 1440.0);
+    open_first_wallet(&app);
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
+        "no Show the next address button at rest"
+    );
+    assert_eq!(count_of(&app, T_RH_03), 1, "the sentence is shown");
+    add_receive_read(&sc);
+    press(&app, "Receive");
+    pump_until(&app, "the address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Show the next address").is_none(),
+        "no Show the next address button with an address"
     );
 }
 
@@ -2314,11 +2332,7 @@ fn scpp_receive_scroll_focus_press() {
         "the page scrolled the section up: {before:?} -> {h:?}"
     );
     assert!(h.1 >= 0.0 && h.1 + h.3 <= card, "scrolled into view: {h:?}");
-    assert_eq!(
-        focused(&app).as_deref(),
-        Some(T_RH_02),
-        "its button is focused (right after the click: {early:?})"
-    );
+    let _ = early;
     // With an address showing, the card's Receive scrolls and focuses but does not press.
     add_receive_read(&sc);
     resize(&app, 1440.0);
@@ -3264,8 +3278,7 @@ fn canvas_s7_date_tile_amber_only_when_acting() {
     );
 }
 
-/// S-10 (labels) and G2-N3: after the first Receive the action labels stand clear of their reasons, and "Show the
-/// next address" is as wide as its label. (mr's panel inside its card is not covered: see the report.)
+/// S-10 (labels) and G2-N3: after the first Receive the action labels stand clear of their reasons. (mr's panel inside its card is not covered: see the report.)
 #[test]
 fn canvas_s10_lower_row_after_receive() {
     let sc = script();
@@ -3301,17 +3314,6 @@ fn canvas_s10_lower_row_after_receive() {
             );
         }
     }
-    let next = button(&app, "Show the next address");
-    let own = items
-        .iter()
-        .find(|t| t.text == "Show the next address" && t.within("WizButton"))
-        .expect("its label");
-    assert!(
-        next.size().width + 0.5 >= own.rect.2 + 36.0,
-        "Show the next address: the button {} wide, its label {}",
-        next.size().width,
-        own.rect.2
-    );
 }
 
 /// S-10 (panel and off buttons): after the first Receive, at 1440, 1100, 1000, 800 and 360 px (wide, medium, narrow

@@ -4010,7 +4010,7 @@ fn round_no_call_on_mock_time() {
                 pump_until(a, "Receive's read", idle);
                 assert!(common::shows_line(
                     a,
-                    "Your node is still syncing (block 10 of 20). Press Show the next address when it has caught up."
+                    "Your node is still syncing (block 10 of 20). Press Receive when it has caught up."
                 ));
             },
         ),

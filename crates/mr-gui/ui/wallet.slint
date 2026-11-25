@@ -711,27 +711,14 @@ component ReceiveCard inherits Card {
             }
             if root.receive-on: VerticalLayout {
                 spacing: 12px;
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: 16px;
-                    // One button per focus request: it is made again, and takes the focus when it
-                    // shows (a change handler does not run between the test's events).
-                    for t in [root.focus-tick]: WizButton {
-                        fit-label: true;
-                        label: BalanceBridge.show-next-label;
-                        enabled: BalanceBridge.recv-refresh-enabled;
-                        reason: BalanceBridge.recv-refresh-reason;
-                        init => { if (t > 0 || ShellBridge.receive-pressed) { self.focus(); } }
-                        clicked => { BalanceBridge.show-address(); }
-                    }
-                    if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": Text {
-                        text: BalanceBridge.recv-refresh-reason;
-                        font-family: Theme.body;
-                        font-size: Theme.body-min;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                        wrap: word-wrap;
-                    }
+                // G2-W5 (boards win): no "Show the next address" button; the actions card's Receive
+                // starts the read, and a refusal's reason stands here as a line.
+                if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": receive-refusal := Text {
+                    text: BalanceBridge.recv-refresh-reason;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
                 }
                 for w in BalanceBridge.recv-warnings: receive-plate-warning := SelectableNotice { text: w; }
                 Rectangle {

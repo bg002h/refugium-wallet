@@ -2150,12 +2150,12 @@ fn scpp_receive_address_stays() {
 }
 
 /// SP-7, row R14: a Syncing reply to a Receive read names the button that started it: T-RH-02's
-/// "Show the next address", or "Recheck balance" for a Recheck-started read.
+/// "Receive", or "Recheck balance" for a Recheck-started read.
 #[test]
 fn scpp_r14_receive_buttons() {
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
     for (start, button) in [
-        (ShowNext, "Show the next address"),
+        (ShowNext, "Receive"),
         (Recheck, "Recheck balance"),
     ] {
         let (mut b, m, mut node, sc) = amounts_a();
@@ -3751,7 +3751,7 @@ fn scp_action_psbt_call() {
 }
 
 /// SP-7 (I-9): row R14's text names the button that started the job: Continue for an action,
-/// "Show the next address" for T-RH-02's read, "Recheck balance" for a read a Recheck press
+/// "Receive" for T-RH-02's read, "Recheck balance" for a read a Recheck press
 /// started.
 #[test]
 fn scp_r14_names_pressed_button() {
@@ -3790,7 +3790,7 @@ fn scp_r14_names_pressed_button() {
     // T-RH-02's read, and a read a Recheck press started.
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
     for (start, button) in [
-        (ShowNext, "Show the next address"),
+        (ShowNext, "Receive"),
         (Recheck, "Recheck balance"),
     ] {
         let sc = f.sc.clone();
