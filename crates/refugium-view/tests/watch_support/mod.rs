@@ -57,9 +57,9 @@ pub const WALLET_FILE: &str = "Bitcoin Core's wallet file will hold every public
 /// [W3b] The line under it.
 pub const WALLET_FILE_NEXT: &str = "Press 'Create the wallet' to create it in Bitcoin Core and start watching this Refugium. 'Back' creates nothing.";
 /// §12.1 item 5c: the rescan text (rescan ruling 2026-10-21).
-pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends.";
 /// §12.1 item 5a: the rescan offer (rescan ruling 2026-10-21).
-pub const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
+pub const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
 pub const IMPORTING: &str =
     "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
 pub const BLOCKFILTER: &str = "a node with `-blockfilterindex=1` (Core v25 or later) makes the \

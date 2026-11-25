@@ -36,14 +36,14 @@ const Z: Duration = Duration::ZERO;
 
 /// UI §12.1 item 5a: the rescan offer, verbatim (wording ratified, Brian
 /// 2026-10-21 ratification batch).
-const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
+const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
 /// UI §12.1 item 5a, row E35: the offer's button.
 const RESCAN_LABEL: &str = "Rescan the chain";
 /// UI §12.2 "The offer note", verbatim (wording ratified, Brian 2026-10-21
 /// ratification batch).
 const NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 /// UI §12.1 item 5c: the rescan text, verbatim.
-const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends.";
 
 fn labels(s: &restore::Step6) -> Vec<&'static str> {
     s.actions.iter().map(|a| a.label).collect()
