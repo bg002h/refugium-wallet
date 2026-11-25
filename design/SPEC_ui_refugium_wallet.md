@@ -4444,7 +4444,7 @@ gone. "Back to start" stays in the header and keeps every entry (below).
 (steps 1 to 5 that can be opened) shows its status after its title, also while it is the
 current step: **done**, a 16 px check mark in `ice` (`M5 12l5 5 9-10`), spoken ", done"
 after the row's state; or **needs attention**, a 16 px warning icon in `amber`, spoken ",
-needs attention". The disc keeps its numeral and its current, reached or locked look, except that a done step's disc draws a tick in place of the numeral and the 16 px check after the title is dropped (SPEC_screens_plan E24). The
+needs attention". The disc keeps its numeral and its current, reached or locked look, except that a done step's disc draws a tick in place of the numeral, the current step excepted (it keeps its numeral, done or not: G5-N2, board D7 frames 1 and 3), and the 16 px check after the title is dropped (SPEC_screens_plan E24). The
 rules: step 1 is done while a preset is chosen. Step 2 is done while step 2's gate passes.
 Step 3 needs attention while any of its key fields shows the Cleared text ("Key fields
 after a change"); otherwise it is done while every seat has an accepted key record and the
