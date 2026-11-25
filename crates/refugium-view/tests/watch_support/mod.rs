@@ -62,7 +62,7 @@ pub const RESCAN: &str = "Bitcoin Core is scanning the whole chain for this Refu
 pub const OFFER: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
 pub const IMPORTING: &str =
     "Bitcoin Core is importing this Refugium's descriptors and scanning the chain for them.";
-pub const BLOCKFILTER: &str = "a node with `-blockfilterindex=1` (Core v25 or later) makes the \
+pub const BLOCKFILTER: &str = "a node with -blockfilterindex=1 (Core v25 or later) makes the \
 repeated passes cheap; building that index on an existing node itself takes hours, and each \
 rescan takes hours without it";
 pub const AGAIN: &str = "Bitcoin Core is scanning again: it found transactions.";

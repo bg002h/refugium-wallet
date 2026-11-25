@@ -1715,7 +1715,7 @@ fn lock_diag_run_end_write_cancel_silent() {
             }
         }
     };
-    let blockfilter = mr_codec::export::rescan_rule(restore::NETWORK)[1].clone();
+    let blockfilter = mr_codec::export::rescan_rule(restore::NETWORK)[1].replace('`', "");
     let shown = run_with_cancel(
         case,
         &mut m,
