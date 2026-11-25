@@ -128,10 +128,10 @@ fn write_temp(prefix: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
             std::process::id(),
             SHAPES_NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
+        match crate::saveload::file::private(
+            std::fs::OpenOptions::new().write(true).create_new(true),
+        )
+        .open(&path)
         {
             Ok(mut f) => {
                 if f.write_all(bytes).is_err() {
@@ -460,5 +460,15 @@ mod write_shapes_tests {
         assert_ne!(got, stale);
         assert_eq!(std::fs::read_to_string(&got).unwrap(), "x");
         let _ = std::fs::remove_file(&got);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_shapes_file_is_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let got = write_shapes("x").expect("written");
+        let mode = std::fs::metadata(&got).unwrap().permissions().mode() & 0o777;
+        let _ = std::fs::remove_file(&got);
+        assert_eq!(mode, 0o600, "the shapes file is private (R4)");
     }
 }
