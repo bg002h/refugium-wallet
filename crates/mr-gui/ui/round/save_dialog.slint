@@ -136,7 +136,7 @@ component SecretField inherits VerticalLayout {
     out property <string> message;
     // Enter in the field (the dialog presses its default button, M4f).
     callback accepted();
-    spacing: 6px;
+    spacing: Theme.sp-6;
     Text {
         text: root.label;
         font-family: Theme.body;
@@ -146,7 +146,7 @@ component SecretField inherits VerticalLayout {
     }
     frame := Rectangle {
         min-height: Theme.min-target;
-        border-radius: 10px;
+        border-radius: Theme.r-10;
         border-width: 1px;
         border-color: Theme.control-edge;
         background: Theme.panel-deep;
@@ -194,7 +194,7 @@ export component SlSaveDialog inherits Modal {
     focus-last => { save-go-back.focus(); }
     cancel => { if (!SaveLoadBridge.save-busy) { SaveLoadBridge.save-cancel(); } }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if SaveLoadBridge.save-intro != "": save-intro-line := Text {
             text: SaveLoadBridge.save-intro;
             color: Theme.text;
@@ -246,7 +246,7 @@ export component SlSaveDialog inherits Modal {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             save-button := IceButton {
                 label: "Save";
@@ -273,7 +273,7 @@ export component SlOpenDialog inherits Modal {
     focus-last => { open-go-back.focus(); }
     cancel => { if (!SaveLoadBridge.open-busy) { SaveLoadBridge.open-cancel(); } }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         open-path := GuardedField {
             label: "Open from";
             in-page: false;
@@ -296,7 +296,7 @@ export component SlOpenDialog inherits Modal {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             open-button := IceButton {
                 label: "Open";
@@ -324,19 +324,19 @@ export component SlItemList inherits Modal {
     property <bool> asking: SaveLoadBridge.delete-question != "";
     changed asking => { if (!self.asking) { list-go-back.focus(); } }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         // Board D7 frame 2 (Brian 11-22 Q11): the list's heading.
-        Heading { text: "Open saved work"; font-size: 22px; }
+        Heading { text: "Open saved work"; font-size: Theme.fs-h-sub; }
         if SaveLoadBridge.list-intro != "": list-intro-line := Text { text: SaveLoadBridge.list-intro; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             Text { text: row.name; color: Theme.text; }
             Text { text: row.kind; color: Theme.text-muted; }
             if row.step != "": Text { text: row.step; color: Theme.text-muted; }
             Text { text: row.last-saved; color: Theme.text-muted; }
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 item-open := IceButton {
                     label: "Open";
@@ -349,7 +349,7 @@ export component SlItemList inherits Modal {
             }
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             list-open-another := IceButton { label: "Open another file"; clicked => { SaveLoadBridge.list-open-another(); } }
             list-go-back := IceButton { label: "Go back"; clicked => { SaveLoadBridge.list-go-back(); } }
@@ -364,10 +364,10 @@ export component SlDeleteQuestion inherits Modal {
     focus-last => { delete-go-back.focus(); }
     cancel => { SaveLoadBridge.delete-cancel(); }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Text { text: SaveLoadBridge.delete-question; color: Theme.text; wrap: word-wrap; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             delete-confirm := IceButton { label: "Delete"; amber: true; clicked => { SaveLoadBridge.delete-confirm(); } }
             delete-go-back := IceButton { label: "Go back"; primary: true; clicked => { SaveLoadBridge.delete-cancel(); } }
@@ -382,10 +382,10 @@ export component SlMintQuestion inherits Modal {
     focus-last => { mint-not-now.focus(); }
     cancel => { SaveLoadBridge.mint-not-now(); }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Text { text: SaveLoadBridge.mint-question; color: Theme.text; wrap: word-wrap; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             mint-save := IceButton { label: "Save"; primary: true; clicked => { SaveLoadBridge.mint-save(); } }
             mint-not-now := IceButton { label: "Not now"; clicked => { SaveLoadBridge.mint-not-now(); } }
@@ -399,10 +399,10 @@ export component SlOpenQuestionSaved inherits Modal {
     focus-last => { oq-back.focus(); }
     cancel => { if (!SaveLoadBridge.running) { SaveLoadBridge.open-question-back(); } }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Text { text: SaveLoadBridge.open-question; color: Theme.text; wrap: word-wrap; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             oq-close := IceButton {
                 label: SaveLoadBridge.open-question-go-label;
@@ -426,11 +426,11 @@ export component SlOpenQuestionUnsaved inherits Modal {
     focus-last => { oq-back.focus(); }
     cancel => { if (!SaveLoadBridge.running) { SaveLoadBridge.open-question-back(); } }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Text { text: SaveLoadBridge.open-question; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.open-question-message != "": SelectableNotice { text: SaveLoadBridge.open-question-message; in-page: false; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             oq-save := IceButton {
                 label: "Save";

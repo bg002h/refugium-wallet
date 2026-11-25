@@ -141,7 +141,7 @@ component Card inherits Rectangle {
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.line;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
 }
 
 // The warning card of an older-epoch refresh (board R5): the panel with an amber 1 px edge.
@@ -151,14 +151,14 @@ component BlockCard inherits Rectangle {
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.amber;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
 }
 
 // A wait ring (the grid's ring at twice the size) or a calendar page.
 component PicTileView inherits Rectangle {
     in property <PicTile> t;
-    width: 96px;
-    height: 96px;
+    width: Theme.tile;
+    height: Theme.tile;
     if root.t.ring: Rectangle {
         Rectangle {
             x: 8px;
@@ -175,7 +175,7 @@ component PicTileView inherits Rectangle {
             y: 40px;
             width: 16px;
             height: 16px;
-            border-radius: 8px;
+            border-radius: Theme.r-8;
             background: Theme.amber;
         }
         if root.t.arc-full: Rectangle {
@@ -210,7 +210,7 @@ component PicTileView inherits Rectangle {
                 horizontal-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 20px;
+                font-size: Theme.fs-h-section;
                 color: Theme.text;
             }
             Text {
@@ -228,7 +228,7 @@ component PicTileView inherits Rectangle {
         y: 6px;
         width: 68px;
         height: 80px;
-        border-radius: 8px;
+        border-radius: Theme.r-8;
         background: Theme.panel-deep;
         border-width: 2px;
         border-color: root.t.amber ? Theme.amber : Theme.line-soft;
@@ -267,7 +267,7 @@ component PicColumn inherits VerticalLayout {
     in property <PicTile> t;
     horizontal-stretch: 1;
     preferred-width: 0px;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     alignment: start;
     Text {
         text: root.head;
@@ -297,39 +297,39 @@ export component ActionScreen inherits Rectangle {
     page := RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
-            padding: 32px;
-            spacing: 18px;
+            padding: Theme.sp-32;
+            spacing: Theme.sp-18;
             alignment: start;
             Crumb { }
             PageTitle { text: ActionBridge.title; }
             if ActionBridge.has-view && !ActionBridge.has-step2: VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.sp-18;
                 action-stepper := Muted { text: ActionBridge.stepper; }
                 action-lead := Line { text: ActionBridge.lead; }
                 if ActionBridge.unconfirmed != "": action-unconfirmed := Line { text: ActionBridge.unconfirmed; }
                 if ActionBridge.has-picture: Card {
                     picture-body := VerticalLayout {
-                        padding: 18px;
-                        spacing: 12px;
+                        padding: Theme.sp-18;
+                        spacing: Theme.sp-12;
                         Text {
                             text: "What changes";
                             font-family: Theme.display;
                             font-weight: 700;
-                            font-size: 17px;
+                            font-size: Theme.fs-h-modal;
                             color: Theme.text;
                         }
                         HorizontalLayout {
-                            spacing: 16px;
+                            spacing: Theme.sp-16;
                             PicColumn {
                                 head: ActionBridge.pic-before-head;
                                 t: ActionBridge.pic-before;
                                 caption: ActionBridge.pic-before-caption;
                                 caption-amber: ActionBridge.pic-before.amber;
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             VerticalLayout {
                                 width: 240px;
-                                spacing: 8px;
+                                spacing: Theme.sp-8;
                                 alignment: start;
                                 Text {
                                     text: ActionBridge.pic-into-head;
@@ -340,20 +340,20 @@ export component ActionScreen inherits Rectangle {
                                 }
                                 Rectangle {
                                     height: 96px;
-                                    border-radius: 10px;
+                                    border-radius: Theme.r-10;
                                     border-width: 1px;
                                     border-color: Theme.line-soft;
                                     background: Theme.panel-deep;
                                     VerticalLayout {
                                         alignment: center;
-                                        spacing: 2px;
+                                        spacing: Theme.sp-2;
                                         Text { text: ActionBridge.pic-into-refuge; horizontal-alignment: center; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; overflow: elide; }
                                         Text { text: ActionBridge.pic-into-epoch; horizontal-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 18px; color: Theme.text; }
                                         Text { text: ActionBridge.pic-into-amount; horizontal-alignment: center; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; }
                                     }
                                 }
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: 22px; }
+                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             PicColumn {
                                 head: ActionBridge.pic-after-head;
                                 t: ActionBridge.pic-after;
@@ -362,7 +362,7 @@ export component ActionScreen inherits Rectangle {
                             }
                         }
                         if ActionBridge.pic-now-ends != "": HorizontalLayout {
-                            spacing: 24px;
+                            spacing: Theme.sp-24;
                             alignment: center;
                             Text { text: "Today"; font-family: Theme.body; font-weight: 700; font-size: Theme.body-min; color: Theme.ice; }
                             Text { text: ActionBridge.pic-now-ends; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.amber; }
@@ -374,8 +374,8 @@ export component ActionScreen inherits Rectangle {
                 // R5 board (boards win): the older-epoch refresh warning is one amber-bordered card after the picture.
                 if ActionBridge.has-block: BlockCard {
                     VerticalLayout {
-                        padding: 18px;
-                        spacing: 8px;
+                        padding: Theme.sp-18;
+                        spacing: Theme.sp-8;
                         if ActionBridge.block-heading != "": action-block-heading := SelectableNotice { text: ActionBridge.block-heading; font-size: Theme.body-size; }
                         for l in ActionBridge.block-lines: action-block-line := Line { text: l; }
                         if ActionBridge.move-button != "": HorizontalLayout {
@@ -386,16 +386,16 @@ export component ActionScreen inherits Rectangle {
                             }
                         }
                         if ActionBridge.has-sentence: VerticalLayout {
-                            spacing: 6px;
+                            spacing: Theme.sp-6;
                             Line { text: ActionBridge.sentence-label; }
                             // The sentence to type, in a monospace chip.
                             Rectangle {
                                 background: Theme.panel-deep;
-                                border-radius: 8px;
+                                border-radius: Theme.r-8;
                                 border-width: 1px;
                                 border-color: Theme.line-soft;
                                 VerticalLayout {
-                                    padding: 10px;
+                                    padding: Theme.sp-10;
                                     action-sentence := Line { text: ActionBridge.sentence; font-family: Theme.mono; }
                                 }
                             }
@@ -423,21 +423,21 @@ export component ActionScreen inherits Rectangle {
                 if ActionBridge.fee-refusal != "": action-fee-refusal := SelectableNotice { text: ActionBridge.fee-refusal; }
                 if ActionBridge.fee-note != "": action-fee-note := SelectableNotice { text: ActionBridge.fee-note; }
                 VerticalLayout {
-                    spacing: 18px;
+                    spacing: Theme.sp-18;
                     if ActionBridge.details.length > 0: Card {
                         VerticalLayout {
-                            padding: 18px;
-                            spacing: 8px;
+                            padding: Theme.sp-18;
+                            spacing: Theme.sp-8;
                             alignment: start;
                             Text {
                                 text: ActionBridge.details-heading;
                                 font-family: Theme.display;
                                 font-weight: 700;
-                                font-size: 17px;
+                                font-size: Theme.fs-h-modal;
                                 color: Theme.text;
                             }
                             for row in ActionBridge.details: HorizontalLayout {
-                                spacing: 12px;
+                                spacing: Theme.sp-12;
                                 action-detail-label := Text { text: row.label; horizontal-stretch: 1; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; }
                                 action-detail-value := Text {
                                     text: row.value;
@@ -450,7 +450,7 @@ export component ActionScreen inherits Rectangle {
                         }
                     }
                     VerticalLayout {
-                        spacing: 6px;
+                        spacing: Theme.sp-6;
                         alignment: start;
                         action-box-heading := Line { text: ActionBridge.box-heading; }
                         for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
@@ -464,9 +464,9 @@ export component ActionScreen inherits Rectangle {
                             }
                         }
                         if ActionBridge.has-fold && ActionBridge.fold-open: VerticalLayout {
-                            spacing: 6px;
+                            spacing: Theme.sp-6;
                             for row in ActionBridge.fold-rows: VerticalLayout {
-                                spacing: 2px;
+                                spacing: Theme.sp-2;
                                 action-fold-label := Muted { text: row.label; }
                                 action-fold-value := Line { text: row.value; font-family: Theme.mono; }
                             }
@@ -475,7 +475,7 @@ export component ActionScreen inherits Rectangle {
                     }
                 }
                 HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     alignment: start;
                     IceButton {
                         label: ActionBridge.cancel-label;
@@ -497,7 +497,7 @@ export component ActionScreen inherits Rectangle {
             }
             // Step 2, "Save for signing".
             if ActionBridge.has-view && ActionBridge.has-step2: VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.sp-18;
                 action-lead2 := Line { text: ActionBridge.step2-lead; }
                 action-stepper2 := Muted { text: ActionBridge.stepper; }
                 action-review := SelectableText { text: ActionBridge.step2-text; }
@@ -513,7 +513,7 @@ export component ActionScreen inherits Rectangle {
                 action-footer2 := Muted { text: ActionBridge.step2-footer; }
                 HorizontalLayout {
                     alignment: start;
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     IceButton {
                         label: ActionBridge.back-label;
                         clicked => { ActionBridge.back-pressed(); }
@@ -534,7 +534,7 @@ export component ActionScreen inherits Rectangle {
             text: ActionBridge.save-heading;
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 17px;
+            font-size: Theme.fs-h-modal;
             color: Theme.text;
         }
         action-export-path := GuardedField {
@@ -549,7 +549,7 @@ export component ActionScreen inherits Rectangle {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             if !ActionBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { ActionBridge.save(); } }
             if ActionBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { ActionBridge.replace(); } }

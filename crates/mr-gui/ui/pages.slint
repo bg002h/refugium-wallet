@@ -15,8 +15,8 @@ export component NvPage inherits RoundPage {
     callback entry(string);
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
+        padding: Theme.sp-32;
+        spacing: Theme.sp-18;
         alignment: start;
         if root.top-button != "": HorizontalLayout {
             alignment: start;
@@ -53,12 +53,12 @@ export component NvPage inherits RoundPage {
 export component FindingPage inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
+        padding: Theme.sp-32;
+        spacing: Theme.sp-18;
         alignment: start;
         Heading {
             text: ShellBridge.finding-title;
-            font-size: 34px;
+            font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
         SelectableText {
@@ -68,7 +68,7 @@ export component FindingPage inherits RoundPage {
             color: Theme.text;
         }
         for it in ShellBridge.finding-items: VerticalLayout {
-            spacing: 2px;
+            spacing: Theme.sp-2;
             SelectableText {
                 text: it.name;
                 font-family: Theme.body;

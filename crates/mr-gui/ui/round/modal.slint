@@ -44,8 +44,8 @@ export component Modal inherits Rectangle {
         // fields fill it (walk1 N-4: the path field was 150 px wide).
         HorizontalLayout {
             alignment: center;
-            padding-left: 16px;
-            padding-right: 16px;
+            padding-left: Theme.sp-16;
+            padding-right: Theme.sp-16;
             VerticalLayout {
                 alignment: center;
                 dialog := Rectangle {
@@ -53,13 +53,13 @@ export component Modal inherits Rectangle {
                     animate opacity { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }
                     preferred-width: 720px;
                     max-width: 720px;
-                    border-radius: 14px;
+                    border-radius: Theme.r-14;
                     background: Theme.panel;
                     border-width: 1px;
                     border-color: Theme.control-edge;
                     VerticalLayout {
-                        padding: 24px;
-                        spacing: 14px;
+                        padding: Theme.sp-24;
+                        spacing: Theme.sp-14;
                         @children
                     }
                 }

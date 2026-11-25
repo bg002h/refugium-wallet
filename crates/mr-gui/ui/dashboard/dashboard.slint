@@ -159,7 +159,7 @@ export component DashButton inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
     property <float> hovered: touch.has-hover ? 1 : 0;
@@ -205,8 +205,8 @@ export component DashButton inherits Rectangle {
         mouse-cursor: pointer;
     }
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: Theme.sp-18;
+        padding-right: Theme.sp-18;
         alignment: center;
         Text {
             text: root.label;
@@ -242,15 +242,15 @@ component StatusTag inherits Rectangle {
     in property <DashIcon> icon;
     property <bool> amber: root.tag == EpochTag.refresh-soon || root.tag == EpochTag.move-soon || root.tag == EpochTag.open;
     height: 24px;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: root.amber ? Theme.amber : root.tag == EpochTag.funded ? Theme.ice-light : transparent;
     border-width: root.tag == EpochTag.empty ? 1px : 0px;
     border-color: Theme.control-edge;
     accessible-role: none;
     HorizontalLayout {
         padding-left: 9px;
-        padding-right: 10px;
-        spacing: 4px;
+        padding-right: Theme.sp-10;
+        spacing: Theme.sp-4;
         if root.icon != DashIcon.none: DashGlyph {
             kind: root.icon;
             width: 13px;
@@ -297,7 +297,7 @@ export component EpochColumn inherits Rectangle {
     property <bool> amber: root.epoch.tag == EpochTag.refresh-soon || root.epoch.tag == EpochTag.move-soon || root.epoch.tag == EpochTag.open;
     min-height: Theme.min-target;
     min-width: 116px;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.line-soft;
@@ -340,11 +340,11 @@ export component EpochColumn inherits Rectangle {
         mouse-cursor: pointer;
     }
     VerticalLayout {
-        padding-top: 14px;
-        padding-bottom: 14px;
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 8px;
+        padding-top: Theme.sp-14;
+        padding-bottom: Theme.sp-14;
+        padding-left: Theme.sp-8;
+        padding-right: Theme.sp-8;
+        spacing: Theme.sp-8;
         alignment: start;
         Rectangle {
             height: 32px;
@@ -355,7 +355,7 @@ export component EpochColumn inherits Rectangle {
                 vertical-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 24px;
+                font-size: Theme.fs-numeral;
                 letter-spacing: 1.4px;
                 color: Theme.text;
                 accessible-label: root.epoch.name;
@@ -394,7 +394,7 @@ export component EpochColumn inherits Rectangle {
             text: root.epoch.amount;
             horizontal-alignment: center;
             font-family: Theme.mono;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             color: Theme.text;
             wrap: word-wrap;
         }
@@ -434,7 +434,7 @@ export component SetupTab inherits Rectangle {
     min-height: Theme.min-target;
     min-width: Theme.min-target;
     horizontal-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out. Still fallback: instant.
     property <float> hovered: touch.has-hover ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
@@ -475,8 +475,8 @@ export component SetupTab inherits Rectangle {
         mouse-cursor: pointer;
     }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: Theme.sp-16;
+        padding-right: Theme.sp-16;
         Text {
             text: root.label;
             vertical-alignment: center;
@@ -495,10 +495,10 @@ export component SetupTab inherits Rectangle {
 component BalanceCard inherits Panel {
     in property <BalanceItem> item;
     VerticalLayout {
-        padding: 20px;
-        spacing: 8px;
+        padding: Theme.sp-20;
+        spacing: Theme.sp-8;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             alignment: start;
             if root.item.tone != DashTone.neutral: Dot {
                 tone: root.item.tone == DashTone.amber ? Theme.amber : Theme.ice;
@@ -507,13 +507,13 @@ component BalanceCard inherits Panel {
             Text { text: root.item.caption; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
         }
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             alignment: start;
             Text {
                 text: root.item.amount;
                 font-family: Theme.mono;
                 font-weight: 500;
-                font-size: 24px;
+                font-size: Theme.fs-numeral;
                 color: Theme.text;
                 wrap: word-wrap;
             }
@@ -533,7 +533,7 @@ component StatusRow inherits HorizontalLayout {
     in property <string> label;
     in property <string> value;
     in property <DashTone> tone;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     if root.tone == DashTone.amber: DashGlyph {
         kind: DashIcon.warning;
         stroke: Theme.amber;
@@ -553,14 +553,14 @@ component StatusRow inherits HorizontalLayout {
 
 // The amber D-2 banner and the next-start notice share this frame.
 component AmberFrame inherits Rectangle {
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: Theme.amber-ground;
     border-width: 1px;
     border-color: Theme.amber-line;
 }
 
 component SectionTitle inherits Heading {
-    font-size: 20px;
+    font-size: Theme.fs-h-section;
     wrap: word-wrap;
 }
 
@@ -569,11 +569,11 @@ component PlatesPanel inherits Panel {
     in property <SetupItem> setup;
     VerticalLayout {
         padding: 22px;
-        spacing: 12px;
+        spacing: Theme.sp-12;
         alignment: start;
         SectionTitle { text: "Plates"; }
         for pl[i] in root.setup.plates: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             StatusRow { label: pl.name; value: pl.status; tone: pl.tone; }
             if pl.action != "": HorizontalLayout {
                 alignment: start;
@@ -591,7 +591,7 @@ component SignersPanel inherits Panel {
     in property <SetupItem> setup;
     VerticalLayout {
         padding: 22px;
-        spacing: 12px;
+        spacing: Theme.sp-12;
         alignment: start;
         SectionTitle { text: "Signers"; }
         for sg in root.setup.signers: StatusRow { label: sg.name; value: sg.status; tone: sg.gap ? DashTone.amber : DashTone.ice; }
@@ -624,8 +624,8 @@ component HorizonStrip inherits Rectangle {
         columns := HorizontalLayout {
             width: horizon.content-width;
             height: horizon.height;
-            spacing: 10px;
-            padding: 4px;
+            spacing: Theme.sp-10;
+            padding: Theme.sp-4;
             for ep[i] in root.epochs: EpochColumn {
                 epoch: ep;
                 // Equal columns: all start from the same preferred width.
@@ -670,21 +670,21 @@ PageKeys {
             content-height: max(self.height, body.min-height, body.preferred-height);
             body := VerticalLayout {
                 width: page.width;
-                padding-top: 32px;
-                padding-left: root.narrow ? 20px : 48px;
-                padding-right: root.narrow ? 20px : 48px;
+                padding-top: Theme.sp-32;
+                padding-left: root.narrow ? Theme.sp-20 : 48px;
+                padding-right: root.narrow ? Theme.sp-20 : 48px;
                 padding-bottom: 40px;
                 spacing: 22px;
                 alignment: start;
 
                 // Header.
                 HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     VerticalLayout {
-                        spacing: 6px;
+                        spacing: Theme.sp-6;
                         horizontal-stretch: 1;
                         Kicker { text: DashboardBridge.kicker; }
-                        Heading { text: DashboardBridge.heading; font-size: 34px; wrap: word-wrap; }
+                        Heading { text: DashboardBridge.heading; font-size: Theme.fs-title-page; wrap: word-wrap; }
                     }
                     VerticalLayout {
                         alignment: end;
@@ -706,13 +706,13 @@ PageKeys {
                 // UI §10.3: the next start after a send (plan A4's record).
                 if DashboardBridge.next-start != "": AmberFrame {
                     HorizontalLayout {
-                        padding: 18px;
-                        spacing: 14px;
+                        padding: Theme.sp-18;
+                        spacing: Theme.sp-14;
                         DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; width: 22px; height: 22px; }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            spacing: 4px;
-                            Text { text: DashboardBridge.next-start; font-size: 16px; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
+                            spacing: Theme.sp-4;
+                            Text { text: DashboardBridge.next-start; font-size: Theme.fs-label; font-weight: 600; color: Theme.amber-pale; wrap: word-wrap; }
                         }
                     }
                 }
@@ -720,13 +720,13 @@ PageKeys {
                 // D-2.
                 if DashboardBridge.banner.length > 0: AmberFrame {
                     VerticalLayout {
-                        padding-top: 14px;
-                        padding-bottom: 14px;
-                        padding-left: 20px;
-                        padding-right: 20px;
-                        spacing: 10px;
+                        padding-top: Theme.sp-14;
+                        padding-bottom: Theme.sp-14;
+                        padding-left: Theme.sp-20;
+                        padding-right: Theme.sp-20;
+                        spacing: Theme.sp-10;
                         for line[i] in DashboardBridge.banner: HorizontalLayout {
-                            spacing: 14px;
+                            spacing: Theme.sp-14;
                             DashGlyph {
                                 kind: line.icon;
                                 stroke: Theme.amber;
@@ -738,7 +738,7 @@ PageKeys {
                                 text: line.text;
                                 horizontal-stretch: 1;
                                 vertical-alignment: center;
-                                font-size: i == 0 ? 16px : Theme.body-min;
+                                font-size: i == 0 ? Theme.fs-label : Theme.body-min;
                                 font-weight: i == 0 ? 600 : 400;
                                 color: i == 0 ? Theme.amber-pale : Theme.amber-soft;
                                 wrap: word-wrap;
@@ -757,15 +757,15 @@ PageKeys {
 
                 // D-1.
                 if !root.narrow: VerticalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     for r in DashboardBridge.balance-rows: HorizontalLayout {
-                        spacing: 16px;
+                        spacing: Theme.sp-16;
                         alignment: start;
                         for b in r.items: BalanceCard { item: b; width: (body.width - body.padding-left - body.padding-right - 48px) / 4; }
                     }
                 }
                 if root.narrow: VerticalLayout {
-                    spacing: 12px;
+                    spacing: Theme.sp-12;
                     for b in DashboardBridge.balances: BalanceCard { item: b; }
                 }
 
@@ -778,7 +778,7 @@ PageKeys {
 
                 // Several setups: pick one (UI §12).
                 if DashboardBridge.setups.length > 1: HorizontalLayout {
-                    spacing: 10px;
+                    spacing: Theme.sp-10;
                     alignment: start;
                     for s[i] in DashboardBridge.setups: SetupTab {
                         label: s.name;
@@ -797,10 +797,10 @@ PageKeys {
                     border-width: 1px;
                     border-color: Theme.line;
                     VerticalLayout {
-                        padding: root.narrow ? 16px : 26px;
-                        spacing: 18px;
+                        padding: root.narrow ? Theme.sp-16 : 26px;
+                        spacing: Theme.sp-18;
                         HorizontalLayout {
-                            spacing: 12px;
+                            spacing: Theme.sp-12;
                             SectionTitle { text: "Epoch horizon · " + root.setup.name; horizontal-stretch: 1; }
                             Text { text: root.setup.lead; font-size: Theme.body-min; color: Theme.text-muted; vertical-alignment: center; }
                         }
@@ -813,20 +813,20 @@ PageKeys {
                         HorizonStrip { epochs: root.setup.epochs; }
                         // The selected column: each path in words (UI §7 D-3).
                         Rectangle {
-                            border-radius: 12px;
+                            border-radius: Theme.r-12;
                             background: Theme.panel-deep;
                             border-width: 1px;
                             border-color: Theme.line;
                             VerticalLayout {
-                                padding: 18px;
-                                spacing: 8px;
+                                padding: Theme.sp-18;
+                                spacing: Theme.sp-8;
                                 HorizontalLayout {
-                                    spacing: 16px;
+                                    spacing: Theme.sp-16;
                                     VerticalLayout {
                                         horizontal-stretch: 1;
-                                        spacing: 4px;
+                                        spacing: Theme.sp-4;
                                         Kicker { text: root.epoch.title; }
-                                        Text { text: root.epoch.amount; font-family: Theme.mono; font-size: 20px; color: Theme.text; wrap: word-wrap; }
+                                        Text { text: root.epoch.amount; font-family: Theme.mono; font-size: Theme.fs-h-section; color: Theme.text; wrap: word-wrap; }
                                     }
                                     if root.epoch.plan-move: VerticalLayout {
                                         alignment: center;
@@ -846,12 +846,12 @@ PageKeys {
 
                 // D-4 and D-5.
                 if DashboardBridge.setups.length > 0 && !root.narrow: HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     PlatesPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
                     SignersPanel { setup: root.setup; horizontal-stretch: 1; preferred-width: 1px; }
                 }
                 if DashboardBridge.setups.length > 0 && root.narrow: VerticalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     PlatesPanel { setup: root.setup; }
                     SignersPanel { setup: root.setup; }
                 }
@@ -860,11 +860,11 @@ PageKeys {
                 if DashboardBridge.setups.length > 0: Panel {
                     VerticalLayout {
                         padding: 22px;
-                        spacing: 12px;
+                        spacing: Theme.sp-12;
                         alignment: start;
                         SectionTitle { text: "Receive · " + root.setup.name; }
                         if root.setup.receive.text != "": HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             if root.setup.receive.amber: DashGlyph { kind: DashIcon.warning; stroke: Theme.amber; }
                             Text {
                                 text: root.setup.receive.text;
@@ -876,13 +876,13 @@ PageKeys {
                         }
                         if root.setup.receive.note != "": Text { text: root.setup.receive.note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
                         for l in root.setup.receive.lines: HorizontalLayout {
-                            spacing: 10px;
-                            padding-left: 4px;
+                            spacing: Theme.sp-10;
+                            padding-left: Theme.sp-4;
                             Text { text: "mr"; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; vertical-alignment: top; accessible-role: none; }
                             Text { text: l; horizontal-stretch: 1; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                         }
                         if root.setup.receive.actions.length > 0: HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             alignment: start;
                             for a[i] in root.setup.receive.actions: DashButton {
                                 label: a;
@@ -896,17 +896,17 @@ PageKeys {
                 Panel {
                     VerticalLayout {
                         padding: 22px;
-                        spacing: 12px;
+                        spacing: Theme.sp-12;
                         alignment: start;
                         SectionTitle { text: DashboardBridge.texts.spending-wallet; }
                         Text { text: DashboardBridge.spending.receive-text; font-family: Theme.mono; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                         if DashboardBridge.spending.lookup-text != "": HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             DashGlyph { kind: DashIcon.clock; stroke: Theme.amber; }
                             Text { text: DashboardBridge.spending.lookup-text; horizontal-stretch: 1; font-size: Theme.body-min; color: Theme.amber; wrap: word-wrap; }
                         }
                         HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             alignment: start;
                             if DashboardBridge.spending.receive-open: DashButton {
                                 label: DashboardBridge.texts.spending-receive;
@@ -921,13 +921,13 @@ PageKeys {
                             }
                         }
                         if DashboardBridge.spending.send-offered && root.send-open: Rectangle {
-                            border-radius: 12px;
+                            border-radius: Theme.r-12;
                             background: Theme.panel-deep;
                             border-width: 1px;
                             border-color: Theme.line;
                             VerticalLayout {
-                                padding: 16px;
-                                spacing: 6px;
+                                padding: Theme.sp-16;
+                                spacing: Theme.sp-6;
                                 Text { text: DashboardBridge.texts.send-check; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                                 Text { text: DashboardBridge.texts.send-limit; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                             }

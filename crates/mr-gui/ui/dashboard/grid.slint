@@ -431,15 +431,15 @@ component TagPill inherits Rectangle {
     in property <string> text;
     in property <int> kind;
     height: 24px;
-    border-radius: 999px;
+    border-radius: Theme.r-pill;
     background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
     border-width: root.kind == 1 || root.kind == 3 || root.kind == 4 ? 1px : 0px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
     init => { GridBridge.tag-w = max(GridBridge.tag-w, pill-row.preferred-width); }
     pill-row := HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 4px;
+        padding-left: Theme.sp-8;
+        padding-right: Theme.sp-8;
+        spacing: Theme.sp-4;
         alignment: center;
         if GridIcons.tag-icon(root.kind) != "": Icon {
             d: GridIcons.tag-icon(root.kind);
@@ -468,7 +468,7 @@ component VariantChip inherits Rectangle {
     in property <string> text;
     height: 12px + 2px + 2px;
     width: chip-row.preferred-width + 10px + 2px;
-    border-radius: 999px;
+    border-radius: Theme.r-pill;
     background: Theme.panel-deep;
     border-width: 1px;
     border-color: Theme.control-edge;
@@ -535,7 +535,7 @@ component HoverCard inherits Rectangle {
     x: max(0px, min(root.centre - 160px, root.bound - 320px));
     y: root.above ? root.cell-top - 12px - root.height : root.cell-bottom + 12px;
     background: Theme.card;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     border-width: 1px;
     border-color: Theme.control-edge;
     drop-shadow-blur: 32px;
@@ -571,7 +571,7 @@ component HoverCard inherits Rectangle {
         y: 10px;
         width: parent.width - 24px;
         height: parent.height - 20px;
-        spacing: 4px;
+        spacing: Theme.sp-4;
         for l[i] in root.lines: Text {
             text: l;
             wrap: word-wrap;
@@ -595,7 +595,7 @@ export component GridCell inherits Rectangle {
     property <duration> ease: GridCard.latest-ptr ? 180ms : 0ms;
     width: 124px;
     height: root.c.h;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.control-edge;
@@ -702,11 +702,11 @@ export component GridCell inherits Rectangle {
         }
     }
     VerticalLayout {
-        padding-left: 6px;
-        padding-right: 6px;
-        padding-top: 8px;
-        padding-bottom: 8px;
-        spacing: 4px;
+        padding-left: Theme.sp-6;
+        padding-right: Theme.sp-6;
+        padding-top: Theme.sp-8;
+        padding-bottom: Theme.sp-8;
+        spacing: Theme.sp-4;
         // The instrument (48 x 48): a stopwatch with its ring for a wait cell, a calendar page
         // for a date cell; Origin's shield where a numeral sits.
         Rectangle {
@@ -766,7 +766,7 @@ export component GridCell inherits Rectangle {
                 Rectangle {
                     height: 9px;
                     y: 0px;
-                    border-radius: 4px;
+                    border-radius: Theme.r-4;
                     background: Theme.ice-deep;
                     // The two ring tabs of the board's page (.pg .top i): 4 px, space-around.
                     Rectangle { x: parent.width / 4 - 2px; y: 2.5px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
@@ -790,7 +790,7 @@ export component GridCell inherits Rectangle {
                 vertical-alignment: center;
                 font-family: Theme.display;
                 font-weight: 700;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text;
                 accessible-role: none;
             }
@@ -825,7 +825,7 @@ export component GridCell inherits Rectangle {
                 width: 44px;
                 height: root.c.bar;
                 y: parent.height - self.height - 1px;
-                border-radius: 4px;
+                border-radius: Theme.r-4;
                 background: root.c.empty ? Theme.empty-bar
                     : root.c.tag-kind == 2 ? Theme.amber
                     : root.c.tag-kind == 3 || root.c.tag-kind == 4 ? Theme.amber.transparentize(0.45)
@@ -836,7 +836,7 @@ export component GridCell inherits Rectangle {
         Text {
             text: root.c.amount;
             font-family: Theme.mono;
-            font-size: 14px;
+            font-size: Theme.body-min;
             color: root.c.empty ? Theme.caption : Theme.text;
             overflow: clip;
             accessible-role: none;
@@ -982,7 +982,7 @@ component RowArrow inherits Rectangle {
 component OrderButton inherits Rectangle {
     width: 224px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     border-width: 1px;
     border-color: Theme.control-edge;
     background: touch.has-hover ? Theme.nav-hover : transparent;
@@ -1027,9 +1027,9 @@ component OrderButton inherits Rectangle {
         mouse-cursor: pointer;
     }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
+        padding-left: Theme.sp-12;
+        padding-right: Theme.sp-12;
+        spacing: Theme.sp-8;
         Path {
             width: 18px;
             height: 18px;
@@ -1160,7 +1160,7 @@ component OrderMenu inherits Rectangle {
     width: 196px;
     height: 28px + 44px * 4 + 1px + 8px;
     background: Theme.card;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     border-width: 1px;
     border-color: Theme.line-soft;
     drop-shadow-blur: 32px;
@@ -1303,14 +1303,14 @@ component LabelCard inherits Rectangle {
         }
     }
     VerticalLayout {
-        padding-left: GridBridge.single ? 12px : 56px;
-        padding-right: 8px;
-        padding-top: 8px;
-        padding-bottom: 8px;
-        spacing: 6px;
+        padding-left: GridBridge.single ? Theme.sp-12 : 56px;
+        padding-right: Theme.sp-8;
+        padding-top: Theme.sp-8;
+        padding-bottom: Theme.sp-8;
+        spacing: Theme.sp-6;
         alignment: center;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             // The refuge glyph: a stopwatch ring for a wait refuge, a calendar page for a date refuge.
             if root.r.wait: StopwatchIcon { y: 1px; }
             if !root.r.wait: CalendarIcon { y: 1px; }
@@ -1528,7 +1528,7 @@ component GridBanner inherits Rectangle {
     in property <bool> variant;
     in property <string> body;
     background: Theme.amber-ground;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     border-width: 1px;
     border-color: Theme.amber-line;
     height: banner-body.preferred-height + 44px;
@@ -1538,7 +1538,7 @@ component GridBanner inherits Rectangle {
         x: 22px;
         y: 22px;
         width: root.width - 44px;
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Icon {
             d: "M12 3 L22 20 H2 Z M12 10 V14 M12 17 V18";
             width: 22px;
@@ -1547,7 +1547,7 @@ component GridBanner inherits Rectangle {
             stroke-width: 2px;
         }
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             alignment: start;
             horizontal-stretch: 1;
             Text {
@@ -1570,7 +1570,7 @@ component GridBanner inherits Rectangle {
         VerticalLayout {
             alignment: center;
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 if !root.variant: IceButton {
                     amber: true;
                     grab: GridBridge.grab-open;
@@ -1594,7 +1594,7 @@ component GridBanner inherits Rectangle {
 
 // The banners above the panel, the Main banner above the variant banner with 16 px between them.
 export component GridBanners inherits VerticalLayout {
-    spacing: 16px;
+    spacing: Theme.sp-16;
     if GridBridge.main-shown: GridBanner {
         body: GridBridge.main-body;
     }
@@ -1607,7 +1607,7 @@ export component GridBanners inherits VerticalLayout {
 // One line of the key: its entries side by side.
 component KeyText inherits Text {
     font-family: Theme.body;
-    font-size: 14px;
+    font-size: Theme.body-min;
     color: Theme.caption;
     wrap: word-wrap;
     accessible-role: none;
@@ -1615,41 +1615,41 @@ component KeyText inherits Text {
 
 // The key below the panel (GR-13.3): 14 px `ink-caption`, no box, lines split by a 1 px separator, no Tab stops.
 export component GridKey inherits VerticalLayout {
-    spacing: 10px;
-    padding-top: 14px;
+    spacing: Theme.sp-10;
+    padding-top: Theme.sp-14;
     // 1: the five tags, each pill with its gloss (Move soon and Refresh soon share one).
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         TagPill { text: GridBridge.key-tags[0]; kind: 2; width: 120px; }
         KeyText { text: GridBridge.key[0]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         TagPill { text: GridBridge.key-tags[1]; kind: 3; width: 120px; }
         TagPill { text: GridBridge.key-tags[2]; kind: 4; width: 130px; }
         KeyText { text: GridBridge.key[1]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         TagPill { text: GridBridge.key-tags[3]; kind: 5; width: 120px; }
         KeyText { text: GridBridge.key[2]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         TagPill { text: GridBridge.key-tags[4]; kind: 1; width: 120px; }
         KeyText { text: GridBridge.key[3]; horizontal-stretch: 1; }
     }
     Rectangle { height: 1px; background: Theme.line; accessible-role: none; }
     // 2: the calendar glyph, the stopwatch glyphs.
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Icon { d: LineIcons.calendar; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
         // The board's mini calendar page: 26 x 21, a 6 px band with two ring tabs, the numeral I.
         Rectangle {
             width: 26px;
             height: 21px;
             y: 1px;
-            border-radius: 4px;
+            border-radius: Theme.r-4;
             background: Theme.panel-deep;
             border-width: 1px;
             border-color: Theme.line-soft;
@@ -1666,7 +1666,7 @@ export component GridKey inherits VerticalLayout {
         KeyText { text: GridBridge.key[4]; horizontal-stretch: 1; }
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Icon { d: LineIcons.stopwatch; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.ice; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.amber; accessible-role: none; }
@@ -1677,7 +1677,7 @@ export component GridKey inherits VerticalLayout {
     Rectangle { height: 1px; background: Theme.line; accessible-role: none; }
     // 4: the X, the dot and the dashed dot.
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Path { width: 10px; height: 10px; y: 6px; viewbox-width: 10; viewbox-height: 10; commands: "M0 0 L10 10 M10 0 L0 10"; fill: transparent; stroke-width: 2px; stroke: Theme.amber; accessible-role: none; }
         Rectangle { width: 10px; height: 10px; y: 6px; border-radius: 5px; background: Theme.ice; accessible-role: none; }
         Rectangle { width: 10px; height: 10px; y: 6px; border-radius: 5px; border-width: 1.5px; border-color: Theme.caption; accessible-role: none; }
@@ -1685,7 +1685,7 @@ export component GridKey inherits VerticalLayout {
     }
     // 5: bars, and the footer's sums.
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Rectangle { width: 22px; height: 22px; accessible-role: none;
             Rectangle { x: 2px; y: 12px; width: 4px; height: 8px; background: Theme.ice-light; accessible-role: none; }
             Rectangle { x: 9px; y: 6px; width: 4px; height: 14px; background: Theme.ice-light; accessible-role: none; }
@@ -1699,7 +1699,7 @@ export component GridKey inherits VerticalLayout {
     }
     // 6, 7: the grip and the sort icon (not with one refuge).
     if !GridBridge.single: HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Rectangle { width: 22px; height: 22px; accessible-role: none;
             for d[i] in [0, 1, 2, 3, 4, 5]: Rectangle {
                 x: 4px + mod(i, 2) * 8px;
@@ -1711,14 +1711,14 @@ export component GridKey inherits VerticalLayout {
         KeyText { text: GridBridge.key[10]; horizontal-stretch: 1; }
     }
     if !GridBridge.single: HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Path { width: 18px; height: 18px; y: 2px; viewbox-width: 18; viewbox-height: 18; commands: "M3 5 H15 M3 9 H11 M3 13 H7"; fill: transparent; stroke-width: 1.8px; stroke: Theme.ice-light; accessible-role: none; }
         KeyText { text: GridBridge.key[11]; horizontal-stretch: 1; }
     }
     // 8: the stack mark, only when a drawn cell carries it (GR-17.4).
     // Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled; canvas https://claude.ai/artifact/W2PA3Xy4LikEyE93VHZnPt
     if GridBridge.key-stack: HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         VariantChip { text: "2"; }
         KeyText { text: GridBridge.key[12]; horizontal-stretch: 1; }
     }
@@ -1726,7 +1726,7 @@ export component GridKey inherits VerticalLayout {
     if GridBridge.scroll-width > GridBridge.track-w: KeyText { text: GridBridge.key[13]; }
     // 10: the tick mark.
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         Rectangle { width: 1px; height: 14px; y: 4px; background: Theme.caption; accessible-role: none; }
         KeyText { text: GridBridge.key[14]; horizontal-stretch: 1; }
     }
@@ -1773,7 +1773,7 @@ export component GridPanel inherits Rectangle {
         spacing: 0px;
         // The heading row.
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             height: 40px;
             // T-GR-01 carries the defined word "refuge" (C9-10 item 1, GR-8.3).
             DefHeading {
@@ -1865,7 +1865,7 @@ export component GridPanel inherits Rectangle {
                     y: 4px;
                     height: 32px;
                     width: chip-text.preferred-width + 24px;
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: Theme.panel-deep;
                     border-width: 1px;
                     border-color: Theme.line-soft;
@@ -1976,7 +1976,7 @@ export component GridPanel inherits Rectangle {
         width: 400px;
         height: 56px;
         background: Theme.panel-raised;
-        border-radius: 10px;
+        border-radius: Theme.r-10;
         border-width: 1px;
         border-color: Theme.ice;
         drop-shadow-blur: 24px;
@@ -2003,7 +2003,7 @@ export component GridPanel inherits Rectangle {
                     y: 18px;
                     width: 20px;
                     height: 20px;
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: c.tag-kind == 2 ? Theme.amber : c.tag-kind == 5 ? Theme.ice-light : Theme.empty-bar;
                     accessible-role: none;
                 }

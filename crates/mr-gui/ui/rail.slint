@@ -21,11 +21,11 @@ export component RailItem inherits Rectangle {
     in property <bool> selected;
     in property <bool> bar;
     callback activated;
-    min-height: bar ? Theme.min-target : 60px;
+    min-height: bar ? Theme.min-target : Theme.rail-item-h;
     min-width: bar ? 0px : Theme.min-target;
     // G1-N11: the places pack at the top of the rail; they do not stretch to the window height.
     vertical-stretch: bar ? 1 : 0;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     border-width: root.selected ? 2px : 0px;
     border-color: Theme.ice-light;
     property <float> hovered: touch.has-hover ? 1 : 0;
@@ -55,8 +55,8 @@ export component RailItem inherits Rectangle {
     if !root.bar: VerticalLayout {
         alignment: center;
         spacing: 5px;
-        padding-top: 6px;
-        padding-bottom: 6px;
+        padding-top: Theme.sp-6;
+        padding-bottom: Theme.sp-6;
         Rectangle {
             height: 24px;
             Icon {
@@ -73,16 +73,16 @@ export component RailItem inherits Rectangle {
             text: root.label;
             horizontal-alignment: center;
             font-family: Theme.body;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             font-weight: 500;
             color: root.selected ? Theme.text : Theme.text-muted;
             accessible-role: none;
         }
     }
     if root.bar: HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 14px;
-        spacing: 8px;
+        padding-left: Theme.sp-12;
+        padding-right: Theme.sp-14;
+        spacing: Theme.sp-8;
         alignment: center;
         Icon {
             d: root.d;
@@ -97,7 +97,7 @@ export component RailItem inherits Rectangle {
             text: root.label;
             vertical-alignment: center;
             font-family: Theme.body;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             font-weight: 500;
             color: root.selected ? Theme.text : Theme.text-muted;
             accessible-role: none;
@@ -124,10 +124,10 @@ export component RailNodeMark inherits Rectangle {
     accessible-role: none;
     if !root.bar && root.wide: VerticalLayout {
         alignment: end;
-        spacing: 4px;
+        spacing: Theme.sp-4;
         HorizontalLayout {
             alignment: start;
-            spacing: 8px;
+            spacing: Theme.sp-8;
             PulseDot {
                 running: NodeBridge.job-running;
                 tone: root.fine ? Theme.ice : root.dim ? Theme.control-edge : Theme.amber;
@@ -139,7 +139,7 @@ export component RailNodeMark inherits Rectangle {
                 horizontal-alignment: left;
                 vertical-alignment: center;
                 font-family: Theme.body;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text-muted;
             }
         }
@@ -148,15 +148,15 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: left;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
     }
     if !root.bar && !root.wide: VerticalLayout {
         alignment: end;
-        spacing: 4px;
-        padding-left: 4px;
-        padding-right: 4px;
+        spacing: Theme.sp-4;
+        padding-left: Theme.sp-4;
+        padding-right: Theme.sp-4;
         HorizontalLayout {
             alignment: center;
             PulseDot {
@@ -170,7 +170,7 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: center;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
         if NodeBridge.block-line != "": Text {
@@ -178,12 +178,12 @@ export component RailNodeMark inherits Rectangle {
             horizontal-alignment: center;
             wrap: word-wrap;
             font-family: Theme.body;
-            font-size: 12px;
+            font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
     }
     if root.bar: HorizontalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         alignment: end;
         PulseDot {
             running: NodeBridge.job-running;
@@ -202,7 +202,7 @@ export component RailNodeMark inherits Rectangle {
             if NodeBridge.block-line != "": Text {
                 text: NodeBridge.block-line;
                 font-family: Theme.body;
-                font-size: 12px;
+                font-size: Theme.tag-min;
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
@@ -220,20 +220,20 @@ export component RailFrame inherits Rectangle {
     property <bool> wide: root.width >= 1200px;
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
-    property <length> rail-w: root.shown && root.wide ? 88px : 0px;
-    property <length> bar-h: root.shown && !root.wide ? 52px : 0px;
+    property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
+    property <length> bar-h: root.shown && !root.wide ? Theme.topbar-h : 0px;
     if root.shown && root.wide: Rectangle {
         x: 0px;
         y: 0px;
-        width: 88px;
+        width: Theme.rail-w;
         height: root.height;
         background: Theme.panel-deep;
         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
         VerticalLayout {
-            padding: 8px;
-            padding-top: 20px;
-            padding-bottom: 18px;
-            spacing: 4px;
+            padding: Theme.sp-8;
+            padding-top: Theme.sp-20;
+            padding-bottom: Theme.sp-18;
+            spacing: Theme.sp-4;
             RailItem { label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
             RailItem { label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
             RailItem { label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
@@ -247,15 +247,15 @@ export component RailFrame inherits Rectangle {
         x: 0px;
         y: 0px;
         width: root.width;
-        height: 52px;
+        height: Theme.topbar-h;
         background: Theme.panel-deep;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 12px;
-            padding-top: 4px;
-            padding-bottom: 4px;
-            spacing: 4px;
+            padding-left: Theme.sp-8;
+            padding-right: Theme.sp-12;
+            padding-top: Theme.sp-4;
+            padding-bottom: Theme.sp-4;
+            spacing: Theme.sp-4;
             RailItem { bar: true; label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
             RailItem { bar: true; label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
             RailItem { bar: true; label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }

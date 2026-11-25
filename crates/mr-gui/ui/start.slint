@@ -78,8 +78,8 @@ export component StartScreen inherits Rectangle {
             col := VerticalLayout {
                 padding-top: 48px;
                 padding-bottom: 48px;
-                padding-left: 32px;
-                padding-right: 32px;
+                padding-left: Theme.sp-32;
+                padding-right: Theme.sp-32;
                 spacing: 28px;
                 alignment: start;
                 HorizontalLayout {
@@ -102,7 +102,7 @@ export component StartScreen inherits Rectangle {
                             }
                         }
                         VerticalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             alignment: start;
                             if root.work-held: HorizontalLayout {
                                 alignment: start;

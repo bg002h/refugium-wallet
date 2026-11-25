@@ -87,7 +87,7 @@ export global WizardBridge {
 }
 
 component Rail inherits VerticalLayout {
-    spacing: 4px;
+    spacing: Theme.sp-4;
     alignment: start;
     accessible-role: tab-list;
     accessible-label: "Steps";
@@ -99,7 +99,7 @@ component Rail inherits VerticalLayout {
 }
 
 component ModeSwitch inherits Rectangle {
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.control-edge;
@@ -107,8 +107,8 @@ component ModeSwitch inherits Rectangle {
     accessible-role: tab-list;
     accessible-label: "Detail level";
     HorizontalLayout {
-        padding: 4px;
-        spacing: 4px;
+        padding: Theme.sp-4;
+        spacing: Theme.sp-4;
         for m[i] in WizardBridge.levels: ModeTab {
             label: m;
             active: i == WizardBridge.level;
@@ -133,27 +133,27 @@ component StepBody inherits Rectangle {
         y: 0;
         width: parent.width;
         height: self.preferred-height;
-        spacing: 18px;
+        spacing: Theme.sp-18;
         alignment: start;
 
         VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Kicker {
                 text: WizardBridge.step-kicker;
                 accessible-role: text;
                 accessible-label: WizardBridge.step-spoken;
             }
-            Heading { text: WizardBridge.heading; font-size: 30px; wrap: word-wrap; }
+            Heading { text: WizardBridge.heading; font-size: Theme.fs-title-wizard; wrap: word-wrap; }
             Text {
                 text: WizardBridge.intro;
-                font-size: 16px;
+                font-size: Theme.fs-label;
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
         }
 
         if WizardBridge.revisit-note != "": HorizontalLayout {
-            spacing: 14px;
+            spacing: Theme.sp-14;
             NoteCard {
                 horizontal-stretch: 1;
                 lead: WizardBridge.revisit-lead;
@@ -173,7 +173,7 @@ component StepBody inherits Rectangle {
             body: r.text;
             if r.action != "" || r.note != "": HorizontalLayout {
                 padding-left: 30px;
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 if r.action != "": WizButton {
                     label: r.action;
@@ -207,12 +207,12 @@ component StepBody inherits Rectangle {
             body: WizardBridge.confirm.note;
             VerticalLayout {
                 padding-left: 30px;
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 for l in WizardBridge.confirm.items: LineRow { line: l; }
             }
             HorizontalLayout {
                 padding-left: 30px;
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 WizButton {
                     label: WizardBridge.confirm.cancel-label;
@@ -234,7 +234,7 @@ component StepBody inherits Rectangle {
 
         // Step 1: the presets (Guided, Advanced) or Manual's template.
         if WizardBridge.show-presets && !root.narrow: HorizontalLayout {
-            spacing: 14px;
+            spacing: Theme.sp-14;
             for p[i] in WizardBridge.presets: PresetCard {
                 preset: p;
                 preferred-width: 1px;
@@ -243,14 +243,14 @@ component StepBody inherits Rectangle {
             }
         }
         if WizardBridge.show-presets && root.narrow: VerticalLayout {
-            spacing: 14px;
+            spacing: Theme.sp-14;
             for p[i] in WizardBridge.presets: PresetCard {
                 preset: p;
                 picked => { WizardBridge.pick-preset(i); }
             }
         }
         if WizardBridge.show-taproot: HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             WizButton {
                 label: WizardBridge.taproot ? "Use wsh (the default)" : "Use taproot (-tr)";
@@ -264,13 +264,13 @@ component StepBody inherits Rectangle {
             }
         }
         if WizardBridge.show-template: Rectangle {
-            border-radius: 14px;
+            border-radius: Theme.r-14;
             background: Theme.panel;
             border-width: 1px;
             border-color: Theme.line;
             VerticalLayout {
-                padding: 18px;
-                spacing: 10px;
+                padding: Theme.sp-18;
+                spacing: Theme.sp-10;
                 Text {
                     text: "Your own template (miniscript with @N keys). The library checks that it can become a wallet set before going on.";
                     font-size: Theme.body-min;
@@ -278,12 +278,12 @@ component StepBody inherits Rectangle {
                     wrap: word-wrap;
                 }
                 Rectangle {
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: Theme.panel-deep;
                     border-width: 1px;
                     border-color: Theme.control-edge;
                     VerticalLayout {
-                        padding: 14px;
+                        padding: Theme.sp-14;
                         Text {
                             text: WizardBridge.template;
                             font-family: Theme.mono;
@@ -302,7 +302,7 @@ component StepBody inherits Rectangle {
             }
         }
         if WizardBridge.preset-notes.length > 0 || WizardBridge.preset-alternative != "": VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             for n in WizardBridge.preset-notes: LineRow {
                 line: { text: n, tag: "mr", tone: WizTone.muted };
             }
@@ -319,7 +319,7 @@ component StepBody inherits Rectangle {
 
         // The actions. A disabled primary action always shows its reason in text.
         if !WizardBridge.can-proceed && WizardBridge.blocked-reason != "": HorizontalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
             Text {
                 horizontal-stretch: 1;
@@ -330,7 +330,7 @@ component StepBody inherits Rectangle {
             }
         }
         HorizontalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             alignment: end;
             if WizardBridge.can-back: WizButton {
                 label: "Back";
@@ -350,7 +350,7 @@ component StepBody inherits Rectangle {
 
 // Leaving keeps the draft (UI §8.2 "Resume"); abandoning is for drafts only.
 component Exits inherits HorizontalLayout {
-    spacing: 10px;
+    spacing: Theme.sp-10;
     alignment: start;
     WizButton {
         label: "Leave for now";
@@ -382,19 +382,19 @@ PageKeys {
                 // Its own size, not the viewport's.
                 height: self.preferred-height;
                 padding-top: 28px;
-                padding-left: root.narrow ? 20px : 40px;
-                padding-right: root.narrow ? 20px : 40px;
-                padding-bottom: 32px;
-                spacing: 20px;
+                padding-left: root.narrow ? Theme.sp-20 : 40px;
+                padding-right: root.narrow ? Theme.sp-20 : 40px;
+                padding-bottom: Theme.sp-32;
+                spacing: Theme.sp-20;
                 alignment: start;
 
                 // Header: the setup, the network, the detail-level switch (UI §8).
                 if !root.narrow: HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 6px;
+                        spacing: Theme.sp-6;
                         Kicker { text: WizardBridge.kicker; }
                         Text {
                             text: "On " + WizardBridge.network;
@@ -406,7 +406,7 @@ PageKeys {
                     VerticalLayout { alignment: center; ModeSwitch { } }
                 }
                 if root.narrow: VerticalLayout {
-                    spacing: 10px;
+                    spacing: Theme.sp-10;
                     Kicker { text: WizardBridge.kicker; }
                     Text {
                         text: "On " + WizardBridge.network;
@@ -427,12 +427,12 @@ PageKeys {
                 }
 
                 if !root.narrow: HorizontalLayout {
-                    spacing: 32px;
+                    spacing: Theme.sp-32;
                     Rail { width: 230px; }
                     StepBody { horizontal-stretch: 1; narrow: false; }
                 }
                 if root.narrow: VerticalLayout {
-                    spacing: 24px;
+                    spacing: Theme.sp-24;
                     Rail { }
                     Rectangle { height: 1px; background: Theme.line; }
                     StepBody { narrow: true; }

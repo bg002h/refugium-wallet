@@ -83,7 +83,7 @@ export component HoverTip inherits Rectangle {
         width: root.tip-width;
         height: tip-text.preferred-height + 20px;
         background: Theme.card;
-        border-radius: 10px;
+        border-radius: Theme.r-10;
         border-width: 1px;
         border-color: Theme.control-edge;
         accessible-role: none;
@@ -198,7 +198,7 @@ export component Dot inherits Rectangle {
     in property <bool> cross: false;
     width: root.cross ? 10px : 8px;
     height: root.cross ? 10px : 8px;
-    border-radius: root.cross ? 0px : 4px;
+    border-radius: root.cross ? 0px : Theme.r-4;
     background: root.cross ? transparent : root.tone;
     if root.cross: Icon {
         d: "M5 5 L19 19 M19 5 L5 19";
@@ -314,7 +314,7 @@ export component IceButton inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
     // G4: the TouchArea stays on while disabled (Slint sets no cursor on a
@@ -356,9 +356,9 @@ export component IceButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: root.icon-only ? 13px : 18px;
-        padding-right: root.icon-only ? 13px : 18px;
-        spacing: 8px;
+        padding-left: root.icon-only ? 13px : Theme.sp-18;
+        padding-right: root.icon-only ? 13px : Theme.sp-18;
+        spacing: Theme.sp-8;
         alignment: center;
         if root.icon != "": Icon {
             d: root.icon;
@@ -391,7 +391,7 @@ export component NavItem inherits Rectangle {
     callback activated;
     min-height: Theme.min-target;
     min-width: Theme.min-target;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out. Still fallback: instant.
     property <float> hovered: touch.has-hover ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
@@ -420,9 +420,9 @@ export component NavItem inherits Rectangle {
         mouse-cursor: pointer;
     }
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
+        padding-left: Theme.sp-14;
+        padding-right: Theme.sp-14;
+        spacing: Theme.sp-12;
         alignment: start;
         Icon {
             d: root.icon;
@@ -451,18 +451,18 @@ export component NetworkBand inherits Rectangle {
     min-height: 28px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 8px;
+    border-radius: Theme.r-8;
     background: Theme.network-ground;
     accessible-role: text;
     accessible-label: "Network: " + root.label;
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: Theme.sp-12;
+        padding-right: Theme.sp-12;
         Text {
             text: root.label;
             vertical-alignment: center;
             font-family: Theme.body;
-            font-size: 13px;
+            font-size: Theme.fs-caption;
             font-weight: 600;
             letter-spacing: 0.6px;
             color: Theme.network-text;
@@ -472,7 +472,7 @@ export component NetworkBand inherits Rectangle {
 }
 
 export component Panel inherits Rectangle {
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
@@ -547,17 +547,17 @@ export component Shield inherits Rectangle {
 export component Brand inherits HorizontalLayout {
     // The shield alone, for a header too narrow for the words (walk1 N-8).
     in property <bool> compact: false;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     alignment: start;
     Shield { }
     if !root.compact: VerticalLayout {
         alignment: center;
-        spacing: 2px;
+        spacing: Theme.sp-2;
         Text {
             text: "REFUGIUM WALLET";
             font-family: Theme.display;
             font-weight: 700;
-            font-size: 20px;
+            font-size: Theme.fs-h-section;
             letter-spacing: 2.4px;
             color: Theme.text;
         }
