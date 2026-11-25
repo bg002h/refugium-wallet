@@ -186,8 +186,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         time: i64::try_from(input.mediantime).unwrap_or(i64::MAX),
     };
     let when = |h: u64| format::when(i64::try_from(h).unwrap_or(i64::MAX), Dating::Live(tip));
-    let about =
-        |h: u64| format::when_about(i64::try_from(h).unwrap_or(i64::MAX), Dating::Live(tip));
     let mut s = WalletScreen {
         title: input.refuge.to_owned(),
         plain: plain_conditions(input.label, input.roles_known),
