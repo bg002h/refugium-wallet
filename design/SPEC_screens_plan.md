@@ -205,7 +205,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-EN-05 | Create's finish, 'Checked, not every seat tied' | mr could not tie every seat's key to this card with the seat checks its Mint printed, so nothing is watched. Open Restore from Start with your plates and kit notes. | architect D1b |
 | T-DB-01 | dashboard title | Where your bitcoin rests | Brian 2026-11-21 (the canvas boards; was "Dashboard", the rail caption) |
 | T-DB-02 | dashboard total line | Total in this Refugium: <TOTAL>, of which <UNCONFIRMED> unconfirmed | pass 1 board D1, author |
-| T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium: not read yet | pass 1 W-D2-3 |
+| T-DB-03 | dashboard total line, no read with amounts | Total in this Refugium, a line break, then Not read yet (C3b: the board's two lines) | pass 1 W-D2-3 |
 | T-DB-04 | wait wallet cell with an epoch date | opens <EPOCH WHEN> at the latest | pass 2 Q9 (a) |
 | T-DB-05 | key line, wait wallets, some with a date | Opens <WAIT> after each deposit, or on a date | pass 2 Q9 (a) |
 | T-DB-06 | key line, wait wallets, none with a date | Opens <WAIT> after each deposit | author, from T-DB-05 |

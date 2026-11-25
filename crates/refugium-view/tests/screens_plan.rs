@@ -66,7 +66,7 @@ fn scpp_dashboard_no_sums_panel() {
     let b = BalanceModel::new();
     let v = view(&b, &m, &node);
     assert_eq!(
-        v.total_line, "Total in this Refugium: not read yet",
+        v.total_line, "Total in this Refugium\nNot read yet",
         "T-DB-03"
     );
     assert_eq!(v.item, Some(8));
@@ -79,7 +79,7 @@ fn scpp_dashboard_no_sums_panel() {
     let v = view(&b, &m, &node);
     assert_eq!(v.item, Some(2));
     assert_eq!(v.lines, vec![CHECK_AGAIN.to_owned()], "Q-03");
-    assert_eq!(v.total_line, "Total in this Refugium: not read yet");
+    assert_eq!(v.total_line, "Total in this Refugium\nNot read yet");
     assert_eq!(
         v.enter_button.as_deref(),
         Some("Open Restore, step 5"),

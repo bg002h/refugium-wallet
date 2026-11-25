@@ -103,8 +103,9 @@ pub fn no_member_for(w: &str) -> String {
 pub const RECHECK_LABEL: &str = "Recheck balance";
 /// T-DB-01: the dashboard title.
 pub const DASHBOARD_TITLE: &str = "Where your bitcoin rests";
-/// T-DB-03: the total line with no read with amounts.
-pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium: not read yet";
+/// T-DB-03: the total line with no read with amounts, as the board draws it (D2, W-D2-3): the label, then "Not read
+/// yet" on a line of its own.
+pub const TOTAL_NOT_READ_TEXT: &str = "Total in this Refugium\nNot read yet";
 /// T-DB-04 (board D2, W-D2-2): the line under the header buttons while the header's Receive is switched off.
 pub const RECEIVE_NEEDS_TEXT: &str =
     "Receive needs a synced node and this Refugium's amounts read.";
