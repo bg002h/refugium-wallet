@@ -86,7 +86,7 @@ fn every_shell_state_names_its_controls_and_meets_44px() {
             assert!(!nodes.iter().any(|n| n.label == "Switch profile"));
         } else if shot.name != "shell-start"
             && shot.name != "shell-start-narrow"
-            && !shot.name.starts_with("intro-step-")
+            && !shot.name.starts_with("intro")
         {
             // The icon-only control has its name (UI §5.5).
             let switch = nodes.iter().find(|n| n.label == "Switch profile").unwrap();

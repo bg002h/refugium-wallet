@@ -1,10 +1,10 @@
-// The three-panel intro of "How Refugium works" (walk intro, Brian 2026-11-22): a short title,
-// one sentence and a drawing for each of three steps, with Back, Next (Done on the last) and
-// Skip. The texts are refugium-view's, set on `HelpBridge` by Rust. The drawings use the app's
+// The three-panel intro of "How Refugium works" (walk intro, Brian 2026-11-22; side by side
+// since canvas C3d ruling 1): a short title, one sentence and a drawing for each of three
+// panels, all at once. The texts are refugium-view's, set on `HelpBridge` by Rust. The drawings use the app's
 // own pieces (grid cell, calendar page, stopwatch, Origin shield; amber = act now) and carry no
 // words. The calendar, stopwatch and Origin shield are the shared line icons of widgets.slint.
 import { Theme } from "theme.slint";
-import { CalendarIcon, Heading, IceButton, OriginShield, StopwatchIcon } from "widgets.slint";
+import { CalendarIcon, Heading, OriginShield, StopwatchIcon } from "widgets.slint";
 
 // A right arrow between two pieces of a drawing.
 component Arrow inherits Path {
@@ -12,8 +12,8 @@ component Arrow inherits Path {
     commands: "M3 12h17 M14 6l6 6-6 6";
     viewbox-width: 24;
     viewbox-height: 24;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     fill: transparent;
     stroke: root.tint;
     stroke-width: 2px;
@@ -24,8 +24,8 @@ component Arrow inherits Path {
 component Cell inherits Rectangle {
     in property <color> edge: Theme.control-edge;
     in property <color> tint: Theme.card;
-    width: 64px;
-    height: 44px;
+    width: 44px;
+    height: 32px;
     border-radius: Theme.r-8;
     border-width: 1.5px;
     border-color: root.edge;
@@ -35,8 +35,8 @@ component Cell inherits Rectangle {
 
 // A plate: a small raised card.
 component Plate inherits Rectangle {
-    width: 30px;
-    height: 44px;
+    width: 20px;
+    height: 32px;
     border-radius: 5px;
     border-width: 1.5px;
     border-color: Theme.frost;
@@ -48,17 +48,17 @@ component DrawingOne inherits VerticalLayout {
     alignment: center;
     HorizontalLayout {
         alignment: center;
-        spacing: 22px;
+        spacing: Theme.sp-12;
         HorizontalLayout {
-            spacing: Theme.sp-8;
+            spacing: Theme.sp-6;
             Plate { }
             Plate { }
         }
         Arrow { tint: Theme.ice; }
         VerticalLayout {
-            spacing: Theme.sp-8;
+            spacing: Theme.sp-6;
             for r in 2: HorizontalLayout {
-                spacing: Theme.sp-8;
+                spacing: Theme.sp-6;
                 for c in 3: Cell { edge: Theme.ice; tint: Theme.card; }
             }
         }
@@ -68,12 +68,12 @@ component DrawingOne inherits VerticalLayout {
 // One refuge row: its label icon, then cells (the shield marks Origin).
 component RefugeRow inherits HorizontalLayout {
     in property <bool> by-date: true;
-    spacing: Theme.sp-14;
+    spacing: Theme.sp-10;
     alignment: center;
     Rectangle {
-        width: 30px;
-        if root.by-date: CalendarIcon { stroke: Theme.heir; width: 22px; height: 22px; accessible-role: none; }
-        if !root.by-date: StopwatchIcon { stroke: Theme.heir; width: 22px; height: 22px; accessible-role: none; }
+        width: 24px;
+        if root.by-date: CalendarIcon { stroke: Theme.heir; width: 18px; height: 18px; accessible-role: none; }
+        if !root.by-date: StopwatchIcon { stroke: Theme.heir; width: 18px; height: 18px; accessible-role: none; }
     }
     Cell {
         edge: Theme.ice;
@@ -87,7 +87,7 @@ component RefugeRow inherits HorizontalLayout {
 // Panel two: two refuge rows, one opening by date and one after a wait.
 component DrawingTwo inherits VerticalLayout {
     alignment: center;
-    spacing: Theme.sp-12;
+    spacing: Theme.sp-8;
     RefugeRow { by-date: true; }
     RefugeRow { by-date: false; }
 }
@@ -97,7 +97,7 @@ component DrawingThree inherits VerticalLayout {
     alignment: center;
     HorizontalLayout {
         alignment: center;
-        spacing: 22px;
+        spacing: Theme.sp-12;
         Cell {
             edge: Theme.amber;
             tint: Theme.amber-ground;
@@ -112,91 +112,62 @@ component DrawingThree inherits VerticalLayout {
     }
 }
 
-export component IntroPanels inherits FocusScope {
-    // The step shown, 0 to 2; the texts are given by the host, one entry per step.
-    in-out property <int> step: 0;
+// The three panels side by side (canvas C3d ruling 1, G5-N8; boards HoverDefsRuledV2 and
+// D7-entry-links draw them in one row): each a rounded card with its title, its sentence and its
+// drawing, all three at once; no stepper. The texts are given by the host, one entry per panel.
+component IntroPanel inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <string> drawing;
+    in property <int> index;
+    // Equal panels: the same preferred width, no minimum from the drawing.
+    horizontal-stretch: 1;
+    preferred-width: 240px;
+    min-width: 0px;
+    min-height: 210px;
+    border-radius: Theme.r-12;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel-deep;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    VerticalLayout {
+        padding: Theme.sp-16;
+        spacing: Theme.sp-10;
+        alignment: start;
+        Heading {
+            text: root.title;
+            font-size: Theme.fs-h-card;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.text;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+        }
+        Rectangle {
+            height: 84px;
+            border-radius: Theme.r-10;
+            accessible-role: image;
+            accessible-label: root.drawing;
+            if root.index == 0: DrawingOne { }
+            if root.index == 1: DrawingTwo { }
+            if root.index == 2: DrawingThree { }
+        }
+    }
+}
+
+export component IntroPanels inherits HorizontalLayout {
     in property <[string]> titles;
     in property <[string]> texts;
     in property <[string]> drawings;
-    in property <[string]> marks;
-    in property <[string]> names;
-    in property <string> back-label;
-    in property <string> next-label;
-    in property <string> done-label;
-    in property <string> skip-label;
-    // Take the keyboard focus onto Next (the modal's first focus).
-    public function focus-next() { next-btn.focus(); }
-    callback close();
-    focus-on-click: false;
-    focus-on-tab-navigation: false;
-    key-pressed(e) => {
-        if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta || e.modifiers.shift) { return reject; }
-        if (e.text == Key.RightArrow) {
-            if (root.step < 2) { root.step += 1; }
-            return accept;
-        }
-        if (e.text == Key.LeftArrow) {
-            if (root.step > 0) { root.step -= 1; }
-            return accept;
-        }
-        reject
-    }
-    VerticalLayout {
-        spacing: Theme.sp-12;
-        step-box := Rectangle {
-            accessible-role: groupbox;
-            accessible-label: root.names[root.step];
-            VerticalLayout {
-                spacing: Theme.sp-12;
-                Heading {
-                    text: root.titles[root.step];
-                    font-size: Theme.fs-h-sub;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: root.texts[root.step];
-                    wrap: word-wrap;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    color: Theme.text;
-                }
-                Rectangle {
-                    height: 110px;
-                    border-radius: Theme.r-10;
-                    background: Theme.panel-deep;
-                    accessible-role: image;
-                    accessible-label: root.drawings[root.step];
-                    if root.step == 0: DrawingOne { }
-                    if root.step == 1: DrawingTwo { }
-                    if root.step == 2: DrawingThree { }
-                }
-            }
-        }
-        HorizontalLayout {
-            spacing: Theme.sp-12;
-            if root.step < 2: skip-btn := IceButton {
-                label: root.skip-label;
-                clicked => { root.close(); }
-            }
-            Rectangle { horizontal-stretch: 1; }
-            Text {
-                text: root.marks[root.step];
-                font-family: Theme.body;
-                font-size: Theme.body-min;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
-            if root.step > 0: back-btn := IceButton {
-                label: root.back-label;
-                clicked => { root.step -= 1; next-btn.focus(); }
-            }
-            next-btn := IceButton {
-                primary: true;
-                label: root.step < 2 ? root.next-label : root.done-label;
-                clicked => {
-                    if (root.step < 2) { root.step += 1; } else { root.close(); }
-                }
-            }
-        }
+    spacing: Theme.sp-16;
+    for i in 3: IntroPanel {
+        index: i;
+        title: root.titles[i];
+        text: root.texts[i];
+        drawing: root.drawings[i];
     }
 }

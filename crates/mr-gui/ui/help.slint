@@ -16,18 +16,10 @@ export global HelpBridge {
     // The texts, set once by Rust.
     in property <string> explainer-title;
     in property <string> explainer-close;
-    // The three-panel intro (walk intro): one entry per step, and the buttons' labels.
+    // The three-panel intro (walk intro): one entry per panel.
     in property <[string]> intro-titles;
     in property <[string]> intro-texts;
     in property <[string]> intro-drawings;
-    in property <[string]> intro-steps;
-    in property <[string]> intro-names;
-    in property <string> intro-back;
-    in property <string> intro-next;
-    in property <string> intro-done;
-    in property <string> intro-skip;
-    // The step shown (0 to 2).
-    in-out property <int> intro-step: 0;
     // Whether Start's "How Refugium works" button opened it; with neither this nor
     // `explainer-header` it is the automatic showing on Start.
     in-out property <bool> explainer-start: false;
@@ -423,7 +415,9 @@ export component ExplainerModal inherits Modal {
         else if (HelpBridge.explainer-start) { HelpBridge.start-grab += 1; }
         else { HelpBridge.start-first-grab += 1; }
     }
-    init => { intro.focus-next(); }
+    // C3d ruling 1: the dialog is 980 px wide, for the three panels side by side.
+    box-width: 980px;
+    init => { x-close.focus(); }
     focus-first => { x-close.focus(); }
     focus-last => { glossary.focus(); }
     cancel => { root.close(); }
@@ -445,18 +439,10 @@ export component ExplainerModal inherits Modal {
                 clicked => { root.close(); }
             }
         }
-        intro := IntroPanels {
-            step <=> HelpBridge.intro-step;
+        IntroPanels {
             titles: HelpBridge.intro-titles;
             texts: HelpBridge.intro-texts;
             drawings: HelpBridge.intro-drawings;
-            marks: HelpBridge.intro-steps;
-            names: HelpBridge.intro-names;
-            back-label: HelpBridge.intro-back;
-            next-label: HelpBridge.intro-next;
-            done-label: HelpBridge.intro-done;
-            skip-label: HelpBridge.intro-skip;
-            close => { root.close(); }
         }
         HorizontalLayout {
             spacing: Theme.sp-12;

@@ -4116,7 +4116,8 @@ fn c3d_item2_g4_n2_footer_row_under_cards() {
     let (p, z) = (cancel.absolute_position(), cancel.size());
     let mid = p.y + z.height / 2.0;
     assert!(
-        mid >= footer.rect.1 && mid <= footer.rect.1 + footer.rect.3 + 1.0 + z.height / 2.0
+        mid >= footer.rect.1
+            && mid <= footer.rect.1 + footer.rect.3 + 1.0 + z.height / 2.0
             && p.x > footer.rect.0 + footer.rect.2 - 1.0,
         "Cancel level with the footer, at its right: {p:?} {z:?} {:?}",
         footer.rect
@@ -4126,7 +4127,10 @@ fn c3d_item2_g4_n2_footer_row_under_cards() {
         .into_iter()
         .find(|b| b.rect.3 == 1.0 && b.rect.1 >= cards_bottom && b.rect.1 <= footer.rect.1)
         .expect("a rule above the footer row");
-    assert!(rule.rect.1 - cards_bottom < 24.0, "the rule is the page's gap under the cards");
+    assert!(
+        rule.rect.1 - cards_bottom < 24.0,
+        "the rule is the page's gap under the cards"
+    );
 }
 
 /// Canvas C3d item 2 (G4-N3, board R1 frame 2): the left card is at least the board's 361 px wide, so the Pay to

@@ -335,10 +335,10 @@ const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
     ),
     (
         "intro.slint",
-        "height",
+        "width",
         44,
-        2,
-        "Cell and Plate are display shapes, not controls",
+        1,
+        "Cell is a display shape, not a control",
     ),
     (
         "help.slint",

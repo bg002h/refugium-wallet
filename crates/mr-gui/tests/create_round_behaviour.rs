@@ -3606,8 +3606,10 @@ fn h11_gui_preset_fills_the_rows() {
 fn rail_tabs(app: &AppWindow) -> Vec<(f32, f32)> {
     let mut v: Vec<(f32, f32)> = common::dump(app)
         .into_iter()
-        .filter(|n| (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
-                && n.label.starts_with("Step "))
+        .filter(|n| {
+            (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
+                && n.label.starts_with("Step ")
+        })
         .map(|n| (n.y, n.h))
         .collect();
     v.sort_by(|a, b| a.0.total_cmp(&b.0));

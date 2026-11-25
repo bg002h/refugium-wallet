@@ -1180,8 +1180,10 @@ fn c3d_item1_g5_n9_restore_rail_compact() {
     let app = open_restore(&sc);
     let mut tabs: Vec<(f32, f32)> = common::dump(&app)
         .into_iter()
-        .filter(|n| (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
-                && n.label.starts_with("Step "))
+        .filter(|n| {
+            (n.role == AccessibleRole::Tab || n.role == AccessibleRole::Text)
+                && n.label.starts_with("Step ")
+        })
         .map(|n| (n.y, n.h))
         .collect();
     tabs.sort_by(|a, b| a.0.total_cmp(&b.0));
