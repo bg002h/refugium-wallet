@@ -96,6 +96,7 @@ impl Fx {
                     d: vec![],
                     o: vec![],
                     limit: vec![],
+                    time_axis: vec![],
                 },
                 set_id: "2137a84b584e5429".to_owned(),
             },
