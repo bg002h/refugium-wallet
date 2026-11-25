@@ -2,7 +2,7 @@
 //! label, its counted outputs and the latest read's epoch values. Display only.
 
 use super::label::{
-    Dates, Floor, Lock, Subtitle, classes, days_to_date, read_label, wallet_open_height,
+    Dates, Floor, Lock, PartKind, Subtitle, classes, days_to_date, read_label, wallet_open_height,
 };
 use super::texts;
 use crate::balance::plain::plain_conditions;
@@ -311,9 +311,14 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // S-9: the epoch is open ("Your heirs can spend these coins now"): no future heir block under it.
             // G3-N18 (board R5): what is left of the oldest coin's own wait (its confirming block plus the
             // wait, less the tip; none once it has ended), and the epoch's own opening in the short form.
+            let own_open = {
+                let mut w = r.clone();
+                w.parts.retain(|p| matches!(p.kind, PartKind::Wait | PartKind::Floored));
+                w.coin_open_height_reached(h, calendar_reached)
+            };
             let left = oldest
-                .and(r.wait_blocks)
-                .map(|n| (h.saturating_add(n)).saturating_sub(blocks))
+                .and(own_open)
+                .map(|o| o.saturating_sub(blocks))
                 .filter(|left| *left > 0);
             // (An epoch already open is in the past: mr's date for it, `about`, is the board's, where `when`
             // would only say "reached".)

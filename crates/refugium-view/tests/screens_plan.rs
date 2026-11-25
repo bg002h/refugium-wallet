@@ -5272,6 +5272,19 @@ fn canvas_c3b_g3_n18_open_by_date_names_no_unreached_block() {
     assert!(s.card.iter().all(|l| !l.contains("block 1,260,000")), "{:?}", s.card);
 }
 
+#[test]
+fn canvas_c3b_g3_n18_two_floors_wait_left_is_the_open_paths() {
+    let two = "@0 any time; @1 from 2033-05-18 and each UTXO's confirmation + 52,560 blocks; @1 from 2040-01-01 and each UTXO's confirmation + 100 blocks";
+    let s = Wal::new(two)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(
+        s.card,
+        vec!["The oldest coins here still have 52,551 blocks (328 to 402 days) left on their own wait.".to_owned()]
+    );
+}
+
 /// W-E5 (walk E): a wallet whose coins are all unconfirmed shows its wait counted from confirmation,
 /// not the epoch's date: no "blocks left" count, and the card names the wait, not a block.
 #[test]
