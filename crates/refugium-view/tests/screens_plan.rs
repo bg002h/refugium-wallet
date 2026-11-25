@@ -5304,3 +5304,28 @@ fn rw207_anchor_only_card_opens_before_its_date() {
     assert_eq!(v.time_axis, vec![Some((2_000_000_000, 31_536_000))]);
     assert!(!v.date_passed(0, 0));
 }
+
+/// P4: the model's own wiring (balance/mod.rs wallet_screen) on a real card.
+#[test]
+fn rw207_model_wiring_date_ahead_on_a_real_card() {
+    let anchor = support::TIP_TIME + 4_000_000;
+    let minted = cards::mint(
+        &format!("wsh(or_d(pk(@0),and_v(v:pkh(@1),after({anchor}))))"),
+        2,
+        324_700,
+        support::TIP_TIME,
+        cards::Delta::Seconds(31_536_000),
+    );
+    let f = act_in_at(
+        restore_set_in(&minted.card),
+        &[(0usize, 0, WAIT_CAL)],
+        Vec::new(),
+        &[send_support::out(1, 0, "0.00050000", 10, &["wsh(k0e0)#aaaaaaaa"])],
+        (0, 0),
+        Arc::new(|_, _| FirstEpoch::Epoch(2)),
+        ActionKind::Refresh,
+        TIP_HEIGHT,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    assert!(s.rows[0].contains("opens to your heirs at"), "{:?}", s.rows);
+}
