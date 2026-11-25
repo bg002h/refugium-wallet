@@ -5941,3 +5941,144 @@ fn rv218_t_ws_09_board_d4_open_card() {
         )]
     );
 }
+
+fn arc218_rows(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    v.iter()
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect()
+}
+
+/// RULING 2 (M-3): under the date tile of a Both or Calendar wallet, the lead names two dates for Both, each heir
+/// row reads its own part ("from"/"since block H, about D" for the height part, "from"/"since <DATE>" for the date
+/// part), the tile and the "Coins sent here later" row follow the same reach tests as the card.
+#[test]
+fn arc218_m3_both_calendar_tile_lead_rows() {
+    let c = [(150_000u64, 48_181u64)];
+    // Both, height reached.
+    let w = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let s = w.screen();
+    let since = format!("since {}", arc218_at(&w, 1_260_000));
+    assert_eq!(s.tile_state, "opened to your heirs", "both, height reached");
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares these two dates."
+    );
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &since),
+            ("Heir 2", "from 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "both, height reached"
+    );
+    // Both, date reached, height ahead.
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let s = w.screen();
+    let from = format!("from {}", arc218_at(&w, 1_260_000));
+    assert_eq!(s.tile_state, "opened to your heirs", "both, date reached");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &from),
+            ("Heir 2", "since 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "both, date reached"
+    );
+    // Both, Kind::Open with neither reached (an anchor-only height axis): nothing claims open.
+    let s = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
+        .screen();
+    assert_eq!(s.tile_state, "opens to your heirs", "both, neither reached");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &from),
+            ("Heir 2", "from 2033-05-18")
+        ]),
+        "both, neither reached"
+    );
+    // Both, the epoch that takes deposits.
+    let s = Wal::new(BOTH_DATES).coins(&c).date_ahead().screen();
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares these two dates, and so does every coin you send here."
+    );
+    assert_eq!(s.tile_state, "opens to your heirs");
+    // Calendar, reached.
+    let s = Wal::new(DATE_CAL)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.tile_state, "opened to your heirs", "calendar, reached");
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Your heirs", "since 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "calendar, reached"
+    );
+    // Calendar, Kind::Open with the date ahead.
+    let s = Wal::new(DATE_CAL)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
+        .screen();
+    assert_eq!(s.tile_state, "opens to your heirs", "calendar, date ahead");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Your heirs", "from 2033-05-18")
+        ]),
+        "calendar, date ahead"
+    );
+}
+
+/// RULING 2 (M-3, Epoch arm): each heir row names its own part's height, not the epoch date of another part.
+#[test]
+fn arc218_m3_epoch_two_heights_rows() {
+    let c = [(150_000u64, 48_181u64)];
+    let p = "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @2 from height 1,400,000 (estimated between 2037-01-01 and 2037-06-30)";
+    let w = Wal::new(p).coins(&c);
+    let (a, b) = (
+        format!("from {}", arc218_at(&w, 1_260_000)),
+        format!("from {}", arc218_at(&w, 1_400_000)),
+    );
+    assert_eq!(
+        w.screen().who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &a),
+            ("Heir 2", &b)
+        ])
+    );
+    let w = Wal::new(p)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let (a, b) = (
+        format!("since {}", arc218_at(&w, 1_260_000)),
+        format!("from {}", arc218_at(&w, 1_400_000)),
+    );
+    assert_eq!(
+        w.screen().who[1..3].to_vec(),
+        arc218_rows(&[("Heir 1", &a), ("Heir 2", &b)])
+    );
+}

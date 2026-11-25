@@ -486,13 +486,37 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         }
     } else if let Some(plain) = s.plain.clone() {
         // The date wallet's table: "who: when" pairs of the plain line, in the board's words (G2-W8).
-        let opened = height_reached || input.kind == Some(Kind::Open);
+        // A calendar or both-dates tile is opened only by a reached date (rw-open-kind-claims-anchor-only).
+        let opened = match &c.dates {
+            Dates::Calendar(_) | Dates::Both(..) => height_reached || calendar_reached,
+            _ => height_reached || input.kind == Some(Kind::Open),
+        };
         let about_text = |h: i64| match format::about_when(h, Dating::Live(tip)) {
             Some(a) => format!("{}, {a}", format::block(h)),
             None => format::block(h),
         };
-        for part in plain.split(" · ") {
+        for (i, part) in plain.split(" · ").enumerate() {
             if let Some((who, when)) = part.split_once(": ") {
+                // M-3: this row's own label part (the plain line has one entry per part, in label order).
+                let own = r.parts.get(i).filter(|p| p.kind == PartKind::Date);
+                let own_height = own.and_then(|p| {
+                    p.locks
+                        .iter()
+                        .filter_map(|l| match l {
+                            Lock::FromHeight(h) => Some(*h),
+                            _ => None,
+                        })
+                        .max()
+                });
+                let own_date = own.and_then(|p| {
+                    p.locks
+                        .iter()
+                        .filter_map(|l| match l {
+                            Lock::FromDate(d) => Some(d.as_str()),
+                            _ => None,
+                        })
+                        .max()
+                });
                 let who = match who {
                     "Owner" => texts::WHO_YOU,
                     "Heir" => texts::WHO_HEIRS,
@@ -502,8 +526,35 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 // epoch's own height is the only date; "since" once it is past.
                 let when = match (&c.dates, when.starts_with("from about ")) {
                     (Dates::Epoch(h), true) => {
-                        let lead = if opened { "since" } else { "from" };
-                        format!("{lead} {}", about_text(*h))
+                        // This part's own height (a second heir part may open later than the epoch date).
+                        let own = own_height.unwrap_or(*h);
+                        let lead = if (own == *h && opened)
+                            || u64::try_from(own).is_ok_and(|o| o <= blocks)
+                        {
+                            "since"
+                        } else {
+                            "from"
+                        };
+                        format!("{lead} {}", about_text(own))
+                    }
+                    (Dates::Both(..), true) if own_height.is_some() => {
+                        let h = own_height.unwrap_or_default();
+                        let lead = if u64::try_from(h).is_ok_and(|h| h <= blocks) {
+                            "since"
+                        } else {
+                            "from"
+                        };
+                        format!("{lead} {}", about_text(h))
+                    }
+                    (Dates::Calendar(_) | Dates::Both(..), false)
+                        if own_date.is_some_and(|d| when == format!("from {d}")) =>
+                    {
+                        let d = own_date.unwrap_or_default();
+                        if calendar_reached && r.calendar_date.as_deref() == Some(d) {
+                            format!("since {d}")
+                        } else {
+                            when.to_owned()
+                        }
                     }
                     _ => when.to_owned(),
                 };
@@ -523,13 +574,15 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 texts::TILE_OPENS
             }
             .to_owned();
-            s.who_lead = if input.kind == Some(Kind::TakesDeposits) {
-                texts::WHO_LEAD_DEPOSITS
-            } else {
-                texts::WHO_LEAD
+            let both = matches!(c.dates, Dates::Both(..));
+            s.who_lead = match (input.kind == Some(Kind::TakesDeposits), both) {
+                (true, false) => texts::WHO_LEAD_DEPOSITS,
+                (false, false) => texts::WHO_LEAD,
+                (true, true) => texts::WHO_LEAD_BOTH_DEPOSITS,
+                (false, true) => texts::WHO_LEAD_BOTH,
             }
             .to_owned();
-            if input.kind == Some(Kind::Open) {
+            if input.kind == Some(Kind::Open) && opened {
                 s.who.push((
                     texts::WHO_LATER.to_owned(),
                     texts::WHO_LATER_OPEN.to_owned(),

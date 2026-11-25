@@ -257,6 +257,11 @@ pub const WHO_LEAD: &str = "Every coin in this wallet shares one date.";
 /// The lead on the epoch that takes deposits (board D4, Epoch II).
 pub const WHO_LEAD_DEPOSITS: &str =
     "Every coin in this wallet shares one date, and so does every coin you send here.";
+/// The lead of that card when the epoch has a height and a calendar date (two dates on the tile).
+pub const WHO_LEAD_BOTH: &str = "Every coin in this wallet shares these two dates.";
+/// Its form on the epoch that takes deposits.
+pub const WHO_LEAD_BOTH_DEPOSITS: &str =
+    "Every coin in this wallet shares these two dates, and so does every coin you send here.";
 /// The third row of an open epoch (board D4, Origin; T-WS-05: coins sent here later are open at once).
 pub const WHO_LATER: &str = "Coins sent here later";
 /// Its value.
