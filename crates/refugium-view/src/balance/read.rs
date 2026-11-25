@@ -293,7 +293,10 @@ fn block_times(
                 let reply = serde_json::from_str::<Value>(raw.get()).ok();
                 let time = reply.as_ref().and_then(|v| v.get("blocktime")?.as_u64());
                 // G2-C3: Core gives `fee` exactly when the wallet spent in the transaction (a move).
-                let from_me = reply.as_ref().map(|v| v.get("fee").is_some());
+                let from_me = reply
+                    .as_ref()
+                    .and_then(Value::as_object)
+                    .map(|o| o.contains_key("fee"));
                 times.insert(txid.clone(), (time, from_me));
             }
             let (time, from_me) = times.get(txid).copied().unwrap_or((None, None));

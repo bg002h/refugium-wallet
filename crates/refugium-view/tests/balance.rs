@@ -1284,3 +1284,21 @@ fn canvas_c3b_g2_w7_once_per_txid_and_stops_after_no_answer() {
         "the first call got no answer: no second call"
     );
 }
+
+/// RED row (rv-rw218 M-1): a gettransaction answer that is not an object (JSON null) is not knowledge of origin.
+#[test]
+fn rv218_probe_null_reply_is_coin() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[utxo("0.00150000", 3, &[&d(0)])]),
+        &balances("0.00150000", "0.00000000"),
+    );
+    sc.reply(Method::GetTransaction, json!(null));
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = b.wallet_screen(&m, &node, 0, 0, "R").expect("the screen");
+    let r = &s.activity[0];
+    assert_eq!((r.what.as_str(), r.received), ("Coin", false));
+}
