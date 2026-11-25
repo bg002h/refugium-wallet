@@ -39,7 +39,7 @@ fn focus_label(app: &AppWindow) -> Option<String> {
 }
 
 const START: [&str; 4] = [
-    "Create a New Refugium",
+    "Create a Refugium",
     "Open a Refugium from its plates",
     "Open saved work",
     "Connect to your node",

@@ -419,8 +419,8 @@ fn minted_preset(app: &AppWindow) {
 /// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
 /// minted under it), not by pressing Mint.
 fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
-    by_role(app, AccessibleRole::Button, "Create a New Refugium")
-        .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a New Refugium").next())
+    by_role(app, AccessibleRole::Button, "Create a Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
@@ -996,7 +996,7 @@ fn journey_back_to_start_from_dashboard() {
     press(&app, "Back to start");
     settle(&app);
     assert_eq!(route(&app), Route::Start);
-    assert!(has_label(&app, "Create a New Refugium"), "Start's entries");
+    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
     assert!(
         has_label(&app, "Return to your work"),
         "the unsaved work is offered back"
@@ -1030,7 +1030,7 @@ fn journey_second_refugium_is_fresh() {
     );
     press(&app, "Back to start");
     settle(&app);
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     settle(&app);
     assert!(has_label(&app, "Close without saving"), "the New question");
     press(&app, "Close without saving");
@@ -1600,6 +1600,38 @@ fn w_a2_4_open_reason_after_check() {
     );
 }
 
+/// G5-N2 (board D7 frame 3): on Create's step 9 with the ready note (step 9 current and done) its
+/// disc holds the numeral "9" and the discs of steps 1 to 8 hold the check.
+#[test]
+fn g5_n2_create_step9_current_numeral() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    let mut discs: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("Disc"))
+        .collect();
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(got, ["9"], "the numerals on step 9");
+    let ticks = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == "M5 12l5 5 9-10" && p.within("RailStep") && p.within("Disc"))
+        .count();
+    assert_eq!(ticks, 8, "the discs of steps 1 to 8 hold the check");
+}
+
 /// W-E1 (walk E): on step 1's cards each bullet dot stands level with the first line of its text,
 /// within 8 px (the base drew them about 35 px below it).
 #[test]
@@ -1609,8 +1641,8 @@ fn w_e1_card_dots_level_with_first_line() {
     let (app, _installed) = app_with_api(&sc, None, spy);
     shell::start_up_connect(&app);
     settle(&app);
-    by_role(&app, AccessibleRole::Button, "Create a New Refugium")
-        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Create a New Refugium").next())
+    by_role(&app, AccessibleRole::Button, "Create a Refugium")
+        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Create a Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     settle(&app);

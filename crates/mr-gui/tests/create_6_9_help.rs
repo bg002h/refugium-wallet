@@ -638,10 +638,10 @@ fn c69_settings_page() {
     ] {
         assert!(t.contains(&want.to_owned()), "{want:?} in {t:?}");
     }
-    assert!(has_label(&app, "Recovery manual \u{203a}") && has_label(&app, "Glossary \u{203a}"));
+    assert!(has_label(&app, "Recovery manual") && has_label(&app, "Glossary"));
     assert!(!t.contains(&T_NV_01.to_owned()), "no T-NV-01 on Settings");
     // The rows open their pages and the page's Close returns to Settings.
-    press(&app, "Recovery manual \u{203a}");
+    press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
     assert!(texts(&app).contains(&T_NV_01.to_owned()));
     press(&app, "Close");
@@ -901,7 +901,7 @@ fn c69p_e_settings_rows_and_keys() {
         Some("On"),
         "the state reads On"
     );
-    press(&app, "Glossary \u{203a}");
+    press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
     assert!(
         texts(&app).contains(&T_NV_01.to_owned()),

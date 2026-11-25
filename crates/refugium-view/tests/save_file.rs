@@ -9857,7 +9857,7 @@ fn fh_minted_placeholder_writes_nothing() {
 
 #[test]
 fn fh_new_refugium_confirm() {
-    assert_eq!(texts::FH_09, "Create a New Refugium");
+    assert_eq!(texts::FH_09, "Create a Refugium");
     // With a file open and all saved: the New question is T42 naming the file.
     let (mut session, create, restore, path) = fh_open("fh-new");
     let before = fh_bytes(&path);

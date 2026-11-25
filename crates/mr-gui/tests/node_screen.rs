@@ -571,7 +571,7 @@ fn node_states_6_7_9_reach_other_screens() {
         assert_eq!(route(&app), Route::Start, "{name}");
 
         // Create: steps 1 to 4 open; Mint waits.
-        by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
         assert_eq!(route(&app), Route::CreateSetup, "{name}");
         let c = app.global::<CreateBridge>();
         c.invoke_choose_preset("owner-heir".into());

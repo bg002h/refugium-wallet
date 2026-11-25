@@ -409,7 +409,7 @@ fn create_steps_1_and_2(app: &AppWindow) {
     create_fill_1_and_2(app);
 }
 
-/// FIX file workflow D4: when the window holds work, the start screen's "Create a New Refugium" and
+/// FIX file workflow D4: when the window holds work, the start screen's "Create a Refugium" and
 /// "Open a Refugium from its plates" ask the New question first; these rows start fresh work,
 /// so they answer "Close without saving".
 fn answer_new(app: &AppWindow) {
@@ -421,7 +421,7 @@ fn answer_new(app: &AppWindow) {
 /// The Create route, from the start screen.
 fn create_open(app: &AppWindow) {
     to_start(app);
-    by_label(app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(app, "Create a Refugium").invoke_accessible_default_action();
     answer_new(app);
     assert_eq!(route(app), Route::CreateSetup);
 }
@@ -572,7 +572,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     visit("start screen", &app);
 
     // Create.
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     visit("Create step 1, Guided", &app);
     c.invoke_set_advanced(true);
@@ -1261,7 +1261,7 @@ fn round_entry_points() {
     assert_eq!(
         labels,
         [
-            "Create a New Refugium",
+            "Create a Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
@@ -1270,7 +1270,7 @@ fn round_entry_points() {
         "the start screen's controls"
     );
     for (button, want) in [
-        ("Create a New Refugium", Route::CreateSetup),
+        ("Create a Refugium", Route::CreateSetup),
         ("Open a Refugium from its plates", Route::Restore),
         ("Connect to your node", Route::Node),
     ] {
@@ -4841,7 +4841,7 @@ fn walk1_m1_pick_keeps_focus() {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset("owner-heir".into());
     assert!(b.invoke_open_step(2));
@@ -5162,7 +5162,7 @@ fn walk1_n1_steps_open_at_top() {
         start_up(&app);
         app.window().set_size(slint::LogicalSize::new(w, h));
         to_start(&app);
-        by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
         assert_eq!(app.global::<CreateBridge>().get_step(), 1, "Create at {at}");
         let r = opens_at_top(&app, "Who can spend, and when?")
             .map_err(|e| format!("first open: {e}"))
@@ -5781,13 +5781,9 @@ fn round_rail_roman_discs() {
         let mut discs = texts_of(&common::text_items(app.window()), "Disc");
         discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
         let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-        // Q21: a done step's disc draws a tick, not its numeral: steps 1 and 2 of Create, step 1 of
-        // Restore are done here.
-        let want = if name == "Create step 2" {
-            &ROMAN[2..n]
-        } else {
-            &ROMAN[1..n]
-        };
+        // Q21: a done step's disc draws a tick, not its numeral, except the current step (G5-N2):
+        // step 1 is done on both, and step 2 (current) keeps its numeral, on Create too.
+        let want = &ROMAN[1..n];
         if got != want {
             failures.push(format!("{name}: the discs read {got:?}"));
         }
@@ -6051,7 +6047,7 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
     common::bare_preset(&b, "2of3-heir");
@@ -6461,7 +6457,7 @@ fn create_action_bar_on_screen() {
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 700.0));
     to_start(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     c.invoke_choose_preset("owner-heir".into());
     assert!(c.invoke_open_step(2));
@@ -6671,7 +6667,7 @@ fn create_action_bar_keyboard() {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     to_start(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     let c = app.global::<CreateBridge>();
     c.invoke_choose_preset("owner-heir".into());
     assert!(c.invoke_open_step(2));
@@ -6719,7 +6715,6 @@ fn create_action_bar_keyboard() {
 
 #[test]
 fn create_rail_on_screen() {
-    use refugium_view::create::RAIL_NOTE;
     let sc = ScriptedCore::new().synced(now());
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
@@ -6783,31 +6778,29 @@ fn create_rail_on_screen() {
         check,
         C_ICE,
     );
-    want_icon(
-        &mut failures,
-        &app,
-        2,
-        "Step 2, People and roles, current step, done",
-        check,
-        C_ON_FROST,
-    );
-    // The rail's note under the steps' reason line (C9-16 row 4: T-CE-40; steps 1 and 2 are
-    // filled, so step 3 is the first not done).
+    // G5-N2: step 2 is current and done: its disc keeps the numeral, so no check path in its row.
+    let l2 = row(&app, 2).and_then(|r| r.accessible_label());
+    if l2.as_deref() != Some("Step 2, People and roles, current step, done") {
+        failures.push(format!("step 2 spoken {l2:?}"));
+    }
+    if let Some(i) = icon_in(&app, 2) {
+        failures.push(format!("step 2 (current) draws a path: {i:?}"));
+    }
+    // G5-N4 (board D7 frame 3, ruling 2026-11-24): the rail draws no note under the steps'
+    // reason line; the reason line itself stays (C9-16 row 4: T-CE-40; steps 1 and 2 are filled,
+    // so step 3 is the first not done).
     let items = common::text_items(app.window());
-    let reason = items
+    if !items
         .iter()
-        .find(|t| t.text == "Finish Seeds and keys first." && !t.within("ActionBar"));
-    let note = items.iter().find(|t| t.text == RAIL_NOTE);
-    match (reason, note) {
-        (Some(r), Some(n)) => {
-            if n.rect.1 < r.rect.1 + r.rect.3 {
-                failures.push("the note not under the reason line".to_owned());
-            }
-            if !look_is(n, SANS, 400, 14.0, 0.0, Some(C_MUTED)) || n.input {
-                failures.push(format!("the note's look: {}", describe(n)));
-            }
-        }
-        other => failures.push(format!("the reason line and the note: {other:?}")),
+        .any(|t| t.text == "Finish Seeds and keys first." && !t.within("ActionBar"))
+    {
+        failures.push("no reason line under the steps".to_owned());
+    }
+    if let Some(n) = items
+        .iter()
+        .find(|t| t.text.starts_with("Go back to any step"))
+    {
+        failures.push(format!("the rail still draws its note: {}", describe(n)));
     }
     // A cleared key record: step 3 needs attention.
     let c = app.global::<CreateBridge>();
@@ -6832,8 +6825,8 @@ fn create_rail_on_screen() {
     let mut discs = texts_of(&common::text_items(app.window()), "Disc");
     discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-    // Q21: steps 1 and 2 are done: a tick in place of the numeral.
-    if got != ROMAN[2..] {
+    // Q21 and G5-N2: step 1 is done: a tick; step 2 is current: its numeral.
+    if got != ROMAN[1..] {
         failures.push(format!("the discs read {got:?}"));
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -6861,7 +6854,8 @@ fn canvas_g5_10_action_bar_stays_low() {
 }
 
 /// Q21 (architect-canvas-q12-27.md): a done step draws the board's tick in its disc in place of the
-/// numeral, and no 16 px check after its title. Steps 1 and 2 are done on this screen.
+/// numeral, and no 16 px check after its title. Steps 1 and 2 are done on this screen; step 2 is
+/// current, so (G5-N2) only step 1 draws the tick.
 #[test]
 fn canvas_q21_done_disc_tick() {
     let sc = ScriptedCore::new().synced(now());
@@ -6873,14 +6867,18 @@ fn canvas_q21_done_disc_tick() {
         .into_iter()
         .filter(|p| p.commands == CHECK_D && p.within("RailStep"))
         .collect();
-    assert_eq!(ticks.len(), 2, "one tick per done step: {ticks:?}");
+    assert_eq!(
+        ticks.len(),
+        1,
+        "one tick per done step not current: {ticks:?}"
+    );
     for t in &ticks {
         assert!(t.within("Disc"), "the tick is in the disc: {t:?}");
     }
     let mut discs = texts_of(&common::text_items(app.window()), "Disc");
     discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-    assert_eq!(got, &ROMAN[2..], "numerals only on the steps not done");
+    assert_eq!(got, &ROMAN[1..], "numerals on every step but the done ones");
 }
 
 // ---- Walk-2 PR 3, S8: the Minted section and "This Mint was refused" -------
@@ -7267,7 +7265,7 @@ fn create_minted_warnings_on_screen() {
     start_up(&app);
     let b = app.global::<CreateBridge>();
     to_start(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     b.invoke_set_advanced(true);
     b.invoke_choose_slot("classic".into());
     // The example's rows and records (Advanced and `classic` are kept).
@@ -9132,4 +9130,27 @@ fn w3a_q3_create_step_change_gives_the_page_the_keys() {
         y1,
         "W3a: End pages on Create step 4, with no click"
     );
+}
+
+/// G5-N2 (board D7 frame 1, ruling 2026-11-24): on Restore's Watching screen step 6 is current and
+/// done: its disc holds the numeral "6", and the discs of steps 1 to 5 hold the check.
+#[test]
+fn g5_n2_restore_watching_current_numeral() {
+    let mut seen = false;
+    tour(|name, app| {
+        if name != "Restore step 6, Watching" {
+            return;
+        }
+        seen = true;
+        let mut discs = texts_of(&common::text_items(app.window()), "Disc");
+        discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+        let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+        assert_eq!(got, ["6"], "the numerals on Watching");
+        let ticks = common::paths(app.window())
+            .into_iter()
+            .filter(|p| p.commands == CHECK_D && p.within("RailStep") && p.within("Disc"))
+            .count();
+        assert_eq!(ticks, 5, "the discs of steps 1 to 5 hold the check");
+    });
+    assert!(seen, "the tour did not visit Restore step 6, Watching");
 }

@@ -201,7 +201,7 @@ pub const FH_07: &str = "Check";
 /// FH-08: the Mint button of the overview.
 pub const FH_08: &str = "Mint\u{2026}";
 /// FH-09: the start screen's and the overview's new-work button.
-pub const FH_09: &str = "Create a New Refugium";
+pub const FH_09: &str = "Create a Refugium";
 /// FH-10: the header's Done.
 pub const FH_10: &str = "Done";
 /// FH-11: add stage 1's title.

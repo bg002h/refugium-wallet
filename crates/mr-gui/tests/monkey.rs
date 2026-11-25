@@ -1154,7 +1154,7 @@ impl Real {
             }
             // 2: the round's Create with a preset chosen, at step 2.
             2 => {
-                self.press_label("Create a New Refugium");
+                self.press_label("Create a Refugium");
                 let b = self.app.global::<CreateBridge>();
                 b.invoke_choose_preset("owner-heir".into());
                 b.invoke_open_step(2);

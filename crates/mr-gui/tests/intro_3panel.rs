@@ -171,7 +171,7 @@ fn intro_d_next_back_done_esc_and_focus() {
     assert!(!modal_open(&a));
     assert_eq!(
         focused(&a).as_deref(),
-        Some("Create a New Refugium"),
+        Some("Create a Refugium"),
         "the automatic showing returns to Start's first action"
     );
     // From the button: Esc returns to the button.

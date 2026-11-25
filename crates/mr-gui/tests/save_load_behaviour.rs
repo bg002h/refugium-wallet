@@ -288,7 +288,7 @@ fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -375,7 +375,7 @@ fn sl1_open_button() {
     assert_eq!(
         buttons,
         [
-            "Create a New Refugium",
+            "Create a Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
@@ -1822,9 +1822,9 @@ fn slp5_gui_mint_with_restore_open() {
     let path = dir.join("home").join("work.dat");
     first_save(&app, &path);
     press(&app, "Back to start");
-    // FIX D4: "Create a New Refugium" with Restore's draft open asks T42; "Close and start" closes
+    // FIX D4: "Create a Refugium" with Restore's draft open asks T42; "Close and start" closes
     // the file and starts Create; the Mint is then in no file (T23, T24).
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     press_id(&app, OQS_CLOSE);
     assert_eq!(route(&app), Route::CreateSetup);
     assert!(!lock_held(&dir, &path), "the file closed");
@@ -2435,7 +2435,7 @@ fn sl1_close_and_open() {
     assert_eq!(app.global::<SaveLoadBridge>().get_open_question(), "");
     press(&app, "Go back");
     // Create has input, no file: T33 with Save, Close without saving, Go back; Save is the default.
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     press(&app, "Open saved work");
@@ -2450,7 +2450,7 @@ fn sl1_close_and_open() {
     // Go back: nothing changes, the work is still there.
     press_id(&app, OQ_BACK);
     assert!(!has_label(&app, T33_TEXT) && !has_field(&app, "Open from"));
-    // FIX D12: the work is reached by "Return to your work" ("Create a New Refugium" asks T43).
+    // FIX D12: the work is reached by "Return to your work" ("Create a Refugium" asks T43).
     press(&app, "Return to your work");
     assert_eq!(app.global::<CreateBridge>().get_step(), 2, "the work went");
     // Close without saving: the work ends and the Open dialog shows.
@@ -2460,7 +2460,7 @@ fn sl1_close_and_open() {
     assert!(has_field(&app, "Open from"), "no Open dialog");
     assert!(!has_label(&app, T33_TEXT));
     press(&app, "Go back");
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     assert_eq!(
         app.global::<CreateBridge>().get_step(),
         1,
@@ -2982,7 +2982,7 @@ fn g2_modal_keyboard_t30() {
             "Open in Restore",
             "Save as…",
             "Close",
-            "Create a New Refugium",
+            "Create a Refugium",
             // Disabled buttons keep their place in the Tab order (IceButton's own rule).
             "Edit The Refugium itself",
             "Edit Owner and heir",
@@ -3184,7 +3184,7 @@ fn sl3_h9_walk() {
     }
     assert_eq!(route(&app), Route::Restore);
     press(&app, "Back to start");
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     assert!(
         has_label(&app, &texts::fill(texts::T42, &[("file name", "work.dat")])),
         "no T42"
@@ -3225,7 +3225,7 @@ fn sl3_return_to_your_work() {
         by_role(&app, AccessibleRole::Button, "Return to your work").is_none(),
         "no work held"
     );
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     fill_steps_1_and_2(&app);
     press(&app, "Back to start");
     assert!(app.global::<SaveLoadBridge>().get_work_held());
@@ -3366,7 +3366,7 @@ fn sl3_several_read_only() {
 #[test]
 fn sl3_new_question_keyboard() {
     let (app, _dir, _knobs) = create_work_on_start();
-    press(&app, "Create a New Refugium");
+    press(&app, "Create a Refugium");
     assert!(has_label(&app, texts::T43), "no T43");
     assert_eq!(route(&app), Route::Start);
     assert_eq!(
@@ -3759,7 +3759,7 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
     shell::start_up_connect(&app);
     settle(&app);
     // The chooser opens on Create's screen, and the holder leaves for the start screen.
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     assert_eq!(route(&app), Route::CreateSetup);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3800,7 +3800,7 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3842,7 +3842,7 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
-    by_label(&app, "Create a New Refugium").invoke_accessible_default_action();
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     fill_steps_1_and_2(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     (app, installed, held, dir)
@@ -3964,6 +3964,29 @@ fn fh_enabled_controls(app: &AppWindow) -> Vec<String> {
     out
 }
 
+/// G5-N5 (board D7-entry-links): the new-work button reads FH-09 "Create a Refugium", on the
+/// start screen and on the reopen overview (the .slint literals are kept; this test ties them to
+/// the single source), and the old label is gone from both.
+#[test]
+fn g5_n5_create_a_refugium_label() {
+    assert_eq!(texts::FH_09, "Create a Refugium");
+    let old = format!("Create a New {}", "Refugium");
+    let dir = root("g5_n5");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, texts::FH_09), "no start button with FH-09");
+    assert!(!has_label(&app, &old), "the old start label stays");
+    open_saved_work(&app, &path);
+    assert!(app.global::<OverviewBridge>().get_open(), "no overview");
+    assert!(
+        has_label(&app, texts::FH_09),
+        "no overview button with FH-09"
+    );
+    assert!(!has_label(&app, &old), "the old overview label stays");
+}
+
 #[test]
 fn fh_overview_disables() {
     let allowed_always = [
@@ -3971,7 +3994,7 @@ fn fh_overview_disables() {
         "Check",
         "Save as…",
         "Close",
-        "Create a New Refugium",
+        "Create a Refugium",
     ];
     // An unminted overview with no target chosen yet.
     let dir = root("fh_disables");

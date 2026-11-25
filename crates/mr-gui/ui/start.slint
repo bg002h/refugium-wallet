@@ -16,7 +16,7 @@ export component StartScreen inherits Rectangle {
     callback return-to-work();
     // The file line (T48), under the START kicker; empty: none.
     in property <string> file-line;
-    // Up from "Create a New Refugium" moves the focus to "Return to your work".
+    // Up from "Create a Refugium" moves the focus to "Return to your work".
     property <int> return-tick: 0;
     property <bool> return-focused: false;
     // T8, under the button, while the start screen shows it (SL-5).
@@ -120,7 +120,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: start;
-                                    create-button := IceButton { label: "Create a New Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
+                                    create-button := IceButton { label: "Create a Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
                                 }
                             }
                             EntranceStep {

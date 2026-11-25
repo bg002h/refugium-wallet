@@ -2577,7 +2577,6 @@ fn create_texts_are_the_specs() {
         "PAGE_INTROS",
         "KICKER",
         "KICKER_SPOKEN",
-        "RAIL_NOTE",
         "PICK_SHAPE_FIRST",
         "CARD_TITLES",
         "CARD_BLURBS",

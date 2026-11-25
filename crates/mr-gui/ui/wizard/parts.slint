@@ -243,8 +243,10 @@ component Disc inherits Rectangle {
     border-width: root.state == WizStepState.current ? 0px : 1px;
     border-color: root.state == WizStepState.locked ? Theme.control-edge : Theme.ice;
     accessible-role: none;
-    // Q21: a done step draws the board's tick in place of the numeral.
-    if !root.done: Text {
+    // Q21: a done step draws the board's tick in place of the numeral; G5-N2 (board D7 frames 1 and
+    // 3): the current step keeps its numeral, done or not.
+    property <bool> tick: root.done && root.state != WizStepState.current;
+    if !root.tick: Text {
         text: root.numeral;
         font-family: Theme.display;
         font-weight: 700;
@@ -253,9 +255,9 @@ component Disc inherits Rectangle {
             : root.state == WizStepState.locked ? Theme.text-muted : Theme.text;
         accessible-role: none;
     }
-    if root.done: Icon {
+    if root.tick: Icon {
         d: WizIcons.check;
-        stroke: root.state == WizStepState.current ? Theme.on-frost : Theme.ice;
+        stroke: Theme.ice;
         width: 16px;
         height: 16px;
         x: (parent.width - self.width) / 2;
