@@ -3281,6 +3281,63 @@ const T_AC_23: &str = "Type the sentence above. Letter case and extra spaces do 
 const T_AC_25: &str = "Continue turns on when the sentence matches.";
 const T_AC_29: &str = "Continue turns on when the box is ticked.";
 
+/// G3-N19 (canvas C3b item 7, boards win; class B: the wait length is the existing `wait_words`): the Refresh lead
+/// ends with the wait, `...so every coin starts its wait again: 52,560 blocks (328 to 402 days).`; a wait wallet
+/// with a date that can open the coins first adds `, or until <E>'s date if that comes first`; a Variant's coins
+/// are named as not part of it (H3).
+#[test]
+fn canvas_c3b_g3_n19_refresh_lead_names_the_wait() {
+    let lead = |paths: &str| {
+        let f = act(
+            &[(0, 0, paths)],
+            (0, 0),
+            &[("0.00150000", 3)],
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        f.view().lead
+    };
+    let head = "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again:";
+    assert_eq!(lead(WAIT_ONLY), format!("{head} {WAIT_52560}."));
+    assert_eq!(
+        lead(WAIT_CAL),
+        format!("{head} {WAIT_52560}, or until Origin's date if that comes first.")
+    );
+    // A wallet with no wait words keeps the old sentence.
+    assert_eq!(
+        lead("@0 any time"),
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again."
+    );
+}
+
+/// H3 (Brian 2026-11-24, boards win): a variant's coins are named as not part of the refresh, `Variant 1's coins are
+/// not part of this.`, <n> from the variant's slot.
+#[test]
+fn canvas_c3b_h3_refresh_lead_names_the_variant() {
+    let parent = "wsh(k0e0)#aaaaaaaa";
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &[parent]),
+        send_support::out(2, 0, "0.00020000", 3, &["wsh(k0e0v1)#aaaaaaaa"]),
+    ];
+    let f = act_outs(
+        &[(0, 0, WAIT_ONLY)],
+        variant_descs(0, 0, 1),
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let lead = f.view().lead;
+    assert!(
+        lead.ends_with(&format!(
+            "{WAIT_52560}. Variant 1's coins are not part of this."
+        )),
+        "{lead}"
+    );
+}
+
 /// SP-11 open epoch: the typed sentence matches after trimming, collapsing white space and
 /// ignoring letter case; Continue stays off until it does.
 #[test]

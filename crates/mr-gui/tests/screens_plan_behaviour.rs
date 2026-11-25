@@ -2854,7 +2854,7 @@ fn scpp_action_step1_layout() {
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
     let y = |t: &str| rect_of(&app, t).1;
-    let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so each coin's wait starts again.";
+    let lead = "All 0.00200000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again: 52,560 blocks (328 to 402 days).";
     let heading = "Your heirs can spend these coins now, and this refresh does not change that";
     let fee = rect_of(&app, "Fee rate").1;
     let boxed = y("Signing and sending");

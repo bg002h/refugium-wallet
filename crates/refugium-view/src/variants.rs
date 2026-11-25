@@ -746,6 +746,27 @@ pub(crate) fn move_facts(
     })
 }
 
+/// The slots (1 or more) of wallet (k, e)'s variants that hold counted outputs, ascending (the Refresh lead names
+/// their coins as not part of it, H3).
+pub(crate) fn variant_slots_with_coins(
+    balance: &BalanceModel,
+    restore: &RestoreModel,
+    node: &Node,
+    k: usize,
+    e: u64,
+) -> Vec<u64> {
+    let (Some(c), Some(kept)) = (balance.latest_counted(restore, node), restore.kept(node)) else {
+        return Vec::new();
+    };
+    let mut slots: Vec<u64> = places(&kept.descriptors, k, e)
+        .into_iter()
+        .filter(|(i, s)| *s >= 1 && c.coins.get(*i).is_some_and(|x| !x.is_empty()))
+        .map(|(_, s)| s)
+        .collect();
+    slots.sort_unstable();
+    slots
+}
+
 /// What the move-in's acknowledgement block asks (VM-6 item 8).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct MoveBlock {
