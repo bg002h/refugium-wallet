@@ -329,17 +329,27 @@ export component SlItemList inherits Modal {
         Heading { text: "Open saved work"; font-size: Theme.fs-h-sub; }
         if SaveLoadBridge.list-intro != "": list-intro-line := Text { text: SaveLoadBridge.list-intro; color: Theme.text; wrap: word-wrap; }
         if SaveLoadBridge.list-message != "": Text { text: SaveLoadBridge.list-message; color: Theme.text; wrap: word-wrap; }
+        // G5-7 (board D7 frame 2): a rule above each row; the name over one muted line
+        // "<kind> · <step> · <last saved>" at the left, Open and Delete at the right.
         for row[i] in SaveLoadBridge.list-rows: VerticalLayout {
-            spacing: Theme.sp-4;
-            Text { text: row.name; color: Theme.text; }
-            Text { text: row.kind; color: Theme.text-muted; }
-            if row.step != "": Text { text: row.step; color: Theme.text-muted; }
-            Text { text: row.last-saved; color: Theme.text-muted; }
+            spacing: Theme.sp-10;
+            Rectangle { height: 1px; background: Theme.line; }
             HorizontalLayout {
                 spacing: Theme.sp-12;
-                alignment: start;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.sp-4;
+                    alignment: center;
+                    Text { text: row.name; color: Theme.text; wrap: word-wrap; }
+                    Text {
+                        text: row.step != "" ? row.kind + " · " + row.step + " · " + row.last-saved : row.kind + " · " + row.last-saved;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
                 item-open := IceButton {
                     label: "Open";
+                    primary: i == 0;
                     property <int> tick: SaveLoadBridge.list-focus-tick;
                     changed tick => { if (i == 0) { self.focus(); } }
                     init => { if (i == 0 && !root.focused-once) { root.focused-once = true; self.focus(); } }

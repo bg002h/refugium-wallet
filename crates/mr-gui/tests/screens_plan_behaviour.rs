@@ -4292,3 +4292,24 @@ fn c3d_item9_g4_r3_1_dashboard_header_glyphs_and_recheck_outlined() {
         }
     }
 }
+
+/// Canvas C3e (item 6, board D1 frame 3): the Receive picker's title has the Receive arrow icon
+/// before it, on the title's line.
+#[test]
+fn c3e_item6_d1_picker_title_icon() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
+    open_picker(&app);
+    let items = common::text_items(app.window());
+    let title = items
+        .iter()
+        .find(|t| t.text == "Receive into which refuge?")
+        .expect("the picker's title");
+    let icon = common::paths(app.window()).into_iter().find(|p| {
+        p.within("ReceivePicker")
+            && p.commands.contains("M12 4v12")
+            && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
+            && p.rect.1 < title.rect.1 + title.rect.3
+            && p.rect.1 + p.rect.3 > title.rect.1
+    });
+    assert!(icon.is_some(), "no Receive icon before the title {title:?}");
+}

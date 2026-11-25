@@ -1667,3 +1667,72 @@ fn w_e1_card_dots_level_with_first_line() {
     }
     assert!(bad.is_empty(), "dots off their first line: {bad:?}");
 }
+
+/// Canvas C3e (G5-8, board D7 frame 3): at the finish, Back and "Open your Refugium" stand in
+/// the page right under the Watching lines (with "Show details" on the same row), not in the
+/// window-foot action bar. The window is 40000 px tall, so a foot bar would be thousands of px down.
+#[test]
+fn c3e_g5_8_finish_back_open_inline() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    let nodes = common::dump(&app);
+    let find = |label: &str| -> Vec<&common::Node> {
+        nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == label)
+            .collect()
+    };
+    let open = find("Open your Refugium");
+    assert_eq!(open.len(), 1, "one Open your Refugium button: {open:?}");
+    let back: Vec<_> = nodes
+        .iter()
+        .filter(|n| {
+            n.role == AccessibleRole::Button
+                && n.label.starts_with("Back to ")
+                && n.label != "Back to start"
+        })
+        .collect();
+    assert_eq!(back.len(), 1, "one Back button: {back:?}");
+    let details = find("Show details");
+    assert_eq!(details.len(), 1, "one Show details: {details:?}");
+    assert!(
+        open[0].y < 3000.0,
+        "Open at y {} is in the window-foot bar, not inline",
+        open[0].y
+    );
+    assert!(
+        (back[0].y - open[0].y).abs() < 2.0 && (details[0].y - open[0].y).abs() < 2.0,
+        "Back y {}, Open y {}, Show details y {}: one row",
+        back[0].y,
+        open[0].y,
+        details[0].y
+    );
+    assert!(
+        back[0].x < open[0].x && open[0].x < details[0].x,
+        "order Back, Open, Show details"
+    );
+    // The narrow layout draws the bar outside the page: it is absent there too.
+    app.window()
+        .set_size(slint::LogicalSize::new(900.0, 40000.0));
+    settle(&app);
+    let narrow = common::dump(&app);
+    let opens = narrow
+        .iter()
+        .filter(|n| n.role == AccessibleRole::Button && n.label == "Open your Refugium")
+        .count();
+    assert_eq!(opens, 1, "narrow: one Open your Refugium button");
+}

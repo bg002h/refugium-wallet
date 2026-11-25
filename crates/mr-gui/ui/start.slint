@@ -105,8 +105,9 @@ export component StartScreen inherits Rectangle {
                             spacing: Theme.sp-10;
                             alignment: start;
                             if root.work-held: HorizontalLayout {
-                                alignment: start;
+                                alignment: center;
                                 return-button := IceButton {
+                                    preferred-width: Theme.start-col-w;
                                     enabled: !root.covered;
                                     label: "Return to your work";
                                     property <int> tick: root.return-tick;
@@ -119,24 +120,24 @@ export component StartScreen inherits Rectangle {
                                 step: 1;
                                 play: root.fresh;
                                 HorizontalLayout {
-                                    alignment: start;
-                                    create-button := IceButton { label: "Create a Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
+                                    alignment: center;
+                                    create-button := IceButton { preferred-width: Theme.start-col-w; label: "Create a Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
                                 }
                             }
                             EntranceStep {
                                 step: 2;
                                 play: root.fresh;
                                 HorizontalLayout {
-                                    alignment: start;
-                                    plates-button := IceButton { label: "Open a Refugium from its plates"; enabled: !root.covered; clicked => { root.open-from-plates(); } }
+                                    alignment: center;
+                                    plates-button := IceButton { preferred-width: Theme.start-col-w; label: "Open a Refugium from its plates"; enabled: !root.covered; clicked => { root.open-from-plates(); } }
                                 }
                             }
                             EntranceStep {
                                 step: 3;
                                 play: root.fresh;
                                 HorizontalLayout {
-                                    alignment: start;
-                                    saved-button := IceButton { label: "Open saved work"; enabled: !root.covered; clicked => { root.open-saved-work(); } }
+                                    alignment: center;
+                                    saved-button := IceButton { preferred-width: Theme.start-col-w; label: "Open saved work"; enabled: !root.covered; clicked => { root.open-saved-work(); } }
                                 }
                             }
                             // M4: the refusal arrives over 220 ms.
@@ -151,8 +152,8 @@ export component StartScreen inherits Rectangle {
                                 step: 4;
                                 play: root.fresh;
                                 HorizontalLayout {
-                                    alignment: start;
-                                    node-button := IceButton { label: "Connect to your node"; enabled: !root.covered; clicked => { root.connect-node(); } }
+                                    alignment: center;
+                                    node-button := IceButton { preferred-width: Theme.start-col-w; label: "Connect to your node"; enabled: !root.covered; clicked => { root.connect-node(); } }
                                 }
                             }
                             // Out of the arrow keys' chain (Tab reaches it): the four actions are the
@@ -161,8 +162,8 @@ export component StartScreen inherits Rectangle {
                                 step: 4;
                                 play: root.fresh;
                                 HorizontalLayout {
-                                    alignment: start;
-                                    how-button := IceButton { label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
+                                    alignment: center;
+                                    how-button := IceButton { preferred-width: Theme.start-col-w; label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
                                 }
                             }
                         }
