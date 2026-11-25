@@ -3311,6 +3311,46 @@ fn canvas_c3b_g3_n19_refresh_lead_names_the_wait() {
     );
 }
 
+/// G3-N19: the `, or until <E>'s date if that comes first` clause only where a calendar date (alone or with the
+/// epoch's date) can open the coins before the wait does: not for the epoch's date alone, not under a calendar floor.
+#[test]
+fn canvas_c3b_g3_n19_or_until_clause_cases() {
+    let lead = |paths: &str| {
+        act(
+            &[(0, 0, paths)],
+            (0, 0),
+            &[("0.00150000", 3)],
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        )
+        .view()
+        .lead
+    };
+    let head = "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Origin, so every coin starts its wait again:";
+    assert_eq!(
+        lead(WAIT_FROM_H),
+        format!("{head} {WAIT_52560}."),
+        "the epoch's date alone: no clause"
+    );
+    assert_eq!(
+        lead(WAIT_BOTH),
+        format!("{head} {WAIT_52560}, or until Origin's date if that comes first."),
+        "calendar date and epoch date: the clause"
+    );
+    assert_eq!(
+        lead(FLOOR_CAL),
+        format!("{head} {WAIT_52560}."),
+        "a calendar floor is the later date: no clause"
+    );
+    // A calendar floor and a separate calendar date part: the floor is still the later date, no clause.
+    assert_eq!(
+        lead(&format!("{FLOOR_CAL}; @1 from 2034-01-01")),
+        format!("{head} {WAIT_52560}."),
+        "a calendar floor with a calendar date part: no clause"
+    );
+}
+
 /// H3 (Brian 2026-11-24, boards win): a variant's coins are named as not part of the refresh, `Variant 1's coins are
 /// not part of this.`, <n> from the variant's slot.
 #[test]
