@@ -5262,6 +5262,16 @@ fn canvas_c3b_g3_n18_open_epoch_wait_card() {
     }
 }
 
+#[test]
+fn canvas_c3b_g3_n18_open_by_date_names_no_unreached_block() {
+    let s = Wal::new(WAIT_BOTH)
+        .at(1_000_000)
+        .coins(&[(150_000u64, 10u64)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert!(s.card.iter().all(|l| !l.contains("block 1,260,000")), "{:?}", s.card);
+}
+
 /// W-E5 (walk E): a wallet whose coins are all unconfirmed shows its wait counted from confirmation,
 /// not the epoch's date: no "blocks left" count, and the card names the wait, not a block.
 #[test]

@@ -317,7 +317,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 .filter(|left| *left > 0);
             // (An epoch already open is in the past: mr's date for it, `about`, is the board's, where `when`
             // would only say "reached".)
-            let opened = r.epoch_date.map(|d| {
+            let opened = r.epoch_date.filter(|_| height_reached).map(|d| {
                 let at = match format::about_when(d, Dating::Live(tip)) {
                     Some(a) => format!("{}, {a}", format::block(d)),
                     None => format::block(d),
