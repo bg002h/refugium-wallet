@@ -600,7 +600,12 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             if f.unconfirmed == 0 {
                 rows.push(row(
                     &format!("After this, the {} cell", epoch_title(f.e)),
-                    "Empty; the arrival banner clears".to_owned(),
+                    if f.src_kind == Some(Kind::Open) {
+                        "Empty; the arrival banner clears"
+                    } else {
+                        "Empty"
+                    }
+                    .to_owned(),
                 ));
             }
         }
@@ -757,6 +762,7 @@ mod tests {
             f.kind = ActionKind::Move;
             f.t = 2;
             f.unconfirmed = unconfirmed;
+            f.src_kind = Some(Kind::Open);
             details(&f).iter().any(|r| r.value == EMPTY_ROW)
         };
         assert!(has(0));
@@ -875,7 +881,12 @@ mod tests {
             p.before_caption
         );
         let d = details(&f);
-        assert!(d.iter().any(|r| r.value == EMPTY_ROW), "{d:?}");
+        let r = d
+            .iter()
+            .find(|r| r.label.starts_with("After this, the"))
+            .expect("the cell row");
+        assert_eq!(r.value, "Empty", "{d:?}");
+        assert!(!r.value.contains("banner"), "{d:?}");
     }
 
     const TGT_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
