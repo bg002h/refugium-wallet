@@ -104,7 +104,7 @@
       # the whole Slint chain and mr-gui (CI speed-up B8). The xvfb shell
       # therefore adds its tools through PATH (shellHook), not nativeBuildInputs.
       defaultShellAttrs = {
-        nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny ];
+        nativeBuildInputs = [ toolchain pkgs.pkg-config pkgs.cargo-nextest pkgs.cargo-deny pkgs.mold ];
         buildInputs = [ pkgs.fontconfig pkgs.freetype ];
         depsBuildBuild = [ mingw.stdenv.cc ];
         CC_x86_64_pc_windows_gnu = mingwCC;
@@ -112,6 +112,9 @@
         CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = mingwCC;
         # Linking (not just clippy): std's `-l:libpthread.a`, as in `windows`.
         CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUSTFLAGS = "-L ${mingw.windows.pthreads}/lib";
+        # Link with nix's mold (pkgs.mold is nix's wrapper: it keeps the /nix/store
+        # RUNPATH that a bare /usr/bin/ld.mold loses, so test binaries still start).
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=mold";
       };
 
       # G-12: windows-sys's raw-dylib import libraries are made by rustc under
