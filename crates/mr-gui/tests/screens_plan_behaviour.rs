@@ -4060,3 +4060,84 @@ fn g5_n7_settings_rows_are_list_rows() {
     pump_until(&app, "glossary", |_| true);
     assert_eq!(route(&app), Route::GlossaryPage);
 }
+
+/// Canvas C3d item 2 (G4-N1): with The PSBT card shown (the left column narrow and its lines wrapped),
+/// the From card's height follows its content: the "Send spends only ..." note stands inside the card.
+#[test]
+fn c3d_item2_g4_n1_from_card_holds_its_note() {
+    let app = send_built_at(1440.0);
+    let from: Vec<_> = common::boxes(app.window())
+        .into_iter()
+        .filter(|b| b.within("SendFromCard") && b.border_width == 1.0 && b.radius == 12.0)
+        .map(|b| b.rect)
+        .collect();
+    assert_eq!(from.len(), 1, "the From card");
+    let from = from[0];
+    let note = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text.starts_with("Send spends only"))
+        .expect("the From note");
+    assert!(
+        note.rect.1 + note.rect.3 <= from.1 + from.3,
+        "the note ends at {}, the From card at {}",
+        note.rect.1 + note.rect.3,
+        from.1 + from.3
+    );
+}
+
+/// Canvas C3d item 2 (G4-N2, board R1 frame 2): the footer line stands directly under the cards, on a
+/// rule, with Cancel level with it at the right edge, not on a row of its own at the left.
+#[test]
+fn c3d_item2_g4_n2_footer_row_under_cards() {
+    let app = send_built_at(1440.0);
+    let boxes_of = |t: &str| {
+        common::boxes(app.window())
+            .into_iter()
+            .filter(|b| b.within(t) && b.border_width == 1.0 && b.radius == 12.0)
+            .map(|b| b.rect)
+            .collect::<Vec<_>>()
+    };
+    let (from, form, psbt) = (
+        boxes_of("SendFromCard")[0],
+        boxes_of("SendFormCard")[0],
+        boxes_of("SendPsbtCard")[0],
+    );
+    let cards_bottom = (from.1 + from.3).max(form.1 + form.3).max(psbt.1 + psbt.3);
+    let footer = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text.starts_with("Nothing moves until"))
+        .expect("the footer line");
+    assert!(
+        footer.rect.1 >= cards_bottom && footer.rect.1 - cards_bottom < 60.0,
+        "the footer starts {} px under the cards",
+        footer.rect.1 - cards_bottom
+    );
+    let cancel = by_role(&app, AccessibleRole::Button, "Cancel").expect("Cancel");
+    let (p, z) = (cancel.absolute_position(), cancel.size());
+    let mid = p.y + z.height / 2.0;
+    assert!(
+        mid >= footer.rect.1 && mid <= footer.rect.1 + footer.rect.3 + 1.0 + z.height / 2.0
+            && p.x > footer.rect.0 + footer.rect.2 - 1.0,
+        "Cancel level with the footer, at its right: {p:?} {z:?} {:?}",
+        footer.rect
+    );
+    // The rule: a 1 px line between the cards and the footer row.
+    let rule = common::boxes(app.window())
+        .into_iter()
+        .find(|b| b.rect.3 == 1.0 && b.rect.1 >= cards_bottom && b.rect.1 <= footer.rect.1)
+        .expect("a rule above the footer row");
+    assert!(rule.rect.1 - cards_bottom < 24.0, "the rule is the page's gap under the cards");
+}
+
+/// Canvas C3d item 2 (G4-N3, board R1 frame 2): the left card is at least the board's 361 px wide, so the Pay to
+/// address and the Amount field have room (it was 332 px with The PSBT shown).
+#[test]
+fn c3d_item2_g4_n3_left_column_width() {
+    let app = send_built_at(1440.0);
+    let form: Vec<_> = common::boxes(app.window())
+        .into_iter()
+        .filter(|b| b.within("SendFormCard") && b.border_width == 1.0 && b.radius == 12.0)
+        .map(|b| b.rect)
+        .collect();
+    assert!(form[0].2 >= 361.0, "the left card is {} px wide", form[0].2);
+}

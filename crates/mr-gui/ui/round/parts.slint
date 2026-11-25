@@ -97,6 +97,8 @@ export component SelectableText {
     // The selection's ends, for the harness's tests (SelectableHarness).
     out property <int> anchor: input.anchor-position-byte-offset;
     out property <int> cursor: input.cursor-position-byte-offset;
+    // The wrapped text's height at the width it has now (a layout's own estimate is unwrapped).
+    out property <length> text-height: input.preferred-height;
     changed text => { input.text = root.text; }
     VerticalLayout {
         input := TextInput {
