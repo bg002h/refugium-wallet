@@ -105,6 +105,8 @@ pub(crate) struct Built {
     pub(crate) typed: u64,
     /// Whether `decodepsbt`'s `tx.vin` is exactly the outputs given (as a set).
     pub(crate) spent_matches: bool,
+    /// The sum of the outputs given, at `listunspent`'s amounts, in satoshis.
+    pub(crate) selected_sum: u64,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
 }
@@ -114,15 +116,33 @@ impl Built {
     /// `address` that is not marked change: the move-in's check (VM-7 step 5), also made for
     /// Refresh the wait and Move forward (bug hunt 2026-11-25 wallet#3).
     pub(crate) fn sweeps_to(&self, address: &str) -> bool {
-        self.spent_matches && matches!(&self.outputs[..], [o] if o.address == address && !o.change)
+        self.spent_matches
+            && self.balances()
+            && matches!(&self.outputs[..], [o] if o.address == address && !o.change)
+    }
+
+    /// Whether the values balance (bug hunt 2026-11-25 fix review r2 F1): the decoded inputs'
+    /// amounts sum to the coins Build gave at `listunspent`'s amounts, and that sum equals the
+    /// outputs' sum plus Core's `fee`, in exact satoshis. Otherwise the Review's fee (Core's
+    /// number) would not be what the transaction pays, and a short output or change would go
+    /// to fees unshown.
+    pub(crate) fn balances(&self) -> bool {
+        let outputs = self
+            .outputs
+            .iter()
+            .try_fold(0u64, |s, o| s.checked_add(o.sats));
+        self.inputs_sum == self.selected_sum
+            && outputs.and_then(|o| self.inputs_sum.checked_sub(o)) == Some(self.fee)
     }
 
     /// Send's check of the decoded PSBT (bug hunt 2026-11-25 wallet#3): it spends exactly the
-    /// outputs given; with an amount, exactly one output not marked change pays `pay` exactly
-    /// `amount` satoshis and the change output, if any, is at the cross-checked `change`
-    /// address; with "Send everything", its one output pays `pay` and none is change.
+    /// outputs given and its values balance ([`Built::balances`], so the change output, too,
+    /// holds exactly what is left after Amount and the fee); with an amount, exactly one output
+    /// not marked change pays `pay` exactly `amount` satoshis and the change output, if any, is
+    /// at the cross-checked `change` address; with "Send everything", its one output pays `pay`
+    /// and none is change.
     pub(crate) fn pays(&self, pay: &str, amount: Option<u64>, change: Option<&str>) -> bool {
-        if !self.spent_matches {
+        if !self.spent_matches || !self.balances() {
             return false;
         }
         match amount {
@@ -667,6 +687,10 @@ fn fund(
         .map_err(|_| Stop::Reply)?;
     let (outputs, inputs, inputs_sum) =
         decoded(&raw, changepos).ok_or(unreadable(Method::DecodePsbt))?;
+    let selected_sum = mine
+        .iter()
+        .try_fold(0u64, |s, o| s.checked_add(o.sats))
+        .ok_or(unreadable(Method::ListUnspent))?;
     let descs: Vec<Option<&str>> = mine.iter().map(|o| o.desc.as_deref()).collect();
     let vsize = tx_weight(&raw).and_then(|w| super::rate::vsize(w, &descs));
     Ok(Built {
@@ -684,6 +708,7 @@ fn fund(
             m.sort();
             v == m
         }),
+        selected_sum,
         change_name: None,
     })
 }

@@ -4083,15 +4083,27 @@ fn scpp_continue_psbt_checked() {
     // (kind, from epoch) as in scp_refresh_accept_deadline_only_when_acknowledged and
     // scpp_continue_target_hand_out.
     for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
-        // (what the decoded PSBT pays, its inputs' txid count, whether step 2 shows)
+        // (what the decoded PSBT pays, its inputs' amounts, whether step 2 shows)
         #[allow(clippy::type_complexity)]
-        let cases: [(&[(&str, &str)], usize, bool); 4] = [
-            (&[(TARGET, "0.00149859")], 1, true),
-            (&[(FOREIGN, "0.00149859")], 1, false),
-            (&[(TARGET, "0.00100000"), (FOREIGN, "0.00049859")], 1, false),
-            (&[(TARGET, "0.00149859")], 2, false),
+        let cases: [(&[(&str, &str)], &[&str], bool); 6] = [
+            (&[(TARGET, "0.00149859")], &["0.00150000"], true),
+            (&[(FOREIGN, "0.00149859")], &["0.00150000"], false),
+            (
+                &[(TARGET, "0.00100000"), (FOREIGN, "0.00049859")],
+                &["0.00150000"],
+                false,
+            ),
+            (
+                &[(TARGET, "0.00149859")],
+                &["0.00150000", "0.00000000"],
+                false,
+            ),
+            // r2 F1: the output short of the inputs less Core's fee.
+            (&[(TARGET, "0.00100000")], &["0.00150000"], false),
+            // r2 F1: the input's amount is not listunspent's (the sum balances).
+            (&[(TARGET, "0.00159859")], &["0.00160000"], false),
         ];
-        for (decoded, vin, step2) in cases {
+        for (decoded, inputs, step2) in cases {
             let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
             let fake = e2_fake(&ask);
             let parent = format!("wsh(k0e{e})#aaaaaaaa");
@@ -4111,14 +4123,13 @@ fn scpp_continue_psbt_checked() {
             f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
             f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
             send_support::script_funded(&f.sc, "0.00000141", -1);
-            let inputs = vec!["0.00150000"; vin];
-            send_support::script_decode(&f.sc, decoded, &inputs, "0.00000141");
+            send_support::script_decode(&f.sc, decoded, inputs, "0.00000141");
             f.go(&fake).unwrap();
             let v = f.view();
             assert_eq!(
                 f.a.at_step2(),
                 step2,
-                "{kind:?} from epoch {e}, decoded {decoded:?} over {vin} input(s): {:?}",
+                "{kind:?} from epoch {e}, decoded {decoded:?} over {inputs:?}: {:?}",
                 v.result
             );
             if !step2 {

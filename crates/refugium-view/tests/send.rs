@@ -754,6 +754,8 @@ fn send_build_psbt_checked() {
     let change = addr(1, 0);
     let both = ["0.00150000", "0.00050000"];
     let three = ["0.00150000", "0.00050000", "0.00300000"];
+    // The decoded inputs' amounts 10,000 sat above listunspent's for the second coin.
+    let more = ["0.00150000", "0.00060000"];
     // (case, Send everything, changepos, decoded outputs, decoded inputs, Review kept)
     #[allow(clippy::type_complexity)]
     let cases: Vec<(&str, bool, i64, Vec<(&str, &str)>, &[&str], bool)> = vec![
@@ -823,6 +825,30 @@ fn send_build_psbt_checked() {
             1,
             vec![(PAY, "0.00100000"), (&change, "0.00099859")],
             &both,
+            false,
+        ),
+        (
+            "everything, output short of the fee",
+            true,
+            -1,
+            vec![(PAY, "0.00150000")],
+            &both,
+            false,
+        ),
+        (
+            "tiny change, fee field low",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00000500")],
+            &both,
+            false,
+        ),
+        (
+            "inputs other than listunspent's",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00059859")],
+            &more,
             false,
         ),
         (
@@ -1551,12 +1577,12 @@ fn send_review() {
     script_addressinfo(&sc, PAY, false);
     script_change(&sc, 0);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00049999", -1);
+    script_funded(&sc, "0.00050000", -1);
     script_decode(
         &sc,
         &[(PAY, "0.00150000")],
         &["0.00150000", "0.00050000"],
-        "0.00049999",
+        "0.00050000",
     );
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     let r = view(&s, &b, &m, &node).review.unwrap();
@@ -1665,9 +1691,13 @@ fn rate_fee_line(
     sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     script_unspent(&sc, &outs);
     script_funded(&sc, fee, 1);
+    // The change is what is left after Amount and `fee`, as Core makes it (the values balance).
+    let (whole, frac) = fee.split_once('.').unwrap();
+    let fee_sats = whole.parse::<u64>().unwrap() * 100_000_000 + frac.parse::<u64>().unwrap();
+    let change = format!("0.{:08}", 50_000 - fee_sats);
     script_decode_weight(
         &sc,
-        &[(PAY, "0.00150000"), ("tb1qchange0", "0.00049000")],
+        &[(PAY, "0.00150000"), ("tb1qchange0", change.as_str())],
         &["0.00200000"],
         fee,
         weight,
@@ -2681,12 +2711,12 @@ fn stop_2_review_line_forms() {
     script_addressinfo(&sc, PAY, false);
     script_change(&sc, 0);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00049999", -1);
+    script_funded(&sc, "0.00050000", -1);
     script_decode(
         &sc,
         &[(PAY, "0.00150000")],
         &["0.00150000", "0.00050000"],
-        "0.00049999",
+        "0.00050000",
     );
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     let r = view(&s, &b, &m, &node).review.unwrap();
@@ -2695,7 +2725,7 @@ fn stop_2_review_line_forms() {
         vec![
             "Inputs: 2, 0.00200000 sBTC".to_owned(),
             format!("{PAY}: 0.00150000 sBTC"),
-            "Fee: 0.00049999 sBTC".to_owned(),
+            "Fee: 0.00050000 sBTC".to_owned(),
             FEE_WARNING.to_owned(),
             not_signed("Owner"),
         ]
