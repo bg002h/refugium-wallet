@@ -313,8 +313,8 @@ pub fn wrap_plaintext(k1: &[u8; 32]) -> SecretBytes {
     SecretBytes::new(v)
 }
 
-/// One record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One record. Its `Debug` shows the kind, tier and length, never the bytes.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Record {
     /// The record kind.
     pub kind: u16,
@@ -322,6 +322,16 @@ pub struct Record {
     pub tier: u8,
     /// The bytes.
     pub data: Vec<u8>,
+}
+
+impl core::fmt::Debug for Record {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Record")
+            .field("kind", &self.kind)
+            .field("tier", &self.tier)
+            .field("data_len", &self.data.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Drop for Record {

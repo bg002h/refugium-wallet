@@ -8941,6 +8941,31 @@ fn slzero_tmp_and_lock_mode_0600_under_umask_022() {
 
 #[cfg(unix)]
 #[test]
+fn rw163_s1_m3_wide_lock_kept() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("rw163_s1_m3_wide_lock");
+    let lock = dir.join("w.dat.lock");
+    fs::write(&lock, b"").unwrap();
+    fs::set_permissions(&lock, fs::Permissions::from_mode(0o644)).unwrap();
+    let _guard = StdOps.lock(&lock).unwrap();
+    let mode = fs::metadata(&lock).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600, "a pre-existing wide .lock is narrowed");
+}
+
+#[test]
+fn rw163_s1_n2_record_debug_plaintext() {
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: b"SECRETPLAINTEXTMARKER".to_vec(),
+    };
+    let shown = format!("{rec:?}");
+    assert!(!shown.contains("SECRETPLAINTEXT"), "{shown}");
+    assert!(!shown.contains("83, 69, 67"), "{shown}");
+}
+
+#[cfg(unix)]
+#[test]
 fn slzero_saved_file_mode_0600_under_umask_022() {
     use std::os::unix::fs::PermissionsExt;
     // SAFETY: umask only sets this process's file-mode mask; nextest runs one test per process.
