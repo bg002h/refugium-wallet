@@ -2860,10 +2860,10 @@ fn scpp_action_step1_layout() {
     let boxed = y("Signing and sending");
     let cancel = button(&app, "Cancel").absolute_position().y;
     let cont = button(&app, "Continue").absolute_position().y;
-    let order = [y(lead), y(heading), fee, boxed, cancel];
+    let order = [y(lead), y("What changes"), y(heading), fee, boxed, cancel];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
-        "lead, block, Fee rate, box, buttons: {order:?}"
+        "lead, picture, block, Fee rate, box, buttons: {order:?}"
     );
     assert!(
         (cancel - cont).abs() < 2.0,
@@ -2885,6 +2885,59 @@ fn scpp_action_step1_layout() {
     // Esc does what Cancel does.
     app.global::<ShellBridge>().invoke_close_page();
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+}
+
+/// R5 board (canvas C3b item 6, boards win): the older-epoch refresh warning is one amber-bordered card holding the
+/// heading, the body, the Move forward button, the sentence, its field, the hint, and it stands after the picture
+/// ("What changes").
+#[test]
+fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    let y = |t: &str| rect_of(&app, t).1;
+    let heading = "Your heirs can spend these coins now, and this refresh does not change that";
+    assert!(
+        y("What changes") < y(heading),
+        "the picture comes before the warning card"
+    );
+    let card = common::boxes(app.window())
+        .into_iter()
+        .find(|b| b.within("BlockCard") && b.border_width == 1.0 && b.radius == 12.0)
+        .expect("the warning card");
+    let c = card.border_color;
+    assert_eq!(
+        [c.red(), c.green(), c.blue()],
+        [0xF2, 0xB3, 0x5B],
+        "an amber border"
+    );
+    let inside = |t: &str| {
+        let r = rect_of(&app, t);
+        r.0 >= card.rect.0 - 0.5
+            && r.1 >= card.rect.1 - 0.5
+            && r.0 + r.2 <= card.rect.0 + card.rect.2 + 0.5
+            && r.1 + r.3 <= card.rect.1 + card.rect.3 + 0.5
+    };
+    for t in [heading, "To refresh anyway, type this sentence:"] {
+        assert!(inside(t), "{t:?} stands inside the card {:?}", card.rect);
+    }
+    let b = button(&app, "Move forward to Epoch II instead");
+    let (p, sz) = (b.absolute_position(), b.size());
+    assert!(
+        p.x >= card.rect.0 && p.y >= card.rect.1 && p.y + sz.height <= card.rect.1 + card.rect.3,
+        "the Move forward button is inside the card"
+    );
+    let sentence = common::text_items(app.window())
+        .into_iter()
+        .find(|t| t.text == "I know my heir can spend this immediately")
+        .expect("the sentence");
+    assert_eq!(
+        sentence.family.as_deref(),
+        Some("IBM Plex Mono"),
+        "in the monospace chip"
+    );
 }
 
 /// SP-2 (I-2): with d none and o = 1, wallet (0, 0) and wallet (0, 1) show their notes without

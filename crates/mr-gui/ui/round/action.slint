@@ -144,6 +144,16 @@ component Card inherits Rectangle {
     border-radius: 12px;
 }
 
+// The warning card of an older-epoch refresh (board R5): the panel with an amber 1 px edge.
+component BlockCard inherits Rectangle {
+    accessible-role: groupbox;
+    accessible-label: ActionBridge.block-heading;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.amber;
+    border-radius: 12px;
+}
+
 // A wait ring (the grid's ring at twice the size) or a calendar page.
 component PicTileView inherits Rectangle {
     in property <PicTile> t;
@@ -297,36 +307,6 @@ export component ActionScreen inherits Rectangle {
                 action-stepper := Muted { text: ActionBridge.stepper; }
                 action-lead := Line { text: ActionBridge.lead; }
                 if ActionBridge.unconfirmed != "": action-unconfirmed := Line { text: ActionBridge.unconfirmed; }
-                if ActionBridge.has-block: VerticalLayout {
-                    spacing: 8px;
-                    if ActionBridge.block-heading != "": action-block-heading := SelectableNotice { text: ActionBridge.block-heading; font-size: Theme.body-size; }
-                    for l in ActionBridge.block-lines: action-block-line := Line { text: l; }
-                    if ActionBridge.move-button != "": HorizontalLayout {
-                        alignment: start;
-                        IceButton {
-                            label: ActionBridge.move-button;
-                            clicked => { ActionBridge.move-instead(); }
-                        }
-                    }
-                    if ActionBridge.has-sentence: VerticalLayout {
-                        spacing: 6px;
-                        Line { text: ActionBridge.sentence-label; }
-                        action-sentence := Line { text: ActionBridge.sentence; }
-                        GuardedField {
-                            label: "";
-                            spoken: ActionBridge.sentence-label;
-                            font-family: Theme.body;
-                            text <=> ActionBridge.sentence-text;
-                            edited(t) => { ActionBridge.sentence-edited(t); }
-                        }
-                        Muted { text: ActionBridge.sentence-hint; }
-                    }
-                    if ActionBridge.has-tick: TickBox {
-                        label: ActionBridge.tick-label;
-                        checked: ActionBridge.ticked;
-                        toggled => { ActionBridge.tick-toggled(); }
-                    }
-                }
                 if ActionBridge.has-picture: Card {
                     picture-body := VerticalLayout {
                         padding: 18px;
@@ -388,6 +368,50 @@ export component ActionScreen inherits Rectangle {
                             Text { text: ActionBridge.pic-now-ends; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.amber; }
                             Text { text: "·"; color: Theme.caption; }
                             Text { text: ActionBridge.pic-will-end; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.ice; }
+                        }
+                    }
+                }
+                // R5 board (boards win): the older-epoch refresh warning is one amber-bordered card after the picture.
+                if ActionBridge.has-block: BlockCard {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        if ActionBridge.block-heading != "": action-block-heading := SelectableNotice { text: ActionBridge.block-heading; font-size: Theme.body-size; }
+                        for l in ActionBridge.block-lines: action-block-line := Line { text: l; }
+                        if ActionBridge.move-button != "": HorizontalLayout {
+                            alignment: start;
+                            IceButton {
+                                label: ActionBridge.move-button;
+                                clicked => { ActionBridge.move-instead(); }
+                            }
+                        }
+                        if ActionBridge.has-sentence: VerticalLayout {
+                            spacing: 6px;
+                            Line { text: ActionBridge.sentence-label; }
+                            // The sentence to type, in a monospace chip.
+                            Rectangle {
+                                background: Theme.panel-deep;
+                                border-radius: 8px;
+                                border-width: 1px;
+                                border-color: Theme.line-soft;
+                                VerticalLayout {
+                                    padding: 10px;
+                                    action-sentence := Line { text: ActionBridge.sentence; font-family: Theme.mono; }
+                                }
+                            }
+                            GuardedField {
+                                label: "";
+                                spoken: ActionBridge.sentence-label;
+                                font-family: Theme.body;
+                                text <=> ActionBridge.sentence-text;
+                                edited(t) => { ActionBridge.sentence-edited(t); }
+                            }
+                            Muted { text: ActionBridge.sentence-hint; }
+                        }
+                        if ActionBridge.has-tick: TickBox {
+                            label: ActionBridge.tick-label;
+                            checked: ActionBridge.ticked;
+                            toggled => { ActionBridge.tick-toggled(); }
                         }
                     }
                 }
