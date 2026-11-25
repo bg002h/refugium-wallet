@@ -33,6 +33,13 @@ mod tests {
     /// A block the binary frees holds none of its bytes past glibc's words.
     #[test]
     fn zf_main_installs_zero_free() {
+        // glibc's MALLOC_PERTURB_ fills every freed chunk, so the block would read clean with no
+        // wipe at all: refuse to pass under it (rvzf-r1-m3-perturb-false-pass).
+        let perturb = std::env::var("MALLOC_PERTURB_").unwrap_or_default();
+        assert!(
+            perturb.is_empty() || perturb.trim() == "0",
+            "MALLOC_PERTURB_={perturb} fills freed blocks itself, so this row cannot see the wipe; unset it"
+        );
         let mem = File::open("/proc/self/mem").unwrap();
         let block = black_box(vec![MARK; N]);
         let guard = black_box(vec![1u8; 64]);
