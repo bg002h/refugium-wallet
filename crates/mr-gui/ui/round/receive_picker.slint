@@ -21,7 +21,7 @@ export component PickerRowButton inherits Rectangle {
     in property <bool> enabled: true;
     callback clicked;
     min-height: Theme.min-target;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     border-width: 1px;
     border-color: Theme.control-edge;
     background: touch.has-hover && root.enabled ? Theme.button-hover : transparent;
@@ -99,7 +99,7 @@ export component PickerRowButton inherits Rectangle {
         width: root.width;
         height: hover-text.preferred-height + 20px;
         background: Theme.card;
-        border-radius: 10px;
+        border-radius: Theme.r-10;
         border-width: 1px;
         border-color: Theme.control-edge;
         accessible-role: none;

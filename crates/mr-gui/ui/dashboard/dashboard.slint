@@ -159,7 +159,7 @@ export component DashButton inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
     property <float> hovered: touch.has-hover ? 1 : 0;
@@ -242,7 +242,7 @@ component StatusTag inherits Rectangle {
     in property <DashIcon> icon;
     property <bool> amber: root.tag == EpochTag.refresh-soon || root.tag == EpochTag.move-soon || root.tag == EpochTag.open;
     height: 24px;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: root.amber ? Theme.amber : root.tag == EpochTag.funded ? Theme.ice-light : transparent;
     border-width: root.tag == EpochTag.empty ? 1px : 0px;
     border-color: Theme.control-edge;
@@ -297,7 +297,7 @@ export component EpochColumn inherits Rectangle {
     property <bool> amber: root.epoch.tag == EpochTag.refresh-soon || root.epoch.tag == EpochTag.move-soon || root.epoch.tag == EpochTag.open;
     min-height: Theme.min-target;
     min-width: 116px;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.line-soft;
@@ -434,7 +434,7 @@ export component SetupTab inherits Rectangle {
     min-height: Theme.min-target;
     min-width: Theme.min-target;
     horizontal-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out. Still fallback: instant.
     property <float> hovered: touch.has-hover ? 1 : 0;
     animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
@@ -553,7 +553,7 @@ component StatusRow inherits HorizontalLayout {
 
 // The amber D-2 banner and the next-start notice share this frame.
 component AmberFrame inherits Rectangle {
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: Theme.amber-ground;
     border-width: 1px;
     border-color: Theme.amber-line;
@@ -813,7 +813,7 @@ PageKeys {
                         HorizonStrip { epochs: root.setup.epochs; }
                         // The selected column: each path in words (UI §7 D-3).
                         Rectangle {
-                            border-radius: 12px;
+                            border-radius: Theme.r-12;
                             background: Theme.panel-deep;
                             border-width: 1px;
                             border-color: Theme.line;
@@ -921,7 +921,7 @@ PageKeys {
                             }
                         }
                         if DashboardBridge.spending.send-offered && root.send-open: Rectangle {
-                            border-radius: 12px;
+                            border-radius: Theme.r-12;
                             background: Theme.panel-deep;
                             border-width: 1px;
                             border-color: Theme.line;

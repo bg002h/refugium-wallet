@@ -110,7 +110,7 @@ export component WizButton inherits Rectangle {
     min-width: root.fit-label ? max(Theme.min-target, label-text.preferred-width + 36px) : Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
     property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
@@ -313,7 +313,7 @@ export component RailStep inherits Rectangle {
         : root.item.status == WizRailStatus.attention ? ", needs attention" : "";
     property <string> spoken: "Step " + root.number + ", " + root.item.title + ", " + root.state-words + root.status-words;
     min-height: Theme.min-target;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M14: the current step's ground eases in over 180 ms, strong ease-out, by a
     // pointer press only (by a key: at once). `a.mix(b, f)` weighs `a` by f.
     property <float> current: root.item.state == WizStepState.current ? 1 : 0;
@@ -440,7 +440,7 @@ export component LineRow inherits Rectangle {
 // A titled group of lines.
 export component SectionCard inherits Rectangle {
     in property <WizSection> section;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
@@ -463,7 +463,7 @@ export component SectionCard inherits Rectangle {
 export component PresetCard inherits Rectangle {
     in property <WizPreset> preset;
     callback picked;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     background: root.preset.selected ? Theme.panel-raised : Theme.panel;
     border-width: 1px;
     border-color: root.preset.selected ? Theme.ice : Theme.control-edge;
@@ -532,7 +532,7 @@ export component PresetCard inherits Rectangle {
 export component AmberCard inherits Rectangle {
     in property <string> lead;
     in property <string> body;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: Theme.amber-ground;
     border-width: 1px;
     border-color: Theme.amber;
@@ -573,7 +573,7 @@ export component NoteCard inherits Rectangle {
     in property <string> lead;
     in property <string> body;
     in property <string> icon: WizIcons.info;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel-deep;
     border-width: 1px;
     border-color: Theme.control-edge;
@@ -612,7 +612,7 @@ export component NoteCard inherits Rectangle {
 export component SecretPlaceholder inherits Rectangle {
     in property <string> label;
     min-height: 64px;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel-deep;
     border-width: 1px;
     border-color: Theme.control-edge;

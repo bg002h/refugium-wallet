@@ -26,7 +26,7 @@ component Cell inherits Rectangle {
     in property <color> tint: Theme.card;
     width: 64px;
     height: 44px;
-    border-radius: 8px;
+    border-radius: Theme.r-8;
     border-width: 1.5px;
     border-color: root.edge;
     background: root.tint;
@@ -162,7 +162,7 @@ export component IntroPanels inherits FocusScope {
                 }
                 Rectangle {
                     height: 110px;
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: Theme.panel-deep;
                     accessible-role: image;
                     accessible-label: root.drawings[root.step];

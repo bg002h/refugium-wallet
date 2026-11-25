@@ -222,3 +222,29 @@ fn item1_no_spacing_or_padding_literal_has_a_token() {
     assert!(SPACING_ALLOW.iter().all(|v| !SPACING_VALUES.contains(v)));
     assert_none("spacing/padding", &scan(&SPACING_PROPS, &SPACING_VALUES));
 }
+
+// Item 2: radii.
+const RADIUS_TOKENS: [(&str, &str); 7] = [
+    ("r-4", "4px"),
+    ("r-8", "8px"),
+    ("r-10", "10px"),
+    ("r-12", "12px"),
+    ("r-14", "14px"),
+    ("r-16", "16px"),
+    ("r-pill", "999px"),
+];
+const RADIUS_VALUES: [u32; 7] = [4, 8, 10, 12, 14, 16, 999];
+// Allowlist (stay literal): 2, 3, 5, 6, 9, 11, 18, 40 (off-scale or three uses
+// or fewer; design follow-up), and every scaled fractional radius.
+const RADIUS_ALLOW: [u32; 8] = [2, 3, 5, 6, 9, 11, 18, 40];
+
+#[test]
+fn item2_theme_has_the_seven_radius_tokens() {
+    assert_tokens(&RADIUS_TOKENS);
+}
+
+#[test]
+fn item2_no_border_radius_literal_has_a_token() {
+    assert!(RADIUS_ALLOW.iter().all(|v| !RADIUS_VALUES.contains(v)));
+    assert_none("border-radius", &scan(&["border-radius"], &RADIUS_VALUES));
+}

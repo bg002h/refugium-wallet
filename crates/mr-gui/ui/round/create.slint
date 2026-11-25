@@ -1039,7 +1039,7 @@ export component ShapeCard inherits Rectangle {
     in property <bool> enabled: true;
     in property <string> reason;
     callback picked;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     background: root.card.selected ? Theme.panel-raised : Theme.panel;
     border-width: 1px;
     border-color: root.card.selected ? Theme.ice : Theme.control-edge;
@@ -1141,7 +1141,7 @@ export component ShapeCard inherits Rectangle {
                         Rectangle {
                             width: 8px;
                             height: 8px;
-                            border-radius: 4px;
+                            border-radius: Theme.r-4;
                             background: l.heir ? Theme.heir : Theme.ice;
                         }
                     }
@@ -1290,7 +1290,7 @@ export component QuietButton inherits Rectangle {
     min-width: Theme.min-target;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     // M2: hover 120 ms ease-out; M1: press 90 ms in, release 150 ms out, strong
     // ease-out (design rules E2-E4). Still fallback: both jump (Motion.enabled).
     property <float> hovered: touch.has-hover && root.enabled ? 1 : 0;
@@ -1345,7 +1345,7 @@ component GlanceCard inherits Rectangle {
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -1420,7 +1420,7 @@ component LetterTableDisclosure inherits VerticalLayout {
 // row) with their gate notices; an heir's card mode and its line.
 component PersonCard inherits Rectangle {
     in property <CrRow> person;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
@@ -1551,7 +1551,7 @@ component SeatPicker inherits VerticalLayout {
 // "Remove"; "Roles" and four checkboxes; "Name"; for an Heir, how the card is kept.
 component MenuPersonCard inherits Rectangle {
     in property <CrPerson> person;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
@@ -1898,7 +1898,7 @@ component MenuPicker inherits VerticalLayout {
 
 component MenuRefuge inherits Rectangle {
     in property <CrRefuge> refuge;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     background: Theme.panel-raised;
     border-width: 1px;
     border-color: Theme.line;
@@ -1974,7 +1974,7 @@ component MenuRefuge inherits Rectangle {
 
 component MenuBand inherits Rectangle {
     in property <CrBand> band;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
@@ -2572,7 +2572,7 @@ component MintSummaryCard inherits Rectangle {
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -2599,7 +2599,7 @@ component MintSummaryCard inherits Rectangle {
                     Rectangle {
                         width: 8px;
                         height: 8px;
-                        border-radius: 4px;
+                        border-radius: Theme.r-4;
                         background: l.heir ? Theme.heir : Theme.ice;
                     }
                 }
@@ -2909,7 +2909,7 @@ component KitCardView inherits Rectangle {
     background: Theme.panel;
     border-width: 1px;
     border-color: Theme.line;
-    border-radius: 16px;
+    border-radius: Theme.r-16;
     accessible-role: groupbox;
     accessible-label: root.kit.title;
     accessible-description: root.kit.spoken;
@@ -2959,7 +2959,7 @@ component KitCardView inherits Rectangle {
                     Rectangle {
                         border-width: 2px;
                         border-color: Theme.heir;
-                        border-radius: 10px;
+                        border-radius: Theme.r-10;
                         // The card first, then the key tiles, 8 px apart (the
                         // seed tiles' hidden slots take no spacing).
                         HorizontalLayout {
@@ -3040,7 +3040,7 @@ component FinishBlock inherits VerticalLayout {
         background: Theme.card;
         border-width: 1px;
         border-color: Theme.ice;
-        border-radius: 12px;
+        border-radius: Theme.r-12;
         min-height: ready-lay.preferred-height + 28px;
         ready-lay := VerticalLayout {
             padding: Theme.sp-14;

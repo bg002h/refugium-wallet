@@ -141,7 +141,7 @@ component Card inherits Rectangle {
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.line;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
 }
 
 // The warning card of an older-epoch refresh (board R5): the panel with an amber 1 px edge.
@@ -151,7 +151,7 @@ component BlockCard inherits Rectangle {
     background: Theme.card;
     border-width: 1px;
     border-color: Theme.amber;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
 }
 
 // A wait ring (the grid's ring at twice the size) or a calendar page.
@@ -175,7 +175,7 @@ component PicTileView inherits Rectangle {
             y: 40px;
             width: 16px;
             height: 16px;
-            border-radius: 8px;
+            border-radius: Theme.r-8;
             background: Theme.amber;
         }
         if root.t.arc-full: Rectangle {
@@ -228,7 +228,7 @@ component PicTileView inherits Rectangle {
         y: 6px;
         width: 68px;
         height: 80px;
-        border-radius: 8px;
+        border-radius: Theme.r-8;
         background: Theme.panel-deep;
         border-width: 2px;
         border-color: root.t.amber ? Theme.amber : Theme.line-soft;
@@ -340,7 +340,7 @@ export component ActionScreen inherits Rectangle {
                                 }
                                 Rectangle {
                                     height: 96px;
-                                    border-radius: 10px;
+                                    border-radius: Theme.r-10;
                                     border-width: 1px;
                                     border-color: Theme.line-soft;
                                     background: Theme.panel-deep;
@@ -391,7 +391,7 @@ export component ActionScreen inherits Rectangle {
                             // The sentence to type, in a monospace chip.
                             Rectangle {
                                 background: Theme.panel-deep;
-                                border-radius: 8px;
+                                border-radius: Theme.r-8;
                                 border-width: 1px;
                                 border-color: Theme.line-soft;
                                 VerticalLayout {

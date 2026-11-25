@@ -431,7 +431,7 @@ component TagPill inherits Rectangle {
     in property <string> text;
     in property <int> kind;
     height: 24px;
-    border-radius: 999px;
+    border-radius: Theme.r-pill;
     background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
     border-width: root.kind == 1 || root.kind == 3 || root.kind == 4 ? 1px : 0px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
@@ -468,7 +468,7 @@ component VariantChip inherits Rectangle {
     in property <string> text;
     height: 12px + 2px + 2px;
     width: chip-row.preferred-width + 10px + 2px;
-    border-radius: 999px;
+    border-radius: Theme.r-pill;
     background: Theme.panel-deep;
     border-width: 1px;
     border-color: Theme.control-edge;
@@ -535,7 +535,7 @@ component HoverCard inherits Rectangle {
     x: max(0px, min(root.centre - 160px, root.bound - 320px));
     y: root.above ? root.cell-top - 12px - root.height : root.cell-bottom + 12px;
     background: Theme.card;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     border-width: 1px;
     border-color: Theme.control-edge;
     drop-shadow-blur: 32px;
@@ -595,7 +595,7 @@ export component GridCell inherits Rectangle {
     property <duration> ease: GridCard.latest-ptr ? 180ms : 0ms;
     width: 124px;
     height: root.c.h;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
     border-width: 1px;
     border-color: root.selected ? Theme.ice : Theme.control-edge;
@@ -766,7 +766,7 @@ export component GridCell inherits Rectangle {
                 Rectangle {
                     height: 9px;
                     y: 0px;
-                    border-radius: 4px;
+                    border-radius: Theme.r-4;
                     background: Theme.ice-deep;
                     // The two ring tabs of the board's page (.pg .top i): 4 px, space-around.
                     Rectangle { x: parent.width / 4 - 2px; y: 2.5px; width: 4px; height: 4px; border-radius: 2px; background: Theme.panel-deep; }
@@ -825,7 +825,7 @@ export component GridCell inherits Rectangle {
                 width: 44px;
                 height: root.c.bar;
                 y: parent.height - self.height - 1px;
-                border-radius: 4px;
+                border-radius: Theme.r-4;
                 background: root.c.empty ? Theme.empty-bar
                     : root.c.tag-kind == 2 ? Theme.amber
                     : root.c.tag-kind == 3 || root.c.tag-kind == 4 ? Theme.amber.transparentize(0.45)
@@ -982,7 +982,7 @@ component RowArrow inherits Rectangle {
 component OrderButton inherits Rectangle {
     width: 224px;
     height: 44px;
-    border-radius: 10px;
+    border-radius: Theme.r-10;
     border-width: 1px;
     border-color: Theme.control-edge;
     background: touch.has-hover ? Theme.nav-hover : transparent;
@@ -1160,7 +1160,7 @@ component OrderMenu inherits Rectangle {
     width: 196px;
     height: 28px + 44px * 4 + 1px + 8px;
     background: Theme.card;
-    border-radius: 12px;
+    border-radius: Theme.r-12;
     border-width: 1px;
     border-color: Theme.line-soft;
     drop-shadow-blur: 32px;
@@ -1528,7 +1528,7 @@ component GridBanner inherits Rectangle {
     in property <bool> variant;
     in property <string> body;
     background: Theme.amber-ground;
-    border-radius: 14px;
+    border-radius: Theme.r-14;
     border-width: 1px;
     border-color: Theme.amber-line;
     height: banner-body.preferred-height + 44px;
@@ -1649,7 +1649,7 @@ export component GridKey inherits VerticalLayout {
             width: 26px;
             height: 21px;
             y: 1px;
-            border-radius: 4px;
+            border-radius: Theme.r-4;
             background: Theme.panel-deep;
             border-width: 1px;
             border-color: Theme.line-soft;
@@ -1865,7 +1865,7 @@ export component GridPanel inherits Rectangle {
                     y: 4px;
                     height: 32px;
                     width: chip-text.preferred-width + 24px;
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: Theme.panel-deep;
                     border-width: 1px;
                     border-color: Theme.line-soft;
@@ -1976,7 +1976,7 @@ export component GridPanel inherits Rectangle {
         width: 400px;
         height: 56px;
         background: Theme.panel-raised;
-        border-radius: 10px;
+        border-radius: Theme.r-10;
         border-width: 1px;
         border-color: Theme.ice;
         drop-shadow-blur: 24px;
@@ -2003,7 +2003,7 @@ export component GridPanel inherits Rectangle {
                     y: 18px;
                     width: 20px;
                     height: 20px;
-                    border-radius: 10px;
+                    border-radius: Theme.r-10;
                     background: c.tag-kind == 2 ? Theme.amber : c.tag-kind == 5 ? Theme.ice-light : Theme.empty-bar;
                     accessible-role: none;
                 }
