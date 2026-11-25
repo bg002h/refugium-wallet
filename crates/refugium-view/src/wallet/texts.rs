@@ -85,6 +85,11 @@ pub fn confirmations(n: u64) -> String {
         format!("{n} confirmations")
     }
 }
+/// The Activity list's WHEN column once Core has given the confirming block's `blocktime`: its UTC date,
+/// `YYYY-MM-DD` (G2-W7, a recorded fact, not an estimate).
+pub fn block_date(blocktime: u64) -> String {
+    crate::create::menu::path::date_text(i64::try_from(blocktime / 86_400).unwrap_or(0))
+}
 /// The Activity card's heading (W-A2-2): the list is the coins held, not a transaction history.
 pub const ACTIVITY_HEADING: &str = "Activity";
 /// The line under that heading (W-A2-2).

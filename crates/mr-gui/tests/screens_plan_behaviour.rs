@@ -1653,12 +1653,18 @@ const T_WS_15: &str = "Each shows you what changes and the fee, then saves the t
 fn canvas_c3b_g2_w3_card_order_and_presses() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let app = wallet_with(Epoch(2), Epoch(1));
-    assert!(!app.global::<ShellBridge>().get_wallet_is_wait(), "a date wallet");
+    assert!(
+        !app.global::<ShellBridge>().get_wallet_is_wait(),
+        "a date wallet"
+    );
     let (mv, rf) = (
         button(&app, "Move forward").absolute_position(),
         button(&app, "Refresh the wait").absolute_position(),
     );
-    assert!(mv.y < rf.y, "Move forward above Refresh the wait: {mv:?} {rf:?}");
+    assert!(
+        mv.y < rf.y,
+        "Move forward above Refresh the wait: {mv:?} {rf:?}"
+    );
     // (Each button's press is pinned by scpp_action_buttons_open_step1 on the wait wallet, where both are on;
     // a date wallet's Refresh is off and the fixture's Move forward is off too, so no press opens there.)
 }

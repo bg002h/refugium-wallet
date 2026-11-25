@@ -17,6 +17,8 @@ pub struct Coin {
     pub sats: u64,
     /// Its confirmations (0 = unconfirmed).
     pub confirmations: u64,
+    /// The `blocktime` Core gave its confirming block (G2-W7); `None` when asked and not answered, or not asked.
+    pub block_time: Option<u64>,
 }
 
 /// What the wallet screen is drawn from.
@@ -441,7 +443,10 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         };
         s.activity.push(ActivityRow {
             what: texts::ACTIVITY_COIN.to_owned(),
-            when: texts::confirmations(coin.confirmations),
+            when: coin.block_time.map_or_else(
+                || texts::confirmations(coin.confirmations),
+                texts::block_date,
+            ),
             block: format::block(h as i64),
             amount,
             opens,

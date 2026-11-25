@@ -955,6 +955,7 @@ impl<'a> Wal<'a> {
             .map(|&(sats, confirmations)| Coin {
                 sats,
                 confirmations,
+                block_time: None,
             })
             .collect();
         wallet_screen(&WalletInput {
@@ -1532,7 +1533,11 @@ impl<'a> Act<'a> {
 /// (label, enabled, line or reason) of the four buttons, in the fixed order Receive, Send, Refresh the wait,
 /// Move forward (a date wallet's card lists the last two the other way round: G2-W3, tested on its own).
 fn lines(a: &Actions) -> Vec<(String, bool, String)> {
-    let rank = |l: &str| ["Receive", "Send", "Refresh the wait", "Move forward"].iter().position(|x| *x == l);
+    let rank = |l: &str| {
+        ["Receive", "Send", "Refresh the wait", "Move forward"]
+            .iter()
+            .position(|x| *x == l)
+    };
     let mut v: Vec<_> = a
         .controls
         .iter()
@@ -2184,10 +2189,7 @@ fn scpp_receive_address_stays() {
 #[test]
 fn scpp_r14_receive_buttons() {
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
-    for (start, button) in [
-        (ShowNext, "Receive"),
-        (Recheck, "Recheck balance"),
-    ] {
+    for (start, button) in [(ShowNext, "Receive"), (Recheck, "Recheck balance")] {
         let (mut b, m, mut node, sc) = amounts_a();
         sc.reply(
             Method::GetBlockchainInfo,
@@ -3819,10 +3821,7 @@ fn scp_r14_names_pressed_button() {
     );
     // T-RH-02's read, and a read a Recheck press started.
     use refugium_view::balance::ReceiveStart::{Recheck, ShowNext};
-    for (start, button) in [
-        (ShowNext, "Receive"),
-        (Recheck, "Recheck balance"),
-    ] {
+    for (start, button) in [(ShowNext, "Receive"), (Recheck, "Recheck balance")] {
         let sc = f.sc.clone();
         sc.clear();
         syncing(&sc);

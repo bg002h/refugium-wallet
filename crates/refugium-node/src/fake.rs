@@ -275,6 +275,13 @@ impl ScriptedCore {
         let hold = {
             let mut s = self.script();
             s.events.push(event);
+            // `gettransaction` only dates an Activity row (C3b, G2-W7): unless the script's next step
+            // answers it, it gets no reply and takes no hold meant for a call after it.
+            if method == Method::GetTransaction
+                && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
+            {
+                return Err(Failure::NoReply);
+            }
             match s.steps.front() {
                 Some(Step::Hold(_)) => match s.steps.pop_front() {
                     Some(Step::Hold(rx)) => Some(rx),

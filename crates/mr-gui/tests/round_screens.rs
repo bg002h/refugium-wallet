@@ -1332,7 +1332,9 @@ fn round_entry_points() {
             Method::GetBlockchainInfo,
             Method::GetWalletInfo,
             Method::ListUnspent,
-            Method::GetBalances
+            Method::GetBalances,
+            // G2-W7: one gettransaction for the confirmed coin's txid.
+            Method::GetTransaction
         ],
         "opening Balance runs its read"
     );

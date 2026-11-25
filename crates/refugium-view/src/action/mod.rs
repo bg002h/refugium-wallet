@@ -508,6 +508,7 @@ impl ActionModel {
             coins.push(Coin {
                 sats: m.sats,
                 confirmations: m.confirmations,
+                block_time: None,
             });
             outpoints.push(Some(m.outpoint.clone()));
         }

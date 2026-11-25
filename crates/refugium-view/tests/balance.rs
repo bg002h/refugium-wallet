@@ -675,7 +675,9 @@ fn balance_reads() {
             Method::GetBlockchainInfo,
             Method::GetWalletInfo,
             Method::ListUnspent,
-            Method::GetBalances
+            Method::GetBalances,
+            // G2-W7: once per distinct confirmed txid (here one, unanswered by the script).
+            Method::GetTransaction
         ],
         "opening Balance reads"
     );
@@ -693,7 +695,11 @@ fn balance_reads() {
     let n = sc.events().len();
     script_read_a(&sc);
     read(&mut b, &m, &mut node, &sc).unwrap();
-    assert_eq!(methods_from(&sc, n).len(), 4, "Refresh reads");
+    assert_eq!(
+        methods_from(&sc, n).len(),
+        5,
+        "Refresh reads (the fifth is G2-W7's gettransaction)"
+    );
 
     // Nothing reads by itself: no call in the next 6 seconds, none when the
     // clock is 61 minutes later.
@@ -1080,4 +1086,78 @@ fn balance_no_unplaced_line_when_all_placed() {
     read(&mut b, &m, &mut node, &sc).unwrap();
     let s = view(&b, &m, &node).sums.expect("amounts");
     assert!(s.unplaced.is_empty());
+}
+
+// ---- C3b item 3 (G2-W7): the Activity list's WHEN is the confirming block's date --------------------
+
+/// A read of one confirmed coin (3 confirmations) and one unconfirmed one on member (0, 0), then the wallet
+/// screen's Activity rows `(what, when)`, with the Core's `gettransaction` answer scripted by `answer`.
+fn activity_after(answer: impl FnOnce(&ScriptedCore)) -> (Vec<(String, String)>, u64, usize) {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            utxo("0.00150000", 3, &[&d(0)]),
+            utxo("0.00020000", 0, &[&d(0)]),
+        ]),
+        &balances("0.00150000", "0.00020000"),
+    );
+    answer(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let asked = sc
+        .calls()
+        .iter()
+        .filter(|c| **c == Method::GetTransaction)
+        .count();
+    let confirmed = view(&b, &m, &node).sums.expect("amounts").confirmed;
+    let s = b.wallet_screen(&m, &node, 0, 0, "R").expect("the screen");
+    (
+        s.activity
+            .iter()
+            .map(|r| (r.what.clone(), r.when.clone()))
+            .collect(),
+        confirmed,
+        asked,
+    )
+}
+
+/// G2-W7 (a): a `gettransaction` reply with `blocktime` 1700000000 gives the confirmed coin's WHEN "2023-11-14"
+/// (UTC), asked once for the one confirmed txid; the unconfirmed row keeps its built text (c).
+#[test]
+fn canvas_c3b_g2_w7_when_is_the_block_date() {
+    let (rows, _, asked) = activity_after(|sc| {
+        sc.reply(
+            Method::GetTransaction,
+            json!({"confirmations": 3, "blocktime": 1_700_000_000u64, "blockheight": 324_698}),
+        );
+    });
+    assert_eq!(asked, 1, "one gettransaction, for the confirmed txid");
+    let coin = rows.iter().find(|r| r.0 == "Coin").expect("the coin");
+    assert_eq!(coin.1, "2023-11-14");
+    let pending = rows
+        .iter()
+        .find(|r| r.0 == "Coin, unconfirmed")
+        .expect("the unconfirmed coin");
+    assert_eq!(pending.1, "", "(c) an unconfirmed row keeps its built text");
+}
+
+/// G2-W7 (b): the reply failing leaves "3 confirmations" and every amount as it was.
+#[test]
+fn canvas_c3b_g2_w7_failed_answer_keeps_confirmations_and_amounts() {
+    let (rows, confirmed, _) = activity_after(|sc| {
+        sc.fail(
+            Method::GetTransaction,
+            rpc(-5, "Invalid or non-wallet transaction id"),
+        );
+    });
+    let coin = rows.iter().find(|r| r.0 == "Coin").expect("the coin");
+    assert_eq!(coin.1, "3 confirmations");
+    let (_, plain, _) = activity_after(|_| {});
+    assert_eq!(
+        confirmed, plain,
+        "the amounts are the same with no answer at all"
+    );
+    assert_eq!(confirmed, 150_000);
 }

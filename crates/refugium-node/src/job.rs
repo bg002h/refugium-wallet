@@ -288,7 +288,19 @@ impl<'a> JobRun<'a> {
                 Ok(raw)
             }
             (r, _) => {
-                if r.ends_job() {
+                // C3b item 3 (G2-W7): a `gettransaction` that gets no usable answer (it only dates an
+                // Activity row) never ends the job, unless the cookie or its login is the trouble.
+                let soft = method == Method::GetTransaction
+                    && !matches!(
+                        &r,
+                        Reply::NotReachable {
+                            reason: Reason::U1 { .. }
+                                | Reason::U1a { .. }
+                                | Reason::U5 { .. }
+                                | Reason::U7
+                        }
+                    );
+                if r.ends_job() && !soft {
                     self.ended = Some(r.clone());
                 }
                 Err(r)
