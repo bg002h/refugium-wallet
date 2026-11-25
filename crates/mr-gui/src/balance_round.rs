@@ -721,6 +721,7 @@ fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
         big: t.big.as_str().into(),
         small: t.small.as_str().into(),
         shield: t.shield,
+        dot: t.dot,
     }
 }
 

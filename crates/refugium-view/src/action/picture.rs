@@ -37,6 +37,9 @@ pub struct TileView {
     pub small: String,
     /// Origin's calendar page draws the shield instead of a numeral.
     pub shield: bool,
+    /// An open ring's solid centre dot, as the wallet's open ring draws it (Q14): an amber ring
+    /// with no arc and no figure.
+    pub dot: bool,
 }
 
 /// The time line under the picture (Refresh with a running wait).
@@ -164,13 +167,24 @@ pub fn ring_centre(left: u64, wait: u64) -> (String, String) {
 
 /// The ring of a wait still running or full again.
 fn ring(left: u64, of: u64, arc: Option<u32>, amber: bool) -> TileView {
+    // No arc: the open ring, an empty amber ring with the wallet's centre dot, no figure (Q12, Q14, Q15).
+    let open = arc.is_none();
     TileView {
         ring: true,
         amber,
         arc,
-        big: left.to_string(),
-        small: format!("of {of} months left"),
+        big: if open {
+            String::new()
+        } else {
+            left.to_string()
+        },
+        small: if open {
+            String::new()
+        } else {
+            format!("of {of} months left")
+        },
         shield: false,
+        dot: open,
     }
 }
 
@@ -182,6 +196,7 @@ fn calendar(e: u64, amber: bool) -> TileView {
         big: epoch_numeral(e),
         small: String::new(),
         shield: e == 0,
+        dot: false,
     }
 }
 
@@ -740,7 +755,7 @@ mod tests {
             f.mediantime = 1_763_000_000;
             let p = picture(&f).unwrap();
             assert!(
-                p.after.amber && p.after.big == "0",
+                p.after.amber && p.after.big.is_empty() && p.after.dot,
                 "open: {:?} {}",
                 p.after,
                 p.after_caption

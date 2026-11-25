@@ -104,7 +104,7 @@ component StatePill inherits Rectangle {
     border-radius: 999px;
     background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
     border-width: root.kind == 2 || root.kind == 5 ? 0px : 1px;
-    border-color: Theme.amber;
+    border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
     pill := Text {
         text: root.text;
         horizontal-alignment: center;
@@ -112,7 +112,7 @@ component StatePill inherits Rectangle {
         font-family: Theme.body;
         font-size: Theme.tag-min;
         font-weight: 600;
-        color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : Theme.amber;
+        color: root.kind == 2 ? Theme.on-amber : root.kind == 5 ? Theme.on-frost : root.kind == 1 ? Theme.caption : Theme.amber;
         accessible-role: none;
     }
 }
@@ -665,6 +665,8 @@ component ActivityCard inherits Card {
 }
 
 component ReceiveCard inherits Card {
+    // G2-N4: a floor under the card, so "Open Epoch <D>" and the heading never run past it.
+    min-width: 240px;
     in property <bool> receive-on;
     in property <int> focus-tick;
     // The section's place in the window, for the actions card's Receive (go-receive).
