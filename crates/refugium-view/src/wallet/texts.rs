@@ -107,7 +107,7 @@ pub fn card_open_calendar(epoch: &str, date: &str) -> String {
     format!("{epoch} itself opened to your heirs on {date}, so the wait no longer holds them back.")
 }
 /// `card_open_epoch` when only some heirs' paths have opened (Brian 2026-11-25, "Name the heirs"): `who` is
-/// "Heir 2" or "Heir 1 and Heir 2", the labels the who-rows use.
+/// "Heir 2", "Heir 1 and Heir 2" or "Heir 1, Heir 2 and Heir 3", the labels the who-rows use.
 pub fn card_open_epoch_named(epoch: &str, who: &str, about: &str) -> String {
     format!("{epoch} itself opened to {who} at {about}, so the wait no longer holds {who} back.")
 }
