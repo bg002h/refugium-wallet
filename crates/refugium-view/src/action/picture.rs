@@ -142,7 +142,9 @@ fn about(h: u64, f: &Facts) -> Option<String> {
 /// "or on <E>'s date if that comes first" (the board's text; `e` is the epoch's title), a calendar
 /// floor "or on <E>'s date, <D>, if that comes first", both "or at block N or on D, if either
 /// comes first"; the calendar date is never dropped. A height date equal to the opening `h`
-/// already shown is left out; `None` when nothing is left (W-E7, W-E8).
+/// already shown is left out; `None` when nothing is left (W-E7, W-E8). Both kinds with the block
+/// date dropped as the opening shown stay as before, "or on D if that comes first" (ruling 2's
+/// table "Both: unchanged"; SPEC_screens_plan.md:606).
 fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
     let block = r
         .epoch_date
@@ -151,6 +153,8 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
     match (block, &r.calendar_date) {
         (Some(b), Some(c)) => Some(format!("or at {b} or on {c}, if either comes first")),
         (Some(_), None) => Some(format!("or on {e}'s date if that comes first")),
+        // Both kinds, the block date is the opening shown: unchanged (ruling 2 "Both").
+        (None, Some(c)) if r.epoch_date.is_some() => Some(format!("or on {c} if that comes first")),
         (None, Some(c)) => Some(format!("or on {e}'s date, {c}, if that comes first")),
         (None, None) => None,
     }
@@ -596,7 +600,12 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             if f.unconfirmed == 0 {
                 rows.push(row(
                     &format!("After this, the {} cell", epoch_title(f.e)),
-                    "Empty; the arrival banner clears".to_owned(),
+                    if f.src_kind == Some(Kind::Open) {
+                        "Empty; the arrival banner clears"
+                    } else {
+                        "Empty"
+                    }
+                    .to_owned(),
                 ));
             }
         }
@@ -753,6 +762,7 @@ mod tests {
             f.kind = ActionKind::Move;
             f.t = 2;
             f.unconfirmed = unconfirmed;
+            f.src_kind = Some(Kind::Open);
             details(&f).iter().any(|r| r.value == EMPTY_ROW)
         };
         assert!(has(0));
@@ -871,7 +881,12 @@ mod tests {
             p.before_caption
         );
         let d = details(&f);
-        assert!(d.iter().any(|r| r.value == EMPTY_ROW), "{d:?}");
+        let r = d
+            .iter()
+            .find(|r| r.label.starts_with("After this, the"))
+            .expect("the cell row");
+        assert_eq!(r.value, "Empty", "{d:?}");
+        assert!(!r.value.contains("banner"), "{d:?}");
     }
 
     const TGT_NEXT: &str = "member (1, 1) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,312,560 (estimated between 2035-11-27 and 2036-05-26); shape 0 (id 00000000)";
@@ -911,6 +926,15 @@ mod tests {
             let d = details(&f);
             assert!(d.iter().any(|r| r.value.contains(c)), "{d:?}");
         }
+        let mut f = facts(Some(100), None);
+        f.src_label = shown;
+        let p = picture(&f).unwrap();
+        assert!(
+            p.after_caption
+                .ends_with(", or on 2024-03-01 if that comes first"),
+            "{}",
+            p.after_caption
+        );
     }
 
     /// W-F8 (review s2 I2b): the After ring follows the Not-before height too: a coin confirmed at

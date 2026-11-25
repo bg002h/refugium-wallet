@@ -15,7 +15,7 @@ component CrumbLink inherits Rectangle {
     in property <string> label;
     callback clicked;
     horizontal-stretch: 0;
-    min-width: txt.preferred-width;
+    min-width: max(Theme.min-target, txt.preferred-width);
     min-height: Theme.min-target;
     accessible-role: button;
     accessible-label: root.label;
