@@ -149,7 +149,7 @@ export component TextLines inherits VerticalLayout {
     // block (R-4).
     in property <string> rest;
     in property <[string]> elapsed;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     if root.amber && root.lines.length > 0: lines-amber := SelectableNotice { text: root.lines[0]; font-size: Theme.body-size; }
     if root.rest != "": lines-body := SelectableText {
         text: root.rest;
@@ -173,7 +173,7 @@ export component RefreshRow inherits VerticalLayout {
     // A counter: each change moves the keyboard focus to the button (GR-10.5).
     in property <int> grab: 0;
     callback pressed();
-    spacing: 8px;
+    spacing: Theme.sp-8;
     HorizontalLayout {
         alignment: start;
         WizButton {
@@ -195,8 +195,8 @@ component PanelCard inherits Rectangle {
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
-        padding: 18px;
-        spacing: 12px;
+        padding: Theme.sp-18;
+        spacing: Theme.sp-12;
         alignment: start;
         @children
     }
@@ -205,8 +205,8 @@ component PanelCard inherits Rectangle {
 export component BalanceScreen inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
+        padding: Theme.sp-32;
+        spacing: Theme.sp-18;
         alignment: start;
         // The eyebrow above the title (board D1, architect Q25).
         Text {
@@ -218,10 +218,10 @@ export component BalanceScreen inherits RoundPage {
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         HorizontalLayout {
-            spacing: 24px;
+            spacing: Theme.sp-24;
             PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
             VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 alignment: start;
                 dashboard-total := SelectableText {
                     text: BalanceBridge.total-line;
@@ -321,9 +321,9 @@ export component BalanceScreen inherits RoundPage {
         if GridBridge.shown: GridPanel { }
         if GridBridge.shown: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {
-            spacing: 14px;
+            spacing: Theme.sp-14;
             HorizontalLayout {
-                spacing: 32px;
+                spacing: Theme.sp-32;
                 alignment: start;
                 VerticalLayout {
                     Muted { text: BalanceBridge.confirmed-label; }

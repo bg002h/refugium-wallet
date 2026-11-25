@@ -977,7 +977,7 @@ export component TickBox inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        spacing: 10px;
+        spacing: Theme.sp-10;
         alignment: start;
         Rectangle {
             width: 22px;
@@ -1081,9 +1081,9 @@ export component ShapeCard inherits Rectangle {
     }
     VerticalLayout {
         padding: 22px;
-        spacing: 14px;
+        spacing: Theme.sp-14;
         HorizontalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             alignment: start;
             SectionTitle {
                 text: root.card.title;
@@ -1098,8 +1098,8 @@ export component ShapeCard inherits Rectangle {
                     HorizontalLayout {
                         padding-top: 3px;
                         padding-bottom: 3px;
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: Theme.sp-8;
+                        padding-right: Theme.sp-8;
                         Text {
                             text: "Selected";
                             font-family: Theme.body;
@@ -1124,16 +1124,16 @@ export component ShapeCard inherits Rectangle {
             accessible-role: none;
         }
         VerticalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             Rectangle { height: 1px; background: Theme.line-soft; }
             VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 // W-E1: the rows keep their own height at the card's top, and each dot
                 // stands at the middle of its text's first line (a row stretched by a
                 // taller neighbour card drew the dot below the text).
                 alignment: start;
                 for l in root.card.lines: HorizontalLayout {
-                    spacing: 10px;
+                    spacing: Theme.sp-10;
                     VerticalLayout {
                         alignment: start;
                         padding-top: 5px;
@@ -1180,13 +1180,13 @@ component Step1 inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         // The cleared-keys notice, under the intro (§8.3, D24-E23).
         if CreateBridge.cleared-notice != "": create-cleared-notice := SelectableNotice { text: CreateBridge.cleared-notice; }
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         // The detail switch: a pill group (§8.3 "Step 1's cards").
         VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             HorizontalLayout {
                 alignment: start;
                 PillGroup {
@@ -1228,14 +1228,14 @@ component Step1 inherits VerticalLayout {
                 y: 0px;
                 width: parent.width;
                 height: self.preferred-height;
-                spacing: 16px;
+                spacing: Theme.sp-16;
                 for r in ceil(CreateBridge.presets.length / card-rows.per-row): HorizontalLayout {
                     alignment: start;
                     for p[i] in CreateBridge.presets: HorizontalLayout {
                         property <bool> here: i >= r * card-rows.per-row
                             && i < (r + 1) * card-rows.per-row;
                         padding-right: here && i + 1 < (r + 1) * card-rows.per-row
-                            && i + 1 < CreateBridge.presets.length ? 16px : 0px;
+                            && i + 1 < CreateBridge.presets.length ? Theme.sp-16 : 0px;
                         if here: ShapeCard {
                             width: card-rows.card-width;
                             card: p;
@@ -1248,7 +1248,7 @@ component Step1 inherits VerticalLayout {
             }
         }
         if CreateBridge.advanced: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Muted { text: "Slot table"; }
             // Wrapping as every pill row does (D24-E33 (14)).
             PillRow {
@@ -1270,7 +1270,7 @@ component Step1 inherits VerticalLayout {
         if CreateBridge.step1-details-open: ArriveIn {
             length: Motion.reveal;
             VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 for l in CreateBridge.step1-details: Muted { text: l; }
             }
         }
@@ -1321,8 +1321,8 @@ export component QuietButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: Theme.sp-12;
+        padding-right: Theme.sp-12;
         Text {
             text: root.label;
             vertical-alignment: center;
@@ -1347,8 +1347,8 @@ component GlanceCard inherits Rectangle {
     border-color: Theme.line;
     border-radius: 16px;
     VerticalLayout {
-        padding: 20px;
-        spacing: 12px;
+        padding: Theme.sp-20;
+        spacing: Theme.sp-12;
         SectionTitle { text: "Your Refugium at a glance"; }
         Rectangle {
             min-height: table.preferred-height;
@@ -1362,9 +1362,9 @@ component GlanceCard inherits Rectangle {
                 y: 0px;
                 width: parent.width;
                 height: self.preferred-height;
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     for h[i] in ["SEAT", "SPENDS", "SEED", "HELD BY"]: Text {
                         width: i == 2 ? 64px : i == 1 ? table.spends-w : table.seat-w;
                         text: h;
@@ -1376,7 +1376,7 @@ component GlanceCard inherits Rectangle {
                     }
                 }
                 for r in CreateBridge.glance-rows: HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     Text { width: table.seat-w; text: r.seat; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                     Text { width: table.spends-w; text: r.spends; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                     Text { width: 64px; text: r.seed; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
@@ -1400,7 +1400,7 @@ component GlanceCard inherits Rectangle {
 // spoken as one that can expand; open, mr's seed-letter table verbatim. Its
 // state is the session's (CreateBridge.letter-table-open, R-10); no call.
 component LetterTableDisclosure inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     HorizontalLayout {
         alignment: start;
         IceButton {
@@ -1425,10 +1425,10 @@ component PersonCard inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-10;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             RowTitle {
                 text: root.person.title;
                 vertical-alignment: center;
@@ -1444,7 +1444,7 @@ component PersonCard inherits Rectangle {
         }
         Muted { text: CreateBridge.roles-label; }
         HorizontalLayout {
-            spacing: 24px;
+            spacing: Theme.sp-24;
             alignment: start;
             for b[bi] in root.person.boxes: TickBox {
                 label: b.label;
@@ -1475,7 +1475,7 @@ component PersonCard inherits Rectangle {
         // M-1). The sets sit in a plain rectangle with its own minimum width,
         // so they follow the width they are given instead of setting it.
         for set in root.person.sets: VerticalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             Muted { text: set.label; }
             Rectangle {
                 property <int> per-row: max(1, floor((self.width + 16px) / 60px));
@@ -1499,7 +1499,7 @@ component PersonCard inherits Rectangle {
             for n in set.notices: create-gate-notice := SelectableNotice { text: n; }
         }
         if root.person.is-heir: VerticalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
@@ -1529,7 +1529,7 @@ component PersonCard inherits Rectangle {
 component SeatPicker inherits VerticalLayout {
     in property <CrSeat> seat;
     in property <int> index;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     RowTitle { text: root.seat.name; }
     Muted { text: root.seat.spends; }
     if root.seat.choices.length == 0: Muted { text: "Tick a seed letter for a person above first."; }
@@ -1556,10 +1556,10 @@ component MenuPersonCard inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-10;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             RowTitle {
                 text: root.person.title;
                 vertical-alignment: center;
@@ -1575,7 +1575,7 @@ component MenuPersonCard inherits Rectangle {
         }
         Muted { text: CreateBridge.roles-label; }
         HorizontalLayout {
-            spacing: 24px;
+            spacing: Theme.sp-24;
             alignment: start;
             for r[ri] in root.person.roles: TickBox {
                 label: r.label;
@@ -1594,7 +1594,7 @@ component MenuPersonCard inherits Rectangle {
             edited(t) => { CreateBridge.set-person-name(root.person.id, t); }
         }
         if root.person.is-heir: VerticalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             Muted { text: "How this heir's Refugium plate is kept"; }
             PillRow {
                 for m in root.person.modes: Pill {
@@ -1624,7 +1624,7 @@ component MenuPeople inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if CreateBridge.cleared-notice != "": SelectableNotice { text: CreateBridge.cleared-notice; }
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         Text {
@@ -1635,7 +1635,7 @@ component MenuPeople inherits VerticalLayout {
             wrap: word-wrap;
         }
         for p in CreateBridge.people: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             MenuPersonCard { person: p; }
             for n in p.notices: SelectableNotice { text: n; }
         }
@@ -1654,7 +1654,7 @@ component Step2 inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if CreateBridge.cleared-notice != "": create-cleared-notice := SelectableNotice { text: CreateBridge.cleared-notice; }
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         GlanceCard { }
@@ -1668,7 +1668,7 @@ component Step2 inherits VerticalLayout {
         Muted { text: CreateBridge.letter-help; }
         LetterTableDisclosure { }
         for row in CreateBridge.rows: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             PersonCard { person: row; }
             // The role and second-Creator texts under the row's card.
             for n in row.card-notices: create-gate-notice := SelectableNotice { text: n; }
@@ -1701,12 +1701,12 @@ component KeySeatBlock inherits VerticalLayout {
     // mr's line is shown but gives no path for this seat (D24-E20): the
     // hint, not a selectable block.
     in property <bool> see-details;
-    spacing: 6px;
+    spacing: Theme.sp-6;
     RowTitle { text: root.line; }
     if root.spends != "": Muted { text: root.spends; }
     if root.see-details: Muted { text: "Path: see Show details"; }
     if root.path != "": HorizontalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         alignment: start;
         Text {
             text: "Path:";
@@ -1723,7 +1723,7 @@ component KeySeatBlock inherits VerticalLayout {
 // tick; last on step 3 whatever the path line shows [D24-E33 (11)]; none is
 // a selectable block.
 component OtherCards inherits VerticalLayout {
-    spacing: 10px;
+    spacing: Theme.sp-10;
     SectionTitle { text: CreateBridge.other-cards-title; }
     Muted { text: CreateBridge.other-cards-text; }
     TickBox {
@@ -1738,17 +1738,17 @@ component OtherCards inherits VerticalLayout {
 component MenuEdPart inherits VerticalLayout {
     in property <CrEdPart> part;
     in property <int> path;
-    spacing: 6px;
+    spacing: Theme.sp-6;
     if root.part.kind == 0: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         RowTitle { text: root.part.label; }
         Muted { text: root.part.hint; }
     }
     if root.part.kind == 1: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         Muted { text: root.part.label; }
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             alignment: start;
             QuietButton {
                 label: "−";
@@ -1774,7 +1774,7 @@ component MenuEdPart inherits VerticalLayout {
         }
     }
     if root.part.kind == 2: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         Muted { text: root.part.label; }
         PillRow {
             for m in root.part.pills: Pill {
@@ -1787,7 +1787,7 @@ component MenuEdPart inherits VerticalLayout {
         }
     }
     if root.part.kind == 3: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         GuardedField {
             // Typing drops the `text:` binding; a model-side change (a unit
             // switch empties the waits) must still reach the field.
@@ -1803,7 +1803,7 @@ component MenuEdPart inherits VerticalLayout {
         if root.part.refusal == "" && root.part.hint != "": Muted { text: root.part.hint; }
     }
     if root.part.kind == 4 || root.part.kind == 5: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         TickBox {
             label: root.part.label;
             checked: root.part.on;
@@ -1843,7 +1843,7 @@ component MenuPicker inherits VerticalLayout {
     in property <CrPicker> picker;
     // The kind whose "About" text is open, or -1; the picker's own state.
     property <int> about: -1;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     RowTitle { text: root.picker.title; }
     for p in root.picker.people: TickBox {
         label: p.label;
@@ -1855,7 +1855,7 @@ component MenuPicker inherits VerticalLayout {
     if root.picker.hint != "": Muted { text: root.picker.hint; }
     PillRow {
         for k in root.picker.kinds: HorizontalLayout {
-            spacing: 2px;
+            spacing: Theme.sp-2;
             Pill {
                 label: k.label;
                 chosen: k.chosen;
@@ -1879,7 +1879,7 @@ component MenuPicker inherits VerticalLayout {
     }
     for line in root.picker.reason-lines: Muted { text: line; }
     HorizontalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         alignment: start;
         IceButton {
             label: "Add this path";
@@ -1903,8 +1903,8 @@ component MenuRefuge inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-10;
         GuardedField {
             holds-name: true;
             label: "Refuge name";
@@ -1916,9 +1916,9 @@ component MenuRefuge inherits Rectangle {
         if root.refuge.lock != "": Muted { text: root.refuge.lock; }
         if root.refuge.name-refusal != "": SelectableNotice { text: root.refuge.name-refusal; }
         for p[pi] in root.refuge.paths: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 RowTitle {
                     text: p.row;
                     vertical-alignment: center;
@@ -1938,7 +1938,7 @@ component MenuRefuge inherits Rectangle {
                 }
             }
             if p.editing: VerticalLayout {
-                spacing: 10px;
+                spacing: Theme.sp-10;
                 for part in p.parts: MenuEdPart { part: part; path: p.id; }
                 IceButton {
                     label: "Done";
@@ -1979,13 +1979,13 @@ component MenuBand inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 16px;
-        spacing: 12px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-12;
         SectionTitle { text: root.band.title; }
         Muted { text: root.band.caption; }
         for r in root.band.refuges: MenuRefuge { refuge: r; }
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             alignment: start;
             for o in root.band.offers: IceButton {
                 label: o.label;
@@ -2009,12 +2009,12 @@ component MenuPlane inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         for n in CreateBridge.plane-notices: SelectableNotice { text: n; }
         Muted { text: CreateBridge.axis-above; }
         for b[bi] in CreateBridge.bands: VerticalLayout {
-            spacing: 14px;
+            spacing: Theme.sp-14;
             MenuBand { band: b; }
             if bi == 0 && CreateBridge.cap-reason != "": Muted { text: CreateBridge.cap-reason; }
         }
@@ -2036,7 +2036,7 @@ component Body inherits Text {
 component CommandRow inherits HorizontalLayout {
     in property <string> text;
     in property <string> spoken;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     SelectableText { text: root.text; horizontal-stretch: 1; }
     IceButton {
         label: "Copy";
@@ -2065,7 +2065,7 @@ component SeedBlock inherits VerticalLayout {
     // The words disclosure's state; the block outlasts a letter change, so a
     // redraw keeps it open or closed as it was (S5-5).
     in-out property <bool> words-open: false;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     RowTitle { text: root.block.title; }
     Muted { text: "How it is made"; }
     PillRow {
@@ -2082,7 +2082,7 @@ component SeedBlock inherits VerticalLayout {
     Muted { text: "Letter"; }
     if root.block.letter-line != "": Muted { text: root.block.letter-line; }
     if root.block.show-brought: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         Body { text: root.block.brought-label; }
         PillRow {
             for c in root.block.brought: Pill {
@@ -2120,7 +2120,7 @@ component SeedBlock inherits VerticalLayout {
         }
     }
     if root.words-open: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         Body { text: root.block.words-flip; }
         for w in root.block.words: Mono { text: w; }
     }
@@ -2131,7 +2131,7 @@ component SeedBlock inherits VerticalLayout {
 component SitCommandRow inherits HorizontalLayout {
     in property <string> command;
     callback copy();
-    spacing: 12px;
+    spacing: Theme.sp-12;
     SelectableText { text: root.command; horizontal-stretch: 1; }
     IceButton {
         label: CreateBridge.sitting-copy-label;
@@ -2142,12 +2142,12 @@ component SitCommandRow inherits HorizontalLayout {
 // W2-10: one warning per plate the sitting left unchecked, each with "Check this plate",
 // and what the check showed. Shown at step 4, above Mint and at step 6.
 component PlateBlock inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     for p in CreateBridge.plates: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         if p.done: Body { text: p.done-text; }
         if !p.done: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             SelectableNotice { text: p.warning; }
             HorizontalLayout {
                 alignment: start;
@@ -2158,7 +2158,7 @@ component PlateBlock inherits VerticalLayout {
             }
             // Nothing is judged while typing: "Check", or Enter, runs the one check.
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 code-field := GuardedField {
                     holds-name: true;
                     label: CreateBridge.plate-code-label;
@@ -2179,7 +2179,7 @@ component PlateBlock inherits VerticalLayout {
             Body { text: p.holder-prompt; }
             Muted { text: p.holder-hint; }
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 holder-field := GuardedField {
                     holds-name: true;
                     label: CreateBridge.plate-holder-label;
@@ -2212,9 +2212,9 @@ component PlateBlock inherits VerticalLayout {
 // W2-11: the root label plate's offer on the Mint and kit pages: W2-L-01 and its action,
 // T24's warning with "Add the label plate" and "Cancel", then W2-L-02 or W2-L-03.
 component LabelBlock inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     if CreateBridge.label-offer-body != "": VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         Body { text: CreateBridge.label-offer-body; }
         if !CreateBridge.label-confirming: HorizontalLayout {
             alignment: start;
@@ -2224,11 +2224,11 @@ component LabelBlock inherits VerticalLayout {
             }
         }
         if CreateBridge.label-confirming: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             SelectableNotice { text: CreateBridge.label-confirm-warning; }
             HorizontalLayout {
                 alignment: start;
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 IceButton {
                     label: CreateBridge.label-add-label;
                     clicked => { CreateBridge.label-add(); }
@@ -2248,7 +2248,7 @@ component LabelBlock inherits VerticalLayout {
 // (a parent made in the sitting), "A plate for it" and the hints. Each select is a row of
 // pills; the heading is its label and each pill is spoken with it.
 component PhoneBlock inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     Body { text: CreateBridge.phone-question; }
     PillRow {
         Pill {
@@ -2269,7 +2269,7 @@ component PhoneBlock inherits VerticalLayout {
         }
     }
     if CreateBridge.phone-on: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         Muted { text: CreateBridge.phone-whose-label; }
         PillRow {
             for c[i] in CreateBridge.phone-whose: Pill {
@@ -2318,7 +2318,7 @@ component PhoneBlock inherits VerticalLayout {
 // W2-12's closing check on steps 5 and 6: its lines, and "Read the closing result" or "Write
 // the closing file again" while one is offered.
 component ClosingBlock inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     for l in CreateBridge.closing-lines: SelectableNotice { text: l; }
     if CreateBridge.closing-action != "": HorizontalLayout {
         alignment: start;
@@ -2333,7 +2333,7 @@ component ClosingBlock inherits VerticalLayout {
 // W2-13 (step 5, after W2-C-05): spend or watch; Spend is shown disabled with its reason, and
 // Watch only asks which account the phone wallet's first address matches.
 component SpendWatchBlock inherits VerticalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     Body { text: CreateBridge.sw-body; }
     PillRow {
         Pill {
@@ -2350,7 +2350,7 @@ component SpendWatchBlock inherits VerticalLayout {
     }
     Muted { text: CreateBridge.sw-spend-reason; }
     if CreateBridge.sw-watch: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         Body { text: CreateBridge.sw-question; }
         for a[i] in CreateBridge.sw-accounts: HorizontalLayout {
             alignment: start;
@@ -2381,7 +2381,7 @@ component Step3 inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
         // Build my own's step 4 (S5-1): "Letters and key order" (the
         // explanation, S5-2), "Your seeds" (the seed blocks, S4-7, S5-5),
@@ -2389,24 +2389,24 @@ component Step3 inherits VerticalLayout {
         // blocks; the key-record text comes after them.
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-letters; }
         if CreateBridge.bmo: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for e in CreateBridge.explanation: Body { text: e; }
         }
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-seeds; }
         for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
         if CreateBridge.show-make: SectionTitle { text: CreateBridge.h-make; }
         if CreateBridge.show-make: VerticalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             Body { text: CreateBridge.make-lead; }
             VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 for p in CreateBridge.make-program: Piece { piece: p; }
             }
             for ms in CreateBridge.make-seeds: VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 RowTitle { text: ms.heading; }
                 VerticalLayout {
-                    spacing: 8px;
+                    spacing: Theme.sp-8;
                     for p in ms.pieces: Piece { piece: p; }
                 }
             }
@@ -2415,7 +2415,7 @@ component Step3 inherits VerticalLayout {
         // body comes with the export, step A3).
         if CreateBridge.show-root: SectionTitle { text: CreateBridge.h-root; }
         if CreateBridge.show-root: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Body { text: CreateBridge.root-line; }
             Muted { text: CreateBridge.root-hint; }
         }
@@ -2423,19 +2423,19 @@ component Step3 inherits VerticalLayout {
         if CreateBridge.show-phone: PhoneBlock { }
         if CreateBridge.show-plates: SectionTitle { text: CreateBridge.h-plates; }
         if CreateBridge.show-plates: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Body { text: CreateBridge.plates-line; }
             Muted { text: CreateBridge.plates-hint; }
         }
         if CreateBridge.show-sitting: SectionTitle { text: CreateBridge.h-sitting; }
         if CreateBridge.show-sitting: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Body { text: CreateBridge.sitting-body; }
             if CreateBridge.sitting-warning != "": SelectableNotice { text: CreateBridge.sitting-warning; }
             for l in CreateBridge.sitting-refusal: SelectableNotice { text: l; }
             if CreateBridge.sitting-stale != "": SelectableNotice { text: CreateBridge.sitting-stale; }
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 IceButton {
                     label: CreateBridge.sitting-choose-label;
@@ -2458,7 +2458,7 @@ component Step3 inherits VerticalLayout {
                 copy => { CreateBridge.copy-sit-command(); }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 IceButton {
                     label: CreateBridge.sitting-read-label;
@@ -2510,7 +2510,7 @@ component Step3 inherits VerticalLayout {
             if seat.key-refusal != "": create-key-refusal := SelectableNotice { text: seat.key-refusal; }
             if seat.key-cleared != "": create-key-cleared := SelectableNotice { text: seat.key-cleared; }
             if seat.record != "": VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 Body { text: seat.record-lead; }
                 CommandRow { text: seat.record; spoken: seat.record-spoken; }
                 Muted { text: seat.record-remedy; }
@@ -2522,19 +2522,19 @@ component Step3 inherits VerticalLayout {
         // Another result: its heading and failure lines (step 4's lead is
         // not shown here, D24-E20).
         if CreateBridge.path-state == 2: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             SectionTitle { text: CreateBridge.path-heading; }
             for l in CreateBridge.path-lead: create-path-lead := SelectableNotice { text: l; }
         }
         // Step 3's "Show details" [D24-E20]: the path call's panel, every
         // line it printed, with Create's legend lines (D24-E29).
         if CreateBridge.path-state == 1 || CreateBridge.path-state == 2: VerticalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             // The call's warning lines above the button (§4.1.1 "Warnings
             // above the fold" [D24-E35 (a)], P-25), the note under the last
             // tip warning [D24-E35 (c)], P-28.
             for w in CreateBridge.path-warnings: VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 create-path-warning := SelectableNotice { text: w.text; }
                 if w.note: create-path-tip-note := Muted { text: CreateBridge.tip-note; }
             }
@@ -2553,7 +2553,7 @@ component Step3 inherits VerticalLayout {
 // the text, then one tick per distinct seat letter; a tick runs no call
 // and is no change after Minted. Not one of steps 1 to 3's inputs (R-7).
 component FirstWordChecks inherits VerticalLayout {
-    spacing: 10px;
+    spacing: Theme.sp-10;
     Muted { text: CreateBridge.first-word-text; }
     for w in CreateBridge.first-words: TickBox {
         label: w.label;
@@ -2574,12 +2574,12 @@ component MintSummaryCard inherits Rectangle {
     border-color: Theme.line;
     border-radius: 16px;
     VerticalLayout {
-        padding: 20px;
-        spacing: 12px;
+        padding: Theme.sp-20;
+        spacing: Theme.sp-12;
         SectionTitle { text: "What Mint makes"; }
         if CreateBridge.summary-preset != "": RowTitle { text: CreateBridge.summary-preset; }
         for rf in CreateBridge.summary-refuges: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             RowTitle { text: rf.name; }
             for l in rf.rows: Text {
                 text: l;
@@ -2590,9 +2590,9 @@ component MintSummaryCard inherits Rectangle {
             }
         }
         VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for l in CreateBridge.summary-lines: HorizontalLayout {
-                spacing: 10px;
+                spacing: Theme.sp-10;
                 VerticalLayout {
                     alignment: center;
                     // Decorative: the text carries the meaning.
@@ -2623,9 +2623,9 @@ component MintSummaryCard inherits Rectangle {
                 y: 0px;
                 width: parent.width;
                 height: self.preferred-height;
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     for h[i] in ["SEAT", "SEED", "HELD BY", "KEY RECORD"]: Text {
                         width: i == 1 ? 64px : i == 3 ? table.key-w : table.seat-w;
                         text: h;
@@ -2637,7 +2637,7 @@ component MintSummaryCard inherits Rectangle {
                     }
                 }
                 for r in CreateBridge.summary-rows: HorizontalLayout {
-                    spacing: 16px;
+                    spacing: Theme.sp-16;
                     Text { width: table.seat-w; text: r.seat; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                     Text { width: 64px; text: r.seed; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
                     Text { width: table.seat-w; text: r.held-by; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; wrap: word-wrap; }
@@ -2680,9 +2680,9 @@ component MintSummaryCard inherits Rectangle {
 // The Minted section (§8.3 "What step 4 shows from the `Outcome`", Minted
 // [D24-E27], P-15, P-16): first on step 4, in its order.
 component MintedSection inherits VerticalLayout {
-    spacing: 14px;
+    spacing: Theme.sp-14;
     HorizontalLayout {
-        spacing: 10px;
+        spacing: Theme.sp-10;
         alignment: start;
         // M11: the icon, then the title 60 ms later, 500 ms each, by a pointer press.
         ArriveIn {
@@ -2700,7 +2700,7 @@ component MintedSection inherits VerticalLayout {
         font-size: Theme.body-size;
     }
     VerticalLayout {
-        spacing: 10px;
+        spacing: Theme.sp-10;
         Muted { text: "Set id"; }
         create-set-id := SelectableText { text: CreateBridge.set-id; }
         Muted { text: "Refugium digest"; }
@@ -2730,7 +2730,7 @@ component MintedSection inherits VerticalLayout {
     }
     // Item 5's lines, the tip note under the last tip warning [D24-E35 (c)].
     for w in CreateBridge.warnings: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         create-warning := SelectableNotice { text: w.text; }
         if w.note: create-minted-tip-note := Muted { text: CreateBridge.tip-note; }
     }
@@ -2743,7 +2743,7 @@ component MintedSection inherits VerticalLayout {
         wrap: word-wrap;
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         alignment: start;
         WizButton {
             label: CreateBridge.save-label;
@@ -2775,7 +2775,7 @@ component MintedSection inherits VerticalLayout {
     if CreateBridge.minted-details-open: ArriveIn {
         length: Motion.reveal;
         VerticalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             MrPanel { view: CreateBridge.minted-panel; }
             for l in CreateBridge.placeholder-legend: Muted { text: l; }
         }
@@ -2790,7 +2790,7 @@ component Step4 inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         // Before Minted: "What Mint makes", then the first-word checks, the
         // node, working and job lines, the consents, then a Mint's code 1 or
         // 2 result [D24-E25].
@@ -2817,13 +2817,13 @@ component Step4 inherits VerticalLayout {
         // A code 1 or 2 result: the plain lead [D24-E26], the failure lines,
         // the reason, then "Show details" with the panel [D24-E20].
         if CreateBridge.has-shown: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             if CreateBridge.mint-lead != "": create-mint-lead := SelectableNotice { text: CreateBridge.mint-lead; }
             for l in CreateBridge.shown-lead: create-shown-lead := SelectableNotice { text: l; }
             if CreateBridge.shown-reason != "": Muted { text: CreateBridge.shown-reason; }
             // Its warning lines and the tip note [D24-E35 (a), (c)].
             for w in CreateBridge.shown-warnings: VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 create-shown-warning := SelectableNotice { text: w.text; }
                 if w.note: create-shown-tip-note := Muted { text: CreateBridge.tip-note; }
             }
@@ -2836,14 +2836,14 @@ component Step4 inherits VerticalLayout {
         // A re-Mint refused below a kept card [D24-E2]: its own lead,
         // failure lines, reason and "Show details" (R-5).
         if CreateBridge.has-refused: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             SectionTitle { text: CreateBridge.refused-heading; }
             if CreateBridge.refused-mint-lead != "": create-refused-mint-lead := SelectableNotice { text: CreateBridge.refused-mint-lead; }
             for l in CreateBridge.refused-lead: create-refused-lead := SelectableNotice { text: l; }
             if CreateBridge.refused-reason != "": Muted { text: CreateBridge.refused-reason; }
             // Its warning lines and the tip note [D24-E35 (a), (c)].
             for w in CreateBridge.refused-warnings: VerticalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 create-refused-warning := SelectableNotice { text: w.text; }
                 if w.note: create-refused-tip-note := Muted { text: CreateBridge.tip-note; }
             }
@@ -2914,10 +2914,10 @@ component KitCardView inherits Rectangle {
     accessible-label: root.kit.title;
     accessible-description: root.kit.spoken;
     VerticalLayout {
-        padding: 20px;
-        spacing: 14px;
+        padding: Theme.sp-20;
+        spacing: Theme.sp-14;
         HorizontalLayout {
-            spacing: 10px;
+            spacing: Theme.sp-10;
             SectionTitle { text: root.kit.title; horizontal-stretch: 1; accessible-role: none; }
             if !root.kit.plain: Muted {
                 text: root.kit.plates;
@@ -2944,7 +2944,7 @@ component KitCardView inherits Rectangle {
                 spacing-vertical: 8px;
                 alignment: start;
                 if root.kit.sealed: VerticalLayout {
-                    spacing: 6px;
+                    spacing: Theme.sp-6;
                     Text {
                         height: 16px;
                         text: "SEALED";
@@ -2963,10 +2963,10 @@ component KitCardView inherits Rectangle {
                         // The card first, then the key tiles, 8 px apart (the
                         // seed tiles' hidden slots take no spacing).
                         HorizontalLayout {
-                            padding: 6px;
+                            padding: Theme.sp-6;
                             spacing: 0px;
                             for t in root.kit.tiles: HorizontalLayout {
-                                padding-left: t.kind == 2 ? 8px : 0px;
+                                padding-left: t.kind == 2 ? Theme.sp-8 : 0px;
                                 if t.kind != 1: PlateTile { tile: t; }
                             }
                         }
@@ -2974,7 +2974,7 @@ component KitCardView inherits Rectangle {
                 }
                 for t in root.kit.tiles: VerticalLayout {
                     padding-top: root.kit.sealed ? root.bag-tiles-top : 0px;
-                    padding-left: root.kit.sealed && t.kind == 1 ? 8px : 0px;
+                    padding-left: root.kit.sealed && t.kind == 1 ? Theme.sp-8 : 0px;
                     if !root.kit.sealed || t.kind == 1: PlateTile { tile: t; }
                 }
             }
@@ -2985,7 +2985,7 @@ component KitCardView inherits Rectangle {
         // The notes row: "Show this kit's notes" and the per-kit Save (a plain
         // card has no "Show"; its Save stands under its block).
         if !root.kit.plain: HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             DetailsButton {
                 open: root.kit.notes-open;
@@ -3033,7 +3033,7 @@ component KitCardView inherits Rectangle {
 // shows for the inputs the finish gave it: step 5's text for a Check that ends short of a run,
 // then step 6's item texts, item 3's screen and its actions, as Restore step 6 does.
 component FinishBlock inherits VerticalLayout {
-    spacing: 14px;
+    spacing: Theme.sp-14;
     // The ready note (C9-8 item 3, B-8): the check icon in ice, title T-CE-29 and line T-CE-30.
     // A bordered notice (C9-8 item 3; rw#170-review G5-8).
     if CreateBridge.ready-shown: create-ready-note := Rectangle {
@@ -3043,10 +3043,10 @@ component FinishBlock inherits VerticalLayout {
         border-radius: 12px;
         min-height: ready-lay.preferred-height + 28px;
         ready-lay := VerticalLayout {
-            padding: 14px;
-            spacing: 6px;
+            padding: Theme.sp-14;
+            spacing: Theme.sp-6;
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 alignment: start;
                 Icon { d: WizIcons.check; stroke: Theme.ice; width: 18px; height: 18px; }
                 SectionTitle { text: CreateBridge.ready-title; }
@@ -3055,7 +3055,7 @@ component FinishBlock inherits VerticalLayout {
         }
     }
     if RestoreBridge.finish-shown: VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if RestoreBridge.finish-note != "": create-finish-note := SelectableNotice {
             text: RestoreBridge.finish-note;
             font-size: Theme.body-size;
@@ -3111,7 +3111,7 @@ component FinishBlock inherits VerticalLayout {
         }
         for e in RestoreBridge.s6-elapsed: Muted { text: e; }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             alignment: start;
             for a[i] in RestoreBridge.s6-actions: WizButton {
                 label: a.label;
@@ -3129,7 +3129,7 @@ component FinishBlock inherits VerticalLayout {
             toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
         }
         if RestoreBridge.details-open: VerticalLayout {
-            spacing: 18px;
+            spacing: Theme.sp-18;
             for c in RestoreBridge.panels: MrPanel { view: c.panel; }
             if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
         }
@@ -3144,7 +3144,7 @@ component Step5 inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if CreateBridge.closing-lines.length > 0: ClosingBlock { }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
@@ -3164,14 +3164,14 @@ component Step5 inherits VerticalLayout {
                 y: 0px;
                 width: parent.width;
                 height: self.preferred-height;
-                spacing: 16px;
+                spacing: Theme.sp-16;
                 for r in ceil(CreateBridge.kit-cards.length / kit-rows.per-row): HorizontalLayout {
                     alignment: start;
                     for k[i] in CreateBridge.kit-cards: HorizontalLayout {
                         property <bool> here: i >= r * kit-rows.per-row
                             && i < (r + 1) * kit-rows.per-row;
                         padding-right: here && i + 1 < (r + 1) * kit-rows.per-row
-                            && i + 1 < CreateBridge.kit-cards.length ? 16px : 0px;
+                            && i + 1 < CreateBridge.kit-cards.length ? Theme.sp-16 : 0px;
                         if here: KitCardView {
                             width: kit-rows.card-width;
                             kit: k;
@@ -3231,14 +3231,14 @@ component EngraveStep inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         // Part 1, Seed plates (E6-4 item 2).
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.engrave-part1-heading; }
             Muted { text: CreateBridge.engrave-part1-lead; }
             for r in CreateBridge.engrave-seed-rows: HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 TickBox {
                     label: "Engraved";
@@ -3248,7 +3248,7 @@ component EngraveStep inherits VerticalLayout {
                 }
                 VerticalLayout {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.sp-10;
                         alignment: start;
                         Body { text: r.mark; vertical-alignment: center; }
                         Body { text: r.title; vertical-alignment: center; }
@@ -3260,15 +3260,15 @@ component EngraveStep inherits VerticalLayout {
         if CreateBridge.engrave-refusal != "": create-engrave-refusal := SelectableNotice { text: CreateBridge.engrave-refusal; }
         // Part 2, the kit payload (E6-4 item 3).
         if CreateBridge.engrave-refusal == "": VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.engrave-part2-heading; }
             if CreateBridge.engrave-payloads-refusal != "": SelectableNotice { text: CreateBridge.engrave-payloads-refusal; }
             for p in CreateBridge.engrave-payloads: VerticalLayout {
-                spacing: 6px;
+                spacing: Theme.sp-6;
                 Body { text: p.counts; }
                 if p.refusal != "": SelectableNotice { text: p.refusal; }
                 if p.refusal == "": VerticalLayout {
-                    spacing: 6px;
+                    spacing: Theme.sp-6;
                     Muted { text: p.digest-label; }
                     SelectableText { text: p.digest; }
                     HorizontalLayout {
@@ -3285,14 +3285,14 @@ component EngraveStep inherits VerticalLayout {
         }
         // Part 3, Public cards (E6-4 item 4).
         if CreateBridge.engrave-refusal == "": VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.engrave-part3-heading; }
             if CreateBridge.engrave-resume != "": Muted { text: CreateBridge.engrave-resume; }
             for g in CreateBridge.engrave-groups: VerticalLayout {
-                spacing: 6px;
+                spacing: Theme.sp-6;
                 SectionTitle { text: g.title; }
                 for r in g.rows: HorizontalLayout {
-                    spacing: 12px;
+                    spacing: Theme.sp-12;
                     alignment: start;
                     TickBox {
                         label: "Engraved";
@@ -3302,7 +3302,7 @@ component EngraveStep inherits VerticalLayout {
                     }
                     VerticalLayout {
                         HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.sp-10;
                             alignment: start;
                             Body { text: r.kind + " " + r.mark; vertical-alignment: center; }
                             Body { text: r.title; vertical-alignment: center; }
@@ -3314,7 +3314,7 @@ component EngraveStep inherits VerticalLayout {
                 if g.complete != "": Muted { text: g.complete; }
             }
             if CreateBridge.engrave-md1-shown: VerticalLayout {
-                spacing: 6px;
+                spacing: Theme.sp-6;
                 TickBox {
                     label: CreateBridge.engrave-md1-label;
                     checked: CreateBridge.engrave-md1-on;
@@ -3328,7 +3328,7 @@ component EngraveStep inherits VerticalLayout {
         }
         // Part 4, After the last plate (E6-4 item 5): a radio pair, none chosen at first.
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.engrave-part4-heading; }
             Muted { text: CreateBridge.engrave-part4-lead; }
             TickBox {
@@ -3354,7 +3354,7 @@ component FirstAddressStep inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         HorizontalLayout {
             alignment: start;
             WizButton {
@@ -3404,7 +3404,7 @@ component RegisterStep inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if CreateBridge.register-answer != "": create-register-answer := SelectableNotice { text: CreateBridge.register-answer; }
         if CreateBridge.register-wallet-line != "": create-register-wallet := SelectableNotice { text: CreateBridge.register-wallet-line; }
         for r[i] in CreateBridge.register-refuges: TickBox {
@@ -3430,11 +3430,11 @@ component RegisterStep inherits VerticalLayout {
         }
         if CreateBridge.register-saved-line != "": SelectableNotice { text: CreateBridge.register-saved-line; }
         for s[i] in CreateBridge.register-seats: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SectionTitle { text: s.name; }
             Muted { text: "Held by " + s.held-by; }
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 alignment: start;
                 TickBox {
                     label: "Registered";
@@ -3454,7 +3454,7 @@ component RegisterStep inherits VerticalLayout {
         if CreateBridge.register-seats-line != "": Muted { text: CreateBridge.register-seats-line; }
         if CreateBridge.register-twice-note != "": Muted { text: CreateBridge.register-twice-note; }
         if CreateBridge.register-tip-fields: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             GuardedField {
                 label: CreateBridge.register-tip-height-label;
                 text: CreateBridge.register-tip-height;
@@ -3488,12 +3488,12 @@ component ClosingStep inherits VerticalLayout {
         intro: CreateBridge.page-intro;
     }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         if CreateBridge.bmo && CreateBridge.closing-lines.length > 0: ClosingBlock { }
         if CreateBridge.bmo: PlateBlock { }
         SectionTitle { text: CreateBridge.closing-list-heading; }
         for c in CreateBridge.closing-rows: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             SelectableNotice { text: c.line; }
             TickBox {
                 label: CreateBridge.closing-done-label;
@@ -3506,9 +3506,9 @@ component ClosingStep inherits VerticalLayout {
         SectionTitle { text: CreateBridge.spot-heading; }
         Muted { text: CreateBridge.spot-lead; }
         for s in CreateBridge.spot-rows: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for r[i] in s.ranges: VerticalLayout {
-                spacing: 6px;
+                spacing: Theme.sp-6;
                 GuardedField {
                     label: r.label;
                     text: r.typed;
@@ -3523,7 +3523,7 @@ component ClosingStep inherits VerticalLayout {
             }
             if s.whole-message != "": SelectableNotice { text: s.whole-message; }
             if s.matched: HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 alignment: start;
                 Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
                 Body { text: s.matched-text; }
@@ -3535,10 +3535,10 @@ component ClosingStep inherits VerticalLayout {
 
 // The step rail: a tab per step, then why the later steps are locked.
 component CreateRail inherits VerticalLayout {
-    padding: 20px;
+    padding: Theme.sp-20;
     // The node mark stands at the pane's foot (board D7), close to its edge.
-    padding-bottom: 4px;
-    spacing: 4px;
+    padding-bottom: Theme.sp-4;
+    spacing: Theme.sp-4;
     alignment: stretch;
     for r in CreateBridge.rail: RailStep {
         number: r.number;
@@ -3581,11 +3581,11 @@ component ActionBar inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: parent.height;
-        padding-left: 20px;
-        padding-right: 20px;
-        padding-top: 14px;
-        padding-bottom: 14px;
-        spacing: 10px;
+        padding-left: Theme.sp-20;
+        padding-right: Theme.sp-20;
+        padding-top: Theme.sp-14;
+        padding-bottom: Theme.sp-14;
+        spacing: Theme.sp-10;
         alignment: center;
         if root.stacked: Rectangle {
             min-height: above.preferred-height;
@@ -3611,7 +3611,7 @@ component ActionBar inherits Rectangle {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             left := HorizontalLayout {
                 if CreateBridge.bar-back-label != "": IceButton {
                     label: CreateBridge.bar-back-label;
@@ -3636,7 +3636,7 @@ component ActionBar inherits Rectangle {
                 }
             }
             right := HorizontalLayout {
-                spacing: 16px;
+                spacing: Theme.sp-16;
                 if CreateBridge.bar-mint-secondary: WizButton {
                     label: CreateBridge.bar-mint-label;
                     enabled: CreateBridge.bar-mint-enabled && !RoundBridge.covered;
@@ -3746,7 +3746,7 @@ export component CreateScreen inherits Rectangle {
                         if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                         steps := StepFade {
                             key: root.step;
-                            padding: root.narrow ? 20px : 32px;
+                            padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
                             alignment: start;
                             if CreateBridge.live-note != "": create-live-note := SelectableNotice { text: CreateBridge.live-note; }
                             if CreateBridge.step == 1: Step1 { }
@@ -3801,7 +3801,7 @@ export component CreateScreen inherits Rectangle {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             if !CreateBridge.save-ask-replace: kit-notes-save := IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { CreateBridge.save(); } }
             if CreateBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { CreateBridge.replace(); } }
@@ -3827,7 +3827,7 @@ export component CloseQuestion inherits Rectangle {
         }
         if CreateBridge.close-message != "": SelectableNotice { text: CreateBridge.close-message; in-page: false; }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             close-save := IceButton { label: "Save"; primary: true; clicked => { CreateBridge.close-save(); } }
             close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }

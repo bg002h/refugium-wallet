@@ -262,7 +262,7 @@ export component StepHead inherits VerticalLayout {
     in property <string> kicker-spoken;
     in property <string> title;
     in property <string> intro;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     padding-bottom: 26px;
     StepKicker { text: root.kicker; spoken: root.kicker-spoken; }
     PageTitle { text: root.title; }
@@ -344,8 +344,8 @@ export component Pill inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: Theme.sp-16;
+        padding-right: Theme.sp-16;
         Text {
             text: root.label;
             vertical-alignment: center;
@@ -375,7 +375,7 @@ export component PillRow inherits Rectangle {
         y: 0px;
         width: parent.width;
         height: self.preferred-height;
-        spacing: 8px;
+        spacing: Theme.sp-8;
         alignment: start;
         @children
     }
@@ -389,8 +389,8 @@ export component PillGroup inherits Rectangle {
     border-color: Theme.line;
     border-radius: 12px;
     HorizontalLayout {
-        padding: 4px;
-        spacing: 4px;
+        padding: Theme.sp-4;
+        spacing: Theme.sp-4;
         @children
     }
 }
@@ -420,7 +420,7 @@ export component GuardedField inherits VerticalLayout {
     // The field lost the keyboard focus.
     callback left();
     forward-focus: input;
-    spacing: 6px;
+    spacing: Theme.sp-6;
     Text {
         text: root.label;
         font-family: Theme.body;
@@ -500,7 +500,7 @@ export component MrWorking inherits HorizontalLayout {
     // M5: a small `ice` dot pulses beside the working text while mr runs; the text
     // itself stays still (E8). The dot is a picture: no new words.
     if RoundBridge.mr-running > 0: HorizontalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         PulseDot { running: true; y: (parent.height - self.height) / 2; }
         Text {
             text: RoundBridge.working-text;
@@ -516,7 +516,7 @@ export component MrWorking inherits HorizontalLayout {
 // (Open's key derivation, Continue's rebuild); the caller decides when. No new words.
 export component BusyLine inherits HorizontalLayout {
     alignment: start;
-    spacing: 8px;
+    spacing: Theme.sp-8;
     PulseDot { running: true; y: (parent.height - self.height) / 2; }
     Text {
         text: RoundBridge.working-text;
@@ -569,7 +569,7 @@ export component RoundPage inherits Flickable {
 // is disabled and unnamed: no Tab stop, nothing for a screen reader.
 component PanelRow inherits HorizontalLayout {
     in property <PanelLine> line;
-    spacing: 6px;
+    spacing: Theme.sp-6;
     alignment: start;
     Rectangle {
         width: 14px;
@@ -665,13 +665,13 @@ export component DetailsButton inherits HorizontalLayout {
 // The panel "What mr printed" and, under it, its legend lines.
 export component MrPanel inherits VerticalLayout {
     in property <PanelView> view;
-    spacing: 10px;
+    spacing: Theme.sp-10;
     Panel {
         VerticalLayout {
-            padding: 16px;
-            spacing: 6px;
+            padding: Theme.sp-16;
+            spacing: Theme.sp-6;
             HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 // A section title on every screen [D24-E33 (15)].
                 SectionTitle {
                     text: root.view.title;

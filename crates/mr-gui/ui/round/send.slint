@@ -168,12 +168,12 @@ component SendFromCard inherits Rectangle {
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
-        padding: 18px;
-        spacing: 14px;
+        padding: Theme.sp-18;
+        spacing: Theme.sp-14;
         alignment: start;
     Muted { text: SendBridge.from-label; }
     if SendBridge.has-card: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         property <bool> card-details-open: false;
         send-card-line := SelectableText {
             text: SendBridge.card-line;
@@ -212,7 +212,7 @@ component SendFromCard inherits Rectangle {
     }
     if !SendBridge.has-card && SendBridge.from-none != "": Body { text: SendBridge.from-none; }
     for f[i] in SendBridge.from: VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         property <bool> details-open: false;
         // [W4a] The tick box's label is a control's label: a press on it
         // ticks. Its sum, plain line and mr's label are blocks under it.
@@ -257,8 +257,8 @@ component SendFormCard inherits Rectangle {
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
-        padding: 18px;
-        spacing: 14px;
+        padding: Theme.sp-18;
+        spacing: Theme.sp-14;
         alignment: start;
     GuardedField {
         label: SendBridge.pay-to-label;
@@ -270,7 +270,7 @@ component SendFormCard inherits Rectangle {
     if SendBridge.ismine != "": send-ismine := SelectableNotice { text: SendBridge.ismine; }
         // Send everything stands beside Amount (board R1).
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             GuardedField {
                 horizontal-stretch: 1;
                 min-width: 120px;
@@ -301,7 +301,7 @@ component SendFormCard inherits Rectangle {
     }
     if SendBridge.fee-refusal != "": send-fee-refusal := SelectableNotice { text: SendBridge.fee-refusal; }
     if SendBridge.has-fallback: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         send-fallback-heading := SelectableNotice { text: SendBridge.fallback-heading; font-size: Theme.body-size; }
         for l in SendBridge.fallback-lines: send-fallback-line := SelectableText {
             text: l;
@@ -310,7 +310,7 @@ component SendFormCard inherits Rectangle {
             color: Theme.text;
         }
         if SendBridge.has-sentence: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             Body { text: SendBridge.sentence-label; }
             send-fallback-sentence := SelectableText {
                 text: SendBridge.sentence;
@@ -349,7 +349,7 @@ component SendFormCard inherits Rectangle {
     if SendBridge.building != "": Body { text: SendBridge.building; }
         for l in SendBridge.result: send-result := SelectableNotice { text: l; font-size: Theme.body-size; }
         if !SendBridge.has-review: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for l in SendBridge.lead: send-lead := SelectableNotice { text: l; }
             if SendBridge.has-panel: MrPanel { view: SendBridge.panel; }
         }
@@ -362,8 +362,8 @@ component SendPsbtCard inherits Rectangle {
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
-        padding: 18px;
-        spacing: 12px;
+        padding: Theme.sp-18;
+        spacing: Theme.sp-12;
         alignment: start;
         Text {
             text: "The PSBT";
@@ -396,18 +396,18 @@ component SendPsbtCard inherits Rectangle {
 component Fields inherits VerticalLayout {
     // True at 960 px and under: the cards stack in one column.
     in property <bool> narrow;
-    spacing: 18px;
+    spacing: Theme.sp-18;
     if root.narrow: VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         SendFromCard { }
         SendFormCard { }
         if SendBridge.has-review: SendPsbtCard { }
     }
     if !root.narrow: HorizontalLayout {
-        spacing: 24px;
+        spacing: Theme.sp-24;
         VerticalLayout {
             horizontal-stretch: 2;
-            spacing: 18px;
+            spacing: Theme.sp-18;
             alignment: start;
             SendFromCard { }
             SendFormCard { }
@@ -427,14 +427,14 @@ export component SendScreen inherits Rectangle {
     page := RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
-            padding: 32px;
-            spacing: 18px;
+            padding: Theme.sp-32;
+            spacing: Theme.sp-18;
             alignment: start;
             if ShellBridge.send-from-wallet: Crumb { }
             PageTitle { text: SendBridge.title; }
             if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
             if !SendBridge.enabled: VerticalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 // The amber first line, then the others as one block (R-4).
                 if SendBridge.amber && SendBridge.lines.length > 0: lines-amber := SelectableNotice { text: SendBridge.lines[0]; font-size: Theme.body-size; }
                 if SendBridge.lines-rest != "": lines-body := SelectableText {
@@ -496,7 +496,7 @@ export component SendScreen inherits Rectangle {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             alignment: start;
             if !SendBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { SendBridge.save(); } }
             if SendBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { SendBridge.replace(); } }

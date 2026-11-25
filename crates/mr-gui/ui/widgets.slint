@@ -356,9 +356,9 @@ export component IceButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: root.icon-only ? 13px : 18px;
-        padding-right: root.icon-only ? 13px : 18px;
-        spacing: 8px;
+        padding-left: root.icon-only ? 13px : Theme.sp-18;
+        padding-right: root.icon-only ? 13px : Theme.sp-18;
+        spacing: Theme.sp-8;
         alignment: center;
         if root.icon != "": Icon {
             d: root.icon;
@@ -420,9 +420,9 @@ export component NavItem inherits Rectangle {
         mouse-cursor: pointer;
     }
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
-        spacing: 12px;
+        padding-left: Theme.sp-14;
+        padding-right: Theme.sp-14;
+        spacing: Theme.sp-12;
         alignment: start;
         Icon {
             d: root.icon;
@@ -456,8 +456,8 @@ export component NetworkBand inherits Rectangle {
     accessible-role: text;
     accessible-label: "Network: " + root.label;
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: Theme.sp-12;
+        padding-right: Theme.sp-12;
         Text {
             text: root.label;
             vertical-alignment: center;
@@ -547,12 +547,12 @@ export component Shield inherits Rectangle {
 export component Brand inherits HorizontalLayout {
     // The shield alone, for a header too narrow for the words (walk1 N-8).
     in property <bool> compact: false;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     alignment: start;
     Shield { }
     if !root.compact: VerticalLayout {
         alignment: center;
-        spacing: 2px;
+        spacing: Theme.sp-2;
         Text {
             text: "REFUGIUM WALLET";
             font-family: Theme.display;

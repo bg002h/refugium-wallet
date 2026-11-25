@@ -71,7 +71,7 @@ export global NodeBridge {
 component ShownValue inherits VerticalLayout {
     in property <string> label;
     in property <string> value;
-    spacing: 6px;
+    spacing: Theme.sp-6;
     Text {
         text: root.label;
         font-family: Theme.body;
@@ -115,7 +115,7 @@ export component NodeOpener inherits HorizontalLayout {
 // Connect like the Node screen's own, and the Node screen's opener.
 export component NodeActions inherits HorizontalLayout {
     alignment: start;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     if NodeBridge.show-retry: IceButton {
         label: "Retry";
         enabled: NodeBridge.can-connect;
@@ -131,7 +131,7 @@ export component NodeActions inherits HorizontalLayout {
 // bottom, each filling its width. NodeForm sets its width.
 component NodeColumn inherits Rectangle {
     VerticalLayout {
-        spacing: 20px;
+        spacing: Theme.sp-20;
         @children
     }
 }
@@ -165,7 +165,7 @@ component ContinueButton inherits HorizontalLayout {
 // "Use this file" and "Forget" under it from the column's left edge
 // (D24-E32 (19), (20)). Both are disabled while a job runs and make no call.
 component RememberedCookieFiles inherits VerticalLayout {
-    spacing: 10px;
+    spacing: Theme.sp-10;
     node-remembered-heading := Text {
         text: "Cookie files that worked before:";
         font-family: Theme.body;
@@ -175,7 +175,7 @@ component RememberedCookieFiles inherits VerticalLayout {
         min-width: 0px;
     }
     for p in NodeBridge.remembered: VerticalLayout {
-        spacing: 6px;
+        spacing: Theme.sp-6;
         node-remembered-path := SelectableText {
             text: p;
             font-family: Theme.mono;
@@ -185,7 +185,7 @@ component RememberedCookieFiles inherits VerticalLayout {
         }
         HorizontalLayout {
             alignment: start;
-            spacing: 12px;
+            spacing: Theme.sp-12;
             IceButton {
                 label: "Use this file";
                 spoken: "Use " + p;
@@ -208,7 +208,7 @@ component RememberedCookieFiles inherits VerticalLayout {
 // for the session (the Node screen and Restore step 1 share it, R-2); it
 // makes no call.
 component ShowDetails inherits VerticalLayout {
-    spacing: 12px;
+    spacing: Theme.sp-12;
     HorizontalLayout {
         alignment: start;
         IceButton {
@@ -258,8 +258,8 @@ export component NodeForm inherits Rectangle {
         // title with a kicker (Restore's step pages, D24-E33 (6)), the
         // column's 20 px on the Node screen.
         VerticalLayout {
-            spacing: 8px;
-            padding-bottom: root.kicker != "" ? 6px : 0px;
+            spacing: Theme.sp-8;
+            padding-bottom: root.kicker != "" ? Theme.sp-6 : 0px;
             if root.kicker != "": StepKicker {
                 text: root.kicker;
                 spoken: root.kicker-spoken;
@@ -285,7 +285,7 @@ export component NodeForm inherits Rectangle {
         }
         node-address := ShownValue { label: "Address"; value: "127.0.0.1"; }
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             GuardedField {
                 label: "Port";
                 text <=> NodeBridge.port;
@@ -303,7 +303,7 @@ export component NodeForm inherits Rectangle {
         }
         // Sign in with: the name of a choice, in Plex Sans (§5.2; R-4).
         node-signin := VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             Text {
                 text: "Sign in with";
                 font-family: Theme.body;
@@ -319,7 +319,7 @@ export component NodeForm inherits Rectangle {
             }
         }
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             GuardedField {
                 label: "Cookie file";
                 text <=> NodeBridge.cookie-file;
@@ -331,7 +331,7 @@ export component NodeForm inherits Rectangle {
         if NodeBridge.remembered.length > 0: RememberedCookieFiles { }
         HorizontalLayout {
             alignment: start;
-            spacing: 16px;
+            spacing: Theme.sp-16;
             IceButton {
                 label: "Connect";
                 // A secondary button while Synced (UI §4.2.1 "Connected").
@@ -386,8 +386,8 @@ export component NodeScreen inherits RoundPage {
     col := VerticalLayout {
         padding-top: 40px;
         padding-bottom: 40px;
-        padding-left: 32px;
-        padding-right: 32px;
+        padding-left: Theme.sp-32;
+        padding-right: Theme.sp-32;
         NodeForm { node-screen: true; }
     }
 }

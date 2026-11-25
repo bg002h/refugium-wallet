@@ -47,13 +47,13 @@ export component PickerRowButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding: 14px;
-        spacing: 12px;
+        padding: Theme.sp-14;
+        spacing: Theme.sp-12;
         VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 4px;
+            spacing: Theme.sp-4;
             if root.heading != "": HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 if root.kind == 1: StopwatchIcon { name: ""; width: 20px; height: 20px; y: 0px; }
                 if root.kind == 2: CalendarIcon { name: ""; width: 20px; height: 20px; y: 0px; }
                 Text {
@@ -129,7 +129,7 @@ export component ReceivePicker inherits Modal {
     focus-last => { picker-cancel.focus(); }
     cancel => { BalanceBridge.picker-open = false; }
     VerticalLayout {
-        spacing: 14px;
+        spacing: Theme.sp-14;
         Text {
             text: BalanceBridge.picker-title;
             font-family: Theme.body;

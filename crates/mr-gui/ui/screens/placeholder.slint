@@ -7,14 +7,14 @@ export component PlaceholderScreen inherits Rectangle {
     in property <string> title;
     in property <string> note;
     VerticalLayout {
-        padding-top: 32px;
+        padding-top: Theme.sp-32;
         padding-left: 48px;
         padding-right: 48px;
-        padding-bottom: 32px;
-        spacing: 20px;
+        padding-bottom: Theme.sp-32;
+        spacing: Theme.sp-20;
         alignment: start;
         VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             Kicker { text: "SAMPLE DATA"; }
             Heading { text: root.title; font-size: 34px; wrap: word-wrap; }
         }

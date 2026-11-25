@@ -145,7 +145,7 @@ component Continue inherits HorizontalLayout {
     in property <bool> enabled: true;
     in property <bool> back: true;
     alignment: start;
-    spacing: 16px;
+    spacing: Theme.sp-16;
     if root.back: IceButton {
         label: "Back";
         clicked => { RestoreBridge.back(); }
@@ -165,7 +165,7 @@ component Step2 inherits VerticalLayout {
         title: "Refugium plate";
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         GuardedField {
             label: RestoreBridge.card-label;
@@ -194,10 +194,10 @@ component Step3 inherits VerticalLayout {
         title: "Key plates";
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.plates: VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             GuardedField {
                 label: RestoreBridge.plate-label;
                 multi-line: true;
@@ -228,10 +228,10 @@ component Step4 inherits VerticalLayout {
         intro: RestoreBridge.seat-check-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.seat-checks: VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             GuardedField {
                 label: RestoreBridge.seat-check-label;
                 enabled: RestoreBridge.inputs-enabled;
@@ -259,9 +259,9 @@ component Step5 inherits VerticalLayout {
         title: "Check";
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             alignment: start;
             WizButton {
                 label: RestoreBridge.check-label;
@@ -292,18 +292,18 @@ component Step5 inherits VerticalLayout {
         if RestoreBridge.s5-tie != "": restore-s5-tie := SelectableNotice { text: RestoreBridge.s5-tie; font-size: Theme.body-size; }
         for w in RestoreBridge.s5-warnings: restore-s5-warning := SelectableNotice { text: w; }
         if RestoreBridge.set-id != "": VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             Muted { text: RestoreBridge.set-id-label; }
             restore-set-id := SelectableText { text: RestoreBridge.set-id; }
         }
         if RestoreBridge.card-digest != "": VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             Muted { text: RestoreBridge.card-digest-label; }
             restore-digest := SelectableText { text: RestoreBridge.card-digest; }
         }
         if RestoreBridge.has-interrupted: restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             alignment: start;
             WizButton {
                 label: RestoreBridge.watch-label;
@@ -327,7 +327,7 @@ component Step5 inherits VerticalLayout {
             toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
         }
         if RestoreBridge.details-open: VerticalLayout {
-            spacing: 18px;
+            spacing: Theme.sp-18;
             for c in RestoreBridge.panels: MrPanel { view: c.panel; }
             if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
         }
@@ -342,7 +342,7 @@ component Step6 inherits VerticalLayout {
         intro: RestoreBridge.step6-intro;
     }
     VerticalLayout {
-        spacing: 18px;
+        spacing: Theme.sp-18;
         // M15: the state name arrives over 220 ms, by a pointer press only.
         if RestoreBridge.s6-state-name != "": FadeInText {
             text: RestoreBridge.s6-state-name;
@@ -369,7 +369,7 @@ component Step6 inherits VerticalLayout {
         }
         for e in RestoreBridge.s6-elapsed: Muted { text: e; }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             alignment: start;
             for a[i] in RestoreBridge.s6-actions: WizButton {
                 label: a.label;
@@ -385,7 +385,7 @@ component Step6 inherits VerticalLayout {
             if a.reason != "": Muted { text: a.reason; }
         }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             alignment: start;
             // The wallet-file screen's own "Back" is its answer (row E8).
             if RestoreBridge.s6-kind != 2: IceButton {
@@ -409,10 +409,10 @@ component Step6 inherits VerticalLayout {
 
 // The step rail: a tab per step.
 component RestoreRail inherits VerticalLayout {
-    padding: 20px;
+    padding: Theme.sp-20;
     // The node mark stands at the pane's foot (board D7), close to its edge.
-    padding-bottom: 4px;
-    spacing: 4px;
+    padding-bottom: Theme.sp-4;
+    spacing: Theme.sp-4;
     alignment: stretch;
     for r in RestoreBridge.rail: RailStep {
         number: r.number;
@@ -498,10 +498,10 @@ export component RestoreScreen inherits Rectangle {
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                 steps := StepFade {
                     key: root.step;
-                    padding: root.narrow ? 20px : 32px;
+                    padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {
-                        spacing: 32px;
+                        spacing: Theme.sp-32;
                         NodeForm {
                             kicker: RestoreBridge.kicker;
                             kicker-spoken: RestoreBridge.kicker-spoken;

@@ -150,8 +150,8 @@ export component WizButton inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: Theme.sp-18;
+        padding-right: Theme.sp-18;
         alignment: center;
         label-text := Text {
             text: root.label;
@@ -211,8 +211,8 @@ export component ModeTab inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
+        padding-left: Theme.sp-16;
+        padding-right: Theme.sp-16;
         Text {
             text: root.label;
             vertical-alignment: center;
@@ -267,9 +267,9 @@ component Disc inherits Rectangle {
 
 component RailBody inherits HorizontalLayout {
     in property <WizRailItem> item;
-    padding-left: 10px;
-    padding-right: 10px;
-    spacing: 12px;
+    padding-left: Theme.sp-10;
+    padding-right: Theme.sp-10;
+    spacing: Theme.sp-12;
     alignment: start;
     Disc {
         numeral: root.item.numeral;
@@ -402,7 +402,7 @@ export component LineRow inherits Rectangle {
     accessible-role: text;
     accessible-label: root.state-words + (root.line.tag != "" ? root.line.tag + ": " : "") + root.line.text;
     HorizontalLayout {
-        spacing: 10px;
+        spacing: Theme.sp-10;
         if root.line.tone == WizTone.action: Icon {
             d: WizIcons.warning; stroke: Theme.amber; y: 2px;
         }
@@ -445,8 +445,8 @@ export component SectionCard inherits Rectangle {
     border-width: 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 18px;
-        spacing: 10px;
+        padding: Theme.sp-18;
+        spacing: Theme.sp-10;
         Text {
             text: root.section.title;
             font-size: Theme.body-size;
@@ -496,11 +496,11 @@ export component PresetCard inherits Rectangle {
         mouse-cursor: pointer;
     }
     VerticalLayout {
-        padding: 20px;
-        spacing: 12px;
+        padding: Theme.sp-20;
+        spacing: Theme.sp-12;
         alignment: start;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Heading { text: root.preset.title; font-size: 19px; horizontal-stretch: 1; wrap: word-wrap; }
             if root.preset.selected: VerticalLayout {
                 alignment: start;
@@ -539,13 +539,13 @@ export component AmberCard inherits Rectangle {
     accessible-role: text;
     accessible-label: root.lead + ": " + root.body;
     VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-10;
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             Icon { d: WizIcons.warning; stroke: Theme.amber; y: 1px; }
             VerticalLayout {
-                spacing: 4px;
+                spacing: Theme.sp-4;
                 horizontal-stretch: 1;
                 Text {
                     text: root.lead;
@@ -580,11 +580,11 @@ export component NoteCard inherits Rectangle {
     accessible-role: text;
     accessible-label: root.lead + ": " + root.body;
     HorizontalLayout {
-        padding: 14px;
-        spacing: 12px;
+        padding: Theme.sp-14;
+        spacing: Theme.sp-12;
         Icon { d: root.icon; stroke: Theme.ice; y: 1px; }
         VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.sp-4;
             horizontal-stretch: 1;
             Text {
                 text: root.lead;
@@ -619,12 +619,12 @@ export component SecretPlaceholder inherits Rectangle {
     accessible-role: text;
     accessible-label: root.label + ", placeholder: the secret widget (plan U1) is not built yet";
     HorizontalLayout {
-        padding: 16px;
-        spacing: 12px;
+        padding: Theme.sp-16;
+        spacing: Theme.sp-12;
         Icon { d: WizIcons.lock; stroke: Theme.text-muted; y: (parent.height - self.height) / 2; }
         VerticalLayout {
             alignment: center;
-            spacing: 2px;
+            spacing: Theme.sp-2;
             Text {
                 text: root.label;
                 font-size: Theme.body-size;

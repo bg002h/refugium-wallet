@@ -50,15 +50,15 @@ component DrawingOne inherits VerticalLayout {
         alignment: center;
         spacing: 22px;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             Plate { }
             Plate { }
         }
         Arrow { tint: Theme.ice; }
         VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for r in 2: HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 for c in 3: Cell { edge: Theme.ice; tint: Theme.card; }
             }
         }
@@ -68,7 +68,7 @@ component DrawingOne inherits VerticalLayout {
 // One refuge row: its label icon, then cells (the shield marks Origin).
 component RefugeRow inherits HorizontalLayout {
     in property <bool> by-date: true;
-    spacing: 14px;
+    spacing: Theme.sp-14;
     alignment: center;
     Rectangle {
         width: 30px;
@@ -87,7 +87,7 @@ component RefugeRow inherits HorizontalLayout {
 // Panel two: two refuge rows, one opening by date and one after a wait.
 component DrawingTwo inherits VerticalLayout {
     alignment: center;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     RefugeRow { by-date: true; }
     RefugeRow { by-date: false; }
 }
@@ -142,12 +142,12 @@ export component IntroPanels inherits FocusScope {
         reject
     }
     VerticalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         step-box := Rectangle {
             accessible-role: groupbox;
             accessible-label: root.names[root.step];
             VerticalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 Heading {
                     text: root.titles[root.step];
                     font-size: 22px;
@@ -173,7 +173,7 @@ export component IntroPanels inherits FocusScope {
             }
         }
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             if root.step < 2: skip-btn := IceButton {
                 label: root.skip-label;
                 clicked => { root.close(); }

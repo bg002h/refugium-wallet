@@ -12,9 +12,9 @@ import { WizButton } from "wizard/parts.slint";
 // "All refuges › <R> › <E>" with T-SH-03 beside it: every part but the last
 // is a button.
 export component Crumb inherits HorizontalLayout {
-    spacing: 8px;
+    spacing: Theme.sp-8;
     for part[i] in ShellBridge.crumb: HorizontalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         if i < ShellBridge.crumb.length - 1: IceButton {
             label: part;
             clicked => { ShellBridge.crumb-pressed(i); }
@@ -41,7 +41,7 @@ export component Crumb inherits HorizontalLayout {
         alignment: center;
         horizontal-stretch: 0;
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             esc-cap := Rectangle {
                 border-width: 1px;
                 border-color: Theme.control-edge;
@@ -79,9 +79,9 @@ component Card inherits Rectangle {
     border-color: Theme.line-soft;
     border-radius: 12px;
     VerticalLayout {
-        padding: 18px;
+        padding: Theme.sp-18;
         padding-bottom: root.slack;
-        spacing: 10px;
+        spacing: Theme.sp-10;
         alignment: start;
         @children
     }
@@ -261,7 +261,7 @@ component Lane inherits HorizontalLayout {
     in property <bool> bar;
     in property <float> x0;
     in property <float> x1;
-    spacing: 12px;
+    spacing: Theme.sp-12;
     VerticalLayout {
         width: 150px;
         alignment: start;
@@ -280,7 +280,7 @@ component Lane inherits HorizontalLayout {
         }
     }
     VerticalLayout {
-        spacing: 4px;
+        spacing: Theme.sp-4;
         horizontal-stretch: 1;
         Rectangle {
             height: 14px;
@@ -368,7 +368,7 @@ component LanesCard inherits Card {
             wrap: word-wrap;
         }
         if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes.length > 0 && !root.narrow: HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             Rectangle { width: 150px; }
             HorizontalLayout {
                 horizontal-stretch: 1;
@@ -381,7 +381,7 @@ component LanesCard inherits Card {
             }
         }
         if ShellBridge.wallet-is-wait: VerticalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             for l in ShellBridge.wallet-lanes: Lane {
                 amount: l.amount;
                 note: l.note;
@@ -392,9 +392,9 @@ component LanesCard inherits Card {
             }
         }
         if !ShellBridge.wallet-is-wait: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             for w in ShellBridge.wallet-who: HorizontalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 Text {
                     text: w.who;
                     font-family: Theme.body;
@@ -425,8 +425,8 @@ component VariantNotice inherits Rectangle {
     border-color: Theme.ice;
     background: #0E2240;
     VerticalLayout {
-        padding: 14px;
-        spacing: 6px;
+        padding: Theme.sp-14;
+        spacing: Theme.sp-6;
         Text {
             text: root.n.heading;
             font-family: Theme.body;
@@ -466,7 +466,7 @@ component VariantNotice inherits Rectangle {
             wrap: word-wrap;
         }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             WizButton {
                 max-height: Theme.min-target;
                 fit-label: true;
@@ -504,9 +504,9 @@ component ActionsCard inherits Card {
         // Canvas Q10 (boards win): Receive and Send stand in the page header; the card keeps the two
         // actions on the coins (Refresh the wait, Move forward).
         for c in ShellBridge.wallet-action-controls: VerticalLayout {
-            spacing: 6px;
+            spacing: Theme.sp-6;
             HorizontalLayout {
-                spacing: 16px;
+                spacing: Theme.sp-16;
                 // Capped at its own height: the row is as tall as its reason, and the button keeps its natural 44 px (S-10).
                 WizButton {
                     max-height: Theme.min-target;
@@ -586,7 +586,7 @@ component ActivityCard inherits Card {
                     wrap: word-wrap;
                 }
                 if !root.narrow: HorizontalLayout {
-                    spacing: 8px;
+                    spacing: Theme.sp-8;
                     ColHead { text: "WHEN"; width: 96px; }
                     ColHead { text: "WHAT"; horizontal-stretch: 1; }
                     ColHead { text: "AMOUNT"; width: 130px; horizontal-alignment: right; }
@@ -594,7 +594,7 @@ component ActivityCard inherits Card {
                 }
                 for a in ShellBridge.wallet-activity: VerticalLayout {
                     if root.narrow: VerticalLayout {
-                        spacing: 2px;
+                        spacing: Theme.sp-2;
                         Text {
                             text: a.what;
                             font-family: Theme.body;
@@ -618,7 +618,7 @@ component ActivityCard inherits Card {
                         }
                     }
                     if !root.narrow: HorizontalLayout {
-                    spacing: 8px;
+                    spacing: Theme.sp-8;
                     Text {
                         text: a.when;
                         width: 96px;
@@ -683,7 +683,7 @@ component ReceiveCard inherits Card {
         // Receive here (SP-9): the heading, the button, the box, Copy, the amber lines, T-RB-06,
         // mr's panel; off, the Receive off reason (SP-8) stands under the heading, as on the card.
         receive-section := VerticalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             if ShellBridge.wallet-controls.length > 0: Text {
                 text: BalanceBridge.receive-here-heading;
                 font-family: Theme.body;
@@ -715,7 +715,7 @@ component ReceiveCard inherits Card {
                 wrap: word-wrap;
             }
             if root.receive-on: VerticalLayout {
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 // G2-W5 (boards win): no "Show the next address" button; the actions card's Receive
                 // starts the read, and a refusal's reason stands here as a line.
                 if BalanceBridge.recv-refresh-reason-shown && BalanceBridge.recv-refresh-reason != "": receive-refusal := Text {
@@ -731,7 +731,7 @@ component ReceiveCard inherits Card {
                     border-color: Theme.control-edge;
                     border-radius: 8px;
                     VerticalLayout {
-                        padding: 12px;
+                        padding: Theme.sp-12;
                         if BalanceBridge.address != "": receive-address := SelectableText {
                             text: BalanceBridge.address;
                             font-family: Theme.mono;
@@ -799,8 +799,8 @@ export component WalletScreen inherits RoundPage {
     }
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: 32px;
-        spacing: 18px;
+        padding: Theme.sp-32;
+        spacing: Theme.sp-18;
         alignment: start;
         Crumb { }
         // SP-7, SP-8 item 1: Recheck balance and its read line at the header's right, as on the
@@ -812,16 +812,16 @@ export component WalletScreen inherits RoundPage {
                 row: 0;
                 col: 0;
                 horizontal-stretch: 1;
-                spacing: 12px;
+                spacing: Theme.sp-12;
                 // The refuge's kind before the title, as D3 and D4 draw it: 30 px, frost.
                 if ShellBridge.wallet-body && !root.compact && ShellBridge.wallet-is-wait: VerticalLayout {
                     alignment: start;
-                    padding-top: 10px;
+                    padding-top: Theme.sp-10;
                     StopwatchIcon { name: "Opens after a wait"; width: 30px; height: 30px; stroke: Theme.frost; }
                 }
                 if ShellBridge.wallet-body && !root.compact && !ShellBridge.wallet-is-wait: VerticalLayout {
                     alignment: start;
-                    padding-top: 10px;
+                    padding-top: Theme.sp-10;
                     CalendarIcon { name: "Opens on a date"; width: 30px; height: 30px; stroke: Theme.frost; }
                 }
                 PageTitle { text: ShellBridge.wallet-heading; horizontal-stretch: 0; }
@@ -834,11 +834,11 @@ export component WalletScreen inherits RoundPage {
             if ShellBridge.wallet-body: VerticalLayout {
                 row: root.narrow ? 1 : 0;
                 col: root.narrow ? 0 : 1;
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 alignment: start;
                 // "This wallet": the wallet's total as the boards draw it.
                 VerticalLayout {
-                    spacing: 2px;
+                    spacing: Theme.sp-2;
                     Text {
                         text: "This wallet";
                         horizontal-alignment: right;
@@ -879,7 +879,7 @@ export component WalletScreen inherits RoundPage {
                 // Canvas Q10 (boards win): Receive and Send beside Recheck balance, as D3 and D4 draw.
                 if ShellBridge.wallet-controls.length > 1: HorizontalLayout {
                     alignment: end;
-                    spacing: 12px;
+                    spacing: Theme.sp-12;
                     WizButton {
                         max-height: Theme.min-target;
                         fit-label: true;
@@ -920,7 +920,7 @@ export component WalletScreen inherits RoundPage {
         // Canvas Q10 (boards win, G2-W4): the boards draw no plain line, no "Show details" and no mr
         // label on the wallet screen; the subtitle, the picture cards and the lanes carry the facts.
         if ShellBridge.wallet-body && ShellBridge.wallet-variants.length > 0: VerticalLayout {
-            spacing: 8px;
+            spacing: Theme.sp-8;
             for n in ShellBridge.wallet-variants: VariantNotice { n: n; }
         }
         if ShellBridge.wallet-has-note: Rectangle {
@@ -928,8 +928,8 @@ export component WalletScreen inherits RoundPage {
             border-color: Theme.amber;
             background: ShellBridge.wallet-note-solid ? Theme.amber-ground : transparent;
             VerticalLayout {
-                padding: 14px;
-                spacing: 6px;
+                padding: Theme.sp-14;
+                spacing: Theme.sp-6;
                 if ShellBridge.wallet-note-heading != "": Text {
                     text: ShellBridge.wallet-note-heading;
                     font-family: Theme.body;
@@ -950,12 +950,12 @@ export component WalletScreen inherits RoundPage {
         // The picture row (D3, D4): the stopwatch or the calendar tile, then the deposit lanes or
         // who can spend and from when; the cards stack in the narrow window.
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && !root.narrow: HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             RingCard { horizontal-stretch: 1; }
             LanesCard { horizontal-stretch: 2; medium: root.medium; narrow: root.narrow; }
         }
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && root.narrow: VerticalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             RingCard { }
             LanesCard { medium: root.medium; narrow: root.narrow; }
         }
@@ -971,13 +971,13 @@ export component WalletScreen inherits RoundPage {
         // siblings of the page's column, not a column of their own: a layout inside a layout measured
         // the Receive card short by the wrapped lines of its last blocks (canvas S-10).
         if !root.narrow && root.medium: HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
             ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
         if !root.narrow && root.medium: ActivityCard { narrow: root.narrow; medium: root.medium; }
         if !root.narrow && !root.medium: HorizontalLayout {
-            spacing: 16px;
+            spacing: Theme.sp-16;
             ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
             ActivityCard { horizontal-stretch: 5; narrow: root.narrow; medium: root.medium; }
             ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }

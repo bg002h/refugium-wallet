@@ -121,7 +121,7 @@ component Line inherits Text {
 
 // The overview's body: shared by the Create page's and the minted setup's.
 component OverviewBody inherits VerticalLayout {
-    spacing: 14px;
+    spacing: Theme.sp-14;
     // The two ends of the Tab order, for the modal's wrap-around.
     public function focus-first() { first-edit.focus(); }
     public function focus-last() { last-new.focus(); }
@@ -140,11 +140,11 @@ component OverviewBody inherits VerticalLayout {
         border-width: 1px;
         border-color: Theme.line;
         HorizontalLayout {
-            padding: 14px;
-            spacing: 12px;
+            padding: Theme.sp-14;
+            spacing: Theme.sp-12;
             VerticalLayout {
                 horizontal-stretch: 1;
-                spacing: 4px;
+                spacing: Theme.sp-4;
                 RowTitle { text: OverviewBridge.refugium-title; }
                 Line { text: OverviewBridge.refugium-line; }
             }
@@ -162,13 +162,13 @@ component OverviewBody inherits VerticalLayout {
         border-width: 1px;
         border-color: Theme.line;
         VerticalLayout {
-            padding: 14px;
-            spacing: 8px;
+            padding: Theme.sp-14;
+            spacing: Theme.sp-8;
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.sp-8;
                 if OverviewBridge.renaming != i: VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 4px;
+                    spacing: Theme.sp-4;
                     RowTitle { text: row.text; }
                     if !row.rename-enabled && row.rename-reason != "": Line { text: row.rename-reason; }
                     if !row.delete-enabled && row.delete-reason != "": Line { text: row.delete-reason; }
@@ -221,7 +221,7 @@ component OverviewBody inherits VerticalLayout {
     }
     if !OverviewBridge.minted: HorizontalLayout {
         alignment: start;
-        spacing: 12px;
+        spacing: Theme.sp-12;
         IceButton {
             label: "+ Add a refuge";
             primary: true;
@@ -231,7 +231,7 @@ component OverviewBody inherits VerticalLayout {
     }
     if !OverviewBridge.minted && !OverviewBridge.add-enabled && OverviewBridge.add-reason != "": Line { text: OverviewBridge.add-reason; }
     if OverviewBridge.minted: VerticalLayout {
-        spacing: 6px;
+        spacing: Theme.sp-6;
         HorizontalLayout {
             alignment: start;
             IceButton {
@@ -250,7 +250,7 @@ component OverviewBody inherits VerticalLayout {
     }
     HorizontalLayout {
         alignment: start;
-        spacing: 12px;
+        spacing: Theme.sp-12;
         IceButton {
             label: "Check";
             enabled: OverviewBridge.check-enabled;
@@ -280,10 +280,10 @@ component OverviewBody inherits VerticalLayout {
     }
     if OverviewBridge.notice != "": SelectableNotice { text: OverviewBridge.notice; }
     if OverviewBridge.result-open: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         RowTitle { text: OverviewBridge.result-heading; }
         for l[i] in OverviewBridge.result-lines: HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.sp-12;
             Text {
                 horizontal-stretch: 1;
                 text: l.text;
@@ -309,7 +309,7 @@ export component OverviewPage inherits Rectangle {
     Flickable {
         content-height: body.preferred-height + 64px;
         VerticalLayout {
-            padding: 32px;
+            padding: Theme.sp-32;
             body := OverviewBody { }
         }
     }
@@ -350,7 +350,7 @@ export component SlRefugeDelete inherits Modal {
         wrap: word-wrap;
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         alignment: start;
         delete-confirm := IceButton {
             label: OverviewBridge.delete-label;
@@ -373,7 +373,7 @@ export component SlAddDialog inherits Modal {
     cancel => { OverviewBridge.add-cancel(); }
     SectionTitle { text: OverviewBridge.add-title; }
     if OverviewBridge.add-stage == 0: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         GuardedField {
             label: "Name";
             font-family: Theme.body;
@@ -387,7 +387,7 @@ export component SlAddDialog inherits Modal {
         if OverviewBridge.add-refusal != "": SelectableNotice { text: OverviewBridge.add-refusal; in-page: false; }
     }
     if OverviewBridge.add-stage == 1: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         for c[i] in OverviewBridge.add-choices: IceButton {
             label: c.label;
             primary: c.chosen;
@@ -396,9 +396,9 @@ export component SlAddDialog inherits Modal {
         for c[i] in OverviewBridge.add-choices: Line { text: c.chosen ? c.sub : ""; }
     }
     if OverviewBridge.add-stage == 2: VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.sp-8;
         for b[i] in OverviewBridge.add-bands: VerticalLayout {
-            spacing: 2px;
+            spacing: Theme.sp-2;
             IceButton {
                 label: b.label;
                 primary: b.chosen;
@@ -408,7 +408,7 @@ export component SlAddDialog inherits Modal {
         }
     }
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.sp-12;
         alignment: start;
         add-next := IceButton {
             label: OverviewBridge.add-next-label;
