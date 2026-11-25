@@ -1177,7 +1177,10 @@ fn canvas_c3b_g2_w7_once_per_txid_and_stops_after_no_answer() {
             &balances("0.00300000", "0.00000000"),
         );
         for _ in 0..answers {
-            sc.reply(Method::GetTransaction, json!({"blocktime": 1_700_000_000u64}));
+            sc.reply(
+                Method::GetTransaction,
+                json!({"blocktime": 1_700_000_000u64}),
+            );
         }
         read(&mut b, &m, &mut node, &sc).unwrap();
         sc.calls()

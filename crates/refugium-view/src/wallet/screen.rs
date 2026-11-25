@@ -313,7 +313,8 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             // wait, less the tip; none once it has ended), and the epoch's own opening in the short form.
             let own_open = {
                 let mut w = r.clone();
-                w.parts.retain(|p| matches!(p.kind, PartKind::Wait | PartKind::Floored));
+                w.parts
+                    .retain(|p| matches!(p.kind, PartKind::Wait | PartKind::Floored));
                 w.coin_open_height_reached(h, calendar_reached)
             };
             let left = oldest
