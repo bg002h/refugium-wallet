@@ -92,12 +92,12 @@ fn c69p_a_end_note_text_gone() {
 fn c69p_a_numbering() {
     let preset = preset_minted();
     for n in 6u8..=9 {
-        assert_eq!(preset.kicker(n), format!("STEP {n} OF 9"));
+        assert_eq!(preset.kicker(n), format!("CREATE A REFUGIUM · STEP {n} OF 9"));
         assert_eq!(preset.kicker_spoken(n), format!("Step {n} of 9"));
     }
     let bmo = bmo_minted();
     for n in 7u8..=10 {
-        assert_eq!(bmo.kicker(n), format!("STEP {n} OF 10"));
+        assert_eq!(bmo.kicker(n), format!("CREATE A REFUGIUM · STEP {n} OF 10"));
         assert_eq!(bmo.kicker_spoken(n), format!("Step {n} of 10"));
     }
     let titles: Vec<&str> = preset.rail().iter().skip(5).map(|r| r.title).collect();

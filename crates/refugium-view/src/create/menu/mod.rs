@@ -97,7 +97,7 @@ pub const KITS_CLOSING_LINE: &str = "Next: engrave each plate, check each kit, r
 pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
 
 /// The kicker (S4-2): "STEP <n> OF 10".
-pub const BMO_KICKER: &str = "STEP <n> OF 10";
+pub const BMO_KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 10";
 
 /// The kicker, spoken (S4-2).
 pub const BMO_KICKER_SPOKEN: &str = "Step <n> of 10";

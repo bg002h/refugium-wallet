@@ -297,7 +297,7 @@ pub fn one_setup_text(first8: &str) -> String {
 }
 
 /// The step kicker (§12.1 [D24-E37]).
-pub const KICKER: &str = "STEP <n> OF 6";
+pub const KICKER: &str = "OPEN A REFUGIUM FROM ITS PLATES · STEP <n> OF 6";
 /// The step kicker, spoken.
 pub const KICKER_SPOKEN: &str = "Step <n> of 6";
 

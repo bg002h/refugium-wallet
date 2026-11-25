@@ -379,7 +379,7 @@ pub const PAGE_INTROS: [&str; 5] = [
     "Each person gets a kit. These are the plates to engrave for each kit, and its notes. Refugium Wallet does not engrave in this version.",
 ];
 /// The step kicker (§8.3 "Numerals" [D24-E37]).
-pub const KICKER: &str = "STEP <n> OF 9";
+pub const KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 9";
 /// The step kicker, spoken.
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
