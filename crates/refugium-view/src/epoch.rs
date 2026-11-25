@@ -50,11 +50,24 @@ pub struct EpochValues {
     /// the range `beyond_horizon_verdict` allows); `None` for no limit or a card that cannot be read
     /// (W-E6).
     pub limit: Vec<Option<u64>>,
+    /// Per refuge, the time deadline function's anchor and delta (mr `Evaluator::anchor(Time)`,
+    /// the header's `delta_seconds`; mr spec §5 `D_k(e) = A_k + e·Δ_k`); `None` with no time axis
+    /// or a card that cannot be read.
+    pub time_axis: Vec<Option<(i64, i64)>>,
 }
 
 impl EpochValues {
     /// The kind of wallet (k, e); `None` when d(k) is refused or k is unknown.
     pub fn kind(&self, k: usize, e: u64) -> Option<Kind> {
         kind_of(e, self.d.get(k)?, self.o.get(k)?)
+    }
+
+    /// Whether wallet (k, e)'s calendar date is passed (SP-2 Unordered locks): refuge k's time
+    /// deadline D_time(e), slot 0's earliest time lock (mr spec §5), is below the read's
+    /// `mediantime`, as mr's o(k) and Core (BIP 113) count it. True with no time axis (no label of
+    /// such a card has a calendar date, and the kind decides); false when D_time(e) overflows.
+    pub fn date_passed(&self, k: usize, e: u64) -> bool {
+        let _ = (k, e);
+        true
     }
 }

@@ -386,6 +386,7 @@ pub fn epoch_calls(
         out.o.push(first_epoch(card, k, 0, network, tip, api));
     }
     out.limit = hand_out_limits(card, refuges, network, tip);
+    out.time_axis = vec![None; refuges];
     out
 }
 

@@ -912,6 +912,7 @@ struct Wal<'a> {
     d: FirstEpoch,
     e: u64,
     move_target: bool,
+    date_passed: bool,
 }
 
 impl<'a> Wal<'a> {
@@ -924,6 +925,7 @@ impl<'a> Wal<'a> {
             d: FirstEpoch::Epoch(0),
             e: 0,
             move_target: false,
+            date_passed: true,
         }
     }
     fn coins(mut self, coins: &'a [(u64, u64)]) -> Self {
@@ -941,6 +943,10 @@ impl<'a> Wal<'a> {
     }
     fn epoch(mut self, e: u64) -> Self {
         self.e = e;
+        self
+    }
+    fn date_ahead(mut self) -> Self {
+        self.date_passed = false;
         self
     }
     fn target(mut self) -> Self {
@@ -968,6 +974,7 @@ impl<'a> Wal<'a> {
             kind: self.kind,
             d: &self.d,
             move_target: self.move_target,
+            date_passed: self.date_passed,
         })
     }
     fn when(&self, h: u64) -> String {
@@ -1055,6 +1062,7 @@ fn scpp_wallet_header_subtitle() {
         kind: Some(Kind::TakesDeposits),
         d: &FirstEpoch::Epoch(0),
         move_target: false,
+        date_passed: true,
     });
     assert_eq!(s.plain, None);
     assert!(s.label.contains("row: x"));
@@ -5229,4 +5237,70 @@ fn canvas_c3a_date_opened_wait_names_no_future_block() {
         )],
         "an epoch opened by its height keeps the height"
     );
+}
+
+/// rw207 I-1: an epoch that is open before its calendar date (an anchor-only axis) opens no coin.
+#[test]
+fn rw207_open_epoch_before_its_date_opens_no_coin() {
+    let w = Wal::new(WAIT_CAL)
+        .at(1_000_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
+        .coins(&[(50_000, 10)]);
+    let s = w.screen();
+    let open = w.when(1_052_551);
+    let row = format!("{} · opens to your heirs at {open}", sbtc(50_000));
+    assert_eq!(s.rows, vec![row.clone()]);
+    let lanes: Vec<(&str, bool)> = s.lanes.iter().map(|l| (l.note.as_str(), l.bar)).collect();
+    assert_eq!(lanes, vec![(row.as_str(), true)]);
+    assert_eq!(
+        s.activity[0].opens,
+        format!("{open} or on 2033-05-18, if that comes first")
+    );
+}
+
+/// rw207 M-2: an unconfirmed coin in an epoch a reached separate date opened reads its amount alone.
+#[test]
+fn rw207_unconfirmed_coin_in_a_date_opened_epoch_reads_its_amount() {
+    let (a, b) = (sbtc(40_000), sbtc(50_000));
+    let s = Wal::new(WAIT_CAL)
+        .at(1_000_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .coins(&[(40_000, 0), (50_000, 10)])
+        .screen();
+    assert_eq!(s.rows, vec![a.clone(), b.clone()]);
+    let lanes: Vec<(String, bool)> = s.lanes.iter().map(|l| (l.note.clone(), l.bar)).collect();
+    assert_eq!(lanes, vec![(b, false), (a, false)]);
+}
+
+/// rw207 I-1: a real anchor-only card (epochs, a date `after`, no height `after`) reads Open
+/// before its date, and rw reads its time axis from the card.
+#[test]
+fn rw207_anchor_only_card_opens_before_its_date() {
+    let strings = support::on_stack_bytes_worker(|| {
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        let mut req = support::create_spec_example();
+        req.template_preset = None;
+        req.template = Some("wsh(or_d(pk(@0),and_v(v:pkh(@1),after(2000000000))))".into());
+        req.epochs = true;
+        req.delta_blocks = Some(52_560);
+        req.anchor_height = Some(340_000);
+        req.delta_seconds = Some(31_536_000);
+        let o = mr_codec::api::create(req, Network::Signet, &mut io);
+        o.result
+            .ok()
+            .and_then(|(_, c)| c)
+            .expect("the anchor-only card")
+            .strings
+    });
+    let t = refugium_node::node::Tip {
+        blocks: 400_000,
+        mediantime: u64::from(support::TIP_TIME),
+    };
+    let v = support::on_stack_bytes_worker(move || {
+        balance::epoch_calls(&strings, 1, Network::Signet, t, &balance::RealAddressApi)
+    });
+    assert_eq!(v.kind(0, 0), Some(Kind::Open));
+    assert_eq!(v.time_axis, vec![Some((2_000_000_000, 31_536_000))]);
+    assert!(!v.date_passed(0, 0));
 }

@@ -42,6 +42,8 @@ pub struct WalletInput<'a> {
     pub d: &'a FirstEpoch,
     /// Whether Move forward has a target (SP-8 item 2).
     pub move_target: bool,
+    /// Whether the epoch's calendar date is passed ([`crate::epoch::EpochValues::date_passed`]).
+    pub date_passed: bool,
 }
 
 /// A note (SP-8 item 2).
