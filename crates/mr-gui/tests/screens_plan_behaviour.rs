@@ -1669,7 +1669,7 @@ fn canvas_c3b_g2_w3_card_order_and_presses() {
     // a date wallet's Refresh is off and the fixture's Move forward is off too, so no press opens there.)
 }
 
-/// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
+/// SP-8 item 6 (C3f G2-C7: reason under the button): the four buttons in order, each with its line or reason, then T-WS-15;
 /// an off control is disabled (drawn at 0.5).
 #[test]
 fn scpp_actions_card_layout() {
@@ -1718,10 +1718,10 @@ fn scpp_actions_card_layout() {
             .into_iter()
             .find(|t| t.text == reason)
             .unwrap_or_else(|| panic!("the reason of {label}: {reason}"));
-        let mid = t.rect.1 + t.rect.3 / 2.0;
+        // C3f G2-C7 (board D4): the reason stands under its button, not beside it.
         assert!(
-            t.rect.0 >= p.x + s.width - 1.0 && mid >= p.y - 1.0 && mid <= p.y + s.height + 1.0,
-            "{label}'s reason beside it: {:?} vs {p:?} {s:?}",
+            t.rect.1 >= p.y + s.height - 1.0 && (t.rect.0 - p.x).abs() < 2.0,
+            "{label}'s reason under it: {:?} vs {p:?} {s:?}",
             t.rect
         );
     }
@@ -2404,6 +2404,16 @@ fn scpp_receive_scroll_focus_press() {
     // With an address showing, the card's Receive scrolls and focuses but does not press.
     add_receive_read(&sc);
     resize(&app, 1440.0);
+    // (C3f: the page is taller now, so the scroll the first press left is not clamped away by the resize;
+    // back to the top, where the header's Receive stands.)
+    for _ in 0..50 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(720.0, 400.0),
+            delta_x: 0.0,
+            delta_y: 200.0,
+        });
+    }
+    pump_until(&app, "the scroll", |_| true);
     let events = sc.events().len();
     button(&app, "Receive").invoke_accessible_default_action();
     pump_until(&app, "nothing runs", |_| true);
@@ -4281,4 +4291,172 @@ fn c3e_item6_d1_picker_title_icon() {
             && p.rect.1 + p.rect.3 > title.rect.1
     });
     assert!(icon.is_some(), "no Receive icon before the title {title:?}");
+}
+
+/// Canvas C3f (G2-W8, board D4): the date card is the narrow left card (tile caption, its line and the
+/// card's sentence); "Who can spend, and from when" is the wide card with its lead above the rows.
+#[test]
+fn c3f_g2_w8_date_card_narrow_and_who_lead() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    assert!(!sb.get_wallet_is_wait(), "a date wallet");
+    assert!(
+        !sb.get_wallet_tile_caption().is_empty() && !sb.get_wallet_who_lead().is_empty(),
+        "the view fills the caption and the lead from the wallet's label"
+    );
+    let caption = sb.get_wallet_tile_caption().to_string();
+    let state = sb.get_wallet_tile_state().to_string();
+    let lead = sb.get_wallet_who_lead().to_string();
+    pump_until(&app, "the card", |_| true);
+    let texts = texts_of(&app);
+    for want in [&caption, &state, &lead] {
+        assert!(texts.iter().any(|t| t == want), "no {want:?} in {texts:?}");
+    }
+    let who_head = rect_of(&app, "Who can spend, and from when");
+    let date_head = rect_of(&app, "The date");
+    assert!(date_head.0 < who_head.0, "date card left of the who card");
+    // Board D4: the date card is about a third of the row, so the who card starts left of 640 px at 1440.
+    assert!(
+        who_head.0 < 640.0,
+        "the who-can-spend card starts at x={} (date card too wide)",
+        who_head.0
+    );
+    let cap = rect_of(&app, &caption);
+    let st = rect_of(&app, &state);
+    assert!(
+        st.1 >= cap.1 + cap.3 - 1.0,
+        "the state line under the caption"
+    );
+}
+
+/// Canvas C3f (G2-W10, board D3): the lanes' caption, and each lane's own line to the right of its bar.
+#[test]
+fn c3f_g2_w10_lane_note_right_of_bar_and_caption() {
+    let app = wait_wallet(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let cap = sb.get_wallet_lanes_caption().to_string();
+    assert_eq!(cap, "The ring follows the oldest coins here.");
+    use slint::Model;
+    let note = sb
+        .get_wallet_lanes()
+        .row_data(0)
+        .expect("a lane")
+        .note
+        .to_string();
+    pump_until(&app, "the lanes", |_| true);
+    let texts = texts_of(&app);
+    assert!(texts.contains(&cap), "caption drawn: {texts:?}");
+    let axis_end = rect_of(&app, "in 12 months");
+    let n = rect_of(&app, &note);
+    assert!(
+        n.0 >= axis_end.0 + axis_end.2 - 1.0,
+        "lane note {n:?} not right of the axis end {axis_end:?}"
+    );
+}
+
+/// Canvas C3f (G2-C3, architect ruling 2): the Activity row of a coin received from outside has the Receive arrow
+/// before WHAT; a moved coin's row has none.
+#[test]
+fn c3f_g2_c3_gui_received_row_has_glyph() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::{ModelRc, VecModel};
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let row = |what: &str, amount: &str, received: bool| mr_gui::ui::WalletActivity {
+        what: what.into(),
+        when: "2023-11-14".into(),
+        block: "block 324,698".into(),
+        amount: amount.into(),
+        received,
+        opens: "".into(),
+        opens_hover: "".into(),
+    };
+    let arrow = |app: &AppWindow| {
+        common::paths(app.window())
+            .into_iter()
+            .filter(|p| p.within("ActivityCard") && p.commands.contains("M12 4v12"))
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        arrow(&app).is_empty(),
+        "no arrow before any row is a receipt"
+    );
+    app.global::<ShellBridge>()
+        .set_wallet_activity(ModelRc::new(VecModel::from(vec![
+            row("Received", "+0.00150000 sBTC", true),
+            row("Moved", "0.00050000 sBTC", false),
+        ])));
+    pump_until(&app, "the rows", |_| true);
+    let arrows = arrow(&app);
+    assert_eq!(
+        arrows.len(),
+        1,
+        "one arrow, on the received row: {arrows:?}"
+    );
+    let a = &arrows[0];
+    let received = rect_of(&app, "Received");
+    let moved = rect_of(&app, "Moved");
+    assert!(
+        a.rect.0 + a.rect.2 <= received.0 + 1.0,
+        "arrow before the text"
+    );
+    assert!(a.rect.1 < received.1 + received.3 && a.rect.1 + a.rect.3 > received.1);
+    assert!(
+        (received.0 - moved.0).abs() < 1.0,
+        "the slot keeps every row's text aligned: {received:?} {moved:?}"
+    );
+}
+
+/// Canvas C3f (G2-C5, board D3/D4): the state pill stands after the subtitle, on its line.
+#[test]
+fn c3f_g2_c5_pill_after_subtitle() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let tag = sb.get_wallet_tag().to_string();
+    assert!(!tag.is_empty(), "the fixture's wallet has a state");
+    let sub = rect_of(&app, sb.get_wallet_subtitle_full().as_str());
+    let pill = rect_of(&app, &tag);
+    assert!(
+        pill.1 + pill.3 / 2.0 >= sub.1 && pill.1 + pill.3 / 2.0 <= sub.1 + sub.3,
+        "pill {pill:?} not on the subtitle's line {sub:?}"
+    );
+    assert!(pill.0 > sub.0, "after the subtitle's start");
+}
+
+/// Canvas C3f (G2-C6, board D4): "AMOUNT" and "OPENS" do not run together; a gap of at least 16 px.
+#[test]
+fn c3f_g2_c6_activity_headings_gap() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let amount = rect_of(&app, "AMOUNT");
+    let opens = rect_of(&app, "OPENS");
+    assert!(
+        opens.0 - (amount.0 + amount.2) >= 16.0,
+        "AMOUNT {amount:?} and OPENS {opens:?} run together"
+    );
+}
+
+/// Canvas C3f (G2-C7, board D4): each action's reason is stacked under its button, with a rule between actions.
+#[test]
+fn c3f_g2_c7_reason_stacked_under_button() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::Model;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let c = sb
+        .get_wallet_action_controls()
+        .row_data(0)
+        .expect("an action");
+    let btn = button(&app, c.label.as_str()).absolute_position();
+    let size = button(&app, c.label.as_str()).size();
+    let reason = rect_of(&app, c.line.as_str());
+    assert!(
+        reason.1 >= btn.y + size.height - 1.0,
+        "reason {reason:?} not under its button {btn:?} {size:?}"
+    );
+    assert!(
+        (reason.0 - btn.x).abs() < 2.0,
+        "reason aligned with its button"
+    );
 }

@@ -962,6 +962,8 @@ impl<'a> Wal<'a> {
                 sats,
                 confirmations,
                 block_time: None,
+                change: false,
+                from_me: None,
             })
             .collect();
         wallet_screen(&WalletInput {
@@ -4815,6 +4817,72 @@ fn wv_who_can_spend_table() {
     assert_eq!(s.who.len(), 2, "{:?}", s.who);
     assert_eq!(s.who[0].1, "any time");
     assert!(Wal::new(WAIT_ONLY).screen().who.is_empty());
+}
+
+/// C3f G2-W8 (board D4): the date card's tile caption, the who-can-spend lead and its rows by the board's words.
+#[test]
+fn c3f_g2_w8_date_card_caption_lead_rows() {
+    // Epoch 0, takes deposits, date ahead (board D4 Epoch II's shape).
+    let w = Wal::new(DATE_H);
+    let s = w.screen();
+    assert_eq!(s.tile_caption, w.about(1_260_000), "tile caption");
+    assert_eq!(s.tile_state, "opens to your heirs");
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares one date, and so does every coin you send here."
+    );
+    assert_eq!(s.who.len(), 2, "{:?}", s.who);
+    assert_eq!(
+        s.who[0],
+        ("You, with your keys".to_owned(), "any time".to_owned())
+    );
+    assert_eq!(
+        s.who[1],
+        (
+            "Your heirs".to_owned(),
+            format!("from {}", w.about(1_260_000))
+        )
+    );
+    // An epoch that does not take deposits: the lead is the shared date alone (board D4 Epoch I).
+    let s = Wal::new(DATE_H)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    // Open (board D4 Origin): "opened", "since", and the third row.
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.tile_state, "opened to your heirs");
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    assert_eq!(s.who.len(), 3, "{:?}", s.who);
+    assert!(
+        s.who[1].1.starts_with("since block 1,260,000, about "),
+        "{:?}",
+        s.who
+    );
+    assert_eq!(
+        s.who[2],
+        (
+            "Coins sent here later".to_owned(),
+            "open to your heirs at once".to_owned()
+        )
+    );
+    // A wait wallet has none of these.
+    let s = Wal::new(WAIT_ONLY).screen();
+    assert!(s.tile_caption.is_empty() && s.who_lead.is_empty());
+}
+
+/// C3f G2-W10 (board D3): the wait card's lanes say the ring follows the oldest coins.
+#[test]
+fn c3f_g2_w10_lanes_caption() {
+    let s = Wal::new(WAIT_ONLY).coins(&[(5_000_000, 3)]).screen();
+    assert_eq!(s.lanes_caption, "The ring follows the oldest coins here.");
+    assert!(
+        Wal::new(WAIT_ONLY).screen().lanes_caption.is_empty(),
+        "no coins, no lanes"
+    );
+    assert!(Wal::new(DATE_H).screen().lanes_caption.is_empty());
 }
 
 /// A wait wallet whose coins a date inside the lead can open (a calendar date not reached, or a

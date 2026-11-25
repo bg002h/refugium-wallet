@@ -19,6 +19,12 @@ pub struct Coin {
     pub confirmations: u64,
     /// The `blocktime` Core gave its confirming block (G2-W7); `None` when asked and not answered, or not asked.
     pub block_time: Option<u64>,
+    /// The coin sits on a change descriptor (Send's change; G2-C3).
+    pub change: bool,
+    /// `Some(true)` when Core's `gettransaction` for its funding transaction carried a `fee` (the wallet
+    /// spent in it: a move), `Some(false)` when it answered with none (a receipt from outside); `None` when
+    /// not asked or not answered (G2-C3).
+    pub from_me: Option<bool>,
 }
 
 /// What the wallet screen is drawn from.
@@ -94,6 +100,14 @@ pub struct WalletScreen {
     pub activity_note: String,
     /// "Who can spend, and from when": the plain line's (who, when) pairs (date wallets only).
     pub who: Vec<(String, String)>,
+    /// The date card's tile caption, `block H, about <Mon YYYY>` (date wallets with a date only; G2-W8).
+    pub tile_caption: String,
+    /// The line under the tile caption: "opens to your heirs" or "opened to your heirs" (G2-W8).
+    pub tile_state: String,
+    /// The lead of "Who can spend, and from when" (date wallets only; G2-W8).
+    pub who_lead: String,
+    /// The deposit lanes' caption: the ring follows the oldest coins (wait wallets with coins only; G2-W10).
+    pub lanes_caption: String,
     /// The picture's state, set by the balance model from the grid's cell; `None` without one.
     pub visual: Option<Visual>,
 }
@@ -141,8 +155,11 @@ pub struct Lane {
 /// One row of the Activity list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActivityRow {
-    /// What the row is: "Coin", or "Coin, unconfirmed" (never "Received": change and moved coins are not receipts).
+    /// What the row is (G2-C3, by the coin's origin): "Received" (known to come from outside), "Change", "Moved",
+    /// or "Coin" when the origin is not known; the unconfirmed ones are "Coin, unconfirmed" and "Change, unconfirmed".
     pub what: String,
+    /// The row is a receipt from outside: the Receive arrow before WHAT and a "+" before the amount.
+    pub received: bool,
     /// Its confirmations (mr dates no past block); empty while unconfirmed.
     pub when: String,
     /// The arrival block, `block 999,996`; empty while unconfirmed.
@@ -430,11 +447,59 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             }
             s.lanes.push(lane);
         }
+        if !s.lanes.is_empty() {
+            s.lanes_caption = texts::LANES_CAPTION.to_owned();
+        }
     } else if let Some(plain) = s.plain.clone() {
-        // The date wallet's table: "who: when" pairs of the plain line.
+        // The date wallet's table: "who: when" pairs of the plain line, in the board's words (G2-W8).
+        let opened = height_reached || input.kind == Some(Kind::Open);
+        let about_text = |h: i64| match format::about_when(h, Dating::Live(tip)) {
+            Some(a) => format!("{}, {a}", format::block(h)),
+            None => format::block(h),
+        };
         for part in plain.split(" · ") {
             if let Some((who, when)) = part.split_once(": ") {
-                s.who.push((who.to_owned(), when.to_owned()));
+                let who = match who {
+                    "Owner" => texts::WHO_YOU,
+                    "Heir" => texts::WHO_HEIRS,
+                    other => other,
+                };
+                // The heir's "from about A-B" becomes the board's "from block H, about <Mon YYYY>" when the
+                // epoch's own height is the only date; "since" once it is past.
+                let when = match (&c.dates, when.starts_with("from about ")) {
+                    (Dates::Epoch(h), true) => {
+                        let lead = if opened { "since" } else { "from" };
+                        format!("{lead} {}", about_text(*h))
+                    }
+                    _ => when.to_owned(),
+                };
+                s.who.push((who.to_owned(), when));
+            }
+        }
+        match &c.dates {
+            Dates::Epoch(h) => s.tile_caption = about_text(*h),
+            Dates::Calendar(d) => s.tile_caption = d.clone(),
+            Dates::Both(h, d) => s.tile_caption = texts::caption_both(&about_text(*h), d),
+            Dates::None => {}
+        }
+        if !s.tile_caption.is_empty() {
+            s.tile_state = if opened {
+                texts::TILE_OPENED
+            } else {
+                texts::TILE_OPENS
+            }
+            .to_owned();
+            s.who_lead = if input.kind == Some(Kind::TakesDeposits) {
+                texts::WHO_LEAD_DEPOSITS
+            } else {
+                texts::WHO_LEAD
+            }
+            .to_owned();
+            if input.kind == Some(Kind::Open) {
+                s.who.push((
+                    texts::WHO_LATER.to_owned(),
+                    texts::WHO_LATER_OPEN.to_owned(),
+                ));
             }
         }
     }
@@ -454,7 +519,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let amount = sbtc(coin.sats);
         if coin.confirmations == 0 {
             s.activity.push(ActivityRow {
-                what: texts::ACTIVITY_COIN_UNCONFIRMED.to_owned(),
+                what: if coin.change {
+                    texts::ACTIVITY_CHANGE_UNCONFIRMED
+                } else {
+                    texts::ACTIVITY_COIN_UNCONFIRMED
+                }
+                .to_owned(),
+                received: false,
                 when: String::new(),
                 block: String::new(),
                 amount,
@@ -490,8 +561,20 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         let opens = opens_with(&about);
         let full = opens_with(&when);
         let opens_hover = if full == opens { String::new() } else { full };
+        let (what, received) = match (coin.change, coin.from_me) {
+            (true, _) => (texts::ACTIVITY_CHANGE, false),
+            (false, Some(false)) => (texts::ACTIVITY_RECEIVED, true),
+            (false, Some(true)) => (texts::ACTIVITY_MOVED, false),
+            (false, None) => (texts::ACTIVITY_COIN, false),
+        };
+        let amount = if received {
+            format!("+{amount}")
+        } else {
+            amount
+        };
         s.activity.push(ActivityRow {
-            what: texts::ACTIVITY_COIN.to_owned(),
+            what: what.to_owned(),
+            received,
             when: coin.block_time.map_or_else(
                 || texts::confirmations(coin.confirmations),
                 texts::block_date,

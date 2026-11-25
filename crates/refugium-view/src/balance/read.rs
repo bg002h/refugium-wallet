@@ -228,9 +228,10 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
         })
         .collect();
     for o in outs {
-        let Some(i) = o.parents.iter().find_map(|p| of.get(p).copied()) else {
+        let Some((parent, i)) = o.parents.iter().find_map(|p| of.get(p).map(|i| (p, *i))) else {
             continue;
         };
+        let change = descs.iter().any(|w| &w.descriptor == parent && w.change);
         let Some(row) = rows.get_mut(i) else {
             continue;
         };
@@ -239,6 +240,8 @@ fn count(descs: &[WatchDescriptor], outs: &[Output]) -> Split {
                 sats: o.sats,
                 confirmations: o.confirmations,
                 block_time: None,
+                change,
+                from_me: None,
             });
         }
         if let Some(c) = coin_outpoints.get_mut(i) {
@@ -275,7 +278,7 @@ fn block_times(
     coins: &mut [Vec<Coin>],
     outpoints: &[Vec<Option<(String, u64)>>],
 ) {
-    let mut times: HashMap<String, Option<u64>> = HashMap::new();
+    let mut times: HashMap<String, (Option<u64>, Option<bool>)> = HashMap::new();
     for (cs, ops) in coins.iter_mut().zip(outpoints) {
         for (coin, op) in cs.iter_mut().zip(ops) {
             let Some((txid, _)) = op else { continue };
@@ -287,12 +290,15 @@ fn block_times(
                 let Ok(raw) = asked else {
                     return;
                 };
-                let time = serde_json::from_str::<Value>(raw.get())
-                    .ok()
-                    .and_then(|v| v.get("blocktime")?.as_u64());
-                times.insert(txid.clone(), time);
+                let reply = serde_json::from_str::<Value>(raw.get()).ok();
+                let time = reply.as_ref().and_then(|v| v.get("blocktime")?.as_u64());
+                // G2-C3: Core gives `fee` exactly when the wallet spent in the transaction (a move).
+                let from_me = reply.as_ref().map(|v| v.get("fee").is_some());
+                times.insert(txid.clone(), (time, from_me));
             }
-            coin.block_time = times.get(txid).copied().flatten();
+            let (time, from_me) = times.get(txid).copied().unwrap_or((None, None));
+            coin.block_time = time;
+            coin.from_me = from_me;
         }
     }
 }

@@ -107,8 +107,16 @@ pub const ACTIVITY_HEADING: &str = "Activity";
 /// The line under that heading (W-A2-2).
 pub const ACTIVITY_NOTE: &str =
     "Each row is a coin you hold now. Payments and moves out of this wallet are not listed.";
-/// A coin row's WHAT (W-A2-2; was "Received", wrong for change and moved coins).
+/// A coin row's WHAT when its origin is not known (W-A2-2; C3f G2-C3 tells the other kinds apart).
 pub const ACTIVITY_COIN: &str = "Coin";
+/// A coin the app knows came from outside this Refugium (board D3, D4).
+pub const ACTIVITY_RECEIVED: &str = "Received";
+/// A coin on a change descriptor (Send's change).
+pub const ACTIVITY_CHANGE: &str = "Change";
+/// An unconfirmed change coin.
+pub const ACTIVITY_CHANGE_UNCONFIRMED: &str = "Change, unconfirmed";
+/// A coin the wallet itself moved here (Move forward, Refresh the wait): Core's `fee` is on its transaction.
+pub const ACTIVITY_MOVED: &str = "Moved";
 /// An unconfirmed coin row's WHAT.
 pub const ACTIVITY_COIN_UNCONFIRMED: &str = "Coin, unconfirmed";
 /// The Activity list's Opens column once the coin is open (board D4).
@@ -208,3 +216,27 @@ pub fn open_deposit_epoch(d: &str) -> String {
 /// T-WS-18.
 pub const ONE_EPOCH_AT_A_TIME: &str =
     "Refugium hands out each refuge's addresses in one epoch at a time.";
+
+/// "Who can spend, and from when", the owner's row (board D4; the plain line's "Owner").
+pub const WHO_YOU: &str = "You, with your keys";
+/// The heir's row when the roles are known (board D4; the plain line's "Heir").
+pub const WHO_HEIRS: &str = "Your heirs";
+/// The lead of that card (board D4).
+pub const WHO_LEAD: &str = "Every coin in this wallet shares one date.";
+/// The lead on the epoch that takes deposits (board D4, Epoch II).
+pub const WHO_LEAD_DEPOSITS: &str =
+    "Every coin in this wallet shares one date, and so does every coin you send here.";
+/// The third row of an open epoch (board D4, Origin; T-WS-05: coins sent here later are open at once).
+pub const WHO_LATER: &str = "Coins sent here later";
+/// Its value.
+pub const WHO_LATER_OPEN: &str = "open to your heirs at once";
+/// Under the date tile's caption, the date ahead (board D4).
+pub const TILE_OPENS: &str = "opens to your heirs";
+/// Under the date tile's caption, the date reached (board D4, Origin).
+pub const TILE_OPENED: &str = "opened to your heirs";
+/// The tile caption when the epoch has a height and a calendar date.
+pub fn caption_both(about: &str, date: &str) -> String {
+    format!("{about} or on {date}")
+}
+/// The deposit lanes' caption (board D3; the first lane is the oldest coins, which the ring follows).
+pub const LANES_CAPTION: &str = "The ring follows the oldest coins here.";

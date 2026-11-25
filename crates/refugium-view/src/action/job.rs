@@ -226,6 +226,8 @@ fn calls_move_in(
             sats: *sats,
             confirmations: (tip.blocks + 1).saturating_sub(*at),
             block_time: None,
+            change: false,
+            from_me: None,
         })
         .collect();
     let ack = ack_kind(&AckInput {

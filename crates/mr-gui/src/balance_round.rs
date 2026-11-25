@@ -1619,6 +1619,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         .iter()
         .map(|a| crate::ui::WalletActivity {
             what: a.what.as_str().into(),
+            received: a.received,
             when: a.when.as_str().into(),
             block: a.block.as_str().into(),
             amount: a.amount.as_str().into(),
@@ -1638,6 +1639,10 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         })
         .collect();
     sb.set_wallet_who(ModelRc::new(VecModel::from(who)));
+    sb.set_wallet_tile_caption(s.tile_caption.as_str().into());
+    sb.set_wallet_tile_state(s.tile_state.as_str().into());
+    sb.set_wallet_who_lead(s.who_lead.as_str().into());
+    sb.set_wallet_lanes_caption(s.lanes_caption.as_str().into());
 }
 
 /// The actions card (SP-8 item 6) of the wallet shown; cleared on any other route.

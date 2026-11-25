@@ -509,6 +509,8 @@ impl ActionModel {
                 sats: m.sats,
                 confirmations: m.confirmations,
                 block_time: None,
+                change: false,
+                from_me: None,
             });
             outpoints.push(Some(m.outpoint.clone()));
         }
