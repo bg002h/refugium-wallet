@@ -1588,6 +1588,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
             block: a.block.as_str().into(),
             amount: a.amount.as_str().into(),
             opens: a.opens.as_str().into(),
+            opens_hover: a.opens_hover.as_str().into(),
         })
         .collect();
     sb.set_wallet_activity(ModelRc::new(VecModel::from(activity)));

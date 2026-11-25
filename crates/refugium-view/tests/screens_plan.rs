@@ -971,6 +971,16 @@ impl<'a> Wal<'a> {
             move_target: self.move_target,
         })
     }
+    /// The short form of a small cell (H1): `block H, about Mon YYYY`.
+    fn about(&self, h: u64) -> String {
+        fmt::when_about(
+            i64::try_from(h).unwrap(),
+            Dating::Live(fmt::Tip {
+                height: i64::try_from(self.blocks).unwrap(),
+                time: i64::from(support::TIP_TIME),
+            }),
+        )
+    }
     fn when(&self, h: u64) -> String {
         fmt::when(
             i64::try_from(h).unwrap(),
@@ -4591,7 +4601,15 @@ fn wv_activity_rows_with_opens() {
     assert_eq!(s.activity[0].opens, "");
     assert_eq!(s.activity[1].amount, sbtc(15_000_000));
     assert_eq!(s.activity[1].block, "block 999,996");
-    assert_eq!(s.activity[1].opens, w.when(999_996 + 52_560));
+    // H1 (Brian 2026-11-24): the short cell reads "block H, about Mon YYYY"; its hover text is mr's full form.
+    assert_eq!(s.activity[1].opens, w.about(999_996 + 52_560));
+    assert_eq!(s.activity[1].opens_hover, w.when(999_996 + 52_560));
+    assert!(
+        s.activity[1].opens.contains(", about "),
+        "{:?}",
+        s.activity[1].opens
+    );
+    assert_eq!(s.activity[0].opens_hover, "", "no hover without an opening");
     assert_eq!(s.activity[2].block, "block 999,991");
     assert_eq!(s.activity[2].when, "10 confirmations");
     assert_eq!(s.activity[1].when, "5 confirmations");
@@ -4617,7 +4635,12 @@ fn w_a2_2_activity_rows_are_coins_not_receipts() {
 fn wv_activity_opens_on_a_date_wallet() {
     let w = Wal::new(DATE_H);
     let s = Wal::new(DATE_H).coins(&[(5_000_000, 3)]).screen();
-    assert_eq!(s.activity[0].opens, w.when(1_260_000));
+    assert_eq!(s.activity[0].opens, w.about(1_260_000));
+    assert_eq!(
+        s.activity[0].opens_hover,
+        w.when(1_260_000),
+        "H1: the range on hover"
+    );
     let s = Wal::new(DATE_H)
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
@@ -4688,9 +4711,16 @@ fn wv_activity_opens_names_a_calendar_date_that_comes_first() {
     assert!(s.card[0].contains("2027-01-01"), "{:?}", s.card);
     let o = &s.activity[0].opens;
     assert!(
-        o.starts_with("block 1,260,000, estimated between ")
+        o.starts_with("block 1,260,000, about ")
             && o.ends_with(" or on 2027-01-01, whichever comes first"),
         "date wallet: {o:?}"
+    );
+    assert!(
+        s.activity[0]
+            .opens_hover
+            .starts_with("block 1,260,000, estimated between "),
+        "{:?}",
+        s.activity[0].opens_hover
     );
     let s =
         Wal::new("@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2026-10-05")

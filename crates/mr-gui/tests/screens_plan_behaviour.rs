@@ -2741,6 +2741,27 @@ fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWin
     (app, sc)
 }
 
+/// H1 (Brian 2026-11-24, canvas C3b item 3): the Activity list's OPENS cell reads "block H, about Mon YYYY" and
+/// carries mr's full `estimated between` form as its hover text (the cell text's accessible description, which
+/// the pointer shows in a card).
+#[test]
+fn canvas_c3b_h1_activity_opens_about_with_hover() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    let cell = texts_of(&app)
+        .into_iter()
+        .find(|t| t.starts_with("block ") && t.contains(", about "))
+        .unwrap_or_else(|| panic!("an OPENS cell in the about form: {:?}", texts_of(&app)));
+    let el = ElementHandle::find_by_accessible_label(&app, &cell)
+        .next()
+        .expect("the cell");
+    let hover = el.accessible_description().unwrap_or_default().to_string();
+    assert!(
+        hover.starts_with("block ") && hover.contains(", estimated between "),
+        "the hover text is mr's full form: {hover:?}"
+    );
+}
+
 /// SP-11: the wallet's Refresh the wait and Move forward open step 1 of their action; T-AC-20
 /// opens Move forward's step 1 for this wallet.
 #[test]

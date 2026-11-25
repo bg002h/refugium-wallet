@@ -2,7 +2,7 @@
 // subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
 // the stand-in button of the built Send gate until B3b.
 import { Theme } from "theme.slint";
-import { IceButton } from "widgets.slint";
+import { HoverTip, IceButton } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
@@ -652,13 +652,18 @@ component ActivityCard inherits Card {
                         color: Theme.text;
                         wrap: word-wrap;
                     }
-                    Text {
-                        text: a.opens;
+                    // H1: the short form "block H, about Mon YYYY"; the pointer shows mr's full form.
+                    HoverTip {
                         width: 150px;
-                        font-family: Theme.body;
-                        font-size: Theme.tag-min;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
+                        tip: a.opens-hover;
+                        Text {
+                            text: a.opens;
+                            accessible-description: a.opens-hover;
+                            font-family: Theme.body;
+                            font-size: Theme.tag-min;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
                     }
                 }
                 }

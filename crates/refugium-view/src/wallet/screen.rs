@@ -147,8 +147,12 @@ pub struct ActivityRow {
     pub block: String,
     /// The amount with the unit.
     pub amount: String,
-    /// When it opens: `block H, <date>`, or "open" once open; empty when it has no opening.
+    /// When it opens, in the short form of a small cell (H1): `block H, about <Mon YYYY>`, or "open" once open;
+    /// empty when it has no opening.
     pub opens: String,
+    /// The cell's hover text: `opens` with mr's full `block H, estimated between A and B` form; empty when it
+    /// reads the same as `opens`.
+    pub opens_hover: String,
 }
 
 /// The wallet picture's state, from the grid's cell of the wallet.
@@ -404,9 +408,11 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     // The Activity list: newest first, with its Opens column.
     let mut coins: Vec<Coin> = input.coins.to_vec();
     coins.sort_by_key(|c| c.confirmations);
-    let date_opens = match &c.dates {
-        Dates::Epoch(h) => Some(when(*h as u64)),
-        Dates::Both(h, d) => Some(texts::opens_both(&when(*h as u64), d)),
+    let about =
+        |h: u64| format::when_about(i64::try_from(h).unwrap_or(i64::MAX), Dating::Live(tip));
+    let date_opens = |w: &dyn Fn(u64) -> String| match &c.dates {
+        Dates::Epoch(h) => Some(w(*h as u64)),
+        Dates::Both(h, d) => Some(texts::opens_both(&w(*h as u64), d)),
         Dates::Calendar(d) => Some(d.clone()),
         Dates::None => None,
     };
@@ -419,28 +425,34 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
                 block: String::new(),
                 amount,
                 opens: String::new(),
+                opens_hover: String::new(),
             });
             continue;
         }
         let h = blocks.saturating_sub(coin.confirmations) + 1;
-        let opens = if r.is_wait {
-            if floor_ahead {
-                String::new()
-            } else {
-                let at = r
-                    .coin_open_height_reached(h, calendar_reached)
-                    .map(&when)
-                    .unwrap_or_default();
-                match (&r.calendar_date, calendar_reached) {
-                    (Some(d), false) if !at.is_empty() => texts::opens_wait_calendar(&at, d),
-                    _ => at,
+        let opens_with = |w: &dyn Fn(u64) -> String| -> String {
+            if r.is_wait {
+                if floor_ahead {
+                    String::new()
+                } else {
+                    let at = r
+                        .coin_open_height_reached(h, calendar_reached)
+                        .map(w)
+                        .unwrap_or_default();
+                    match (&r.calendar_date, calendar_reached) {
+                        (Some(d), false) if !at.is_empty() => texts::opens_wait_calendar(&at, d),
+                        _ => at,
+                    }
                 }
+            } else if input.kind == Some(Kind::Open) && !floor_ahead {
+                texts::ACTIVITY_OPEN.to_owned()
+            } else {
+                date_opens(w).unwrap_or_default()
             }
-        } else if input.kind == Some(Kind::Open) && !floor_ahead {
-            texts::ACTIVITY_OPEN.to_owned()
-        } else {
-            date_opens.clone().unwrap_or_default()
         };
+        let opens = opens_with(&about);
+        let full = opens_with(&when);
+        let opens_hover = if full == opens { String::new() } else { full };
         s.activity.push(ActivityRow {
             what: texts::ACTIVITY_COIN.to_owned(),
             when: coin.block_time.map_or_else(
@@ -450,6 +462,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             block: format::block(h as i64),
             amount,
             opens,
+            opens_hover,
         });
     }
     s
