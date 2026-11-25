@@ -383,10 +383,37 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
             }
         }
     } else {
+        // Board D4: "Since <AT>" once the date is reached, "At <AT>" / "On <DATE>" ahead, and inside the lead
+        // T-WS-39 after it. A calendar claim reads calendar_reached (date_passed), a height claim its height.
+        let at = |h: i64| match format::about_when(h, Dating::Live(tip)) {
+            Some(a) => format!("{}, {a}", format::block(h)),
+            None => format::block(h),
+        };
+        let lead = |t: String| {
+            if input.kind == Some(Kind::InsideLead) {
+                format!("{t} {}", texts::CARD_INSIDE_LEAD)
+            } else {
+                t
+            }
+        };
         match &c.dates {
-            Dates::Epoch(h) => s.card.push(texts::card_date(&when(*h as u64))),
-            Dates::Calendar(d) => s.card.push(texts::card_date_calendar(d)),
-            Dates::Both(h, d) => s.card.push(texts::card_date_both(&when(*h as u64), d)),
+            Dates::Epoch(h) => s.card.push(if input.kind == Some(Kind::Open) {
+                texts::card_since(&at(*h))
+            } else {
+                lead(texts::card_at(&at(*h)))
+            }),
+            Dates::Calendar(d) => s.card.push(if calendar_reached {
+                texts::card_since(d)
+            } else {
+                lead(texts::card_on(d))
+            }),
+            Dates::Both(h, d) => s.card.push(if height_reached {
+                texts::card_since_both(&at(*h), d)
+            } else if calendar_reached {
+                texts::card_since(d)
+            } else {
+                lead(texts::card_at_both(&at(*h), d))
+            }),
             Dates::None => {}
         }
     }

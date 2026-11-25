@@ -1554,8 +1554,7 @@ fn scpp_wallet_texts_on_screen() {
     assert!(
         texts
             .iter()
-            .any(|t| t
-                .starts_with("Every coin in this wallet opens to your heirs at block 1,260,000,")),
+            .any(|t| t.starts_with("At block 1,260,000, about ")),
         "T-WS-09 in {texts:?}"
     );
     assert!(

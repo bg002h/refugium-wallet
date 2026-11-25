@@ -155,6 +155,33 @@ pub fn card_date(when: &str) -> String {
 pub fn card_date_calendar(date: &str) -> String {
     format!("Every coin in this wallet opens to your heirs on {date}.")
 }
+/// T-WS-09 in board D4's form (Epoch I and II): `At <EPOCH AT>, your heirs can spend every coin in this wallet.`
+pub fn card_at(at: &str) -> String {
+    format!("At {at}, your heirs can spend every coin in this wallet.")
+}
+/// T-WS-23 in board D4's form: `On <DATE>, your heirs can spend every coin in this wallet.`
+pub fn card_on(date: &str) -> String {
+    format!("On {date}, your heirs can spend every coin in this wallet.")
+}
+/// T-WS-30 in board D4's form: `At <EPOCH AT>, or on <DATE>, whichever comes first, your heirs can spend every coin in
+/// this wallet.`
+pub fn card_at_both(at: &str, date: &str) -> String {
+    format!(
+        "At {at}, or on {date}, whichever comes first, your heirs can spend every coin in this wallet."
+    )
+}
+/// T-WS-36 and T-WS-37 (board D4, Origin): `Since <EPOCH AT>` or `Since <DATE>`, the date reached.
+pub fn card_since(at: &str) -> String {
+    format!("Since {at}, your heirs can spend every coin in this wallet.")
+}
+/// T-WS-38: both dates, the height reached (rw cannot tell which came first, as T-WS-28).
+pub fn card_since_both(at: &str, date: &str) -> String {
+    format!(
+        "Since {at}, or since {date}, whichever came first, your heirs can spend every coin in this wallet."
+    )
+}
+/// T-WS-39, after T-WS-09, T-WS-23 or T-WS-30 inside the lead (board D4, Epoch I).
+pub const CARD_INSIDE_LEAD: &str = "That date is inside your lead time.";
 /// T-WS-30.
 pub fn card_date_both(when: &str, date: &str) -> String {
     format!(

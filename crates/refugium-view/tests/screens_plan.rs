@@ -1273,22 +1273,22 @@ fn scpp_wallet_cards() {
     assert_eq!(
         w.screen().card,
         vec![format!(
-            "Every coin in this wallet opens to your heirs at {}.",
-            w.when(1_260_000)
+            "At {}, your heirs can spend every coin in this wallet.",
+            w.about(1_260_000)
         )],
         "T-WS-09"
     );
     assert_eq!(
         Wal::new(DATE_CAL).coins(&coins).screen().card,
-        vec!["Every coin in this wallet opens to your heirs on 2033-05-18.".to_owned()],
+        vec!["On 2033-05-18, your heirs can spend every coin in this wallet.".to_owned()],
         "T-WS-23"
     );
     let w = Wal::new(BOTH_DATES).coins(&coins);
     assert_eq!(
         w.screen().card,
         vec![format!(
-            "Every coin in this wallet opens to your heirs at {} or on 2033-05-18, whichever comes first.",
-            w.when(1_260_000)
+            "At {}, or on 2033-05-18, whichever comes first, your heirs can spend every coin in this wallet.",
+            w.about(1_260_000)
         )],
         "T-WS-30"
     );
@@ -5793,5 +5793,151 @@ fn rv218_probe_w10_caption_when_variant_holds_first_coins() {
         s.lanes_caption.is_empty(),
         "caption claims the ring follows this wallet's coins: {:?}",
         s.lanes_caption
+    );
+}
+
+// ---- architect rw218 (arc218): date cards and who rows for Calendar and Both ----
+
+/// `block H, about Mon YYYY` at the wallet's tip: the tile's caption form (screen.rs about_text).
+fn arc218_at(w: &Wal<'_>, h: i64) -> String {
+    let tip = fmt::Tip {
+        height: i64::try_from(w.blocks).unwrap(),
+        time: i64::from(support::TIP_TIME),
+    };
+    format!(
+        "{}, {}",
+        fmt::block(h),
+        fmt::about_when(h, Dating::Live(tip)).unwrap()
+    )
+}
+
+/// RULING 1 (T-WS-23): the calendar date card in the board's D4 sentence form, "Since" once the date is reached
+/// (Kind::Open and EpochValues::date_passed), "On" ahead, plus the lead-time sentence inside the lead.
+#[test]
+fn arc218_t_ws_23_calendar_card_forms() {
+    let c = [(150_000u64, 48_181u64)];
+    let cases = [
+        (
+            "open, reached",
+            Wal::new(DATE_CAL)
+                .at(1_300_000)
+                .coins(&c)
+                .kind(Some(Kind::Open), FirstEpoch::Epoch(2)),
+            "Since 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "open, date ahead",
+            Wal::new(DATE_CAL)
+                .at(1_300_000)
+                .coins(&c)
+                .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "inside the lead",
+            Wal::new(DATE_CAL)
+                .coins(&c)
+                .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet. That date is inside your lead time.",
+        ),
+        (
+            "takes deposits",
+            Wal::new(DATE_CAL).coins(&c).date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "later",
+            Wal::new(DATE_CAL)
+                .coins(&c)
+                .kind(Some(Kind::Later), FirstEpoch::Epoch(0))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+    ];
+    for (name, w, want) in cases {
+        assert_eq!(w.screen().card, vec![want.to_owned()], "{name}");
+    }
+}
+
+/// RULING 1 (T-WS-30): both dates, whichever first: "Since <AT>, or since <DATE>, whichever came first" once the
+/// height is reached, the calendar form once the date is, "At <AT>, or on <DATE>, whichever comes first" ahead.
+#[test]
+fn arc218_t_ws_30_both_card_forms() {
+    let c = [(150_000u64, 48_181u64)];
+    let w = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Since {}, or since 2033-05-18, whichever came first, your heirs can spend every coin in this wallet.",
+            arc218_at(&w, 1_260_000)
+        )],
+        "height reached"
+    );
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec!["Since 2033-05-18, your heirs can spend every coin in this wallet.".to_owned()],
+        "date reached"
+    );
+    let ahead = |w: &Wal<'_>| {
+        format!(
+            "At {}, or on 2033-05-18, whichever comes first, your heirs can spend every coin in this wallet.",
+            arc218_at(w, 1_260_000)
+        )
+    };
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "open, neither reached");
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .date_ahead();
+    assert_eq!(
+        w.screen().card,
+        vec![format!("{} That date is inside your lead time.", ahead(&w))],
+        "inside the lead"
+    );
+    let w = Wal::new(BOTH_DATES).coins(&c).date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "takes deposits");
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Later), FirstEpoch::Epoch(0))
+        .date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "later");
+}
+
+/// RED row (rv-rw218 I-2, board D4): the open date wallet's card says "Since", not "opens ... reached".
+#[test]
+fn rv218_t_ws_09_board_d4_open_card() {
+    let c = [(150_000u64, 48_181u64)];
+    let w = Wal::new(DATE_H)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let card = w.screen().card;
+    assert!(
+        card.len() == 1
+            && card[0].starts_with("Since block 1,260,000, about ")
+            && card[0].ends_with(", your heirs can spend every coin in this wallet."),
+        "{card:?}"
+    );
+    let w = Wal::new(DATE_H)
+        .coins(&c)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "At {}, your heirs can spend every coin in this wallet. That date is inside your lead time.",
+            w.about(1_260_000)
+        )]
     );
 }
