@@ -23,6 +23,8 @@ export component RailItem inherits Rectangle {
     callback activated;
     min-height: bar ? Theme.min-target : 60px;
     min-width: bar ? 0px : Theme.min-target;
+    // G1-N11: the places pack at the top of the rail; they do not stretch to the window height.
+    vertical-stretch: bar ? 1 : 0;
     border-radius: 12px;
     border-width: root.selected ? 2px : 0px;
     border-color: Theme.ice-light;

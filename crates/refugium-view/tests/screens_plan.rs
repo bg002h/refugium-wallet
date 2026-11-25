@@ -5335,3 +5335,38 @@ fn rw207_model_wiring_date_ahead_on_a_real_card() {
     let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
     assert!(s.rows[0].contains("opens to your heirs at"), "{:?}", s.rows);
 }
+
+/// G3-N17 (canvas C3a item 1; Q12, Q14, Q15): the confirm's open ring is an empty amber ring with
+/// the wallet's centre dot: no figure and no "of N months left" without an arc.
+#[test]
+fn canvas_c3a_open_ring_empty_amber() {
+    use refugium_view::action::picture::{Facts, picture};
+    let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 00000000)";
+    let f = Facts {
+        kind: ActionKind::Refresh,
+        e: 1,
+        t: 1,
+        refuge: "Rainy-day refuge",
+        src_label: label,
+        tgt_label: None,
+        src_kind: Some(Kind::Open),
+        blocks: 1_000_000,
+        mediantime: 1_700_000_000,
+        confirmed: 15_000_000,
+        deposits: 3,
+        unconfirmed: 0,
+        oldest: Some(100),
+        target_existing: 0,
+        fee: None,
+    };
+    let p = picture(&f).expect("the picture");
+    for (name, t) in [("before", &p.before), ("after", &p.after)] {
+        assert!(t.ring && t.amber && t.arc.is_none(), "{name}: {t:?}");
+        assert_eq!(
+            (t.big.as_str(), t.small.as_str()),
+            ("", ""),
+            "{name}: {t:?}"
+        );
+        assert!(t.dot, "{name}: the wallet's centre dot");
+    }
+}

@@ -4220,7 +4220,7 @@ fn round_no_call_on_mock_time() {
             assert_eq!(
                 common::shows_line(
                     &app,
-                    "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends."
+                    "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends."
                 ),
                 rescan,
                 "{screen_name}, {item}"

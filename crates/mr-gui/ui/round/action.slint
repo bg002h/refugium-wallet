@@ -20,6 +20,7 @@ export struct PicTile {
     big: string,
     small: string,
     shield: bool,
+    dot: bool,
 }
 
 // One row of the Details table.
@@ -156,7 +157,16 @@ component PicTileView inherits Rectangle {
             height: 80px;
             border-radius: 40px;
             border-width: 8px;
-            border-color: Theme.line;
+            border-color: root.t.dot ? Theme.amber : Theme.line;
+        }
+        // Canvas Q14: the open ring's solid centre dot (an amber ring, no arc, no figure).
+        if root.t.dot: Rectangle {
+            x: 40px;
+            y: 40px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: Theme.amber;
         }
         if root.t.arc-full: Rectangle {
             x: 8px;

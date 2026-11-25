@@ -148,7 +148,7 @@ pub fn scanning_text(p: u32) -> String {
 
 /// §12.1 item 5a: the rescan offer (amber; rescan ruling 2026-10-21,
 /// wording ratified, Brian 2026-10-21 ratification batch).
-pub const OFFER_TEXT: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without `-blockfilterindex=1`, and amounts and addresses wait until it ends. You can go on watching without one.";
+pub const OFFER_TEXT: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours. If a scan was cut short, amounts and addresses can miss payments. A rescan scans the whole chain again: hours without -blockfilterindex=1, and amounts and addresses wait until it ends. You can go on watching without one.";
 
 /// §12.1 item 5a, row E35: the offer's button.
 pub const RESCAN_LABEL: &str = "Rescan the chain";
@@ -159,7 +159,7 @@ pub const RESCAN_LABEL: &str = "Rescan the chain";
 pub const OFFER_NOTE: &str = "Refugium Wallet has no record that Bitcoin Core finished a scan of the chain for this Refugium's wallet in this session or the last 24 hours, so these amounts and addresses can miss payments. Restore, step 6, offers a rescan.";
 
 /// §12.1 item 5c: while the rescan the holder asked for runs (amber).
-pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without `-blockfilterindex=1`). Amounts and addresses show when it ends.";
+pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this Refugium's wallet again, as you asked (hours without -blockfilterindex=1). Amounts and addresses show when it ends.";
 
 /// §12.1 rows E38 and E39 ("The scan record", whole-diff r2 I1): the scan
 /// record's pending line could not be written or read back, so no scan
