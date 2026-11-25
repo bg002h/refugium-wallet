@@ -3964,6 +3964,26 @@ fn fh_enabled_controls(app: &AppWindow) -> Vec<String> {
     out
 }
 
+/// G5-N5 (board D7-entry-links): the new-work button reads FH-09 "Create a Refugium", on the
+/// start screen and on the reopen overview (the .slint literals are kept; this test ties them to
+/// the single source), and the old label is gone from both.
+#[test]
+fn g5_n5_create_a_refugium_label() {
+    assert_eq!(texts::FH_09, "Create a Refugium");
+    let old = format!("Create a New {}", "Refugium");
+    let dir = root("g5_n5");
+    let path = fh_bmo_file(&dir);
+    let knobs = Arc::new(Knobs::default());
+    let app = start_window(&dir, &knobs);
+    assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, texts::FH_09), "no start button with FH-09");
+    assert!(!has_label(&app, &old), "the old start label stays");
+    open_saved_work(&app, &path);
+    assert!(app.global::<OverviewBridge>().get_open(), "no overview");
+    assert!(has_label(&app, texts::FH_09), "no overview button with FH-09");
+    assert!(!has_label(&app, &old), "the old overview label stays");
+}
+
 #[test]
 fn fh_overview_disables() {
     let allowed_always = [
