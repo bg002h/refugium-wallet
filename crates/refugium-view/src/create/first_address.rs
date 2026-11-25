@@ -34,6 +34,16 @@ pub struct FirstAddressCall {
     k: usize,
     e: u64,
     name: String,
+    /// The model's generation and the Minted card's digest when the job started (bug hunt
+    /// 2026-11-25 wallet#1): a result for another model or card is dropped.
+    stamp: Stamp,
+}
+
+/// Which model and card a first-address job ran for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Stamp {
+    generation: u64,
+    digest: String,
 }
 
 impl FirstAddressCall {
@@ -100,6 +110,7 @@ pub struct FirstAddressDone {
     outcome: FirstOutcome,
     wallet: (usize, u64),
     name: String,
+    stamp: Stamp,
 }
 
 /// What step 9 keeps of the last job, until a change of e or a new Mint.
@@ -158,6 +169,7 @@ pub fn run_first_address(
         k,
         e,
         name,
+        stamp,
     } = call;
     let mut job = JobRun::new(&ticket, core, clock);
     let outcome = match steps(&inputs, (k, e), &name, &mut job, api, export) {
@@ -171,6 +183,7 @@ pub fn run_first_address(
         outcome,
         wallet: (k, e),
         name,
+        stamp,
     }
 }
 
@@ -295,6 +308,10 @@ impl CreateModel {
         };
         let k = m.late.k as usize;
         let held = finish::held_inputs(&src).map_err(Gate::off)?;
+        let stamp = Stamp {
+            generation: self.generation,
+            digest: held.digest.clone(),
+        };
         let inputs = Inputs {
             card: held.card,
             digest: Some(held.digest),
@@ -315,6 +332,7 @@ impl CreateModel {
             k,
             e,
             name,
+            stamp,
         })
     }
 
@@ -326,11 +344,20 @@ impl CreateModel {
             outcome,
             wallet,
             name,
+            stamp,
         } = done;
         node.finish_job(ticket, end);
+        // A result for another model (one opened while the job ran) or another card is
+        // dropped, as `finish_mint` drops one (bug hunt 2026-11-25 wallet#1).
+        if stamp.generation != self.generation {
+            return;
+        }
         let Some(m) = self.minted.as_mut() else {
             return;
         };
+        if stamp.digest != m.view.digest {
+            return;
+        }
         // A result for a wallet that is no longer the chosen one is dropped.
         if wallet != (m.late.k as usize, m.late.e.unwrap_or(u64::MAX)) {
             return;

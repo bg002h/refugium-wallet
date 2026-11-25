@@ -1344,16 +1344,24 @@ use refugium_node::node::Node;
 
 /// Step 8 done on the preset example with the real epoch seam, and its node.
 fn preset_step9() -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
-    let mut m = preset_minted();
+    step9_of(preset_minted())
+}
+
+/// Register signers done on `m`, a Minted card, with the real epoch seam, and its node.
+fn step9_of(mut m: CreateModel) -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
     tick_all(&mut m);
-    assert!(m.open_step(7));
+    assert!(m.open_step(m.first_late_step() + 1));
     match_every_range(&mut m);
     tick_closing(&mut m);
-    assert!(m.open_step(8));
+    assert!(m.open_step(m.first_late_step() + 2));
     for s in 0..m.seat_count() {
         m.set_seat_registration(s, Some(cr::Registration::Registered));
     }
-    assert!(m.open_step(9), "step 9 opens once step 8 is done");
+    let step = m.first_address_step();
+    assert!(
+        m.open_step(step),
+        "step {step} opens once Register signers is done"
+    );
     let (node, sc) = connected(324_700);
     (m, node, sc)
 }
@@ -1455,6 +1463,90 @@ fn c69_register_typed_tip() {
     assert!(!m.register_view().unwrap().tip_fields);
     m.set_offline_copy(true);
     assert!(m.register_view().unwrap().tip_fields);
+}
+
+/// Bug hunt 2026-11-25 wallet#1: a first-address job that ends after its model was replaced
+/// (Close, open another setup, Continue) is dropped: another card's step 9 never shows the
+/// address, and its tick is not accepted, even when the chosen wallet (k, e) is the same.
+#[test]
+fn c69p_d_first_address_of_another_card_dropped() {
+    let (mut a, mut node, sc) = preset_step9();
+    // Setup B: another card (the Build my own fixture), at its First address step with the
+    // same wallet (0, 0).
+    let (mut b, _node_b, _sc_b) = step9_of(bmo_minted());
+    let (sa, sb) = (a.finish_source().unwrap(), b.finish_source().unwrap());
+    assert_ne!(sa.digest, sb.digest, "two cards");
+    assert_eq!(
+        (a.step_record().unwrap().e, b.step_record().unwrap().e),
+        (Some(0), Some(0)),
+        "both at wallet e = 0"
+    );
+    let tip = a.mint_replay().unwrap().tip;
+    let address = c69::expected_address(&a);
+    let done = c69::first_address_done(
+        &mut a,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    // A's model is replaced by B's while the job runs; A's result lands on B.
+    b.finish_first_address(&mut node, done);
+    assert_eq!(node.running(), None, "the node's lock is given back");
+    let v = b.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None, "A's address is not shown on B");
+    assert!(!v.tick_shown);
+    b.set_first_address_tick(true);
+    assert!(
+        !b.first_address_ticked(),
+        "no tick for an address B never got"
+    );
+    // B's own job still lands on B.
+    let tip_b = b.mint_replay().unwrap().tip;
+    let address_b = c69::expected_address(&b);
+    assert_ne!(address_b, address);
+    c69::run_first_address(
+        &mut b,
+        &mut node,
+        &sc,
+        &address_b,
+        (tip_b.blocks, tip_b.mediantime),
+    );
+    assert_eq!(
+        b.first_address_view(&node).unwrap().address.as_deref(),
+        Some(address_b.as_str())
+    );
+}
+
+/// wallet#1: a result for a model of another generation is dropped, as `finish_mint` drops
+/// one, even when that model holds the same card (here: the same setup typed again with one
+/// more edit, so the same card at a later generation: names are not on the card).
+#[test]
+fn c69p_d_first_address_stale_generation_dropped() {
+    let (mut a, mut node, sc) = preset_step9();
+    let mut again = preset_example();
+    let ann = again.participants()[0];
+    again.set_name(ann, "Anna");
+    again.set_name(ann, "Ann");
+    c69::mint_now(&mut again);
+    let (mut again, _node2, _sc2) = step9_of(again);
+    assert_eq!(
+        a.finish_source().unwrap().digest,
+        again.finish_source().unwrap().digest,
+        "the same card"
+    );
+    let tip = a.mint_replay().unwrap().tip;
+    let address = c69::expected_address(&a);
+    let done = c69::first_address_done(
+        &mut a,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    again.finish_first_address(&mut node, done);
+    assert_eq!(node.running(), None, "the node's lock is given back");
+    assert_eq!(again.first_address_view(&node).unwrap().address, None);
 }
 
 #[test]
