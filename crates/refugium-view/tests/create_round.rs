@@ -2724,7 +2724,10 @@ fn create_kickers_and_numerals() {
     assert_eq!(create::kicker(2), "CREATE A REFUGIUM · STEP 2 OF 9");
     assert_eq!(create::kicker(5), "CREATE A REFUGIUM · STEP 5 OF 9");
     assert_eq!(create::kicker_spoken(2), "Step 2 of 9");
-    assert_eq!(rtexts::kicker(6), "OPEN A REFUGIUM FROM ITS PLATES · STEP 6 OF 6");
+    assert_eq!(
+        rtexts::kicker(6),
+        "OPEN A REFUGIUM FROM ITS PLATES · STEP 6 OF 6"
+    );
     assert_eq!(rtexts::kicker_spoken(6), "Step 6 of 6");
     let roman = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
     let rail = CreateModel::new().rail();

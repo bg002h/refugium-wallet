@@ -4183,7 +4183,10 @@ fn c3d_item9_g4_r1_10_same_coins_line_amber() {
     let items = common::text_items(app.window());
     let same = items
         .iter()
-        .find(|t| t.text.starts_with("A PSBT you build before this one confirms"))
+        .find(|t| {
+            t.text
+                .starts_with("A PSBT you build before this one confirms")
+        })
         .expect("the same-coins line");
     assert_eq!(
         same.color,
