@@ -679,6 +679,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_card_check(move |on| {
+        c.borrow_mut().model.set_card_checked(on);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_spot_range_edited(move |kit, string, i, text| {
         if let (Ok(kit), Ok(i)) = (usize::try_from(kit), usize::try_from(i)) {
             c.borrow_mut()
@@ -2698,6 +2703,19 @@ fn draw(app: &AppWindow, c: &Shared) {
                 .unwrap_or_default()
                 .into(),
         );
+        let cc = s5.as_ref().and_then(|s| s.card_check.as_ref());
+        b.set_card_check_shown(cc.is_some());
+        b.set_card_check_heading(cc.map(|c| c.heading).unwrap_or_default().into());
+        b.set_card_check_line(cc.map(|c| c.line.as_str()).unwrap_or_default().into());
+        b.set_card_check_table(
+            cc.map(|c| c.role_table.join("\n"))
+                .unwrap_or_default()
+                .into(),
+        );
+        b.set_card_check_note(cc.map(|c| c.note).unwrap_or_default().into());
+        b.set_card_check_ticked(cc.is_some_and(|c| c.ticked));
+        b.set_card_check_tick_label(cc.map(|c| c.tick_label).unwrap_or_default().into());
+        b.set_card_check_tick_name(cc.map(|c| c.tick_name.as_str()).unwrap_or_default().into());
         let kit_gate = m.kit_save_gate();
         let kits: Vec<CrKit> = s5
             .as_ref()

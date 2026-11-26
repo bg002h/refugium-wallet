@@ -2947,6 +2947,13 @@ fn create_action_bar() {
         Some("Minted. Change the setup to mint again.")
     );
     assert!(m.open_step(5));
+    // C9-3 item 7: "Continue to Engrave" waits for step 5's card check.
+    let bar = m.action_bar(&node);
+    assert_eq!(
+        bar.primary,
+        Some(btn("Continue to Engrave", Some(6), false))
+    );
+    m.set_card_checked(true);
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
     // C9-16 row 9 (C9-3 item 3): step 5's primary is "Continue to Engrave", and step 4's Save is
@@ -4688,6 +4695,7 @@ fn step5_bar_save_gate() {
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
     assert!(m.minted().is_some(), "minted under --same-seed");
     assert!(m.open_step(5));
+    m.set_card_checked(true);
     // C9-16 row 9: the Save button is the secondary, its gate and reason unchanged; the
     // primary is "Continue to Engrave".
     let save = |m: &CreateModel, node: &Node| {
@@ -4843,7 +4851,7 @@ fn step5_kit_cards_example() {
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
-    // C9-16 row 8: no end note (C9-3 item 5).
+    // C9-16 row 8: no end note (C9-3 item 7).
     assert!(!format!("{s:?}").contains("Create ends here"));
 }
 
@@ -5140,9 +5148,11 @@ fn create_gating_order() {
 
 #[test]
 fn create_steps_6_to_9_gated() {
-    // C9-16 row 1: with a Minted card and nothing ticked, step 6 opens and steps 7 to 9 are
-    // locked with T-CE-40.
+    // C9-16 row 1: with a Minted card and nothing ticked but step 5's card check (C9-3 item 7),
+    // step 6 opens and steps 7 to 9 are locked with T-CE-40.
     let (mut m, _) = minted_example();
+    assert!(!m.rail()[5].open, "step 6 waits for the card check");
+    m.set_card_checked(true);
     let rail = m.rail();
     assert_eq!(rail.len(), 9);
     assert!(rail[5].open, "step 6");

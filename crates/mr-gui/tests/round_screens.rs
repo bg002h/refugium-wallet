@@ -2273,6 +2273,15 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         some("create-other-lines", c.get_other_lines_text(), &mut out);
                     }
                     some("create-step5-saved-to", c.get_saved_to(), &mut out);
+                    // C9-3 item 7: mr's card-check line and role table, selectable blocks.
+                    if c.get_card_check_shown() {
+                        some("create-card-check-line", c.get_card_check_line(), &mut out);
+                        some(
+                            "create-card-check-table",
+                            c.get_card_check_table(),
+                            &mut out,
+                        );
+                    }
                 }
                 _ => {}
             }
@@ -7658,7 +7667,7 @@ fn create_step5_kits_on_screen() {
             other => failures.push(format!("{t:?}: {other:?}")),
         }
     }
-    // C9-16 row 5 (C9-3 item 5): the end note leaves step 5.
+    // C9-16 row 5 (C9-3 item 7): the end note leaves step 5.
     if items.iter().any(|t| t.text.starts_with("Create ends here")) {
         failures.push("the end note is shown".to_owned());
     }

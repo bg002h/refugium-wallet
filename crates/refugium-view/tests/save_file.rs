@@ -7249,6 +7249,7 @@ fn sl5_step_record_saved_on_tick() {
         session.begin_save_with(&m, &restore).is_none(),
         "nothing due yet"
     );
+    m.set_card_checked(true);
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
@@ -7414,10 +7415,11 @@ fn sl5_reopen_list_row() {
         session.close();
         add_draft_item(&svc, &path, &m);
         let rows = list_of(&svc, &path);
+        // The card check not ticked: the step before Engrave (C9-3 item 7).
         let step = if bmo {
-            "Step 7: Engrave"
+            "Step 6: Backup kits"
         } else {
-            "Step 6: Engrave"
+            "Step 5: Plate plan"
         };
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
@@ -7437,8 +7439,9 @@ fn sl5_reopen_list_row() {
         );
         assert!(!session.item_open(), "{label}");
         assert!(session.reopen_question().is_some(), "{label}");
-        // T30 and the button name the step Continue opens: the rail's own title for the entry.
-        let at = "Engrave";
+        // T30 and the button name the step Continue opens: the rail's own title for the entry,
+        // the step before Engrave while the card check is not ticked (C9-3 item 7).
+        let at = if bmo { "Backup kits" } else { "Plate plan" };
         assert_eq!(
             session.reopen_question(),
             Some(format!(
@@ -7553,10 +7556,11 @@ fn sl5_damaged_setup_opens_plates() {
 #[test]
 fn sl5_continue_opens_plate_plan() {
     let mut cases: Vec<(&str, CreateModel, u8, u64)> = vec![
-        ("owner-heir", example(), 6, NOW),
-        ("bmo", bmo_mintable(), 7, NOW),
+        // The step before Engrave, where the card check waits (C9-3 item 7).
+        ("owner-heir", example(), 5, NOW),
+        ("bmo", bmo_mintable(), 6, NOW),
         // Not before is the day after NOW; the session's clock reads two days later.
-        ("bmo-dated", bmo_dated("2026-10-04"), 7, NOW + 2 * 86_400),
+        ("bmo-dated", bmo_dated("2026-10-04"), 6, NOW + 2 * 86_400),
     ];
     for (label, m, step, live_clock) in &mut cases {
         m.set_now(NOW);
@@ -7659,7 +7663,8 @@ fn sl5_continue_consented() {
 
     let (mut session, mut create, _restore) = open_asked(&svc, &path);
     press_and_run(&mut session, &mut create, &CardApi);
-    assert_eq!(create.current_step(), 6);
+    // Step 5, where the card check waits (C9-3 item 7).
+    assert_eq!(create.current_step(), 5);
     let card = create.minted().expect("Minted");
     assert_eq!(card.strings.join("\n"), one_text(&items[0], 4));
     assert_eq!(card.digest, one_text(&items[0], 5));

@@ -2284,7 +2284,7 @@ fn sl5_gui_reopen_question() {
     assert_eq!(
         labels,
         [
-            Some("Continue at Engrave".to_owned()),
+            Some("Continue at Plate plan".to_owned()),
             Some("Open in Restore".to_owned()),
             Some("Close".to_owned())
         ]
@@ -2305,16 +2305,17 @@ fn sl5_gui_reopen_question() {
     assert!(!lock_held(&dir, &path), "the lock is released");
     drop(app);
 
-    // Continue: Create on step 5; step 6 opens (C9-3 item 2: a Minted card opens Engrave; phase
-    // C moves Continue itself to Engrave).
+    // Continue: Create on step 5, where the card check waits (C9-3 item 7); step 6 opens once
+    // it is ticked (c69_step5_card_check_shown), a tick being work due like the others.
     let app = fresh();
     press_id(&app, ids[0]);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 6);
+    assert_eq!(b.get_step(), 5);
+    assert!(b.get_card_check_shown(), "the card check shows");
     let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
-    assert!(step6.open, "step 6's rail item is open");
+    assert!(!step6.open, "step 6 waits for the card check");
     drop(b);
     request_close(&app);
     assert!(
@@ -2962,13 +2963,13 @@ fn g2_modal_keyboard_t30() {
             .get_reopen_question()
             .is_empty()
     );
-    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Engrave"));
+    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Plate plan"));
     assert_trapped(
         &app,
         &[
             "Add a refuge (addendum)",
             "Check",
-            "Continue at Engrave",
+            "Continue at Plate plan",
             "Open in Restore",
             "Save as…",
             "Close",

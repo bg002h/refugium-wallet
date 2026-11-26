@@ -232,6 +232,7 @@ fn done_step_record() -> Vec<u8> {
         seeds: Vec::new(),
         md1: false,
         end: None,
+        card_checked: true,
     }
     .to_bytes()
 }

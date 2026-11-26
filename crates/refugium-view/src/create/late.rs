@@ -734,6 +734,8 @@ pub struct StepRecord {
     pub md1: bool,
     /// The Part 4 choice (E6-9).
     pub end: Option<EndChoice>,
+    /// Step 5's card-check tick (C9-3 item 7, C9-20 item 6).
+    pub card_checked: bool,
 }
 
 impl StepRecord {
@@ -768,6 +770,7 @@ impl StepRecord {
             "seeds": self.seeds.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
             "md1": self.md1,
             "end": self.end.map(EndChoice::word),
+            "card_checked": self.card_checked,
         });
         serde_json::to_vec(&v).unwrap_or_default()
     }
@@ -883,6 +886,13 @@ impl StepRecord {
             None | Some(serde_json::Value::Null) => None,
             Some(x) => Some(EndChoice::from_word(x.as_str()?)?),
         };
+        // C9-20 item 6: a record written before the step 5 card check has no "card_checked";
+        // it reads as checked once engraving had begun (a step 6 tick), which the closing step's
+        // row repeats, and as not checked otherwise.
+        let card_checked = match v.get("card_checked") {
+            None => !engraved.is_empty() || !seeds.is_empty(),
+            Some(x) => x.as_bool()?,
+        };
         let seats = v
             .get("seats")?
             .as_array()?
@@ -913,6 +923,7 @@ impl StepRecord {
             seeds,
             md1,
             end,
+            card_checked,
         })
     }
 }
@@ -1182,6 +1193,8 @@ pub struct Late {
     pub engraved: BTreeSet<(usize, String)>,
     /// The ticked lines of step 7's Part 2.
     pub closing: BTreeSet<String>,
+    /// Step 5's card-check tick (C9-3 item 7).
+    pub card_checked: bool,
     /// Each row's spot-check block, chosen when step 7 first opens.
     pub spot: BTreeMap<(usize, String), SpotBlock>,
     /// Rows whose whole-plate check found one differing character (T-CE-15) until they are
@@ -1965,6 +1978,7 @@ impl CreateModel {
             seeds: l.seeds.iter().cloned().collect(),
             md1: l.md1,
             end: l.end,
+            card_checked: l.card_checked,
         })
     }
 

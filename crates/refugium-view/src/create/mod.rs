@@ -338,6 +338,28 @@ pub struct Step5 {
     pub other_lines: Vec<String>,
     /// Build my own's closing line (T-CE-42); none on the Preset entry.
     pub closing_line: Option<&'static str>,
+    /// mr's card check, before engraving (C9-3 item 7); none when mr printed no card-check line.
+    pub card_check: Option<CardCheck>,
+}
+
+/// Step 5's card check (C9-3 item 7): mr's card-check line (errata E101), mr's role table and
+/// T-CE-53 as step 7's row shows them, and a tick that opens Engrave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardCheck {
+    /// T-CE-54.
+    pub heading: &'static str,
+    /// mr's line, verbatim, without its `  - ` prefix.
+    pub line: String,
+    /// mr's role table ([`late::role_table`]).
+    pub role_table: Vec<String>,
+    /// [`late::card_check_note`] of the line.
+    pub note: &'static str,
+    /// Ticked.
+    pub ticked: bool,
+    /// The tick's label, T-CE-55.
+    pub tick_label: &'static str,
+    /// The tick's accessible name: "<the line>, <T-CE-55>".
+    pub tick_name: String,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -3592,7 +3614,8 @@ impl CreateModel {
         if n >= first {
             self.late_done(n) && self.step_done(n - 1)
         } else if n + 1 == first {
-            self.minted.is_some() && self.step_open(n)
+            // C9-3 item 7: mr's card check is ticked before any engraving.
+            self.minted.is_some() && self.step_open(n) && self.card_check_done()
         } else {
             self.rail_status(n) == RailStatus::Done
         }
@@ -3846,6 +3869,9 @@ impl CreateModel {
                 let cont = next(first_late);
                 let reason = if cont.enabled {
                     gate.reason
+                } else if self.minted.is_some() && !self.card_check_done() {
+                    // Save's own reason first: the bar has one reason line.
+                    gate.reason.or_else(|| Some(CARD_CHECK_FIRST.to_owned()))
                 } else {
                     Some(MINT_FIRST.to_owned())
                 };
@@ -5100,6 +5126,15 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
+            card_check: self.card_check_line().map(|line| CardCheck {
+                heading: CARD_CHECK_HEADING,
+                role_table: late::role_table(out),
+                note: late::card_check_note(&line),
+                ticked: m.late.card_checked,
+                tick_label: CARD_CHECK_TICK,
+                tick_name: format!("{line}, {CARD_CHECK_TICK}"),
+                line,
+            }),
         })
     }
 }
@@ -5119,4 +5154,32 @@ fn block_words(l: char) -> (String, String) {
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {
     v.set_id == c.set_id && v.digest == c.digest && v.strings == c.strings
+}
+
+impl CreateModel {
+    /// mr's card-check line of the Minted card's closing checklist (errata E101), without its
+    /// `  - ` prefix; none with no card or no such line.
+    fn card_check_line(&self) -> Option<String> {
+        let m = self.minted.as_ref()?;
+        late::closing_rows(&m.stdout)
+            .0
+            .into_iter()
+            .find(|l| late::is_card_check(l))
+    }
+
+    /// Whether step 5's card check is done (C9-3 item 7): ticked, or mr printed none.
+    fn card_check_done(&self) -> bool {
+        self.minted.as_ref().is_some_and(|m| m.late.card_checked)
+            || self.card_check_line().is_none()
+    }
+
+    /// Tick or untick step 5's card check (T-CE-55). Ignored with no card or no card-check line.
+    pub fn set_card_checked(&mut self, on: bool) {
+        if self.card_check_line().is_none() {
+            return;
+        }
+        if let Some(m) = self.minted.as_mut() {
+            m.late.card_checked = on;
+        }
+    }
 }

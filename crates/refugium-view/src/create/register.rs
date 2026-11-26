@@ -218,8 +218,20 @@ impl CreateModel {
                 u8::try_from(index).unwrap_or(0)
             };
         if self.minted.is_none() {
-            // The question's preview (no card yet): the file alone says where Continue opens.
-            return from_file;
+            // The question's preview (no card yet): the file alone says where Continue opens,
+            // the step before Engrave while its card check is not ticked (C9-3 item 7).
+            let checked = record
+                .and_then(StepRecord::from_bytes)
+                .is_some_and(|r| r.card_checked);
+            return if checked {
+                from_file
+            } else {
+                self.first_late() - 1
+            };
+        }
+        // C9-3 item 7: with the card check not ticked, Continue opens the step before Engrave.
+        if !self.step_done(self.first_late() - 1) {
+            return self.first_late() - 1;
         }
         // E6-9: an old record's flags can say a step is done that the model shows not done
         // (step 6 needs Part 1 ticks the old record never had); never open a locked step.
@@ -259,6 +271,7 @@ impl CreateModel {
                     late.seeds = r.seeds.into_iter().collect();
                     late.md1 = r.md1;
                     late.end = r.end;
+                    late.card_checked = r.card_checked;
                 }
             }
         }

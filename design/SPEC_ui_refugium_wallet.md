@@ -5086,7 +5086,8 @@ inputs give the same card (mr's kit notes say "`mr create` is deterministic").
 Step 5 reads the Minted card's stdout: "the plate lines" are its lines from the first line
 that begins `kit ` up to, not including, the line `closing checklist:`
 (`crates/mr-cli/src/create.rs:5017`); "the checklist" is the `closing checklist:` line and
-the indented lines after it. After its intro, in order:
+the indented lines after it. After its intro, in order (and, under the kit cards, mr's card
+check with its tick, design/SPEC_create_6_9.md C9-3 item 7):
 
 1. "Plates to engrave: <total>" (body role; a selectable block, it holds this setup's
    result), <total> the sum of the kit cards' plate counts (item 2) and <e> of mr's plate
@@ -5186,7 +5187,10 @@ job runs, that job's line; "Mint waits for your answer about other cards (step 3
 [D24-E24]; "Mint waits until you tick each seed's first-word check." [D24-E25]; "Mint
 waits for a key record for every seat and a synced node (Node: <state>)." (Each consent
 tick takes Mint's gate, so it waits likewise.) Step 3's path line ("The path for each seat") also waits for
-a Synced node; step 5 opens when step 4 is Minted. Step 3 needs no engraver
+a Synced node; step 5 opens when step 4 is Minted. Engrave (step 6) opens once step 5's
+card check is ticked: mr's card-check line (errata E101) says "before engraving", so step 5
+shows it with mr's role table and a tick (design/SPEC_create_6_9.md C9-3 item 7; the
+recommended option of re-review 2026-11-26 I1, owed to Brian's ruling). Step 3 needs no engraver
 CHIPID or revision id and opens no seed sitting, since no seed is made by the creator
 in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
 there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step
