@@ -219,10 +219,11 @@ impl CreateModel {
             };
         if self.minted.is_none() {
             // The question's preview (no card yet): the file alone says where Continue opens,
-            // the step before Engrave while its card check is not ticked (C9-3 item 7).
-            let checked = record
-                .and_then(StepRecord::from_bytes)
-                .is_some_and(|r| r.card_checked);
+            // the step before Engrave while its card check is not ticked (C9-3 item 7). A live
+            // record, or one that does not parse (read as live), counts it as done.
+            let checked = record.is_some_and(|b| {
+                StepRecord::from_bytes(b).is_none_or(|r| r.card_checked || r.live)
+            });
             return if checked {
                 from_file
             } else {

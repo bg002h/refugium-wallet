@@ -362,6 +362,7 @@ fn c69_step5_card_check_shown() {
         refugium_view::create::CARD_CHECK_NOTE
     );
     assert!(!b.get_card_check_ticked());
+    assert!(b.get_card_check_enabled() && b.get_card_check_reason().is_empty());
     assert!(shows_line(&app, &cc.line));
     for l in &cc.role_table {
         assert!(shows_line(&app, l), "role table line not shown: {l}");

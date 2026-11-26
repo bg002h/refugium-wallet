@@ -2714,6 +2714,8 @@ fn draw(app: &AppWindow, c: &Shared) {
         );
         b.set_card_check_note(cc.map(|c| c.note).unwrap_or_default().into());
         b.set_card_check_ticked(cc.is_some_and(|c| c.ticked));
+        b.set_card_check_enabled(cc.is_some_and(|c| c.enabled));
+        b.set_card_check_reason(cc.and_then(|c| c.reason).unwrap_or_default().into());
         b.set_card_check_tick_label(cc.map(|c| c.tick_label).unwrap_or_default().into());
         b.set_card_check_tick_name(cc.map(|c| c.tick_name.as_str()).unwrap_or_default().into());
         let kit_gate = m.kit_save_gate();

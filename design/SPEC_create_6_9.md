@@ -119,7 +119,9 @@ Two holders walk this. Both have a Minted card and a synced node.
    the card, clears it; it is saved in the step record (C9-20 item 6, "card_checked"), a tick being work due like
    the others. Continue on a reopened item (C9-8 item 6, SL-11), and its question's step name, is the step
    before step 6 while the tick is not ticked. The closing step's row (C9-5 item 3) stays as the repeat after
-   engraving.
+   engraving. On a live setup (C9-6 item 6; also an item whose step record does not parse, or holds two, read as
+   live) the card check counts as done: its tick shows ticked and cannot be pressed, its reason T-CE-25, like
+   steps 1 to 5's other inputs, and the question's step name counts it as done too (re-review 2 M1).
 
 ## C9-4 Step 6 Engrave `[STOP-1]`
 
@@ -393,7 +395,7 @@ tests call it to open a dashboard with no explainer.
 | T-CE-50 | step 8 file button reason | Tick that this is the copy that never left this computer. | author (r1 C-1) |
 | T-CE-51 | step 8 once every seat is registered | Save this work twice: one copy for the online computer, and one on a drive that never leaves this offline computer. If First address sends you back, open the second one here. | author (r1 C-1) |
 | T-CE-52 | step 7 part 2, under the rows | mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it. | author |
-| T-CE-53 | step 5 (C9-3 item 7) and step 7 part 2, beside mr's card check (off `--root`) | Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (from the steel at the closing step) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan. | author (FOLLOWUP rw-mrgui-card-check-row; re-review 2026-11-26) |
+| T-CE-53 | step 5 (C9-3 item 7) and step 7 part 2, beside mr's card check (off `--root`) | Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (now, as this screen or the saved file shows it; at the closing step, from the steel) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan. | author (FOLLOWUP rw-mrgui-card-check-row; re-review 2026-11-26) |
 | T-CE-54 | step 5, the card check's heading (C9-3 item 7) | Check the card before engraving | author |
 | T-CE-55 | step 5, the card check's tick (C9-3 item 7) | I did this check before engraving | author |
 | T-CE-56 | step 5, "Continue to Engrave" while the card check is not ticked (C9-3 item 3) | Do the card check above first: engrave nothing until it passes. | author |
@@ -567,6 +569,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_card_check_row_shown | C9-5 item 3, mr-gui | the preset minted through the screens, step 7 open: the card-check row's bridge data carries the role table (lines joined by newlines) and T-CE-53, every other row neither; each role-table line and T-CE-53 are on the screen |
 | c69_step5_card_check | C9-3 items 2, 3, 7 | the fixture Mint: step 5 shows the card check (T-CE-54, the line and role table equal to the closing step's row, T-CE-53, T-CE-55 unticked, accessible name "<line>, <T-CE-55>"); step 6 locked, "Continue to Engrave" disabled with T-CE-56, step 6's ticks alone leave it not done and the record's step-6 flag false; ticked: step 6 opens and is done, the record holds "card_checked" true and reads back equal; unticked: locked again; a new Mint clears the tick |
 | c69_step_record_card_checked_legacy | C9-20 item 6 | a record without "card_checked": no step 6 tick reads as not ticked, an "engraved" or a "seeds" tick as ticked; a record with the key keeps it, and an opened item takes it |
+| c69_step5_card_check_live | C9-3 item 7 | a Minted card not live: the tick can be pressed; then a step record that does not parse, and no bytes (two records): live, the tick ticked and not pressable with T-CE-25, step 6 opens, unticking is ignored, Continue and the question's preview give step 6; a parsed live record without "card_checked": the same |
 | c69_step5_card_check_shown | C9-3 item 7, mr-gui | the preset minted through the screens, step 5: the bridge carries the line, the role table (joined by newlines), T-CE-53 and the tick unticked; each line of the table and T-CE-53 are on the screen; step 6 does not open; pressing the tick (by its accessible name) ticks it and step 6 opens |
 | c69_spotcheck_match | C9-5 item 4 | a seeded range pick; typing the range's characters in upper case with spaces gives T-CE-11. Plan leg: the field label reads T-CE-10 with `<A>` and `<B>` the 1-based positions counted from the string's first character; the two ranges lie in the data part and do not overlap |
 | c69_spotcheck_mismatch_twice | C9-5 item 4 | two wrong entries in one range: T-CE-12, then T-CE-13 and the whole-plate field |

@@ -158,6 +158,48 @@ fn c69_step5_card_check() {
 }
 
 #[test]
+fn c69_step5_card_check_live() {
+    // Re-review 2 M1: on a live setup the card check counts as done, its tick shows ticked and
+    // read-only with T-CE-25, and unticking is ignored; so a damaged step record, or two of
+    // them (items.rs reads that as no bytes), still reaches steps 6 to 9 of a live wallet.
+    use refugium_view::create::LIVE_NOTE;
+    let fresh = preset_minted();
+    let cc = fresh.step5().unwrap().card_check.unwrap();
+    assert!(
+        cc.enabled && cc.reason.is_none() && !cc.ticked,
+        "not live: the tick works"
+    );
+    for bytes in [b"not a record".as_slice(), b"".as_slice()] {
+        let mut m = preset_minted();
+        m.apply_step_record(Some(bytes));
+        assert!(m.is_live(), "a record that does not parse is read as live");
+        let cc = m.step5().unwrap().card_check.unwrap();
+        assert!(cc.ticked && !cc.enabled, "{bytes:?}");
+        assert_eq!(cc.reason, Some(LIVE_NOTE));
+        assert!(m.step_open(6), "steps 6 to 9 are reached");
+        m.set_card_checked(false);
+        assert!(
+            m.step5().unwrap().card_check.unwrap().ticked,
+            "unticking is ignored"
+        );
+        assert!(m.step_open(6));
+        assert_eq!(m.continue_step(Some(bytes)), 6);
+        // The question's preview, with no card yet, names the same step.
+        assert_eq!(preset_example().continue_step(Some(bytes)), 6);
+    }
+    // A record that parses, live, without the tick: the same.
+    let mut m = preset_minted();
+    let mut r = m.step_record().unwrap();
+    r.live = true;
+    r.card_checked = false;
+    let b = r.to_bytes();
+    m.apply_step_record(Some(&b));
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(m.step_open(6));
+    assert_eq!(preset_example().continue_step(Some(&b)), 6);
+}
+
+#[test]
 fn c69_step_record_card_checked_legacy() {
     // A record written before the step 5 card check has no "card_checked" key: engraving had
     // begun (a step 6 tick) reads it as checked, since step 7 repeats the check; none reads it
@@ -732,7 +774,7 @@ fn c69_card_check_row() {
     assert_eq!(row.note, refugium_view::create::CARD_CHECK_NOTE);
     assert_eq!(
         refugium_view::create::CARD_CHECK_NOTE,
-        "Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (from the steel at the closing step) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan."
+        "Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (now, as this screen or the saved file shows it; at the closing step, from the steel) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan."
     );
     for r in rows.iter().filter(|r| !r.line.starts_with(CARD_CHECK_HEAD)) {
         assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);

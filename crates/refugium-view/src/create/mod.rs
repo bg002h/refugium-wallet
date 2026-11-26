@@ -354,8 +354,12 @@ pub struct CardCheck {
     pub role_table: Vec<String>,
     /// [`late::card_check_note`] of the line.
     pub note: &'static str,
-    /// Ticked.
+    /// Ticked; always on a live setup.
     pub ticked: bool,
+    /// Whether the tick can be pressed: not on a live setup (re-review 2 M1).
+    pub enabled: bool,
+    /// Why it cannot: T-CE-25 on a live setup.
+    pub reason: Option<&'static str>,
     /// The tick's label, T-CE-55.
     pub tick_label: &'static str,
     /// The tick's accessible name: "<the line>, <T-CE-55>".
@@ -5130,7 +5134,9 @@ impl CreateModel {
                 heading: CARD_CHECK_HEADING,
                 role_table: late::role_table(out),
                 note: late::card_check_note(&line),
-                ticked: m.late.card_checked,
+                ticked: m.late.card_checked || m.late.live,
+                enabled: !m.late.live,
+                reason: m.late.live.then_some(LIVE_NOTE),
                 tick_label: CARD_CHECK_TICK,
                 tick_name: format!("{line}, {CARD_CHECK_TICK}"),
                 line,
@@ -5167,15 +5173,19 @@ impl CreateModel {
             .find(|l| late::is_card_check(l))
     }
 
-    /// Whether step 5's card check is done (C9-3 item 7): ticked, or mr printed none.
+    /// Whether step 5's card check is done (C9-3 item 7): ticked, the setup live (a live
+    /// setup's steps 1 to 5 cannot change, re-review 2 M1), or mr printed none.
     fn card_check_done(&self) -> bool {
-        self.minted.as_ref().is_some_and(|m| m.late.card_checked)
+        self.minted
+            .as_ref()
+            .is_some_and(|m| m.late.card_checked || m.late.live)
             || self.card_check_line().is_none()
     }
 
-    /// Tick or untick step 5's card check (T-CE-55). Ignored with no card or no card-check line.
+    /// Tick or untick step 5's card check (T-CE-55). Ignored with no card, no card-check line,
+    /// or a live setup.
     pub fn set_card_checked(&mut self, on: bool) {
-        if self.card_check_line().is_none() {
+        if self.card_check_line().is_none() || self.is_live() {
             return;
         }
         if let Some(m) = self.minted.as_mut() {

@@ -904,6 +904,8 @@ export global CreateBridge {
     in property <string> card-check-table;
     in property <string> card-check-note;
     in property <bool> card-check-ticked;
+    in property <bool> card-check-enabled;
+    in property <string> card-check-reason;
     in property <string> card-check-tick-label;
     in property <string> card-check-tick-name;
     callback toggle-card-check(bool);
@@ -3225,6 +3227,8 @@ component Step5 inherits VerticalLayout {
                 label: CreateBridge.card-check-tick-label;
                 spoken: CreateBridge.card-check-tick-name;
                 checked: CreateBridge.card-check-ticked;
+                enabled: CreateBridge.card-check-enabled;
+                reason: CreateBridge.card-check-reason;
                 toggled => { CreateBridge.toggle-card-check(!CreateBridge.card-check-ticked); }
             }
         }
