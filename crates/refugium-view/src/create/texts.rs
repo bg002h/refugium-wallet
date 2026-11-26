@@ -124,8 +124,8 @@ pub const SPOT_ONE_CHAR: &str = "One character differs: <plate title> is misengr
 pub const SPOT_MANY_CHARS: &str = "<N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches.";
 /// T-CE-52: under step 7 part 2's rows.
 pub const SIGNER_LINE_NOTE: &str = "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it.";
-/// T-CE-53: beside step 7 part 2's card-check row (mr's errata E101 line), off `--root`.
-pub const CARD_CHECK_NOTE: &str = "This check runs on the offline computer, with the others: if this Mint re-made a lost card, run the `mr verify` command above there, with MR1_CARD typed from the steel card and KIT_DIGEST from the kit sheet; either way, read mr's role table above against your plan.";
+/// T-CE-53: beside the closing step's card-check row (mr's errata E101 line), off `--root`.
+pub const CARD_CHECK_NOTE: &str = "This check runs on the offline computer, with the others at the closing step: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD typed from the steel card and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan.";
 
 // ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
 // keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).

@@ -584,7 +584,7 @@ fn c69_card_check_row() {
     assert_eq!(row.note, refugium_view::create::CARD_CHECK_NOTE);
     assert_eq!(
         refugium_view::create::CARD_CHECK_NOTE,
-        "This check runs on the offline computer, with the others: if this Mint re-made a lost card, run the `mr verify` command above there, with MR1_CARD typed from the steel card and KIT_DIGEST from the kit sheet; either way, read mr's role table above against your plan."
+        "This check runs on the offline computer, with the others at the closing step: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD typed from the steel card and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan."
     );
     for r in rows.iter().filter(|r| !r.line.starts_with(CARD_CHECK_HEAD)) {
         assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);

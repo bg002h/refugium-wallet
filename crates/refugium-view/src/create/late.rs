@@ -546,8 +546,9 @@ pub fn closing_rows(stdout: &[String]) -> (Vec<String>, bool) {
 
 /// mr's role table (spec §4): the lines from its first `role table (` line through the
 /// `from now on, in the stored numbering` line that ends it, verbatim; none when either is
-/// missing. Step 7 shows it beside the card-check row, which reads it (FOLLOWUP
-/// rw-mrgui-card-check-row); step 5 shows only the lines from the first `kit ` line on.
+/// missing, the end line included. The closing step (step 7, or step 8 for Build my own) shows
+/// it beside the card-check row, which reads it (FOLLOWUP rw-mrgui-card-check-row); step 5's
+/// kit cards hold only the lines from the first `kit ` line on.
 pub fn role_table(stdout: &[String]) -> Vec<String> {
     let Some(first) = stdout.iter().position(|l| l.starts_with("role table (")) else {
         return Vec::new();
