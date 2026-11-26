@@ -41,13 +41,78 @@ pub fn to_stderr(msg: std::fmt::Arguments<'_>) {
     let _ = err.flush();
 }
 
-/// Write to stdout, ignoring a failed write (see [`to_stderr`]).
-pub fn to_stdout(msg: std::fmt::Arguments<'_>) {
+/// Write to stdout. The result is the write's: a write error, a full disk, or a
+/// stdout that was closed or opened read-only at exec (which std would report as a
+/// successful write, see [`probe_std_fds`]) is an error, and the caller adds 32 to its
+/// exit code (the constellation exit-code spec R8). A closed pipe (EPIPE, the reader
+/// went away) is not an error: the caller keeps its own code (R8).
+pub fn to_stdout(msg: std::fmt::Arguments<'_>) -> std::io::Result<()> {
     use std::io::Write;
+    if let Some(e) = unwritable() {
+        return Err(e);
+    }
     let text = msg.to_string();
     let mut out = std::io::stdout().lock();
-    let _ = out.write_all(text.as_bytes());
-    let _ = out.flush();
+    match out.write_all(text.as_bytes()).and_then(|()| out.flush()) {
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        r => r,
+    }
+}
+
+/// Whether fd 1 was closed at exec ([`probe_std_fds`]).
+#[cfg(target_os = "linux")]
+static STDOUT_CLOSED: AtomicBool = AtomicBool::new(false);
+
+/// A closed fd 0, 1 or 2 at exec (`mr-gui --help >&-`). std's runtime opens
+/// `/dev/null` read-write on each closed standard fd before `main`, so by `main` a
+/// closed stdout looks writable and the output is lost at exit 0. `main.rs` runs
+/// this earlier, from the initializer list: it records a closed fd 1 and plugs each
+/// closed fd with `/dev/null` itself (the lowest free fd, so it lands on that
+/// number). The same probe as mr's, ms-cli's and mt-cli's. Linux only (libc is a
+/// Linux dependency here); elsewhere nothing.
+#[cfg(target_os = "linux")]
+pub extern "C" fn probe_std_fds() {
+    for fd in 0..=2 {
+        // SAFETY: fcntl(F_GETFD), open() of a NUL-terminated literal and close() of
+        // the fd just opened take no other pointer; a bad fd or a failed open
+        // returns -1.
+        unsafe {
+            if libc::fcntl(fd, libc::F_GETFD) != -1
+                || std::io::Error::last_os_error().raw_os_error() != Some(libc::EBADF)
+            {
+                continue;
+            }
+            if fd == 1 {
+                STDOUT_CLOSED.store(true, Ordering::Relaxed);
+            }
+            let n = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+            if n >= 0 && n != fd {
+                libc::close(n);
+            }
+        }
+    }
+}
+
+/// EBADF when stdout cannot take a write: closed at exec, or opened read-only
+/// (std reports EBADF as a successful write). Checked once. Not Linux: `None`.
+fn unwritable() -> Option<std::io::Error> {
+    #[cfg(target_os = "linux")]
+    {
+        static RO: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let ro = *RO.get_or_init(|| {
+            if STDOUT_CLOSED.load(Ordering::Relaxed) {
+                return true;
+            }
+            // SAFETY: fcntl(F_GETFL) takes no pointer; a bad fd returns -1.
+            let fl = unsafe { libc::fcntl(1, libc::F_GETFL) };
+            fl >= 0 && !matches!(fl & libc::O_ACCMODE, libc::O_WRONLY | libc::O_RDWR)
+        });
+        ro.then(|| std::io::Error::from_raw_os_error(libc::EBADF))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
 }
 
 /// `diag!("...", ...)`: [`line()`] with `format_args!`.

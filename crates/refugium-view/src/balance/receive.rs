@@ -237,7 +237,7 @@ pub(crate) enum Outcome {
     },
     /// Item 4: different, or no value with code 0.
     Disagree { index: u32, shown: Shown },
-    /// Item 4: code 1 or 2 (or any other code, as 2).
+    /// Item 4: a refusal (1 to 63), usage (64) or internal (101 or any other code).
     Refused { shown: Shown },
     /// A reply ended it: the reply is in the job's end.
     Ended,

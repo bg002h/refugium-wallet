@@ -1454,6 +1454,14 @@ R12; mr-codec 9131377b, errata E105) [EXIT-1]:
 > 2" the usage state (64). Create's path call (§8.3 "The path for each seat") is
 > mr's "create needs a key for every seat" refusal, which mr classes as an invalid
 > input: the GUI takes it by the INVALID bit (2) and the line, no longer by code 1.
+> No call the wallet makes can return 16 (only `mr_codec::repair` sets it, and the
+> wallet never calls repair); a 16 would fail closed as a refusal, never as success, so
+> the exit-code spec's "16 alone is amber" (R12) has no place here. The sitting's early
+> status (§W2-6's W2-SI-03 `exit status <n>`) stays the bare number: mr-gui watches
+> `x-terminal-emulator`, and the status is the terminal's, not `mr-sitting`'s, so the
+> exit-code spec's §7j decoding (whose probe must run the file whose status is read)
+> does not apply. This is an erratum to the exit-code spec's §7k ("`sitting_spawn.rs`
+> shows the decoded names of `mr-sitting`'s status"), owed to the spec thread.
 
 **"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
 P-23). On Create's steps and Restore's step 5, mr's text that a plain summary stands for is behind a disclosure

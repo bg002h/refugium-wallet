@@ -4292,8 +4292,7 @@ fn round_no_call_on_mock_time() {
         }
     }
     // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
-    // in its start watch, shared since the exit-code renumber (§7k) with the 2 s
-    // `mr-sitting --help` probe; a real process deadline the mock clock cannot drive.
+    // in its start watch; a real process deadline the mock clock cannot drive.
     // `picker.rs` 3: `#[cfg(test)]` rows only (rw#160 review I1 off-thread bound, M1
     // panic row); production picker code has no timer.
     // `create_round/sitting.rs` 1 (four patterns) and 4 (wider patterns) (rw#152 H-12): the

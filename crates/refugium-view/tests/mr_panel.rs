@@ -242,6 +242,39 @@ fn outcome_class_codes_refusal() {
     assert_eq!(two.state(), CallState::Refused);
 }
 
+/// The numbers are the exit-code spec's §3 table and R11's legend (mr-codec's
+/// copy, which refugium-wallet uses as is).
+#[test]
+fn exit_codes_pinned_to_the_spec() {
+    use mr_codec::app::exit_codes::*;
+    assert_eq!(
+        (OK, NO, INVALID, UNVERIFIED, REFUSED, REPAIRED, IO),
+        (0, 1, 2, 4, 8, 16, 32)
+    );
+    assert_eq!((USAGE, INTERNAL, STOPPED), (64, 101, 130));
+    assert_eq!(
+        LEGEND,
+        "Exit status: 0 = done, every check passed. 64 = bad command line, nothing ran. \
+         101 = internal error. 130 = stopped by the operator. Other codes from 128 up = \
+         killed by a signal. Otherwise the sum (1 to 63) of: 1 a check said no; 2 an input \
+         is invalid; 4 verify the result before trusting it; 8 refused (network mismatch, \
+         secret on the command line, unsafe output); 16 a correction was applied; 32 a \
+         file, device or helper failed."
+    );
+}
+
+/// Review M1: no `api` call the wallet makes can return 16 (only `repair` sets it, and
+/// the wallet never calls it); if one did, a 16 alone fails closed as a refusal, never
+/// as success.
+#[test]
+fn sixteen_alone_fails_closed() {
+    let io = ScriptedIo::new("");
+    assert_eq!(CallState::of_code(16), CallState::Refused);
+    let s = Shown::of(&outcome(&["x"], &[], &[], Ok(16)), &io);
+    assert_eq!(s.state(), CallState::Refused);
+    assert!(!s.continue_enabled());
+}
+
 #[test]
 fn outcome_internal_and_other_codes() {
     let io = ScriptedIo::new("");

@@ -4321,6 +4321,7 @@ impl CreateModel {
         creator_letters: Option<(Option<char>, Option<char>)>,
         now: u64,
     ) {
+        let shown_code = r.shown_code();
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
@@ -4402,13 +4403,8 @@ impl CreateModel {
                     self.write_closing();
                 }
             }
-            (code, _) => {
-                let code = if code == mr_codec::app::exit_codes::OK {
-                    mr_codec::app::exit_codes::USAGE
-                } else {
-                    code
-                };
-                let shown = Shown::new(code, r.panel);
+            _ => {
+                let shown = Shown::new(shown_code, r.panel);
                 // mr names a guardrail's flag on its own `override: ` line.
                 let lines: Vec<String> = shown
                     .panel()

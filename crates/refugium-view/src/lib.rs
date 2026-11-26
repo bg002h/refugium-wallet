@@ -20,7 +20,6 @@ pub mod balance;
 pub mod create;
 pub mod dashboard;
 pub mod epoch;
-pub mod exit_status;
 pub mod field_guard;
 pub mod fixtures;
 pub mod mr_panel;

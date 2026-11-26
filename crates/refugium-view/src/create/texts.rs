@@ -567,7 +567,7 @@ pub const HEIR_NO_MODE: &str =
 /// "Copy", spoken (P-18d).
 pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
 
-/// §8.3 code 1 [D24-E26]: a refused Mint's lead (P-14).
+/// §8.3 code 1, the refusal state [D24-E26]: a refused Mint's lead (P-14).
 pub const MINT_REFUSED: &str = "mr refused to mint this Refugium.";
 /// Row 1's lead: a record at another seat's path.
 pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \

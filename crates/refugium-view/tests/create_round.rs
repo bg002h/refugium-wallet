@@ -1536,6 +1536,47 @@ fn step3_seat_blocks() {
     assert!(b.iter().all(|b| b.path.is_none()));
 }
 
+/// Exit-code review M2: mr's path line counts only under a code with the INVALID bit
+/// (mr's class for it). The same line under 1, 8 or 64 is another result: no paths.
+#[test]
+fn step3_path_line_only_under_invalid() {
+    const LINE: &str = "create needs a key for every seat: --keys @j=KEY …, typed @0 at \
+                        m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a seed";
+    let api = Recorder::default();
+    let (node, _sc) = connected(100);
+    for code in [1u8, 8, 64] {
+        let mut m = owner_heir();
+        api.fake(Fake::Warned {
+            code,
+            failure: LINE,
+            warnings: &[],
+        });
+        open_step3(&mut m, &node, &api);
+        assert!(
+            matches!(m.path_line(&node), PathLine::Other { .. }),
+            "code {code}"
+        );
+        assert!(
+            m.seat_blocks(&node).iter().all(|b| b.path.is_none()),
+            "code {code}: no path"
+        );
+    }
+    // Under 2 (and 18, a sum holding it) the same line gives the paths.
+    for code in [2u8, 18] {
+        let mut m = owner_heir();
+        api.fake(Fake::Warned {
+            code,
+            failure: LINE,
+            warnings: &[],
+        });
+        open_step3(&mut m, &node, &api);
+        assert!(
+            matches!(m.path_line(&node), PathLine::Paths { .. }),
+            "code {code}"
+        );
+    }
+}
+
 // Runs at tip 324,700 (`connected(TIP.blocks)`). Its 4-line count holds only at that
 // tip: at height 100 mr adds two tip warnings and gives 6 lines.
 #[test]

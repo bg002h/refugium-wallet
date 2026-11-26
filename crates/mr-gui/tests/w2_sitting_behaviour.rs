@@ -285,60 +285,60 @@ fn w2_spawn_holds() {
     );
 }
 
-/// The constellation exit codes (spec R12, ruling 8, §7k): the early status is
-/// decoded bit by bit, by name, only when the `mr-sitting` found answers `--help`
-/// with the legend as its last text; otherwise it stays the bare number.
+/// The constellation exit codes (§7k, review I1 option (a)): the early status is the
+/// terminal's, not mr-sitting's, so it is shown as the bare number even when the
+/// mr-sitting found speaks the bit codes. Its `--help` is never run.
 #[test]
-fn exit_codes_status_decoded_by_the_help_legend() {
-    let legend = refugium_view::exit_status::LEGEND;
+fn exit_codes_early_status_stays_bare() {
+    let legend = mr_codec::app::exit_codes::LEGEND;
     let d = TempDir::new();
     script(&d.0, "x-terminal-emulator", TERMINAL);
-    script(
-        &d.0,
-        "mr-sitting",
-        &format!(
-            "if [ \"$1\" = --help ]; then printf 'Usage: mr-sitting <COMMAND>\\n\\n%s\\n' '{legend}'; \
-             exit 0; fi\nexit 34"
-        ),
-    );
-    let env = snapshot(&search(&d), &[]);
-    let got = sitting_spawn::launch(&env, &command());
-    assert_eq!(
-        got,
-        Launch::EndedEarly(
-            "exit status 34 (an input is invalid; a file, device or helper failed)".to_owned()
+    // mr-sitting answers `--help` with the legend and records being asked.
+    let sitting = |code: u8| {
+        format!(
+            "d=$(dirname \"$0\")\nif [ \"$1\" = --help ]; then : > \"$d/help.asked\"; \
+             printf '%s\\n' '{legend}'; exit 0; fi\nexit {code}"
         )
-    );
-    // 16 alone: named, and never `Started` (R12: 16 alone is not shown as success).
-    script(
-        &d.0,
-        "mr-sitting",
-        &format!("if [ \"$1\" = --help ]; then printf '%s\\n' '{legend}'; exit 0; fi\nexit 16"),
-    );
+    };
+    script(&d.0, "mr-sitting", &sitting(34));
+    let env = snapshot(&search(&d), &[]);
     assert_eq!(
         sitting_spawn::launch(&env, &command()),
-        Launch::EndedEarly("exit status 16 (a correction was applied)".to_owned())
+        Launch::EndedEarly("exit status 34".to_owned())
     );
-    // A help without the legend (the old codes): the bare number.
-    script(
-        &d.0,
-        "mr-sitting",
-        "if [ \"$1\" = --help ]; then echo 'Usage: mr-sitting'; exit 0; fi\nexit 2",
-    );
+    // 16 alone: still bare, and never `Started`.
+    script(&d.0, "mr-sitting", &sitting(16));
     assert_eq!(
         sitting_spawn::launch(&env, &command()),
-        Launch::EndedEarly("exit status 2".to_owned())
+        Launch::EndedEarly("exit status 16".to_owned())
     );
-    // A legend that drifted by a word: undecoded, the bare number.
-    let drifted = legend.replace("refused", "declined");
+    // A terminal that fails on its own (no display): its 1 is not "a check said no".
+    let t = TempDir::new();
     script(
-        &d.0,
-        "mr-sitting",
-        &format!("if [ \"$1\" = --help ]; then printf '%s\\n' '{drifted}'; exit 0; fi\nexit 2"),
+        &t.0,
+        "x-terminal-emulator",
+        "echo \"Can't open display\" >&2; exit 1",
     );
+    script(&t.0, "mr-sitting", &sitting(0));
     assert_eq!(
-        sitting_spawn::launch(&env, &command()),
-        Launch::EndedEarly("exit status 2".to_owned())
+        sitting_spawn::launch(&snapshot(&search(&t), &[]), &command()),
+        Launch::EndedEarly("exit status 1".to_owned())
+    );
+    // A terminal killed by a signal: R12's words (review N3).
+    let k = TempDir::new();
+    script(&k.0, "x-terminal-emulator", "kill -TERM $$");
+    script(&k.0, "mr-sitting", &sitting(0));
+    assert_eq!(
+        sitting_spawn::launch(&snapshot(&search(&k), &[]), &command()),
+        Launch::EndedEarly("killed by signal 15".to_owned())
+    );
+    assert!(
+        !d.0.join("help.asked").exists(),
+        "mr-sitting --help was run"
+    );
+    assert!(
+        !t.0.join("help.asked").exists(),
+        "mr-sitting --help was run"
     );
 }
 

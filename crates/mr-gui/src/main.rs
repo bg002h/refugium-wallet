@@ -11,6 +11,13 @@ use std::alloc::System;
 #[global_allocator]
 static ALLOC: ZeroFree<System> = ZeroFree(System);
 
+/// Runs before std's runtime plugs a closed standard fd, so a closed stdout is
+/// seen (the constellation exit-code spec R8; `diagnostics::probe_std_fds`).
+#[cfg(target_os = "linux")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static PROBE: extern "C" fn() = mr_gui::diagnostics::probe_std_fds;
+
 fn main() -> std::process::ExitCode {
     mr_gui::args::main_with(std::env::args_os())
 }

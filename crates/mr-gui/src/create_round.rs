@@ -2610,7 +2610,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_summary_heirs(strings(&summary.heirs));
         b.set_summary_kits(summary.kits.into());
         b.set_summary_copy(summary.copy_text.into());
-        // A Mint's code 1 or 2 result (D24-E26): the plain lead and the reason
+        // A Mint's refusal or usage result (D24-E26): the plain lead and the reason
         // that names the step to correct.
         let shown = m.mint_shown();
         let mint_lead = shown.and_then(|s| create::refusal::lead_of(m, s));

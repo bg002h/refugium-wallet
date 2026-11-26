@@ -546,7 +546,7 @@ fn message_box_readback() {
                 };
                 let caption = String::from_utf16_lossy(&caption[..nc.max(0) as usize]);
                 let text = String::from_utf16_lossy(&text[..nt as usize]);
-                crate::diagnostics::to_stdout(format_args!(
+                let _ = crate::diagnostics::to_stdout(format_args!(
                     "refugium-message-box {caption:?} {text:?}\n"
                 ));
                 // SAFETY: posting WM_CLOSE to a window handle; no pointers.

@@ -153,8 +153,8 @@ impl Panel {
 pub enum LegendContext {
     /// Every other screen: §4.1.1's fixed list.
     Default,
-    /// Create's steps 3 and 4 before Minted: step 3's path call, a code 1
-    /// or 2 Mint, "This Mint was refused" (§4.1.1 "Create's legend lines"
+    /// Create's steps 3 and 4 before Minted: step 3's path call, a refused
+    /// or usage Mint, "This Mint was refused" (§4.1.1 "Create's legend lines"
     /// [D24-E29]).
     Create,
     /// Create step 4's Minted state: the `--seeds` line is the holders'
@@ -252,6 +252,8 @@ impl CallState {
             OK => CallState::Success,
             1..=63 => CallState::Refused,
             USAGE => CallState::Usage,
+            // 101, and anything else: an `api` call returns a `u8` and has no prompt, so
+            // 130 ("stopped", R12) and a signal cannot reach here; shown as internal.
             _ => CallState::Internal,
         }
     }
@@ -314,7 +316,7 @@ impl Shown {
 }
 
 /// A screen's inputs and its latest call: showing a call never changes what
-/// the holder typed (§4.1.1 code 2: "The screen's inputs stay as typed").
+/// the holder typed (§4.1.1 usage, code 64: "The screen's inputs stay as typed").
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallScreen<I> {
     inputs: I,

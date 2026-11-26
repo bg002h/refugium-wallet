@@ -4,10 +4,11 @@
 //! `--screenshot DIR [SCALE]`, `--version`, `-h`/`--help`. The two
 //! `--internal-*` arguments are the launcher's, for its children.
 //!
-//! Exit codes (the constellation exit-code spec R12, §7k): 0 done; 64 a bad
-//! command line; 32 cannot start (no window system, missing libraries, a
-//! child that fails to start) or a screenshot that cannot be written; 101 a
-//! crash. `--help` ends with the spec's legend (R11).
+//! Exit codes (the constellation exit-code spec R8, R12, §7k): 0 done; 64 a
+//! bad command line; 32 cannot start (no window system, missing libraries, a
+//! child that fails to start), a screenshot that cannot be written, or
+//! output stdout could not take; 101 a crash. `--help` ends with the spec's
+//! legend (R11).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::ffi::OsString;
@@ -133,6 +134,18 @@ fn usage() -> String {
     )
 }
 
+/// `code`, with 32 added when the stdout output was not written (the constellation
+/// exit-code spec R8), and the reason on stderr.
+fn exit_after(code: u8, written: std::io::Result<()>) -> ExitCode {
+    match written {
+        Ok(()) => ExitCode::from(code),
+        Err(e) => {
+            to_stderr(format_args!("mr-gui: cannot write the output: {e}\n"));
+            ExitCode::from(exit_codes::add(code, exit_codes::IO))
+        }
+    }
+}
+
 /// The binary's entry point.
 pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
     let args: Vec<String> = args
@@ -149,21 +162,26 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
         Mode::MessageChild { message } => crate::message_child::run(&message),
         Mode::CheckLibs => {
             let check = crate::libcheck::check();
-            to_stdout(format_args!("{}", crate::libcheck::report(&check)));
+            let written = to_stdout(format_args!("{}", crate::libcheck::report(&check)));
             // Non-zero when no window can open, so a script or the tarball
             // README's guidance can test it (R1-M11; addendum G-4 step 1).
-            if check.window_system_ok() {
-                ExitCode::SUCCESS
+            let code = if check.window_system_ok() {
+                exit_codes::OK
             } else {
-                ExitCode::from(exit_codes::IO)
-            }
+                exit_codes::IO
+            };
+            exit_after(code, written)
         }
         Mode::Screenshot { dir, scale } => match crate::screenshot::run(&dir, scale) {
             Ok(files) => {
+                let mut written = Ok(());
                 for f in files {
-                    to_stdout(format_args!("wrote {}\n", f.display()));
+                    let w = to_stdout(format_args!("wrote {}\n", f.display()));
+                    if written.is_ok() {
+                        written = w;
+                    }
                 }
-                ExitCode::SUCCESS
+                exit_after(exit_codes::OK, written)
             }
             Err(e) => {
                 to_stderr(format_args!("screenshot failed: {e}\n"));
@@ -173,16 +191,16 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
         Mode::Version => {
             // The commit it was built from (build.rs), on this line only:
             // VERSION stays one token for the crash record and texts.
-            to_stdout(format_args!(
+            let written = to_stdout(format_args!(
                 "mr-gui {} ({})\n",
                 launcher::VERSION,
                 env!("MR_GUI_GIT_COMMIT")
             ));
-            ExitCode::SUCCESS
+            exit_after(exit_codes::OK, written)
         }
         Mode::Help => {
-            to_stdout(format_args!("{}\n{}\n", usage(), exit_codes::LEGEND));
-            ExitCode::SUCCESS
+            let written = to_stdout(format_args!("{}\n{}\n", usage(), exit_codes::LEGEND));
+            exit_after(exit_codes::OK, written)
         }
         Mode::Usage(arg) => {
             to_stderr(format_args!(

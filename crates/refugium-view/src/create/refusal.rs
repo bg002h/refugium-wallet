@@ -1,5 +1,5 @@
 //! A refused Mint's plain lead (UI §8.3 "What step 4 shows from the
-//! `Outcome`", code 1 [D24-E26]; PROVISIONAL P-14). The lead is read from
+//! `Outcome`", code 1, the refusal state [D24-E26]; PROVISIONAL P-14). The lead is read from
 //! the setup as it is when shown (R-4).
 
 use super::texts::{
@@ -32,7 +32,7 @@ impl Lead {
 }
 
 /// The lead of `shown`, a Mint's result on `model`: `None` unless it is a
-/// refusal (code 1). The first failure line, in the panel's order, that
+/// refusal (the refusal state, codes 1 to 63; UI spec [EXIT-1]). The first failure line, in the panel's order, that
 /// matches a row of §8.3's table gives the row's lead; a line naming a seat
 /// or token this setup does not have matches no row.
 pub fn lead_of(model: &CreateModel, shown: &Shown) -> Option<Lead> {

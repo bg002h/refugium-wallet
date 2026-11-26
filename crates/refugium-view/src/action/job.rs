@@ -96,7 +96,7 @@ pub(crate) enum Outcome {
         shown: Shown,
         name: String,
     },
-    /// `api::address` refused (code 1 or 2).
+    /// `api::address` gave any code but 0 (a refusal, usage or internal).
     Refused { shown: Shown },
     /// A reply ended it: the reply is in the job's end.
     Ended,
