@@ -1429,16 +1429,31 @@ gets the amber icon; a line that begins `mr: ` (the failure line, API spec §3.2
 shown in amber at the top of the panel as well. Nothing in the panel is reworded,
 merged or dropped (one character is drawn under another code point: §5.2's "Δ"
 [D24-E33 (19)]), and it is selectable text with a "Copy all" button (it holds no
-secret this round: no request carries a seed). By `outcome.code()`:
+secret this round: no request carries a seed). By `outcome.code()`, decoded under the
+constellation exit codes (mnemonic-engrave `design/SPEC_constellation_exit_codes.md` §3,
+R12; mr-codec 9131377b, errata E105) [EXIT-1]:
 
 - **0**: the call's own success state (each screen names it).
-- **1**: the call's refusal state: the screen shows the failure line(s) first, then
-  the panel. Its "Continue" stays disabled with the reason "mr refused: correct what
+- **1 to 63** (a sum of bits: 1 a check said no, 2 an input is invalid, 4 unverified,
+  8 refused, 16 a correction was applied, 32 a file or helper failed; never keyed on as
+  a whole number): the call's refusal state: the screen shows the failure line(s) first,
+  then the panel. Its "Continue" stays disabled with the reason "mr refused: correct what
   its text names, then try again."
-- **2** (usage): "Refugium built a request that mr refuses as a usage error. This is
+- **64** (usage): "Refugium built a request that mr refuses as a usage error. This is
   a bug in Refugium; nothing was saved." Then the panel. The screen's inputs stay as
   typed.
-- any other code: as 2.
+- **101** (internal), and any other code (ended abnormally): "mr stopped on an internal
+  error. This is a bug in mr, not in what you gave it; nothing was saved." Then the
+  panel. The screen's inputs stay as typed; "Continue" stays disabled with no reason.
+
+> [EXIT-1] (2026-11-26, the constellation exit-code spec §7k, pin 9131377b): before
+> it, mr's codes were 0, 1 (any refusal) and 2 (usage), and "any other code" was shown
+> as 2. mr-codec now returns the class codes: what was 1 is 1, 2, 8 or 32 by the
+> exit-code spec's §3 tests, usage is 64, and a self-check failure is 101. Where this
+> spec elsewhere says "code 1" of a result it means the refusal state (1 to 63), "code
+> 2" the usage state (64). Create's path call (§8.3 "The path for each seat") is
+> mr's "create needs a key for every seat" refusal, which mr classes as an invalid
+> input: the GUI takes it by the INVALID bit (2) and the line, no longer by code 1.
 
 **"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
 P-23). On Create's steps and Restore's step 5, mr's text that a plain summary stands for is behind a disclosure
@@ -4707,7 +4722,8 @@ letter P typed, …"). Step 4 no longer repeats them in amber: each becomes a li
 steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
 field as steps 1 and 2 set it, at the session tip (§4.2.1; this makes no Core call,
 MD24-8). The expected result is
-code 1 with the line beginning `mr: create needs a key for every seat:`
+a refusal whose code holds the INVALID bit (2; code 1 before the exit-code renumber
+[EXIT-1]) with the line beginning `mr: create needs a key for every seat:`
 (`crates/mr-cli/src/create.rs:1330`), which names each seat's path, for example
 "… typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a
 seed". Step 3 shows, after its intro [D24-E24] (W-8, W-22): the key-record text, then

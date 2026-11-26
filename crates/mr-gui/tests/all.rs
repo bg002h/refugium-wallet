@@ -18,6 +18,7 @@ mod dashboard_behaviour;
 mod dashboard_contrast;
 mod design_rules;
 mod dialog_enter;
+mod exit_codes;
 mod field_length;
 mod fonts;
 mod grid_behaviour;

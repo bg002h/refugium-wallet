@@ -4292,7 +4292,8 @@ fn round_no_call_on_mock_time() {
         }
     }
     // `sitting_spawn.rs` 1 (W2 A4): the 20 ms poll of the `mr sit` child's `try_wait`
-    // in its start watch; a real process deadline the mock clock cannot drive.
+    // in its start watch, shared since the exit-code renumber (§7k) with the 2 s
+    // `mr-sitting --help` probe; a real process deadline the mock clock cannot drive.
     // `picker.rs` 3: `#[cfg(test)]` rows only (rw#160 review I1 off-thread bound, M1
     // panic row); production picker code has no timer.
     // `create_round/sitting.rs` 1 (four patterns) and 4 (wider patterns) (rw#152 H-12): the
@@ -8218,7 +8219,7 @@ fn create_remint_refused_warnings_on_screen() {
 
 /// A constructed result: each `warnings` entry as `warning: <entry>`
 /// (through `Report::warn`), then the failure line `mr: <failure>`, with
-/// code 1 (`Failure::fail`) or 2 (`Failure::usage`) (R-7).
+/// a refusal code from 1 to 63 (`Failure::with_code`) or 64 (`Failure::usage`) (R-7).
 struct Fixed {
     code: u8,
     failure: &'static str,
@@ -8233,9 +8234,9 @@ impl Fixed {
             report.warn(*w);
         }
         let failure = match self.code {
-            1 => MrFailure::fail(self.failure),
-            2 => MrFailure::usage(self.failure),
-            other => panic!("Fixed takes code 1 or 2, not {other}"),
+            c @ 1..=63 => MrFailure::with_code(c, self.failure),
+            64 => MrFailure::usage(self.failure),
+            other => panic!("Fixed takes a code from 1 to 64, not {other}"),
         };
         Outcome {
             report,
@@ -8353,7 +8354,7 @@ fn create_usage_warnings_on_screen() {
     let (sc, app) = app_at_100_with(ScriptedCreate {
         path: None,
         mint: Some(Fixed {
-            code: 2,
+            code: 64,
             failure: "usage (constructed)",
             warnings: &[TIP_W1, TIP_W2],
         }),

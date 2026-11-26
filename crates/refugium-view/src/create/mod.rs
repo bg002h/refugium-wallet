@@ -260,7 +260,7 @@ pub enum PathLine {
         /// The panel's warning lines, shown above "Show details" [D24-E35 (a)].
         warnings: Vec<warnings::WarningLine>,
     },
-    /// Any other result, shown as step 4 shows code 1 or 2.
+    /// Any other result, shown as step 4 shows a refusal or usage result.
     Other {
         /// "Correct what mr names before the paths can be shown."
         heading: &'static str,
@@ -283,7 +283,7 @@ pub enum Disclosure {
     Step1,
     /// Step 3's path call panel.
     Step3,
-    /// Step 4's code 1 or 2 result before Minted.
+    /// Step 4's refusal or usage result before Minted.
     Step4Result,
     /// The Minted section's.
     Minted,
@@ -4028,16 +4028,15 @@ impl CreateModel {
             .top()
             .into_iter()
             .find(|l| l.starts_with(PATH_LINE_PREFIX));
-        match (r.code, line) {
-            (1, Some(line)) => PathLine::Paths {
+        match (r.is_path_refusal(), line) {
+            (true, Some(line)) => PathLine::Paths {
                 line: line.to_owned(),
                 panel: r.panel.clone(),
                 legend: r.panel.legend(LegendContext::Create),
                 warnings: warnings::warning_lines(&r.panel),
             },
             _ => {
-                let code = if r.code == 0 { 2 } else { r.code };
-                let shown = Shown::new(code, r.panel.clone());
+                let shown = Shown::new(r.shown_code(), r.panel.clone());
                 let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
@@ -4404,7 +4403,11 @@ impl CreateModel {
                 }
             }
             (code, _) => {
-                let code = if code == 0 { 2 } else { code };
+                let code = if code == mr_codec::app::exit_codes::OK {
+                    mr_codec::app::exit_codes::USAGE
+                } else {
+                    code
+                };
                 let shown = Shown::new(code, r.panel);
                 // mr names a guardrail's flag on its own `override: ` line.
                 let lines: Vec<String> = shown

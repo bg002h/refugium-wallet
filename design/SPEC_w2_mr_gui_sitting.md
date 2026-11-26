@@ -259,7 +259,12 @@ mr-sitting is Linux only):
   `w2-real-terminal-e`, §W2-23 item 19). mr-gui then watches the terminal
   process for 2 seconds:
   - if it has ended by then with a non-zero status: W2-SI-03, with `<os error>` = `exit status <n>` (`signal <n>`
-    when killed), and the command of W2-SI-04;
+    when killed), and the command of W2-SI-04. When the `mr-sitting` found answers `--help` (run with the same
+    search path, within 2 seconds) with the constellation exit-code legend as its last text (mnemonic-engrave
+    `design/SPEC_constellation_exit_codes.md` R11, R12, ruling 8, §7k), `<n>` is followed by the names of its bits,
+    in the legend's words: `exit status 34 (an input is invalid; a file, device or helper failed)`; 64, 101 and 130
+    are named as a bad command line, an internal error and stopped by the operator, and any other code from 65 up
+    as ended abnormally. Otherwise (the old codes, or a help that differs, fails or hangs) `<n>` stays bare;
   - otherwise: W2-SI-02, with the same command and the "Copy the command" button (STOP-8 Q-A), and mr-gui waits no
     longer (the session can take an hour).
 

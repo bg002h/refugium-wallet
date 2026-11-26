@@ -524,7 +524,12 @@ fn shows_the_message(name: &str, hooks: &str, args: &[&str], crash: bool) -> Str
     };
     std::thread::sleep(Duration::from_millis(200));
     let stderr = err.lock().unwrap().clone();
-    assert_eq!(status.code(), Some(1), "{stderr}");
+    // A crash is internal (101); a start failure cannot start (32): R12.
+    assert_eq!(
+        status.code(),
+        Some(if crash { 101 } else { 32 }),
+        "{stderr}"
+    );
     let msg = printed_message(&stderr, crash).unwrap_or_else(|| panic!("{stderr}"));
     let at = msg.lines().nth(2).unwrap_or_default();
     assert!(at.contains("crates/mr-gui/src/child.rs:"), "{msg}");
@@ -1215,7 +1220,8 @@ fn real_monkey(name: &str, seed: u64, setup: Setup) {
     };
     std::thread::sleep(Duration::from_millis(200));
     let stderr = err.lock().unwrap().clone();
-    let want = if setup == Setup::KillChild { 1 } else { 0 };
+    // A killed child after its first frame is a crash: 101 (R12).
+    let want = if setup == Setup::KillChild { 101 } else { 0 };
     if status.code() != Some(want) {
         fail(&format!(
             "the launcher ended {status:?} (a signal, or a code other than {want})"

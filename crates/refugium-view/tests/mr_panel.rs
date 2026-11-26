@@ -10,10 +10,12 @@ use refugium_view::mr_panel::{CallScreen, CallState, LegendContext, Mark, Panel,
 
 /// §4.6.1's text, verbatim.
 const SEED_RULE: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
-/// §4.1.1 code 1's reason, verbatim.
+/// §4.1.1 codes 1 to 63's reason, verbatim.
 const REFUSED: &str = "mr refused: correct what its text names, then try again.";
-/// §4.1.1 code 2's text, verbatim.
+/// §4.1.1 code 64's text, verbatim.
 const USAGE: &str = "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.";
+/// §4.1.1 code 101 (and any code no class covers)'s text, verbatim.
+const INTERNAL: &str = "mr stopped on an internal error. This is a bug in mr, not in what you gave it; nothing was saved.";
 
 /// §4.1.1's six legend lines, in the fixed list's order, with the flag each
 /// one is for.
@@ -66,7 +68,7 @@ fn panel_lines_in_order() {
         &["set id: c28a084c0fcb06a1", "", "two\nlines"],
         &["a warning"],
         &["a note"],
-        Err(Failure::fail("a refusal")),
+        Err(Failure::no("a refusal")),
     );
     let mut io = ScriptedIo::new("");
     io.stderr_line("io line 1");
@@ -166,7 +168,7 @@ fn outcome_code1_refusal() {
         &["set id: c28a084c0fcb06a1"],
         &["a warning"],
         &[],
-        Err(Failure::fail(
+        Err(Failure::invalid(
             "seat @1, letter P: no seed and no plate given",
         )),
     );
@@ -196,7 +198,7 @@ fn outcome_code1_refusal() {
 }
 
 #[test]
-fn outcome_code2_usage() {
+fn outcome_code64_usage() {
     let o = outcome(&[], &[], &[], Err(Failure::usage("unknown --chain value")));
     let io = ScriptedIo::new("");
     let mut screen = CallScreen::new(vec!["mr1 as typed".to_owned(), "mk1 as typed".to_owned()]);
@@ -211,25 +213,58 @@ fn outcome_code2_usage() {
 }
 
 #[test]
-fn outcome_other_code_as_2() {
+fn outcome_class_codes_refusal() {
+    // Exit-code spec R12: 1 to 63 are sums of bits, each a refusal of what was
+    // given (no, invalid, refused, a file or helper failed), never usage.
     let io = ScriptedIo::new("");
-    let three = Shown::of(&outcome(&["x"], &[], &[], Ok(3)), &io);
-    assert_eq!(three.state(), CallState::Usage);
-    assert_eq!(three.lead(), [USAGE]);
-    assert!(!three.continue_enabled());
-    assert_eq!(three.continue_reason(), None);
+    for code in [1u8, 2, 3, 8, 32, 34, 63] {
+        let f = Failure {
+            code,
+            message: "m".into(),
+            keep: None,
+        };
+        let s = Shown::of(&outcome(&[], &[], &[], Err(f)), &io);
+        assert_eq!(s.state(), CallState::Refused, "{code}");
+        assert_eq!(s.lead(), ["mr: m"], "{code}");
+        assert_eq!(s.continue_reason(), Some(REFUSED), "{code}");
+    }
+    for f in [
+        Failure::no("m"),
+        Failure::invalid("m"),
+        Failure::refused("m"),
+        Failure::io("m"),
+    ] {
+        let s = Shown::of(&outcome(&[], &[], &[], Err(f)), &io);
+        assert_eq!(s.state(), CallState::Refused);
+    }
+    // A sum held in an Ok result (a refusal mr prints on stdout).
+    let two = Shown::of(&outcome(&["x"], &[], &[], Ok(2)), &io);
+    assert_eq!(two.state(), CallState::Refused);
+}
+
+#[test]
+fn outcome_internal_and_other_codes() {
+    let io = ScriptedIo::new("");
     let other = Failure {
         code: 101,
         message: "m".into(),
         keep: None,
     };
     let s = Shown::of(&outcome(&[], &[], &[], Err(other)), &io);
-    assert_eq!(s.state(), CallState::Usage);
-    assert_eq!(s.lead(), [USAGE]);
-    assert_eq!(CallState::of_code(255), CallState::Usage);
+    assert_eq!(s.state(), CallState::Internal);
+    assert_eq!(s.lead(), [INTERNAL]);
+    assert!(!s.continue_enabled());
+    assert_eq!(s.continue_reason(), None);
+    assert_eq!(texts(s.panel()), ["mr: m"]);
+    // Outside 0 to 64 and not 101: ended abnormally, shown as 101 (R12).
+    for code in [65u8, 100, 102, 125, 130, 255] {
+        assert_eq!(CallState::of_code(code), CallState::Internal, "{code}");
+    }
     assert_eq!(CallState::of_code(0), CallState::Success);
     assert_eq!(CallState::of_code(1), CallState::Refused);
-    assert_eq!(CallState::of_code(2), CallState::Usage);
+    assert_eq!(CallState::of_code(2), CallState::Refused);
+    assert_eq!(CallState::of_code(64), CallState::Usage);
+    assert_eq!(CallState::of_code(101), CallState::Internal);
 }
 
 #[test]

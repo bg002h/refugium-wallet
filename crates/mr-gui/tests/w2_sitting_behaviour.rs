@@ -285,6 +285,63 @@ fn w2_spawn_holds() {
     );
 }
 
+/// The constellation exit codes (spec R12, ruling 8, §7k): the early status is
+/// decoded bit by bit, by name, only when the `mr-sitting` found answers `--help`
+/// with the legend as its last text; otherwise it stays the bare number.
+#[test]
+fn exit_codes_status_decoded_by_the_help_legend() {
+    let legend = refugium_view::exit_status::LEGEND;
+    let d = TempDir::new();
+    script(&d.0, "x-terminal-emulator", TERMINAL);
+    script(
+        &d.0,
+        "mr-sitting",
+        &format!(
+            "if [ \"$1\" = --help ]; then printf 'Usage: mr-sitting <COMMAND>\\n\\n%s\\n' '{legend}'; \
+             exit 0; fi\nexit 34"
+        ),
+    );
+    let env = snapshot(&search(&d), &[]);
+    let got = sitting_spawn::launch(&env, &command());
+    assert_eq!(
+        got,
+        Launch::EndedEarly(
+            "exit status 34 (an input is invalid; a file, device or helper failed)".to_owned()
+        )
+    );
+    // 16 alone: named, and never `Started` (R12: 16 alone is not shown as success).
+    script(
+        &d.0,
+        "mr-sitting",
+        &format!("if [ \"$1\" = --help ]; then printf '%s\\n' '{legend}'; exit 0; fi\nexit 16"),
+    );
+    assert_eq!(
+        sitting_spawn::launch(&env, &command()),
+        Launch::EndedEarly("exit status 16 (a correction was applied)".to_owned())
+    );
+    // A help without the legend (the old codes): the bare number.
+    script(
+        &d.0,
+        "mr-sitting",
+        "if [ \"$1\" = --help ]; then echo 'Usage: mr-sitting'; exit 0; fi\nexit 2",
+    );
+    assert_eq!(
+        sitting_spawn::launch(&env, &command()),
+        Launch::EndedEarly("exit status 2".to_owned())
+    );
+    // A legend that drifted by a word: undecoded, the bare number.
+    let drifted = legend.replace("refused", "declined");
+    script(
+        &d.0,
+        "mr-sitting",
+        &format!("if [ \"$1\" = --help ]; then printf '%s\\n' '{drifted}'; exit 0; fi\nexit 2"),
+    );
+    assert_eq!(
+        sitting_spawn::launch(&env, &command()),
+        Launch::EndedEarly("exit status 2".to_owned())
+    );
+}
+
 /// Walk H-8 interim: the femtovg UI child runs without `WAYLAND_DISPLAY`, but carries it as
 /// `REFUGIUM_HOST_WAYLAND_DISPLAY`; the terminal it starts gets the host's value back, and
 /// never the helper name.
@@ -441,7 +498,7 @@ impl CreateApi for PathApi {
             .collect();
         Outcome {
             report: Report::default(),
-            result: Err(MrFailure::fail(format!(
+            result: Err(MrFailure::invalid(format!(
                 "create needs a key for every seat: {}; `mr` never generates a seed",
                 typed.join(", ")
             ))),

@@ -16,11 +16,15 @@ pub const TITLE: &str = "What mr printed";
 /// §4.1.1 "Calling convention": shown while a call runs (it has no Cancel).
 pub const WORKING: &str = "mr is working. This can take a minute.";
 
-/// §4.1.1 code 1: why "Continue" stays disabled.
+/// §4.1.1 codes 1 to 63 (a refusal): why "Continue" stays disabled.
 pub const REFUSED_REASON: &str = "mr refused: correct what its text names, then try again.";
 
-/// §4.1.1 code 2 (and any code but 0 and 1): shown before the panel.
+/// §4.1.1 code 64 (usage): shown before the panel.
 pub const USAGE_TEXT: &str = "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.";
+
+/// §4.1.1 code 101 (internal), and any code outside 0 to 64 (ended
+/// abnormally, exit-code spec R12): shown before the panel.
+pub const INTERNAL_TEXT: &str = "mr stopped on an internal error. This is a bug in mr, not in what you gave it; nothing was saved.";
 
 /// §4.1.1 "Copy all": the panel's button.
 pub const COPY_ALL: &str = "Copy all";
@@ -224,24 +228,31 @@ pub fn legend(text: &str, context: LegendContext) -> Vec<&'static str> {
         .collect()
 }
 
-/// A call's state by its exit code (§4.1.1).
+/// A call's state by its exit code (§4.1.1; the constellation exit-code spec
+/// §3 and R12: codes 1 to 63 are sums of bits, decoded, never keyed on as
+/// whole numbers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallState {
     /// Code 0: the call's own success state (each screen names it).
     Success,
-    /// Code 1: the call's refusal state.
+    /// Codes 1 to 63 (any sum of a check said no, an input is invalid,
+    /// refused, a file or helper failed): the call's refusal state.
     Refused,
-    /// Code 2, and any code but 0 and 1: the usage state.
+    /// Code 64: the usage state (Refugium Wallet built a bad request).
     Usage,
+    /// Code 101, and any other code (ended abnormally): the internal state.
+    Internal,
 }
 
 impl CallState {
     /// The state of `code`.
     pub fn of_code(code: u8) -> CallState {
+        use mr_codec::app::exit_codes::{OK, USAGE};
         match code {
-            0 => CallState::Success,
-            1 => CallState::Refused,
-            _ => CallState::Usage,
+            OK => CallState::Success,
+            1..=63 => CallState::Refused,
+            USAGE => CallState::Usage,
+            _ => CallState::Internal,
         }
     }
 }
@@ -268,6 +279,7 @@ impl Shown {
             CallState::Success => Vec::new(),
             CallState::Refused => panel.top().into_iter().map(str::to_owned).collect(),
             CallState::Usage => vec![USAGE_TEXT.to_owned()],
+            CallState::Internal => vec![INTERNAL_TEXT.to_owned()],
         };
         Shown { state, lead, panel }
     }
@@ -279,7 +291,7 @@ impl Shown {
 
     /// What is shown before the panel: nothing on success (the screen shows
     /// its own success state), the failure line(s) on a refusal, the usage
-    /// text otherwise.
+    /// or internal text otherwise.
     pub fn lead(&self) -> &[String] {
         &self.lead
     }
@@ -295,7 +307,7 @@ impl Shown {
         self.state == CallState::Success
     }
 
-    /// The reason shown beside a disabled "Continue": code 1's text.
+    /// The reason shown beside a disabled "Continue": a refusal's text.
     pub fn continue_reason(&self) -> Option<&'static str> {
         (self.state == CallState::Refused).then_some(REFUSED_REASON)
     }

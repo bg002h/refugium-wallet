@@ -1,13 +1,20 @@
 //! The command line (addendum G-4, G-5a, G-18).
 //!
 //! User flags: `--software-render`, `--diagnostic`, `--check-libs`,
-//! `--screenshot DIR [SCALE]`, `--version`. The two `--internal-*` arguments
-//! are the launcher's, for its children.
+//! `--screenshot DIR [SCALE]`, `--version`, `-h`/`--help`. The two
+//! `--internal-*` arguments are the launcher's, for its children.
+//!
+//! Exit codes (the constellation exit-code spec R12, §7k): 0 done; 64 a bad
+//! command line; 32 cannot start (no window system, missing libraries, a
+//! child that fails to start) or a screenshot that cannot be written; 101 a
+//! crash. `--help` ends with the spec's legend (R11).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+use mr_codec::app::exit_codes;
 
 use crate::diagnostics::{to_stderr, to_stdout};
 use crate::launcher::{self, LaunchOptions, Renderer};
@@ -59,6 +66,8 @@ pub enum Mode {
     },
     /// Print the version.
     Version,
+    /// Print the usage and the exit-code legend (`-h`, `--help`).
+    Help,
     /// An unknown argument.
     Usage(String),
 }
@@ -77,6 +86,7 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
             "--diagnostic" => opts.diagnostic = true,
             "--check-libs" => return Mode::CheckLibs,
             "--version" => return Mode::Version,
+            "-h" | "--help" => return Mode::Help,
             "--screenshot" => {
                 let dir = args
                     .get(i + 1)
@@ -115,6 +125,14 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     }
 }
 
+/// The usage line, printed by `--help` and after a bad command line.
+fn usage() -> String {
+    format!(
+        "usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
+         --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version | --help\n"
+    )
+}
+
 /// The binary's entry point.
 pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
     let args: Vec<String> = args
@@ -137,7 +155,7 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
             if check.window_system_ok() {
                 ExitCode::SUCCESS
             } else {
-                ExitCode::FAILURE
+                ExitCode::from(exit_codes::IO)
             }
         }
         Mode::Screenshot { dir, scale } => match crate::screenshot::run(&dir, scale) {
@@ -149,7 +167,7 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
             }
             Err(e) => {
                 to_stderr(format_args!("screenshot failed: {e}\n"));
-                ExitCode::FAILURE
+                ExitCode::from(exit_codes::IO)
             }
         },
         Mode::Version => {
@@ -162,13 +180,16 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
             ));
             ExitCode::SUCCESS
         }
+        Mode::Help => {
+            to_stdout(format_args!("{}\n{}\n", usage(), exit_codes::LEGEND));
+            ExitCode::SUCCESS
+        }
         Mode::Usage(arg) => {
             to_stderr(format_args!(
-                "mr-gui: unknown or invalid argument {arg:?}\n\
-                 usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
-                 --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version\n"
+                "mr-gui: unknown or invalid argument {arg:?}\n{}",
+                usage()
             ));
-            ExitCode::from(2)
+            ExitCode::from(exit_codes::USAGE)
         }
     }
 }
@@ -224,6 +245,9 @@ mod tests {
     #[test]
     fn tools() {
         assert_eq!(parse(&s(&["--check-libs"]), false), Mode::CheckLibs);
+        assert_eq!(parse(&s(&["-h"]), false), Mode::Help);
+        assert_eq!(parse(&s(&["--help"]), false), Mode::Help);
+        assert_eq!(parse(&s(&["--diagnostic", "--help"]), false), Mode::Help);
         assert_eq!(
             parse(&s(&["--screenshot", "out", "2"]), false),
             Mode::Screenshot {

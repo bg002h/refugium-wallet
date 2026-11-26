@@ -1045,7 +1045,7 @@ impl CreateApi for PathApi {
                 let typed: Vec<String> = (0..20)
                     .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
                     .collect();
-                MrFailure::fail(format!(
+                MrFailure::invalid(format!(
                     "create needs a key for every seat: {}; `mr` never generates a seed",
                     typed.join(", ")
                 ))

@@ -32,12 +32,16 @@ pub fn die_with_parent() {
     }
 }
 
+/// Exit status when the message window cannot be shown: cannot start (32, the
+/// constellation exit-code spec R12). The launcher reads only success.
+const START_FAILED: u8 = mr_codec::app::exit_codes::IO;
+
 /// Run the message-only child.
 pub fn run(message: &str) -> ExitCode {
     install_panic_hook();
     die_with_parent();
     if test_hooks::on(test_hooks::MESSAGE_CHILD_FAIL) {
-        return ExitCode::FAILURE;
+        return ExitCode::from(START_FAILED);
     }
     if test_hooks::on(test_hooks::MESSAGE_CHILD_OK) {
         protocol::send(&Record::FirstFrame);
@@ -45,13 +49,13 @@ pub fn run(message: &str) -> ExitCode {
     }
     if let Err(e) = select_backend(Renderer::Software) {
         diag!("message child: backend selection failed: {e}");
-        return ExitCode::FAILURE;
+        return ExitCode::from(START_FAILED);
     }
     let window = match MessageWindow::new() {
         Ok(w) => w,
         Err(e) => {
             diag!("message child: window creation failed: {e}");
-            return ExitCode::FAILURE;
+            return ExitCode::from(START_FAILED);
         }
     };
     window.set_message(message.into());
@@ -63,7 +67,7 @@ pub fn run(message: &str) -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             diag!("message child: event loop failed: {e}");
-            ExitCode::FAILURE
+            ExitCode::from(START_FAILED)
         }
     }
 }

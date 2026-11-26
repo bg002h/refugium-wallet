@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 use refugium_view::create::CreateModel;
 use refugium_view::create::sitting::{Found, Plate, SitCommand, StartText};
 
+use refugium_view::exit_status::{self, Scheme};
+
 use crate::clipboard::Clipboard;
 
 /// The script `/bin/sh -c` runs in the terminal (§W2-6): the values and paths arrive as
@@ -100,12 +102,15 @@ fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
         .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file()))
 }
 
-/// `exit status <n>` or `signal <n>` (§W2-6).
+/// `exit status <n>` or `signal <n>` (§W2-6). Under the constellation exit
+/// codes (R12, ruling 8) the status is decoded only when `scheme` says the
+/// program speaks them: `exit status 34 (an input is invalid; a file, device or
+/// helper failed)`; otherwise the bare number.
 #[cfg(unix)]
-fn describe(s: std::process::ExitStatus) -> String {
+fn describe(s: std::process::ExitStatus, scheme: impl FnOnce() -> Scheme) -> String {
     use std::os::unix::process::ExitStatusExt;
     match (s.code(), s.signal()) {
-        (Some(c), _) => format!("exit status {c}"),
+        (Some(c), _) => exit_status::describe(c, scheme()),
         (None, Some(sig)) => format!("signal {sig}"),
         _ => "ended".to_owned(),
     }
@@ -113,9 +118,71 @@ fn describe(s: std::process::ExitStatus) -> String {
 
 /// `exit status <n>` (§W2-6); not Linux: never reached (see `find`).
 #[cfg(not(unix))]
-fn describe(s: std::process::ExitStatus) -> String {
-    s.code()
-        .map_or_else(|| "ended".to_owned(), |c| format!("exit status {c}"))
+fn describe(s: std::process::ExitStatus, scheme: impl FnOnce() -> Scheme) -> String {
+    s.code().map_or_else(
+        || "ended".to_owned(),
+        |c| exit_status::describe(c, scheme()),
+    )
+}
+
+/// `child`'s status once it ends within `limit`, polled every 20 ms; `None` while it
+/// still runs at `limit`. The one poll of this file (the sitting's start watch and the
+/// `--help` probe): a real process deadline the mock clock cannot drive.
+fn wait_within(
+    child: &mut std::process::Child,
+    limit: Duration,
+) -> std::io::Result<Option<std::process::ExitStatus>> {
+    let start = Instant::now();
+    loop {
+        match child.try_wait()? {
+            Some(s) => return Ok(Some(s)),
+            None if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(20)),
+            None => return Ok(None),
+        }
+    }
+}
+
+/// How long the `--help` probe may take before the status is shown undecoded.
+const PROBE: Duration = Duration::from_secs(2);
+
+/// Which exit codes `program` speaks, from its root `--help` (ruling 8): run
+/// with the same search path and an otherwise empty environment, its stdout
+/// read to the end; a help that fails, hangs or cannot start is
+/// [`Scheme::Undecoded`].
+fn scheme_of(program: &std::path::Path, search: &std::ffi::OsStr) -> Scheme {
+    use std::io::Read;
+    let child = std::process::Command::new(program)
+        .arg("--help")
+        .env_clear()
+        .env("PATH", search)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    let Ok(mut child) = child else {
+        return Scheme::Undecoded;
+    };
+    let Some(mut out) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Scheme::Undecoded;
+    };
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        out.read_to_string(&mut text).map(|_| text)
+    });
+    let ok = match wait_within(&mut child, PROBE) {
+        Ok(Some(st)) => st.success(),
+        _ => {
+            let _ = child.kill();
+            let _ = child.wait();
+            false
+        }
+    };
+    match reader.join() {
+        Ok(Ok(text)) if ok => Scheme::of_help(&text),
+        _ => Scheme::Undecoded,
+    }
 }
 
 /// Start the sitting in a terminal (§W2-6).
@@ -127,11 +194,12 @@ pub fn launch(env: &EnvSnapshot, cmd: &SitCommand) -> Launch {
 pub fn launch_args(env: &EnvSnapshot, args: &[String]) -> Launch {
     let dirs = env.search_dirs();
     let terminal = find(&dirs, "x-terminal-emulator");
+    let mr_sitting = find(&dirs, "mr-sitting");
     let found = Found {
         terminal: terminal.is_some(),
-        mr_sitting: find(&dirs, "mr-sitting").is_some(),
+        mr_sitting: mr_sitting.is_some(),
     };
-    let (Some(terminal), true) = (terminal, found.mr_sitting) else {
+    let (Some(terminal), Some(mr_sitting)) = (terminal, mr_sitting) else {
         return Launch::NotFound(found);
     };
     let search = std::env::join_paths(&dirs).unwrap_or_default();
@@ -156,14 +224,13 @@ pub fn launch_args(env: &EnvSnapshot, args: &[String]) -> Launch {
         Ok(ch) => ch,
         Err(e) => return Launch::SpawnError(e.to_string()),
     };
-    let start = Instant::now();
-    while start.elapsed() < WATCH {
-        match child.try_wait() {
-            Ok(Some(s)) if s.success() => return Launch::Started,
-            Ok(Some(s)) => return Launch::EndedEarly(describe(s)),
-            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
-            Err(e) => return Launch::SpawnError(e.to_string()),
+    match wait_within(&mut child, WATCH) {
+        Ok(Some(s)) if s.success() => return Launch::Started,
+        Ok(Some(s)) => {
+            return Launch::EndedEarly(describe(s, || scheme_of(&mr_sitting, &search)));
         }
+        Ok(None) => {}
+        Err(e) => return Launch::SpawnError(e.to_string()),
     }
     // The session can take an hour: mr-gui waits no longer; a thread reaps the child.
     std::thread::spawn(move || {

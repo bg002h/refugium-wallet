@@ -201,7 +201,7 @@ enum Fake {
     /// other strings (mr1: the own-wallet field and the horizon leave the set id).
     SameSetId,
     /// Each of `warnings` as `warning: <entry>` (through `Report::warn`),
-    /// then the failure line `mr: <failure>`, with code 1 or 2 (R-7).
+    /// then the failure line `mr: <failure>`, with a code from 1 to 64 (R-7).
     Warned {
         code: u8,
         failure: &'static str,
@@ -247,9 +247,11 @@ impl CreateApi for Recorder {
                 report: Report::default(),
                 result: Ok((0, None)),
             },
+            // mr's refusals of a create request are mostly invalid input (exit 2),
+            // the path call's among them (exit-code spec §7g).
             Some(Fake::Refused(m)) => Outcome {
                 report: Report::default(),
-                result: Err(MrFailure::fail(m)),
+                result: Err(MrFailure::invalid(m)),
             },
             Some(Fake::Usage(m)) => {
                 let mut report = Report::default();
@@ -269,9 +271,9 @@ impl CreateApi for Recorder {
                     report.warn(*w);
                 }
                 let failure = match code {
-                    1 => MrFailure::fail(failure),
-                    2 => MrFailure::usage(failure),
-                    other => panic!("Fake::Warned takes code 1 or 2, not {other}"),
+                    1..=63 => MrFailure::with_code(code, failure),
+                    64 => MrFailure::usage(failure),
+                    other => panic!("Fake::Warned takes a code from 1 to 64, not {other}"),
                 };
                 Outcome {
                     report,
@@ -1848,7 +1850,7 @@ fn create_tip_note_under_last_tip_warning() {
     // Place 4.
     let mut m = example();
     api.fake(Fake::Warned {
-        code: 2,
+        code: 64,
         failure: "usage (constructed)",
         warnings: TWO,
     });
@@ -2376,8 +2378,21 @@ fn mint_refusal_lead() {
         at(LEAD_ROW5, 2),
         "the first matching line, not the last"
     );
-    let usage = Shown::new(2, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
-    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 2");
+    let usage = Shown::new(64, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 64");
+    let internal = Shown::new(101, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+    assert!(
+        create::refusal::lead_of(&m, &internal).is_none(),
+        "code 101"
+    );
+    // Any refusal class leads: invalid (2), refused (8), a sum.
+    for code in [2u8, 8, 10] {
+        let shown = Shown::new(code, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+        assert!(
+            create::refusal::lead_of(&m, &shown).is_some(),
+            "code {code}"
+        );
+    }
 }
 
 #[test]
