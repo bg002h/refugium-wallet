@@ -500,6 +500,9 @@ fn c69_closing_checklist_rows() {
     let got: Vec<&str> = rows.iter().map(|r| r.line.as_str()).collect();
     assert_eq!(got, want.iter().map(String::as_str).collect::<Vec<_>>());
     assert_eq!(note, all.len() != want.len());
+    // Since the mr-codec 9131377b pin (mr #219-#243), mr's card-check line (errata E101) is one
+    // of the rows (c69_card_check_row).
+    assert_eq!(got.iter().filter(|l| late::is_card_check(l)).count(), 1);
     // The rule, on a card with two signer-screen lines: both are left out, T-CE-52 shows once.
     let sign = |k: u32| {
         format!(
@@ -536,6 +539,85 @@ fn c69_closing_checklist_rows() {
     }
     assert_eq!(m.rail()[6].status, RailStatus::Done);
     assert!(m.open_step(8), "step 8 opens once step 7 is done");
+}
+
+#[test]
+fn c69_card_check_row() {
+    // mr's card-check line (errata E101) is a Part 2 row like any other; mr's role table, from
+    // its `role table (` line through its `from now on, in the stored numbering` line, shows
+    // beside it, verbatim, and T-CE-53 says the check runs on the offline computer
+    // (FOLLOWUP rw-mrgui-card-check-row).
+    use mr_codec::guard::CARD_CHECK_HEAD;
+    let stdout: Vec<String> = preset_minted()
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    let first = stdout
+        .iter()
+        .position(|l| l.starts_with("role table ("))
+        .expect("mr prints a role table");
+    let last = first
+        + stdout[first..]
+            .iter()
+            .position(|l| l.starts_with("from now on, in the stored numbering"))
+            .expect("the role table ends with the stored --keys line");
+    let table = &stdout[first..=last];
+    let m = preset_minted();
+    let (rows, _) = m.closing_checklist();
+    let checks: Vec<_> = rows
+        .iter()
+        .filter(|r| r.line.starts_with(CARD_CHECK_HEAD))
+        .collect();
+    assert_eq!(checks.len(), 1, "one card-check row: {rows:?}");
+    let row = checks[0];
+    assert!(
+        row.line
+            .contains("`mr verify MR1_CARD --network signet --digest KIT_DIGEST`"),
+        "{}",
+        row.line
+    );
+    assert_eq!(row.role_table, table);
+    assert_eq!(row.note, refugium_view::create::CARD_CHECK_NOTE);
+    assert_eq!(
+        refugium_view::create::CARD_CHECK_NOTE,
+        "This check runs on the offline computer, with the others: if this Mint re-made a lost card, run the `mr verify` command above there, with MR1_CARD typed from the steel card and KIT_DIGEST from the kit sheet; either way, read mr's role table above against your plan."
+    );
+    for r in rows.iter().filter(|r| !r.line.starts_with(CARD_CHECK_HEAD)) {
+        assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);
+    }
+    // The rule, on fixtures: the table is cut from its first line through the `--keys` line;
+    // with no such end line, nothing is shown.
+    let fixture = |end: bool| {
+        let mut v = vec![
+            "before".to_owned(),
+            "role table (@i, letter, fingerprint, pubkey, path, spending paths at (0, 0)):"
+                .to_owned(),
+            "  @0: letter B, …".to_owned(),
+        ];
+        if end {
+            v.push(
+                "from now on, in the stored numbering, for `mr verify` …: --keys \"@0=…\"".into(),
+            );
+        }
+        v.push("after".to_owned());
+        v
+    };
+    assert_eq!(late::role_table(&fixture(true)), fixture(true)[1..4]);
+    assert!(late::role_table(&fixture(false)).is_empty());
+    assert!(late::role_table(&["after".to_owned()]).is_empty());
+    // A `--root` run is never a re-mint: its card-check line has no `mr verify` command, and the
+    // row takes no T-CE-53 (the role table still shows beside it).
+    let root = format!("{CARD_CHECK_HEAD}, {}", mr_codec::guard::CARD_CHECK_PLAN);
+    assert_eq!(late::card_check_note(&root), "");
+    assert_eq!(
+        late::card_check_note(&row.line),
+        refugium_view::create::CARD_CHECK_NOTE
+    );
+    assert_eq!(late::card_check_note("first"), "");
 }
 
 #[test]

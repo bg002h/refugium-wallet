@@ -1461,7 +1461,12 @@ R12; mr-codec 9131377b, errata E105) [EXIT-1]:
 > `x-terminal-emulator`, and the status is the terminal's, not `mr-sitting`'s, so the
 > exit-code spec's §7j decoding (whose probe must run the file whose status is read)
 > does not apply. This is an erratum to the exit-code spec's §7k ("`sitting_spawn.rs`
-> shows the decoded names of `mr-sitting`'s status"), owed to the spec thread.
+> shows the decoded names of `mr-sitting`'s status"), owed to the spec thread. §8.3's
+> runs "at mr 922027fe" in "Gating this round" (the sibling-question refusal and the
+> "create needs a key for every seat" refusal, each quoted there as "exit 1") are dated
+> and not run again: at 9131377b mr-codec builds the first as a usage failure (64,
+> `Failure::usage`) and the second as an invalid input (2, `Failure::invalid`), read in
+> its `app/create.rs`. The path call always attests, so it meets only the second.
 
 **"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
 P-23). On Create's steps and Restore's step 5, mr's text that a plain summary stands for is behind a disclosure

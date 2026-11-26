@@ -399,7 +399,7 @@ grown keys, ascending); a key `key <L>`; the phone wallet seed `the phone wallet
    selector in place of `sit`), except that after
    the watch it shows W2-SI-07, with the same command and button, in place of W2-SI-02; W1
    §12, AW 2. `verify` never gets `--closing-in` or `--closing-out`, also for a plan with a `hot` block (W1
-   §3.1: only `sit` takes them; clap refuses them, exit 2).
+   §3.1: only `sit` takes them; clap refuses them, exit 64, the usage code since mr-codec 9131377b, UI [EXIT-1]).
 2. **"Type the verify code"**: a field; the typed text, spaces removed and ASCII upper-cased,
    is accepted iff it equals `XXXX-XXXX` or `XXXXXXXX` for the code
    `mr_codec::sitting::verify_code(plan-sha256, block-id, fp-field)` (W1 §12.4,

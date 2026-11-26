@@ -337,6 +337,49 @@ fn c69_closing_bmo_block() {
     assert_eq!(pressed.get(), 1);
 }
 
+#[test]
+fn c69_card_check_row_shown() {
+    // Step 7 Part 2: mr's card-check row (errata E101) shows mr's role table beside it,
+    // verbatim, and T-CE-53 (FOLLOWUP rw-mrgui-card-check-row).
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    let (table, line) = installed.create.with_model(&app, |m| {
+        for r in m.engrave_rows() {
+            m.set_engraved(r.kit, &r.string, true);
+        }
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
+        let row = m
+            .closing_checklist()
+            .0
+            .into_iter()
+            .find(|r| late::is_card_check(&r.line))
+            .expect("a card-check row");
+        (row.role_table, row.line)
+    });
+    assert!(b.invoke_open_step(7));
+    settle(&app);
+    assert_eq!(b.get_page_title(), "Closing sitting");
+    let rows: Vec<_> = b.get_closing_rows().iter().collect();
+    let shown = rows
+        .iter()
+        .find(|r| r.line.as_str() == line)
+        .expect("the card-check row is on step 7");
+    assert_eq!(shown.role_table.as_str(), table.join("\n"));
+    assert_eq!(shown.note.as_str(), refugium_view::create::CARD_CHECK_NOTE);
+    for r in rows.iter().filter(|r| r.line.as_str() != line) {
+        assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);
+    }
+    assert!(table.len() > 2);
+    for l in &table {
+        assert!(shows_line(&app, l), "role table line not shown: {l}");
+    }
+    assert!(shows_line(&app, refugium_view::create::CARD_CHECK_NOTE));
+}
+
 // ---- phase C rows: step 8 Register signers -----------------------------------------------
 
 use mr_codec::api::{GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest};

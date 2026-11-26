@@ -804,7 +804,7 @@ impl RestoreModel {
             Step5State::NotEveryTied
         } else {
             // Unreachable at 922027fe (verify's code 0 ends with one of the
-            // two lines): fails closed, as a code other than 0 and 1.
+            // two lines): fails closed, as the usage state (64).
             return Step5State::VerifyRefused(CallState::Usage);
         };
         match &r.export {

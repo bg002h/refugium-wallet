@@ -544,6 +544,40 @@ pub fn closing_rows(stdout: &[String]) -> (Vec<String>, bool) {
     (rows, left_out)
 }
 
+/// mr's role table (spec §4): the lines from its first `role table (` line through the
+/// `from now on, in the stored numbering` line that ends it, verbatim; none when either is
+/// missing. Step 7 shows it beside the card-check row, which reads it (FOLLOWUP
+/// rw-mrgui-card-check-row); step 5 shows only the lines from the first `kit ` line on.
+pub fn role_table(stdout: &[String]) -> Vec<String> {
+    let Some(first) = stdout.iter().position(|l| l.starts_with("role table (")) else {
+        return Vec::new();
+    };
+    let Some(len) = stdout[first..]
+        .iter()
+        .position(|l| l.starts_with("from now on, in the stored numbering"))
+    else {
+        return Vec::new();
+    };
+    stdout[first..=first + len].to_vec()
+}
+
+/// Whether `line`, a Part 2 row, is mr's card check (errata E101; spec §6 *Unengraved sets*).
+pub fn is_card_check(line: &str) -> bool {
+    line.starts_with(mr_codec::guard::CARD_CHECK_HEAD)
+}
+
+/// The note beside the Part 2 row `line`: T-CE-53 for mr's card check when it holds the re-mint
+/// check (`mr verify MR1_CARD … --digest KIT_DIGEST`, which needs MR1_CARD typed from the steel
+/// and KIT_DIGEST from the kit sheet, so it runs on the offline computer with the other rows);
+/// empty for any other row and for a `--root` run's card check, which is never a re-mint.
+pub fn card_check_note(line: &str) -> &'static str {
+    if is_card_check(line) && line.contains("`mr verify ") {
+        texts::CARD_CHECK_NOTE
+    } else {
+        ""
+    }
+}
+
 /// A typed text as the checks read it: spaces removed, lower-cased.
 pub fn normalise(typed: &str) -> String {
     typed
@@ -1206,6 +1240,11 @@ pub struct ClosingRow {
     pub ticked: bool,
     /// The tick's accessible name: "<the line>, <T-CE-07>".
     pub tick_name: String,
+    /// mr's role table, shown beside the card-check row ([`role_table`]); empty on every other
+    /// row.
+    pub role_table: Vec<String>,
+    /// [`card_check_note`] of the line.
+    pub note: &'static str,
 }
 
 /// One range of a spot-check block as the screen shows it.
@@ -1702,6 +1741,12 @@ impl CreateModel {
             .map(|line| ClosingRow {
                 ticked: m.late.closing.contains(&line),
                 tick_name: format!("{line}, {}", texts::CLOSING_DONE),
+                role_table: if is_card_check(&line) {
+                    role_table(&m.stdout)
+                } else {
+                    Vec::new()
+                },
+                note: card_check_note(&line),
                 line,
             })
             .collect();
