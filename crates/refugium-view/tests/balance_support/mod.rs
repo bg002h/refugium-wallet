@@ -397,12 +397,21 @@ pub struct Constructed {
     pub calls: Arc<Mutex<usize>>,
     /// What `first_receivable_epoch` answers: epoch 0 unless a row sets it ([`Self::first`]).
     pub first: FirstEpoch,
+    /// What it answers at `min_lead` 0 (o(k)) when a row sets it ([`Self::opened`]); `first`
+    /// otherwise.
+    pub opened: Option<FirstEpoch>,
 }
 
 impl Constructed {
     /// The same, with `first_receivable_epoch` answering `d`.
     pub fn first(mut self, d: FirstEpoch) -> Constructed {
         self.first = d;
+        self
+    }
+
+    /// The same, with `first_receivable_epoch` at `min_lead` 0 (o(k)) answering `o`.
+    pub fn opened(mut self, o: FirstEpoch) -> Constructed {
+        self.opened = Some(o);
         self
     }
 
@@ -419,6 +428,7 @@ impl Constructed {
             trailer: vec![TRAILER.to_owned()],
             calls: Arc::default(),
             first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 
@@ -433,6 +443,7 @@ impl Constructed {
             trailer: Vec::new(),
             calls: Arc::default(),
             first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 
@@ -447,6 +458,7 @@ impl Constructed {
             trailer: Vec::new(),
             calls: Arc::default(),
             first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 }
@@ -456,11 +468,14 @@ impl AddressApi for Constructed {
     /// another answer.
     fn first_receivable_epoch(
         &self,
-        _: FirstReceivableEpochRequest,
+        req: FirstReceivableEpochRequest,
         _: MrNetwork,
         _: &mut dyn Io,
     ) -> FirstEpoch {
-        self.first.clone()
+        match &self.opened {
+            Some(o) if req.min_lead == 0 => o.clone(),
+            _ => self.first.clone(),
+        }
     }
 
     fn address(&self, _: AddressRequest, _: MrNetwork, _: &mut dyn Io) -> Outcome<Option<String>> {

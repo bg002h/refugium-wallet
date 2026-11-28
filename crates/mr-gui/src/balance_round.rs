@@ -1307,8 +1307,9 @@ fn receive_ended(app: &AppWindow, c: &Shared) {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         while let Ok(done) = ctl.recv_rx.try_recv() {
-            let model = &mut ctl.model;
-            ctl.node.with(|n, _| model.finish_receive(n, done));
+            let (model, node) = (&mut ctl.model, &ctl.node);
+            ctl.restore
+                .with_model(|r| node.with(|n, _| model.finish_receive(r, n, done)));
         }
         ctl.node.clone()
     };

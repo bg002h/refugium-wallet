@@ -212,6 +212,8 @@ pub struct ReceiveCall {
     pub(crate) name: String,
     /// `<R>`: refuge k's name.
     pub(crate) refuge: String,
+    /// Refuge k's held d(k) when the read began (SP-7); `None` without one.
+    pub(crate) held: Option<FirstEpoch>,
 }
 
 impl ReceiveCall {
@@ -263,6 +265,9 @@ pub struct ReceiveDone {
     pub(crate) stamp: WatchStamp,
     pub(crate) target: (usize, u64),
     pub(crate) name: String,
+    /// d(k), o(k) and the tip this read asked them at, when its d(k) was not the held one
+    /// (Brian 2026-11-28): they replace refuge k's held values, as a Continue's do (SP-7).
+    pub(crate) values: Option<(FirstEpoch, FirstEpoch, Tip)>,
 }
 
 /// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
@@ -343,6 +348,7 @@ fn calls(
     r: &WatchDescriptor,
     job: &mut JobRun<'_>,
     api: &dyn AddressApi,
+    values: &mut Option<(FirstEpoch, FirstEpoch, Tip)>,
 ) -> Result<Outcome, Stop> {
     job.call(None, Method::GetBlockchainInfo, vec![])
         .map_err(|_| Stop::Reply)?;
@@ -355,7 +361,16 @@ fn calls(
     // printed; FOLLOWUP `receive-refusal-printed-command-fails`).
     let (k, e) = call.target;
     let network = mr_network(call.ticket.network());
-    match super::read::first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api) {
+    let d = super::read::first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api);
+    // A d(k) other than the held one (Brian 2026-11-28, superseding `screens-plan-r2-n2` for
+    // Receive): o(k) is asked at this same tip and the three are held together, as a Continue's
+    // (SP-7), so that the actions card, this panel and T-WS-17 agree; a refusal of either is held
+    // as refused beside the other, never beside the Recheck balance read's values.
+    if call.held.as_ref() != Some(&d) {
+        let o = super::read::first_epoch(&call.inputs.card, k, 0, network, tip, api);
+        *values = Some((d.clone(), o, tip));
+    }
+    match d {
         FirstEpoch::Epoch(d) if d == e => {}
         d => {
             return Ok(Outcome::NotDepositEpoch {
@@ -393,11 +408,12 @@ pub fn run_receive(
     clock: &dyn Clock,
     api: &dyn AddressApi,
 ) -> ReceiveDone {
+    let mut values = None;
     let (outcome, end) = match call.r.clone() {
         None => (Outcome::NoMember, JobEnd::default()),
         Some(r) => {
             let mut job = JobRun::new(&call.ticket, core, clock);
-            let outcome = match calls(&call, &r, &mut job, api) {
+            let outcome = match calls(&call, &r, &mut job, api, &mut values) {
                 Ok(o) | Err(Stop::Outcome(o)) => o,
                 Err(Stop::Reply) => Outcome::Ended,
             };
@@ -411,5 +427,6 @@ pub fn run_receive(
         outcome,
         target: call.target,
         name: call.name,
+        values,
     }
 }

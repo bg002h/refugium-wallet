@@ -49,7 +49,7 @@ fn receive_read(s: &mut Session, b: &mut BalanceModel) {
             .join()
             .unwrap()
     });
-    b.finish_receive(&mut s.node, done);
+    b.finish_receive(&s.m, &mut s.node, done);
 }
 
 /// A wallet of the test's own with 101 blocks mined to it; its address.
