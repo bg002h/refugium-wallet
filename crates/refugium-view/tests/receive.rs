@@ -18,7 +18,7 @@ use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
-use refugium_view::balance::{AddressApi, BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
+use refugium_view::balance::{BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
 use refugium_view::restore::{RestoreModel, Step6State};
 use serde_json::json;
@@ -747,43 +747,6 @@ fn stop_2_address_not_kept_across_runs() {
 // before `api::address`: when the tip has moved past e's deadline since the Balance read, mr's
 // hand-out refusal (whose `mr current … --lead L` fails as printed) never shows.
 
-/// `Constructed`, recording each `first_receivable_epoch` request: (card, shape, height, time,
-/// accept_tip, min_lead).
-type FirstAsked = (Vec<String>, Option<usize>, u32, u32, bool, u32);
-
-struct AskingFirst {
-    inner: Constructed,
-    asked: std::sync::Mutex<Vec<FirstAsked>>,
-}
-
-impl AddressApi for AskingFirst {
-    fn first_receivable_epoch(
-        &self,
-        req: mr_codec::api::FirstReceivableEpochRequest,
-        network: MrNetwork,
-        io: &mut dyn mr_codec::api::Io,
-    ) -> FirstEpoch {
-        self.asked.lock().unwrap().push((
-            req.card.clone(),
-            req.shape,
-            req.tip.height,
-            req.tip.time,
-            req.tip.accept_tip,
-            req.min_lead,
-        ));
-        self.inner.first_receivable_epoch(req, network, io)
-    }
-
-    fn address(
-        &self,
-        req: mr_codec::api::AddressRequest,
-        network: MrNetwork,
-        io: &mut dyn mr_codec::api::Io,
-    ) -> mr_codec::api::Outcome<Option<String>> {
-        self.inner.address(req, network, io)
-    }
-}
-
 fn refuge0(m: &RestoreModel, node: &Node) -> String {
     m.kept(node).unwrap().refuges[0].clone()
 }
@@ -794,10 +757,7 @@ fn receive_first_epoch_asked_at_the_reads_tip() {
     // this read's tip (not the Balance read's) and `min_lead` 180.
     let (mut b, m, mut node, sc) = amounts_a();
     script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
-    let api = AskingFirst {
-        inner: Constructed::address(&addr(0, 0)),
-        asked: Default::default(),
-    };
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)));
     receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
     assert_eq!(
         *api.asked.lock().unwrap(),
@@ -807,7 +767,8 @@ fn receive_first_epoch_asked_at_the_reads_tip() {
             324_707,
             1_790_985_704,
             false,
-            180
+            180,
+            MrNetwork::Signet
         )]
     );
     assert_eq!(*api.inner.calls.lock().unwrap(), 1, "api::address called");

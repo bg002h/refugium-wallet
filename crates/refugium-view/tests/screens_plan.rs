@@ -2051,8 +2051,20 @@ fn watching_descs(
     Node,
     refugium_node::fake::ScriptedCore,
 ) {
+    watching_descs_in(restore_set(), descs)
+}
+
+/// [`watching_descs`] on the restore set `m`.
+fn watching_descs_in(
+    mut m: Restore,
+    descs: Vec<mr_codec::api::WatchDescriptor>,
+) -> (
+    BalanceModel,
+    Restore,
+    Node,
+    refugium_node::fake::ScriptedCore,
+) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
@@ -2239,6 +2251,133 @@ fn scpp_recheck_reruns_receive() {
         "no amounts, no Receive read"
     );
     assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
+/// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
+/// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read
+/// asks no hand-out and shows T-WS-16, not mr's refusal; the address goes and the chain is spent.
+#[test]
+fn scpp_recheck_receive_epoch_moved() {
+    use refugium_view::balance::ReceiveStart::Recheck;
+    let (mut b, m, mut node, sc, _) = address_ready();
+    let wallet = b.chain_wallet(&m, &node);
+    assert_eq!(wallet, Some((0, 0)), "an address shows");
+    b.set_chain(wallet);
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(b.chain_follow_up(&m, &node), Some((0, 0)));
+    let n = sc.events().len();
+    script_receive_at(&sc, 0);
+    let api = AskingFirst::over(
+        Constructed::failing(1, "a refusal whose `--lead L` fails as printed")
+            .first(FirstEpoch::Epoch(1)),
+    );
+    let call = b
+        .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
+        .unwrap();
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &api));
+    b.finish_receive(&mut node, done);
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(
+        methods_from(&sc, n),
+        [Method::GetBlockchainInfo],
+        "the tip only"
+    );
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (None, 180, mr_codec::api::Network::Signet),
+        "refuge 0 at min_lead 180 on signet"
+    );
+    assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch I"
+        )]
+    );
+    assert_eq!((r.address, r.shown), (None, None), "the address goes");
+    assert_eq!(r.wallet, Some((0, 0)));
+    assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// The tip went backwards (a reorg, or a node behind the first) since d(0) = 1: at the read's tip
+/// mr's first receivable epoch is 0, below the wallet's e = 1. The address is withheld, as the
+/// wallet screen turns Receive off for e != d (SP-9), with T-WS-16 naming epoch 0.
+#[test]
+fn scpp_receive_tip_back_withholds() {
+    let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 1));
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(0));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (0, 1),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Origin"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((0, 1))));
+}
+
+/// Refuge k = 1: the read asks `first_receivable_epoch` with `shape` Some(1) at `min_lead` 180 on
+/// signet; an epoch moved to 4 shows T-WS-16 with refuge 1's name.
+#[test]
+fn scpp_receive_refuge_1_epoch_moved() {
+    let mut descs = wallet_descs(0, 0);
+    descs.extend(wallet_descs(1, 3));
+    // A card with two refuges, so that refuge 1 has its own name.
+    let (mut b, m, mut node, sc) = watching_descs_in(restore_set_in(send_support::TWO_CARD), descs);
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(4)));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (1, 3),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (Some(1), 180, mr_codec::api::Network::Signet),
+        "shape 1 at min_lead 180 on signet"
+    );
+    let refuges = m.kept(&node).unwrap().refuges;
+    let refuge = refuges[1].clone();
+    assert!(!refuge.is_empty() && refuge != refuges[0], "{refuges:?}");
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch IV"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((1, 3))));
 }
 
 /// SP-9: the address stays across a Balance read that does not re-run Receive and goes when the

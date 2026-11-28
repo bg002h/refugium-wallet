@@ -481,6 +481,53 @@ impl AddressApi for Constructed {
     }
 }
 
+/// `Constructed`, recording each `first_receivable_epoch` request: (card, shape, height, time,
+/// accept_tip, min_lead, network).
+pub type FirstAsked = (Vec<String>, Option<usize>, u32, u32, bool, u32, MrNetwork);
+
+pub struct AskingFirst {
+    pub inner: Constructed,
+    pub asked: Mutex<Vec<FirstAsked>>,
+}
+
+impl AskingFirst {
+    pub fn over(inner: Constructed) -> AskingFirst {
+        AskingFirst {
+            inner,
+            asked: Mutex::default(),
+        }
+    }
+}
+
+impl AddressApi for AskingFirst {
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        self.asked.lock().unwrap().push((
+            req.card.clone(),
+            req.shape,
+            req.tip.height,
+            req.tip.time,
+            req.tip.accept_tip,
+            req.min_lead,
+            network,
+        ));
+        self.inner.first_receivable_epoch(req, network, io)
+    }
+
+    fn address(
+        &self,
+        req: AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<String>> {
+        self.inner.address(req, network, io)
+    }
+}
+
 // ---- the start of most rows -----------------------------------------------------------
 
 /// The restore set at Watching (by an import, E13), Balance showing amounts
