@@ -2101,7 +2101,7 @@ fn scp_receive_hands_out_deposit_epoch() {
     for (wallet, shape) in [((0usize, 2u64), None), ((1, 3), Some(1usize))] {
         sc.clear();
         script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
-        let rec = Recording::default();
+        let rec = Recording::deposit_epochs(&[2, 3]);
         receive_read_wallet(
             &mut b,
             &m,

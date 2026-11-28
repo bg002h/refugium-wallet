@@ -250,6 +250,10 @@ pub enum ReceiveState {
     NoMember00,
     /// The read ended by row R10 or R14: that row's text.
     ReadFailed,
+    /// Asked first at the read's own tip, mr's first receivable epoch of the refuge is not the
+    /// wallet's (FOLLOWUP `receive-refusal-printed-command-fails`): T-WS-16 (another epoch), the
+    /// none-receivable text, or T-WS-19 and mr's failure line; no `api::address` call was made.
+    NotDepositEpoch,
 }
 
 /// What Receive shows.
@@ -976,7 +980,8 @@ impl BalanceModel {
         };
         let inputs = inputs.clone();
         let r = crate::wallet::wallet_descriptor(&kept.descriptors, k, e).cloned();
-        let name = wallet_name(kept.refuges.get(k).map_or("", String::as_str), e);
+        let refuge = kept.refuges.get(k).cloned().unwrap_or_default();
+        let name = wallet_name(&refuge, e);
         let button = match start {
             ReceiveStart::Recheck => RECHECK_LABEL,
             ReceiveStart::ShowNext => SHOW_NEXT_LABEL,
@@ -992,6 +997,7 @@ impl BalanceModel {
             stamp,
             target: (k, e),
             name,
+            refuge,
         })
     }
 
@@ -1185,6 +1191,23 @@ impl BalanceModel {
                 receive::Outcome::Refused { shown } => {
                     v.state = ReceiveState::Refused(shown.state());
                     v.shown = Some(shown.clone());
+                }
+                receive::Outcome::NotDepositEpoch { refuge, d } => {
+                    v.state = ReceiveState::NotDepositEpoch;
+                    v.lines = match d {
+                        FirstEpoch::Epoch(d) => vec![crate::wallet::texts::not_deposit_epoch(
+                            refuge,
+                            &crate::dashboard::format::epoch_title(*d),
+                        )],
+                        FirstEpoch::None => vec![crate::wallet::texts::none_receivable(refuge)],
+                        FirstEpoch::Refused(line) => {
+                            let mut l = vec![crate::wallet::texts::d_unknown(refuge)];
+                            if !line.is_empty() {
+                                l.push(line.clone());
+                            }
+                            l
+                        }
+                    };
                 }
                 receive::Outcome::Ended | receive::Outcome::Unreadable(_) => {}
             },

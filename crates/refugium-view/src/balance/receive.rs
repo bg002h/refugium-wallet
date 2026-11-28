@@ -1,5 +1,7 @@
 //! A Receive read (UI §12.2 "Receive"; §4.2.1 jobs table): a job whose
 //! calls are `getblockchaininfo` (the tip; checks 5 to 7, row R14), then
+//! `api::first_receivable_epoch` for the wallet's refuge at that tip (an
+//! epoch other than the wallet's ends the read with no hand-out asked for),
 //! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
 //! `api::address` at that tip. This round hands out member (0, 0) only:
 //! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
@@ -16,6 +18,7 @@ use refugium_node::node::{Clock, Node, NodeValues, Ticket, Tip};
 use serde_json::{Value, json};
 
 use super::amount::sats;
+use crate::epoch::LEAD_DAYS;
 use crate::mr_panel::Shown;
 use crate::restore::WatchStamp;
 use crate::restore::check::{Inputs, mr_network};
@@ -207,6 +210,8 @@ pub struct ReceiveCall {
     pub(crate) target: (usize, u64),
     /// `<W>`: "<R>, <E>".
     pub(crate) name: String,
+    /// `<R>`: refuge k's name.
+    pub(crate) refuge: String,
 }
 
 impl ReceiveCall {
@@ -239,6 +244,10 @@ pub(crate) enum Outcome {
     Disagree { index: u32, shown: Shown },
     /// Item 4: code 1 or 2 (or any other code, as 2).
     Refused { shown: Shown },
+    /// `api::first_receivable_epoch` for refuge k at `min_lead` 180, asked at this read's tip
+    /// before `api::address`, answered `d`, not the wallet's epoch: no hand-out was asked for
+    /// (FOLLOWUP `receive-refusal-printed-command-fails`). `refuge` is `<R>`.
+    NotDepositEpoch { refuge: String, d: FirstEpoch },
     /// A reply ended it: the reply is in the job's end.
     Ended,
     /// A result the read cannot use (as [`super::read`]'s).
@@ -340,12 +349,27 @@ fn calls(
     let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
+    // The tip may have moved past e's deadline since the Balance read that gave d(k): ask mr's
+    // first receivable epoch at this tip first, so that `api::address` is never asked for an
+    // epoch below it (its deadline refusal prints an `mr current … --lead L` line that fails as
+    // printed; FOLLOWUP `receive-refusal-printed-command-fails`).
+    let (k, e) = call.target;
+    let network = mr_network(call.ticket.network());
+    match super::read::first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api) {
+        FirstEpoch::Epoch(d) if d == e => {}
+        d => {
+            return Ok(Outcome::NotDepositEpoch {
+                refuge: call.refuge.clone(),
+                d,
+            });
+        }
+    }
     let (index, core_address) = unused(&call.wallet, r, job)?;
     let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
         Outcome::Unreadable(Method::GetBlockchainInfo),
     ))?;
     let mut io = ScriptedIo::new("");
-    let o = api.address(req, mr_network(call.ticket.network()), &mut io);
+    let o = api.address(req, network, &mut io);
     let shown = Shown::of(&o, &io);
     let code = o.code();
     let value = o.result.ok().and_then(|(_, a)| a);

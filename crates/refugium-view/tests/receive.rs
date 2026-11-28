@@ -18,7 +18,7 @@ use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
-use refugium_view::balance::{BalanceModel, ReceiveState, ReceiveView};
+use refugium_view::balance::{AddressApi, BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
 use refugium_view::restore::{RestoreModel, Step6State};
 use serde_json::json;
@@ -739,4 +739,161 @@ fn stop_2_address_not_kept_across_runs() {
             "{case}"
         );
     }
+}
+
+// ---- receive-refusal-printed-command-fails (FOLLOWUPS, Important) -------------------
+//
+// The Receive read asks `first_receivable_epoch` for refuge k at `min_lead` 180 at its own tip
+// before `api::address`: when the tip has moved past e's deadline since the Balance read, mr's
+// hand-out refusal (whose `mr current … --lead L` fails as printed) never shows.
+
+/// `Constructed`, recording each `first_receivable_epoch` request: (card, shape, height, time,
+/// accept_tip, min_lead).
+type FirstAsked = (Vec<String>, Option<usize>, u32, u32, bool, u32);
+
+struct AskingFirst {
+    inner: Constructed,
+    asked: std::sync::Mutex<Vec<FirstAsked>>,
+}
+
+impl AddressApi for AskingFirst {
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        network: MrNetwork,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> FirstEpoch {
+        self.asked.lock().unwrap().push((
+            req.card.clone(),
+            req.shape,
+            req.tip.height,
+            req.tip.time,
+            req.tip.accept_tip,
+            req.min_lead,
+        ));
+        self.inner.first_receivable_epoch(req, network, io)
+    }
+
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        self.inner.address(req, network, io)
+    }
+}
+
+fn refuge0(m: &RestoreModel, node: &Node) -> String {
+    m.kept(node).unwrap().refuges[0].clone()
+}
+
+#[test]
+fn receive_first_epoch_asked_at_the_reads_tip() {
+    // Same epoch: unchanged (Address ready), after one `first_receivable_epoch` for refuge 0 at
+    // this read's tip (not the Balance read's) and `min_lead` 180.
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst {
+        inner: Constructed::address(&addr(0, 0)),
+        asked: Default::default(),
+    };
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(
+        *api.asked.lock().unwrap(),
+        [(
+            vec![CARD.to_owned()],
+            None,
+            324_707,
+            1_790_985_704,
+            false,
+            180
+        )]
+    );
+    assert_eq!(*api.inner.calls.lock().unwrap(), 1, "api::address called");
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!(r.address, Some(addr(0, 0)));
+}
+
+#[test]
+fn receive_epoch_moved_not_deposit_epoch() {
+    // The tip moved past epoch 0's deadline since the Balance read: mr's first receivable epoch is
+    // now 1. No address search, no `api::address` call (so no hand-out refusal); T-WS-16 instead.
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::failing(1, "a refusal whose `--lead L` fails as printed")
+        .first(FirstEpoch::Epoch(1));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(
+        methods_from(&sc, n),
+        [Method::GetBlockchainInfo],
+        "the tip only"
+    );
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch I"
+        )]
+    );
+    assert_eq!((r.address, r.shown, r.index), (None, None, None));
+    assert!(r.amber_block.is_empty());
+    assert_eq!(r.wallet, Some((0, 0)));
+    assert_eq!(node.running(), None, "the job ended");
+
+    // A following Balance read (the same answer) brings the wallet screen to d(0) = 1: Receive off
+    // on wallet (0, 0) with the same text, opening epoch 1.
+    sc.clear();
+    script_read_a(&sc);
+    let mut core = sc.clone();
+    b.read(&m, &mut node, &mut core, &CLOCK, AT, &api).unwrap();
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+    assert!(!rc.enabled);
+    assert_eq!(rc.line, r.lines[0]);
+    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1));
+}
+
+#[test]
+fn receive_epoch_moved_none_receivable() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::None);
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(methods_from(&sc, n), [Method::GetBlockchainInfo]);
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::none_receivable(&refuge)]
+    );
+    assert_eq!((r.address, r.shown), (None, None));
+}
+
+#[test]
+fn receive_first_epoch_refused_shows_mr_line() {
+    // `first_receivable_epoch` refused: T-WS-19, then mr's own failure line (it is that call's,
+    // never the hand-out's `mr current … --lead L` line).
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let line = "mr: the tip is below the card's anchor".to_owned();
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Refused(line.clone()));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::d_unknown(&refuge), line]
+    );
+    assert_eq!((r.address, r.shown), (None, None));
 }
