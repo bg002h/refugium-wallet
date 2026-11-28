@@ -3,7 +3,7 @@
 //! `api::first_receivable_epoch` for the wallet's refuge at that tip (an
 //! epoch other than the wallet's ends the read with no hand-out asked for;
 //! when that epoch differs from the held one, the same call at `min_lead` 0
-//! (o) at the same tip too, and the model holds d, o and the tip),
+//! (o) is also asked at that tip, and the model holds d, o and the tip),
 //! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
 //! `api::address` at that tip. This round hands out member (0, 0) only:
 //! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
