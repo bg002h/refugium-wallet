@@ -37,7 +37,7 @@ line reads "pending" until the owning thread files the primary entry.
   `verify`, `export`, `record_plates` (the plan's `mint_mk1`), `address`,
   `first_receivable_epoch`, `member_policy`, `analyze_create_plan`. Round 2, on
   mnemonic-refugium branch `claude/project-thread-k5qgvp` (draft PR 254, head
-  `84ef86a0b`), **provisional: built before Brian ruled on section 9**:
+  `ba5021ea6`), **provisional: built before Brian ruled on section 9**:
   `api::current` and `api::longest_lead` (`91f853697`); `api::hand_out` with typed
   guardrail refusals (`HandOutRefusal`, `RefusalKind`) and the longest lead on a
   lock-up window refusal (`WindowLead`) (`9220769be`); `api::verify_plate`, one plate
