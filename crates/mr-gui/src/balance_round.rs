@@ -1773,3 +1773,38 @@ fn wallet_actions(
 fn mr_panel_text(line: &str) -> String {
     refugium_view::mr_panel::for_mono(line)
 }
+
+#[cfg(test)]
+mod confirm_timeline_tests {
+    use super::{ring_lines, time_line_curve};
+
+    /// The model's "of 12 months left" is split into the ring's two small lines.
+    #[test]
+    fn ring_lines_split_the_model_text() {
+        assert_eq!(ring_lines("of 12 months left"), ("of 12 months", "left"));
+        assert_eq!(ring_lines("of 1 month left"), ("of 1 month", "left"));
+        assert_eq!(ring_lines(""), ("", ""));
+        assert_eq!(ring_lines("open now"), ("open now", ""));
+    }
+
+    /// The dashes run from the lower left (0, 12) to the lower right (600, 12), stay inside the 600 x 12 box
+    /// and rise to a crest near the top.
+    #[test]
+    fn time_line_curve_spans_the_box() {
+        let d = time_line_curve();
+        assert!(d.starts_with("M 0.00 12.00 L "), "{d}");
+        assert!(d.ends_with("M 599.00 12.00 L 600.00 12.00"), "{d}");
+        let nums: Vec<f64> = d
+            .split_whitespace()
+            .filter_map(|w| w.parse::<f64>().ok())
+            .collect();
+        let (mut miny, mut maxy) = (f64::MAX, f64::MIN);
+        for p in nums.chunks(2) {
+            assert!((0.0..=600.0).contains(&p[0]), "x {} in {d}", p[0]);
+            miny = miny.min(p[1]);
+            maxy = maxy.max(p[1]);
+        }
+        assert!(miny >= 0.0 && maxy <= 12.0, "y range {miny}..{maxy}");
+        assert!(miny < 3.0, "crest near the top: {miny}");
+    }
+}
