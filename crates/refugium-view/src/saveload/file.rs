@@ -418,6 +418,13 @@ impl FileOps for StdOps {
         let file = private(OpenOptions::new().create(true).write(true).truncate(false))
             .open(path)
             .map_err(LockError::Failed)?;
+        // `create(true)` leaves an older, wider lock file as it was: narrow it (best effort; the
+        // file is empty, so only its existence shows).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+        }
         match file.try_lock() {
             Ok(()) => Ok(Box::new(DiskLock { _file: file })),
             Err(fs::TryLockError::WouldBlock) => Err(LockError::Held),

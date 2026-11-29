@@ -184,10 +184,24 @@ pub fn argon2id(
         .output_len(out.len())
         .build()
         .map_err(fail)?;
-    Argon2::new_with_secret(secret, Algorithm::Argon2id, Version::V0x13, built)
-        .map_err(fail)?
-        .hash_password_into(password, salt, out)
-        .map_err(fail)
+    let argon = Argon2::new_with_secret(secret, Algorithm::Argon2id, Version::V0x13, built)
+        .map_err(fail)?;
+    // The memory matrix is ours, so it is zeroed: argon2's `zeroize` feature does not clear it.
+    let mut blocks = vec![argon2::Block::default(); argon.params().block_count()];
+    hash_into_owned(&argon, password, salt, out, &mut blocks).map_err(fail)
+}
+
+/// Run `argon` over the caller's matrix `blocks`, then clear it.
+fn hash_into_owned(
+    argon: &Argon2<'_>,
+    password: &[u8],
+    salt: &[u8],
+    out: &mut [u8],
+    blocks: &mut Vec<argon2::Block>,
+) -> Result<(), argon2::Error> {
+    let done = argon.hash_password_into_with_memory(password, salt, out, &mut *blocks);
+    blocks.iter_mut().for_each(Zeroize::zeroize);
+    done
 }
 
 /// SL-2 "Key derivation": [`argon2id`] with the name and version byte as
@@ -313,8 +327,8 @@ pub fn wrap_plaintext(k1: &[u8; 32]) -> SecretBytes {
     SecretBytes::new(v)
 }
 
-/// One record.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One record. Its `Debug` shows the kind, tier and length, never the bytes.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Record {
     /// The record kind.
     pub kind: u16,
@@ -322,6 +336,16 @@ pub struct Record {
     pub tier: u8,
     /// The bytes.
     pub data: Vec<u8>,
+}
+
+impl core::fmt::Debug for Record {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Record")
+            .field("kind", &self.kind)
+            .field("tier", &self.tier)
+            .field("data_len", &self.data.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Drop for Record {
@@ -546,6 +570,25 @@ pub mod seam {
 #[cfg(test)]
 mod tests {
     use super::seam;
+
+    // The matrix the KDF fills is ours, so it is all zero again once the call returns.
+    #[test]
+    fn rw163_s1_m2_argon2_matrix() {
+        use argon2::{Algorithm, Argon2, Block, ParamsBuilder, Version};
+        let built = ParamsBuilder::new()
+            .m_cost(64)
+            .t_cost(1)
+            .p_cost(1)
+            .output_len(32)
+            .build()
+            .unwrap();
+        let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, built);
+        let mut blocks = vec![Block::default(); argon.params().block_count()];
+        let mut out = [0u8; 32];
+        super::hash_into_owned(&argon, b"pw", b"saltsaltsalt", &mut out, &mut blocks).unwrap();
+        assert_ne!(out, [0u8; 32]);
+        assert!(blocks.iter().all(|b| b.as_ref().iter().all(|w| *w == 0)));
+    }
 
     // The seam counts a drop that read non-zero after zeroizing; no real
     // buffer does that, so the count is driven directly.
