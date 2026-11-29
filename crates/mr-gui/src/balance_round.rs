@@ -708,6 +708,40 @@ fn refresh_action(
     a.set_ticked(tick.is_some_and(|t| t.ticked));
 }
 
+/// The ring's two small centre lines from the model's "of 12 months left": "of 12 months" and "left"
+/// (board SynthConfirm draws the centre as three lines with the number).
+fn ring_lines(small: &str) -> (&str, &str) {
+    small
+        .rsplit_once(' ')
+        .filter(|(_, last)| *last == "left")
+        .map_or((small, ""), |(a, b)| (a, b))
+}
+
+/// The time line's dashed curve on a 600 x 12 box: a quadratic arc from the lower left to the lower
+/// right with its crest near the top, drawn as short dashes (Slint paths have no dash style).
+pub(crate) fn time_line_curve() -> String {
+    const N: u32 = 70;
+    let point = |t: f64| {
+        let u = 1.0 - t;
+        let x = 2.0 * u * t * 300.0 + t * t * 600.0;
+        let y = u * u * 12.0 + 2.0 * u * t * -10.0 + t * t * 12.0;
+        (x, y)
+    };
+    let mut d = String::new();
+    for i in 0..N {
+        let (a, b) = (
+            f64::from(i) / f64::from(N),
+            (f64::from(i) + 0.55) / f64::from(N),
+        );
+        let (ax, ay) = point(a);
+        let (bx, by) = point(b);
+        d.push_str(&format!("M {ax:.2} {ay:.2} L {bx:.2} {by:.2} "));
+    }
+    let (ex, ey) = point(1.0);
+    d.push_str(&format!("M {:.2} {ey:.2} L {ex:.2} {ey:.2}", ex - 1.0));
+    d
+}
+
 fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
     let frac = t.arc.map(|m| f64::from(m) / 1000.0);
     crate::ui::PicTile {
@@ -720,7 +754,8 @@ fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
             .into(),
         arc_full: frac.is_some_and(|f| f >= 0.9999),
         big: t.big.as_str().into(),
-        small: t.small.as_str().into(),
+        small: ring_lines(&t.small).0.into(),
+        left: ring_lines(&t.small).1.into(),
         shield: t.shield,
         dot: t.dot,
     }
@@ -744,6 +779,7 @@ fn set_picture(a: &ActionBridge<'_>, v: &ActionView) {
         let t = p.time_line.as_ref();
         a.set_pic_now_ends(t.map_or("", |t| t.now_ends.as_str()).into());
         a.set_pic_will_end(t.map_or("", |t| t.will_end.as_str()).into());
+        a.set_pic_curve_path(time_line_curve().into());
     }
     let rows: Vec<crate::ui::DetailRowView> = v
         .details
@@ -1736,4 +1772,39 @@ fn wallet_actions(
 
 fn mr_panel_text(line: &str) -> String {
     refugium_view::mr_panel::for_mono(line)
+}
+
+#[cfg(test)]
+mod confirm_timeline_tests {
+    use super::{ring_lines, time_line_curve};
+
+    /// The model's "of 12 months left" is split into the ring's two small lines.
+    #[test]
+    fn ring_lines_split_the_model_text() {
+        assert_eq!(ring_lines("of 12 months left"), ("of 12 months", "left"));
+        assert_eq!(ring_lines("of 1 month left"), ("of 1 month", "left"));
+        assert_eq!(ring_lines(""), ("", ""));
+        assert_eq!(ring_lines("open now"), ("open now", ""));
+    }
+
+    /// The dashes run from the lower left (0, 12) to the lower right (600, 12), stay inside the 600 x 12 box
+    /// and rise to a crest near the top.
+    #[test]
+    fn time_line_curve_spans_the_box() {
+        let d = time_line_curve();
+        assert!(d.starts_with("M 0.00 12.00 L "), "{d}");
+        assert!(d.ends_with("M 599.00 12.00 L 600.00 12.00"), "{d}");
+        let nums: Vec<f64> = d
+            .split_whitespace()
+            .filter_map(|w| w.parse::<f64>().ok())
+            .collect();
+        let (mut miny, mut maxy) = (f64::MAX, f64::MIN);
+        for p in nums.chunks(2) {
+            assert!((0.0..=600.0).contains(&p[0]), "x {} in {d}", p[0]);
+            miny = miny.min(p[1]);
+            maxy = maxy.max(p[1]);
+        }
+        assert!(miny >= 0.0 && maxy <= 12.0, "y range {miny}..{maxy}");
+        assert!(miny < 3.0, "crest near the top: {miny}");
+    }
 }

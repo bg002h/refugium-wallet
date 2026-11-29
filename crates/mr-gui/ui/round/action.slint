@@ -19,6 +19,8 @@ export struct PicTile {
     arc-full: bool,
     big: string,
     small: string,
+    // The third centre line of a waiting ring ("left"; the board draws "N" / "of 12 months" / "left").
+    left: string,
     shield: bool,
     dot: bool,
 }
@@ -44,6 +46,8 @@ export global ActionBridge {
     in property <string> pic-after-caption;
     in property <string> pic-now-ends;
     in property <string> pic-will-end;
+    // The dashed curve of the time line (dash segments on a 600 x 12 box; Rust draws it).
+    in property <string> pic-curve-path;
     in property <string> details-heading;
     in property <[DetailRowView]> details;
 
@@ -156,25 +160,47 @@ component BlockCard inherits Rectangle {
     border-radius: Theme.r-12;
 }
 
-// A wait ring (the grid's ring at twice the size) or a calendar page.
+// A wait ring or a calendar page. The ring is the board's stopwatch (SynthConfirm): a thin outer outline circle
+// around the progress track (a double line), a crown (the stem) centred on top, and the centre text in three lines.
 component PicTileView inherits Rectangle {
     in property <PicTile> t;
-    width: Theme.tile;
-    height: Theme.tile;
+    width: root.t.ring ? 122px : Theme.tile;
+    height: root.t.ring ? 132px : Theme.tile;
     if root.t.ring: Rectangle {
-        Rectangle {
+        // The crown.
+        ring-crown := Rectangle {
+            x: 50px;
+            y: 0px;
+            width: 22px;
+            height: 10px;
+            border-radius: 3px;
+            background: Theme.control-edge;
+        }
+        // The outline circle and its dial.
+        ring-outline := Rectangle {
+            x: 0px;
+            y: 10px;
+            width: 122px;
+            height: 122px;
+            border-radius: 61px;
+            border-width: 1px;
+            border-color: Theme.control-edge;
+            background: Theme.panel-deep;
+        }
+        // The progress track.
+        ring-track := Rectangle {
             x: 8px;
-            y: 8px;
-            width: 80px;
-            height: 80px;
-            border-radius: 40px;
-            border-width: 8px;
+            y: 18px;
+            width: 106px;
+            height: 106px;
+            border-radius: 53px;
+            border-width: 10px;
             border-color: root.t.dot ? Theme.amber : Theme.line;
         }
         // Canvas Q14: the open ring's solid centre dot (an amber ring, no arc, no figure).
         if root.t.dot: Rectangle {
-            x: 40px;
-            y: 40px;
+            x: 53px;
+            y: 63px;
             width: 16px;
             height: 16px;
             border-radius: Theme.r-8;
@@ -182,45 +208,55 @@ component PicTileView inherits Rectangle {
         }
         if root.t.arc-full: Rectangle {
             x: 8px;
-            y: 8px;
-            width: 80px;
-            height: 80px;
-            border-radius: 40px;
-            border-width: 8px;
+            y: 18px;
+            width: 106px;
+            height: 106px;
+            border-radius: 53px;
+            border-width: 10px;
             border-color: root.t.amber ? Theme.amber : Theme.ice;
         }
-        // The grid's arc (a 48 box, radius 14.28) scaled to this ring's centre line (radius 36).
+        // The grid's arc (a 48 box, radius 14.28) scaled to this track's centre line (radius 48), centred on the dial.
         if root.t.arc-path != "": Path {
-            x: -12.5px;
-            y: -12.5px;
-            width: 121px;
-            height: 121px;
+            x: -19.67px;
+            y: -9.67px;
+            width: 161.34px;
+            height: 161.34px;
             viewbox-width: 48;
             viewbox-height: 48;
             commands: root.t.arc-path;
             fill: transparent;
-            stroke-width: 8px;
+            stroke-width: 10px;
             stroke-line-cap: round;
             stroke: root.t.amber ? Theme.amber : Theme.ice;
         }
         VerticalLayout {
+            y: 10px;
+            height: 122px;
             padding-left: 26px;
             padding-right: 26px;
             alignment: center;
             Text {
+                accessible-role: none;
                 text: root.t.big;
                 horizontal-alignment: center;
-                font-family: Theme.display;
-                font-weight: 700;
+                font-family: Theme.body;
                 font-size: Theme.fs-h-section;
                 color: Theme.text;
             }
             Text {
+                accessible-role: none;
                 text: root.t.small;
                 horizontal-alignment: center;
-                wrap: word-wrap;
                 font-family: Theme.body;
-                font-size: 10px;
+                font-size: Theme.fs-caption;
+                color: Theme.text-muted;
+            }
+            Text {
+                accessible-role: none;
+                text: root.t.left;
+                horizontal-alignment: center;
+                font-family: Theme.body;
+                font-size: Theme.fs-caption;
                 color: Theme.text-muted;
             }
         }
@@ -259,6 +295,110 @@ component PicTileView inherits Rectangle {
             font-size: 28px;
             color: Theme.text;
         }
+    }
+}
+
+// The time line under the picture (board SynthConfirm): a segment from under Before to under After, a "Today" tick, a
+// dot under Before and a dot under After, and a dashed curve with an arrowhead from the first dot to the second.
+// One accessible text reads it; the drawing itself is not read.
+component TimeLineView inherits Rectangle {
+    in property <length> line-x;
+    in property <length> line-w;
+    in property <length> before-x;
+    in property <length> after-x;
+    in property <bool> before-amber;
+    in property <string> now-ends;
+    in property <string> will-end;
+    in property <string> curve;
+    accessible-role: text;
+    accessible-label: "Today; " + root.now-ends + "; " + root.will-end;
+    height: 74px;
+    Rectangle {
+        x: root.line-x;
+        y: 30px;
+        width: root.line-w;
+        height: 1px;
+        background: Theme.line-soft;
+    }
+    tl-today := Rectangle {
+        x: root.before-x - 32px;
+        y: 8px;
+        width: 2px;
+        height: 38px;
+        background: Theme.ice;
+    }
+    Text {
+        accessible-role: none;
+        x: root.before-x - 55px;
+        y: 52px;
+        width: 46px;
+        text: "Today";
+        horizontal-alignment: center;
+        font-family: Theme.body;
+        font-weight: 700;
+        font-size: Theme.fs-caption;
+        color: Theme.ice;
+    }
+    tl-curve := Path {
+        // A path scales uniformly to its box, so the box has the path's 600 x 12 shape; its bottom is the arrow's tip.
+        x: root.before-x;
+        y: 22px - self.height;
+        width: root.after-x - root.before-x;
+        height: self.width * 12 / 600;
+        viewbox-width: 600;
+        viewbox-height: 12;
+        commands: root.curve;
+        fill: transparent;
+        stroke-width: 1px;
+        stroke: Theme.caption;
+    }
+    tl-arrow := Path {
+        x: root.after-x - 5px;
+        y: 14px;
+        width: 10px;
+        height: 8px;
+        viewbox-width: 10;
+        viewbox-height: 8;
+        commands: "M 0 0 L 5 8 L 10 0";
+        fill: transparent;
+        stroke-width: 1px;
+        stroke: Theme.caption;
+    }
+    tl-before-dot := Rectangle {
+        x: root.before-x - 5px;
+        y: 25px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: root.before-amber ? Theme.amber : Theme.ice;
+    }
+    tl-after-dot := Rectangle {
+        x: root.after-x - 5px;
+        y: 25px;
+        width: 10px;
+        height: 10px;
+        border-radius: 5px;
+        background: Theme.ice;
+    }
+    Text {
+        accessible-role: none;
+        x: root.before-x + 10px;
+        y: 44px;
+        text: root.now-ends;
+        font-family: Theme.body;
+        font-size: Theme.fs-caption;
+        color: Theme.text-muted;
+    }
+    Text {
+        accessible-role: none;
+        x: root.line-x + root.line-w - 320px;
+        y: 44px;
+        width: 320px;
+        text: root.will-end;
+        horizontal-alignment: right;
+        font-family: Theme.body;
+        font-size: Theme.fs-caption;
+        color: Theme.text-muted;
     }
 }
 
@@ -374,7 +514,7 @@ export component ActionScreen inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: Theme.sp-16;
-                            PicColumn {
+                            before-col := PicColumn {
                                 head: ActionBridge.pic-before-head;
                                 t: ActionBridge.pic-before;
                                 caption: ActionBridge.pic-before-caption;
@@ -408,20 +548,22 @@ export component ActionScreen inherits Rectangle {
                                 }
                             }
                             Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
-                            PicColumn {
+                            after-col := PicColumn {
                                 head: ActionBridge.pic-after-head;
                                 t: ActionBridge.pic-after;
                                 caption: ActionBridge.pic-after-caption;
                                 caption-amber: ActionBridge.pic-after.amber;
                             }
                         }
-                        if ActionBridge.pic-now-ends != "": HorizontalLayout {
-                            spacing: Theme.sp-24;
-                            alignment: center;
-                            Text { text: "Today"; font-family: Theme.body; font-weight: 700; font-size: Theme.body-min; color: Theme.ice; }
-                            Text { text: ActionBridge.pic-now-ends; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.amber; }
-                            Text { text: "·"; color: Theme.caption; }
-                            Text { text: ActionBridge.pic-will-end; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.ice; }
+                        if ActionBridge.pic-now-ends != "": time-line := TimeLineView {
+                            line-x: before-col.x;
+                            line-w: after-col.x + after-col.width - before-col.x;
+                            before-x: before-col.x + before-col.width / 2;
+                            after-x: after-col.x + after-col.width / 2;
+                            before-amber: ActionBridge.pic-before.amber;
+                            now-ends: ActionBridge.pic-now-ends;
+                            will-end: ActionBridge.pic-will-end;
+                            curve: ActionBridge.pic-curve-path;
                         }
                     }
                 }
