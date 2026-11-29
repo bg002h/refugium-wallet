@@ -213,7 +213,7 @@ Placeholders are SP-2's. Every text is plain text in the build; "heading" marks 
 | T-DB-08 | dashboard, a member with funds the grid places in no cell | <AMOUNT> in a wallet outside the refuges above: <LABEL> | architect rw166 Q1 (a) (was UI §12.2's row of its own) |
 | T-DB-09 | getbalances check line | Bitcoin Core counts <DIFFERENCE> sBTC in this wallet outside the wallets shown above. | architect rw166 Q1 (b) (was Q-07) |
 | T-RB-01 | the read button | Recheck balance | pass 1 Q4 |
-| T-RB-02 | read line | Read from Bitcoin Core at <hh:mm>, block <blocks>. Press Recheck balance to read again. | pass 2 W-R3-2 |
+| T-RB-02 | read line | Read from Bitcoin Core at <hh:mm>, block <blocks> (grouped, as format::block). Press Recheck balance to read again. | pass 2 W-R3-2 |
 | T-RB-03 | §12.2 item 8 | Press Recheck balance to read this Refugium's amounts. | pass 2 W-R3-4 |
 | T-RB-04 | §12.2 item 6 | Bitcoin Core is scanning this Refugium's wallet: <p> %. Press Recheck balance when it has finished. | pass 2 W-R3-4 |
 | T-RB-05 | row R14, Syncing, a Balance read | Your node is still syncing (block <blocks> of <headers>). Press Recheck balance when it has caught up. | author, from Q-11 |
@@ -601,6 +601,6 @@ Brian (pass 1 Q12) ruled the Recovery manual is reached from the Plates header, 
 
 ## Walk fixes (W-E7, W-E8, W-A2-5; builder choices 2026-11-22, speed ruling)
 
-The confirm picture's date clause (Refresh and Move forward: the After caption and the Details "Opens to your heirs" row) names the date by its block ("or at block N if that comes first") or its calendar date ("or on D if that comes first"), never "<E>'s date", and is left out when the opening shown is that date's own block. A date refuge's Before caption carries the same "about <month year>" estimate as the After caption. Move forward's Details row for the emptied source cell reads "Empty".
+The confirm picture's date clause (Refresh and Move forward: the After caption and the Details "Opens to your heirs" row) names the date by the kind of floor the label has (`picture.rs:148`, `date_clause`; E is the title of the epoch whose label is read: the wallet's own epoch for Refresh, the target epoch for Move forward). A height floor (a block date only) reads "or on <E>'s date if that comes first"; a calendar floor (a calendar date only) reads "or on <E>'s date, <D>, if that comes first" (D the calendar date); a label with both reads "or at <block> or on <D>, if either comes first", or "or on <D> if that comes first" when the block date is the opening shown. The clause is left out only when the label has no calendar date and its block date is the opening shown. A date refuge's Before caption carries the same "about <month year>" estimate as the After caption. Move forward's Details row for the emptied source cell reads "Empty; the arrival banner clears" when the source epoch is an open one, and "Empty" otherwise (`picture.rs:603-607`; W-A2-5's banner line is named again).
 
 A wait wallet whose label has both a `from height` date and a `from <date>` calendar date (T-AC-41/42, WAIT_BOTH) reads "or at block N or on D, if either comes first": the calendar date is never dropped. When the block date is the opening shown, the clause is "or on D if that comes first".
