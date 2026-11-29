@@ -4310,7 +4310,7 @@ fn create_step4_minted_seeds_legend() {
     let v = m.minted().unwrap();
     assert!(
         v.legend.contains(
-            &"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
+            &"`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
         ),
         "{:?}",
         v.legend

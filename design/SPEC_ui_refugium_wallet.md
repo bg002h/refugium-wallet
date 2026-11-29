@@ -1513,9 +1513,10 @@ re-read the string from the steel and type it again.". A command mr prints in fu
 of the check this screen runs (except on create's Minted state, below).
 
 On create's Minted state (§8.3 step 4) the legend line for `--seeds` reads instead:
-"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed
-on their own offline computer. Refugium does not run it and cannot (D13). It must
-pass before the first deposit." There, and only there, the commands mr prints are
+"`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline
+computer, typing their own seed at its seeds prompt (`--seeds -`), never on the
+command line. Refugium Wallet does not run it and cannot (D13). It must pass before
+the first deposit." There, and only there, the commands mr prints are
 checks the holders run themselves, not the check this screen ran.
 
 **Create's legend lines** [D24-E29] (signet walk 2, W-21, W-39; PROVISIONAL owed-to-brian,
