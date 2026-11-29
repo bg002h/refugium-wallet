@@ -3,7 +3,7 @@
 // component shows it and forwards the holder's actions.
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { IceButton, OriginShield, PageKey } from "../widgets.slint";
+import { IceButton, Icon, OriginShield, PageKey } from "../widgets.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
@@ -50,6 +50,8 @@ export global ActionBridge {
     // The texts set once by Rust.
     in property <string> fee-label;
     in property <string> stepper;
+    // T-AC-45: the stepper's spoken text on step 2.
+    in property <string> stepper2;
     in property <string> cancel-label;
     // Canvas Q11 (board D6): step 2's lead, the line under its buttons and its Cancel; the save
     // dialog's heading.
@@ -292,6 +294,58 @@ component PicColumn inherits VerticalLayout {
     }
 }
 
+// The numbered stepper of the action screens (board D6): "1 What changes" then "2 Save for signing"; the first step
+// carries a tick once step 2 shows.
+component StepBadge inherits Rectangle {
+    in property <string> n;
+    in property <bool> done;
+    in property <bool> current;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    border-width: 1px;
+    border-color: root.current || root.done ? Theme.ice : Theme.control-edge;
+    if root.done: Icon { d: "M5 12l5 5L20 7"; width: 14px; height: 14px; x: 3px; y: 3px; stroke: Theme.ice; }
+    if !root.done: Text {
+        accessible-role: none;
+        text: root.n;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-family: Theme.body;
+        font-size: Theme.tag-min;
+        font-weight: 700;
+        color: root.current ? Theme.text : Theme.text-muted;
+    }
+}
+
+component ActionStepper inherits HorizontalLayout {
+    in property <int> step;
+    accessible-role: text;
+    // M-2: one label per step; the badges and the step words below are not read again.
+    accessible-label: root.step == 1 ? ActionBridge.stepper : ActionBridge.stepper2;
+    alignment: start;
+    spacing: Theme.sp-12;
+    StepBadge { n: "1"; done: root.step > 1; current: root.step == 1; }
+    Text {
+        accessible-role: none;
+        text: "What changes";
+        vertical-alignment: center;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: root.step == 1 ? Theme.text : Theme.text-muted;
+    }
+    Rectangle { width: Theme.sp-12; }
+    StepBadge { n: "2"; current: root.step == 2; }
+    Text {
+        accessible-role: none;
+        text: "Save for signing";
+        vertical-alignment: center;
+        font-family: Theme.body;
+        font-size: Theme.body-min;
+        color: root.step == 2 ? Theme.text : Theme.text-muted;
+    }
+}
+
 export component ActionScreen inherits Rectangle {
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
@@ -304,7 +358,7 @@ export component ActionScreen inherits Rectangle {
             PageTitle { text: ActionBridge.title; }
             if ActionBridge.has-view && !ActionBridge.has-step2: VerticalLayout {
                 spacing: Theme.sp-18;
-                action-stepper := Muted { text: ActionBridge.stepper; }
+                action-stepper := ActionStepper { step: 1; }
                 action-lead := Line { text: ActionBridge.lead; }
                 if ActionBridge.unconfirmed != "": action-unconfirmed := Line { text: ActionBridge.unconfirmed; }
                 if ActionBridge.has-picture: Card {
@@ -422,9 +476,11 @@ export component ActionScreen inherits Rectangle {
                 }
                 if ActionBridge.fee-refusal != "": action-fee-refusal := SelectableNotice { text: ActionBridge.fee-refusal; }
                 if ActionBridge.fee-note != "": action-fee-note := SelectableNotice { text: ActionBridge.fee-note; }
-                VerticalLayout {
+                HorizontalLayout {
                     spacing: Theme.sp-18;
                     if ActionBridge.details.length > 0: Card {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
                         VerticalLayout {
                             padding: Theme.sp-18;
                             spacing: Theme.sp-8;
@@ -449,10 +505,14 @@ export component ActionScreen inherits Rectangle {
                             }
                         }
                     }
+                    Card {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
                     VerticalLayout {
+                        padding: Theme.sp-18;
                         spacing: Theme.sp-6;
                         alignment: start;
-                        action-box-heading := Line { text: ActionBridge.box-heading; }
+                        action-box-heading := Line { text: ActionBridge.box-heading; font-family: Theme.display; font-weight: 700; font-size: Theme.fs-h-modal; }
                         for l in ActionBridge.box-lines: action-box-line := Muted { text: l; }
                         if ActionBridge.has-fold: HorizontalLayout {
                             alignment: start;
@@ -472,6 +532,7 @@ export component ActionScreen inherits Rectangle {
                             }
                         }
                         for l in ActionBridge.box-lines-after: action-box-line-after := Muted { text: l; }
+                    }
                     }
                 }
                 HorizontalLayout {
@@ -499,14 +560,29 @@ export component ActionScreen inherits Rectangle {
             if ActionBridge.has-view && ActionBridge.has-step2: VerticalLayout {
                 spacing: Theme.sp-18;
                 action-lead2 := Line { text: ActionBridge.step2-lead; }
-                action-stepper2 := Muted { text: ActionBridge.stepper; }
-                action-review := SelectableText { text: ActionBridge.step2-text; }
-                if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
-                HorizontalLayout {
-                    alignment: start;
-                    IceButton {
-                        label: ActionBridge.save-label;
-                        clicked => { ActionBridge.open-save(); }
+                action-stepper2 := ActionStepper { step: 2; }
+                // Board D6 frame 1: the review and the Save button are one card, "The transaction".
+                Card {
+                    VerticalLayout {
+                        padding: Theme.sp-18;
+                        spacing: Theme.sp-12;
+                        alignment: start;
+                        Text {
+                            text: "The transaction";
+                            font-family: Theme.display;
+                            font-weight: 700;
+                            font-size: Theme.fs-h-modal;
+                            color: Theme.text;
+                        }
+                        action-review := SelectableText { text: ActionBridge.step2-text; }
+                        if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }
+                        HorizontalLayout {
+                            alignment: start;
+                            IceButton {
+                                label: ActionBridge.save-label;
+                                clicked => { ActionBridge.open-save(); }
+                            }
+                        }
                     }
                 }
                 if ActionBridge.saved-text != "": action-saved := Line { text: ActionBridge.saved-text; }

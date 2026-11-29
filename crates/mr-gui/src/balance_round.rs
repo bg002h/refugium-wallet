@@ -333,6 +333,7 @@ fn install_action(app: &AppWindow, ctl: &Shared) {
     let a = app.global::<ActionBridge>();
     a.set_fee_label(send_model::FEE_LABEL.into());
     a.set_stepper(action_model::STEPPER.into());
+    a.set_stepper2(action_model::STEPPER_2.into());
     a.set_cancel_label(action_model::CANCEL_LABEL.into());
     a.set_continue_label(action_model::CONTINUE_LABEL.into());
     a.set_details_heading(action_model::picture::DETAILS_HEADING.into());
@@ -1619,6 +1620,7 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         .iter()
         .map(|a| crate::ui::WalletActivity {
             what: a.what.as_str().into(),
+            received: a.received,
             when: a.when.as_str().into(),
             block: a.block.as_str().into(),
             amount: a.amount.as_str().into(),
@@ -1638,6 +1640,10 @@ fn wallet_visuals(sb: &crate::ui::ShellBridge, s: &refugium_view::wallet::Wallet
         })
         .collect();
     sb.set_wallet_who(ModelRc::new(VecModel::from(who)));
+    sb.set_wallet_tile_caption(s.tile_caption.as_str().into());
+    sb.set_wallet_tile_state(s.tile_state.as_str().into());
+    sb.set_wallet_who_lead(s.who_lead.as_str().into());
+    sb.set_wallet_lanes_caption(s.lanes_caption.as_str().into());
 }
 
 /// The actions card (SP-8 item 6) of the wallet shown; cleared on any other route.
