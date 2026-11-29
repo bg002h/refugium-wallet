@@ -613,6 +613,8 @@ fn c6e_plan_refuses_non_public() {
     let mut m = preset_minted();
     assert_eq!(m.save_plan(1, &path, false), SaveResult::Saved);
     assert!(path.exists());
+    #[cfg(unix)]
+    mode600(&path);
     assert_eq!(m.save_plan(1, &path, false), SaveResult::AskReplace);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -943,4 +945,15 @@ fn c6e_plan_saved_line_stale() {
     m.set_md1(false);
     assert!(m.payloads()[0].saved.is_some(), "same digest again");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
+    );
 }

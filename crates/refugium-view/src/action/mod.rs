@@ -662,7 +662,7 @@ impl ActionModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, &s.built.psbt) {
+        match crate::saveload::file::write_private(path, &s.built.psbt) {
             Ok(()) => {
                 s.saved = Some(path.to_path_buf());
                 SaveResult::Saved

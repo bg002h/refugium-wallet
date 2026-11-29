@@ -3766,6 +3766,8 @@ fn create_step4_save_text_file() {
     assert_eq!(read(&path), "older");
     assert_eq!(m.save(&path, true), SaveResult::Saved);
     assert_eq!(read(&path), want);
+    #[cfg(unix)]
+    mode600(&path);
     // Mint again with no change: the same card, still saved.
     mint(&mut m, &mut node, &sc, &api);
     assert!(!m.needs_close_question());
@@ -6634,4 +6636,15 @@ fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
     assert!(m.open_step(4));
     let b = m.action_bar(&node).mint_secondary.expect("button");
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
+    );
 }

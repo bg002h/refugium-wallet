@@ -1395,7 +1395,7 @@ impl CreateModel {
         if !replace && path.exists() {
             return super::SaveResult::AskReplace;
         }
-        match std::fs::write(path, text.as_bytes()) {
+        match crate::saveload::file::write_private(path, text.as_bytes()) {
             Ok(()) => {
                 let digest = self
                     .payloads()
