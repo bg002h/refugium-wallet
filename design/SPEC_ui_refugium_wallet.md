@@ -4542,7 +4542,7 @@ kicker, title and intro, in this order (wording PROVISIONAL owed-to-brian, P-8 t
    (spoken "Copy Your Refugium at a glance") that puts the card's plain text on the
    clipboard: the title, then one line per seat, "<seat name>: spends <its Spends text>;
    seed <letter, or not chosen>; held by <holders, or nobody yet>", then the sentence
-   under the rows, joined by line breaks (PROVISIONAL owed-to-brian, P-18c). The card's
+   under the rows, joined by line breaks (plain copy, as Copy all; only an address uses §8 step 9's rule) (PROVISIONAL owed-to-brian, P-18c). The card's
    texts are not selectable blocks: it is a summary laid out in rows, copied by its
    button (§5.5).
 2. **People.** The instruction "Add each person who keeps a seed, starting with yourself.
