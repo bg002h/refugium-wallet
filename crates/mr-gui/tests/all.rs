@@ -4,6 +4,7 @@ mod accessibility;
 mod atspi_state;
 mod balance_behaviour;
 mod behaviour;
+mod clipboard_clear;
 mod common;
 // Shared by three modules: loaded once here (a file may be loaded as a module only once).
 mod contrast;

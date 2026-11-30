@@ -111,6 +111,7 @@
 117	SP-7	The read ends with amounts only after these calls; the dashboard, the picker	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
 117	SP-7	A Continue (SP-11) whose new values leave the action off replaces refuge k's d,	scpp_continue_action_off_to_wallet
 117	SP-7	A Continue that ends on T-AC-33 (SP-11) replaces them the same way, so a step 1	scpp_continue_kind_changed_replaces_held
+117	SP-7	A Receive read (SP-9) whose d(k), asked at its own tip, is not the held d(k)	scpp_epoch_values_until_next_recheck
 117	SP-7	It runs when the dashboard opens from SP-4 item 1, and on a press.	scp_epoch_reads_in_read_job,scpp_epoch_answers_three_typed,scp_step6_opens_dashboard
 118	SP-7	While its own read runs the button dims (walk-1118 Q5) and no other text	scpp_recheck_dims_and_disabled
 118	SP-7	While another job runs it is disabled with that job's line (UI §4.2.1).	scpp_recheck_dims_and_disabled

@@ -40,15 +40,16 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
-# Pinned by git rev to mnemonic-refugium master e2693729 (the merge of #249): the constellation exit codes
-# (errata E105), their review fold and the final-review fold. `Outcome::code()` is a bit sum, `Failure::fail` and the old exit
-# constants are gone, and `repair_card`/`repair_chunks` return Ok for an incomplete set. Since 2c67cebf (master,
-# the merge of #218: `api::member_policy`) the move also carries mr #219-#255 (errata E93-E107; E101's card-check
-# line on create's closing checklist is step 7's card-check row, FOLLOWUP rw-mrgui-card-check-row) and md-codec
-# 0.48.4 6cf6599a -> 0.48.7 c8cde234.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "e269372908d0acedb5c9554fc1782a0e7e73f34a", default-features = false }
+# Pinned by git rev to mnemonic-refugium master d61c4841 (the merge of #250; it holds the merge of #249,
+# e2693729): the constellation exit codes (errata E105): `Outcome::code()` is a bit sum, `Failure::fail`
+# and the old exit constants are gone, and `repair_card`/`repair_chunks` return Ok for an incomplete set;
+# and, from #250, the `--scheme` rename (`--template-preset` is a hidden alias; the carry-over flag name and
+# the preset refusals now say `--scheme`). It carries mr #219-#255 since 2c67cebf (errata E93-E108;
+# E101's card-check line on create's closing checklist is step 7's card-check row, FOLLOWUP
+# rw-mrgui-card-check-row) and md-codec 0.48.7 (c8cde234).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "d61c48416cb0b8778c83398e17b7cc074b520a47", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (e2693729; unchanged since 2c67cebf): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (d61c4841; unchanged since 2c67cebf): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

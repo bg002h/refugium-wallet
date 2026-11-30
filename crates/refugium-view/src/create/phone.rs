@@ -826,12 +826,18 @@ impl CreateModel {
         let mut tmp = path.clone().into_os_string();
         tmp.push(".tmp");
         let tmp = std::path::PathBuf::from(tmp);
-        let made = std::fs::File::create(&tmp)
-            .and_then(|mut f| {
-                std::io::Write::write_all(&mut f, &self.sitting.closing.bytes)?;
-                f.sync_all()
-            })
-            .and_then(|()| std::fs::rename(&tmp, &path));
+        let made = crate::saveload::file::private(
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true),
+        )
+        .open(&tmp)
+        .and_then(|mut f| {
+            std::io::Write::write_all(&mut f, &self.sitting.closing.bytes)?;
+            f.sync_all()
+        })
+        .and_then(|()| std::fs::rename(&tmp, &path));
         self.sitting.closing.file = Some(match made {
             Ok(()) => ClosingFile::Written,
             Err(err) => {

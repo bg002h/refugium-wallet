@@ -72,15 +72,102 @@ pub const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
 /// A mainnet address (BIP 173's example).
 pub const MAINNET: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 
-/// The PSBT `walletcreatefundedpsbt` gives: BIP 174's magic, then bytes
-/// that are not UTF-8 (the file holds these bytes, not the base64 text).
-pub const PSBT_BYTES: &[u8] = &[
-    0x70, 0x73, 0x62, 0x74, 0xff, 0x01, 0x00, 0x52, 0x02, 0x00, 0x00, 0x00, 0x01, 0xa5, 0x9f, 0xfe,
-    0x00, 0x80, 0x0a, 0x0d,
-];
+/// Core's amount text (at most 8 decimals) in satoshis, exactly.
+pub fn sats_of(text: &str) -> u64 {
+    let (whole, frac) = text.split_once('.').unwrap_or((text, ""));
+    assert!(frac.len() <= 8, "{text}");
+    whole.parse::<u64>().unwrap() * 100_000_000 + format!("{frac:0<8}").parse::<u64>().unwrap()
+}
 
-pub fn psbt_b64() -> String {
-    base64::engine::general_purpose::STANDARD.encode(PSBT_BYTES)
+/// The script of `address` (any network: only the script is compared).
+pub fn script_of(address: &str) -> bitcoin::ScriptBuf {
+    use std::str::FromStr;
+    bitcoin::Address::from_str(address)
+        .unwrap_or_else(|e| panic!("{address}: {e}"))
+        .assume_checked()
+        .script_pubkey()
+}
+
+/// The script every fixture coin is locked to (a P2WSH of nothing in particular).
+pub fn coin_script() -> bitcoin::ScriptBuf {
+    bitcoin::ScriptBuf::new_p2wsh(
+        &<bitcoin::WScriptHash as bitcoin::hashes::Hash>::from_byte_array([7u8; 32]),
+    )
+}
+
+/// A real BIP 174 PSBT (bug hunt fix review r3 F1: the wallet checks the bytes it keeps): its
+/// unsigned transaction spends `vin` (txid, vout) and pays `outputs` (address, satoshis); input
+/// i carries `witness_utxo` of `inputs[i]` satoshis at [`coin_script`] and, when given,
+/// `non_witness_utxo` `prevs[i]`.
+pub fn psbt_bytes(
+    vin: &[(String, u32)],
+    inputs: &[u64],
+    outputs: &[(&str, u64)],
+    prevs: &[Option<bitcoin::Transaction>],
+) -> Vec<u8> {
+    use bitcoin::{Amount, OutPoint, Sequence, Transaction, TxIn, TxOut, Txid, Witness};
+    use std::str::FromStr;
+    let tx = Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vin
+            .iter()
+            .map(|(t, v)| TxIn {
+                previous_output: OutPoint {
+                    txid: Txid::from_str(t).unwrap(),
+                    vout: *v,
+                },
+                script_sig: bitcoin::ScriptBuf::new(),
+                sequence: Sequence(0xffff_fffd),
+                witness: Witness::new(),
+            })
+            .collect(),
+        output: outputs
+            .iter()
+            .map(|(a, v)| TxOut {
+                value: Amount::from_sat(*v),
+                script_pubkey: script_of(a),
+            })
+            .collect(),
+    };
+    let mut p = bitcoin::Psbt::from_unsigned_tx(tx).unwrap();
+    for (i, input) in p.inputs.iter_mut().enumerate() {
+        if let Some(v) = inputs.get(i) {
+            input.witness_utxo = Some(TxOut {
+                value: Amount::from_sat(*v),
+                script_pubkey: coin_script(),
+            });
+        }
+        if let Some(Some(prev)) = prevs.get(i) {
+            input.non_witness_utxo = Some(prev.clone());
+        }
+    }
+    p.serialize()
+}
+
+/// The fixtures' inputs: input i spends (txid(i + 1), vout i) (see [`script_decode_weight`]).
+pub fn fixture_vin(n: usize) -> Vec<(String, u32)> {
+    (0..n).map(|i| (txid(i as u64 + 1), i as u32)).collect()
+}
+
+/// [`psbt_bytes`] of a fixture Build: [`fixture_vin`], the inputs' and outputs' amounts as
+/// Core's text.
+pub fn fixture_psbt(outputs: &[(&str, &str)], inputs: &[&str]) -> Vec<u8> {
+    let outs: Vec<(&str, u64)> = outputs.iter().map(|(a, v)| (*a, sats_of(v))).collect();
+    let ins: Vec<u64> = inputs.iter().map(|v| sats_of(v)).collect();
+    psbt_bytes(&fixture_vin(inputs.len()), &ins, &outs, &[])
+}
+
+/// The PSBT bytes of [`script_build`] (what [`built`] holds and saves).
+pub fn built_psbt() -> Vec<u8> {
+    fixture_psbt(
+        &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
+        &["0.00150000", "0.00050000"],
+    )
+}
+
+pub fn b64(bytes: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
 /// A txid of the fixture's outputs.
@@ -272,16 +359,44 @@ pub fn script_unspent(sc: &ScriptedCore, outputs: &[String]) {
     sc.reply_text(Method::ListUnspent, &unspent(outputs));
 }
 
-/// `walletcreatefundedpsbt`'s result: [`psbt_b64`], `fee` as Core's text,
+/// `walletcreatefundedpsbt`'s result: the PSBT `psbt` (its bytes), `fee` as Core's text,
 /// `changepos`.
-pub fn script_funded(sc: &ScriptedCore, fee: &str, changepos: i64) {
+pub fn script_funded_psbt(sc: &ScriptedCore, fee: &str, changepos: i64, psbt: &[u8]) {
     sc.reply_text(
         Method::WalletCreateFundedPsbt,
         &format!(
             "{{\"psbt\": \"{}\", \"fee\": {fee}, \"changepos\": {changepos}}}",
-            psbt_b64()
+            b64(psbt)
         ),
     );
+}
+
+/// An honest Build's PSBT calls: `walletcreatefundedpsbt` (`fee`, `changepos`) whose PSBT
+/// bytes are [`fixture_psbt`] of `outputs` and `inputs`, then [`script_decode`] of the same.
+pub fn script_built(
+    sc: &ScriptedCore,
+    fee: &str,
+    changepos: i64,
+    outputs: &[(&str, &str)],
+    inputs: &[&str],
+    decoded_fee: &str,
+) {
+    script_built_weight(sc, fee, changepos, outputs, inputs, decoded_fee, None);
+}
+
+/// [`script_built`] with `decodepsbt`'s `weight`, when given.
+#[allow(clippy::too_many_arguments)]
+pub fn script_built_weight(
+    sc: &ScriptedCore,
+    fee: &str,
+    changepos: i64,
+    outputs: &[(&str, &str)],
+    inputs: &[&str],
+    decoded_fee: &str,
+    weight: Option<u64>,
+) {
+    script_funded_psbt(sc, fee, changepos, &fixture_psbt(outputs, inputs));
+    script_decode_weight(sc, outputs, inputs, decoded_fee, weight);
 }
 
 /// `decodepsbt`'s result: `outputs` (address, Core's amount text) and the
@@ -298,16 +413,27 @@ pub fn script_decode_weight(
     fee: &str,
     weight: Option<u64>,
 ) {
+    // Input i spends (txid(i + 1), vout i): the outputs Build gives `walletcreatefundedpsbt`
+    // in this file's fixtures (`outputs_confirmed`'s member (0, 0) pair, or one `out(1, 0, ..)`),
+    // so the decoded PSBT spends exactly them (Send checks it, bug hunt 2026-11-25 wallet#3).
+    script_decode_vin(sc, &fixture_vin(inputs.len()), outputs, inputs, fee, weight);
+}
+
+/// [`script_decode_weight`] whose inputs spend `vin` (txid, vout).
+pub fn script_decode_vin(
+    sc: &ScriptedCore,
+    vin: &[(String, u32)],
+    outputs: &[(&str, &str)],
+    inputs: &[&str],
+    fee: &str,
+    weight: Option<u64>,
+) {
     let weight = weight
         .map(|w| format!("\"weight\": {w}, "))
         .unwrap_or_default();
-    let vin: Vec<String> = (0..inputs.len())
-        .map(|i| {
-            format!(
-                "{{\"txid\": \"{}\", \"vout\": 0, \"sequence\": 4294967293}}",
-                txid(i as u64 + 1)
-            )
-        })
+    let vin: Vec<String> = vin
+        .iter()
+        .map(|(t, v)| format!("{{\"txid\": \"{t}\", \"vout\": {v}, \"sequence\": 4294967293}}"))
         .collect();
     let vout: Vec<String> = outputs
         .iter()
@@ -351,9 +477,10 @@ pub fn script_build(sc: &ScriptedCore) {
     script_addressinfo(sc, PAY, false);
     script_change(sc, 0);
     script_unspent(sc, &outputs_confirmed());
-    script_funded(sc, "0.00000141", 1);
-    script_decode(
+    script_built(
         sc,
+        "0.00000141",
+        1,
         &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
         &["0.00150000", "0.00050000"],
         "0.00000141",

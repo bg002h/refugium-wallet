@@ -554,9 +554,10 @@ fn send_payto_ismine_warning() {
     script_addressinfo(&sc, PAY, true);
     script_change(&sc, 0);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00000141", 1);
-    script_decode(
+    script_built(
         &sc,
+        "0.00000141",
+        1,
         &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
         &["0.00150000", "0.00050000"],
         "0.00000141",
@@ -726,9 +727,10 @@ fn send_everything() {
     script_addressinfo(&sc, PAY, false);
     // The everything choice makes no change: no change address calls (SP-10).
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00000110", -1);
-    script_decode(
+    script_built(
         &sc,
+        "0.00000110",
+        -1,
         &[(PAY, "0.00199890")],
         &["0.00150000", "0.00050000"],
         "0.00000110",
@@ -742,6 +744,490 @@ fn send_everything() {
     );
     assert_eq!(p["options"]["subtractFeeFromOutputs"], json!([0]));
     assert!(view(&s, &b, &m, &node).review.is_some());
+}
+
+/// Bug hunt 2026-11-25 wallet#3: Build checks the decoded PSBT as the move-in does. It must
+/// spend exactly the outputs given, pay Pay to exactly Amount in its one output not marked
+/// change, and put any change at the address mr and Core agreed on; "Send everything" makes one
+/// output to Pay to and no change. Otherwise no Review is kept and the check's text shows.
+#[test]
+fn send_build_psbt_checked() {
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let change = addr(1, 0);
+    let both = ["0.00150000", "0.00050000"];
+    let three = ["0.00150000", "0.00050000", "0.00300000"];
+    // The decoded inputs' amounts 10,000 sat above listunspent's for the second coin.
+    let more = ["0.00150000", "0.00060000"];
+    // (case, Send everything, changepos, decoded outputs, decoded inputs, Review kept)
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(&str, bool, i64, Vec<(&str, &str)>, &[&str], bool)> = vec![
+        (
+            "honest",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            true,
+        ),
+        (
+            "pays another address",
+            false,
+            1,
+            vec![(FOREIGN, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            false,
+        ),
+        (
+            "pays another amount",
+            false,
+            1,
+            vec![(PAY, "0.00140000"), (&change, "0.00059859")],
+            &both,
+            false,
+        ),
+        (
+            "change to another address",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (FOREIGN, "0.00049859")],
+            &both,
+            false,
+        ),
+        (
+            "an output more",
+            false,
+            1,
+            vec![
+                (PAY, "0.00150000"),
+                (&change, "0.00039859"),
+                (FOREIGN, "0.00010000"),
+            ],
+            &both,
+            false,
+        ),
+        (
+            "spends another output",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00349859")],
+            &three,
+            false,
+        ),
+        (
+            "everything, honest",
+            true,
+            -1,
+            vec![(PAY, "0.00199859")],
+            &both,
+            true,
+        ),
+        (
+            "everything, with change",
+            true,
+            1,
+            vec![(PAY, "0.00100000"), (&change, "0.00099859")],
+            &both,
+            false,
+        ),
+        (
+            "everything, output short of the fee",
+            true,
+            -1,
+            vec![(PAY, "0.00150000")],
+            &both,
+            false,
+        ),
+        (
+            "tiny change, fee field low",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00000500")],
+            &both,
+            false,
+        ),
+        (
+            "inputs other than listunspent's",
+            false,
+            1,
+            vec![(PAY, "0.00150000"), (&change, "0.00059859")],
+            &more,
+            false,
+        ),
+        (
+            "everything, another address",
+            true,
+            -1,
+            vec![(FOREIGN, "0.00199859")],
+            &both,
+            false,
+        ),
+    ];
+    for (case, everything, changepos, outputs, inputs, kept) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        if everything {
+            assert!(!s.edit_amount(""));
+            s.set_everything(true);
+        }
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        if !everything {
+            script_change(&sc, 0);
+        }
+        script_unspent(&sc, &outputs_confirmed());
+        script_built(&sc, "0.00000141", changepos, &outputs, inputs, "0.00000141");
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review.is_some(), kept, "{case}: {:?}", v.result);
+        if !kept {
+            assert_eq!(
+                v.result,
+                [refugium_view::variants::PSBT_CHECK_FAILED],
+                "{case}"
+            );
+            assert_eq!(v.save_label, None, "{case}: nothing to save");
+        }
+    }
+    // Pay to typed in capitals: Core's `validateaddress` writes it as the decoded PSBT does,
+    // so the honest PSBT is kept.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    assert!(!s.edit_pay_to(&PAY.to_ascii_uppercase()));
+    script_build(&sc);
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_some(), "{:?}", v.result);
+
+    // Bug hunt fix review (Fable) F1: the paid output is bound to the Pay to typed, not to
+    // `validateaddress`'s reply. (case, Pay to typed, validateaddress's address, the address the
+    // PSBT and its decoding pay, Review kept)
+    let upper = PAY.to_ascii_uppercase();
+    let cases: [(&str, &str, &str, &str, bool); 3] = [
+        (
+            "validateaddress names another address, the PSBT pays it",
+            PAY,
+            FOREIGN,
+            FOREIGN,
+            false,
+        ),
+        (
+            "Pay to in capitals, validateaddress echoes the capitals",
+            &upper,
+            &upper,
+            PAY,
+            true,
+        ),
+        (
+            "Pay to in capitals, validateaddress names another address",
+            &upper,
+            FOREIGN,
+            FOREIGN,
+            false,
+        ),
+    ];
+    for (case, typed, validated, paid, kept) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        assert!(!s.edit_pay_to(typed));
+        script_tip(&sc);
+        script_validate(&sc, validated, true);
+        script_addressinfo(&sc, validated, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &outputs_confirmed());
+        script_built(
+            &sc,
+            "0.00000141",
+            1,
+            &[(paid, "0.00150000"), (&change, "0.00049859")],
+            &both,
+            "0.00000141",
+        );
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review.is_some(), kept, "{case}: {:?}", v.result);
+        if !kept {
+            assert_eq!(
+                v.result,
+                [refugium_view::variants::PSBT_CHECK_FAILED],
+                "{case}"
+            );
+            assert_eq!(v.save_label, None, "{case}: nothing to save");
+        }
+    }
+}
+
+/// Bug hunt 2026-11-25 fix review r3 F1: the checks read the PSBT bytes the wallet keeps and
+/// saves, not only `decodepsbt`'s account of them. Here `decodepsbt` always describes the honest
+/// transaction; the bytes Core's `walletcreatefundedpsbt` returned say otherwise, and Build keeps
+/// nothing. `non_witness_utxo`, where present, must be the transaction the input spends and hold
+/// the `witness_utxo` output; each input's amount must be `listunspent`'s for that output.
+#[test]
+fn send_build_psbt_bytes_checked() {
+    use bitcoin::{Amount, Transaction, TxOut};
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let change = addr(1, 0);
+    let honest_out: Vec<(&str, &str)> = vec![(PAY, "0.00150000"), (&change, "0.00049859")];
+    let honest_in = ["0.00150000", "0.00050000"];
+    // A previous transaction whose output 0 is coin 1 (150,000 sat at the fixture script).
+    let prev = |sats: u64| Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vec![],
+        output: vec![TxOut {
+            value: Amount::from_sat(sats),
+            script_pubkey: coin_script(),
+        }],
+    };
+    // The PSBT `bytes` with input 0's sighash type set to `n`.
+    let with_sighash = |bytes: &[u8], n: u32| {
+        let mut p = bitcoin::Psbt::deserialize(bytes).unwrap();
+        p.inputs[0].sighash_type = Some(bitcoin::psbt::PsbtSighashType::from_u32(n));
+        p.serialize()
+    };
+    let real = prev(150_000).compute_txid().to_string();
+    let vin = fixture_vin(2);
+    let bound = vec![(real.clone(), 0u32), vin[1].clone()];
+    // listunspent and decodepsbt naming coin 1 by `real` (its non_witness_utxo's txid).
+    let confirmed_real: Vec<String> = outputs_confirmed()
+        .iter()
+        .map(|o| o.replace(&txid(1), &real))
+        .collect();
+    // (case, decoded vin, decoded inputs, listunspent, bytes, Review kept)
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(
+        &str,
+        Vec<(String, u32)>,
+        [&str; 2],
+        Vec<String>,
+        Vec<u8>,
+        bool,
+    )> = vec![
+        (
+            "honest",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[],
+            ),
+            true,
+        ),
+        (
+            "bytes pay another address",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[150_000, 50_000],
+                &[(FOREIGN, 150_000), (&change, 49_859)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "bytes hide a fee",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 39_859)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "bytes pay an output more",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 39_859), (FOREIGN, 10_000)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "bytes spend another output",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &[vin[0].clone(), (txid(4), 2)],
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "bytes without witness_utxo",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(&vin, &[], &[(PAY, 150_000), (&change, 49_859)], &[]),
+            false,
+        ),
+        (
+            "bytes' input amounts other than decodepsbt's",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[140_000, 60_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "input amounts swapped, bytes and decodepsbt alike",
+            vin.clone(),
+            ["0.00050000", "0.00150000"],
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[50_000, 150_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[],
+            ),
+            false,
+        ),
+        (
+            "bytes ask for SIGHASH_NONE|ANYONECANPAY",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            with_sighash(
+                &psbt_bytes(
+                    &vin,
+                    &[150_000, 50_000],
+                    &[(PAY, 150_000), (&change, 49_859)],
+                    &[],
+                ),
+                0x82,
+            ),
+            false,
+        ),
+        (
+            "bytes ask for SIGHASH_ALL",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            with_sighash(
+                &psbt_bytes(
+                    &vin,
+                    &[150_000, 50_000],
+                    &[(PAY, 150_000), (&change, 49_859)],
+                    &[],
+                ),
+                0x01,
+            ),
+            true,
+        ),
+        (
+            "not bytes at all",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            b"psbt\xff\x00".to_vec(),
+            false,
+        ),
+        (
+            "non_witness_utxo, honest",
+            bound.clone(),
+            honest_in,
+            confirmed_real.clone(),
+            psbt_bytes(
+                &bound,
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[Some(prev(150_000)), None],
+            ),
+            true,
+        ),
+        (
+            "non_witness_utxo of another transaction",
+            vin.clone(),
+            honest_in,
+            outputs_confirmed(),
+            psbt_bytes(
+                &vin,
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[Some(prev(150_000)), None],
+            ),
+            false,
+        ),
+        (
+            "non_witness_utxo holds more than witness_utxo",
+            vec![
+                (prev(160_000).compute_txid().to_string(), 0),
+                vin[1].clone(),
+            ],
+            honest_in,
+            outputs_confirmed()
+                .iter()
+                .map(|o| o.replace(&txid(1), &prev(160_000).compute_txid().to_string()))
+                .collect(),
+            psbt_bytes(
+                &[
+                    (prev(160_000).compute_txid().to_string(), 0),
+                    vin[1].clone(),
+                ],
+                &[150_000, 50_000],
+                &[(PAY, 150_000), (&change, 49_859)],
+                &[Some(prev(160_000)), None],
+            ),
+            false,
+        ),
+    ];
+    for (case, dvin, inputs, listed, bytes, kept) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &listed);
+        script_funded_psbt(&sc, "0.00000141", 1, &bytes);
+        script_decode_vin(&sc, &dvin, &honest_out, &inputs, "0.00000141", None);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(v.review.is_some(), kept, "{case}: {:?}", v.result);
+        if !kept {
+            assert_eq!(
+                v.result,
+                [refugium_view::variants::PSBT_CHECK_FAILED],
+                "{case}"
+            );
+            assert_eq!(v.save_label, None, "{case}: nothing to save");
+        }
+    }
+    // Send everything: the bytes pay elsewhere while decodepsbt shows Pay to.
+    let (mut s, b, m, mut node, sc) = send_ready();
+    assert!(!s.edit_amount(""));
+    s.set_everything(true);
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    script_unspent(&sc, &outputs_confirmed());
+    script_funded_psbt(
+        &sc,
+        "0.00000141",
+        -1,
+        &psbt_bytes(&vin, &[150_000, 50_000], &[(FOREIGN, 199_859)], &[]),
+    );
+    script_decode(&sc, &[(PAY, "0.00199859")], &honest_in, "0.00000141");
+    build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+    let v = view(&s, &b, &m, &node);
+    assert!(v.review.is_none(), "{:?}", v.result);
+    assert_eq!(v.result, [refugium_view::variants::PSBT_CHECK_FAILED]);
 }
 
 // ---- SND-9 ---------------------------------------------------------------------------
@@ -813,9 +1299,10 @@ fn send_build_order() {
     script_addressinfo(&sc, PAY, false);
     script_change(&sc, 1);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00000141", 1);
-    script_decode(
+    script_built(
         &sc,
+        "0.00000141",
+        1,
         &[(PAY, "0.00150000"), (&addr(1, 1), "0.00049859")],
         &["0.00150000", "0.00050000"],
         "0.00000141",
@@ -993,9 +1480,10 @@ fn send_change_address() {
         script_addressinfo(&sc, PAY, false);
         script_change(&sc, 0);
         script_unspent(&sc, &outputs_confirmed());
-        script_funded(&sc, "0.00000141", 1);
-        script_decode(
+        script_built(
             &sc,
+            "0.00000141",
+            1,
             &[(PAY, "0.00150000"), (&addr(1, 0), "0.00049859")],
             &["0.00150000", "0.00050000"],
             "0.00000141",
@@ -1424,12 +1912,13 @@ fn send_review() {
     script_addressinfo(&sc, PAY, false);
     script_change(&sc, 0);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00049999", -1);
-    script_decode(
+    script_built(
         &sc,
+        "0.00050000",
+        -1,
         &[(PAY, "0.00150000")],
         &["0.00150000", "0.00050000"],
-        "0.00049999",
+        "0.00050000",
     );
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     let r = view(&s, &b, &m, &node).review.unwrap();
@@ -1460,7 +1949,10 @@ fn send_review() {
     script_tip(&sc);
     script_validate(&sc, PAY, true);
     script_addressinfo(&sc, PAY, false);
-    sc.reply(Method::DeriveAddresses, json!(["tb1qchange0"]));
+    sc.reply(
+        Method::DeriveAddresses,
+        json!(["tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"]),
+    );
     sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     script_unspent(
         &sc,
@@ -1472,10 +1964,17 @@ fn send_review() {
             &["wsh(pk(A00))#aaaaaaaa"],
         )],
     );
-    script_funded(&sc, "0.00000141", 1);
-    script_decode(
+    script_built(
         &sc,
-        &[(PAY, "0.00150000"), ("tb1qchange0", "0.00049859")],
+        "0.00000141",
+        1,
+        &[
+            (PAY, "0.00150000"),
+            (
+                "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu",
+                "0.00049859",
+            ),
+        ],
         &["0.00200000"],
         "0.00000141",
     );
@@ -1485,7 +1984,7 @@ fn send_review() {
         &m,
         &mut node,
         &sc,
-        &Constructed::address("tb1qchange0"),
+        &Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"),
     )
     .unwrap();
     let v = view(&s, &b, &m, &node);
@@ -1534,13 +2033,27 @@ fn rate_fee_line(
     script_tip(&sc);
     script_validate(&sc, PAY, true);
     script_addressinfo(&sc, PAY, false);
-    sc.reply(Method::DeriveAddresses, json!(["tb1qchange0"]));
+    sc.reply(
+        Method::DeriveAddresses,
+        json!(["tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"]),
+    );
     sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     script_unspent(&sc, &outs);
-    script_funded(&sc, fee, 1);
-    script_decode_weight(
+    // The change is what is left after Amount and `fee`, as Core makes it (the values balance).
+    let (whole, frac) = fee.split_once('.').unwrap();
+    let fee_sats = whole.parse::<u64>().unwrap() * 100_000_000 + frac.parse::<u64>().unwrap();
+    let change = format!("0.{:08}", 50_000 - fee_sats);
+    script_built_weight(
         &sc,
-        &[(PAY, "0.00150000"), ("tb1qchange0", "0.00049000")],
+        fee,
+        1,
+        &[
+            (PAY, "0.00150000"),
+            (
+                "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu",
+                change.as_str(),
+            ),
+        ],
         &["0.00200000"],
         fee,
         weight,
@@ -1551,7 +2064,7 @@ fn rate_fee_line(
         &m,
         &mut node,
         &sc,
-        &Constructed::address("tb1qchange0"),
+        &Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"),
     )
     .unwrap();
     let v = view(&s, &b, &m, &node);
@@ -1642,10 +2155,11 @@ fn send_review_fee_warning() {
         script_addressinfo(&sc, PAY, false);
         script_change(&sc, 0);
         script_unspent(&sc, &outputs_confirmed());
-        script_funded(&sc, fee, 1);
         let change = 50_000 - send::parse_amount(fee).unwrap();
-        script_decode(
+        script_built(
             &sc,
+            fee,
+            1,
             &[
                 (PAY, "0.00150000"),
                 (&addr(1, 0), &send::amount_string(change)),
@@ -1720,7 +2234,7 @@ fn send_save_binary() {
     );
     let path = home.join("unsigned.psbt");
     assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
-    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES, "BIP 174 bytes");
+    assert_eq!(std::fs::read(&path).unwrap(), built_psbt(), "BIP 174 bytes");
     let shown = path.display().to_string();
     assert_eq!(
         view(&s, &b, &m, &node).saved,
@@ -1742,7 +2256,11 @@ fn send_save_binary() {
         "Go back writes nothing"
     );
     assert_eq!(s.save(&b, &m, &node, &other, true), SaveResult::Saved);
-    assert_eq!(std::fs::read(&other).unwrap(), PSBT_BYTES);
+    assert_eq!(std::fs::read(&other).unwrap(), built_psbt());
+    #[cfg(unix)]
+    mode600(&other);
+    #[cfg(unix)]
+    mode600(&path);
     assert_eq!(
         view(&s, &b, &m, &node).saved,
         vec![
@@ -1934,7 +2452,7 @@ fn assert_review_held(s: &SendModel, b: &BalanceModel, m: &RestoreModel, node: &
     assert_eq!(v.save_label, Some(SAVE_LABEL), "{case}: Save shown");
     assert_eq!(
         s.psbt(b, m, node),
-        Some(PSBT_BYTES),
+        Some(built_psbt().as_slice()),
         "{case}: the PSBT held"
     );
 }
@@ -2133,7 +2651,7 @@ fn stop_1_refresh_from_member_returns_shows_review() {
     assert!(v.build.enabled, "Build enabled");
     let path = tmp("stop1b-return").join("unsigned.psbt");
     assert_eq!(s.save(&b, &m, &node, &path, false), SaveResult::Saved);
-    assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES);
+    assert_eq!(std::fs::read(&path).unwrap(), built_psbt());
 }
 
 /// A good Refresh with the From member's outputs unchanged keeps the Review
@@ -2457,7 +2975,7 @@ fn stop_1_rebuild_reply_keeps_review() {
             SaveResult::Saved,
             "{case}"
         );
-        assert_eq!(std::fs::read(&path).unwrap(), PSBT_BYTES, "{case}");
+        assert_eq!(std::fs::read(&path).unwrap(), built_psbt(), "{case}");
 
         // The next Build's start removes the text; the Review stays.
         let go = sc.hold();
@@ -2554,12 +3072,13 @@ fn stop_2_review_line_forms() {
     script_addressinfo(&sc, PAY, false);
     script_change(&sc, 0);
     script_unspent(&sc, &outputs_confirmed());
-    script_funded(&sc, "0.00049999", -1);
-    script_decode(
+    script_built(
         &sc,
+        "0.00050000",
+        -1,
         &[(PAY, "0.00150000")],
         &["0.00150000", "0.00050000"],
-        "0.00049999",
+        "0.00050000",
     );
     build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
     let r = view(&s, &b, &m, &node).review.unwrap();
@@ -2568,7 +3087,7 @@ fn stop_2_review_line_forms() {
         vec![
             "Inputs: 2, 0.00200000 sBTC".to_owned(),
             format!("{PAY}: 0.00150000 sBTC"),
-            "Fee: 0.00049999 sBTC".to_owned(),
+            "Fee: 0.00050000 sBTC".to_owned(),
             FEE_WARNING.to_owned(),
             not_signed("Owner"),
         ]
@@ -2589,5 +3108,16 @@ fn c1_q11_send_footer_lines_and_save_heading() {
     assert_eq!(
         refugium_view::send::SAVED_FOOTER,
         "The PSBT is saved. Nothing moves until it is signed and sent."
+    );
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
     );
 }

@@ -37,10 +37,28 @@ const N: &str = "watch-2137a84b";
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
 const PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-/// BIP 174's magic and two more bytes, as `walletcreatefundedpsbt` gives
-/// them in base64.
-const PSBT_B64: &str = "cHNidP8BAA==";
-const PSBT_BYTES: &[u8] = &[0x70, 0x73, 0x62, 0x74, 0xff, 0x01, 0x00];
+/// mr's change address at index 0 of the restore set (member (0, 0)'s change chain): the PSBT
+/// bytes pay it, so the scripted Build asserts the export gives it.
+const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
+/// The PSBT `walletcreatefundedpsbt` gives, in base64 (bug hunt fix review r3 F1: Build checks the
+/// bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0), each input's
+/// `witness_utxo` at its `listunspent` amount (150,000 and 50,000 sat), paying [`PAY`] 150,000 sat
+/// and the change address [`CHANGE0`] 49,859 sat. Generated once with `bitcoin` 0.32 (the shape of
+/// refugium-view's `send_support::psbt_bytes`).
+const PSBT_B64: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
+/// [`PSBT_B64`]'s bytes (what Save writes).
+const PSBT_BYTES: &[u8] = &[
+    112, 115, 98, 116, 255, 1, 0, 166, 2, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 253, 255, 255, 255, 2, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 253, 255, 255, 255, 2, 240, 73, 2, 0, 0, 0, 0, 0, 22, 0, 20, 117, 30, 118, 232, 25, 145,
+    150, 212, 84, 148, 28, 69, 209, 179, 163, 35, 241, 67, 59, 214, 195, 194, 0, 0, 0, 0, 0, 0, 34,
+    0, 32, 164, 199, 24, 101, 169, 81, 41, 171, 137, 132, 250, 75, 108, 13, 13, 153, 16, 251, 137,
+    11, 70, 65, 159, 170, 127, 138, 214, 201, 212, 6, 239, 189, 0, 0, 0, 0, 0, 1, 1, 43, 240, 73,
+    2, 0, 0, 0, 0, 0, 34, 0, 32, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7,
+    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 1, 1, 43, 80, 195, 0, 0, 0, 0, 0, 0, 34, 0, 32, 7, 7, 7, 7, 7,
+    7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0, 0, 0,
+];
 
 fn now() -> u64 {
     SystemClock.now()
@@ -146,6 +164,7 @@ fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
         "{\"mine\": {\"trusted\": 0.00200000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
     );
     // The Build.
+    assert_eq!(change, CHANGE0, "the change address PSBT_B64 pays");
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(
         Method::ValidateAddress,
@@ -165,11 +184,13 @@ fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
     sc.reply_text(
         Method::DecodePsbt,
         &format!(
-            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+            "{{\"tx\": {{\"vin\": [{{\"txid\": \"{:064x}\", \"vout\": 0}}, {{\"txid\": \"{:064x}\", \"vout\": 0}}], \"vout\": [\
              {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{PAY}\"}}}}, \
              {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
              \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
-             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+             {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}",
+            1u64,
+            2u64
         ),
     );
     sc

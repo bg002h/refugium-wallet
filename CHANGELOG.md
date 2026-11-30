@@ -1,11 +1,45 @@
 # Changelog
 
+## Unreleased
+
+Merged on `main` since the `mr-gui-v0.1.0-alpha.1` tag (`git log --first-parent`);
+the crates still take version 0.1.0-alpha.1.
+
+- The wallet links `mr-codec` at `2c67cebf` (mnemonic-refugium master, the merge of
+  mr #218), pinned in `Cargo.lock`. The pin has moved several times since the
+  release, first to `93643997` on 2026-11-05.
+- Create's Build my own entry: its refuges and the spending-path menu, seeds and
+  letters (step 4) and backup kits (step 6). A preset gives one person several
+  roles and pre-fills its People rows.
+- Create steps 6 to 9: Engrave is an engraving workflow (a kit payload plan for
+  the SeedHammer, its Payload Digest to compare, a tick per card), then the
+  closing sitting, Register signers and First address, the ready note, a
+  first-open explainer ("How Refugium works") and hover definitions.
+- The offline Sitting hand-off: Create exports a plan, starts `mr-sitting sit` in
+  a terminal (or shows the command to copy) and mints from the hand-back it
+  writes; the phone wallet (hot card) and the closing check. The separate Sitting
+  build of mr-gui is removed.
+- Save and load: Create and Restore work is kept in password-sealed save files
+  (Argon2id, XChaCha20-Poly1305), one Refugium per file, with Save as, an item
+  list, Close and Delete, the last file the Open dialog starts with, and warnings
+  for a synced folder and a weak password. Opening a minted, unengraved Refugium
+  asks first.
+- The v1 screen set in a new shell (the wallet screen, Receive, Send and their
+  actions), the grid as the dashboard's body, a three-panel "How Refugium works"
+  on Start, and the wallet screen's variant notice with "Move them into this
+  wallet".
+- Send shows the actual fee rate (sat/vB), keeps change in the From member's
+  refuge and withholds a Review whose coins a Refresh no longer lists; Receive
+  warns for a card minted with no open file.
+- A text field refuses and clears an over-long value (past 200, 4,096 or 16,384
+  characters by field); a password field takes at most 100 characters.
+
 ## refugium-wallet [0.1.0-alpha.1] — 2026-11-04
 
 Pre-release; not v0.1.0. The workspace crates (`mr-gui`, `refugium-node`,
 `refugium-view`) take version 0.1.0-alpha.1.
 
-- The wallet links `mr-codec` at `93643997` (pinned in `Cargo.lock`), not at the
+- The wallet links `mr-codec` at `eddde265` (pinned in `Cargo.lock`), not at the
   mr 0.1.0-alpha.1 release of mnemonic-refugium.
 - The connected signet round supports public setup creation, restore/watch,
   balance, receive and unsigned PSBT export (see README status).

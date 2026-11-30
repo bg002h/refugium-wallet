@@ -6,9 +6,11 @@ bundle backs up every epoch of a wallet set, and the app shows where your coins 
 and what to do before each epoch opens to your heirs.
 
 Status: early implementation, pre-release 0.1.0-alpha.1 (not v0.1.0). The connected signet round supports public setup
-creation, restore/watch, balance, receive and unsigned PSBT export. Profile
-dashboards and the older wizard still use fixtures; offline Sitting, encrypted
-profile storage and device integration remain separate planned work.
+creation (with the engrave step and the hand-off to the offline Sitting),
+restore/watch, balance, receive and unsigned PSBT export, and Create and Restore
+work can be kept in password-sealed save files. Profile dashboards and the older
+wizard still use fixtures; encrypted profile storage and device integration
+remain separate planned work.
 Process: brainstorm, spec, plan, then code.
 
 Developers and new agents should start with [AGENTS.md](AGENTS.md), which routes
@@ -36,13 +38,40 @@ cargo run -p mr-gui -- --software-render  # skip femtovg (OpenGL)
 cargo run -p mr-gui -- --diagnostic       # progress and failures on stderr
 cargo run -p mr-gui -- --check-libs       # Linux: report missing window-system/GL libraries
 cargo run -p mr-gui -- --screenshot DIR [SCALE]   # headless PNGs of the shell screens
+cargo run -p mr-gui -- --version          # version and the commit it was built from
 ```
 
-The app writes no application log file. It does persist remembered cookie paths
-(not cookie contents) and scan records in its platform config directory, and
-explicit saves write kit notes or binary unsigned PSBTs. Core owns the watch
-wallet files and descriptor/import effects. These stores are distinct from the
-planned encrypted profile storage.
+**The offline Sitting.** The seeds are made by `mr-sitting`, from
+mnemonic-refugium (its README has the install line), not by mr-gui. Create
+exports a plan and starts `mr-sitting sit` in a terminal: mr-gui looks for
+`x-terminal-emulator` and `mr-sitting` on its `PATH` (absolute entries only)
+and runs `mr-sitting` with that `PATH` and an otherwise cleared environment, so
+both must be installed there; when either is missing, or off Linux, it shows the
+command to copy and run yourself. It then reads the hand-back the sitting
+writes. In step 6, mr-gui saves the kit payload plan file, which `mr-sitting
+kit-write --kit FILE` writes to the SeedHammer (in BOOTSEL mode, with picotool
+on `PATH`) on the offline computer.
+
+The app writes no application log file. In its platform config directory
+(Unix `$XDG_CONFIG_HOME/refugium/`, else `~/.config/refugium/`; macOS
+`~/Library/Application Support/Refugium/`; Windows `%APPDATA%\Refugium\`) it
+keeps:
+
+- `cookie-paths`: remembered cookie-file paths (not cookie contents);
+- `scan-records` (and its `scan-records.lock`): when each watch wallet's last
+  scan ended (or that a scan is pending);
+- `app-settings`: the hover-definitions switch, whether the intro showed, and
+  which Refugia were explained (as SHA-256 hashes, no set id in clear);
+- `grid-settings`: each Refugium's grid order (and your own order) and its
+  dismissed banners (as SHA-256 hashes, no coin or set id in clear);
+- `last-save-path`: the path of the last save file opened or created.
+
+Explicit saves write, where the holder chooses: password-sealed save files
+(Argon2id and XChaCha20-Poly1305, always 4,194,336 bytes, mode 0600 on Unix)
+holding Create and Restore work, kit notes, kit payload plans, the Sitting's
+plan files, signer registration files and binary unsigned PSBTs. Core owns the
+watch wallet files and descriptor/import effects. These stores are distinct from
+the planned encrypted profile storage.
 
 A crash or failed start is reported through a short message window or stderr.
 Fontconfig and some GL drivers can also write caches, and `--screenshot DIR`
@@ -69,9 +98,11 @@ scripts/g13-repro.sh [target ...]              # G-13: two clean stores per targ
                                                # user namespaces, /var/lib/refugium-g13-build)
 scripts/g8-portable-check.sh BINARY            # G-8: glibc <= 2.28, DT_NEEDED allow-list
 scripts/ci-fetch.sh [--nix]                    # CI: the one online, credentialed step
+scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
+                                               # 31.1.0 or 26.0.0 (CI: the nightly regtest job)
 ```
 
-Windows: `tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
+Windows: `crates/mr-gui/tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
 the `x86_64-pc-windows-gnu` host toolchain. Locally it cross-builds in the devShell
 (`cargo test --target x86_64-pc-windows-gnu -p mr-gui --test gui_tests

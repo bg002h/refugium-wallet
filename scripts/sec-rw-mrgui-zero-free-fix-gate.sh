@@ -152,14 +152,15 @@ part_proof() {
   plant "$t" "$ZF" "$PHALF"; run "$t" phalf; rc=$?
   expect_fail PHALF phalf 'freed block keeps 2048 of 4096 bytes nonzero'
   for r in zf_free_zeroes_whole_block zf_realloc_grow_zeroes_old zf_realloc_shrink_zeroes_old \
-    zf_main_installs_zero_free; do row_fails PHALF phalf "$r"; done; unplant "$t"
+    zf_main_installs_zero_free zf_zxcvbn_frees_no_password zf_create_draft_frees_no_name; do row_fails PHALF phalf "$r"; done; unplant "$t"
   plant "$t" "$ZF" "$PSKIP"; run "$t" pskip; rc=$?
   expect_fail PSKIP pskip 'freed block keeps 32 of 4096 bytes nonzero'
-  for r in zf_free_zeroes_whole_block zf_realloc_grow_zeroes_old zf_realloc_shrink_zeroes_old; do
+  for r in zf_free_zeroes_whole_block zf_realloc_grow_zeroes_old zf_realloc_shrink_zeroes_old zf_zxcvbn_frees_no_password zf_create_draft_frees_no_name; do
     row_fails PSKIP pskip "$r"; done; unplant "$t"
   plant "$t" "$ZF" "$PINNER"; run "$t" pinner; rc=$?
   expect_fail PINNER pinner 'old block keeps 4096 of 4096 bytes nonzero'
-  row_fails PINNER pinner zf_realloc_grow_zeroes_old; row_fails PINNER pinner zf_realloc_shrink_zeroes_old; unplant "$t"
+  for r in zf_realloc_grow_zeroes_old zf_realloc_shrink_zeroes_old zf_zxcvbn_frees_no_password zf_create_draft_frees_no_name; do
+    row_fails PINNER pinner "$r"; done; unplant "$t"
   plant "$t" "$ZF" "$PFREEFAIL"; run "$t" pfreefail; rc=$?
   expect_fail PFREEFAIL pfreefail 'the old block was freed when the resize failed'
   row_fails PFREEFAIL pfreefail zf_realloc_fail_keeps_block; unplant "$t"

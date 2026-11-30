@@ -738,7 +738,7 @@ impl CreateModel {
         if !replace && path.exists() {
             return super::SaveResult::AskReplace;
         }
-        match std::fs::write(path, &file.bytes) {
+        match crate::saveload::file::write_private(path, &file.bytes) {
             Ok(()) => {
                 self.registration_saved(&path.display().to_string());
                 super::SaveResult::Saved

@@ -201,7 +201,7 @@ enum Fake {
     /// other strings (mr1: the own-wallet field and the horizon leave the set id).
     SameSetId,
     /// Each of `warnings` as `warning: <entry>` (through `Report::warn`),
-    /// then the failure line `mr: <failure>`, with a code from 1 to 64 (R-7).
+    /// then the failure line `mr: <failure>`, with code 1 or 2 (R-7).
     Warned {
         code: u8,
         failure: &'static str,
@@ -247,11 +247,9 @@ impl CreateApi for Recorder {
                 report: Report::default(),
                 result: Ok((0, None)),
             },
-            // mr's refusals of a create request are mostly invalid input (exit 2),
-            // the path call's among them (exit-code spec §7g).
             Some(Fake::Refused(m)) => Outcome {
                 report: Report::default(),
-                result: Err(MrFailure::invalid(m)),
+                result: Err(MrFailure::fail(m)),
             },
             Some(Fake::Usage(m)) => {
                 let mut report = Report::default();
@@ -271,9 +269,9 @@ impl CreateApi for Recorder {
                     report.warn(*w);
                 }
                 let failure = match code {
-                    1..=63 => MrFailure::with_code(code, failure),
-                    64 => MrFailure::usage(failure),
-                    other => panic!("Fake::Warned takes a code from 1 to 64, not {other}"),
+                    1 => MrFailure::fail(failure),
+                    2 => MrFailure::usage(failure),
+                    other => panic!("Fake::Warned takes code 1 or 2, not {other}"),
                 };
                 Outcome {
                     report,
@@ -1536,47 +1534,6 @@ fn step3_seat_blocks() {
     assert!(b.iter().all(|b| b.path.is_none()));
 }
 
-/// Exit-code review M2: mr's path line counts only under a code with the INVALID bit
-/// (mr's class for it). The same line under 1, 8 or 64 is another result: no paths.
-#[test]
-fn step3_path_line_only_under_invalid() {
-    const LINE: &str = "create needs a key for every seat: --keys @j=KEY …, typed @0 at \
-                        m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a seed";
-    let api = Recorder::default();
-    let (node, _sc) = connected(100);
-    for code in [1u8, 8, 64] {
-        let mut m = owner_heir();
-        api.fake(Fake::Warned {
-            code,
-            failure: LINE,
-            warnings: &[],
-        });
-        open_step3(&mut m, &node, &api);
-        assert!(
-            matches!(m.path_line(&node), PathLine::Other { .. }),
-            "code {code}"
-        );
-        assert!(
-            m.seat_blocks(&node).iter().all(|b| b.path.is_none()),
-            "code {code}: no path"
-        );
-    }
-    // Under 2 (and 18, a sum holding it) the same line gives the paths.
-    for code in [2u8, 18] {
-        let mut m = owner_heir();
-        api.fake(Fake::Warned {
-            code,
-            failure: LINE,
-            warnings: &[],
-        });
-        open_step3(&mut m, &node, &api);
-        assert!(
-            matches!(m.path_line(&node), PathLine::Paths { .. }),
-            "code {code}"
-        );
-    }
-}
-
 // Runs at tip 324,700 (`connected(TIP.blocks)`). Its 4-line count holds only at that
 // tip: at height 100 mr adds two tip warnings and gives 6 lines.
 #[test]
@@ -1891,7 +1848,7 @@ fn create_tip_note_under_last_tip_warning() {
     // Place 4.
     let mut m = example();
     api.fake(Fake::Warned {
-        code: 64,
+        code: 2,
         failure: "usage (constructed)",
         warnings: TWO,
     });
@@ -2419,21 +2376,8 @@ fn mint_refusal_lead() {
         at(LEAD_ROW5, 2),
         "the first matching line, not the last"
     );
-    let usage = Shown::new(64, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
-    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 64");
-    let internal = Shown::new(101, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
-    assert!(
-        create::refusal::lead_of(&m, &internal).is_none(),
-        "code 101"
-    );
-    // Any refusal class leads: invalid (2), refused (8), a sum.
-    for code in [2u8, 8, 10] {
-        let shown = Shown::new(code, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
-        assert!(
-            create::refusal::lead_of(&m, &shown).is_some(),
-            "code {code}"
-        );
-    }
+    let usage = Shown::new(2, Panel::new("", "", &format!("mr: {LEAD_ROW3_LINE}\n")));
+    assert!(create::refusal::lead_of(&m, &usage).is_none(), "code 2");
 }
 
 #[test]
@@ -2947,13 +2891,6 @@ fn create_action_bar() {
         Some("Minted. Change the setup to mint again.")
     );
     assert!(m.open_step(5));
-    // C9-3 item 7: "Continue to Engrave" waits for step 5's card check.
-    let bar = m.action_bar(&node);
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to Engrave", Some(6), false))
-    );
-    m.set_card_checked(true);
     let bar = m.action_bar(&node);
     assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(4), true)));
     // C9-16 row 9 (C9-3 item 3): step 5's primary is "Continue to Engrave", and step 4's Save is
@@ -3829,6 +3766,8 @@ fn create_step4_save_text_file() {
     assert_eq!(read(&path), "older");
     assert_eq!(m.save(&path, true), SaveResult::Saved);
     assert_eq!(read(&path), want);
+    #[cfg(unix)]
+    mode600(&path);
     // Mint again with no change: the same card, still saved.
     mint(&mut m, &mut node, &sc, &api);
     assert!(!m.needs_close_question());
@@ -4371,7 +4310,7 @@ fn create_step4_minted_seeds_legend() {
     let v = m.minted().unwrap();
     assert!(
         v.legend.contains(
-            &"`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
+            &"`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
         ),
         "{:?}",
         v.legend
@@ -4695,7 +4634,6 @@ fn step5_bar_save_gate() {
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
     assert!(m.minted().is_some(), "minted under --same-seed");
     assert!(m.open_step(5));
-    m.set_card_checked(true);
     // C9-16 row 9: the Save button is the secondary, its gate and reason unchanged; the
     // primary is "Continue to Engrave".
     let save = |m: &CreateModel, node: &Node| {
@@ -4851,7 +4789,7 @@ fn step5_kit_cards_example() {
     assert_eq!(s.checklist[0], "closing checklist:");
     assert!(s.checklist.len() > 1);
     assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
-    // C9-16 row 8: no end note (C9-3 item 7).
+    // C9-16 row 8: no end note (C9-3 item 5).
     assert!(!format!("{s:?}").contains("Create ends here"));
 }
 
@@ -5148,11 +5086,9 @@ fn create_gating_order() {
 
 #[test]
 fn create_steps_6_to_9_gated() {
-    // C9-16 row 1: with a Minted card and nothing ticked but step 5's card check (C9-3 item 7),
-    // step 6 opens and steps 7 to 9 are locked with T-CE-40.
+    // C9-16 row 1: with a Minted card and nothing ticked, step 6 opens and steps 7 to 9 are
+    // locked with T-CE-40.
     let (mut m, _) = minted_example();
-    assert!(!m.rail()[5].open, "step 6 waits for the card check");
-    m.set_card_checked(true);
     let rail = m.rail();
     assert_eq!(rail.len(), 9);
     assert!(rail[5].open, "step 6");
@@ -6580,8 +6516,8 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
 }
 
 /// The closing checklist's verify line glosses `SEEDS_YOU_HOLD` (mr-codec
-/// from 3815bb4e; the pin 32dab049 does not; the wording after SEEDS_YOU_HOLD is the pin e2693729's, which names
-/// `--passphrase-stdin`), and the Create screen, the
+/// from 3815bb4e; the pin 32dab049 does not; the wording after SEEDS_YOU_HOLD is mr's as of mr#248,
+/// pin e1ac3d9c, accepted by the coordinator ruling of 2026-11-30), and the Create screen, the
 /// Minted panel and "Save as text file" show that one line alike.
 #[test]
 fn step5_verify_line_glosses_seeds_you_hold() {
@@ -6592,9 +6528,10 @@ fn step5_verify_line_glosses_seeds_you_hold() {
         line.starts_with(
             "  - this set is unrecoverable until this card is engraved and `mr verify "
         ) && line.contains(
-            ", SEEDS_YOU_HOLD every seed your role lists, one seed per line (a seed with a passphrase \
-                 adds `--passphrase-stdin N`, N its position among the seeds typed, and its passphrase on the line \
-                 after the empty line that ends the seeds)"
+            ", SEEDS_YOU_HOLD every seed your role lists, one seed per line \
+                 (a seed with a passphrase adds `--passphrase-stdin N`, N its position among the seeds typed, \
+                 and its passphrase on the line after the empty line that ends the seeds), \
+                 and KEY_1, KEY_2 and so on the record or plate of each seat, one quoted value each"
         ),
         "the checklist's first line: {line}"
     );
@@ -6702,4 +6639,15 @@ fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
     assert!(m.open_step(4));
     let b = m.action_bar(&node).mint_secondary.expect("button");
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
+    );
 }

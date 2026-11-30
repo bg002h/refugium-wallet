@@ -2,7 +2,7 @@
 // subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
 // the stand-in button of the built Send gate until B3b.
 import { Theme } from "theme.slint";
-import { FocusRing, HoverTip, IceButton } from "widgets.slint";
+import { FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
 import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
@@ -305,7 +305,42 @@ component DateTile inherits Rectangle {
     }
 }
 
-// One deposit lane (D3): the coin, its bar on the time axis, its own line.
+// A lane's bar on the time axis (D3).
+component LaneBar inherits Rectangle {
+    in property <bool> bar;
+    in property <float> x0;
+    in property <float> x1;
+    height: 14px;
+    Rectangle {
+        y: 3px;
+        height: 8px;
+        border-radius: Theme.r-4;
+        background: Theme.line;
+    }
+    if root.bar: Rectangle {
+        x: parent.width * root.x0;
+        y: 3px;
+        width: max(4px, parent.width * (root.x1 - root.x0));
+        height: 8px;
+        border-radius: Theme.r-4;
+        background: Theme.ice;
+    }
+    Rectangle {
+        x: parent.width * 0.5;
+        width: 2px;
+        background: Theme.text;
+    }
+}
+
+// A lane's own line.
+component LaneNote inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+// One deposit lane of the narrow window (D3): the coin, its bar on the time axis, its own line under it.
 component Lane inherits HorizontalLayout {
     in property <string> amount;
     in property <string> note;
@@ -331,38 +366,12 @@ component Lane inherits HorizontalLayout {
             color: Theme.caption;
         }
     }
+    // Board D3 (G2-W10): the bar, then the lane's own line at its right; stacked in the narrow window.
     VerticalLayout {
         spacing: Theme.sp-4;
         horizontal-stretch: 1;
-        Rectangle {
-            height: 14px;
-            Rectangle {
-                y: 3px;
-                height: 8px;
-                border-radius: Theme.r-4;
-                background: Theme.line;
-            }
-            if root.bar: Rectangle {
-                x: parent.width * root.x0;
-                y: 3px;
-                width: max(4px, parent.width * (root.x1 - root.x0));
-                height: 8px;
-                border-radius: Theme.r-4;
-                background: Theme.ice;
-            }
-            Rectangle {
-                x: parent.width * 0.5;
-                width: 2px;
-                background: Theme.text;
-            }
-        }
-        Text {
-            text: root.note;
-            font-family: Theme.body;
-            font-size: Theme.body-min;
-            color: Theme.text-muted;
-            wrap: word-wrap;
-        }
+        LaneBar { bar: root.bar; x0: root.x0; x1: root.x1; }
+        LaneNote { text: root.note; }
     }
 }
 
@@ -381,6 +390,22 @@ component RingCard inherits Card {
             alignment: center;
             if ShellBridge.wallet-is-wait: WaitRing { }
             if !ShellBridge.wallet-is-wait: DateTile { }
+        }
+        // G2-W8 (board D4): the tile's caption, and under it the date's state.
+        if !ShellBridge.wallet-is-wait && ShellBridge.wallet-tile-caption != "": Text {
+            text: ShellBridge.wallet-tile-caption;
+            horizontal-alignment: center;
+            font-family: Theme.mono;
+            font-size: Theme.body-min;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        if !ShellBridge.wallet-is-wait && ShellBridge.wallet-tile-state != "": Text {
+            text: ShellBridge.wallet-tile-state;
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: Theme.caption;
         }
         if ShellBridge.wallet-is-wait && ShellBridge.wallet-left != "": Text {
             text: ShellBridge.wallet-left + " blocks left";
@@ -412,6 +437,14 @@ component LanesCard inherits Card {
     in property <bool> narrow;
         if ShellBridge.wallet-is-wait: CardHeading { text: "Each deposit's wait"; }
         if !ShellBridge.wallet-is-wait: CardHeading { text: "Who can spend, and from when"; }
+        // G2-W8 (board D4): the lead of the table.
+        if !ShellBridge.wallet-is-wait && ShellBridge.wallet-who-lead != "": Text {
+            text: ShellBridge.wallet-who-lead;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
         for line in ShellBridge.wallet-deposits: Text {
             text: line;
             font-family: Theme.body;
@@ -419,20 +452,70 @@ component LanesCard inherits Card {
             color: Theme.text;
             wrap: word-wrap;
         }
-        if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes.length > 0 && !root.narrow: HorizontalLayout {
-            spacing: Theme.sp-12;
-            Rectangle { width: 150px; }
-            HorizontalLayout {
-                horizontal-stretch: 1;
-                alignment: space-between;
-                ColHead { text: root.medium ? "12 mo ago" : "12 months ago"; }
-                if !root.medium: ColHead { text: "6 months ago"; }
-                ColHead { text: "Today"; }
-                if !root.medium: ColHead { text: "in 6 months"; }
-                ColHead { text: root.medium ? "in 12 mo" : "in 12 months"; }
+        // G2-W10 (board D3): the lanes' caption under the lead.
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes-caption != "": Text {
+            text: ShellBridge.wallet-lanes-caption;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        // Board D3 (G2-W10): one grid, so the axis labels, the bars and each lane's own line share columns.
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-lanes.length > 0 && !root.narrow: GridLayout {
+            spacing-horizontal: Theme.sp-12;
+            spacing-vertical: Theme.sp-12;
+            Rectangle { row: 0; col: 0; width: 150px; }
+            // The labels stand where the bar's own fractions put them (Today is the bar's 0.5 mark).
+            Rectangle {
+                row: 0;
+                col: 1;
+                horizontal-stretch: 3;
+                preferred-width: 0px;
+                height: 16px;
+                ColHead { x: 0px; text: root.medium ? "12 mo ago" : "12 months ago"; }
+                if !root.medium: ColHead { x: parent.width * 0.25 - self.width * 0.25; text: "6 months ago"; }
+                ColHead { x: parent.width * 0.5 - self.width * 0.5; text: "Today"; }
+                if !root.medium: ColHead { x: parent.width * 0.75 - self.width * 0.75; text: "in 6 months"; }
+                ColHead { x: parent.width - self.width; text: root.medium ? "in 12 mo" : "in 12 months"; }
+            }
+            Rectangle { row: 0; col: 2; horizontal-stretch: 2; preferred-width: 0px; }
+            for l[i] in ShellBridge.wallet-lanes: VerticalLayout {
+                row: i + 1;
+                col: 0;
+                width: 150px;
+                alignment: start;
+                Text {
+                    text: l.amount;
+                    font-family: Theme.mono;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: l.oldest ? "oldest: the ring" : "its own wait";
+                    font-family: Theme.body;
+                    font-size: Theme.tag-min;
+                    color: Theme.caption;
+                }
+            }
+            for l[i] in ShellBridge.wallet-lanes: LaneBar {
+                row: i + 1;
+                col: 1;
+                horizontal-stretch: 3;
+                preferred-width: 0px;
+                bar: l.bar;
+                x0: l.x0;
+                x1: l.x1;
+            }
+            for l[i] in ShellBridge.wallet-lanes: LaneNote {
+                row: i + 1;
+                col: 2;
+                horizontal-stretch: 2;
+                preferred-width: 0px;
+                text: l.note;
             }
         }
-        if ShellBridge.wallet-is-wait: VerticalLayout {
+        if ShellBridge.wallet-is-wait && root.narrow: VerticalLayout {
             spacing: Theme.sp-12;
             for l in ShellBridge.wallet-lanes: Lane {
                 amount: l.amount;
@@ -445,7 +528,11 @@ component LanesCard inherits Card {
         }
         if !ShellBridge.wallet-is-wait: VerticalLayout {
             spacing: Theme.sp-6;
-            for w in ShellBridge.wallet-who: HorizontalLayout {
+            for w in ShellBridge.wallet-who: VerticalLayout {
+              spacing: Theme.sp-6;
+              // Board D4: a rule above each row.
+              Rectangle { height: 1px; background: Theme.line-soft; }
+              HorizontalLayout {
                 spacing: Theme.sp-12;
                 Text {
                     text: w.who;
@@ -464,6 +551,7 @@ component LanesCard inherits Card {
                     wrap: word-wrap;
                     horizontal-stretch: 2;
                 }
+              }
             }
         }
 }
@@ -557,9 +645,12 @@ component ActionsCard inherits Card {
         // actions on the coins (Refresh the wait, Move forward).
         for c in ShellBridge.wallet-action-controls: VerticalLayout {
             spacing: Theme.sp-6;
-            HorizontalLayout {
-                spacing: Theme.sp-16;
-                // Capped at its own height: the row is as tall as its reason, and the button keeps its natural 44 px (S-10).
+            // G2-C7 (board D4): a rule between the actions.
+            if c.idx != ShellBridge.wallet-action-controls[0].idx: Rectangle { height: 1px; background: Theme.line-soft; }
+            VerticalLayout {
+                spacing: Theme.sp-6;
+                HorizontalLayout {
+                alignment: start;
                 WizButton {
                     max-height: Theme.min-target;
                     fit-label: true;
@@ -584,13 +675,13 @@ component ActionsCard inherits Card {
                         }
                     }
                 }
+                }
+                // Board D4: the reason stands under its button.
                 Text {
                     text: c.idx == 1 && c.enabled && !BalanceBridge.send-enabled ? BalanceBridge.send-reason : c.line;
                     font-family: Theme.body;
                     font-size: Theme.body-size;
                     color: Theme.text-muted;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
                     wrap: word-wrap;
                 }
             }
@@ -642,17 +733,27 @@ component ActivityCard inherits Card {
                     ColHead { text: "WHEN"; width: 96px; }
                     ColHead { text: "WHAT"; horizontal-stretch: 1; }
                     ColHead { text: "AMOUNT"; width: 130px; horizontal-alignment: right; }
+                    // G2-C6: a gap, so "AMOUNT" and "OPENS" do not run together.
+                    Rectangle { width: Theme.sp-8; }
                     ColHead { text: "OPENS"; width: 150px; }
                 }
                 for a in ShellBridge.wallet-activity: VerticalLayout {
                     if root.narrow: VerticalLayout {
                         spacing: Theme.sp-2;
-                        Text {
-                            text: a.what;
-                            font-family: Theme.body;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
+                        HorizontalLayout {
+                            spacing: Theme.sp-4;
+                            Rectangle {
+                                width: 16px;
+                                if a.received: Icon { d: "M12 4v12 M6 10l6 6 6-6 M5 20h14"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
+                            }
+                            Text {
+                                text: a.what;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
                         }
                         Text {
                             text: a.amount;
@@ -679,20 +780,30 @@ component ActivityCard inherits Card {
                         color: Theme.text-muted;
                         wrap: word-wrap;
                     }
-                    VerticalLayout {
+                    HorizontalLayout {
                         horizontal-stretch: 1;
-                        Text {
-                            text: a.what;
-                            font-family: Theme.body;
-                            font-size: Theme.body-min;
-                            color: Theme.text;
-                            wrap: word-wrap;
+                        spacing: Theme.sp-4;
+                        // G2-C3: a fixed 16 px slot, the Receive arrow in it for a receipt from outside, so every
+                        // row's text aligns.
+                        Rectangle {
+                            width: 16px;
+                            if a.received: Icon { d: "M12 4v12 M6 10l6 6 6-6 M5 20h14"; width: 14px; height: 14px; y: 2px; stroke: Theme.text-muted; }
                         }
-                        if a.block != "": Text {
-                            text: a.block;
-                            font-family: Theme.body;
-                            font-size: Theme.tag-min;
-                            color: Theme.caption;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text {
+                                text: a.what;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
+                            if a.block != "": Text {
+                                text: a.block;
+                                font-family: Theme.body;
+                                font-size: Theme.tag-min;
+                                color: Theme.caption;
+                            }
                         }
                     }
                     Text {
@@ -704,6 +815,7 @@ component ActivityCard inherits Card {
                         color: Theme.text;
                         wrap: word-wrap;
                     }
+                    Rectangle { width: Theme.sp-8; }
                     // H1: the short form "block H, about Mon YYYY"; the pointer shows mr's full form.
                     HoverTip {
                         width: 150px;
@@ -877,10 +989,6 @@ export component WalletScreen inherits RoundPage {
                     CalendarIcon { name: "Opens on a date"; width: 30px; height: 30px; stroke: Theme.frost; }
                 }
                 PageTitle { text: ShellBridge.wallet-heading; horizontal-stretch: 0; }
-                if ShellBridge.wallet-body && ShellBridge.wallet-tag != "": VerticalLayout {
-                    alignment: center;
-                    StatePill { text: ShellBridge.wallet-tag; kind: ShellBridge.wallet-tag-kind; }
-                }
                 Rectangle { horizontal-stretch: 1; }
             }
             if ShellBridge.wallet-body: VerticalLayout {
@@ -966,12 +1074,23 @@ export component WalletScreen inherits RoundPage {
                 }
             }
         }
-        Text {
-            text: ShellBridge.wallet-body ? ShellBridge.wallet-subtitle-full : ShellBridge.wallet-subtitle;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text-muted;
-            wrap: word-wrap;
+        // G2-C5 (boards D3, D4): the state pill stands after the subtitle, on its line.
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            Text {
+                text: ShellBridge.wallet-body ? ShellBridge.wallet-subtitle-full : ShellBridge.wallet-subtitle;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+                horizontal-stretch: 0;
+                vertical-alignment: center;
+            }
+            if ShellBridge.wallet-body && ShellBridge.wallet-tag != "": VerticalLayout {
+                alignment: center;
+                StatePill { text: ShellBridge.wallet-tag; kind: ShellBridge.wallet-tag-kind; }
+            }
+            Rectangle { horizontal-stretch: 1; }
         }
         // Canvas Q10 (boards win, G2-W4): the boards draw no plain line, no "Show details" and no mr
         // label on the wallet screen; the subtitle, the picture cards and the lanes carry the facts.
@@ -1007,8 +1126,8 @@ export component WalletScreen inherits RoundPage {
         // who can spend and from when; the cards stack in the narrow window.
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && !root.narrow: HorizontalLayout {
             spacing: Theme.sp-16;
-            RingCard { horizontal-stretch: 1; }
-            LanesCard { horizontal-stretch: 2; medium: root.medium; narrow: root.narrow; }
+            RingCard { horizontal-stretch: 1; preferred-width: 0px; }
+            LanesCard { horizontal-stretch: 2; preferred-width: 0px; medium: root.medium; narrow: root.narrow; }
         }
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && root.narrow: VerticalLayout {
             spacing: Theme.sp-16;

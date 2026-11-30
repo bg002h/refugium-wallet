@@ -266,7 +266,7 @@ impl RestoreApi for Recorder {
             },
             Some(Fake::Refused(m)) => Outcome {
                 report: Report::default(),
-                result: Err(MrFailure::invalid(m)),
+                result: Err(MrFailure::fail(m)),
             },
             Some(Fake::Usage(m)) => Outcome {
                 report: Report::default(),
@@ -734,8 +734,6 @@ fn restore_request_fields_exhaustive() {
         more,
         keys,
         seeds,
-        passphrase,
-        passphrase_flag,
         height,
         time,
         horizon,
@@ -748,6 +746,8 @@ fn restore_request_fields_exhaustive() {
         heir_file,
         no_child_discovery,
         accept_unconfirmed_seeds,
+        passphrase,
+        passphrase_flag,
         seat_checks,
     } = &e;
     assert_eq!(*card, [CARD]);
@@ -760,9 +760,6 @@ fn restore_request_fields_exhaustive() {
     assert!(seeds.seeds.is_empty());
     assert!(seeds.seed_language.is_empty());
     assert!(seeds.accept_seed_language.is_empty());
-    assert!(passphrase.is_empty());
-    assert!(passphrase_flag.is_empty());
-    assert!(!*accept_unconfirmed_seeds);
     assert_eq!(*horizon, None);
     assert_eq!(*epochs, None);
     assert!(!*exhaustive);
@@ -772,6 +769,9 @@ fn restore_request_fields_exhaustive() {
     assert_eq!(*try_seatings, None);
     assert_eq!(*heir_file, None);
     assert!(!*no_child_discovery);
+    assert!(!*accept_unconfirmed_seeds);
+    assert!(passphrase.is_empty());
+    assert!(passphrase_flag.is_empty());
 }
 
 // ---- Step 5, Check ---------------------------------------------------------------

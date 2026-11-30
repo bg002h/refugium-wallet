@@ -850,11 +850,55 @@ fn scpp_epoch_values_until_next_recheck() {
         .unwrap();
     let before = b.epoch_values(&m, &node).unwrap().clone();
     assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
-    // A Receive read refreshes neither.
+    // A Receive read whose d did not move (2 again, at its own tip) replaces neither, and asks
+    // no o (Brian 2026-11-28, superseding `screens-plan-r2-n2` for Receive).
     sc.clear();
-    script_receive_at(&sc, 0);
-    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    script_receive(
+        &sc,
+        u64::from(support::TIP_HEIGHT) + 3,
+        &[addr(0, 0)],
+        &["0.00000000"],
+    );
+    let same = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 9 }));
+    receive_read(&mut b, &m, &mut node, &sc, &same).unwrap();
     assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    assert_eq!(
+        same.requests().iter().map(|r| r.1).collect::<Vec<_>>(),
+        [180],
+        "d only"
+    );
+    // One whose d moved replaces refuge 0's d, o and tip with its own, o asked at that tip.
+    sc.clear();
+    let h = support::TIP_HEIGHT + 5;
+    script_receive(&sc, u64::from(h), &[addr(0, 0)], &["0.00000000"]);
+    let moved = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 3 } else { 2 }));
+    receive_read(&mut b, &m, &mut node, &sc, &moved).unwrap();
+    assert_eq!(
+        moved
+            .requests()
+            .iter()
+            .map(|r| (r.0, r.1, r.2, r.3))
+            .collect::<Vec<_>>(),
+        [
+            (None, 180, h, support::TIP_TIME),
+            (None, 0, h, support::TIP_TIME)
+        ]
+    );
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.o.clone(), held.blocks, held.mediantime),
+        (
+            vec![FirstEpoch::Epoch(3)],
+            vec![FirstEpoch::Epoch(2)],
+            u64::from(h),
+            u64::from(support::TIP_TIME)
+        )
+    );
+    assert_eq!(
+        held.kind(0, 2),
+        Some(Kind::InsideLead),
+        "kinds from the new o and d"
+    );
     // The next Recheck balance read replaces them.
     sc.clear();
     let second = FakeEpochs::new(|_, _| FirstEpoch::None);
@@ -962,6 +1006,8 @@ impl<'a> Wal<'a> {
                 sats,
                 confirmations,
                 block_time: None,
+                change: false,
+                from_me: None,
             })
             .collect();
         wallet_screen(&WalletInput {
@@ -1271,22 +1317,22 @@ fn scpp_wallet_cards() {
     assert_eq!(
         w.screen().card,
         vec![format!(
-            "Every coin in this wallet opens to your heirs at {}.",
-            w.when(1_260_000)
+            "At {}, your heirs can spend every coin in this wallet.",
+            w.about(1_260_000)
         )],
         "T-WS-09"
     );
     assert_eq!(
         Wal::new(DATE_CAL).coins(&coins).screen().card,
-        vec!["Every coin in this wallet opens to your heirs on 2033-05-18.".to_owned()],
+        vec!["On 2033-05-18, your heirs can spend every coin in this wallet.".to_owned()],
         "T-WS-23"
     );
     let w = Wal::new(BOTH_DATES).coins(&coins);
     assert_eq!(
         w.screen().card,
         vec![format!(
-            "Every coin in this wallet opens to your heirs at {} or on 2033-05-18, whichever comes first.",
-            w.when(1_260_000)
+            "At {}, or on 2033-05-18, whichever comes first, your heirs can spend every coin in this wallet.",
+            w.about(1_260_000)
         )],
         "T-WS-30"
     );
@@ -2051,8 +2097,20 @@ fn watching_descs(
     Node,
     refugium_node::fake::ScriptedCore,
 ) {
+    watching_descs_in(restore_set(), descs)
+}
+
+/// [`watching_descs`] on the restore set `m`.
+fn watching_descs_in(
+    mut m: Restore,
+    descs: Vec<mr_codec::api::WatchDescriptor>,
+) -> (
+    BalanceModel,
+    Restore,
+    Node,
+    refugium_node::fake::ScriptedCore,
+) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
@@ -2101,7 +2159,7 @@ fn scp_receive_hands_out_deposit_epoch() {
     for (wallet, shape) in [((0usize, 2u64), None), ((1, 3), Some(1usize))] {
         sc.clear();
         script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
-        let rec = Recording::default();
+        let rec = Recording::deposit_epochs(&[2, 3]);
         receive_read_wallet(
             &mut b,
             &m,
@@ -2215,7 +2273,7 @@ fn scpp_recheck_reruns_receive() {
     );
     let mut core = sc.clone();
     let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &REAL));
-    b.finish_receive(&mut node, done);
+    b.finish_receive(&m, &mut node, done);
     assert!(
         b.refresh_gate(&m, &node).enabled,
         "on again when the second ends"
@@ -2239,6 +2297,167 @@ fn scpp_recheck_reruns_receive() {
         "no amounts, no Receive read"
     );
     assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
+/// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
+/// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read
+/// asks no hand-out and shows T-WS-16, not mr's refusal; the address goes and the chain is spent.
+#[test]
+fn scpp_recheck_receive_epoch_moved() {
+    use refugium_view::balance::ReceiveStart::Recheck;
+    let (mut b, m, mut node, sc, _) = address_ready();
+    let wallet = b.chain_wallet(&m, &node);
+    assert_eq!(wallet, Some((0, 0)), "an address shows");
+    b.set_chain(wallet);
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(b.chain_follow_up(&m, &node), Some((0, 0)));
+    let n = sc.events().len();
+    script_receive_at(&sc, 0);
+    let api = AskingFirst::over(
+        Constructed::failing(1, "a refusal whose `--lead L` fails as printed")
+            .first(FirstEpoch::Epoch(1)),
+    );
+    let call = b
+        .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
+        .unwrap();
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &api));
+    b.finish_receive(&m, &mut node, done);
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(
+        methods_from(&sc, n),
+        [Method::GetBlockchainInfo],
+        "the tip only"
+    );
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(
+        asked.len(),
+        2,
+        "d moved: o asked at the same tip (Brian 2026-11-28)"
+    );
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (None, 180, mr_codec::api::Network::Signet),
+        "refuge 0 at min_lead 180 on signet"
+    );
+    assert_eq!(
+        (asked[1].1, asked[1].2, asked[1].3, asked[1].5),
+        (None, asked[0].2, asked[0].3, 0),
+        "o at the d request's tip"
+    );
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.blocks),
+        (vec![FirstEpoch::Epoch(1)], u64::from(asked[0].2)),
+        "the Receive read's d and tip are held"
+    );
+    assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch I"
+        )]
+    );
+    assert_eq!((r.address, r.shown), (None, None), "the address goes");
+    assert_eq!(r.wallet, Some((0, 0)));
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+    assert!(!rc.enabled, "the card agrees with the panel at once");
+    assert_eq!(rc.line, r.lines[0]);
+    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1), "T-WS-17");
+    assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// The tip went backwards (a reorg, or a node behind the first) since d(0) = 1: at the read's tip
+/// mr's first receivable epoch is 0, below the wallet's e = 1. The address is withheld, as the
+/// wallet screen turns Receive off for e != d (SP-9), with T-WS-16 naming epoch 0.
+#[test]
+fn scpp_receive_tip_back_withholds() {
+    let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 1));
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(0));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (0, 1),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Origin"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((0, 1))));
+}
+
+/// Refuge k = 1: the read asks `first_receivable_epoch` with `shape` Some(1) at `min_lead` 180 on
+/// signet; an epoch moved to 4 shows T-WS-16 with refuge 1's name.
+#[test]
+fn scpp_receive_refuge_1_epoch_moved() {
+    let mut descs = wallet_descs(0, 0);
+    descs.extend(wallet_descs(1, 3));
+    // A card with two refuges, so that refuge 1 has its own name.
+    let (mut b, m, mut node, sc) = watching_descs_in(restore_set_in(send_support::TWO_CARD), descs);
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(4)));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (1, 3),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 2, "d moved: o asked too (Brian 2026-11-28)");
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (Some(1), 180, mr_codec::api::Network::Signet),
+        "shape 1 at min_lead 180 on signet"
+    );
+    assert_eq!(
+        (asked[1].1, asked[1].2, asked[1].5),
+        (Some(1), asked[0].2, 0),
+        "o of shape 1 at the same tip"
+    );
+    // Refuge 1's values are replaced; refuge 0's stay the Recheck balance read's.
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.o.clone()),
+        (
+            vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(4)],
+            vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(4)]
+        )
+    );
+    let refuges = m.kept(&node).unwrap().refuges;
+    let refuge = refuges[1].clone();
+    assert!(!refuge.is_empty() && refuge != refuges[0], "{refuges:?}");
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch IV"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((1, 3))));
 }
 
 /// SP-9: the address stays across a Balance read that does not re-run Receive and goes when the
@@ -2387,7 +2606,7 @@ fn send_wallets(wallets: &[(usize, u64)], coins: (usize, u64)) -> SendFixture {
     send_support::watching_set(descs, &[out])
 }
 
-const CHANGE: &str = "tb1qchangeaddressofd2";
+const CHANGE: &str = "tb1q3gw54sa3f2e4fhluq28vtufql9aak0fl6plun3cp3x4p3ftavjqqaqmt8d";
 
 /// Core's replies of a Build from `coins`' wallet; `change` adds the change address's calls
 /// (the first change address unused) and the change output.
@@ -2412,17 +2631,19 @@ fn script_d2_rest(sc: &ScriptedCore, coins: (usize, u64), change: bool) {
     let parent = format!("wsh(k{}e{})#aaaaaaaa", coins.0, coins.1);
     send_support::script_unspent(sc, &[send_support::out(1, 0, "0.00150000", 3, &[&parent])]);
     if change {
-        send_support::script_funded(sc, "0.00000141", 1);
-        send_support::script_decode(
+        send_support::script_built(
             sc,
+            "0.00000141",
+            1,
             &[(send_support::PAY, "0.00100000"), (CHANGE, "0.00049859")],
             &["0.00150000"],
             "0.00000141",
         );
     } else {
-        send_support::script_funded(sc, "0.00000141", -1);
-        send_support::script_decode(
+        send_support::script_built(
             sc,
+            "0.00000141",
+            -1,
             &[(send_support::PAY, "0.00149859")],
             &["0.00150000"],
             "0.00000141",
@@ -3748,7 +3969,7 @@ fn scpp_continue_off_reasons() {
 
 // ---- E2: Continue's Build job --------------------------------------------------------------
 
-const TARGET: &str = "tb1qtargetofe2";
+const TARGET: &str = "tb1qvnvlycx3rjm64kg3p9npmnhj7vv2mp0v9wxj9je9zq2wm0ynncuqgmt5dk";
 const T_AC_33: &str =
     "The chain moved since you opened this screen. Check what changes and confirm again.";
 
@@ -3782,8 +4003,14 @@ impl ActFx {
             self.sc
                 .reply_text(Method::GetReceivedByAddress, "0.00000000");
             self.sc.reply_text(Method::ListUnspent, &unspent(outs));
-            send_support::script_funded(&self.sc, "0.00000141", -1);
-            send_support::script_decode(&self.sc, &[(TARGET, sum)], inputs, "0.00000141");
+            send_support::script_built(
+                &self.sc,
+                "0.00000141",
+                -1,
+                &[(TARGET, sum)],
+                inputs,
+                "0.00000141",
+            );
         }
     }
 
@@ -4068,6 +4295,167 @@ fn scpp_continue_target_hand_out() {
             "{kind:?} from wallet ({k}, {e}): epoch, shape, change, min_lead, no deadline"
         );
         assert_eq!(*fake.slots.lock().unwrap(), [0], "slot 0");
+    }
+}
+
+/// Bug hunt 2026-11-25 wallet#3: Refresh the wait and Move forward check the decoded PSBT as the
+/// move-in does: a PSBT that pays an address other than the one mr and Core agreed on, adds an
+/// output, or spends other outputs than the swept ones is not kept (no step 2, T-VM's check
+/// text); the honest PSBT still reaches step 2.
+#[test]
+fn scpp_continue_psbt_checked() {
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    // (kind, from epoch) as in scp_refresh_accept_deadline_only_when_acknowledged and
+    // scpp_continue_target_hand_out.
+    for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
+        // (what the decoded PSBT pays, its inputs' amounts, whether step 2 shows)
+        #[allow(clippy::type_complexity)]
+        let cases: [(&[(&str, &str)], &[&str], bool); 6] = [
+            (&[(TARGET, "0.00149859")], &["0.00150000"], true),
+            (&[(FOREIGN, "0.00149859")], &["0.00150000"], false),
+            (
+                &[(TARGET, "0.00100000"), (FOREIGN, "0.00049859")],
+                &["0.00150000"],
+                false,
+            ),
+            (
+                &[(TARGET, "0.00149859")],
+                &["0.00150000", "0.00000000"],
+                false,
+            ),
+            // r2 F1: the output short of the inputs less Core's fee.
+            (&[(TARGET, "0.00100000")], &["0.00150000"], false),
+            // r2 F1: the input's amount is not listunspent's (the sum balances).
+            (&[(TARGET, "0.00159859")], &["0.00160000"], false),
+        ];
+        for (decoded, inputs, step2) in cases {
+            let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+            let fake = e2_fake(&ask);
+            let parent = format!("wsh(k0e{e})#aaaaaaaa");
+            let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+            let mut f = act_outs(
+                &wallets,
+                Vec::new(),
+                &outs,
+                (0, e),
+                FirstEpoch::Epoch(2),
+                FirstEpoch::Epoch(1),
+                kind,
+            );
+            assert!(!f.a.edit_fee("1.5"));
+            send_support::script_tip(&f.sc);
+            f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+            send_support::script_built(&f.sc, "0.00000141", -1, decoded, inputs, "0.00000141");
+            f.go(&fake).unwrap();
+            let v = f.view();
+            assert_eq!(
+                f.a.at_step2(),
+                step2,
+                "{kind:?} from epoch {e}, decoded {decoded:?} over {inputs:?}: {:?}",
+                v.result
+            );
+            if !step2 {
+                assert_eq!(
+                    v.result,
+                    [refugium_view::variants::PSBT_CHECK_FAILED],
+                    "{kind:?}: the check's text"
+                );
+                assert!(f.a.psbt().is_none(), "no PSBT is held");
+            }
+        }
+    }
+}
+
+/// Bug hunt 2026-11-25 fix review r3 F1: Refresh the wait and Move forward check the PSBT bytes
+/// they hold, not only `decodepsbt`'s account of them, which here always describes the honest
+/// sweep to the target.
+#[test]
+fn scpp_continue_psbt_bytes_checked() {
+    use bitcoin::{Amount, Transaction, TxOut};
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let vin = send_support::fixture_vin(1);
+    let other = Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vec![],
+        output: vec![TxOut {
+            value: Amount::from_sat(150_000),
+            script_pubkey: send_support::coin_script(),
+        }],
+    };
+    for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
+        // (case, the PSBT bytes, whether step 2 shows)
+        let cases: [(&str, Vec<u8>, bool); 4] = [
+            (
+                "honest",
+                send_support::psbt_bytes(&vin, &[150_000], &[(TARGET, 149_859)], &[]),
+                true,
+            ),
+            (
+                "bytes pay another address",
+                send_support::psbt_bytes(&vin, &[150_000], &[(FOREIGN, 149_859)], &[]),
+                false,
+            ),
+            (
+                "bytes hide a fee",
+                send_support::psbt_bytes(&vin, &[150_000], &[(TARGET, 139_859)], &[]),
+                false,
+            ),
+            (
+                "non_witness_utxo of another transaction",
+                send_support::psbt_bytes(
+                    &vin,
+                    &[150_000],
+                    &[(TARGET, 149_859)],
+                    &[Some(other.clone())],
+                ),
+                false,
+            ),
+        ];
+        for (case, bytes, step2) in cases {
+            let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+            let fake = e2_fake(&ask);
+            let parent = format!("wsh(k0e{e})#aaaaaaaa");
+            let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+            let mut f = act_outs(
+                &wallets,
+                Vec::new(),
+                &outs,
+                (0, e),
+                FirstEpoch::Epoch(2),
+                FirstEpoch::Epoch(1),
+                kind,
+            );
+            assert!(!f.a.edit_fee("1.5"));
+            send_support::script_tip(&f.sc);
+            f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+            send_support::script_funded_psbt(&f.sc, "0.00000141", -1, &bytes);
+            send_support::script_decode(
+                &f.sc,
+                &[(TARGET, "0.00149859")],
+                &["0.00150000"],
+                "0.00000141",
+            );
+            f.go(&fake).unwrap();
+            let v = f.view();
+            assert_eq!(f.a.at_step2(), step2, "{kind:?}, {case}: {:?}", v.result);
+            if !step2 {
+                assert_eq!(
+                    v.result,
+                    [refugium_view::variants::PSBT_CHECK_FAILED],
+                    "{kind:?}, {case}"
+                );
+                assert!(f.a.psbt().is_none(), "{case}: no PSBT is held");
+            }
+        }
     }
 }
 
@@ -4406,9 +4794,10 @@ fn scpp_action_step2_fee_rate() {
     f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
-    send_support::script_funded(&f.sc, "0.00000209", -1);
-    send_support::script_decode_weight(
+    send_support::script_built_weight(
         &f.sc,
+        "0.00000209",
+        -1,
         &[(TARGET, "0.00149791")],
         &["0.00150000"],
         "0.00000209",
@@ -4644,7 +5033,7 @@ fn confirm_picture_refresh_step1() {
     let v = f.view();
     let p = v.picture.expect("the picture");
     assert_eq!(p.before_head, "Before, oldest coins");
-    assert_eq!(p.into_head, "Into");
+    assert_eq!(p.into_head, "Same wallet");
     assert_eq!(p.into_epoch, "Epoch I");
     assert_eq!(p.into_amount, "0.00150000 sBTC");
     assert_eq!(p.after_head, "After, every coin");
@@ -4815,6 +5204,90 @@ fn wv_who_can_spend_table() {
     assert_eq!(s.who.len(), 2, "{:?}", s.who);
     assert_eq!(s.who[0].1, "any time");
     assert!(Wal::new(WAIT_ONLY).screen().who.is_empty());
+}
+
+/// C3f G2-W8 (board D4): the date card's tile caption, the who-can-spend lead and its rows by the board's words.
+#[test]
+fn c3f_g2_w8_date_card_caption_lead_rows() {
+    // Epoch 0, takes deposits, date ahead (board D4 Epoch II's shape).
+    let w = Wal::new(DATE_H);
+    let s = w.screen();
+    assert_eq!(s.tile_caption, w.about(1_260_000), "tile caption");
+    assert_eq!(s.tile_state, "opens to your heirs");
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares one date, and so does every coin you send here."
+    );
+    assert_eq!(s.who.len(), 2, "{:?}", s.who);
+    assert_eq!(
+        s.who[0],
+        ("You, with your keys".to_owned(), "any time".to_owned())
+    );
+    assert_eq!(
+        s.who[1],
+        (
+            "Your heirs".to_owned(),
+            format!("from {}", w.about(1_260_000))
+        )
+    );
+    // An epoch that does not take deposits: the lead is the shared date alone (board D4 Epoch I).
+    let s = Wal::new(DATE_H)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    // Open (board D4 Origin): "opened", "since", and the third row.
+    let s = Wal::new(DATE_H)
+        .at(1_300_000)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.tile_state, "opened to your heirs");
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    assert_eq!(s.who.len(), 3, "{:?}", s.who);
+    assert!(
+        s.who[1].1.starts_with("since block 1,260,000, about "),
+        "{:?}",
+        s.who
+    );
+    assert_eq!(
+        s.who[2],
+        (
+            "Coins sent here later".to_owned(),
+            "open to your heirs at once".to_owned()
+        )
+    );
+    // A wait wallet has none of these.
+    let s = Wal::new(WAIT_ONLY).screen();
+    assert!(s.tile_caption.is_empty() && s.who_lead.is_empty());
+}
+
+/// C3f G2-W10 (board D3): the wait card's lanes say the ring follows the oldest coins.
+#[test]
+fn c3f_g2_w10_lanes_caption() {
+    let s = Wal::new(WAIT_ONLY).coins(&[(5_000_000, 3)]).screen();
+    assert_eq!(s.lanes_caption, "The ring follows the oldest coins here.");
+    assert!(
+        Wal::new(WAIT_ONLY).screen().lanes_caption.is_empty(),
+        "no coins, no lanes"
+    );
+    assert!(Wal::new(DATE_H).screen().lanes_caption.is_empty());
+}
+
+/// C3f G3-N18 (board R5): the open epoch whose own opening is a calendar date (no height) also gets the second
+/// sentence, in the date's own form.
+#[test]
+fn c3f_g3_n18_open_epoch_wait_card_calendar_date() {
+    let s = Wal::new(WAIT_CAL)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(
+        s.card,
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back."
+                .to_owned()
+        ]
+    );
 }
 
 /// A wait wallet whose coins a date inside the lead can open (a calendar date not reached, or a
@@ -5285,7 +5758,7 @@ fn canvas_c3b_g3_n18_open_epoch_wait_card() {
     assert_eq!(
         open(48_181).card,
         vec![format!(
-            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to your heirs at {opened_at}, so the wait no longer holds them back."
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 at {opened_at}, so the wait no longer holds Heir 2 back."
         )]
     );
     assert_eq!(
@@ -5675,4 +6148,450 @@ fn canvas_c3a_open_ring_empty_amber() {
         );
         assert!(t.dot, "{name}: the wallet's centre dot");
     }
+}
+
+/// RED row (rv-rw218 I-1): with a variant holding the first coins, the ring does not follow this wallet's coins, so the
+/// lanes' caption "The ring follows the oldest coins here." must not show (architect rw169 Q2's own condition).
+#[test]
+fn rv218_probe_w10_caption_when_variant_holds_first_coins() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks";
+    let vlabel = format!(
+        "member (0, 1) [card 0011aabb]: chain 0, change chain 1; {paths}; shape 0 (id 01020300)"
+    );
+    let extra = vec![
+        send_support::wd(&vlabel, "wsh(k0e0v1)#aaaaaaaa", false),
+        send_support::wd("", "wsh(k0e0v1c)#aaaaaaab", true),
+    ];
+    let outs = [
+        send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]),
+        send_support::out(2, 0, "0.00070000", 40_000, &["wsh(k0e0v1)#aaaaaaaa"]),
+    ];
+    let f = act_outs(
+        &e2_wallets(paths),
+        extra,
+        &outs,
+        (0, 0),
+        FirstEpoch::Epoch(0),
+        FirstEpoch::Epoch(0),
+        ActionKind::Refresh,
+    );
+    let s = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").expect("screen");
+    assert!(
+        s.lanes_caption.is_empty(),
+        "caption claims the ring follows this wallet's coins: {:?}",
+        s.lanes_caption
+    );
+}
+
+// ---- architect rw218 (arc218): date cards and who rows for Calendar and Both ----
+
+/// `block H, about Mon YYYY` at the wallet's tip: the tile's caption form (screen.rs about_text).
+fn arc218_at(w: &Wal<'_>, h: i64) -> String {
+    let tip = fmt::Tip {
+        height: i64::try_from(w.blocks).unwrap(),
+        time: i64::from(support::TIP_TIME),
+    };
+    format!(
+        "{}, {}",
+        fmt::block(h),
+        fmt::about_when(h, Dating::Live(tip)).unwrap()
+    )
+}
+
+/// RULING 1 (T-WS-23): the calendar date card in the board's D4 sentence form, "Since" once the date is reached
+/// (Kind::Open and EpochValues::date_passed), "On" ahead, plus the lead-time sentence inside the lead.
+#[test]
+fn arc218_t_ws_23_calendar_card_forms() {
+    let c = [(150_000u64, 48_181u64)];
+    let cases = [
+        (
+            "open, reached",
+            Wal::new(DATE_CAL)
+                .at(1_300_000)
+                .coins(&c)
+                .kind(Some(Kind::Open), FirstEpoch::Epoch(2)),
+            "Since 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "open, date ahead",
+            Wal::new(DATE_CAL)
+                .at(1_300_000)
+                .coins(&c)
+                .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "inside the lead",
+            Wal::new(DATE_CAL)
+                .coins(&c)
+                .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet. That date is inside your lead time.",
+        ),
+        (
+            "takes deposits",
+            Wal::new(DATE_CAL).coins(&c).date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+        (
+            "later",
+            Wal::new(DATE_CAL)
+                .coins(&c)
+                .kind(Some(Kind::Later), FirstEpoch::Epoch(0))
+                .date_ahead(),
+            "On 2033-05-18, your heirs can spend every coin in this wallet.",
+        ),
+    ];
+    for (name, w, want) in cases {
+        assert_eq!(w.screen().card, vec![want.to_owned()], "{name}");
+    }
+}
+
+/// RULING 1 (T-WS-30): both dates, whichever first: "Since <AT>, or since <DATE>, whichever came first" once the
+/// height is reached, the calendar form once the date is, "At <AT>, or on <DATE>, whichever comes first" ahead.
+#[test]
+fn arc218_t_ws_30_both_card_forms() {
+    let c = [(150_000u64, 48_181u64)];
+    let w = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "Since {}, or since 2033-05-18, whichever came first, your heirs can spend every coin in this wallet.",
+            arc218_at(&w, 1_260_000)
+        )],
+        "height reached"
+    );
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec!["Since 2033-05-18, your heirs can spend every coin in this wallet.".to_owned()],
+        "date reached"
+    );
+    let ahead = |w: &Wal<'_>| {
+        format!(
+            "At {}, or on 2033-05-18, whichever comes first, your heirs can spend every coin in this wallet.",
+            arc218_at(w, 1_260_000)
+        )
+    };
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "open, neither reached");
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
+        .date_ahead();
+    assert_eq!(
+        w.screen().card,
+        vec![format!("{} That date is inside your lead time.", ahead(&w))],
+        "inside the lead"
+    );
+    let w = Wal::new(BOTH_DATES).coins(&c).date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "takes deposits");
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Later), FirstEpoch::Epoch(0))
+        .date_ahead();
+    assert_eq!(w.screen().card, vec![ahead(&w)], "later");
+}
+
+/// RED row (rv-rw218 I-2, board D4): the open date wallet's card says "Since", not "opens ... reached".
+#[test]
+fn rv218_t_ws_09_board_d4_open_card() {
+    let c = [(150_000u64, 48_181u64)];
+    let w = Wal::new(DATE_H)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let card = w.screen().card;
+    assert!(
+        card.len() == 1
+            && card[0].starts_with("Since block 1,260,000, about ")
+            && card[0].ends_with(", your heirs can spend every coin in this wallet."),
+        "{card:?}"
+    );
+    let w = Wal::new(DATE_H)
+        .coins(&c)
+        .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
+    assert_eq!(
+        w.screen().card,
+        vec![format!(
+            "At {}, your heirs can spend every coin in this wallet. That date is inside your lead time.",
+            w.about(1_260_000)
+        )]
+    );
+}
+
+fn arc218_rows(v: &[(&str, &str)]) -> Vec<(String, String)> {
+    v.iter()
+        .map(|(a, b)| ((*a).to_owned(), (*b).to_owned()))
+        .collect()
+}
+
+/// RULING 2 (M-3): under the date tile of a Both or Calendar wallet, the lead names two dates for Both, each heir
+/// row reads its own part ("from"/"since block H, about D" for the height part, "from"/"since <DATE>" for the date
+/// part), the tile and the "Coins sent here later" row follow the same reach tests as the card.
+#[test]
+fn arc218_m3_both_calendar_tile_lead_rows() {
+    let c = [(150_000u64, 48_181u64)];
+    // Both, height reached.
+    let w = Wal::new(BOTH_DATES)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let s = w.screen();
+    let since = format!("since {}", arc218_at(&w, 1_260_000));
+    assert_eq!(s.tile_state, "opened to your heirs", "both, height reached");
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares these two dates."
+    );
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &since),
+            ("Heir 2", "from 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "both, height reached"
+    );
+    // Both, date reached, height ahead.
+    let w = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let s = w.screen();
+    let from = format!("from {}", arc218_at(&w, 1_260_000));
+    assert_eq!(s.tile_state, "opened to your heirs", "both, date reached");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &from),
+            ("Heir 2", "since 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "both, date reached"
+    );
+    // Both, Kind::Open with neither reached (an anchor-only height axis): nothing claims open.
+    let s = Wal::new(BOTH_DATES)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
+        .screen();
+    assert_eq!(s.tile_state, "opens to your heirs", "both, neither reached");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &from),
+            ("Heir 2", "from 2033-05-18")
+        ]),
+        "both, neither reached"
+    );
+    // Both, the epoch that takes deposits.
+    let s = Wal::new(BOTH_DATES).coins(&c).date_ahead().screen();
+    assert_eq!(
+        s.who_lead,
+        "Every coin in this wallet shares these two dates, and so does every coin you send here."
+    );
+    assert_eq!(s.tile_state, "opens to your heirs");
+    // Calendar, reached.
+    let s = Wal::new(DATE_CAL)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen();
+    assert_eq!(s.tile_state, "opened to your heirs", "calendar, reached");
+    assert_eq!(s.who_lead, "Every coin in this wallet shares one date.");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Your heirs", "since 2033-05-18"),
+            ("Coins sent here later", "open to your heirs at once"),
+        ]),
+        "calendar, reached"
+    );
+    // Calendar, Kind::Open with the date ahead.
+    let s = Wal::new(DATE_CAL)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .date_ahead()
+        .screen();
+    assert_eq!(s.tile_state, "opens to your heirs", "calendar, date ahead");
+    assert_eq!(
+        s.who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Your heirs", "from 2033-05-18")
+        ]),
+        "calendar, date ahead"
+    );
+}
+
+/// RULING 2 (M-3, Epoch arm): each heir row names its own part's height, not the epoch date of another part.
+#[test]
+fn arc218_m3_epoch_two_heights_rows() {
+    let c = [(150_000u64, 48_181u64)];
+    let p = "@0 any time; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @2 from height 1,400,000 (estimated between 2037-01-01 and 2037-06-30)";
+    let w = Wal::new(p).coins(&c);
+    let (a, b) = (
+        format!("from {}", arc218_at(&w, 1_260_000)),
+        format!("from {}", arc218_at(&w, 1_400_000)),
+    );
+    assert_eq!(
+        w.screen().who,
+        arc218_rows(&[
+            ("You, with your keys", "any time"),
+            ("Heir 1", &a),
+            ("Heir 2", &b)
+        ])
+    );
+    let w = Wal::new(p)
+        .at(1_300_000)
+        .coins(&c)
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+    let (a, b) = (
+        format!("since {}", arc218_at(&w, 1_260_000)),
+        format!("from {}", arc218_at(&w, 1_400_000)),
+    );
+    assert_eq!(
+        w.screen().who[1..3].to_vec(),
+        arc218_rows(&[("Heir 1", &a), ("Heir 2", &b)])
+    );
+}
+
+/// Brian 2026-11-25 ("Name the heirs"): when only some heirs' paths have opened, G3-N18's second sentence names
+/// exactly whose path opened (the same "Heir N" the who-rows use); "them" only when every heir's path has opened.
+#[test]
+fn c3f_g3_n18_names_the_heirs_whose_path_opened() {
+    let open = |label: &str, conf: u64| {
+        Wal::new(label)
+            .at(1_300_000)
+            .coins(&[(150_000u64, conf)])
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+            .screen()
+            .card
+    };
+    // One heir's date path opened, the other's wait still runs.
+    assert_eq!(
+        open(WAIT_CAL, 48_181),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back."
+                .to_owned()
+        ]
+    );
+    // Two heirs' date paths opened.
+    let two = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18; @1 from 2033-05-18";
+    assert_eq!(
+        open(two, 48_181),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2 and Heir 3 on 2033-05-18, so the wait no longer holds Heir 2 and Heir 3 back."
+                .to_owned()
+        ]
+    );
+    // Every heir's path has opened (the coin's own wait has ended): the sentence stands unchanged.
+    assert_eq!(
+        open(WAIT_CAL, 52_561),
+        vec![
+            "Origin itself opened to your heirs on 2033-05-18, so the wait no longer holds them back."
+                .to_owned()
+        ]
+    );
+}
+
+/// Fold 8 (coordinator ruling Q1, 2026-11-25): three or more opened heirs while another still waits use a list
+/// ("Heir 2, Heir 3 and Heir 4"), in the date form; the old "your heirs ... them" sentence never appears here.
+#[test]
+fn c3f_g3_n18_three_opened_heirs_list_date_form() {
+    let three = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18; @1 from 2033-05-18; @1 from 2033-05-18";
+    let card = Wal::new(three)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .card;
+    assert_eq!(
+        card,
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2, Heir 3 and Heir 4 on 2033-05-18, so the wait no longer holds Heir 2, Heir 3 and Heir 4 back."
+                .to_owned()
+        ]
+    );
+}
+
+/// Fold 8 (Q1), the height form of the same list.
+#[test]
+fn c3f_g3_n18_three_opened_heirs_list_height_form() {
+    let three = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+    let opened_at = format!(
+        "block 1,260,000, {}",
+        fmt::about_when(
+            1_260_000,
+            Dating::Live(fmt::Tip {
+                height: 1_300_000,
+                time: i64::from(support::TIP_TIME),
+            })
+        )
+        .expect("a date")
+    );
+    let card = Wal::new(three)
+        .at(1_300_000)
+        .coins(&[(150_000u64, 48_181)])
+        .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
+        .screen()
+        .card;
+    assert_eq!(
+        card,
+        vec![format!(
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait. Origin itself opened to Heir 2, Heir 3 and Heir 4 at {opened_at}, so the wait no longer holds Heir 2, Heir 3 and Heir 4 back."
+        )]
+    );
+}
+
+/// Re-review rows (rereview-rw218-fold-1125): the named sentence is per path. Append to refugium-view/tests/screens_plan.rs.
+#[test]
+fn rvf_g3_n18_each_path_its_own_wait_and_floor_date() {
+    let hb = "from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26)";
+    let w = "each UTXO's confirmation + 52,560 blocks";
+    let card = |p: &str, blocks: u64, conf: u64, passed: bool| {
+        let cc = [(150_000u64, conf)];
+        let mut wal = Wal::new(p)
+            .at(blocks)
+            .coins(&cc)
+            .kind(Some(Kind::Open), FirstEpoch::Epoch(2));
+        if !passed {
+            wal = wal.date_ahead();
+        }
+        wal.screen().card
+    };
+    assert_eq!(
+        card(&format!("@0 any time; @1 {w}; @1 each UTXO's confirmation + 100 blocks; @1 from 2033-05-18"), 1_000_000, 48_181, true),
+        vec!["Origin itself opened to Heir 2 and Heir 3 on 2033-05-18, so the wait no longer holds Heir 2 and Heir 3 back.".to_owned()]
+    );
+    assert_eq!(
+        card(&format!("@0 any time; @1 from 2040-01-01 and {w}; @1 from 2033-05-18"), 1_000_000, 52_561, true),
+        vec!["Origin itself opened to Heir 2 on 2033-05-18, so the wait no longer holds Heir 2 back.".to_owned()]
+    );
+    assert_eq!(
+        card(
+            &format!("@0 any time; @1 {w}; @1 {hb} and from 2033-05-18"),
+            1_300_000,
+            48_181,
+            false
+        ),
+        vec![
+            "The oldest coins here still have 4,380 blocks (27 to 34 days) left on their own wait."
+                .to_owned()
+        ]
+    );
 }

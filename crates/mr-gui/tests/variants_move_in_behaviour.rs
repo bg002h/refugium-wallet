@@ -381,7 +381,7 @@ fn vm_gui_button_opens_step1() {
     assert_eq!(crumb[crumb.len() - 2], "Origin");
     let a = app.global::<mr_gui::ui::ActionBridge>();
     assert_eq!(a.get_title().as_str(), "Move them into this wallet");
-    assert_eq!(a.get_stepper().as_str(), "What changes · Save for signing");
+    assert_eq!(a.get_stepper().as_str(), "Step 1 of 2: What changes");
     // Plan leg: a typed rate and Cancel keep nothing.
     by_role(&app, AccessibleRole::TextInput, "Fee rate")
         .expect("the Fee rate field")

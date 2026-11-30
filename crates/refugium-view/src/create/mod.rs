@@ -4934,7 +4934,7 @@ impl CreateModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, text.as_bytes()) {
+        match crate::saveload::file::write_private(path, text.as_bytes()) {
             Ok(()) => {
                 if let Some(m) = &mut self.minted {
                     m.kit_saved.insert((c.token, c.role), path.to_path_buf());
@@ -5029,7 +5029,7 @@ impl CreateModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, text.as_bytes()) {
+        match crate::saveload::file::write_private(path, text.as_bytes()) {
             Ok(()) => {
                 if let Some(m) = &mut self.minted {
                     m.saved = true;

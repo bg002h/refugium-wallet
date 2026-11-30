@@ -28,8 +28,10 @@ use block::{BlockText, block_text};
 pub const REFRESH_TITLE: &str = "Refresh the wait";
 /// T-AC-02.
 pub const MOVE_TITLE: &str = "Move forward";
-/// T-AC-10: the stepper.
-pub const STEPPER: &str = "What changes · Save for signing";
+/// T-AC-10: the stepper, spoken, on step 1.
+pub const STEPPER: &str = "Step 1 of 2: What changes";
+/// T-AC-45: the stepper, spoken, on step 2.
+pub const STEPPER_2: &str = "Step 2 of 2: Save for signing";
 /// T-AC-13: the box heading.
 pub const BOX_HEADING: &str = "Signing and sending";
 /// T-AC-14.
@@ -509,6 +511,8 @@ impl ActionModel {
                 sats: m.sats,
                 confirmations: m.confirmations,
                 block_time: None,
+                change: false,
+                from_me: None,
             });
             outpoints.push(Some(m.outpoint.clone()));
         }
@@ -658,7 +662,7 @@ impl ActionModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, &s.built.psbt) {
+        match crate::saveload::file::write_private(path, &s.built.psbt) {
             Ok(()) => {
                 s.saved = Some(path.to_path_buf());
                 SaveResult::Saved

@@ -362,13 +362,26 @@ fn open_paths() -> Vec<PathBuf> {
 
 /// On Unix a file this opens is created with mode 0600 (the mask can only narrow it); Windows keeps
 /// its default.
-fn private(options: &mut OpenOptions) -> &mut OpenOptions {
+pub(crate) fn private(options: &mut OpenOptions) -> &mut OpenOptions {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
     options
+}
+
+/// Write `bytes` to `path` for an export: truncating in place as `std::fs::write` does, a new file
+/// created with mode 0600 and an existing file tightened to 0600 (file-output convention R4; the
+/// mask can only narrow the created mode). Windows keeps its default.
+pub fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut f = private(OpenOptions::new().write(true).create(true).truncate(true)).open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        f.set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    f.write_all(bytes)
 }
 
 impl FileOps for StdOps {
@@ -405,6 +418,13 @@ impl FileOps for StdOps {
         let file = private(OpenOptions::new().create(true).write(true).truncate(false))
             .open(path)
             .map_err(LockError::Failed)?;
+        // `create(true)` leaves an older, wider lock file as it was: narrow it (best effort; the
+        // file is empty, so only its existence shows).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+        }
         match file.try_lock() {
             Ok(()) => Ok(Box::new(DiskLock { _file: file })),
             Err(fs::TryLockError::WouldBlock) => Err(LockError::Held),
@@ -1137,6 +1157,36 @@ pub const KNOWN_KINDS: &[u16] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    fn mode_of(p: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(p).unwrap().permissions().mode() & 0o777
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn write_private_creates_0600_and_tightens_an_existing_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("wp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let new = dir.join("new.txt");
+        write_private(&new, b"abc").unwrap();
+        assert_eq!(fs::read(&new).unwrap(), b"abc");
+        assert_eq!(mode_of(&new), 0o600, "a new export is 0600");
+        let old = dir.join("old.txt");
+        fs::write(&old, b"older than the new bytes").unwrap();
+        fs::set_permissions(&old, fs::Permissions::from_mode(0o644)).unwrap();
+        write_private(&old, b"xy").unwrap();
+        assert_eq!(
+            fs::read(&old).unwrap(),
+            b"xy",
+            "replaced in place, truncated"
+        );
+        assert_eq!(mode_of(&old), 0o600, "an existing file is tightened");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     // SL-2 "Atomic writes": the folder flushed after the rename is the path's
     // folder, or the current folder for a bare name.

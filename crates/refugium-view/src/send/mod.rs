@@ -1052,6 +1052,9 @@ impl SendModel {
                 }
                 Shows::Text(lines)
             }
+            (build::Outcome::Mismatch, None) => {
+                Shows::Text(vec![crate::variants::PSBT_CHECK_FAILED.to_owned()])
+            }
             (build::Outcome::Ended, None) => {
                 self.result = None;
                 return;
@@ -1141,7 +1144,7 @@ impl SendModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, &bytes) {
+        match crate::saveload::file::write_private(path, &bytes) {
             Ok(()) => {
                 if let Some(Latest {
                     shows: Shows::Built { saved, .. },

@@ -1127,6 +1127,81 @@ fn activity_after(answer: impl FnOnce(&ScriptedCore)) -> (Vec<(String, String)>,
     )
 }
 
+/// C3f G2-C3 (architect ruling 2): the Activity rows by coin origin. Three confirmed coins (receive chain with no
+/// `fee`, receive chain with a `fee`, change chain) and one unconfirmed receive-chain coin.
+#[test]
+fn c3f_g2_c3_rows_by_origin() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[
+            utxo("0.00150000", 3, &[&d(0)]),
+            utxo("0.00050000", 4, &[&d(0)]),
+            utxo("0.00010000", 5, &[&d(1)]),
+            utxo("0.00020000", 0, &[&d(0)]),
+        ]),
+        &balances("0.00210000", "0.00020000"),
+    );
+    sc.reply(
+        Method::GetTransaction,
+        json!({"blocktime": 1_700_000_000u64}),
+    );
+    sc.reply(
+        Method::GetTransaction,
+        json!({"blocktime": 1_700_000_000u64, "fee": -0.00000141}),
+    );
+    sc.reply(
+        Method::GetTransaction,
+        json!({"blocktime": 1_700_000_000u64, "fee": -0.00000141}),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = b.wallet_screen(&m, &node, 0, 0, "R").expect("the screen");
+    let rows: Vec<(String, String, bool)> = s
+        .activity
+        .iter()
+        .map(|r| (r.what.clone(), r.amount.clone(), r.received))
+        .collect();
+    assert_eq!(
+        rows,
+        vec![
+            (
+                "Coin, unconfirmed".to_owned(),
+                "0.00020000 sBTC".to_owned(),
+                false
+            ),
+            ("Received".to_owned(), "+0.00150000 sBTC".to_owned(), true),
+            ("Moved".to_owned(), "0.00050000 sBTC".to_owned(), false),
+            ("Change".to_owned(), "0.00010000 sBTC".to_owned(), false),
+        ]
+    );
+}
+
+/// C3f G2-C3: a `gettransaction` that fails leaves the confirmed receive-chain coin "Coin", unsigned.
+#[test]
+fn c3f_g2_c3_unanswered_is_coin() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[utxo("0.00150000", 3, &[&d(0)])]),
+        &balances("0.00150000", "0.00000000"),
+    );
+    sc.fail(
+        Method::GetTransaction,
+        rpc(-5, "Invalid or non-wallet transaction id"),
+    );
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = b.wallet_screen(&m, &node, 0, 0, "R").expect("the screen");
+    let r = &s.activity[0];
+    assert_eq!(
+        (r.what.as_str(), r.amount.as_str(), r.received),
+        ("Coin", "0.00150000 sBTC", false)
+    );
+}
+
 /// G2-W7 (a): a `gettransaction` reply with `blocktime` 1700000000 gives the confirmed coin's WHEN "2023-11-14"
 /// (UTC), asked once for the one confirmed txid; the unconfirmed row keeps its built text (c).
 #[test]
@@ -1138,7 +1213,8 @@ fn canvas_c3b_g2_w7_when_is_the_block_date() {
         );
     });
     assert_eq!(asked, 1, "one gettransaction, for the confirmed txid");
-    let coin = rows.iter().find(|r| r.0 == "Coin").expect("the coin");
+    // (C3f G2-C3: a reply with no `fee` is a receipt from outside, so its WHAT is "Received".)
+    let coin = rows.iter().find(|r| r.0 == "Received").expect("the coin");
     assert_eq!(coin.1, "2023-11-14");
     let pending = rows
         .iter()
@@ -1207,4 +1283,22 @@ fn canvas_c3b_g2_w7_once_per_txid_and_stops_after_no_answer() {
         1,
         "the first call got no answer: no second call"
     );
+}
+
+/// RED row (rv-rw218 M-1): a gettransaction answer that is not an object (JSON null) is not knowledge of origin.
+#[test]
+fn rv218_probe_null_reply_is_coin() {
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read(
+        &sc,
+        TIP_HEIGHT,
+        &unspent(&[utxo("0.00150000", 3, &[&d(0)])]),
+        &balances("0.00150000", "0.00000000"),
+    );
+    sc.reply(Method::GetTransaction, json!(null));
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    let s = b.wallet_screen(&m, &node, 0, 0, "R").expect("the screen");
+    let r = &s.activity[0];
+    assert_eq!((r.what.as_str(), r.received), ("Coin", false));
 }

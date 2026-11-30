@@ -326,7 +326,7 @@ fn legend_lines_only_for_flags_present() {
 
 #[test]
 fn legend_minted_seeds_variant() {
-    let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.";
+    let minted = "`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.";
     let keys = "`--keys` (in the kit notes): the mk1 plates or key records each holder gives \
 `mr` at their own kit.";
     let p = Panel::new("mr verify MR1 --seeds 0=... --keys @1=mk1...\n", "", "");
@@ -381,7 +381,7 @@ fn legend_minted_lines() {
              give.",
             "`--digest` (in the kit notes): this Refugium's digest, shown above as Refugium digest.",
             "`--set-id` (in the kit notes): this Refugium's set id, shown above as Set id.",
-            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.",
+            "`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit.",
             "`mr repair`: not part of this version: re-read the string from the steel and type \
              it again.",
         ],
