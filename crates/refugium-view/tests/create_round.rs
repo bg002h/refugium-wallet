@@ -6580,7 +6580,8 @@ fn xf_card_text_at_save_tmp_survives_autosave() {
 }
 
 /// The closing checklist's verify line glosses `SEEDS_YOU_HOLD` (mr-codec
-/// from 3815bb4e; the pin 32dab049 does not; the wording after SEEDS_YOU_HOLD is the pin 2c67cebf's), and the Create screen, the
+/// from 3815bb4e; the pin 32dab049 does not; the wording after SEEDS_YOU_HOLD is the pin e2693729's, which names
+/// `--passphrase-stdin`), and the Create screen, the
 /// Minted panel and "Save as text file" show that one line alike.
 #[test]
 fn step5_verify_line_glosses_seeds_you_hold() {
@@ -6591,8 +6592,9 @@ fn step5_verify_line_glosses_seeds_you_hold() {
         line.starts_with(
             "  - this set is unrecoverable until this card is engraved and `mr verify "
         ) && line.contains(
-            ", SEEDS_YOU_HOLD every seed your role lists that has no passphrase of its own, \
-                 one seed per line (a seed with its own passphrase is given by its seat's record or plate in `--keys`)"
+            ", SEEDS_YOU_HOLD every seed your role lists, one seed per line (a seed with a passphrase \
+                 adds `--passphrase-stdin N`, N its position among the seeds typed, and its passphrase on the line \
+                 after the empty line that ends the seeds)"
         ),
         "the checklist's first line: {line}"
     );
