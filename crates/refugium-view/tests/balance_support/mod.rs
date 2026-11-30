@@ -279,25 +279,33 @@ pub struct Recorded {
 }
 
 /// Records every request (destructured exhaustively, so a new field of
-/// `AddressRequest` fails to compile here), then runs the real call.
+/// `AddressRequest` fails to compile here), then runs the real call. The second field is d(k) per
+/// refuge k that `first_receivable_epoch` answers; empty, it answers epoch 0 for every refuge.
 #[derive(Clone, Default)]
-pub struct Recording(pub Arc<Mutex<Vec<Recorded>>>);
+pub struct Recording(pub Arc<Mutex<Vec<Recorded>>>, pub Vec<u64>);
 
 impl Recording {
     pub fn count(&self) -> usize {
         self.0.lock().unwrap().len()
     }
+
+    /// A recording whose `first_receivable_epoch` answers d(k) = `d[k]`.
+    pub fn deposit_epochs(d: &[u64]) -> Recording {
+        Recording(Arc::default(), d.to_vec())
+    }
 }
 
 impl AddressApi for Recording {
-    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19).
+    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19), unless the row set
+    /// d(k) per refuge ([`Recording::deposit_epochs`]).
     fn first_receivable_epoch(
         &self,
-        _: FirstReceivableEpochRequest,
+        req: FirstReceivableEpochRequest,
         _: MrNetwork,
         _: &mut dyn Io,
     ) -> FirstEpoch {
-        FirstEpoch::Epoch(0)
+        let k = req.shape.unwrap_or(0);
+        FirstEpoch::Epoch(self.1.get(k).copied().unwrap_or(0))
     }
 
     fn address(
@@ -387,9 +395,26 @@ pub struct Constructed {
     pub warnings: Vec<String>,
     pub trailer: Vec<String>,
     pub calls: Arc<Mutex<usize>>,
+    /// What `first_receivable_epoch` answers: epoch 0 unless a row sets it ([`Self::first`]).
+    pub first: FirstEpoch,
+    /// What it answers at `min_lead` 0 (o(k)) when a row sets it ([`Self::opened`]); `first`
+    /// otherwise.
+    pub opened: Option<FirstEpoch>,
 }
 
 impl Constructed {
+    /// The same, with `first_receivable_epoch` answering `d`.
+    pub fn first(mut self, d: FirstEpoch) -> Constructed {
+        self.first = d;
+        self
+    }
+
+    /// The same, with `first_receivable_epoch` at `min_lead` 0 (o(k)) answering `o`.
+    pub fn opened(mut self, o: FirstEpoch) -> Constructed {
+        self.opened = Some(o);
+        self
+    }
+
     /// Code 0 with this address.
     pub fn address(a: &str) -> Constructed {
         Constructed {
@@ -402,6 +427,8 @@ impl Constructed {
             warnings: vec!["key @0 alone spends now".to_owned()],
             trailer: vec![TRAILER.to_owned()],
             calls: Arc::default(),
+            first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 
@@ -415,6 +442,8 @@ impl Constructed {
             warnings: Vec::new(),
             trailer: Vec::new(),
             calls: Arc::default(),
+            first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 
@@ -428,19 +457,25 @@ impl Constructed {
             warnings: Vec::new(),
             trailer: Vec::new(),
             calls: Arc::default(),
+            first: FirstEpoch::Epoch(0),
+            opened: None,
         }
     }
 }
 
 impl AddressApi for Constructed {
-    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19).
+    /// The deposit epoch every existing Build row assumes: epoch 0 (SP-19), unless a row set
+    /// another answer.
     fn first_receivable_epoch(
         &self,
-        _: FirstReceivableEpochRequest,
+        req: FirstReceivableEpochRequest,
         _: MrNetwork,
         _: &mut dyn Io,
     ) -> FirstEpoch {
-        FirstEpoch::Epoch(0)
+        match &self.opened {
+            Some(o) if req.min_lead == 0 => o.clone(),
+            _ => self.first.clone(),
+        }
     }
 
     fn address(&self, _: AddressRequest, _: MrNetwork, _: &mut dyn Io) -> Outcome<Option<String>> {
@@ -458,6 +493,53 @@ impl AddressApi for Constructed {
             None => Ok((self.code, self.value.clone())),
         };
         Outcome { report, result }
+    }
+}
+
+/// `Constructed`, recording each `first_receivable_epoch` request: (card, shape, height, time,
+/// accept_tip, min_lead, network).
+pub type FirstAsked = (Vec<String>, Option<usize>, u32, u32, bool, u32, MrNetwork);
+
+pub struct AskingFirst {
+    pub inner: Constructed,
+    pub asked: Mutex<Vec<FirstAsked>>,
+}
+
+impl AskingFirst {
+    pub fn over(inner: Constructed) -> AskingFirst {
+        AskingFirst {
+            inner,
+            asked: Mutex::default(),
+        }
+    }
+}
+
+impl AddressApi for AskingFirst {
+    fn first_receivable_epoch(
+        &self,
+        req: FirstReceivableEpochRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> FirstEpoch {
+        self.asked.lock().unwrap().push((
+            req.card.clone(),
+            req.shape,
+            req.tip.height,
+            req.tip.time,
+            req.tip.accept_tip,
+            req.min_lead,
+            network,
+        ));
+        self.inner.first_receivable_epoch(req, network, io)
+    }
+
+    fn address(
+        &self,
+        req: AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<String>> {
+        self.inner.address(req, network, io)
     }
 }
 

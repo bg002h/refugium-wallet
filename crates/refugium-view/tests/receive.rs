@@ -18,7 +18,7 @@ use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Node, Tip};
-use refugium_view::balance::{BalanceModel, ReceiveState, ReceiveView};
+use refugium_view::balance::{BalanceModel, FirstEpoch, ReceiveState, ReceiveView};
 use refugium_view::mr_panel::{self, CallState, Mark};
 use refugium_view::restore::{RestoreModel, Step6State};
 use serde_json::json;
@@ -739,4 +739,325 @@ fn stop_2_address_not_kept_across_runs() {
             "{case}"
         );
     }
+}
+
+// ---- receive-refusal-printed-command-fails (FOLLOWUPS, Important) -------------------
+//
+// The Receive read asks `first_receivable_epoch` for refuge k at `min_lead` 180 at its own tip
+// before `api::address`: when the tip has moved past e's deadline since the Balance read, mr's
+// hand-out refusal (whose `mr current … --lead L` fails as printed) never shows.
+
+fn refuge0(m: &RestoreModel, node: &Node) -> String {
+    m.kept(node).unwrap().refuges[0].clone()
+}
+
+#[test]
+fn receive_first_epoch_asked_at_the_reads_tip() {
+    // Same epoch: unchanged (Address ready), after one `first_receivable_epoch` for refuge 0 at
+    // this read's tip (not the Balance read's) and `min_lead` 180.
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(
+        *api.asked.lock().unwrap(),
+        [(
+            vec![CARD.to_owned()],
+            None,
+            324_707,
+            1_790_985_704,
+            false,
+            180,
+            MrNetwork::Signet
+        )]
+    );
+    assert_eq!(*api.inner.calls.lock().unwrap(), 1, "api::address called");
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::AddressReady);
+    assert_eq!(r.address, Some(addr(0, 0)));
+}
+
+#[test]
+fn receive_epoch_moved_not_deposit_epoch() {
+    // The tip moved past epoch 0's deadline since the Balance read: mr's first receivable epoch is
+    // now 1. No address search, no `api::address` call (so no hand-out refusal); T-WS-16 instead.
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::failing(1, "a refusal whose `--lead L` fails as printed")
+        .first(FirstEpoch::Epoch(1));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(
+        methods_from(&sc, n),
+        [Method::GetBlockchainInfo],
+        "the tip only"
+    );
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch I"
+        )]
+    );
+    assert_eq!((r.address, r.shown, r.index), (None, None, None));
+    assert!(r.amber_block.is_empty());
+    assert_eq!(r.wallet, Some((0, 0)));
+    assert_eq!(node.running(), None, "the job ended");
+
+    // A following Balance read (the same answer) brings the wallet screen to d(0) = 1: Receive off
+    // on wallet (0, 0) with the same text, opening epoch 1.
+    sc.clear();
+    script_read_a(&sc);
+    let mut core = sc.clone();
+    b.read(&m, &mut node, &mut core, &CLOCK, AT, &api).unwrap();
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+    assert!(!rc.enabled);
+    assert_eq!(rc.line, r.lines[0]);
+    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1));
+}
+
+#[test]
+fn receive_epoch_moved_none_receivable() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::None);
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(methods_from(&sc, n), [Method::GetBlockchainInfo]);
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::none_receivable(&refuge)]
+    );
+    assert_eq!((r.address, r.shown), (None, None));
+}
+
+#[test]
+fn receive_first_epoch_refused_shows_mr_line() {
+    // `first_receivable_epoch` refused: T-WS-19, then mr's own failure line (it is that call's,
+    // never the hand-out's `mr current … --lead L` line).
+    let (mut b, m, mut node, sc) = amounts_a();
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let line = "mr: the tip is below the card's anchor".to_owned();
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Refused(line.clone()));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let refuge = refuge0(&m, &node);
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::d_unknown(&refuge), line]
+    );
+    assert_eq!((r.address, r.shown), (None, None));
+}
+
+// ---- receive-race whole-diff review M1: Brian's ruling of 2026-11-28, option (a) ----------
+//
+// A Receive read whose d(k), asked at its own tip, is not the held d(k) asks o(k) at that same
+// tip and holds the new d, o and tip, as a Continue does (SP-7): the actions card, the panel and
+// T-WS-17 agree at once, with no Recheck balance read in between.
+
+/// The two `first_receivable_epoch` requests a moved d gives: d at `min_lead` 180, then o at 0,
+/// both for refuge 0 at height `h` and the scripted mediantime.
+fn asked_d_then_o(h: u32) -> Vec<FirstAsked> {
+    [180, 0]
+        .into_iter()
+        .map(|lead| {
+            (
+                vec![CARD.to_owned()],
+                None,
+                h,
+                TIP_TIME as u32,
+                false,
+                lead,
+                MrNetwork::Signet,
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn receive_epoch_moved_card_follows_at_once() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let refuge = refuge0(&m, &node);
+    let before = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = before
+        .controls
+        .iter()
+        .find(|c| c.label == "Receive")
+        .unwrap();
+    assert!(rc.enabled, "the held d(0) = 0: Receive on");
+    script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(
+        Constructed::address(&addr(0, 0))
+            .first(FirstEpoch::Epoch(1))
+            .opened(FirstEpoch::Epoch(1)),
+    );
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(
+        *api.asked.lock().unwrap(),
+        asked_d_then_o(TIP_HEIGHT as u32 + 7),
+        "o is asked at the Receive read's tip, after d"
+    );
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    let v = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (v.d.clone(), v.o.clone(), v.blocks, v.mediantime),
+        (
+            vec![FirstEpoch::Epoch(1)],
+            vec![FirstEpoch::Epoch(1)],
+            TIP_HEIGHT + 7,
+            TIP_TIME
+        ),
+        "the held d, o and tip are the Receive read's"
+    );
+    let r = view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    // No Recheck balance read: the card already agrees with the panel.
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+    assert!(!rc.enabled, "Receive off for the old epoch");
+    assert_eq!(rc.line, r.lines[0]);
+    assert_eq!(
+        rc.open_epoch,
+        Some((
+            refugium_view::wallet::texts::open_deposit_epoch("Epoch I"),
+            1
+        )),
+        "T-WS-17 Open Epoch I"
+    );
+}
+
+#[test]
+fn receive_epoch_unmoved_changes_nothing_held() {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let held = b.epoch_values(&m, &node).unwrap().clone();
+    assert_eq!(held.d, vec![FirstEpoch::Epoch(0)]);
+    script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)).opened(FirstEpoch::Epoch(5)));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(
+        api.asked.lock().unwrap().len(),
+        1,
+        "d only: o is not asked when d did not move"
+    );
+    assert_eq!(view(&b, &m, &node).state, ReceiveState::AddressReady);
+    assert_eq!(
+        b.epoch_values(&m, &node),
+        Some(&held),
+        "d, o and the tip stay the Recheck balance read's"
+    );
+}
+
+#[test]
+fn receive_epoch_moved_refusals_hold_one_tip() {
+    // A refusal of d or of o at the Receive read's tip is held with the other value and the tip of
+    // that same read, never beside the Recheck balance read's (no mixed values); the panel keeps
+    // its texts and the card fails closed.
+    let line = "mr: the tip is below the card's anchor".to_owned();
+    let o_line = "mr: o refused".to_owned();
+    for (case, d, o) in [
+        (
+            "o refused",
+            FirstEpoch::Epoch(1),
+            FirstEpoch::Refused(o_line.clone()),
+        ),
+        (
+            "d refused",
+            FirstEpoch::Refused(line.clone()),
+            FirstEpoch::Epoch(1),
+        ),
+        (
+            "both refused",
+            FirstEpoch::Refused(line.clone()),
+            FirstEpoch::Refused(o_line.clone()),
+        ),
+        ("d none", FirstEpoch::None, FirstEpoch::Epoch(1)),
+    ] {
+        let (mut b, m, mut node, sc) = amounts_a();
+        let refuge = refuge0(&m, &node);
+        script_receive(&sc, TIP_HEIGHT + 7, &[addr(0, 0)], &["0.00000000"]);
+        let api = AskingFirst::over(
+            Constructed::address(&addr(0, 0))
+                .first(d.clone())
+                .opened(o.clone()),
+        );
+        receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+        assert_eq!(
+            *api.asked.lock().unwrap(),
+            asked_d_then_o(TIP_HEIGHT as u32 + 7),
+            "{case}"
+        );
+        let v = b.epoch_values(&m, &node).unwrap();
+        assert_eq!(
+            (v.d.clone(), v.o.clone(), v.blocks, v.mediantime),
+            (vec![d.clone()], vec![o.clone()], TIP_HEIGHT + 7, TIP_TIME),
+            "{case}"
+        );
+        let r = view(&b, &m, &node);
+        assert_eq!(r.state, ReceiveState::NotDepositEpoch, "{case}");
+        let texts = refugium_view::wallet::texts::not_deposit_epoch(&refuge, "Epoch I");
+        let want = match &d {
+            FirstEpoch::Epoch(_) => vec![texts],
+            FirstEpoch::None => vec![refugium_view::wallet::texts::none_receivable(&refuge)],
+            FirstEpoch::Refused(l) => {
+                vec![refugium_view::wallet::texts::d_unknown(&refuge), l.clone()]
+            }
+        };
+        assert_eq!(r.lines, want, "{case}: the panel's texts as before");
+        let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+        let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+        assert!(!rc.enabled, "{case}: Receive off");
+        assert_eq!(
+            rc.line, r.lines[0],
+            "{case}: the card's line is the panel's"
+        );
+        if let FirstEpoch::Refused(l) = &d {
+            assert_eq!(b.wallet_refusal(&m, &node, 0).as_ref(), Some(l), "{case}");
+        }
+    }
+}
+
+#[test]
+fn receive_epoch_moved_then_back_to_e_hands_out_and_holds() {
+    // The held d(0) is 1 (a Recheck balance read before the tip went back); at the Receive read's
+    // own tip d(0) = 0 = e: the address is handed out and the new d, o and tip are held.
+    let (m, mut node, sc) = watching_fast();
+    let mut b = BalanceModel::new();
+    script_read_a(&sc);
+    let first = Constructed::none().first(FirstEpoch::Epoch(1));
+    b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &first)
+        .unwrap();
+    sc.clear();
+    assert_eq!(
+        b.epoch_values(&m, &node).unwrap().d,
+        vec![FirstEpoch::Epoch(1)]
+    );
+    script_receive_at(&sc, 0);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)).opened(FirstEpoch::Epoch(0)));
+    receive_read(&mut b, &m, &mut node, &sc, &api).unwrap();
+    assert_eq!(view(&b, &m, &node).state, ReceiveState::AddressReady);
+    assert_eq!(api.asked.lock().unwrap().len(), 2, "d moved: o asked too");
+    let v = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (v.d.clone(), v.o.clone()),
+        (vec![FirstEpoch::Epoch(0)], vec![FirstEpoch::Epoch(0)])
+    );
+    let refuge = refuge0(&m, &node);
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    assert!(
+        a.controls
+            .iter()
+            .find(|c| c.label == "Receive")
+            .unwrap()
+            .enabled
+    );
 }

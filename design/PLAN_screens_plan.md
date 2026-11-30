@@ -266,8 +266,12 @@ FILTER B1 refugium-view screens_plan 5 scpp_wallet_descriptor_lookup scpp_label_
 
 **B2: d(k) and o(k), the kinds, the read job.** The seam's typed answers; the two calls per refuge in shape order at
 the end of the Recheck balance job with the read's tip; a refusal never stops the read; the kind of each epoch from o
-and d only; the values and tip held until the next Recheck balance read (a Receive read refreshes neither: the
-`screens-plan-r2-n2` wording). Errata: E4 text is C2's.
+and d only; the values and tip held until the next Recheck balance read. A Receive read whose d(k), asked at its own
+tip, is not the held d(k) asks o(k) at that same tip and replaces refuge k's d, o and tip with its own, as a Continue
+does, so that the actions card, the Receive panel and T-WS-17 agree at once; a refusal of either is held as refused
+beside the other value of that read, never beside the Recheck balance read's; a Receive read whose d did not move
+asks no o and replaces nothing (Brian's ruling of 2026-11-28, option (a) of the receive-race whole-diff review M1,
+superseding the `screens-plan-r2-n2` wording "a Receive read refreshes neither" for Receive). Errata: E4 text is C2's.
 
 | row | step | expected | RED fails because | catches |
 |---|---|---|---|---|
@@ -276,7 +280,7 @@ and d only; the values and tip held until the next Recheck balance read (a Recei
 | scp_epoch_reads_in_read_job | B2 | TRACE | the job makes no epoch call | calling per press instead of in the job; showing amounts before the calls end; aborting on a refusal |
 | scpp_epoch_answers_three_typed | B2 | the fake's epoch, none and refused answers give d some, d none, d refused, and o likewise; no message text is read (a refusal whose text says "no receivable epoch" is still refused) | stub treats all answers as an epoch | reading mr's text to find none |
 | scpp_kinds_when_d_none | B2 | d none, o = 1: epoch 0 open, 1 and later inside the lead; with o none or refused, every epoch open | stub gives "takes deposits" | giving an epoch the deposits kind with no d |
-| scpp_epoch_values_until_next_recheck | B2 | the d, o and tip of the latest Recheck balance read stay in use by every screen until the next one; a Receive read and a Send Build do not replace them (a Build reads its own tip, SP-10, SP-11); a Continue whose reads leave the action off or end on T-AC-33 replaces refuge k's d, o and tip with its own (ruling R3; plan review r2) | stub forgets the values | refreshing them on a Receive read |
+| scpp_epoch_values_until_next_recheck | B2 | the d, o and tip of the latest Recheck balance read stay in use by every screen until the next one; a Send Build does not replace them (a Build reads its own tip, SP-10, SP-11), nor a Receive read whose d(k) at its own tip is the held one (it asks no o); a Receive read whose d(k) moved replaces refuge k's d, o and tip with its own, o asked at that tip (Brian 2026-11-28); a Continue whose reads leave the action off or end on T-AC-33 replaces refuge k's d, o and tip with its own (ruling R3; plan review r2) | stub forgets the values | refreshing them on a Receive read whose d did not move; keeping the stale d (or the old o or tip beside the new d) after one whose d moved |
 | scpp_no_epoch_axis_card | B2 | a card with no `after()` lock: o = d = 0 at every tip, epoch 0 takes deposits | stub gives epoch 1 | treating an absent deadline as past |
 
 FILTER B2 refugium-view screens_plan 7 scp_deposit_epoch_at_lead_180 scp_epoch_kinds_from_o_and_d scp_epoch_reads_in_read_job scpp_epoch_answers_three_typed scpp_kinds_when_d_none scpp_epoch_values_until_next_recheck scpp_no_epoch_axis_card

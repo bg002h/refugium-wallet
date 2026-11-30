@@ -850,11 +850,55 @@ fn scpp_epoch_values_until_next_recheck() {
         .unwrap();
     let before = b.epoch_values(&m, &node).unwrap().clone();
     assert_eq!(before.d, vec![FirstEpoch::Epoch(2)]);
-    // A Receive read refreshes neither.
+    // A Receive read whose d did not move (2 again, at its own tip) replaces neither, and asks
+    // no o (Brian 2026-11-28, superseding `screens-plan-r2-n2` for Receive).
     sc.clear();
-    script_receive_at(&sc, 0);
-    receive_read(&mut b, &m, &mut node, &sc, &REAL).unwrap();
+    script_receive(
+        &sc,
+        u64::from(support::TIP_HEIGHT) + 3,
+        &[addr(0, 0)],
+        &["0.00000000"],
+    );
+    let same = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 2 } else { 9 }));
+    receive_read(&mut b, &m, &mut node, &sc, &same).unwrap();
     assert_eq!(b.epoch_values(&m, &node), Some(&before));
+    assert_eq!(
+        same.requests().iter().map(|r| r.1).collect::<Vec<_>>(),
+        [180],
+        "d only"
+    );
+    // One whose d moved replaces refuge 0's d, o and tip with its own, o asked at that tip.
+    sc.clear();
+    let h = support::TIP_HEIGHT + 5;
+    script_receive(&sc, u64::from(h), &[addr(0, 0)], &["0.00000000"]);
+    let moved = FakeEpochs::new(|_, lead| FirstEpoch::Epoch(if lead == 180 { 3 } else { 2 }));
+    receive_read(&mut b, &m, &mut node, &sc, &moved).unwrap();
+    assert_eq!(
+        moved
+            .requests()
+            .iter()
+            .map(|r| (r.0, r.1, r.2, r.3))
+            .collect::<Vec<_>>(),
+        [
+            (None, 180, h, support::TIP_TIME),
+            (None, 0, h, support::TIP_TIME)
+        ]
+    );
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.o.clone(), held.blocks, held.mediantime),
+        (
+            vec![FirstEpoch::Epoch(3)],
+            vec![FirstEpoch::Epoch(2)],
+            u64::from(h),
+            u64::from(support::TIP_TIME)
+        )
+    );
+    assert_eq!(
+        held.kind(0, 2),
+        Some(Kind::InsideLead),
+        "kinds from the new o and d"
+    );
     // The next Recheck balance read replaces them.
     sc.clear();
     let second = FakeEpochs::new(|_, _| FirstEpoch::None);
@@ -2053,8 +2097,20 @@ fn watching_descs(
     Node,
     refugium_node::fake::ScriptedCore,
 ) {
+    watching_descs_in(restore_set(), descs)
+}
+
+/// [`watching_descs`] on the restore set `m`.
+fn watching_descs_in(
+    mut m: Restore,
+    descs: Vec<mr_codec::api::WatchDescriptor>,
+) -> (
+    BalanceModel,
+    Restore,
+    Node,
+    refugium_node::fake::ScriptedCore,
+) {
     let (mut node, sc) = connected();
-    let mut m = restore_set();
     let n = descs.len();
     let api = SetApi {
         set_id: SET_ID.to_owned(),
@@ -2103,7 +2159,7 @@ fn scp_receive_hands_out_deposit_epoch() {
     for (wallet, shape) in [((0usize, 2u64), None), ((1, 3), Some(1usize))] {
         sc.clear();
         script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
-        let rec = Recording::default();
+        let rec = Recording::deposit_epochs(&[2, 3]);
         receive_read_wallet(
             &mut b,
             &m,
@@ -2217,7 +2273,7 @@ fn scpp_recheck_reruns_receive() {
     );
     let mut core = sc.clone();
     let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &REAL));
-    b.finish_receive(&mut node, done);
+    b.finish_receive(&m, &mut node, done);
     assert!(
         b.refresh_gate(&m, &node).enabled,
         "on again when the second ends"
@@ -2241,6 +2297,167 @@ fn scpp_recheck_reruns_receive() {
         "no amounts, no Receive read"
     );
     assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
+/// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
+/// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read
+/// asks no hand-out and shows T-WS-16, not mr's refusal; the address goes and the chain is spent.
+#[test]
+fn scpp_recheck_receive_epoch_moved() {
+    use refugium_view::balance::ReceiveStart::Recheck;
+    let (mut b, m, mut node, sc, _) = address_ready();
+    let wallet = b.chain_wallet(&m, &node);
+    assert_eq!(wallet, Some((0, 0)), "an address shows");
+    b.set_chain(wallet);
+    script_read_a(&sc);
+    read(&mut b, &m, &mut node, &sc).unwrap();
+    assert_eq!(b.chain_follow_up(&m, &node), Some((0, 0)));
+    let n = sc.events().len();
+    script_receive_at(&sc, 0);
+    let api = AskingFirst::over(
+        Constructed::failing(1, "a refusal whose `--lead L` fails as printed")
+            .first(FirstEpoch::Epoch(1)),
+    );
+    let call = b
+        .begin_receive_wallet(&m, &mut node, 0, 0, Recheck)
+        .unwrap();
+    let mut core = sc.clone();
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &api));
+    b.finish_receive(&m, &mut node, done);
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    assert_eq!(
+        methods_from(&sc, n),
+        [Method::GetBlockchainInfo],
+        "the tip only"
+    );
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(
+        asked.len(),
+        2,
+        "d moved: o asked at the same tip (Brian 2026-11-28)"
+    );
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (None, 180, mr_codec::api::Network::Signet),
+        "refuge 0 at min_lead 180 on signet"
+    );
+    assert_eq!(
+        (asked[1].1, asked[1].2, asked[1].3, asked[1].5),
+        (None, asked[0].2, asked[0].3, 0),
+        "o at the d request's tip"
+    );
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.blocks),
+        (vec![FirstEpoch::Epoch(1)], u64::from(asked[0].2)),
+        "the Receive read's d and tip are held"
+    );
+    assert_eq!(b.chain_follow_up(&m, &node), None, "the chain is spent");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch I"
+        )]
+    );
+    assert_eq!((r.address, r.shown), (None, None), "the address goes");
+    assert_eq!(r.wallet, Some((0, 0)));
+    let a = b.wallet_actions(&m, &node, 0, 0, &refuge);
+    let rc = a.controls.iter().find(|c| c.label == "Receive").unwrap();
+    assert!(!rc.enabled, "the card agrees with the panel at once");
+    assert_eq!(rc.line, r.lines[0]);
+    assert_eq!(rc.open_epoch.as_ref().map(|o| o.1), Some(1), "T-WS-17");
+    assert!(b.refresh_gate(&m, &node).enabled);
+}
+
+/// The tip went backwards (a reorg, or a node behind the first) since d(0) = 1: at the read's tip
+/// mr's first receivable epoch is 0, below the wallet's e = 1. The address is withheld, as the
+/// wallet screen turns Receive off for e != d (SP-9), with T-WS-16 naming epoch 0.
+#[test]
+fn scpp_receive_tip_back_withholds() {
+    let (mut b, m, mut node, sc) = watching_descs(wallet_descs(0, 1));
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(0));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (0, 1),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.calls.lock().unwrap(), 0, "no api::address call");
+    let refuge = m.kept(&node).unwrap().refuges[0].clone();
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Origin"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((0, 1))));
+}
+
+/// Refuge k = 1: the read asks `first_receivable_epoch` with `shape` Some(1) at `min_lead` 180 on
+/// signet; an epoch moved to 4 shows T-WS-16 with refuge 1's name.
+#[test]
+fn scpp_receive_refuge_1_epoch_moved() {
+    let mut descs = wallet_descs(0, 0);
+    descs.extend(wallet_descs(1, 3));
+    // A card with two refuges, so that refuge 1 has its own name.
+    let (mut b, m, mut node, sc) = watching_descs_in(restore_set_in(send_support::TWO_CARD), descs);
+    script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
+    let api = AskingFirst::over(Constructed::address(&addr(0, 0)).first(FirstEpoch::Epoch(4)));
+    receive_read_wallet(
+        &mut b,
+        &m,
+        &mut node,
+        &sc,
+        &api,
+        (1, 3),
+        refugium_view::balance::ReceiveStart::ShowNext,
+    )
+    .unwrap();
+    assert_eq!(*api.inner.calls.lock().unwrap(), 0, "no api::address call");
+    let asked = api.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 2, "d moved: o asked too (Brian 2026-11-28)");
+    assert_eq!(
+        (asked[0].1, asked[0].5, asked[0].6),
+        (Some(1), 180, mr_codec::api::Network::Signet),
+        "shape 1 at min_lead 180 on signet"
+    );
+    assert_eq!(
+        (asked[1].1, asked[1].2, asked[1].5),
+        (Some(1), asked[0].2, 0),
+        "o of shape 1 at the same tip"
+    );
+    // Refuge 1's values are replaced; refuge 0's stay the Recheck balance read's.
+    let held = b.epoch_values(&m, &node).unwrap();
+    assert_eq!(
+        (held.d.clone(), held.o.clone()),
+        (
+            vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(4)],
+            vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(4)]
+        )
+    );
+    let refuges = m.kept(&node).unwrap().refuges;
+    let refuge = refuges[1].clone();
+    assert!(!refuge.is_empty() && refuge != refuges[0], "{refuges:?}");
+    let r = receive_view(&b, &m, &node);
+    assert_eq!(r.state, ReceiveState::NotDepositEpoch);
+    assert_eq!(
+        r.lines,
+        [refugium_view::wallet::texts::not_deposit_epoch(
+            &refuge, "Epoch IV"
+        )]
+    );
+    assert_eq!((r.address, r.wallet), (None, Some((1, 3))));
 }
 
 /// SP-9: the address stays across a Balance read that does not re-run Receive and goes when the

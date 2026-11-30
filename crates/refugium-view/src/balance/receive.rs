@@ -1,5 +1,9 @@
 //! A Receive read (UI §12.2 "Receive"; §4.2.1 jobs table): a job whose
 //! calls are `getblockchaininfo` (the tip; checks 5 to 7, row R14), then
+//! `api::first_receivable_epoch` for the wallet's refuge at that tip (an
+//! epoch other than the wallet's ends the read with no hand-out asked for;
+//! when that epoch differs from the held one, the same call at `min_lead` 0
+//! (o) is also asked at that tip, and the model holds d, o and the tip),
 //! `deriveaddresses` and `getreceivedbyaddress` for each index from 0, then
 //! `api::address` at that tip. This round hands out member (0, 0) only:
 //! epoch 0, slot 0 (MD23-7). It runs on a thread the caller gives
@@ -16,6 +20,7 @@ use refugium_node::node::{Clock, Node, NodeValues, Ticket, Tip};
 use serde_json::{Value, json};
 
 use super::amount::sats;
+use crate::epoch::LEAD_DAYS;
 use crate::mr_panel::Shown;
 use crate::restore::WatchStamp;
 use crate::restore::check::{Inputs, mr_network};
@@ -207,6 +212,10 @@ pub struct ReceiveCall {
     pub(crate) target: (usize, u64),
     /// `<W>`: "<R>, <E>".
     pub(crate) name: String,
+    /// `<R>`: refuge k's name.
+    pub(crate) refuge: String,
+    /// Refuge k's held d(k) when the read began (SP-7); `None` without one.
+    pub(crate) held: Option<FirstEpoch>,
 }
 
 impl ReceiveCall {
@@ -239,6 +248,10 @@ pub(crate) enum Outcome {
     Disagree { index: u32, shown: Shown },
     /// Item 4: code 1 or 2 (or any other code, as 2).
     Refused { shown: Shown },
+    /// `api::first_receivable_epoch` for refuge k at `min_lead` 180, asked at this read's tip
+    /// before `api::address`, answered `d`, not the wallet's epoch: no hand-out was asked for
+    /// (FOLLOWUP `receive-refusal-printed-command-fails`). `refuge` is `<R>`.
+    NotDepositEpoch { refuge: String, d: FirstEpoch },
     /// A reply ended it: the reply is in the job's end.
     Ended,
     /// A result the read cannot use (as [`super::read`]'s).
@@ -254,6 +267,9 @@ pub struct ReceiveDone {
     pub(crate) stamp: WatchStamp,
     pub(crate) target: (usize, u64),
     pub(crate) name: String,
+    /// d(k), o(k) and the tip this read asked them at, when its d(k) was not the held one
+    /// (Brian 2026-11-28): they replace refuge k's held values, as a Continue's do (SP-7).
+    pub(crate) values: Option<(FirstEpoch, FirstEpoch, Tip)>,
 }
 
 /// Item 3's request (SP-9): the card, keys and seat checks of §12.1, `epoch` e, `slot` 0, `shape`
@@ -334,18 +350,43 @@ fn calls(
     r: &WatchDescriptor,
     job: &mut JobRun<'_>,
     api: &dyn AddressApi,
+    values: &mut Option<(FirstEpoch, FirstEpoch, Tip)>,
 ) -> Result<Outcome, Stop> {
     job.call(None, Method::GetBlockchainInfo, vec![])
         .map_err(|_| Stop::Reply)?;
     let tip = job.tip().ok_or(Stop::Outcome(Outcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
+    // The tip may have moved past e's deadline since the Balance read that gave d(k): ask mr's
+    // first receivable epoch at this tip first, so that `api::address` is never asked for an
+    // epoch below it (its deadline refusal prints an `mr current … --lead L` line that fails as
+    // printed; FOLLOWUP `receive-refusal-printed-command-fails`).
+    let (k, e) = call.target;
+    let network = mr_network(call.ticket.network());
+    let d = super::read::first_epoch(&call.inputs.card, k, LEAD_DAYS, network, tip, api);
+    // A d(k) other than the held one (Brian 2026-11-28, superseding `screens-plan-r2-n2` for
+    // Receive): o(k) is asked at this same tip and the three are held together, as a Continue's
+    // (SP-7), so that the actions card, this panel and T-WS-17 agree; a refusal of either is held
+    // as refused beside the other, never beside the Recheck balance read's values.
+    if call.held.as_ref() != Some(&d) {
+        let o = super::read::first_epoch(&call.inputs.card, k, 0, network, tip, api);
+        *values = Some((d.clone(), o, tip));
+    }
+    match d {
+        FirstEpoch::Epoch(d) if d == e => {}
+        d => {
+            return Ok(Outcome::NotDepositEpoch {
+                refuge: call.refuge.clone(),
+                d,
+            });
+        }
+    }
     let (index, core_address) = unused(&call.wallet, r, job)?;
     let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
         Outcome::Unreadable(Method::GetBlockchainInfo),
     ))?;
     let mut io = ScriptedIo::new("");
-    let o = api.address(req, mr_network(call.ticket.network()), &mut io);
+    let o = api.address(req, network, &mut io);
     let shown = Shown::of(&o, &io);
     let code = o.code();
     let value = o.result.ok().and_then(|(_, a)| a);
@@ -369,11 +410,12 @@ pub fn run_receive(
     clock: &dyn Clock,
     api: &dyn AddressApi,
 ) -> ReceiveDone {
+    let mut values = None;
     let (outcome, end) = match call.r.clone() {
         None => (Outcome::NoMember, JobEnd::default()),
         Some(r) => {
             let mut job = JobRun::new(&call.ticket, core, clock);
-            let outcome = match calls(&call, &r, &mut job, api) {
+            let outcome = match calls(&call, &r, &mut job, api, &mut values) {
                 Ok(o) | Err(Stop::Outcome(o)) => o,
                 Err(Stop::Reply) => Outcome::Ended,
             };
@@ -387,5 +429,6 @@ pub fn run_receive(
         outcome,
         target: call.target,
         name: call.name,
+        values,
     }
 }

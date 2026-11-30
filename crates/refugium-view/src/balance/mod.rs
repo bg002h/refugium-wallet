@@ -250,6 +250,10 @@ pub enum ReceiveState {
     NoMember00,
     /// The read ended by row R10 or R14: that row's text.
     ReadFailed,
+    /// Asked first at the read's own tip, mr's first receivable epoch of the refuge is not the
+    /// wallet's (FOLLOWUP `receive-refusal-printed-command-fails`): T-WS-16 (another epoch), the
+    /// none-receivable text, or T-WS-19 and mr's failure line; no `api::address` call was made.
+    NotDepositEpoch,
 }
 
 /// What Receive shows.
@@ -577,7 +581,9 @@ impl BalanceModel {
     }
 
     /// d(k), o(k) and the tip of the latest Recheck balance read, while it shows amounts (SP-7):
-    /// every screen uses them until the next read; a Receive read and a Build do not replace them.
+    /// every screen uses them until the next read. A Build does not replace them; a Continue does
+    /// for refuge k ([`Self::replace_epochs`]), and so does a Receive read whose d(k) at its own tip
+    /// is not the held one (Brian 2026-11-28).
     pub fn epoch_values(
         &self,
         restore: &RestoreModel,
@@ -640,8 +646,9 @@ impl BalanceModel {
         })
     }
 
-    /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11): every
-    /// screen uses them until the next Recheck balance. Does nothing without a read with amounts.
+    /// Replace refuge k's held d and o, and the tip, by the values a Continue read (SP-11), or a
+    /// Receive read whose d(k) moved (Brian 2026-11-28): every screen uses them until the next
+    /// Recheck balance. Does nothing without a read with amounts.
     pub(crate) fn replace_epochs(
         &mut self,
         restore: &RestoreModel,
@@ -977,11 +984,15 @@ impl BalanceModel {
         };
         let inputs = inputs.clone();
         let r = crate::wallet::wallet_descriptor(&kept.descriptors, k, e).cloned();
-        let name = wallet_name(kept.refuges.get(k).map_or("", String::as_str), e);
+        let refuge = kept.refuges.get(k).cloned().unwrap_or_default();
+        let name = wallet_name(&refuge, e);
         let button = match start {
             ReceiveStart::Recheck => RECHECK_LABEL,
             ReceiveStart::ShowNext => SHOW_NEXT_LABEL,
         };
+        let held = self
+            .epoch_values(restore, node)
+            .and_then(|v| v.d.get(k).cloned());
         let ticket = node
             .begin_job_as(JobKind::ReceiveRead, button)
             .map_err(|_| self.receive_gate(restore, node))?;
@@ -993,12 +1004,15 @@ impl BalanceModel {
             stamp,
             target: (k, e),
             name,
+            refuge,
+            held,
         })
     }
 
     /// A Receive read ended: the node takes its end (row N6 and the session
-    /// tip), and Receive its result.
-    pub fn finish_receive(&mut self, node: &mut Node, done: ReceiveDone) {
+    /// tip), Balance the d(k), o(k) and tip it read when its d(k) moved (as a Continue's, SP-7;
+    /// Brian 2026-11-28), and Receive its result.
+    pub fn finish_receive(&mut self, restore: &RestoreModel, node: &mut Node, done: ReceiveDone) {
         let ReceiveDone {
             ticket,
             end,
@@ -1006,9 +1020,15 @@ impl BalanceModel {
             stamp,
             target,
             name,
+            values,
         } = done;
         let reply = end.reply.clone();
         node.finish_job(ticket, end);
+        if let Some((d, o, tip)) = values
+            && restore.watch_stamp(node) == Some(stamp)
+        {
+            self.replace_epochs(restore, node, target.0, d, o, tip);
+        }
         // The second job of a Recheck balance press (SP-7) ends the press.
         self.chain = None;
         let recv = match (outcome, reply) {
@@ -1047,7 +1067,7 @@ impl BalanceModel {
     ) -> Result<(), Gate> {
         let call = self.begin_receive_wallet(restore, node, k, e, start)?;
         let done = run_receive(call, core, clock, api);
-        self.finish_receive(node, done);
+        self.finish_receive(restore, node, done);
         Ok(())
     }
 
@@ -1102,7 +1122,7 @@ impl BalanceModel {
     ) -> Result<(), Gate> {
         let call = self.begin_receive(restore, node)?;
         let done = run_receive(call, core, clock, api);
-        self.finish_receive(node, done);
+        self.finish_receive(restore, node, done);
         Ok(())
     }
 
@@ -1186,6 +1206,23 @@ impl BalanceModel {
                 receive::Outcome::Refused { shown } => {
                     v.state = ReceiveState::Refused(shown.state());
                     v.shown = Some(shown.clone());
+                }
+                receive::Outcome::NotDepositEpoch { refuge, d } => {
+                    v.state = ReceiveState::NotDepositEpoch;
+                    v.lines = match d {
+                        FirstEpoch::Epoch(d) => vec![crate::wallet::texts::not_deposit_epoch(
+                            refuge,
+                            &crate::dashboard::format::epoch_title(*d),
+                        )],
+                        FirstEpoch::None => vec![crate::wallet::texts::none_receivable(refuge)],
+                        FirstEpoch::Refused(line) => {
+                            let mut l = vec![crate::wallet::texts::d_unknown(refuge)];
+                            if !line.is_empty() {
+                                l.push(line.clone());
+                            }
+                            l
+                        }
+                    };
                 }
                 receive::Outcome::Ended | receive::Outcome::Unreadable(_) => {}
             },
