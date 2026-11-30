@@ -10,11 +10,16 @@
 //! the mr-gui binary itself (main.rs's own row `zf_main_installs_zero_free` checks that).
 
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 use mr_gui::zero_free::ZeroFree;
 use refugium_view::create::CreateModel;
-use refugium_view::saveload::model::weak_password;
+use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::saveload::file::{Clock, OsRandom, SaveServices, StdOps};
+use refugium_view::saveload::format::KdfParams;
+use refugium_view::saveload::model::{SaveDialog, SaveSession, weak_password};
 
 /// The marker: eight bytes no test text holds by chance.
 const MARK: &[u8] = b"Qz7Lw2Vx";
@@ -79,5 +84,67 @@ fn zf_create_draft_frees_no_name() {
     assert_eq!(
         left, 0,
         "blocks freed holding the name after a draft: {left}"
+    );
+}
+
+struct TestClock(AtomicU64);
+
+impl Clock for TestClock {
+    fn now_secs(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// A Create draft with a marked name, saved first and then saved again and again: no block freed
+/// anywhere in a later save (the job's run included, where `items::name_to_write` parses the
+/// draft) holds the name (rvr1-sldpw-m2-later-save-churn).
+#[test]
+fn zf_later_save_frees_no_name() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("zf-later-save");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("home")).unwrap();
+    let cfg = dir.join("cfg").to_string_lossy().into_owned();
+    let svc = SaveServices {
+        clock: Arc::new(TestClock(AtomicU64::new(1_000))),
+        ops: Arc::new(StdOps),
+        kdf: KdfParams::TEST,
+        random: Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(cfg.clone()),
+            home: Some(dir.join("home").to_string_lossy().into_owned()),
+            appdata: Some(cfg),
+        },
+    };
+    let path = dir.join("home").join("later.dat");
+    let mut session = SaveSession::new();
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&path.to_string_lossy());
+    d.set_password("pw");
+    d.set_again("pw");
+    let job = d
+        .press_save(&svc, CreateModel::new().to_draft())
+        .expect("the checks pass");
+    assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+    drop(d);
+
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    for (i, name) in ["Qz7Lw2Vx-Ann", "Qz7Lw2Vx-Ben"].into_iter().enumerate() {
+        let who = m.participants()[i];
+        m.set_name(who, name);
+    }
+    let first = m.to_draft();
+    let second = m.to_draft();
+    let left = freed_with_mark(|| {
+        for draft in [first, second] {
+            let job = session.begin_save(draft).expect("an item is open");
+            let done = job.run();
+            session.finish_save(done);
+        }
+        drop(session);
+    });
+    assert_eq!(
+        left, 0,
+        "blocks freed holding a name in later saves: {left}"
     );
 }

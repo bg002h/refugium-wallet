@@ -2257,6 +2257,10 @@ fn send_save_binary() {
     );
     assert_eq!(s.save(&b, &m, &node, &other, true), SaveResult::Saved);
     assert_eq!(std::fs::read(&other).unwrap(), built_psbt());
+    #[cfg(unix)]
+    mode600(&other);
+    #[cfg(unix)]
+    mode600(&path);
     assert_eq!(
         view(&s, &b, &m, &node).saved,
         vec![
@@ -3104,5 +3108,16 @@ fn c1_q11_send_footer_lines_and_save_heading() {
     assert_eq!(
         refugium_view::send::SAVED_FOOTER,
         "The PSBT is saved. Nothing moves until it is signed and sent."
+    );
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
     );
 }

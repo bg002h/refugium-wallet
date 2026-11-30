@@ -3577,6 +3577,15 @@ fn w2_closing_every_plan() {
     let bytes = std::fs::read(closing_in_path(&ex)).expect("I8 is written");
     let i8 = closing::parse_i8(&bytes).unwrap();
     assert!(i8.args.is_empty());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(closing_in_path(&ex))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "the closing-in file is private (R4)");
+    }
     assert_eq!(i8.cards, ["mr1cardone", "mr1cardtwo"]);
     assert_eq!(i8.handback_sha256, sha_hex(HANDBACK_FIXTURE.as_bytes()));
     assert!(

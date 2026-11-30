@@ -1144,7 +1144,7 @@ impl SendModel {
         if !replace && path.exists() {
             return SaveResult::AskReplace;
         }
-        match std::fs::write(path, &bytes) {
+        match crate::saveload::file::write_private(path, &bytes) {
             Ok(()) => {
                 if let Some(Latest {
                     shows: Shows::Built { saved, .. },

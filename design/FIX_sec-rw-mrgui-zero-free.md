@@ -19,8 +19,8 @@ sentence of design/SPEC_ui_refugium_wallet.md; no file of FIX_sec-rw-sl-dialog-p
 | saveload-plaintext-not-zeroized | I | closes its freed half (`items.rs` `loaded_draft`'s clone and `Continuation` when freed, the models' churn). FIX_sec-rw-sl-dialog-pw's build merged as rw#186 (9b27f8e4), so the row closes at this FIX's build merge (architect Q2) |
 
 Narrowed, not closed (section 8 says why): `saveload-argon2-zeroize-off` and `rw163-s1-m2-argon2-matrix` (argon2's
-heap blocks, the memory matrix included, are zeroed when freed; its stack copies are not, and the `zeroize` feature
-stays off), `arch1122-rw-p13-slint-keystroke-residue` (the Rust half of Slint's and winit's freed strings is zeroed;
+heap blocks, the memory matrix included, are zeroed when freed; its stack copies are not; the `zeroize` feature was off when this FIX was
+written and is on in crates/refugium-view/Cargo.toml:46 now, and no row here measures either), `arch1122-rw-p13-slint-keystroke-residue` (the Rust half of Slint's and winit's freed strings is zeroed;
 the C libraries' key buffers are not).
 
 No FOLLOWUPS line is added in the PR. After the merge, the coordinator updates the rows above (section 10 step 3).
@@ -603,8 +603,12 @@ binary keeps its own allocator. Seven new rows (section 5).
   `arch1122-rw-p13-slint-keystroke-residue` narrows (its Rust half) but stays open, and P-13's accepted residual
   stands as written.
 - argon2: its memory matrix (`vec![Block::default(); m_cost]`, argon2 0.5.3 lib.rs:230) and every other heap block
-  it frees in mr-gui are now zeroed when freed; its stack copies are not, and the `zeroize` feature stays off. So
+  it frees in mr-gui are now zeroed when freed; its stack copies are not. The `zeroize` feature was off when this FIX was
+  written; crates/refugium-view/Cargo.toml:46 turns it on now, and no row here measures its effect. So
   `saveload-argon2-zeroize-off` and `rw163-s1-m2-argon2-matrix` narrow; no row of this FIX measures argon2.
+- The optimization barrier in `wipe`: no row sees a `ZeroFree` that drops it (the info plant PNOBAR passes
+  7 of 7), so a wipe that became a dead store would pass every row. The barrier is argued in section 3, not measured
+  (`rw191-s1-m4`, `fixdoc-rwzf-barrier-unmeasured`).
 - Test binaries other than the mr-gui binary's own (lib unit tests, `tests/*.rs`, refugium-view's) do not run on
   `ZeroFree`; they hold signet test data only.
 - Cost: every resize copies (a doubling `Vec` copies O(total) bytes, as a moving `realloc` already did; glibc's

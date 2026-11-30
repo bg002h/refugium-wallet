@@ -2537,6 +2537,32 @@ mod tests {
         assert!(block_is_zero(&mut d.again), "Password again's block");
     }
 
+    // The first save's success wipes both fields at once, not only when the dialog drops
+    // (rvr1-sldpw-n2-a3-success-row: `Zeroizing` would wipe on drop, so only a kept dialog shows it).
+    #[test]
+    fn slpw_save_success_wipes_in_place() {
+        let dir = std::env::temp_dir().join(format!("slpw-success-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("home")).unwrap();
+        let mut svc = bare_services();
+        let cfg = dir.join("cfg").to_string_lossy().into_owned();
+        svc.env = crate::restore::scan_record::ConfigEnv {
+            xdg_config_home: Some(cfg.clone()),
+            home: Some(dir.join("home").to_string_lossy().into_owned()),
+            appdata: Some(cfg),
+        };
+        let mut d = SaveDialog::new(&svc);
+        d.set_path(&dir.join("home").join("work.dat").to_string_lossy());
+        d.set_password("a-password-typed");
+        d.set_again("a-password-typed");
+        let job = d.press_save(&svc, Vec::new()).expect("the checks pass");
+        let mut session = SaveSession::new();
+        assert!(d.finish(job.run(), &mut session), "{:?}", d.message());
+        assert!(block_is_zero(&mut d.password), "Password's block");
+        assert!(block_is_zero(&mut d.again), "Password again's block");
+        drop(session);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     // T13 empties the password: its block is wiped, not only emptied.
     #[test]
     fn slpw_open_t13_wipes_in_place() {

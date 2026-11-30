@@ -82,7 +82,7 @@ Two holders walk this. Both have a Minted card and a synced node.
 ## C9-3 Common rules for steps 6 to 9
 
 1. **Numbering.** "Step S" means preset step S and Build my own step S + 1, for S from 6 to 9. Kickers, rail discs
-   and spoken forms follow the built rules: "STEP <n> OF 9" for a preset, "STEP <n> OF 10" for Build my own (UI §8.3
+   and spoken forms follow the built rules: "CREATE A REFUGIUM · STEP <n> OF 9" for a preset, "CREATE A REFUGIUM · STEP <n> OF 10" for Build my own (UI §8.3
    "Numerals"; Q-8).
 2. **Rail.** The rail's steps 6 to 9 (preset) or 7 to 10 (Build my own) lose the reason Q-6 and become reachable
    steps. A step opens when the step before it is done `[STOP-6]`. A locked step shows the built locked disc and,
@@ -273,21 +273,22 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
 
 1. **Form** (B-10 to B-14). A modal dialog over the dashboard with the built scrim. Title "How Refugium works" and a
    close button at the top right (an × icon, accessible name "Close", T-NV-02). Below them comes the three-panel intro
-   (walk intro, Brian 2026-11-22, replacing the one T-NV-01 of STOP-11): one panel at a time, each a short title, one
-   sentence and a drawing, with the step mark "1 of 3" to "3 of 3", Skip (steps 1 and 2), Back (steps 2 and 3) and
-   Next (Done on step 3); the Left and Right arrows are Back and Next. Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
+   (walk intro, Brian 2026-11-22, replacing the one T-NV-01 of STOP-11): three equal panels side by side, all shown at
+   once (canvas C3d ruling 1, 2026-11-25; the one-panel-at-a-time stepper is gone), each a rounded card with a short
+   title, one sentence and a drawing (`ui/intro.slint` `IntroPanels`, `IntroPanel`). There is no step mark, no Skip,
+   Back, Next or Done, and no arrow-key navigation. The dialog is 980 px wide (`ui/help.slint:419`). Then come three buttons in a row, "Finding your way", "Recovery manual" and "Glossary" `[STOP-12]`, a 1 px
    `line` separator, then the sliders icon and the line B-14, shown always, whether definitions are on or off.
 2. **Shown by itself** once, on the Start screen, the first time the app launches on this computer (`intro_seen` in
-   `app-settings`, C9-11; never in a `.refugium` file), at step 1; it is recorded as shown when it opens. The dashboard
-   no longer shows it by itself (walk intro). Start has a "How Refugium works" button that opens it at step 1 at any
+   `app-settings`, C9-11; never in a `.refugium` file); it is recorded as shown when it opens. The dashboard
+   no longer shows it by itself (walk intro). Start has a "How Refugium works" button that opens it at any
    time.
 3. **From the header.** The dashboard's "How Refugium works" button opens it at any time. Route::Tour's page (SP-13's
    T-NV-01 page) is replaced by this modal.
-4. **Keyboard and focus.** Focus moves to Next when it opens, and Tab cycles inside the modal: Close, Skip, Back,
-   Next, Finding your way, Recovery manual, Glossary. Close, Skip, Done or Esc closes it. Focus then returns to the
+4. **Keyboard and focus.** Focus moves to Close (the × button) when it opens (`ui/help.slint:420`), and Tab cycles
+   inside the modal: Close, Finding your way, Recovery manual, Glossary. Close or Esc closes it. Focus then returns to the
    button it opened from (the dashboard's or Start's "How Refugium works"); after the automatic showing it goes to
-   Start's first action, "Create a Refugium". Each step has the accessible name "How Refugium works, step N of 3:
-   <title>", and each drawing an accessible name of its own.
+   Start's first action, "Create a Refugium". Each panel has the accessible name of its title, "<title>" (a group; `ui/intro.slint`
+   `IntroPanel`), and each drawing an accessible name of its own.
 5. **Its buttons.** "Finding your way" closes the modal and opens the built page. That page's Close and Esc return to
    the dashboard with the modal open again (SP-13: "return to where it was opened from"). "Recovery manual" and
    "Glossary" open their T-NV-01 pages, whose Close and Esc return the same way.
@@ -537,8 +538,8 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 
 | Row | Section | Rule (the expected output) |
 |---|---|---|
-| c69_journey_preset | C9-1 | a preset with a Minted card: step 5's bar shows "Continue to Engrave", then steps 6, 7, 8, 9 are reached in order with their titles and kickers "STEP 6 OF 9" … "STEP 9 OF 9"; T-EN-01 opens Route::Dashboard with the explainer modal shown |
-| c69_journey_bmo | C9-1 | Build my own: kickers "STEP 7 OF 10" … "STEP 10 OF 10"; step 8 shows the W2 closing block; the finish is on step 10 |
+| c69_journey_preset | C9-1 | a preset with a Minted card: step 5's bar shows "Continue to Engrave", then steps 6, 7, 8, 9 are reached in order with their titles and kickers "CREATE A REFUGIUM · STEP 6 OF 9" … "CREATE A REFUGIUM · STEP 9 OF 9"; T-EN-01 opens Route::Dashboard with the explainer modal shown |
+| c69_journey_bmo | C9-1 | Build my own: kickers "CREATE A REFUGIUM · STEP 7 OF 10" … "CREATE A REFUGIUM · STEP 10 OF 10"; step 8 shows the W2 closing block; the finish is on step 10 |
 | c69_step5_bar | C9-3 item 3 | preset step 5 Minted: primary "Continue to Engrave" enabled, secondary "Save as text file…"; with no Minted card the primary is disabled with "Mint the Refugium first." |
 | c69_end_note_gone | C9-3 item 5 | no Q-5 text and no T-EN-01 on step 5 (preset) or step 6 (Build my own) |
 | c69_rail_locked_reason | C9-3 item 2 | step 7 locked with "Finish Engrave first." while any step 6 tick is unticked; opens when all are ticked |
@@ -579,7 +580,7 @@ folder (or `None`) and `mark_explained` with its set id first (C9-11); "the same
 | c69_finish_order | C9-8 item 1 | step 9 at Watching: the body, then T-CE-29 with T-CE-30, then the Watching block, then the bar, in screen order top to bottom |
 | c69_finish_runs_when_done | C9-8 item 2 | ticking T-CE-27 with the node Synced starts record_plates and Restore's Check (scripted Core sees the calls); no press needed |
 | c69_ready_only_at_watching | C9-8 items 3 and 4 | at a run failure (Try again shown) there is no ready note and T-EN-01 is disabled; at Watching both show and T-EN-01 is enabled; with the tick unticked T-EN-01 is disabled with "Finish First address first." |
-| c69_explainer_first_open | C9-9 item 2 | the dashboard's first open shows no modal and records nothing; the Recheck balance read runs (walk intro: the intro shows once, on Start, rows intro_a to intro_e in tests/intro_3panel.rs) |
+| c69_explainer_first_open | C9-9 item 2 | the dashboard's first open shows no modal and records nothing; the Recheck balance read runs (walk intro: the intro shows once, on Start, rows intro_a to intro_e and intro_i in tests/intro_3panel.rs) |
 | c69_explainer_header | C9-9 item 3 | the header button opens the modal over Route::Dashboard; Esc closes it with focus on the header button |
 | c69_explainer_line_always | C9-9 item 1 | B-14 shows in the modal with definitions On and with definitions Off |
 | c69_explainer_finding_your_way | C9-9 item 5 | "Finding your way" opens its page; Close returns to the dashboard with the modal open; "Recovery manual" and "Glossary" return to the modal the same way |
@@ -735,6 +736,8 @@ The board's kicker reads "Create a Refugium · step 9 of 9" and its bar's left b
 - Recommendation (a).
 
 **Ruled: (a) stands, no fold.** Option (b) is a wizard-wide change with no ruling behind it.
+
+(2026-11-25, canvas C3d item 5, boards win: the kickers now carry the flow's name before the step mark, "CREATE A REFUGIUM · STEP <n> OF 9" (Build my own: "OF 10") and, on Restore, "OPEN A REFUGIUM FROM ITS PLATES · STEP <n> OF 6": `create/texts.rs:382`, `create/menu/mod.rs:100`, `restore/texts.rs:300` in refugium-view. The spoken forms and the Back button text are as ruled above.)
 
 ## C9-19 Not in this spec
 

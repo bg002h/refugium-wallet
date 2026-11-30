@@ -6995,6 +6995,8 @@ fn s6_kit_save_writes_notes() {
         std::fs::read_to_string(&p1).unwrap(),
         m.kit_save_text(1).unwrap()
     );
+    #[cfg(unix)]
+    mode600(&p1);
     // A later save replaces the path; the label stays.
     let p2 = home.join("cosigner2.txt");
     assert_eq!(m.save_kit(1, &p2, false), SaveResult::Saved);
@@ -7589,4 +7591,15 @@ fn s4_override_hot_cold_offered_through_mint() {
             "{level:?}"
         );
     }
+}
+
+#[cfg(unix)]
+fn mode600(p: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(p).unwrap().permissions().mode() & 0o777,
+        0o600,
+        "{}",
+        p.display()
+    );
 }

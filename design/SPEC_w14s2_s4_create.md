@@ -98,7 +98,7 @@ Build my own has ten steps (PROVISIONAL, Q3):
 | 9 | Register signers | (disabled) |
 | 10 | First address | (disabled) |
 
-**Kickers.** Each page's kicker reads "STEP <n> OF 10", spoken "Step <n> of 10" [D24-E37].
+**Kickers.** Each page's kicker reads "CREATE A REFUGIUM · STEP <n> OF 10", spoken "Step <n> of 10" [D24-E37].
 
 **Disabled steps.** Steps 7 to 10 are disabled with today's reason, "Engraving, the
 closing sitting, signer registration and the first address are not part of this

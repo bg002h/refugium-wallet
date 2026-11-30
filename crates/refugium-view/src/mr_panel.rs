@@ -198,7 +198,7 @@ fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
         }
         ("--set-id", _) => "`--set-id`: this version does not ask for it.",
         ("--seeds", LegendContext::Minted) => {
-            "`--seeds` (in the kit notes): a check each holder runs with `mr` and their own seed on their own offline computer. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
+            "`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
         }
         ("--seeds", LegendContext::Restore) => {
             "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead."

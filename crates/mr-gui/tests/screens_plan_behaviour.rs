@@ -535,6 +535,15 @@ fn rect_of(app: &AppWindow, text: &str) -> (f32, f32, f32, f32) {
         .rect
 }
 
+/// The picture's "What changes" heading: the stepper (G3-N1) carries the same words above it, so take the last.
+fn picture_y(app: &AppWindow) -> f32 {
+    common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text == "What changes")
+        .map(|t| t.rect.1)
+        .fold(f32::MIN, f32::max)
+}
+
 fn enabled(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label)
         .unwrap_or_else(|| panic!("no button {label:?}"))
@@ -1545,8 +1554,7 @@ fn scpp_wallet_texts_on_screen() {
     assert!(
         texts
             .iter()
-            .any(|t| t
-                .starts_with("Every coin in this wallet opens to your heirs at block 1,260,000,")),
+            .any(|t| t.starts_with("At block 1,260,000, about ")),
         "T-WS-09 in {texts:?}"
     );
     assert!(
@@ -1669,7 +1677,7 @@ fn canvas_c3b_g2_w3_card_order_and_presses() {
     // a date wallet's Refresh is off and the fixture's Move forward is off too, so no press opens there.)
 }
 
-/// SP-8 item 6: the four buttons in order, each with its line or reason beside it, then T-WS-15;
+/// SP-8 item 6 (C3f G2-C7: reason under the button): the four buttons in order, each with its line or reason, then T-WS-15;
 /// an off control is disabled (drawn at 0.5).
 #[test]
 fn scpp_actions_card_layout() {
@@ -1718,10 +1726,10 @@ fn scpp_actions_card_layout() {
             .into_iter()
             .find(|t| t.text == reason)
             .unwrap_or_else(|| panic!("the reason of {label}: {reason}"));
-        let mid = t.rect.1 + t.rect.3 / 2.0;
+        // C3f G2-C7 (board D4): the reason stands under its button, not beside it.
         assert!(
-            t.rect.0 >= p.x + s.width - 1.0 && mid >= p.y - 1.0 && mid <= p.y + s.height + 1.0,
-            "{label}'s reason beside it: {:?} vs {p:?} {s:?}",
+            t.rect.1 >= p.y + s.height - 1.0 && (t.rect.0 - p.x).abs() < 2.0,
+            "{label}'s reason under it: {:?} vs {p:?} {s:?}",
             t.rect
         );
     }
@@ -2404,6 +2412,16 @@ fn scpp_receive_scroll_focus_press() {
     // With an address showing, the card's Receive scrolls and focuses but does not press.
     add_receive_read(&sc);
     resize(&app, 1440.0);
+    // (C3f: the page is taller now, so the scroll the first press left is not clamped away by the resize;
+    // back to the top, where the header's Receive stands.)
+    for _ in 0..50 {
+        app.window().dispatch_event(WindowEvent::PointerScrolled {
+            position: slint::LogicalPosition::new(720.0, 400.0),
+            delta_x: 0.0,
+            delta_y: 200.0,
+        });
+    }
+    pump_until(&app, "the scroll", |_| true);
     let events = sc.events().len();
     button(&app, "Receive").invoke_accessible_default_action();
     pump_until(&app, "nothing runs", |_| true);
@@ -3043,7 +3061,7 @@ fn scpp_action_step1_layout() {
     let boxed = y("Signing and sending");
     let cancel = button(&app, "Cancel").absolute_position().y;
     let cont = button(&app, "Continue").absolute_position().y;
-    let order = [y(lead), y("What changes"), y(heading), fee, boxed, cancel];
+    let order = [y(lead), picture_y(&app), y(heading), fee, boxed, cancel];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
         "lead, picture, block, Fee rate, box, buttons: {order:?}"
@@ -3083,7 +3101,7 @@ fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
     let y = |t: &str| rect_of(&app, t).1;
     let heading = "Your heirs can spend these coins now, and this refresh does not change that";
     assert!(
-        y("What changes") < y(heading),
+        picture_y(&app) < y(heading),
         "the picture comes before the warning card"
     );
     let card = common::boxes(app.window())
@@ -4277,6 +4295,209 @@ fn c3d_item9_g4_r3_1_wallet_buttons_glyphs_and_recheck_outlined() {
     }
 }
 
+/// Canvas C3e (item 6, board D1 frame 3): the Receive picker's title has the Receive arrow icon
+/// before it, on the title's line.
+#[test]
+fn c3e_item6_d1_picker_title_icon() {
+    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
+    open_picker(&app);
+    let items = common::text_items(app.window());
+    let title = items
+        .iter()
+        .find(|t| t.text == "Receive into which refuge?")
+        .expect("the picker's title");
+    let icon = common::paths(app.window()).into_iter().find(|p| {
+        p.within("ReceivePicker")
+            && p.commands.contains("M12 4v12")
+            && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
+            && p.rect.1 < title.rect.1 + title.rect.3
+            && p.rect.1 + p.rect.3 > title.rect.1
+    });
+    assert!(icon.is_some(), "no Receive icon before the title {title:?}");
+}
+
+/// Canvas C3f (G2-W8, board D4): the date card is the narrow left card (tile caption, its line and the
+/// card's sentence); "Who can spend, and from when" is the wide card with its lead above the rows.
+#[test]
+fn c3f_g2_w8_date_card_narrow_and_who_lead() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    assert!(!sb.get_wallet_is_wait(), "a date wallet");
+    assert!(
+        !sb.get_wallet_tile_caption().is_empty() && !sb.get_wallet_who_lead().is_empty(),
+        "the view fills the caption and the lead from the wallet's label"
+    );
+    let caption = sb.get_wallet_tile_caption().to_string();
+    let state = sb.get_wallet_tile_state().to_string();
+    let lead = sb.get_wallet_who_lead().to_string();
+    pump_until(&app, "the card", |_| true);
+    let texts = texts_of(&app);
+    for want in [&caption, &state, &lead] {
+        assert!(texts.iter().any(|t| t == want), "no {want:?} in {texts:?}");
+    }
+    let who_head = rect_of(&app, "Who can spend, and from when");
+    let date_head = rect_of(&app, "The date");
+    assert!(date_head.0 < who_head.0, "date card left of the who card");
+    // Board D4: the date card is about a third of the row, so the who card starts left of 640 px at 1440.
+    assert!(
+        who_head.0 < 640.0,
+        "the who-can-spend card starts at x={} (date card too wide)",
+        who_head.0
+    );
+    let cap = rect_of(&app, &caption);
+    let st = rect_of(&app, &state);
+    assert!(
+        st.1 >= cap.1 + cap.3 - 1.0,
+        "the state line under the caption"
+    );
+}
+
+/// Canvas C3f (G2-W10, board D3): the lanes' caption, and each lane's own line to the right of its bar.
+#[test]
+fn c3f_g2_w10_lane_note_right_of_bar_and_caption() {
+    let app = wait_wallet(FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let cap = sb.get_wallet_lanes_caption().to_string();
+    // Open to heir: no arc, so no lane and no caption is the ring's (architect rw169 Q2).
+    assert_eq!(cap, "", "no ring caption on an Open to heir wallet");
+    use slint::Model;
+    let note = sb
+        .get_wallet_lanes()
+        .row_data(0)
+        .expect("a lane")
+        .note
+        .to_string();
+    pump_until(&app, "the lanes", |_| true);
+    let texts = texts_of(&app);
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t == "The ring follows the oldest coins here."),
+        "{texts:?}"
+    );
+    sb.set_wallet_lanes_caption("The ring follows the oldest coins here.".into());
+    pump_until(&app, "the caption", |_| true);
+    assert!(
+        texts_of(&app)
+            .iter()
+            .any(|t| t == "The ring follows the oldest coins here."),
+        "caption drawn when set"
+    );
+    let axis_end = rect_of(&app, "in 12 months");
+    let n = rect_of(&app, &note);
+    assert!(
+        n.0 >= axis_end.0 + axis_end.2 - 1.0,
+        "lane note {n:?} not right of the axis end {axis_end:?}"
+    );
+}
+
+/// Canvas C3f (G2-C3, architect ruling 2): the Activity row of a coin received from outside has the Receive arrow
+/// before WHAT; a moved coin's row has none.
+#[test]
+fn c3f_g2_c3_gui_received_row_has_glyph() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::{ModelRc, VecModel};
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let row = |what: &str, amount: &str, received: bool| mr_gui::ui::WalletActivity {
+        what: what.into(),
+        when: "2023-11-14".into(),
+        block: "block 324,698".into(),
+        amount: amount.into(),
+        received,
+        opens: "".into(),
+        opens_hover: "".into(),
+    };
+    let arrow = |app: &AppWindow| {
+        common::paths(app.window())
+            .into_iter()
+            .filter(|p| p.within("ActivityCard") && p.commands.contains("M12 4v12"))
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        arrow(&app).is_empty(),
+        "no arrow before any row is a receipt"
+    );
+    app.global::<ShellBridge>()
+        .set_wallet_activity(ModelRc::new(VecModel::from(vec![
+            row("Received", "+0.00150000 sBTC", true),
+            row("Moved", "0.00050000 sBTC", false),
+        ])));
+    pump_until(&app, "the rows", |_| true);
+    let arrows = arrow(&app);
+    assert_eq!(
+        arrows.len(),
+        1,
+        "one arrow, on the received row: {arrows:?}"
+    );
+    let a = &arrows[0];
+    let received = rect_of(&app, "Received");
+    let moved = rect_of(&app, "Moved");
+    assert!(
+        a.rect.0 + a.rect.2 <= received.0 + 1.0,
+        "arrow before the text"
+    );
+    assert!(a.rect.1 < received.1 + received.3 && a.rect.1 + a.rect.3 > received.1);
+    assert!(
+        (received.0 - moved.0).abs() < 1.0,
+        "the slot keeps every row's text aligned: {received:?} {moved:?}"
+    );
+}
+
+/// Canvas C3f (G2-C5, board D3/D4): the state pill stands after the subtitle, on its line.
+#[test]
+fn c3f_g2_c5_pill_after_subtitle() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let tag = sb.get_wallet_tag().to_string();
+    assert!(!tag.is_empty(), "the fixture's wallet has a state");
+    let sub = rect_of(&app, sb.get_wallet_subtitle_full().as_str());
+    let pill = rect_of(&app, &tag);
+    assert!(
+        pill.1 + pill.3 / 2.0 >= sub.1 && pill.1 + pill.3 / 2.0 <= sub.1 + sub.3,
+        "pill {pill:?} not on the subtitle's line {sub:?}"
+    );
+    assert!(pill.0 > sub.0, "after the subtitle's start");
+}
+
+/// Canvas C3f (G2-C6, board D4): "AMOUNT" and "OPENS" do not run together; a gap of at least 16 px.
+#[test]
+fn c3f_g2_c6_activity_headings_gap() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let amount = rect_of(&app, "AMOUNT");
+    let opens = rect_of(&app, "OPENS");
+    assert!(
+        opens.0 - (amount.0 + amount.2) >= 16.0,
+        "AMOUNT {amount:?} and OPENS {opens:?} run together"
+    );
+}
+
+/// Canvas C3f (G2-C7, board D4): each action's reason is stacked under its button, with a rule between actions.
+#[test]
+fn c3f_g2_c7_reason_stacked_under_button() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use slint::Model;
+    let app = wallet_with(Epoch(2), Epoch(1));
+    let sb = app.global::<ShellBridge>();
+    let c = sb
+        .get_wallet_action_controls()
+        .row_data(0)
+        .expect("an action");
+    let btn = button(&app, c.label.as_str()).absolute_position();
+    let size = button(&app, c.label.as_str()).size();
+    let reason = rect_of(&app, c.line.as_str());
+    assert!(
+        reason.1 >= btn.y + size.height - 1.0,
+        "reason {reason:?} not under its button {btn:?} {size:?}"
+    );
+    assert!(
+        (reason.0 - btn.x).abs() < 2.0,
+        "reason aligned with its button"
+    );
+}
+
 /// Canvas C3d item 9 (G4-R3-1, board R3 frame 1): on the dashboard header Recheck balance, Receive and How Refugium
 /// works each carry a glyph, and Recheck balance is the outlined button (no frost fill).
 #[test]
@@ -4308,23 +4529,418 @@ fn c3d_item9_g4_r3_1_dashboard_header_glyphs_and_recheck_outlined() {
     }
 }
 
-/// Canvas C3e (item 6, board D1 frame 3): the Receive picker's title has the Receive arrow icon
-/// before it, on the title's line.
+/// Canvas C3f (G3-N1, board D6): the action screens' stepper is two numbered steps, the first ticked once step 2 shows.
 #[test]
-fn c3e_item6_d1_picker_title_icon() {
-    let app = dashboard_two(vec![FirstEpoch::Epoch(0), FirstEpoch::Epoch(2)]);
-    open_picker(&app);
-    let items = common::text_items(app.window());
-    let title = items
-        .iter()
-        .find(|t| t.text == "Receive into which refuge?")
-        .expect("the picker's title");
-    let icon = common::paths(app.window()).into_iter().find(|p| {
-        p.within("ReceivePicker")
-            && p.commands.contains("M12 4v12")
-            && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
-            && p.rect.1 < title.rect.1 + title.rect.3
-            && p.rect.1 + p.rect.3 > title.rect.1
+fn c3f_g3_n1_numbered_stepper() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let texts = texts_of_all(&app);
+    for want in ["1", "2", "Save for signing"] {
+        assert!(texts.iter().any(|t| t == want), "no {want:?} in {texts:?}");
+    }
+    let (two, save) = (rect_of(&app, "2"), rect_of(&app, "Save for signing"));
+    assert!(two.0 + two.2 <= save.0 + 1.0, "the 2 before its label");
+    assert!(
+        (two.1 + two.3 / 2.0 - (save.1 + save.3 / 2.0)).abs() < 6.0,
+        "one row"
+    );
+    // Step 2: the first step carries the tick, no "1".
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_has_step2(true);
+    a.set_step2_text("Review".into());
+    pump_until(&app, "step 2", |_| true);
+    assert!(
+        !texts_of_all(&app).iter().any(|t| t == "1"),
+        "step 1 is ticked, not numbered"
+    );
+    let tick = common::paths(app.window())
+        .into_iter()
+        .any(|p| p.within("ActionStepper") && p.commands.contains("M5 12l5 5"));
+    assert!(tick, "a tick before What changes");
+}
+
+/// Canvas C3f (G3-N2, board D5/R5): "Signing and sending" is a card beside the Details card, level with it.
+#[test]
+fn c3f_g3_n2_signing_card_beside_details() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let details = rect_of(&app, a.get_details_heading().as_str());
+    let signing = rect_of(&app, "Signing and sending");
+    assert!(
+        (details.1 - signing.1).abs() < 4.0 && signing.0 > details.0 + 100.0,
+        "Details {details:?} and Signing and sending {signing:?} side by side"
+    );
+}
+
+/// Canvas C3f (G3-N10, board D6 frame 1): step 2's review and Save button are one card headed "The transaction".
+#[test]
+fn c3f_g3_n10_transaction_card() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Move forward");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
+    tall(&app);
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_has_step2(true);
+    a.set_step2_text("Inputs: 1, 0.05000000 sBTC".into());
+    a.set_save_label("Save unsigned PSBT…".into());
+    pump_until(&app, "step 2", |_| true);
+    let head = rect_of(&app, "The transaction");
+    let review = rect_of(&app, "Inputs: 1, 0.05000000 sBTC");
+    let save = button(&app, a.get_save_label().as_str());
+    let (sp, ss) = (save.absolute_position(), save.size());
+    let card = common::boxes(app.window()).into_iter().find(|b| {
+        b.border_width == 1.0
+            && b.radius == 12.0
+            && b.rect.0 <= head.0
+            && b.rect.1 <= head.1
+            && b.rect.0 + b.rect.2 >= review.0 + review.2
+            && b.rect.1 + b.rect.3 >= sp.y + ss.height
     });
-    assert!(icon.is_some(), "no Receive icon before the title {title:?}");
+    assert!(
+        card.is_some(),
+        "no card holding {head:?}, {review:?} and the Save button {sp:?}"
+    );
+    assert!(
+        head.1 < review.1 && review.1 < sp.y,
+        "heading, review, Save in order"
+    );
+}
+
+/// architect rw218 RULING 3 (M-2): the action stepper is spoken once per step, its step named.
+#[test]
+fn arc218_m2_stepper_one_label_per_step() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let target = addr_of(0, 0);
+    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    // M-2: one spoken label per step; the badge numerals and step words are not read again.
+    let spoken = |app: &AppWindow, label: &str| -> Vec<(Option<AccessibleRole>, f32)> {
+        ElementHandle::find_by_accessible_label(app, label)
+            .map(|e| (e.accessible_role(), e.absolute_position().y))
+            .collect()
+    };
+    let stepper_y = |app: &AppWindow, label: &str| {
+        let hits = spoken(app, label);
+        assert_eq!(hits.len(), 1, "{label:?}: {hits:?}");
+        assert_eq!(hits[0].0, Some(AccessibleRole::Text), "{label:?}");
+        hits[0].1
+    };
+    let y1 = stepper_y(&app, "Step 1 of 2: What changes");
+    for label in [
+        "What changes · Save for signing",
+        "Save for signing",
+        "1",
+        "2",
+        "Step 2 of 2: Save for signing",
+    ] {
+        assert!(
+            spoken(&app, label).is_empty(),
+            "step 1 reads {label:?}: {:?}",
+            spoken(&app, label)
+        );
+    }
+    assert!(
+        spoken(&app, "What changes")
+            .iter()
+            .all(|(_, y)| *y > y1 + 30.0),
+        "the stepper's own \"What changes\" is read: {:?}",
+        spoken(&app, "What changes")
+    );
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    assert!(!enabled(&app, "Continue"), "off until the sentence");
+    a.invoke_fee_edited("1.5".into());
+    a.invoke_sentence_edited("I know my heir can spend this immediately".into());
+    pump_until(&app, "Continue on", |a| enabled(a, "Continue"));
+    let d = set_descs();
+    let utxo = |n: u64, amount: &str, parent: &str| {
+        format!(
+            "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
+             \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
+             \"parent_descs\": [{}], \"safe\": true}}",
+            json!(parent)
+        )
+    };
+    let script_continue = || {
+        sc.reply(Method::GetBlockchainInfo, tip());
+        sc.reply(Method::DeriveAddresses, json!([target]));
+        sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+        sc.reply_text(
+            Method::ListUnspent,
+            &format!(
+                "[{}, {}]",
+                utxo(1, "0.00150000", &d[0]),
+                utxo(2, "0.00050000", &d[1])
+            ),
+        );
+        sc.reply_text(
+            Method::WalletCreateFundedPsbt,
+            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+        );
+        sc.reply_text(
+            Method::DecodePsbt,
+            &format!(
+                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                 {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
+                 \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
+                 {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
+            ),
+        );
+    };
+    script_continue();
+    press(&app, "Continue");
+    pump_until(&app, "step 2", |a| {
+        idle(a) && a.global::<mr_gui::ui::ActionBridge>().get_has_step2()
+    });
+    stepper_y(&app, "Step 2 of 2: Save for signing");
+    for label in [
+        "What changes · Save for signing",
+        "Step 1 of 2: What changes",
+        "What changes",
+        "1",
+        "2",
+    ] {
+        assert!(
+            spoken(&app, label).is_empty(),
+            "step 2 reads {label:?}: {:?}",
+            spoken(&app, label)
+        );
+    }
+}
+
+// ---- Brian 2026-11-25: the confirm picture's "Same wallet" kicker, time line and stopwatch rings.
+// No TRACE rows exist for these; the names are the builder's (build-rw-confirm-timeline-1125).
+
+fn refresh_step1() -> AppWindow {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    press(&app, "Refresh the wait");
+    pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
+    tall(&app);
+    app
+}
+
+fn by_id(app: &AppWindow, id: &str) -> Vec<ElementHandle> {
+    ElementHandle::find_by_element_id(app, id).collect()
+}
+
+/// The middle box's kicker: "Same wallet" on Refresh, "Into" on Move forward (board D5 draws "Into" there).
+#[test]
+fn confirm_timeline_kicker_text_per_action() {
+    let app = refresh_step1();
+    let t = texts_of_all(&app);
+    assert!(t.iter().any(|x| x == "Same wallet"), "Refresh: {t:?}");
+    assert!(!t.iter().any(|x| x == "Into"), "Refresh keeps no Into");
+    press(&app, "Move forward to Epoch II instead");
+    pump_until(&app, "Move forward", |a| {
+        route(a) == Route::RoundMoveForward
+    });
+    tall(&app);
+    let t = texts_of_all(&app);
+    assert!(t.iter().any(|x| x == "Into"), "Move forward: {t:?}");
+    assert!(!t.iter().any(|x| x == "Same wallet"));
+    assert!(
+        by_id(&app, "TimeLineView::tl-curve").is_empty(),
+        "Move forward draws no time line (board D5)"
+    );
+}
+
+/// The date words of a Details row value: the text after ", about ".
+fn about_of(v: &str) -> String {
+    let i = v.find("about ").expect("an about date");
+    v[i..].lines().next().unwrap().to_owned()
+}
+
+/// The time line's one accessible text carries the true dates, coins open now (the fixture's Origin).
+#[test]
+fn confirm_timeline_accessible_text_open() {
+    use slint::Model as _;
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let rows: Vec<(String, String)> = a
+        .get_details()
+        .iter()
+        .map(|r| (r.label.to_string(), r.value.to_string()))
+        .collect();
+    let val = |l: &str| {
+        rows.iter()
+            .find(|r| r.0 == l)
+            .unwrap_or_else(|| panic!("{l}: {rows:?}"))
+            .1
+            .clone()
+    };
+    let want = format!(
+        "Today; ended {}; will end {}",
+        about_of(&val("Your heirs can spend them")),
+        about_of(&val("Their new wait ends"))
+    );
+    let el = ElementHandle::find_by_accessible_label(&app, &want).next();
+    assert!(
+        el.is_some(),
+        "no accessible {want:?}; texts {:?}",
+        texts_of_all(&app)
+    );
+}
+
+/// The time line's one accessible text, a wait running (the bridge given the model's texts).
+#[test]
+fn confirm_timeline_accessible_text_running() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    a.set_pic_now_ends("now ends about Feb 2036".into());
+    a.set_pic_will_end("will end about Feb 2037".into());
+    pump_until(&app, "the line", |_| true);
+    let el = ElementHandle::find_by_accessible_label(
+        &app,
+        "Today; now ends about Feb 2036; will end about Feb 2037",
+    )
+    .next()
+    .expect("the time line's accessible text");
+    assert_eq!(el.accessible_role(), Some(AccessibleRole::Text));
+    // The drawing is not read: the curve and the dots carry no accessible role.
+    for id in ["tl-curve", "tl-arrow", "tl-before-dot", "tl-after-dot"] {
+        let d = by_id(&app, &format!("TimeLineView::{id}"));
+        assert_eq!(d.len(), 1, "{id}");
+        assert_ne!(d[0].accessible_role(), Some(AccessibleRole::Text), "{id}");
+    }
+}
+
+/// The drawing: the curve runs from the Before dot to the After dot (its end x within 2 px of the
+/// After dot's centre), the arrowhead sits on that end, and the dashes are drawn.
+#[test]
+fn confirm_timeline_curve_between_the_dots() {
+    let app = refresh_step1();
+    let one = |id: &str| {
+        by_id(&app, &format!("TimeLineView::{id}"))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    let centre = |e: &ElementHandle| e.absolute_position().x + e.size().width / 2.0;
+    let (bd, ad) = (one("tl-before-dot"), one("tl-after-dot"));
+    let (curve, arrow) = (one("tl-curve"), one("tl-arrow"));
+    assert!(centre(&bd) < centre(&ad), "Before is left of After");
+    assert!(
+        (curve.absolute_position().x - centre(&bd)).abs() <= 2.0,
+        "the curve starts at the Before dot"
+    );
+    let end = curve.absolute_position().x + curve.size().width;
+    assert!(
+        (end - centre(&ad)).abs() <= 2.0,
+        "end {end} vs After dot {}",
+        centre(&ad)
+    );
+    assert!(
+        (centre(&arrow) - centre(&ad)).abs() <= 2.0,
+        "the arrowhead is on the After dot"
+    );
+    assert!(
+        arrow.absolute_position().y < ad.absolute_position().y,
+        "above the dot"
+    );
+    // The path scales uniformly to its box: the box has the path's 600 x 12 shape, so the dashes reach both dots.
+    let sz = curve.size();
+    assert!(
+        (sz.height - sz.width * 12.0 / 600.0).abs() <= 1.0,
+        "the curve's box is {} x {}",
+        sz.width,
+        sz.height
+    );
+    let path = app
+        .global::<mr_gui::ui::ActionBridge>()
+        .get_pic_curve_path();
+    assert!(path.matches('M').count() >= 20, "a dashed curve: {path}");
+}
+
+/// The wait ring is a stopwatch: an outline circle round the track (a double line) and a crown
+/// centred on top.
+#[test]
+fn confirm_ring_outline_and_stem() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let mut t = a.get_pic_before();
+    t.ring = true;
+    t.dot = false;
+    t.big = "1".into();
+    t.small = "of 12 months".into();
+    t.left = "left".into();
+    a.set_pic_before(t);
+    pump_until(&app, "the ring", |_| true);
+    let one = |id: &str| {
+        by_id(&app, &format!("PicTileView::{id}"))
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    let (crown, outline, track) = (one("ring-crown"), one("ring-outline"), one("ring-track"));
+    let (cs, os, ts) = (crown.size(), outline.size(), track.size());
+    assert_eq!((os.width, os.height), (122.0, 122.0), "the outline circle");
+    assert!(
+        ts.width < os.width && ts.width == 106.0,
+        "the track is inside the outline"
+    );
+    let mid = |e: &ElementHandle| e.absolute_position().x + e.size().width / 2.0;
+    assert!(
+        (mid(&crown) - mid(&outline)).abs() <= 0.5,
+        "the stem is centred"
+    );
+    assert!((cs.width, cs.height) == (22.0, 10.0), "the stem's size");
+    assert!(
+        (crown.absolute_position().y + cs.height - outline.absolute_position().y).abs() <= 1.0,
+        "the stem sits on top of the outline"
+    );
+    assert!(
+        (mid(&track) - mid(&outline)).abs() <= 0.5
+            && track.absolute_position().y > outline.absolute_position().y,
+        "the track is inside, centred"
+    );
+}
+
+/// A waiting ring's centre is three lines at the board's sizes: "N" (20 px), "of 12 months" and "left" (13 px),
+/// stacked inside the outline; the model's "of 12 months left" is split into the two small lines.
+#[test]
+fn confirm_ring_centre_text_three_lines() {
+    let app = refresh_step1();
+    let a = app.global::<mr_gui::ui::ActionBridge>();
+    let mut t = a.get_pic_before();
+    t.ring = true;
+    t.dot = false;
+    t.big = "1".into();
+    t.small = "of 12 months".into();
+    t.left = "left".into();
+    a.set_pic_before(t);
+    pump_until(&app, "the ring", |_| true);
+    let items = common::text_items(app.window());
+    let find = |s: &str| {
+        items
+            .iter()
+            .find(|i| i.text == s && i.within("PicTileView"))
+            .unwrap_or_else(|| panic!("no ring text {s:?}"))
+    };
+    let (n, of, left) = (find("1"), find("of 12 months"), find("left"));
+    assert_eq!(n.size, Some(20.0));
+    assert_eq!(of.size, Some(13.0));
+    assert_eq!(left.size, Some(13.0));
+    assert!(
+        n.rect.1 < of.rect.1 && of.rect.1 < left.rect.1,
+        "three lines, top to bottom"
+    );
+    let outline = by_id(&app, "PicTileView::ring-outline")
+        .into_iter()
+        .next()
+        .unwrap();
+    let (oy, oh) = (outline.absolute_position().y, outline.size().height);
+    assert!(
+        n.rect.1 >= oy && left.rect.1 + left.rect.3 <= oy + oh,
+        "inside the outline"
+    );
 }
