@@ -49,7 +49,9 @@ pub fn seat_checks(stdout: &[String], set_id: &str) -> Vec<String> {
 
 /// The three inputs of text (1'): the card and its digest, the plates `api::record_plates`
 /// makes of the Mint's keys, and the Mint's seat checks. `Err` is the refusal of
-/// `record_plates` (no input is given then).
+/// `record_plates` as mr's failure line, `mr: ` and its message (no input is given then); since
+/// mnemonic-refugium 7ec17c9 that includes a record whose fingerprint no seat at its path
+/// declares and a misbound `@i=` record.
 pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
     let (card, keys) = (src.card.clone(), src.keys.clone());
     // `record_plates` reads the card with mr's own stack need (§4.1.1 "Calling convention").
@@ -59,7 +61,7 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "record_plates did not finish".to_owned())?
-        .map_err(|f| f.message)?;
+        .map_err(|f| format!("{}{}", crate::mr_panel::FAILURE_PREFIX, f.message))?;
     Ok(HeldInputs {
         card: src.card.clone(),
         digest: src.digest.clone(),

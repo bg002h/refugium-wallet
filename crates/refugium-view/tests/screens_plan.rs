@@ -2389,7 +2389,7 @@ fn send_wallets(wallets: &[(usize, u64)], coins: (usize, u64)) -> SendFixture {
     send_support::watching_set(descs, &[out])
 }
 
-const CHANGE: &str = "tb1qchangeaddressofd2";
+const CHANGE: &str = "tb1q3gw54sa3f2e4fhluq28vtufql9aak0fl6plun3cp3x4p3ftavjqqaqmt8d";
 
 /// Core's replies of a Build from `coins`' wallet; `change` adds the change address's calls
 /// (the first change address unused) and the change output.
@@ -2414,17 +2414,19 @@ fn script_d2_rest(sc: &ScriptedCore, coins: (usize, u64), change: bool) {
     let parent = format!("wsh(k{}e{})#aaaaaaaa", coins.0, coins.1);
     send_support::script_unspent(sc, &[send_support::out(1, 0, "0.00150000", 3, &[&parent])]);
     if change {
-        send_support::script_funded(sc, "0.00000141", 1);
-        send_support::script_decode(
+        send_support::script_built(
             sc,
+            "0.00000141",
+            1,
             &[(send_support::PAY, "0.00100000"), (CHANGE, "0.00049859")],
             &["0.00150000"],
             "0.00000141",
         );
     } else {
-        send_support::script_funded(sc, "0.00000141", -1);
-        send_support::script_decode(
+        send_support::script_built(
             sc,
+            "0.00000141",
+            -1,
             &[(send_support::PAY, "0.00149859")],
             &["0.00150000"],
             "0.00000141",
@@ -3750,7 +3752,7 @@ fn scpp_continue_off_reasons() {
 
 // ---- E2: Continue's Build job --------------------------------------------------------------
 
-const TARGET: &str = "tb1qtargetofe2";
+const TARGET: &str = "tb1qvnvlycx3rjm64kg3p9npmnhj7vv2mp0v9wxj9je9zq2wm0ynncuqgmt5dk";
 const T_AC_33: &str =
     "The chain moved since you opened this screen. Check what changes and confirm again.";
 
@@ -3784,8 +3786,14 @@ impl ActFx {
             self.sc
                 .reply_text(Method::GetReceivedByAddress, "0.00000000");
             self.sc.reply_text(Method::ListUnspent, &unspent(outs));
-            send_support::script_funded(&self.sc, "0.00000141", -1);
-            send_support::script_decode(&self.sc, &[(TARGET, sum)], inputs, "0.00000141");
+            send_support::script_built(
+                &self.sc,
+                "0.00000141",
+                -1,
+                &[(TARGET, sum)],
+                inputs,
+                "0.00000141",
+            );
         }
     }
 
@@ -4070,6 +4078,167 @@ fn scpp_continue_target_hand_out() {
             "{kind:?} from wallet ({k}, {e}): epoch, shape, change, min_lead, no deadline"
         );
         assert_eq!(*fake.slots.lock().unwrap(), [0], "slot 0");
+    }
+}
+
+/// Bug hunt 2026-11-25 wallet#3: Refresh the wait and Move forward check the decoded PSBT as the
+/// move-in does: a PSBT that pays an address other than the one mr and Core agreed on, adds an
+/// output, or spends other outputs than the swept ones is not kept (no step 2, T-VM's check
+/// text); the honest PSBT still reaches step 2.
+#[test]
+fn scpp_continue_psbt_checked() {
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    // (kind, from epoch) as in scp_refresh_accept_deadline_only_when_acknowledged and
+    // scpp_continue_target_hand_out.
+    for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
+        // (what the decoded PSBT pays, its inputs' amounts, whether step 2 shows)
+        #[allow(clippy::type_complexity)]
+        let cases: [(&[(&str, &str)], &[&str], bool); 6] = [
+            (&[(TARGET, "0.00149859")], &["0.00150000"], true),
+            (&[(FOREIGN, "0.00149859")], &["0.00150000"], false),
+            (
+                &[(TARGET, "0.00100000"), (FOREIGN, "0.00049859")],
+                &["0.00150000"],
+                false,
+            ),
+            (
+                &[(TARGET, "0.00149859")],
+                &["0.00150000", "0.00000000"],
+                false,
+            ),
+            // r2 F1: the output short of the inputs less Core's fee.
+            (&[(TARGET, "0.00100000")], &["0.00150000"], false),
+            // r2 F1: the input's amount is not listunspent's (the sum balances).
+            (&[(TARGET, "0.00159859")], &["0.00160000"], false),
+        ];
+        for (decoded, inputs, step2) in cases {
+            let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+            let fake = e2_fake(&ask);
+            let parent = format!("wsh(k0e{e})#aaaaaaaa");
+            let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+            let mut f = act_outs(
+                &wallets,
+                Vec::new(),
+                &outs,
+                (0, e),
+                FirstEpoch::Epoch(2),
+                FirstEpoch::Epoch(1),
+                kind,
+            );
+            assert!(!f.a.edit_fee("1.5"));
+            send_support::script_tip(&f.sc);
+            f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+            send_support::script_built(&f.sc, "0.00000141", -1, decoded, inputs, "0.00000141");
+            f.go(&fake).unwrap();
+            let v = f.view();
+            assert_eq!(
+                f.a.at_step2(),
+                step2,
+                "{kind:?} from epoch {e}, decoded {decoded:?} over {inputs:?}: {:?}",
+                v.result
+            );
+            if !step2 {
+                assert_eq!(
+                    v.result,
+                    [refugium_view::variants::PSBT_CHECK_FAILED],
+                    "{kind:?}: the check's text"
+                );
+                assert!(f.a.psbt().is_none(), "no PSBT is held");
+            }
+        }
+    }
+}
+
+/// Bug hunt 2026-11-25 fix review r3 F1: Refresh the wait and Move forward check the PSBT bytes
+/// they hold, not only `decodepsbt`'s account of them, which here always describes the honest
+/// sweep to the target.
+#[test]
+fn scpp_continue_psbt_bytes_checked() {
+    use bitcoin::{Amount, Transaction, TxOut};
+    const FOREIGN: &str = "tb1qcx9zanxhty5avfx29364025ljm3kxtvs925s5v38ks03ut5x6g2qat8hrp";
+    let paths = wait_dated();
+    let wallets = e2_wallets(&paths);
+    let vin = send_support::fixture_vin(1);
+    let other = Transaction {
+        version: bitcoin::transaction::Version::TWO,
+        lock_time: bitcoin::absolute::LockTime::ZERO,
+        input: vec![],
+        output: vec![TxOut {
+            value: Amount::from_sat(150_000),
+            script_pubkey: send_support::coin_script(),
+        }],
+    };
+    for (kind, e) in [(ActionKind::Refresh, 2_u64), (ActionKind::Move, 0)] {
+        // (case, the PSBT bytes, whether step 2 shows)
+        let cases: [(&str, Vec<u8>, bool); 4] = [
+            (
+                "honest",
+                send_support::psbt_bytes(&vin, &[150_000], &[(TARGET, 149_859)], &[]),
+                true,
+            ),
+            (
+                "bytes pay another address",
+                send_support::psbt_bytes(&vin, &[150_000], &[(FOREIGN, 149_859)], &[]),
+                false,
+            ),
+            (
+                "bytes hide a fee",
+                send_support::psbt_bytes(&vin, &[150_000], &[(TARGET, 139_859)], &[]),
+                false,
+            ),
+            (
+                "non_witness_utxo of another transaction",
+                send_support::psbt_bytes(
+                    &vin,
+                    &[150_000],
+                    &[(TARGET, 149_859)],
+                    &[Some(other.clone())],
+                ),
+                false,
+            ),
+        ];
+        for (case, bytes, step2) in cases {
+            let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
+            let fake = e2_fake(&ask);
+            let parent = format!("wsh(k0e{e})#aaaaaaaa");
+            let outs = [send_support::out(1, 0, "0.00150000", 3, &[&parent])];
+            let mut f = act_outs(
+                &wallets,
+                Vec::new(),
+                &outs,
+                (0, e),
+                FirstEpoch::Epoch(2),
+                FirstEpoch::Epoch(1),
+                kind,
+            );
+            assert!(!f.a.edit_fee("1.5"));
+            send_support::script_tip(&f.sc);
+            f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
+            f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+            f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
+            send_support::script_funded_psbt(&f.sc, "0.00000141", -1, &bytes);
+            send_support::script_decode(
+                &f.sc,
+                &[(TARGET, "0.00149859")],
+                &["0.00150000"],
+                "0.00000141",
+            );
+            f.go(&fake).unwrap();
+            let v = f.view();
+            assert_eq!(f.a.at_step2(), step2, "{kind:?}, {case}: {:?}", v.result);
+            if !step2 {
+                assert_eq!(
+                    v.result,
+                    [refugium_view::variants::PSBT_CHECK_FAILED],
+                    "{kind:?}, {case}"
+                );
+                assert!(f.a.psbt().is_none(), "{case}: no PSBT is held");
+            }
+        }
     }
 }
 
@@ -4408,9 +4577,10 @@ fn scpp_action_step2_fee_rate() {
     f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
-    send_support::script_funded(&f.sc, "0.00000209", -1);
-    send_support::script_decode_weight(
+    send_support::script_built_weight(
         &f.sc,
+        "0.00000209",
+        -1,
         &[(TARGET, "0.00149791")],
         &["0.00150000"],
         "0.00000209",

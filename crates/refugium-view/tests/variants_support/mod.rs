@@ -20,7 +20,7 @@ use crate::balance_support::*;
 use crate::send_support;
 use crate::watch_support::*;
 
-pub const TARGET: &str = "tb1qtargetofvariants";
+pub const TARGET: &str = "tb1qf3f520p8v7zpvwc4874dk46puksur7zfwwy37tux8qm3jujq70dq58e7hh";
 /// The tip every fixture reads (`TIP_HEIGHT` of the watch support).
 pub const TIP: u64 = TIP_HEIGHT;
 
@@ -337,9 +337,28 @@ impl Fx {
             self.sc.reply(Method::DeriveAddresses, json!([TARGET]));
             self.sc
                 .reply_text(Method::GetReceivedByAddress, "0.00000000");
-            send_support::script_funded(&self.sc, "0.00000141", -1);
+            send_support::script_funded_psbt(
+                &self.sc,
+                "0.00000141",
+                -1,
+                &self.set_psbt(decoded, set),
+            );
             self.script_decode_set(decoded, set);
         }
+    }
+    /// The PSBT bytes of a move over `set` (each input (txid(n), vout 0) of its satoshis) that
+    /// pays `decoded` (address, Core's amount text): what [`Self::script_decode_set`] describes.
+    pub fn set_psbt(&self, decoded: &[(&str, String)], set: &[(u64, u64)]) -> Vec<u8> {
+        let vin: Vec<(String, u32)> = set
+            .iter()
+            .map(|(n, _)| (send_support::txid(*n), 0))
+            .collect();
+        let ins: Vec<u64> = set.iter().map(|(_, v)| *v).collect();
+        let outs: Vec<(&str, u64)> = decoded
+            .iter()
+            .map(|(a, v)| (*a, send_support::sats_of(v)))
+            .collect();
+        send_support::psbt_bytes(&vin, &ins, &outs, &[])
     }
     /// `decodepsbt`'s reply: inputs `set` and outputs `decoded`.
     pub fn script_decode_set(&self, decoded: &[(&str, String)], set: &[(u64, u64)]) {

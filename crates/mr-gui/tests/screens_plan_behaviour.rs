@@ -2468,7 +2468,19 @@ fn scpp_recheck_reruns_receive_on_screen() {
 // ---- Phase D: Send in the new shell --------------------------------------------------------
 
 const SEND_PAY: &str = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx";
-const SEND_PSBT: &str = "cHNidP8BAA==";
+/// mr's receive and change addresses at index 0 of the restore set (descriptors 0 and 1): the
+/// sweep and the Send PSBTs pay them, so the scripted Builds assert `addr_of` gives them.
+const RECEIVE0: &str = "tb1qpa9tgjmjwlauwrnny0c5g5am9xgxmcznk4pgyx5pav2gavml3tlstfsw2n";
+const CHANGE0: &str = "tb1q5nr3sedf2y56hzvylf9kcrgdnyg0hzgtgeqel2nl3ttvn4qxa77saxhleq";
+/// Send's PSBT from `walletcreatefundedpsbt`, in base64 (bug hunt fix review r3 F1: Build checks
+/// the bytes): a real BIP 174 PSBT spending (txid 1, vout 0) and (txid 2, vout 0) with
+/// `witness_utxo` 150,000 and 50,000 sat, paying [`SEND_PAY`] 150,000 sat and [`CHANGE0`] 49,859
+/// sat. Generated once with `bitcoin` 0.32 (the shape of refugium-view's
+/// `send_support::psbt_bytes`).
+const SEND_PSBT: &str = "cHNidP8BAKYCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8C8EkCAAAAAAAWABR1HnboGZGW1FSUHEXRs6Mj8UM71sPCAAAAAAAAIgAgpMcYZalRKauJhPpLbA0NmRD7iQtGQZ+qf4rWydQG770AAAAAAAEBK/BJAgAAAAAAIgAgBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcAAQErUMMAAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwAAAA==";
+/// Refresh the wait's and Move forward's PSBT: the same inputs, all 199,859 sat to [`RECEIVE0`]
+/// (the target, `addr_of(0, 0)`), no change.
+const SWEEP_PSBT: &str = "cHNidP8BAIcCAAAAAgEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9////AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3///8BswwDAAAAAAAiACAPSrRLcnf7xw5zI/FEU7spkG3gU7VCghqB6xSOs3+K/wAAAAAAAQEr8EkCAAAAAAAiACAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwABAStQwwAAAAAAACIAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHAAA=";
 
 /// The address of the restore set's descriptor `d` at index `i`.
 fn addr_of(d: usize, i: u32) -> String {
@@ -2493,6 +2505,7 @@ fn addr_of(d: usize, i: u32) -> String {
 fn script_send_build(sc: &ScriptedCore) {
     let d = set_descs();
     let change = addr_of(1, 0);
+    assert_eq!(change, CHANGE0, "the change address SEND_PSBT pays");
     let utxo = |n: u64, amount: &str, parent: &str| {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
@@ -2527,7 +2540,7 @@ fn script_send_build(sc: &ScriptedCore) {
     sc.reply_text(
         Method::DecodePsbt,
         &format!(
-            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+            "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
              {{\"value\": 0.00150000, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{SEND_PAY}\"}}}}, \
              {{\"value\": 0.00049859, \"n\": 1, \"scriptPubKey\": {{\"address\": \"{change}\"}}}}]}}, \
              \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
@@ -3215,6 +3228,7 @@ const WALK_WARNING: &str = "the deadline is near";
 fn scpp_walk_refresh() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
+    assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
     let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
@@ -3247,12 +3261,12 @@ fn scpp_walk_refresh() {
         );
         sc.reply_text(
             Method::WalletCreateFundedPsbt,
-            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+            &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
         );
         sc.reply_text(
             Method::DecodePsbt,
             &format!(
-                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
                  {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
                  \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
                  {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
@@ -3365,6 +3379,7 @@ fn journey_back_to_start_from_wallet() {
 fn scpp_walk_move_forward() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
+    assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
     let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
     press(&app, "Move forward");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundMoveForward);
@@ -3397,12 +3412,12 @@ fn scpp_walk_move_forward() {
     );
     sc.reply_text(
         Method::WalletCreateFundedPsbt,
-        &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+        &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
     );
     sc.reply_text(
         Method::DecodePsbt,
         &format!(
-            "{{\"tx\": {{\"vin\": [], \"vout\": [\
+            "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
              {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
              \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
              {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
@@ -4669,12 +4684,12 @@ fn arc218_m2_stepper_one_label_per_step() {
         );
         sc.reply_text(
             Method::WalletCreateFundedPsbt,
-            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+            &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
         );
         sc.reply_text(
             Method::DecodePsbt,
             &format!(
-                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
                  {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
                  \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
                  {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"

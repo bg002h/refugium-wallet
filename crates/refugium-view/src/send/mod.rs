@@ -1052,6 +1052,9 @@ impl SendModel {
                 }
                 Shows::Text(lines)
             }
+            (build::Outcome::Mismatch, None) => {
+                Shows::Text(vec![crate::variants::PSBT_CHECK_FAILED.to_owned()])
+            }
             (build::Outcome::Ended, None) => {
                 self.result = None;
                 return;

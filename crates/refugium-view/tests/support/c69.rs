@@ -244,12 +244,25 @@ pub fn run_first_address(
     address: &str,
     tip: (u64, u64),
 ) {
+    let done = first_address_done(m, node, sc, address, tip);
+    m.finish_first_address(node, done);
+}
+
+/// Start step 9's job on `m` and run it against `sc` (as `run_first_address`), giving its end
+/// without handing it to any model.
+pub fn first_address_done(
+    m: &mut CreateModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    address: &str,
+    tip: (u64, u64),
+) -> refugium_view::create::first_address::FirstAddressDone {
     sc.reply(Method::GetBlockchainInfo, tip_reply(tip.0, tip.1));
     sc.reply(Method::DeriveAddresses, json!([address]));
     let call = m.begin_first_address(node).expect("the job starts");
     let api = m.epoch_api();
     let mut core = sc.clone();
-    let done = big(|| {
+    big(|| {
         refugium_view::create::first_address::run_first_address(
             call,
             &mut core,
@@ -257,8 +270,7 @@ pub fn run_first_address(
             &*api,
             &refugium_view::restore::check::RealApi,
         )
-    });
-    m.finish_first_address(node, done);
+    })
 }
 
 /// Add a path through the picker and give its id.
