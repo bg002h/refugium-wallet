@@ -334,8 +334,6 @@ impl AddressApi for Recording {
             compromised,
             chain,
             kits_updated,
-            passphrase,
-            passphrase_flag,
         } = req;
         self.0.lock().unwrap().push(Recorded {
             card: card.clone(),
@@ -385,8 +383,6 @@ impl AddressApi for Recording {
             compromised,
             chain,
             kits_updated,
-            passphrase,
-            passphrase_flag,
         };
         api::address(req, network, io)
     }

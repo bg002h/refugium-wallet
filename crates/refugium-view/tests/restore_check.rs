@@ -266,7 +266,7 @@ impl RestoreApi for Recorder {
             },
             Some(Fake::Refused(m)) => Outcome {
                 report: Report::default(),
-                result: Err(MrFailure::fail(m)),
+                result: Err(MrFailure::invalid(m)),
             },
             Some(Fake::Usage(m)) => Outcome {
                 report: Report::default(),
