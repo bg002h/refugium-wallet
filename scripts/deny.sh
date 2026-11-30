@@ -11,7 +11,7 @@
 set -euo pipefail
 
 # Bump deliberately, after reading what changed upstream.
-ADVISORY_DB_REV=43b5554d9d64ca91c8d0839b7150d4f8ee490cdc
+ADVISORY_DB_REV=05e4504a7e156a2c313ce29dd5b4c15cd76ce1dc
 MAX_AGE_DAYS=30
 
 root=$(git rev-parse --show-toplevel)
