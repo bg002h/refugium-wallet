@@ -4684,12 +4684,12 @@ fn arc218_m2_stepper_one_label_per_step() {
         );
         sc.reply_text(
             Method::WalletCreateFundedPsbt,
-            &format!("{{\"psbt\": \"{SEND_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
+            &format!("{{\"psbt\": \"{SWEEP_PSBT}\", \"fee\": 0.00000141, \"changepos\": -1}}"),
         );
         sc.reply_text(
             Method::DecodePsbt,
             &format!(
-                "{{\"tx\": {{\"vin\": [], \"vout\": [\
+                "{{\"tx\": {{\"vin\": [{{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000001\", \"vout\": 0}}, {{\"txid\": \"0000000000000000000000000000000000000000000000000000000000000002\", \"vout\": 0}}], \"vout\": [\
                  {{\"value\": 0.00199859, \"n\": 0, \"scriptPubKey\": {{\"address\": \"{target}\"}}}}]}}, \
                  \"inputs\": [{{\"witness_utxo\": {{\"amount\": 0.00150000}}}}, \
                  {{\"witness_utxo\": {{\"amount\": 0.00050000}}}}], \"fee\": 0.00000141}}"
