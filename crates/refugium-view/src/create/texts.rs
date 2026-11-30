@@ -124,6 +124,16 @@ pub const SPOT_ONE_CHAR: &str = "One character differs: <plate title> is misengr
 pub const SPOT_MANY_CHARS: &str = "<N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches.";
 /// T-CE-52: under step 7 part 2's rows.
 pub const SIGNER_LINE_NOTE: &str = "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it.";
+/// T-CE-53: beside mr's card check (mr's errata E101 line), at step 5 and at the closing step,
+/// off `--root`.
+pub const CARD_CHECK_NOTE: &str = "Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (now, as this screen or the saved file shows it; at the closing step, from the steel) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan.";
+/// T-CE-54: step 5's card-check heading.
+pub const CARD_CHECK_HEADING: &str = "Check the card before engraving";
+/// T-CE-55: step 5's card-check tick.
+pub const CARD_CHECK_TICK: &str = "I did this check before engraving";
+/// T-CE-56: "Continue to Engrave"'s reason while the card check is not ticked.
+pub const CARD_CHECK_FIRST: &str =
+    "Do the card check above first: engrave nothing until it passes.";
 
 // ---- walk-2 PR 2: step 2 (§8.3 "Step 2's page", "Step 2's gate", "Cleared
 // keys notice" [D24-E23]; PROVISIONAL P-8, P-8b, P-8c, P-9, P-10, P-18c).
@@ -567,7 +577,7 @@ pub const HEIR_NO_MODE: &str =
 /// "Copy", spoken (P-18d).
 pub const SUMMARY_COPY_SPOKEN: &str = "Copy What Mint makes";
 
-/// §8.3 code 1 [D24-E26]: a refused Mint's lead (P-14).
+/// §8.3 code 1, the refusal state [D24-E26]: a refused Mint's lead (P-14).
 pub const MINT_REFUSED: &str = "mr refused to mint this Refugium.";
 /// Row 1's lead: a record at another seat's path.
 pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \

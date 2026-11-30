@@ -123,7 +123,11 @@ fn provoked_crash_shows_the_crash_text_verbatim() {
         &[],
         &[],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(101),
+        "a crash is internal (exit-code spec R12)"
+    );
     let err = stderr(&o);
     let head = format!(
         "Refugium Wallet stopped unexpectedly.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
@@ -159,7 +163,11 @@ fn crash_of_the_software_child_has_no_hint() {
         &["--software-render"],
         &[],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(101),
+        "a crash is internal (exit-code spec R12)"
+    );
     let err = stderr(&o);
     assert!(
         err.contains("Refugium Wallet stopped unexpectedly."),
@@ -177,7 +185,7 @@ fn software_switch_by_environment() {
         &[],
         &[("REFUGIUM_SOFTWARE_RENDER", "1")],
     );
-    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(o.status.code(), Some(101));
     let err = stderr(&o);
     assert!(
         err.contains("Refugium Wallet stopped unexpectedly."),
@@ -197,7 +205,11 @@ fn provoked_start_failure_shows_the_start_text_verbatim() {
         &[],
         &[],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(32),
+        "cannot start (exit-code spec R12)"
+    );
     let err = stderr(&o);
     let head = format!(
         "Refugium Wallet could not start on this computer.\n\nVersion {}, at crates/mr-gui/src/child.rs:",
@@ -225,7 +237,11 @@ fn start_failure_with_no_helper_still_reaches_stderr() {
         &[],
         &[],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(32),
+        "cannot start (exit-code spec R12)"
+    );
     assert!(stderr(&o).contains("Refugium Wallet could not start on this computer."));
     s.assert_nothing_written();
 }
@@ -269,7 +285,11 @@ fn a_hang_before_the_first_frame_times_out_and_falls_back() {
         err.contains("Refugium Wallet could not start on this computer."),
         "{err}"
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(32),
+        "cannot start (exit-code spec R12)"
+    );
 }
 
 #[test]
@@ -296,7 +316,11 @@ fn missing_xkbcommon_x11_names_it_and_its_package() {
         &[],
         &[("REFUGIUM_TEST_MISSING_SONAME", "libxkbcommon-x11.so.0")],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(32),
+        "cannot start (exit-code spec R12)"
+    );
     let err = stderr(&o);
     assert!(
         err.starts_with("Refugium Wallet could not start on this computer."),
@@ -319,7 +343,11 @@ fn missing_library_with_no_helper_goes_to_stderr() {
         &[],
         &[("REFUGIUM_TEST_MISSING_SONAME", "libxkbcommon-x11.so.0")],
     );
-    assert!(!o.status.success());
+    assert_eq!(
+        o.status.code(),
+        Some(32),
+        "cannot start (exit-code spec R12)"
+    );
     assert!(stderr(&o).contains("libxkbcommon-x11.so.0"));
 }
 
@@ -350,7 +378,7 @@ fn check_libs_prints_the_sets() {
         "{out}"
     );
     // R1-M11: an incomplete window-system set is a non-zero exit.
-    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert_eq!(o.status.code(), Some(32), "{out}");
     let o = s.run("assume-window-system", &["--check-libs"], &[]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stdout));
     s.assert_nothing_written();
@@ -362,7 +390,7 @@ fn check_libs_without_a_display_fails() {
     let o = s.run("", &["--check-libs"], &[]);
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(out.contains("no window can open"), "{out}");
-    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(o.status.code(), Some(32));
 }
 
 /// R1-M3: with stderr a closed pipe, writing the text there fails (EPIPE;
@@ -391,7 +419,7 @@ fn a_closed_stderr_does_not_stop_the_message() {
         .status()
         .unwrap();
     // A panic would end with status 101 before any helper ran.
-    assert_eq!(status.code(), Some(1), "{status:?}");
+    assert_eq!(status.code(), Some(32), "{status:?}");
     let msg = s.helper_args("zenity").expect("the helper was not run");
     assert!(
         msg.last()

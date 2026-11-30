@@ -264,6 +264,24 @@ pub(crate) struct Called {
     pub(crate) keys: Vec<String>,
 }
 
+impl Called {
+    /// Whether this is the path call's expected result (§8.3 "The path for each
+    /// seat"): mr's "create needs a key for every seat" refusal, which mr-codec
+    /// classes as an invalid input (exit-code spec §7g, §7k: the INVALID bit,
+    /// decoded, never the whole number).
+    pub(crate) fn is_path_refusal(&self) -> bool {
+        use mr_codec::app::exit_codes::{Bits, INVALID};
+        Bits::from_code(self.code).is_some_and(|b| b.contains(INVALID))
+    }
+
+    /// The code a result is shown under: a code 0 that gave no card (or not
+    /// the path line) is shown as usage (§4.1.1, fails closed).
+    pub(crate) fn shown_code(&self) -> u8 {
+        use mr_codec::app::exit_codes::{OK, USAGE};
+        if self.code == OK { USAGE } else { self.code }
+    }
+}
+
 /// One call, on the calling thread, with `ScriptedIo::new("")` (§4.1.1 "The
 /// `Io`").
 pub(crate) fn call(

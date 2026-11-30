@@ -40,21 +40,16 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
-# Re-pinned 2026-11-29 to mnemonic-refugium master e1ac3d9c (mr#248 merged, 3f96e211 plus a
-# ci-only commit). It moves md-codec to 0.48.7 (c8cde234). The note below describes the earlier
-# pin 25051a06.
-# Pinned by git rev to mnemonic-refugium master 25051a06 (bug hunt 2026-11-25 X3). It takes the
-# 158 commits since 2c67cebf. Among them are the security fixes: `record_plates` refuses a
-# foreign or misbound record (7ec17c9), a time lock equal to the tip's median time is not yet
-# reached (34abe18, E102), the card-check and two-kits lines (3344f8a, a4cc2cc), and the index-s
-# ms1 refusal (875441d). They also bring E100 (retired cards count for the heir tests), E103
-# (any opening of the thief's keys is urgent), `export --next` filling from shape 0, and a
-# rewrite of `sitting/sealed.rs`; this wallet uses only `public_data_hash` and `format_hash`
-# from that module, both unchanged. It moves md-codec to 0.48.5 (c8bb97a5) with it. Pinned to
-# master.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "e1ac3d9c2d2b865a0859cff497d2ebfe7795f6c1", default-features = false }
+# Pinned by git rev to mnemonic-refugium master d61c4841 (the merge of #250; it holds the merge of #249,
+# e2693729): the constellation exit codes (errata E105): `Outcome::code()` is a bit sum, `Failure::fail`
+# and the old exit constants are gone, and `repair_card`/`repair_chunks` return Ok for an incomplete set;
+# and, from #250, the `--scheme` rename (`--template-preset` is a hidden alias; the carry-over flag name and
+# the preset refusals now say `--scheme`). It carries mr #219-#255 since 2c67cebf (errata E93-E108;
+# E101's card-check line on create's closing checklist is step 7's card-check row, FOLLOWUP
+# rw-mrgui-card-check-row) and md-codec 0.48.7 (c8cde234).
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "d61c48416cb0b8778c83398e17b7cc074b520a47", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (e1ac3d9c, master): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (d61c4841; unchanged since 2c67cebf): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

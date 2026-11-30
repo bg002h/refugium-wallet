@@ -1,13 +1,21 @@
 //! The command line (addendum G-4, G-5a, G-18).
 //!
 //! User flags: `--software-render`, `--diagnostic`, `--check-libs`,
-//! `--screenshot DIR [SCALE]`, `--version`. The two `--internal-*` arguments
-//! are the launcher's, for its children.
+//! `--screenshot DIR [SCALE]`, `--version`, `-h`/`--help`. The two
+//! `--internal-*` arguments are the launcher's, for its children.
+//!
+//! Exit codes (the constellation exit-code spec R8, R12, §7k): 0 done; 64 a
+//! bad command line; 32 cannot start (no window system, missing libraries, a
+//! child that fails to start), a screenshot that cannot be written, or
+//! output stdout could not take; 101 a crash. `--help` ends with the spec's
+//! legend (R11).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+use mr_codec::app::exit_codes;
 
 use crate::diagnostics::{to_stderr, to_stdout};
 use crate::launcher::{self, LaunchOptions, Renderer};
@@ -59,6 +67,8 @@ pub enum Mode {
     },
     /// Print the version.
     Version,
+    /// Print the usage and the exit-code legend (`-h`, `--help`).
+    Help,
     /// An unknown argument.
     Usage(String),
 }
@@ -77,6 +87,7 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
             "--diagnostic" => opts.diagnostic = true,
             "--check-libs" => return Mode::CheckLibs,
             "--version" => return Mode::Version,
+            "-h" | "--help" => return Mode::Help,
             "--screenshot" => {
                 let dir = args
                     .get(i + 1)
@@ -115,6 +126,26 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     }
 }
 
+/// The usage line, printed by `--help` and after a bad command line.
+fn usage() -> String {
+    format!(
+        "usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
+         --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version | --help\n"
+    )
+}
+
+/// `code`, with 32 added when the stdout output was not written (the constellation
+/// exit-code spec R8), and the reason on stderr.
+fn exit_after(code: u8, written: std::io::Result<()>) -> ExitCode {
+    match written {
+        Ok(()) => ExitCode::from(code),
+        Err(e) => {
+            to_stderr(format_args!("mr-gui: cannot write the output: {e}\n"));
+            ExitCode::from(exit_codes::add(code, exit_codes::IO))
+        }
+    }
+}
+
 /// The binary's entry point.
 pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
     let args: Vec<String> = args
@@ -131,44 +162,52 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
         Mode::MessageChild { message } => crate::message_child::run(&message),
         Mode::CheckLibs => {
             let check = crate::libcheck::check();
-            to_stdout(format_args!("{}", crate::libcheck::report(&check)));
+            let written = to_stdout(format_args!("{}", crate::libcheck::report(&check)));
             // Non-zero when no window can open, so a script or the tarball
             // README's guidance can test it (R1-M11; addendum G-4 step 1).
-            if check.window_system_ok() {
-                ExitCode::SUCCESS
+            let code = if check.window_system_ok() {
+                exit_codes::OK
             } else {
-                ExitCode::FAILURE
-            }
+                exit_codes::IO
+            };
+            exit_after(code, written)
         }
         Mode::Screenshot { dir, scale } => match crate::screenshot::run(&dir, scale) {
             Ok(files) => {
+                let mut written = Ok(());
                 for f in files {
-                    to_stdout(format_args!("wrote {}\n", f.display()));
+                    let w = to_stdout(format_args!("wrote {}\n", f.display()));
+                    if written.is_ok() {
+                        written = w;
+                    }
                 }
-                ExitCode::SUCCESS
+                exit_after(exit_codes::OK, written)
             }
             Err(e) => {
                 to_stderr(format_args!("screenshot failed: {e}\n"));
-                ExitCode::FAILURE
+                ExitCode::from(exit_codes::IO)
             }
         },
         Mode::Version => {
             // The commit it was built from (build.rs), on this line only:
             // VERSION stays one token for the crash record and texts.
-            to_stdout(format_args!(
+            let written = to_stdout(format_args!(
                 "mr-gui {} ({})\n",
                 launcher::VERSION,
                 env!("MR_GUI_GIT_COMMIT")
             ));
-            ExitCode::SUCCESS
+            exit_after(exit_codes::OK, written)
+        }
+        Mode::Help => {
+            let written = to_stdout(format_args!("{}\n{}\n", usage(), exit_codes::LEGEND));
+            exit_after(exit_codes::OK, written)
         }
         Mode::Usage(arg) => {
             to_stderr(format_args!(
-                "mr-gui: unknown or invalid argument {arg:?}\n\
-                 usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
-                 --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version\n"
+                "mr-gui: unknown or invalid argument {arg:?}\n{}",
+                usage()
             ));
-            ExitCode::from(2)
+            ExitCode::from(exit_codes::USAGE)
         }
     }
 }
@@ -224,6 +263,9 @@ mod tests {
     #[test]
     fn tools() {
         assert_eq!(parse(&s(&["--check-libs"]), false), Mode::CheckLibs);
+        assert_eq!(parse(&s(&["-h"]), false), Mode::Help);
+        assert_eq!(parse(&s(&["--help"]), false), Mode::Help);
+        assert_eq!(parse(&s(&["--diagnostic", "--help"]), false), Mode::Help);
         assert_eq!(
             parse(&s(&["--screenshot", "out", "2"]), false),
             Mode::Screenshot {

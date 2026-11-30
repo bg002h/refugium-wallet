@@ -258,7 +258,7 @@ mr-sitting is Linux only):
   stub the terminal; that the stick's terminal passes `-e`'s words to `execvp` is checked by W3's image (FOLLOWUPS
   `w2-real-terminal-e`, §W2-23 item 19). mr-gui then watches the terminal
   process for 2 seconds:
-  - if it has ended by then with a non-zero status: W2-SI-03, with `<os error>` = `exit status <n>` (`signal <n>`
+  - if it has ended by then with a non-zero status: W2-SI-03, with `<os error>` = `exit status <n>` (`killed by signal <n>`
     when killed), and the command of W2-SI-04;
   - otherwise: W2-SI-02, with the same command and the "Copy the command" button (STOP-8 Q-A), and mr-gui waits no
     longer (the session can take an hour).
@@ -399,7 +399,7 @@ grown keys, ascending); a key `key <L>`; the phone wallet seed `the phone wallet
    selector in place of `sit`), except that after
    the watch it shows W2-SI-07, with the same command and button, in place of W2-SI-02; W1
    §12, AW 2. `verify` never gets `--closing-in` or `--closing-out`, also for a plan with a `hot` block (W1
-   §3.1: only `sit` takes them; clap refuses them, exit 2).
+   §3.1: only `sit` takes them; clap refuses them, exit 64, the usage code since mr-codec 9131377b, UI [EXIT-1]).
 2. **"Type the verify code"**: a field; the typed text, spaces removed and ASCII upper-cased,
    is accepted iff it equals `XXXX-XXXX` or `XXXXXXXX` for the code
    `mr_codec::sitting::verify_code(plan-sha256, block-id, fp-field)` (W1 §12.4,

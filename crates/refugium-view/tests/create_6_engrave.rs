@@ -11,7 +11,29 @@ mod menu_records;
 #[allow(dead_code)]
 mod support;
 
-use c69::{bmo_minted, extras_minted, preset_minted};
+use c69::{
+    bmo_minted as bmo_unchecked, extras_minted as extras_unchecked,
+    preset_minted as preset_unchecked,
+};
+
+/// The fixtures Minted with step 5's card check ticked (C9-3 item 7): this file's rows are about
+/// step 6 and later, which the card check opens.
+fn checked(mut m: CreateModel) -> CreateModel {
+    m.set_card_checked(true);
+    m
+}
+
+fn preset_minted() -> CreateModel {
+    checked(preset_unchecked())
+}
+
+fn bmo_minted() -> CreateModel {
+    checked(bmo_unchecked())
+}
+
+fn extras_minted() -> CreateModel {
+    checked(extras_unchecked())
+}
 use refugium_view::create::late::{
     CutCard, EndChoice, EngraveRow, PlateSource, SeedRow, cut_payloads, engrave_groups,
     kit_complete_line, payload_digest, plan_text, seed_rows,

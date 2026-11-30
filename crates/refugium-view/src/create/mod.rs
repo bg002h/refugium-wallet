@@ -260,7 +260,7 @@ pub enum PathLine {
         /// The panel's warning lines, shown above "Show details" [D24-E35 (a)].
         warnings: Vec<warnings::WarningLine>,
     },
-    /// Any other result, shown as step 4 shows code 1 or 2.
+    /// Any other result, shown as step 4 shows a refusal or usage result.
     Other {
         /// "Correct what mr names before the paths can be shown."
         heading: &'static str,
@@ -283,7 +283,7 @@ pub enum Disclosure {
     Step1,
     /// Step 3's path call panel.
     Step3,
-    /// Step 4's code 1 or 2 result before Minted.
+    /// Step 4's refusal or usage result before Minted.
     Step4Result,
     /// The Minted section's.
     Minted,
@@ -338,6 +338,32 @@ pub struct Step5 {
     pub other_lines: Vec<String>,
     /// Build my own's closing line (T-CE-42); none on the Preset entry.
     pub closing_line: Option<&'static str>,
+    /// mr's card check, before engraving (C9-3 item 7); none when mr printed no card-check line.
+    pub card_check: Option<CardCheck>,
+}
+
+/// Step 5's card check (C9-3 item 7): mr's card-check line (errata E101), mr's role table and
+/// T-CE-53 as step 7's row shows them, and a tick that opens Engrave.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CardCheck {
+    /// T-CE-54.
+    pub heading: &'static str,
+    /// mr's line, verbatim, without its `  - ` prefix.
+    pub line: String,
+    /// mr's role table ([`late::role_table`]).
+    pub role_table: Vec<String>,
+    /// [`late::card_check_note`] of the line.
+    pub note: &'static str,
+    /// Ticked; always on a live setup.
+    pub ticked: bool,
+    /// Whether the tick can be pressed: not on a live setup (re-review 2 M1).
+    pub enabled: bool,
+    /// Why it cannot: T-CE-25 on a live setup.
+    pub reason: Option<&'static str>,
+    /// The tick's label, T-CE-55.
+    pub tick_label: &'static str,
+    /// The tick's accessible name: "<the line>, <T-CE-55>".
+    pub tick_name: String,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -3592,7 +3618,8 @@ impl CreateModel {
         if n >= first {
             self.late_done(n) && self.step_done(n - 1)
         } else if n + 1 == first {
-            self.minted.is_some() && self.step_open(n)
+            // C9-3 item 7: mr's card check is ticked before any engraving.
+            self.minted.is_some() && self.step_open(n) && self.card_check_done()
         } else {
             self.rail_status(n) == RailStatus::Done
         }
@@ -3846,6 +3873,9 @@ impl CreateModel {
                 let cont = next(first_late);
                 let reason = if cont.enabled {
                     gate.reason
+                } else if self.minted.is_some() && !self.card_check_done() {
+                    // Save's own reason first: the bar has one reason line.
+                    gate.reason.or_else(|| Some(CARD_CHECK_FIRST.to_owned()))
                 } else {
                     Some(MINT_FIRST.to_owned())
                 };
@@ -4028,16 +4058,15 @@ impl CreateModel {
             .top()
             .into_iter()
             .find(|l| l.starts_with(PATH_LINE_PREFIX));
-        match (r.code, line) {
-            (1, Some(line)) => PathLine::Paths {
+        match (r.is_path_refusal(), line) {
+            (true, Some(line)) => PathLine::Paths {
                 line: line.to_owned(),
                 panel: r.panel.clone(),
                 legend: r.panel.legend(LegendContext::Create),
                 warnings: warnings::warning_lines(&r.panel),
             },
             _ => {
-                let code = if r.code == 0 { 2 } else { r.code };
-                let shown = Shown::new(code, r.panel.clone());
+                let shown = Shown::new(r.shown_code(), r.panel.clone());
                 let legend = shown.panel().legend(LegendContext::Create);
                 PathLine::Other {
                     heading: PATH_OTHER_HEADING,
@@ -4322,6 +4351,7 @@ impl CreateModel {
         creator_letters: Option<(Option<char>, Option<char>)>,
         now: u64,
     ) {
+        let shown_code = r.shown_code();
         match (r.code, r.card) {
             (0, Some(card)) => {
                 let same = self.minted.as_ref().filter(|m| same_card(&m.view, &card));
@@ -4403,9 +4433,8 @@ impl CreateModel {
                     self.write_closing();
                 }
             }
-            (code, _) => {
-                let code = if code == 0 { 2 } else { code };
-                let shown = Shown::new(code, r.panel);
+            _ => {
+                let shown = Shown::new(shown_code, r.panel);
                 // mr names a guardrail's flag on its own `override: ` line.
                 let lines: Vec<String> = shown
                     .panel()
@@ -5101,6 +5130,17 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
+            card_check: self.card_check_line().map(|line| CardCheck {
+                heading: CARD_CHECK_HEADING,
+                role_table: late::role_table(out),
+                note: late::card_check_note(&line),
+                ticked: m.late.card_checked || m.late.live,
+                enabled: !m.late.live,
+                reason: m.late.live.then_some(LIVE_NOTE),
+                tick_label: CARD_CHECK_TICK,
+                tick_name: format!("{line}, {CARD_CHECK_TICK}"),
+                line,
+            }),
         })
     }
 }
@@ -5120,4 +5160,36 @@ fn block_words(l: char) -> (String, String) {
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {
     v.set_id == c.set_id && v.digest == c.digest && v.strings == c.strings
+}
+
+impl CreateModel {
+    /// mr's card-check line of the Minted card's closing checklist (errata E101), without its
+    /// `  - ` prefix; none with no card or no such line.
+    fn card_check_line(&self) -> Option<String> {
+        let m = self.minted.as_ref()?;
+        late::closing_rows(&m.stdout)
+            .0
+            .into_iter()
+            .find(|l| late::is_card_check(l))
+    }
+
+    /// Whether step 5's card check is done (C9-3 item 7): ticked, the setup live (a live
+    /// setup's steps 1 to 5 cannot change, re-review 2 M1), or mr printed none.
+    fn card_check_done(&self) -> bool {
+        self.minted
+            .as_ref()
+            .is_some_and(|m| m.late.card_checked || m.late.live)
+            || self.card_check_line().is_none()
+    }
+
+    /// Tick or untick step 5's card check (T-CE-55). Ignored with no card, no card-check line,
+    /// or a live setup.
+    pub fn set_card_checked(&mut self, on: bool) {
+        if self.card_check_line().is_none() || self.is_live() {
+            return;
+        }
+        if let Some(m) = self.minted.as_mut() {
+            m.late.card_checked = on;
+        }
+    }
 }

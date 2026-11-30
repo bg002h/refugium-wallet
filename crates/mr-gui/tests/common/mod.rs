@@ -673,6 +673,8 @@ pub fn c69_reach_step9(
     create.set_epoch_api(std::sync::Arc::new(C69Api));
     create.with_model(app, |m| {
         let first = m.first_late_step();
+        // Step 5's card check, before any engraving (C9-3 item 7).
+        m.set_card_checked(true);
         for r in m.engrave_rows() {
             m.set_engraved(r.kit, &r.string, true);
         }

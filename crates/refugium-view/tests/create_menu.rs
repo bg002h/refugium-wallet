@@ -2600,7 +2600,9 @@ fn hc_check(
         assert_eq!(code, 0, "{what}: no refusal: {err}");
         assert_eq!(m.hot_cold_label(G4_TIP), None, "{what}: no label");
     } else {
-        assert_eq!(code, 1, "{what}: refused: {err}");
+        // The hot-cold refusal is a guardrail `--hot-cold-seed` waives: REFUSED (8),
+        // the constellation exit codes' test 5 (mr-codec E105).
+        assert_eq!(code, 8, "{what}: refused: {err}");
         let line = err
             .lines()
             .find(|l| l.contains("--hot-cold-seed"))
@@ -3734,7 +3736,7 @@ impl CreateApi for Rec {
             }
             Some(Fake::Refused(m)) => Outcome {
                 report: Report::default(),
-                result: Err(MrFailure::fail(m)),
+                result: Err(MrFailure::invalid(m)),
             },
         }
     }

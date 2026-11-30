@@ -61,7 +61,7 @@ impl CreateApi for PathApi {
             .collect();
         Outcome {
             report: Report::default(),
-            result: Err(MrFailure::fail(format!(
+            result: Err(MrFailure::invalid(format!(
                 "create needs a key for every seat: {}; `mr` never generates a seed",
                 typed.join(", ")
             ))),

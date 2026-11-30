@@ -100,13 +100,15 @@ fn find(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
         .find(|p| std::fs::metadata(p).is_ok_and(|m| m.is_file()))
 }
 
-/// `exit status <n>` or `signal <n>` (§W2-6).
+/// `exit status <n>` or `killed by signal <n>` (§W2-6; the exit-code spec's R12
+/// wording). The bare number: it is the terminal's status, not `mr-sitting`'s, so it
+/// is not decoded (UI spec [EXIT-1]).
 #[cfg(unix)]
 fn describe(s: std::process::ExitStatus) -> String {
     use std::os::unix::process::ExitStatusExt;
     match (s.code(), s.signal()) {
         (Some(c), _) => format!("exit status {c}"),
-        (None, Some(sig)) => format!("signal {sig}"),
+        (None, Some(sig)) => format!("killed by signal {sig}"),
         _ => "ended".to_owned(),
     }
 }

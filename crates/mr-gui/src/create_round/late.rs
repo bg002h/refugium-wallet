@@ -127,6 +127,8 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
                 line: r.line.into(),
                 ticked: r.ticked,
                 tick_name: r.tick_name.into(),
+                role_table: r.role_table.join("\n").into(),
+                note: r.note.into(),
             })
             .collect(),
     ));

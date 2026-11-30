@@ -154,6 +154,8 @@ fn step6(sc: &ScriptedCore) -> (AppWindow, Installed) {
     let (app, installed) = minted_preset(sc);
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(5));
+    // Step 5's card check, before any engraving (C9-3 item 7).
+    b.invoke_toggle_card_check(true);
     assert!(b.invoke_open_step(6));
     settle(&app);
     (app, installed)

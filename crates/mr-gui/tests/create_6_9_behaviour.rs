@@ -196,6 +196,7 @@ fn c69_engrave_list() {
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(5));
+    b.invoke_toggle_card_check(true);
     assert!(b.invoke_open_step(6));
     settle(&app);
     assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 6 OF 9");
@@ -294,8 +295,10 @@ fn c69_closing_bmo_block() {
         .invoke_accessible_default_action();
     settle(&app);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    // Step 7 (Build my own's Engrave) done: its ticks ticked through the screen.
+    // Step 7 (Build my own's Engrave) done: its ticks ticked through the screen, after step 6's
+    // card check.
     assert!(b.invoke_open_step(6));
+    b.invoke_toggle_card_check(true);
     assert!(b.invoke_open_step(7));
     settle(&app);
     assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 7 OF 10");
@@ -337,6 +340,87 @@ fn c69_closing_bmo_block() {
     assert_eq!(pressed.get(), 1);
 }
 
+#[test]
+fn c69_step5_card_check_shown() {
+    // Step 5 shows mr's card check before engraving (C9-3 item 7): its line, mr's role table,
+    // T-CE-53 and the tick T-CE-55, which opens Engrave.
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    let cc = installed
+        .create
+        .with_model(&app, |m| m.step5().unwrap().card_check)
+        .expect("a card check");
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_card_check_shown());
+    assert_eq!(b.get_card_check_heading().as_str(), cc.heading);
+    assert_eq!(b.get_card_check_line().as_str(), cc.line);
+    assert_eq!(b.get_card_check_table().as_str(), cc.role_table.join("\n"));
+    assert_eq!(
+        b.get_card_check_note().as_str(),
+        refugium_view::create::CARD_CHECK_NOTE
+    );
+    assert!(!b.get_card_check_ticked());
+    assert!(b.get_card_check_enabled() && b.get_card_check_reason().is_empty());
+    assert!(shows_line(&app, &cc.line));
+    for l in &cc.role_table {
+        assert!(shows_line(&app, l), "role table line not shown: {l}");
+    }
+    assert!(shows_line(&app, refugium_view::create::CARD_CHECK_NOTE));
+    assert!(!b.invoke_open_step(6), "Engrave waits for the card check");
+    by_role(&app, AccessibleRole::Checkbox, &cc.tick_name)
+        .expect("the card-check tick")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_card_check_ticked());
+    assert!(b.invoke_open_step(6), "the tick opens Engrave");
+}
+
+#[test]
+fn c69_card_check_row_shown() {
+    // Step 7 Part 2: mr's card-check row (errata E101) shows mr's role table beside it,
+    // verbatim, and T-CE-53 (FOLLOWUP rw-mrgui-card-check-row).
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    let (table, line) = installed.create.with_model(&app, |m| {
+        m.set_card_checked(true);
+        for r in m.engrave_rows() {
+            m.set_engraved(r.kit, &r.string, true);
+        }
+        for r in m.seed_rows() {
+            m.set_seed_ticked(r.kit, &r.name, true);
+        }
+        m.set_end_choice(late::EndChoice::Wiped);
+        let row = m
+            .closing_checklist()
+            .0
+            .into_iter()
+            .find(|r| late::is_card_check(&r.line))
+            .expect("a card-check row");
+        (row.role_table, row.line)
+    });
+    assert!(b.invoke_open_step(7));
+    settle(&app);
+    assert_eq!(b.get_page_title(), "Closing sitting");
+    let rows: Vec<_> = b.get_closing_rows().iter().collect();
+    let shown = rows
+        .iter()
+        .find(|r| r.line.as_str() == line)
+        .expect("the card-check row is on step 7");
+    assert_eq!(shown.role_table.as_str(), table.join("\n"));
+    assert_eq!(shown.note.as_str(), refugium_view::create::CARD_CHECK_NOTE);
+    for r in rows.iter().filter(|r| r.line.as_str() != line) {
+        assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);
+    }
+    assert!(table.len() > 2);
+    for l in &table {
+        assert!(shows_line(&app, l), "role table line not shown: {l}");
+    }
+    assert!(shows_line(&app, refugium_view::create::CARD_CHECK_NOTE));
+}
+
 // ---- phase C rows: step 8 Register signers -----------------------------------------------
 
 use mr_codec::api::{GuardRequest, KeyRequest, MemberRequest, SeatCheckRequest, TipRequest};
@@ -345,6 +429,7 @@ use refugium_view::create::late;
 /// Steps 6 and 7 done on the Minted card and step 8 open, through the model.
 fn open_step8(app: &AppWindow, installed: &Installed) {
     installed.create.with_model(app, |m| {
+        m.set_card_checked(true);
         for r in m.engrave_rows() {
             m.set_engraved(r.kit, &r.string, true);
         }

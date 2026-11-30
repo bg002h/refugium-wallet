@@ -544,6 +544,41 @@ pub fn closing_rows(stdout: &[String]) -> (Vec<String>, bool) {
     (rows, left_out)
 }
 
+/// mr's role table (spec §4): the lines from its first `role table (` line through the
+/// `from now on, in the stored numbering` line that ends it, verbatim; none when either is
+/// missing, the end line included. The closing step (step 7, or step 8 for Build my own) shows
+/// it beside the card-check row, which reads it (FOLLOWUP rw-mrgui-card-check-row); step 5's
+/// kit cards hold only the lines from the first `kit ` line on.
+pub fn role_table(stdout: &[String]) -> Vec<String> {
+    let Some(first) = stdout.iter().position(|l| l.starts_with("role table (")) else {
+        return Vec::new();
+    };
+    let Some(len) = stdout[first..]
+        .iter()
+        .position(|l| l.starts_with("from now on, in the stored numbering"))
+    else {
+        return Vec::new();
+    };
+    stdout[first..=first + len].to_vec()
+}
+
+/// Whether `line`, a Part 2 row, is mr's card check (errata E101; spec §6 *Unengraved sets*).
+pub fn is_card_check(line: &str) -> bool {
+    line.starts_with(mr_codec::guard::CARD_CHECK_HEAD)
+}
+
+/// The note beside the Part 2 row `line`: T-CE-53 for mr's card check when it holds the re-mint
+/// check (`mr verify MR1_CARD … --digest KIT_DIGEST`, which needs MR1_CARD typed from the steel
+/// and KIT_DIGEST from the kit sheet, so it runs on the offline computer with the other rows);
+/// empty for any other row and for a `--root` run's card check, which is never a re-mint.
+pub fn card_check_note(line: &str) -> &'static str {
+    if is_card_check(line) && line.contains("`mr verify ") {
+        texts::CARD_CHECK_NOTE
+    } else {
+        ""
+    }
+}
+
 /// A typed text as the checks read it: spaces removed, lower-cased.
 pub fn normalise(typed: &str) -> String {
     typed
@@ -699,6 +734,8 @@ pub struct StepRecord {
     pub md1: bool,
     /// The Part 4 choice (E6-9).
     pub end: Option<EndChoice>,
+    /// Step 5's card-check tick (C9-3 item 7, C9-20 item 6).
+    pub card_checked: bool,
 }
 
 impl StepRecord {
@@ -733,6 +770,7 @@ impl StepRecord {
             "seeds": self.seeds.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
             "md1": self.md1,
             "end": self.end.map(EndChoice::word),
+            "card_checked": self.card_checked,
         });
         serde_json::to_vec(&v).unwrap_or_default()
     }
@@ -848,6 +886,13 @@ impl StepRecord {
             None | Some(serde_json::Value::Null) => None,
             Some(x) => Some(EndChoice::from_word(x.as_str()?)?),
         };
+        // C9-20 item 6: a record written before the step 5 card check has no "card_checked";
+        // it reads as checked once engraving had begun (a step 6 tick), which the closing step's
+        // row repeats, and as not checked otherwise.
+        let card_checked = match v.get("card_checked") {
+            None => !engraved.is_empty() || !seeds.is_empty(),
+            Some(x) => x.as_bool()?,
+        };
         let seats = v
             .get("seats")?
             .as_array()?
@@ -878,6 +923,7 @@ impl StepRecord {
             seeds,
             md1,
             end,
+            card_checked,
         })
     }
 }
@@ -1147,6 +1193,8 @@ pub struct Late {
     pub engraved: BTreeSet<(usize, String)>,
     /// The ticked lines of step 7's Part 2.
     pub closing: BTreeSet<String>,
+    /// Step 5's card-check tick (C9-3 item 7).
+    pub card_checked: bool,
     /// Each row's spot-check block, chosen when step 7 first opens.
     pub spot: BTreeMap<(usize, String), SpotBlock>,
     /// Rows whose whole-plate check found one differing character (T-CE-15) until they are
@@ -1206,6 +1254,11 @@ pub struct ClosingRow {
     pub ticked: bool,
     /// The tick's accessible name: "<the line>, <T-CE-07>".
     pub tick_name: String,
+    /// mr's role table, shown beside the card-check row ([`role_table`]); empty on every other
+    /// row.
+    pub role_table: Vec<String>,
+    /// [`card_check_note`] of the line.
+    pub note: &'static str,
 }
 
 /// One range of a spot-check block as the screen shows it.
@@ -1702,6 +1755,12 @@ impl CreateModel {
             .map(|line| ClosingRow {
                 ticked: m.late.closing.contains(&line),
                 tick_name: format!("{line}, {}", texts::CLOSING_DONE),
+                role_table: if is_card_check(&line) {
+                    role_table(&m.stdout)
+                } else {
+                    Vec::new()
+                },
+                note: card_check_note(&line),
                 line,
             })
             .collect();
@@ -1919,6 +1978,7 @@ impl CreateModel {
             seeds: l.seeds.iter().cloned().collect(),
             md1: l.md1,
             end: l.end,
+            card_checked: l.card_checked,
         })
     }
 

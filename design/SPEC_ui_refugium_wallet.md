@@ -1429,16 +1429,44 @@ gets the amber icon; a line that begins `mr: ` (the failure line, API spec §3.2
 shown in amber at the top of the panel as well. Nothing in the panel is reworded,
 merged or dropped (one character is drawn under another code point: §5.2's "Δ"
 [D24-E33 (19)]), and it is selectable text with a "Copy all" button (it holds no
-secret this round: no request carries a seed). By `outcome.code()`:
+secret this round: no request carries a seed). By `outcome.code()`, decoded under the
+constellation exit codes (mnemonic-engrave `design/SPEC_constellation_exit_codes.md` §3,
+R12; mr-codec 9131377b, errata E105) [EXIT-1]:
 
 - **0**: the call's own success state (each screen names it).
-- **1**: the call's refusal state: the screen shows the failure line(s) first, then
-  the panel. Its "Continue" stays disabled with the reason "mr refused: correct what
+- **1 to 63** (a sum of bits: 1 a check said no, 2 an input is invalid, 4 unverified,
+  8 refused, 16 a correction was applied, 32 a file or helper failed; never keyed on as
+  a whole number): the call's refusal state: the screen shows the failure line(s) first,
+  then the panel. Its "Continue" stays disabled with the reason "mr refused: correct what
   its text names, then try again."
-- **2** (usage): "Refugium built a request that mr refuses as a usage error. This is
+- **64** (usage): "Refugium built a request that mr refuses as a usage error. This is
   a bug in Refugium; nothing was saved." Then the panel. The screen's inputs stay as
   typed.
-- any other code: as 2.
+- **101** (internal), and any other code (ended abnormally): "mr stopped on an internal
+  error. This is a bug in mr, not in what you gave it; nothing was saved." Then the
+  panel. The screen's inputs stay as typed; "Continue" stays disabled with no reason.
+
+> [EXIT-1] (2026-11-26, the constellation exit-code spec §7k, pin 9131377b): before
+> it, mr's codes were 0, 1 (any refusal) and 2 (usage), and "any other code" was shown
+> as 2. mr-codec now returns the class codes: what was 1 is 1, 2, 8 or 32 by the
+> exit-code spec's §3 tests, usage is 64, and a self-check failure is 101. Where this
+> spec elsewhere says "code 1" of a result it means the refusal state (1 to 63), "code
+> 2" the usage state (64). Create's path call (§8.3 "The path for each seat") is
+> mr's "create needs a key for every seat" refusal, which mr classes as an invalid
+> input: the GUI takes it by the INVALID bit (2) and the line, no longer by code 1.
+> No call the wallet makes can return 16 (only `mr_codec::repair` sets it, and the
+> wallet never calls repair); a 16 would fail closed as a refusal, never as success, so
+> the exit-code spec's "16 alone is amber" (R12) has no place here. The sitting's early
+> status (§W2-6's W2-SI-03 `exit status <n>`) stays the bare number: mr-gui watches
+> `x-terminal-emulator`, and the status is the terminal's, not `mr-sitting`'s, so the
+> exit-code spec's §7j decoding (whose probe must run the file whose status is read)
+> does not apply. This is an erratum to the exit-code spec's §7k ("`sitting_spawn.rs`
+> shows the decoded names of `mr-sitting`'s status"), owed to the spec thread. §8.3's
+> runs "at mr 922027fe" in "Gating this round" (the sibling-question refusal and the
+> "create needs a key for every seat" refusal, each quoted there as "exit 1") are dated
+> and not run again: at 9131377b mr-codec builds the first as a usage failure (64,
+> `Failure::usage`) and the second as an invalid input (2, `Failure::invalid`), read in
+> its `app/create.rs`. The path call always attests, so it meets only the second.
 
 **"Show details"** [D24-E20] (signet walk 2, W-6, W-21, W-26; PROVISIONAL owed-to-brian,
 P-23). On Create's steps and Restore's step 5, mr's text that a plain summary stands for is behind a disclosure
@@ -4708,7 +4736,8 @@ letter P typed, …"). Step 4 no longer repeats them in amber: each becomes a li
 steps 1 or 2, Refugium calls `api::create` with `keys.keys` empty and every other
 field as steps 1 and 2 set it, at the session tip (§4.2.1; this makes no Core call,
 MD24-8). The expected result is
-code 1 with the line beginning `mr: create needs a key for every seat:`
+a refusal whose code holds the INVALID bit (2; code 1 before the exit-code renumber
+[EXIT-1]) with the line beginning `mr: create needs a key for every seat:`
 (`crates/mr-cli/src/create.rs:1330`), which names each seat's path, for example
 "… typed @0 at m/270028'/1'/0', typed @1 at m/270028'/1'/1'; `mr` never generates a
 seed". Step 3 shows, after its intro [D24-E24] (W-8, W-22): the key-record text, then
@@ -5058,7 +5087,8 @@ inputs give the same card (mr's kit notes say "`mr create` is deterministic").
 Step 5 reads the Minted card's stdout: "the plate lines" are its lines from the first line
 that begins `kit ` up to, not including, the line `closing checklist:`
 (`crates/mr-cli/src/create.rs:5017`); "the checklist" is the `closing checklist:` line and
-the indented lines after it. After its intro, in order:
+the indented lines after it. After its intro, in order (and, under the kit cards, mr's card
+check with its tick, design/SPEC_create_6_9.md C9-3 item 7):
 
 1. "Plates to engrave: <total>" (body role; a selectable block, it holds this setup's
    result), <total> the sum of the kit cards' plate counts (item 2) and <e> of mr's plate
@@ -5158,7 +5188,10 @@ job runs, that job's line; "Mint waits for your answer about other cards (step 3
 [D24-E24]; "Mint waits until you tick each seed's first-word check." [D24-E25]; "Mint
 waits for a key record for every seat and a synced node (Node: <state>)." (Each consent
 tick takes Mint's gate, so it waits likewise.) Step 3's path line ("The path for each seat") also waits for
-a Synced node; step 5 opens when step 4 is Minted. Step 3 needs no engraver
+a Synced node; step 5 opens when step 4 is Minted. Engrave (step 6) opens once step 5's
+card check is ticked: mr's card-check line (errata E101) says "before engraving", so step 5
+shows it with mr's role table and a tick (design/SPEC_create_6_9.md C9-3 item 7; the
+recommended option of re-review 2026-11-26 I1, owed to Brian's ruling). Step 3 needs no engraver
 CHIPID or revision id and opens no seed sitting, since no seed is made by the creator
 in Refugium (§8.1's step 3 and step 4 gates speak of creator-made seeds, of which
 there are none) (*pending* MD23-3). Any change after Minted returns the wizard to step

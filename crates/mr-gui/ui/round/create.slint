@@ -315,11 +315,14 @@ export struct CrPayload {
     saved-line: string,
 }
 
-// One row of step 7's mr checklist (C9-5 item 3).
+// One row of step 7's mr checklist (C9-5 item 3); on mr's card-check row, mr's role table (its
+// lines joined by newlines) and T-CE-53, both empty on every other row.
 export struct CrClosingRow {
     line: string,
     ticked: bool,
     tick-name: string,
+    role-table: string,
+    note: string,
 }
 
 // One range field of a spot-check block (C9-5 item 4): its label, what it holds, its state
@@ -893,6 +896,19 @@ export global CreateBridge {
     in property <bool> other-lines-open;
     // S6-7: Build my own's closing line; "" on Preset.
     in property <string> closing-line;
+    // Step 5's card check (C9-3 item 7): mr's card-check line, mr's role table (lines joined by
+    // newlines), T-CE-53, and the tick (T-CE-55) that opens Engrave; not shown with no line.
+    in property <bool> card-check-shown;
+    in property <string> card-check-heading;
+    in property <string> card-check-line;
+    in property <string> card-check-table;
+    in property <string> card-check-note;
+    in property <bool> card-check-ticked;
+    in property <bool> card-check-enabled;
+    in property <string> card-check-reason;
+    in property <string> card-check-tick-label;
+    in property <string> card-check-tick-name;
+    callback toggle-card-check(bool);
     // The save dialog (PMD-4) and the close question.
     in property <bool> save-open;
     in-out property <string> save-path;
@@ -3201,6 +3217,21 @@ component Step5 inherits VerticalLayout {
             }
         }
         Muted { text: CreateBridge.mk-note; }
+        if CreateBridge.card-check-shown: VerticalLayout {
+            spacing: Theme.sp-6;
+            SectionTitle { text: CreateBridge.card-check-heading; }
+            SelectableNotice { text: CreateBridge.card-check-line; }
+            if CreateBridge.card-check-table != "": SelectableNotice { text: CreateBridge.card-check-table; }
+            if CreateBridge.card-check-note != "": Muted { text: CreateBridge.card-check-note; }
+            TickBox {
+                label: CreateBridge.card-check-tick-label;
+                spoken: CreateBridge.card-check-tick-name;
+                checked: CreateBridge.card-check-ticked;
+                enabled: CreateBridge.card-check-enabled;
+                reason: CreateBridge.card-check-reason;
+                toggled => { CreateBridge.toggle-card-check(!CreateBridge.card-check-ticked); }
+            }
+        }
         Text {
             text: CreateBridge.checklist-sentence;
             font-family: Theme.body;
@@ -3514,6 +3545,8 @@ component ClosingStep inherits VerticalLayout {
         for c in CreateBridge.closing-rows: VerticalLayout {
             spacing: Theme.sp-6;
             SelectableNotice { text: c.line; }
+            if c.role-table != "": SelectableNotice { text: c.role-table; }
+            if c.note != "": Muted { text: c.note; }
             TickBox {
                 label: CreateBridge.closing-done-label;
                 spoken: c.tick-name;

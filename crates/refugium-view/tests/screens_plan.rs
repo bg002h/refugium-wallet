@@ -659,8 +659,8 @@ impl AddressApi for FakeEpochs {
         ));
         let result = match &self.address {
             Some(Ok(a)) => Ok((0, Some(a.clone()))),
-            Some(Err(m)) => Err(mr_codec::api::Failure::fail(m)),
-            None => Err(mr_codec::api::Failure::fail("no address in this fake")),
+            Some(Err(m)) => Err(mr_codec::api::Failure::invalid(m)),
+            None => Err(mr_codec::api::Failure::invalid("no address in this fake")),
         };
         let mut out = MrOutcome {
             report: Default::default(),

@@ -1178,7 +1178,7 @@ impl CreateModel {
             .top()
             .into_iter()
             .find(|l| l.starts_with(PATH_LINE_PREFIX))
-            .filter(|_| called.code == 1);
+            .filter(|_| called.is_path_refusal());
         let same = line
             .and_then(|l| self.build_plan(l, &e.plan_id).ok())
             .is_some_and(|p| plan::write(&p) == e.bytes);
@@ -1318,11 +1318,10 @@ impl CreateModel {
             .top()
             .into_iter()
             .find(|l| l.starts_with(PATH_LINE_PREFIX));
-        match (called.code, line) {
-            (1, Some(l)) => Ok(l.to_owned()),
-            (code, _) => {
-                let code = if code == 0 { 2 } else { code };
-                let shown = Shown::new(code, called.panel.clone());
+        match (called.is_path_refusal(), line) {
+            (true, Some(l)) => Ok(l.to_owned()),
+            _ => {
+                let shown = Shown::new(called.shown_code(), called.panel.clone());
                 Err(refused(shown.lead().to_vec()))
             }
         }

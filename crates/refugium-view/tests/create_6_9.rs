@@ -35,6 +35,8 @@ fn first_not_done_before(m: &CreateModel, n: usize) -> &'static str {
 fn c69_step5_bar() {
     let (node, _sc) = connected(324_700);
     let mut m = preset_minted();
+    // Step 5's card check ticked (c69_step5_card_check covers it unticked).
+    m.set_card_checked(true);
     assert!(m.open_step(5));
     let bar = m.action_bar(&node);
     let p = bar.primary.expect("a primary");
@@ -60,6 +62,182 @@ fn c69_step5_bar() {
     assert!(m.texts().iter().any(|t| t == "Mint the Refugium first."));
     let p = m.action_bar(&node).primary.expect("a primary");
     assert_eq!(p.label, "Mint");
+}
+
+#[test]
+fn c69_step5_card_check() {
+    // mr's card check says "before engraving": step 5 shows mr's card-check line and role table,
+    // with T-CE-53, and its tick (T-CE-55) opens Engrave; step 7 keeps the row as the repeat
+    // after engraving.
+    use refugium_view::create::{
+        CARD_CHECK_FIRST, CARD_CHECK_HEADING, CARD_CHECK_NOTE, CARD_CHECK_TICK,
+    };
+    let (mut node, sc) = connected(324_700);
+    let mut m = preset_minted();
+    let row = m
+        .closing_checklist()
+        .0
+        .into_iter()
+        .find(|r| late::is_card_check(&r.line))
+        .expect("step 7 keeps the card-check row");
+    let cc = m
+        .step5()
+        .unwrap()
+        .card_check
+        .expect("step 5 shows mr's card check");
+    assert_eq!(cc.heading, CARD_CHECK_HEADING);
+    assert_eq!(cc.line, row.line);
+    assert!(!cc.role_table.is_empty());
+    assert_eq!(cc.role_table, row.role_table);
+    assert_eq!(cc.note, CARD_CHECK_NOTE);
+    assert_eq!(cc.tick_label, CARD_CHECK_TICK);
+    assert_eq!(cc.tick_name, format!("{}, {CARD_CHECK_TICK}", cc.line));
+    assert!(!cc.ticked);
+    assert_eq!(CARD_CHECK_HEADING, "Check the card before engraving");
+    assert_eq!(CARD_CHECK_TICK, "I did this check before engraving");
+    assert_eq!(
+        CARD_CHECK_FIRST,
+        "Do the card check above first: engrave nothing until it passes."
+    );
+    // The tick gates Engrave: step 6 stays locked, its Continue disabled with T-CE-56, and
+    // step 6's ticks alone do not make it done.
+    assert!(m.open_step(5));
+    assert!(!m.step_open(6));
+    assert!(!m.open_step(6));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.expect("a primary");
+    assert_eq!(
+        (p.label.as_str(), p.enabled),
+        ("Continue to Engrave", false)
+    );
+    assert_eq!(bar.reason.as_deref(), Some(CARD_CHECK_FIRST));
+    assert_eq!(m.rail()[5].reason, Some(locked(m.rail()[4].title)));
+    for r in m.engrave_rows() {
+        m.set_engraved(r.kit, &r.string, true);
+    }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(late::EndChoice::Wiped);
+    assert_ne!(m.rail()[5].status, RailStatus::Done);
+    assert!(!m.step_record().unwrap().done[0]);
+    // Ticked: step 6 opens and is done; the record keeps the tick.
+    m.set_card_checked(true);
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(m.step_open(6));
+    let bar = m.action_bar(&node);
+    assert!(bar.primary.unwrap().enabled);
+    assert_eq!(bar.reason, None);
+    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    let r = m.step_record().unwrap();
+    assert!(r.card_checked && r.done[0]);
+    let back = late::StepRecord::from_bytes(&r.to_bytes()).unwrap();
+    assert_eq!(back, r);
+    // Unticked again: locked again.
+    m.set_card_checked(false);
+    assert!(!m.step_open(6));
+    m.set_card_checked(true);
+    // A new Mint clears the tick like the others.
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    c69::big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &c69::CLOCK,
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some());
+    assert!(!m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(!m.step_open(6));
+}
+
+#[test]
+fn c69_step5_card_check_live() {
+    // Re-review 2 M1: on a live setup the card check counts as done, its tick shows ticked and
+    // read-only with T-CE-25, and unticking is ignored; so a damaged step record, or two of
+    // them (items.rs reads that as no bytes), still reaches steps 6 to 9 of a live wallet.
+    use refugium_view::create::LIVE_NOTE;
+    let fresh = preset_minted();
+    let cc = fresh.step5().unwrap().card_check.unwrap();
+    assert!(
+        cc.enabled && cc.reason.is_none() && !cc.ticked,
+        "not live: the tick works"
+    );
+    for bytes in [b"not a record".as_slice(), b"".as_slice()] {
+        let mut m = preset_minted();
+        m.apply_step_record(Some(bytes));
+        assert!(m.is_live(), "a record that does not parse is read as live");
+        let cc = m.step5().unwrap().card_check.unwrap();
+        assert!(cc.ticked && !cc.enabled, "{bytes:?}");
+        assert_eq!(cc.reason, Some(LIVE_NOTE));
+        assert!(m.step_open(6), "steps 6 to 9 are reached");
+        m.set_card_checked(false);
+        assert!(
+            m.step5().unwrap().card_check.unwrap().ticked,
+            "unticking is ignored"
+        );
+        assert!(m.step_open(6));
+        assert_eq!(m.continue_step(Some(bytes)), 6);
+        // The question's preview, with no card yet, names the same step.
+        assert_eq!(preset_example().continue_step(Some(bytes)), 6);
+    }
+    // A record that parses, live, without the tick: the same.
+    let mut m = preset_minted();
+    let mut r = m.step_record().unwrap();
+    r.live = true;
+    r.card_checked = false;
+    let b = r.to_bytes();
+    m.apply_step_record(Some(&b));
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(m.step_open(6));
+    assert_eq!(preset_example().continue_step(Some(&b)), 6);
+}
+
+#[test]
+fn c69_step_record_card_checked_legacy() {
+    // A record written before the step 5 card check has no "card_checked" key: engraving had
+    // begun (a step 6 tick) reads it as checked, since step 7 repeats the check; none reads it
+    // as not checked.
+    let mut m = preset_minted();
+    m.set_card_checked(true);
+    let r = m.step_record().unwrap();
+    let mut v: serde_json::Value = serde_json::from_slice(&r.to_bytes()).unwrap();
+    assert_eq!(v["card_checked"], serde_json::json!(true));
+    v.as_object_mut().unwrap().remove("card_checked");
+    let bytes = |v: &serde_json::Value| serde_json::to_vec(v).unwrap();
+    assert!(
+        !late::StepRecord::from_bytes(&bytes(&v))
+            .unwrap()
+            .card_checked
+    );
+    v["engraved"] = serde_json::json!([[0, "ms1x"]]);
+    assert!(
+        late::StepRecord::from_bytes(&bytes(&v))
+            .unwrap()
+            .card_checked
+    );
+    v["engraved"] = serde_json::json!([]);
+    v["seeds"] = serde_json::json!([[0, "B"]]);
+    assert!(
+        late::StepRecord::from_bytes(&bytes(&v))
+            .unwrap()
+            .card_checked
+    );
+    // A record that has the key keeps it, and an opened item takes it.
+    v["card_checked"] = serde_json::json!(false);
+    let b = bytes(&v);
+    assert!(!late::StepRecord::from_bytes(&b).unwrap().card_checked);
+    m.apply_step_record(Some(&b));
+    assert!(!m.step5().unwrap().card_check.unwrap().ticked);
+    v["card_checked"] = serde_json::json!(true);
+    m.apply_step_record(Some(&bytes(&v)));
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
 }
 
 #[test]
@@ -127,8 +305,10 @@ fn c69p_a_numbering() {
 
 #[test]
 fn c69p_a_rail_open_lock() {
-    // A Minted preset: step 6 opens, steps 7 to 9 are locked by the first step before not done.
+    // A Minted preset with step 5's card check ticked: step 6 opens, steps 7 to 9 are locked by
+    // the first step before not done.
     let mut m = preset_minted();
+    m.set_card_checked(true);
     let rail = m.rail();
     assert!(rail[5].open, "step 6 opens with a Minted card");
     assert_eq!(rail[5].reason, None);
@@ -160,6 +340,11 @@ fn c69p_a_rail_open_lock() {
     assert_eq!(want, "Finish Check and mint first.");
     // Build my own: the same rule, one step later.
     let mut m = bmo_minted();
+    assert!(
+        !m.rail()[6].open,
+        "step 7 waits for the card check (C9-3 item 7)"
+    );
+    m.set_card_checked(true);
     let rail = m.rail();
     assert!(rail[6].open, "step 7 opens with a Minted card");
     for item in &rail[7..] {
@@ -174,6 +359,7 @@ fn c69p_a_rail_open_lock() {
 fn c69p_a_bar_steps_6_to_8() {
     let (node, _sc) = connected(324_700);
     let mut m = preset_minted();
+    m.set_card_checked(true);
     assert!(m.open_step(6));
     let bar = m.action_bar(&node);
     let b = bar.back.expect("a back button");
@@ -188,6 +374,7 @@ fn c69p_a_bar_steps_6_to_8() {
     );
     assert_eq!(bar.reason.as_deref(), Some("Finish Engrave first."));
     let mut m = bmo_minted();
+    m.set_card_checked(true);
     assert!(m.open_step(7));
     let bar = m.action_bar(&node);
     let b = bar.back.expect("a back button");
@@ -272,6 +459,8 @@ impl RangePicker for StepPicker {
 
 /// Tick every counted row of Parts 1 and 3 of step 6 (and the label plate's) and choose T-KE-27.
 fn tick_all(m: &mut CreateModel) {
+    // Step 5's card check comes before any engraving (c69_step5_card_check).
+    m.set_card_checked(true);
     for r in m.engrave_rows() {
         m.set_engraved(r.kit, &r.string, true);
     }
@@ -322,6 +511,7 @@ fn spot_model(picker: Arc<dyn RangePicker>) -> (CreateModel, EngraveRow) {
 #[test]
 fn c69_rail_locked_reason() {
     let mut m = preset_minted();
+    m.set_card_checked(true);
     let rows = m
         .engrave_list()
         .unwrap()
@@ -500,6 +690,9 @@ fn c69_closing_checklist_rows() {
     let got: Vec<&str> = rows.iter().map(|r| r.line.as_str()).collect();
     assert_eq!(got, want.iter().map(String::as_str).collect::<Vec<_>>());
     assert_eq!(note, all.len() != want.len());
+    // Since the mr-codec 9131377b pin (mr #219-#243), mr's card-check line (errata E101) is one
+    // of the rows (c69_card_check_row).
+    assert_eq!(got.iter().filter(|l| late::is_card_check(l)).count(), 1);
     // The rule, on a card with two signer-screen lines: both are left out, T-CE-52 shows once.
     let sign = |k: u32| {
         format!(
@@ -536,6 +729,85 @@ fn c69_closing_checklist_rows() {
     }
     assert_eq!(m.rail()[6].status, RailStatus::Done);
     assert!(m.open_step(8), "step 8 opens once step 7 is done");
+}
+
+#[test]
+fn c69_card_check_row() {
+    // mr's card-check line (errata E101) is a Part 2 row like any other; mr's role table, from
+    // its `role table (` line through its `from now on, in the stored numbering` line, shows
+    // beside it, verbatim, and T-CE-53 says the check runs on the offline computer
+    // (FOLLOWUP rw-mrgui-card-check-row).
+    use mr_codec::guard::CARD_CHECK_HEAD;
+    let stdout: Vec<String> = preset_minted()
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    let first = stdout
+        .iter()
+        .position(|l| l.starts_with("role table ("))
+        .expect("mr prints a role table");
+    let last = first
+        + stdout[first..]
+            .iter()
+            .position(|l| l.starts_with("from now on, in the stored numbering"))
+            .expect("the role table ends with the stored --keys line");
+    let table = &stdout[first..=last];
+    let m = preset_minted();
+    let (rows, _) = m.closing_checklist();
+    let checks: Vec<_> = rows
+        .iter()
+        .filter(|r| r.line.starts_with(CARD_CHECK_HEAD))
+        .collect();
+    assert_eq!(checks.len(), 1, "one card-check row: {rows:?}");
+    let row = checks[0];
+    assert!(
+        row.line
+            .contains("`mr verify MR1_CARD --network signet --digest KIT_DIGEST`"),
+        "{}",
+        row.line
+    );
+    assert_eq!(row.role_table, table);
+    assert_eq!(row.note, refugium_view::create::CARD_CHECK_NOTE);
+    assert_eq!(
+        refugium_view::create::CARD_CHECK_NOTE,
+        "Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (now, as this screen or the saved file shows it; at the closing step, from the steel) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan."
+    );
+    for r in rows.iter().filter(|r| !r.line.starts_with(CARD_CHECK_HEAD)) {
+        assert!(r.role_table.is_empty() && r.note.is_empty(), "{}", r.line);
+    }
+    // The rule, on fixtures: the table is cut from its first line through the `--keys` line;
+    // with no such end line, nothing is shown.
+    let fixture = |end: bool| {
+        let mut v = vec![
+            "before".to_owned(),
+            "role table (@i, letter, fingerprint, pubkey, path, spending paths at (0, 0)):"
+                .to_owned(),
+            "  @0: letter B, …".to_owned(),
+        ];
+        if end {
+            v.push(
+                "from now on, in the stored numbering, for `mr verify` …: --keys \"@0=…\"".into(),
+            );
+        }
+        v.push("after".to_owned());
+        v
+    };
+    assert_eq!(late::role_table(&fixture(true)), fixture(true)[1..4]);
+    assert!(late::role_table(&fixture(false)).is_empty());
+    assert!(late::role_table(&["after".to_owned()]).is_empty());
+    // A `--root` run is never a re-mint: its card-check line has no `mr verify` command, and the
+    // row takes no T-CE-53 (the role table still shows beside it).
+    let root = format!("{CARD_CHECK_HEAD}, {}", mr_codec::guard::CARD_CHECK_PLAN);
+    assert_eq!(late::card_check_note(&root), "");
+    assert_eq!(
+        late::card_check_note(&row.line),
+        refugium_view::create::CARD_CHECK_NOTE
+    );
+    assert_eq!(late::card_check_note("first"), "");
 }
 
 #[test]
@@ -899,7 +1171,7 @@ fn c69p_b_step_record_replaced() {
             "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
             "tip": null, "seats": [], "first_address": false, "live": false,
             "done": [false, false, false, false], "misengraved": [],
-            "seeds": [], "md1": false, "end": null
+            "seeds": [], "md1": false, "end": null, "card_checked": false
         })
     );
     // Ticks and a spot block show in it, and it reads back to the same record.
@@ -917,6 +1189,7 @@ fn c69p_b_step_record_replaced() {
     );
     assert_eq!(rec["md1"], false);
     assert_eq!(rec["end"], "wiped");
+    assert_eq!(rec["card_checked"], true, "step 5's card check");
     assert_eq!(rec["spot"].as_array().unwrap().len(), rows.len());
     let first = &rec["spot"][0];
     assert!(first["kit"].is_u64() && first["string"].is_string());
@@ -1323,6 +1596,9 @@ fn c69_step_record_unparsable() {
 #[test]
 fn c69p_c_continue_first_undone() {
     let mut m = preset_minted();
+    // Step 5's card check not ticked: Continue opens step 5, where it is (C9-3 item 7).
+    assert_eq!(m.continue_step(None), 5);
+    m.set_card_checked(true);
     assert_eq!(m.continue_step(None), 6);
     // A record with nothing of steps 6 to 9 done: the same.
     let rec = m.step_record().unwrap().to_bytes();
@@ -1333,7 +1609,13 @@ fn c69p_c_continue_first_undone() {
     let rec = m.step_record().unwrap().to_bytes();
     assert_eq!(m.continue_step(Some(&rec)), 8);
     // Build my own numbers its steps one higher; its title list says "Step 7: Engrave".
-    let b = bmo_minted();
+    let mut b = bmo_minted();
+    assert_eq!(
+        b.continue_step(None),
+        6,
+        "Backup kits, until the card check"
+    );
+    b.set_card_checked(true);
     assert_eq!(b.continue_step(None), 7);
     assert_eq!(b.rail()[6].title, "Engrave");
 }
@@ -2006,6 +2288,7 @@ fn c6e_wait_file_bmo() {
 #[test]
 fn canvas_g5_5_step5_done_once_later_step_reached() {
     let mut m = preset_minted();
+    m.set_card_checked(true);
     assert_ne!(
         m.rail()[4].status,
         RailStatus::Done,

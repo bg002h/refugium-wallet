@@ -2285,6 +2285,15 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
                         some("create-other-lines", c.get_other_lines_text(), &mut out);
                     }
                     some("create-step5-saved-to", c.get_saved_to(), &mut out);
+                    // C9-3 item 7: mr's card-check line and role table, selectable blocks.
+                    if c.get_card_check_shown() {
+                        some("create-card-check-line", c.get_card_check_line(), &mut out);
+                        some(
+                            "create-card-check-table",
+                            c.get_card_check_table(),
+                            &mut out,
+                        );
+                    }
                 }
                 _ => {}
             }
@@ -7670,7 +7679,7 @@ fn create_step5_kits_on_screen() {
             other => failures.push(format!("{t:?}: {other:?}")),
         }
     }
-    // C9-16 row 5 (C9-3 item 5): the end note leaves step 5.
+    // C9-16 row 5 (C9-3 item 7): the end note leaves step 5.
     if items.iter().any(|t| t.text.starts_with("Create ends here")) {
         failures.push("the end note is shown".to_owned());
     }
@@ -8230,7 +8239,7 @@ fn create_remint_refused_warnings_on_screen() {
 
 /// A constructed result: each `warnings` entry as `warning: <entry>`
 /// (through `Report::warn`), then the failure line `mr: <failure>`, with
-/// code 1 (`Failure::fail`) or 2 (`Failure::usage`) (R-7).
+/// a refusal code from 1 to 63 (`Failure::with_code`) or 64 (`Failure::usage`) (R-7).
 struct Fixed {
     code: u8,
     failure: &'static str,
@@ -8245,9 +8254,9 @@ impl Fixed {
             report.warn(*w);
         }
         let failure = match self.code {
-            1 => MrFailure::fail(self.failure),
-            2 => MrFailure::usage(self.failure),
-            other => panic!("Fixed takes code 1 or 2, not {other}"),
+            c @ 1..=63 => MrFailure::with_code(c, self.failure),
+            64 => MrFailure::usage(self.failure),
+            other => panic!("Fixed takes a code from 1 to 64, not {other}"),
         };
         Outcome {
             report,
@@ -8365,7 +8374,7 @@ fn create_usage_warnings_on_screen() {
     let (sc, app) = app_at_100_with(ScriptedCreate {
         path: None,
         mint: Some(Fixed {
-            code: 2,
+            code: 64,
             failure: "usage (constructed)",
             warnings: &[TIP_W1, TIP_W2],
         }),

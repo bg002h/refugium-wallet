@@ -1126,7 +1126,8 @@ fn journey_reopen_minted_save() {
     let cont = ElementHandle::find_by_element_id(&app, "SlReopenQuestion::reopen-continue")
         .next()
         .expect("the file's question (T30)");
-    assert!(has_label(&app, "Continue at Engrave"));
+    // Nothing ticked yet, step 5's card check included: Continue opens step 5 (C9-3 item 7).
+    assert!(has_label(&app, "Continue at Plate plan"));
     let idle_dots = ElementHandle::find_by_element_type_name(&app, "PulseDot").count();
     drop(cont);
     press_id(&app, "SlReopenQuestion::reopen-continue");
@@ -1140,11 +1141,15 @@ fn journey_reopen_minted_save() {
             "the working pulse while Continue runs"
         );
     }
-    pump_until(&app, "Create's step 6", |a| {
+    pump_until(&app, "Create's step 5", |a| {
         idle(a) && route(a) == Route::CreateSetup
     });
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 6, "SL-10: Engrave");
+    assert_eq!(
+        b.get_step(),
+        5,
+        "SL-10: Plate plan, for the card check (C9-3 item 7)"
+    );
     assert!(b.get_minted(), "the card shows");
     assert_eq!(card_lines(&app), card, "the same card");
     assert!(
@@ -1350,6 +1355,8 @@ fn c69_journey_preset() {
     minted_preset(&app);
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 5, "Minted, step 5");
+    // Step 5's card check, before any engraving (C9-3 item 7).
+    b.invoke_toggle_card_check(true);
     press(&app, "Continue to Engrave");
     assert_eq!(b.get_step(), 6, "Engrave follows step 5");
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));

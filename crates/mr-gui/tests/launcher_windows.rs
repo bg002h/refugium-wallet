@@ -259,7 +259,7 @@ fn location(err: &str) -> String {
 fn crash_shows_the_crash_text_in_a_real_message_box() {
     let s = Sandbox::new("crash");
     let o = s.run("ui-crash-after-first-frame,message-box-readback", &[]);
-    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(o.status.code(), Some(101));
     let err = String::from_utf8_lossy(&o.stderr).into_owned();
     let loc = location(&err);
     assert!(
@@ -281,7 +281,7 @@ fn crash_shows_the_crash_text_in_a_real_message_box() {
 fn start_failure_shows_the_start_text_in_a_real_message_box() {
     let s = Sandbox::new("start-failure");
     let o = s.run("ui-fail-before-first-frame,message-box-readback", &[]);
-    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(o.status.code(), Some(32));
     let err = String::from_utf8_lossy(&o.stderr).into_owned();
     let loc = location(&err);
     let (caption, text) = message_box(&o);
@@ -653,10 +653,11 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
             screen.trim_end()
         );
     }
-    // The verdict, not just the exit status: a start failure also exits 1, so
-    // a frame record lost on its way to the launcher (the child's stdout is
-    // the record pipe, R2 A-I3) would show as "could not start" here.
-    assert_eq!(term_run.code, Some(1));
+    // The verdict, not just the exit status: a crash exits 101 and a start
+    // failure 32, and a frame record lost on its way to the launcher (the
+    // child's stdout is the record pipe, R2 A-I3) would also show as "could
+    // not start" here.
+    assert_eq!(term_run.code, Some(101));
     for (case, shown) in [
         ("terminal", &term_run.shown),
         ("explorer", &crash_run.shown),
@@ -684,7 +685,7 @@ fn diagnostic_from_a_terminal_and_from_explorer() {
     );
     assert!(!screen.contains(SENTINEL));
     term.assert_nothing_written();
-    assert_eq!(crash_run.code, Some(1));
+    assert_eq!(crash_run.code, Some(101));
     assert_eq!(clean_run.code, Some(0));
     assert_eq!(clean_run.shown, None, "a clean run showed a message box");
     explorer.assert_nothing_written();

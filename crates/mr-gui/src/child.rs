@@ -133,8 +133,9 @@ fn signal_first_frame(crash_after: bool) {
     }
 }
 
-/// Exit status for a child that could not show its window.
-const START_FAILED: u8 = 3;
+/// Exit status for a child that could not show its window: cannot start (32,
+/// the constellation exit-code spec R12). The launcher reads only success.
+const START_FAILED: u8 = mr_codec::app::exit_codes::IO;
 
 /// Run the UI child.
 pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {

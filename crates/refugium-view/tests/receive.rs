@@ -329,10 +329,15 @@ fn receive_addresses_disagree() {
 
 #[test]
 fn receive_mr_refusal() {
+    // The constellation exit codes (R12): 1 to 63 are refusals, decoded by
+    // bits; 64 is usage; 101 (and any other code) internal.
     for (code, state) in [
         (1u8, CallState::Refused),
-        (2, CallState::Usage),
-        (3, CallState::Usage),
+        (2, CallState::Refused),
+        (3, CallState::Refused),
+        (8, CallState::Refused),
+        (64, CallState::Usage),
+        (101, CallState::Internal),
     ] {
         let (mut b, m, mut node, sc) = amounts_a();
         script_receive(&sc, TIP_HEIGHT, &[addr(0, 0)], &["0.00000000"]);
@@ -344,6 +349,7 @@ fn receive_mr_refusal() {
         let shown = r.shown.as_ref().expect("the panel");
         let lead = match state {
             CallState::Refused => vec!["mr: the card's slot 0 is closed".to_owned()],
+            CallState::Internal => vec![mr_panel::INTERNAL_TEXT.to_owned()],
             _ => vec![mr_panel::USAGE_TEXT.to_owned()],
         };
         assert_eq!(shown.lead(), lead.as_slice(), "code {code}: §4.1.1's lines");

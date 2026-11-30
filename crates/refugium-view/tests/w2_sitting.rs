@@ -1008,10 +1008,24 @@ impl Drop for TempDir {
 /// What the stub path line call gives.
 #[derive(Clone)]
 enum Reply {
-    /// mr's path line, with `typed @0` to `@3`.
+    /// mr's path line, with `typed @0` to `@3`, under mr's class for it (INVALID, 2).
     Line,
-    /// A usage error (code 2).
+    /// The same line under another code (exit-code review M2: only the INVALID bit is
+    /// the path line).
+    LineAs(u8),
+    /// A usage error (code 64).
     Usage,
+}
+
+/// mr's path line text (no `mr: ` prefix), with `typed @0` to `@19`.
+fn path_text() -> String {
+    let typed: Vec<String> = (0..20)
+        .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
+        .collect();
+    format!(
+        "create needs a key for every seat: {}; `mr` never generates a seed",
+        typed.join(", ")
+    )
 }
 
 /// A `CreateApi` that records each call's height and time and gives `reply`.
@@ -1041,15 +1055,8 @@ impl CreateApi for PathApi {
     ) -> Outcome<Option<MintedCard>> {
         self.calls.lock().unwrap().push((req.height, req.time));
         let failure = match *self.reply.lock().unwrap() {
-            Reply::Line => {
-                let typed: Vec<String> = (0..20)
-                    .map(|i| format!("typed @{i} at m/270028'/1'/{i}'"))
-                    .collect();
-                MrFailure::fail(format!(
-                    "create needs a key for every seat: {}; `mr` never generates a seed",
-                    typed.join(", ")
-                ))
-            }
+            Reply::Line => MrFailure::invalid(path_text()),
+            Reply::LineAs(code) => MrFailure::with_code(code, path_text()),
             Reply::Usage => MrFailure::usage("bad request"),
         };
         Outcome {
@@ -1182,7 +1189,7 @@ fn w2_export_refusals() {
         "step 3's path line still waits"
     );
     assert_eq!(ex.m.sitting_section(&synced_node()).unwrap().warning, None);
-    // (2) The path line call gives code 2: W2-X-01 and the usage text; no picker, no file.
+    // (2) The path line call gives usage (64): W2-X-01 and the usage text; no picker, no file.
     let mut ex = example_at(EXPORT_T);
     let api = PathApi::new(Reply::Usage);
     assert_eq!(
@@ -1190,6 +1197,23 @@ fn w2_export_refusals() {
         ExportOutcome::Refused(vec![W2_X_01.to_owned(), USAGE_TEXT.to_owned()])
     );
     assert!(ex.m.exported_plan().is_none());
+    // (2b) The path line itself under a code without the INVALID bit (exit-code review
+    // M2): not the path call's result, so no plan; a refusal leads with its line, usage
+    // with the usage text.
+    for (code, lead) in [
+        (1u8, format!("mr: {}", path_text())),
+        (8, format!("mr: {}", path_text())),
+        (64, USAGE_TEXT.to_owned()),
+    ] {
+        let mut ex = example_at(EXPORT_T);
+        let api = PathApi::new(Reply::LineAs(code));
+        assert_eq!(
+            ex.m.export_plan(&node, &api),
+            ExportOutcome::Refused(vec![W2_X_01.to_owned(), lead]),
+            "code {code}"
+        );
+        assert!(ex.m.exported_plan().is_none(), "code {code}");
+    }
     // (3) The folder cannot be written: W2-X-03 with the folder and the OS error, no file.
     let mut ex = example_at(EXPORT_T);
     let api = PathApi::new(Reply::Line);

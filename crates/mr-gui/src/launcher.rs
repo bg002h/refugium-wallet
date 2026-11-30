@@ -16,6 +16,7 @@ use std::process::{Child, Command, ExitCode, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use mr_codec::app::exit_codes;
 use refugium_view::texts;
 
 use crate::diag;
@@ -190,6 +191,17 @@ pub fn decide(ends: &[(Renderer, ChildEnd)]) -> Verdict {
     }
 }
 
+/// The launcher's exit code for a verdict (the constellation exit-code spec
+/// R12): 0 clean; 32 every renderer failed before its first frame (cannot
+/// start); 101 a crash after it.
+pub fn exit_code(verdict: &Verdict) -> u8 {
+    match verdict {
+        Verdict::Clean => exit_codes::OK,
+        Verdict::StartFailure { .. } => exit_codes::IO,
+        Verdict::Crash { .. } => exit_codes::INTERNAL,
+    }
+}
+
 /// The message text for a verdict, or `None` for a clean exit.
 pub fn message_for(verdict: &Verdict) -> Option<String> {
     match verdict {
@@ -222,7 +234,7 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
     if !libs.window_system_ok() {
         let msg = texts::start_failure_message(VERSION, None, true, &libs.missing);
         show_message(&msg, false);
-        return ExitCode::FAILURE;
+        return ExitCode::from(exit_codes::IO);
     }
     let timeout = test_hooks::first_frame_timeout().unwrap_or(FIRST_FRAME_TIMEOUT);
     let mut ends = Vec::new();
@@ -255,13 +267,10 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
         }
     }
     let verdict = decide(&ends);
-    match message_for(&verdict) {
-        None => ExitCode::SUCCESS,
-        Some(msg) => {
-            show_message(&msg, true);
-            ExitCode::FAILURE
-        }
+    if let Some(msg) = message_for(&verdict) {
+        show_message(&msg, true);
     }
+    ExitCode::from(exit_code(&verdict))
 }
 
 fn own_exe() -> std::io::Result<Command> {
@@ -537,7 +546,7 @@ fn message_box_readback() {
                 };
                 let caption = String::from_utf16_lossy(&caption[..nc.max(0) as usize]);
                 let text = String::from_utf16_lossy(&text[..nt as usize]);
-                crate::diagnostics::to_stdout(format_args!(
+                let _ = crate::diagnostics::to_stdout(format_args!(
                     "refugium-message-box {caption:?} {text:?}\n"
                 ));
                 // SAFETY: posting WM_CLOSE to a window handle; no pointers.
@@ -655,6 +664,24 @@ mod tests {
             timed_out: false,
             panic_at: at.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn verdict_exit_codes() {
+        // The constellation exit-code spec R12: 0, 32 (cannot start), 101.
+        assert_eq!(exit_code(&Verdict::Clean), 0);
+        assert_eq!(exit_code(&Verdict::StartFailure { location: None }), 32);
+        assert_eq!(
+            exit_code(&Verdict::Crash {
+                location: None,
+                software_hint: false
+            }),
+            101
+        );
+        assert_eq!(
+            exit_code(&decide(&[(Renderer::Software, before(None))])),
+            32
+        );
     }
 
     #[test]
