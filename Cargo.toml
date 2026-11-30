@@ -40,6 +40,9 @@ refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
 # mr-codec has no features (MD13 (c)).
+# Re-pinned 2026-11-29 to mnemonic-refugium master e1ac3d9c (mr#248 merged, 3f96e211 plus a
+# ci-only commit). It moves md-codec to 0.48.7 (c8cde234). The note below describes the earlier
+# pin 25051a06.
 # Pinned by git rev to mnemonic-refugium master 25051a06 (bug hunt 2026-11-25 X3). It takes the
 # 158 commits since 2c67cebf. Among them are the security fixes: `record_plates` refuses a
 # foreign or misbound record (7ec17c9), a time lock equal to the tip's median time is not yet
@@ -49,9 +52,9 @@ refugium-node = { path = "crates/refugium-node" }
 # rewrite of `sitting/sealed.rs`; this wallet uses only `public_data_hash` and `format_hash`
 # from that module, both unchanged. It moves md-codec to 0.48.5 (c8bb97a5) with it. Pinned to
 # master.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "25051a06bbbcb6f18ca884d6b32809d27ad8df50", default-features = false }
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "e1ac3d9c2d2b865a0859cff497d2ebfe7795f6c1", default-features = false }
 
-# Repeated exactly from mnemonic-refugium's workspace (25051a06, master): md-codec's own
+# Repeated exactly from mnemonic-refugium's workspace (e1ac3d9c, master): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not
 # either, so the same rust-miniscript rev is patched here.
 # Kept by decision 2026-11-03 (architect miniscript-13-2): no 13.x port; drop

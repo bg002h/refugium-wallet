@@ -681,6 +681,7 @@ fn restore_request_fields_exhaustive() {
         hot_key,
         hot_parent_passphrase,
         passphrase,
+        passphrase_flag,
         hot_parent_fp,
         sibling,
         sibling_keys,
@@ -715,6 +716,7 @@ fn restore_request_fields_exhaustive() {
     assert!(hot_key.is_empty());
     assert_eq!(*hot_parent_passphrase, None);
     assert!(passphrase.is_empty());
+    assert!(passphrase_flag.is_empty());
     assert_eq!(*hot_parent_fp, None);
     assert!(sibling.is_empty());
     assert!(sibling_keys.is_empty());
@@ -743,6 +745,9 @@ fn restore_request_fields_exhaustive() {
         try_seatings,
         heir_file,
         no_child_discovery,
+        accept_unconfirmed_seeds,
+        passphrase,
+        passphrase_flag,
         seat_checks,
     } = &e;
     assert_eq!(*card, [CARD]);
@@ -764,6 +769,9 @@ fn restore_request_fields_exhaustive() {
     assert_eq!(*try_seatings, None);
     assert_eq!(*heir_file, None);
     assert!(!*no_child_discovery);
+    assert!(!*accept_unconfirmed_seeds);
+    assert!(passphrase.is_empty());
+    assert!(passphrase_flag.is_empty());
 }
 
 // ---- Step 5, Check ---------------------------------------------------------------
