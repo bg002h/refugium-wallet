@@ -88,9 +88,10 @@ pub fn install(app: &AppWindow, view: &SharedView) {
                 .cloned()
         });
         if let (Some(app), Some(label)) = (w.upgrade(), label) {
-            // TODO(plan A2, M0c): run the hand-out (`hand_out` with the setup's
+            // Stand-in: running the hand-out (`hand_out` with the setup's
             // recorded consents), "Show on signer" (A3b), "consent now", the
-            // longest lead, "Register this member" (step 8) and the move (§8.2).
+            // longest lead, "Register this member" (step 8) and the move (§8.2)
+            // all need plan A2 and M0c, which are not built; the notice says so.
             set_notice(
                 &app,
                 &format!("Stand-in: \u{201c}{label}\u{201d} arrives with plans A2 and M0c."),
