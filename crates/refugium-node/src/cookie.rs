@@ -208,8 +208,3 @@ pub fn default_cookie_file_remembered(
 pub fn system_default_cookie_file_remembered(remembered: &[PathBuf]) -> PathBuf {
     default_cookie_file_remembered(remembered, Os::this(), &CookieEnv::this(), &|p| p.exists())
 }
-
-/// [`default_cookie_file`] for this OS and environment.
-pub fn system_default_cookie_file() -> PathBuf {
-    default_cookie_file(Os::this(), &CookieEnv::this(), &|p| p.exists())
-}

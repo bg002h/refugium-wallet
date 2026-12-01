@@ -103,17 +103,6 @@ pub struct TitleRow {
 }
 
 impl TitleRow {
-    /// The stub grid's cell label `<W>` (SP-2): "<R>, <E>", `None` without a
-    /// wallet. A dev-only stand-in the grid plan deletes (ruling R1).
-    pub fn cell_label(&self) -> Option<String> {
-        let (_, e) = self.key?;
-        Some(format!(
-            "{}, {}",
-            self.refuge,
-            crate::dashboard::format::epoch_title(e)
-        ))
-    }
-
     /// [`Self::confirmed`] with 8 decimals and "sBTC".
     pub fn confirmed_text(&self) -> String {
         sbtc(self.confirmed)

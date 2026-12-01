@@ -219,10 +219,6 @@ pub const ADD_FIRST_PATH: &str = "Add the first spending path";
 pub const ADD_PATH: &str = "Add a spending path";
 /// A refuge's remove button.
 pub const REMOVE_REFUGE: &str = "Remove refuge";
-/// A path row's buttons.
-pub const PATH_EDIT: &str = "Edit";
-/// A path row's remove button.
-pub const PATH_REMOVE: &str = "Remove";
 
 /// One offer of a band (S4-4): a button that adds a refuge with its first path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

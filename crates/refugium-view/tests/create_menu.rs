@@ -6021,6 +6021,18 @@ fn s5_make_commands() {
 const RECORD_MAIN: &str = r#"[ "$(wc -w < seed-B.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/0'/0'" --network mainnet < seed-B.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/0h/0h]" x}'"#;
 const RECORD_SIGNET: &str = r#"[ "$(wc -w < seed-G.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/1'/2'" --network signet < seed-G.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/1h/2h]" x}'"#;
 
+/// R7: the purpose in the record command comes from mr's constant, with the
+/// same bytes as the old literal.
+#[test]
+fn r7_record_command_purpose_from_mr_constant() {
+    assert_eq!(mr_codec::layout::PURPOSE_NUMBER, 270_028);
+    let p = mr_codec::layout::PURPOSE_NUMBER.to_string();
+    let cmd = record_command(2, 'G', mr_api::Network::Signet);
+    assert!(cmd.contains(&format!("m/{p}'/1'/2'")));
+    assert!(cmd.contains(&format!("/{p}h/1h/2h]")));
+    assert_eq!(cmd, RECORD_SIGNET);
+}
+
 #[test]
 fn s5_record_command() {
     assert_eq!(record_command(0, 'B', mr_api::Network::Main), RECORD_MAIN);

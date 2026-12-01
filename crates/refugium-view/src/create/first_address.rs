@@ -490,11 +490,6 @@ impl std::fmt::Debug for ExportApi {
 }
 
 impl CreateModel {
-    /// Give step 9's job an `api::export` seam (the default calls mr).
-    pub fn set_export_api(&mut self, api: std::sync::Arc<dyn RestoreApi>) {
-        self.export_api = ExportApi(api);
-    }
-
     /// The `api::export` seam step 9's job calls.
     pub fn export_api(&self) -> std::sync::Arc<dyn RestoreApi> {
         std::sync::Arc::clone(&self.export_api.0)
