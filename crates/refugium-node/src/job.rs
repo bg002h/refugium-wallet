@@ -315,11 +315,6 @@ impl<'a> JobRun<'a> {
         self.tip
     }
 
-    /// Whether a row has ended it.
-    pub fn has_ended(&self) -> bool {
-        self.ended.is_some()
-    }
-
     /// How it ended, for [`crate::node::Node::finish_job`].
     pub fn end(self) -> JobEnd {
         JobEnd {

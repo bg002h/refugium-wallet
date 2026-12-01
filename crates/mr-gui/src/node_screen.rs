@@ -21,7 +21,6 @@ use refugium_view::network::Network as ViewNetwork;
 use refugium_view::route::Route;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::clock::MonotonicClock;
 use crate::shell::{self, SharedView};
 use crate::ui::{AppWindow, BalanceBridge, NodeBridge};
 use crate::{diag, worker};
@@ -48,9 +47,6 @@ struct NodeCtl {
     store: Option<Box<dyn PathStore>>,
     tx: Sender<ConnectOutcome>,
     rx: Receiver<ConnectOutcome>,
-    /// The round's local timers read it (D23-5, D23-6); no Connect does.
-    #[allow(dead_code)]
-    clock: Rc<dyn MonotonicClock>,
 }
 
 type Shared = Rc<RefCell<NodeCtl>>;
@@ -123,12 +119,7 @@ fn save_remembered(ctl: &NodeCtl) {
 }
 
 /// Install the Node screen's controller on the window. Makes no call.
-pub fn install(
-    app: &AppWindow,
-    view: &SharedView,
-    factory: NodeFactory,
-    clock: Rc<dyn MonotonicClock>,
-) -> NodeHandle {
+pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> NodeHandle {
     let (tx, rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
         node: Node::new(Network::signet(), resolve_default(&[])),
@@ -140,7 +131,6 @@ pub fn install(
         store: None,
         tx,
         rx,
-        clock,
     }));
     let bridge = app.global::<NodeBridge>();
     bridge.set_band(ViewNetwork::Signet.name().into());

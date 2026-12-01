@@ -15,8 +15,6 @@ use crate::reply::{Reason, Reply};
 
 /// The Port default: Core's signet RPC port.
 pub const DEFAULT_PORT: u16 = 38332;
-/// The Address, shown, not editable.
-pub const ADDRESS: &str = "127.0.0.1";
 /// Shown under a field that differs from the latest Connect's value.
 pub const NOT_USED: &str = "Not used until you press Connect.";
 /// Shown under Port while it holds no port (D23-2 STOP 1, PROVISIONAL:

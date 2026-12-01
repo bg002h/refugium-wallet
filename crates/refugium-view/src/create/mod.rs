@@ -827,8 +827,9 @@ pub fn record_command(seat: usize, letter: char, net: mr_codec::api::Network) ->
         mr_codec::api::Network::Main => "mainnet",
         other => other.as_str(),
     };
+    let p = mr_codec::layout::PURPOSE_NUMBER;
     format!(
-        "[ \"$(wc -w < seed-{letter}.txt)\" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path \"m/270028'/{c}'/{seat}'\" --network {net} < seed-{letter}.txt | awk '/^fingerprint:/{{f=$2}} /^xpub:/{{x=$2}} END{{if(f==\"\"||x==\"\"){{exit 1}}; print \"[\" f \"/270028h/{c}h/{seat}h]\" x}}'"
+        "[ \"$(wc -w < seed-{letter}.txt)\" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path \"m/{p}'/{c}'/{seat}'\" --network {net} < seed-{letter}.txt | awk '/^fingerprint:/{{f=$2}} /^xpub:/{{x=$2}} END{{if(f==\"\"||x==\"\"){{exit 1}}; print \"[\" f \"/{p}h/{c}h/{seat}h]\" x}}'"
     )
 }
 
@@ -1179,11 +1180,6 @@ impl CreateModel {
             .map(|(n, _, _)| *n)
             .filter(|n| self.level == Level::Advanced || !n.ends_with("-tr"))
             .collect()
-    }
-
-    /// A preset's description, as mr gives it (`TEMPLATE_PRESETS`).
-    pub fn preset_description(name: &str) -> Option<&'static str> {
-        preset_entry(name).map(|(_, _, d)| *d)
     }
 
     /// Step 1's details (§8.3 "Step 1's details" [D24-E20]; P-7b): per

@@ -50,20 +50,6 @@ pub fn fold_label(n: usize) -> String {
     format!("Show epochs with no funds ({n})")
 }
 
-/// Item 2's state No unused address.
-pub const NO_UNUSED_TEXT: &str = "Every address 0 to 999 of this refuge's Origin epoch has received a \
-payment. This version cannot hand out another.";
-
-/// Item 4's state Addresses disagree.
-pub fn disagree_text(i: u32) -> String {
-    format!(
-        "Refugium Wallet (mr) and Bitcoin Core derived different addresses for this refuge's Origin epoch, address {i}. Do not deposit to either. This is a bug in Refugium Wallet."
-    )
-}
-
-/// PMD-7b: the state No member (0, 0).
-pub const NO_MEMBER_TEXT: &str = "mr listed no receive descriptor for this refuge's Origin epoch. This version cannot hand out an address for this Refugium.";
-
 /// Address ready, in amber: mr's trailer line (mr-codec `handout::CHECK_ON_SIGNER`).
 pub const SIGNER_TRAILER: &str =
     "before the first deposit to this refuge, check this address on a signer's screen";
