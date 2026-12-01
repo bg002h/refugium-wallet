@@ -930,8 +930,9 @@ fn banner_item(a: &NextAction, d: &DashboardData) -> BannerItem {
         NextAction::SignerGap { .. } => (String::new(), BannerAction::None, TagIcon::Warning),
         NextAction::PlateRecheck { .. } => (String::new(), BannerAction::None, TagIcon::Clock),
         NextAction::HolderSitting { .. } => (String::new(), BannerAction::None, TagIcon::Warning),
-        // TODO(plan A2, M0c): "Move the excess" takes an address from Receive on
-        // a setup that is not compromised; stand-in until then.
+        // Stand-in: "Move the excess" would take an address from Receive on a
+        // setup that is not compromised; that needs plan A2 and M0c's hand-out,
+        // which are not built, so the banner carries no action.
         NextAction::MoveExcess { excess } => {
             text = format!(
                 "{} ({})",

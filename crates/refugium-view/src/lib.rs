@@ -3,10 +3,10 @@
 //!
 //! This crate has no Slint dependency. The shell's models live here: profiles and
 //! networks (UI §4.2), navigation (UI §6), and the crash and start-failure texts
-//! (UI §10.3). The [`dashboard`] and [`wizard`] modules are deliberately empty:
-//! their models are built by the dashboard (U2) and create-wizard (U3) work, each
-//! in its own module, on top of plan A2 and A9 once the mr library API (plan M0)
-//! exists. Until then screens are fed from [`fixtures`].
+//! (UI §10.3). The [`dashboard`] and [`wizard`] modules hold the dashboard (U2) and
+//! create-wizard (U3) models, each in its own module. They are shaped after plan
+//! A2 and A9, which are not yet built on the mr library API (plan M0), so those
+//! screens are still fed from [`fixtures`] (stand-in data).
 //!
 //! Lane D23 (the round on the built mr API): [`mr_panel`] shows what an mr
 //! call printed, and [`field_guard`] is the one input guard every field of
