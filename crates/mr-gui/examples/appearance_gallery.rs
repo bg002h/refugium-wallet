@@ -96,10 +96,38 @@ fn sample_plate_kits(app: &AppWindow) {
 }
 
 fn sample_engraving(app: &AppWindow) {
-    use mr_gui::ui::{CrEngraveGroup, CrEngraveRow, CrSeedRow, CreateBridge};
+    use mr_gui::ui::{CrEngraveGroup, CrEngraveRow, CrPayload, CrSeedRow, CreateBridge};
+    use slint::Model;
     let create = app.global::<CreateBridge>();
     create.set_bmo(false);
     create.set_step(6);
+    let rail: Vec<_> = create
+        .get_rail()
+        .iter()
+        .map(|mut row| {
+            row.current = row.number == 6;
+            row.open = row.number <= 6;
+            row.status = i32::from(row.number < 6);
+            row.reason = "".into();
+            row
+        })
+        .collect();
+    create.set_rail(slint::ModelRc::new(slint::VecModel::from(rail)));
+    create.set_steps_reason("".into());
+    create.set_kicker("Create a Refugium · Step 6 of 9".into());
+    create.set_bar_primary_label("Continue to Closing sitting".into());
+    create.set_bar_reason("Finish the engraving checklist first.".into());
+    create.set_bar_back_label("Back to Plate plan".into());
+    create.set_engrave_payloads(slint::ModelRc::new(slint::VecModel::from(vec![
+        CrPayload {
+            counts: "2 kits · 4 public cards".into(),
+            digest_label: "Payload digest".into(),
+            digest: "Illustrative digest".into(),
+            button_label: "Save the kit payload plan…".into(),
+            ..Default::default()
+        },
+    ])));
+
     create.set_page_title("Engrave the plates".into());
     create.set_page_intro("Work through each kit with the physical plates in front of you.".into());
     create.set_engrave_seed_rows(slint::ModelRc::new(slint::VecModel::from(vec![
