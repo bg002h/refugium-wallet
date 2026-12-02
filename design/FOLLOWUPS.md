@@ -7,27 +7,75 @@ line reads "pending" until the owning thread files the primary entry.
 
 ## mr-gui-m1-catchup
 
-- Tier: cross-repo (mnemonic-refugium, build branch `claude/project-thread-o0042a`)
+- Tier: cross-repo (mnemonic-refugium)
 - Owner: thread "Begin the Refugium build"
 - Ask: plan phase M-1. Build mr1 PRs 32 to 35 (guard cap, hand-out `--reorder-slot`,
   journeys round 4, purpose number 270028 on the card, retire `MainnetUntilPr` and
   `NetworkNotGiven`). Re-mint the vectors, and update toolkit manual chapter `45-mr.md`
   in the same PR.
 - Done when: the plan's M-1 Done-when holds.
-- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m1-catchup` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
-- Status: open
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m1-catchup`
+  (resolved there by `84ef86a0b`, branch `claude/project-thread-k5qgvp`, draft PR 254;
+  the built work itself is on mnemonic-refugium master).
+- Status: resolved (2026-11-29). Evidence on mnemonic-refugium master `25051a06b`:
+  spec PR 32 GREEN `c142bff` (18 TRACE rows by exact name; review
+  `whole-diff-mr-PR32.md`; manual `fdc2c3d`); PR 33 no build impact; PR 34 GREEN
+  `87f823a`; PR 35 GREEN `fbbeedc` (38 rows over the two logs; `PURPOSE_NUMBER =
+  270_028`; `MainnetUntilPr` and `NetworkNotGiven` gone; every card vector re-minted);
+  spec PR 37 GREEN `6d3f106` (12 rows; review `whole-diff-mr-PR37-38.md`); reviews
+  `whole-diff-mr-PR34-35.md` and `-r2.md`; `45-mr.md` covers `--reorder-slot` and
+  `--check-all-epochs`.
 
 ## mr-gui-m0-library-api
 
-- Tier: cross-repo (mnemonic-refugium, build branch)
+- Tier: cross-repo (mnemonic-refugium)
 - Owner: thread "Begin the Refugium build"
-- Ask: plan phases M0-pre (golden corpus) and M0a to M0g (diagnostics model,
-  `create_plan`/`create`, `mint_mk1`, `export_descriptors`, checks and `hand_out`,
-  sitting calls behind a `sitting` feature with `hot_public_record` as the one online
-  seed call, shared texts, remaining surface including the kit-note consent-line parser).
-- Done when: each phase's Done-when holds.
-- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m0-library-api` (branch `claude/project-thread-o0042a`, 6e2556881; reaches master when PR 3 merges)
-- Status: open
+- Ask: plan phases M0-pre (golden corpus) and M0a to M0g, as cut by mnemonic-refugium's
+  `design/SPEC_mr_codec_api.md` (round 1) and `design/SPEC_mr_codec_api_m0_remaining.md`
+  (round 2; its section 9, rows L1 to L27, lists what is left out and what each needs).
+- Built (mr-codec `mr_codec::api`): round 1, on master: `create`, `create_typed`,
+  `verify`, `export`, `record_plates` (the plan's `mint_mk1`), `address`,
+  `first_receivable_epoch`, `member_policy`, `analyze_create_plan`. Round 2, on
+  mnemonic-refugium branch `claude/project-thread-k5qgvp` (draft PR 254, head
+  `ba5021ea6`), **provisional: built before Brian ruled on section 9**:
+  `api::current` and `api::longest_lead` (`91f853697`); `api::hand_out` with typed
+  guardrail refusals (`HandOutRefusal`, `RefusalKind`) and the longest lead on a
+  lock-up window refusal (`WindowLead`) (`9220769be`); `api::verify_plate`, one plate
+  or key record against one card (`09692b21d`, fold `18594a480`; it judges one value,
+  the set is still `api::verify`'s); `TypedOutcome::{rows, check_all_epochs,
+  closing_items}` with `typed::{RowNeeds, ChecklistItem, ChecklistSource}`
+  (`abb42c4e5`). Nothing `mr` prints, takes or writes changed (golden replay: 17824
+  runs compared, 0 differ).
+- Void: every cargo feature (`serde` behind a feature, `sitting`), the `#[used]`
+  marker and the compile-fail test (L4, L5; erratum S4-E5 is applied in the mr entry by
+  `84ef86a0b`, which closes the "Owed" line of `design/SPEC_w14s4_root.md` S4-20 here);
+  the M0d sitting calls as written (mr-sitting does the sitting; `hot_public_record`
+  and `hot_floor` belong under `w2-hot-wallet-spend`).
+- Not built, waiting on Brian's ruling on section 9: collect mode / the diagnostics
+  model (L1, L27), `create_plan` (L2), cancel and progress (L3), the consent-line
+  parser and "consented <date>" composer (L6, an mr1 §7 spec PR first), the seed-text
+  matcher moved into the library (L7, PMD-7r), `plates_to_destroy` (L8),
+  `compromise_plan` (L9), `manual_commands` (L15), the differing-character count
+  (L16), a `min_lead_given` request field (L19). Waiting on mnemonic-refugium PR 246
+  and PR 249 merging: typed failing seats from `api::verify` (L10), a member's
+  descriptors as typed values (L11), a passphrase on the read verbs (L5b). Served by
+  existing items, no call of that name: `export_descriptors` and `rebuild_from_plates`
+  (`api::verify` then `api::export`), `index_check` (`HandOutRun::index_warning`), the
+  seed-free `letter_check` (`seeds::word1_letter`, `block_bounds`, `block_table`),
+  `build_kits` (`kits::build_kits`, `TypedOutcome::kits`).
+- Pin: mr-gui gets round 2's calls only after this workspace moves its `mr-codec` git
+  rev (now `2c67cebfae9963ffcdd78b35005a5473ad5b3b18`, 0.1.0-alpha.1) to a
+  mnemonic-refugium master commit that holds PR 254's merge, and re-checks that its
+  miniscript `[patch.crates-io]` rev equals mnemonic-refugium's workspace's (both
+  `ff4732e5f75aa555682343cb180fa72ee3e8e9d5` on 2026-11-29). Do not pin the unmerged
+  branch: round 2's scope may change with the section 9 rulings.
+- Done when: each phase's Done-when holds, as cut by the two specs and the rulings.
+- Companion: mnemonic-refugium `design/FOLLOWUPS.md` entry `mr-gui-m0-library-api`
+  (rewritten by `84ef86a0b`, branch `claude/project-thread-k5qgvp`, draft PR 254;
+  reaches master when PR 254 merges), and its lines `mr-api-m0r-*` at the end of that
+  file.
+- Status: open (rounds 1 and 2 built; round 2 provisional and unmerged; the rest waits
+  on section 9 rulings or on PR 246 / PR 249)
 
 ## mr-gui-m0e-hot-child-public-record
 
@@ -4488,7 +4536,7 @@ line reads "pending" until the owning thread files the primary entry.
 - Status: closed (GREEN A2/A3, mr 32dab049)
 - Owning phase: W-14 stage 4, mr step 1 (Part A)
 - Source: design/SPEC_w14s4_root.md S4-20
-- Owed: mr FOLLOWUPS mr-gui-m0-library-api M0d takes erratum S4-E5 (MD13 (c) sentence; feature gating, marker and compile-fail test void). Closed by the commit that applies it.
+- Owed: mr FOLLOWUPS mr-gui-m0-library-api M0d takes erratum S4-E5 (MD13 (c) sentence; feature gating, marker and compile-fail test void). Closed by the commit that applies it. Closed by mnemonic-refugium `84ef86a0b` (the M0d line now reads "void as written"; no feature, marker or compile-fail test), on branch `claude/project-thread-k5qgvp`, draft PR 254.
 
 ## w14s4-bi-4
 
