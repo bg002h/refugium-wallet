@@ -275,6 +275,7 @@ component Footer inherits Rectangle {
 // it belongs to no profile, so it has no sidebar and no footer, only the way
 // back (R1-I2).
 component StartFlowHeader inherits Rectangle {
+    in property <string> back-label: "Back to start";
     callback back();
     // The header Save (save/load P1c): only the Create route turns it on.
     in property <bool> save-shown: false;
@@ -327,7 +328,7 @@ component StartFlowHeader inherits Rectangle {
             clicked => { root.close(); }
         }
         IceButton {
-            label: "Back to start";
+            label: root.back-label;
             icon: "M15 6l-6 6 6 6";
             clicked => { root.back(); }
         }
@@ -423,6 +424,7 @@ export component AppWindow inherits Window {
                     open-saved-work => { SaveLoadBridge.open-saved-work(); }
                     open-refusal: SaveLoadBridge.open-refusal;
                     connect-node => { ShellBridge.navigate(Route.node); }
+                    settings => { ShellBridge.navigate(Route.rail-settings); }
                     arrived => { ground.replay(); }
                     how-grab: HelpBridge.start-grab;
                     first-grab: HelpBridge.start-first-grab;
@@ -570,12 +572,15 @@ export component AppWindow inherits Window {
             paged(k) => { settings-page.page(k); }
             init => { self.focus(); settings-page.opened(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
-                    StartFlowHeader { back => { root.switch-profile(); } }
-                    settings-page := SettingsPage { vertical-stretch: 1; }
+                    StartFlowHeader {
+                        back-label: ShellBridge.rail-shown ? "Back to dashboard" : "Back to start";
+                        back => { ShellBridge.close-page(); }
+                    }
+                    settings-page := SettingsPage { vertical-stretch: 1; compact-designs: root.width < 760px; }
                 }
             }
         }
@@ -587,7 +592,7 @@ export component AppWindow inherits Window {
             paged(k) => { nv-page.page(k); }
             init => { self.focus(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {

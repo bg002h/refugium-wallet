@@ -101,7 +101,7 @@ fn keyboard_only_from_start_to_a_screen() {
             "Open saved work",
             "Connect to your node",
             "How Refugium works",
-            "Appearance"
+            "Settings"
         ]
     );
     // Return on "Connect to your node" opens the Node screen.

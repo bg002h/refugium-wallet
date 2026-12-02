@@ -658,6 +658,22 @@ fn open_settings(app: &AppWindow) {
 }
 
 #[test]
+fn settings_from_start_returns_to_start_after_a_reference_page() {
+    let (app, _, _, _) = dashboard("appearance_from_start", true);
+    app.invoke_switch_profile();
+    press(&app, "Settings");
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::RailSettings);
+    assert!(!app.global::<ShellBridge>().get_rail_shown());
+    press(&app, "Cards");
+    press(&app, "Paper");
+    press(&app, &app.global::<HelpBridge>().get_row_glossary());
+    app.global::<ShellBridge>().invoke_close_page();
+    press(&app, "Back to start");
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
+    assert_eq!(app_settings::appearance(), ("Cards".to_owned(), true));
+}
+
+#[test]
 fn settings_design_and_palette_are_independent_and_persist() {
     let (app, _installed, _id, _core) = dashboard("appearance", true);
     open_settings(&app);

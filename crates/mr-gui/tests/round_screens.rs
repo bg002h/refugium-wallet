@@ -1278,7 +1278,7 @@ fn round_entry_points() {
             "Open saved work",
             "Connect to your node",
             "How Refugium works",
-            "Appearance"
+            "Settings"
         ],
         "the start screen's controls"
     );

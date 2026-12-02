@@ -641,6 +641,7 @@ component ListRow inherits Rectangle {
 }
 
 export component SettingsPage inherits RoundPage {
+    in property <bool> compact-designs;
     content-height: body.preferred-height;
     public function opened() {
         if (HelpBridge.focus-switch) {
@@ -660,7 +661,7 @@ export component SettingsPage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
-        AppearancePanel { }
+        AppearancePanel { compact: root.compact-designs; }
         Rectangle {
             // G5-N7: about half the page wide (the board's card is 560 px), not full width.
             max-width: 560px;

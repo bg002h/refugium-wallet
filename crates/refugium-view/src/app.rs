@@ -36,6 +36,8 @@ pub struct AppView {
     /// The screen an unbuilt page (the tour, a manual or glossary page,
     /// "Finding your way") was opened from; Close returns there (SP-13).
     page_opened_from: Option<Route>,
+    /// Whether Settings was opened before entering the wallet dashboard.
+    settings_from_start: bool,
     /// The wallet (k, e) the wallet screen shows (SP-5).
     wallet: Option<WalletRef>,
     /// Whether Send was opened from a wallet screen (its crumb has a fourth
@@ -77,6 +79,7 @@ impl AppView {
             route: Route::Start,
             node_opened_from: None,
             page_opened_from: None,
+            settings_from_start: false,
             wallet: None,
             send_from_wallet: false,
             receive_pressed: false,
@@ -121,6 +124,15 @@ impl AppView {
         if route.needs_profile() && self.active.is_none() {
             return Err(NavError::NoProfile);
         }
+        if route == Route::RailSettings
+            && !matches!(
+                self.route,
+                Route::RailSettings | Route::ManualPage | Route::GlossaryPage
+            )
+            && !(self.route == Route::Node && self.node_opened_from == Some(route))
+        {
+            self.settings_from_start = self.route == Route::Start;
+        }
         // The Node screen records the screen it opened from; opened again
         // while it is shown (the start-up try ending on it), the place stays
         // (D24-E32 (1)).
@@ -153,6 +165,7 @@ impl AppView {
     /// otherwise. `None` on any other screen.
     pub fn close_target(&self) -> Option<Route> {
         match self.route {
+            Route::RailSettings if self.settings_from_start => Some(Route::Start),
             Route::RailPlates | Route::RailSigners | Route::RailSettings | Route::Tour => {
                 Some(Route::Dashboard)
             }
@@ -222,6 +235,12 @@ impl AppView {
             )
         }
         match self.route {
+            Route::RailSettings => !self.settings_from_start,
+            Route::ManualPage | Route::GlossaryPage
+                if self.page_opened_from == Some(Route::RailSettings) =>
+            {
+                !self.settings_from_start
+            }
             Route::Node => self.node_opened_from.is_some_and(opened),
             r => opened(r),
         }
@@ -334,6 +353,7 @@ impl AppView {
         self.receive_pressed = false;
         self.node_opened_from = None;
         self.page_opened_from = None;
+        self.settings_from_start = false;
     }
 
     /// Whether the window shows the open profile's chrome (the sidebar with the

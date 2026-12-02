@@ -64,7 +64,7 @@ fn start_screen_lists_every_profile() {
             "Open saved work",
             "Connect to your node",
             "How Refugium works",
-            "Appearance"
+            "Settings"
         ]
     );
 }
