@@ -226,11 +226,26 @@ fn item1_no_spacing_or_padding_literal_has_a_token() {
 // Item 2: radii.
 const RADIUS_TOKENS: [(&str, &str); 7] = [
     ("r-4", "4px"),
-    ("r-8", "8px"),
-    ("r-10", "10px"),
-    ("r-12", "12px"),
-    ("r-14", "14px"),
-    ("r-16", "16px"),
+    (
+        "r-8",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 12px : 8px"#,
+    ),
+    (
+        "r-10",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 14px : 10px"#,
+    ),
+    (
+        "r-12",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 16px : 12px"#,
+    ),
+    (
+        "r-14",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 18px : 14px"#,
+    ),
+    (
+        "r-16",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 20px : 16px"#,
+    ),
     ("r-pill", "999px"),
 ];
 const RADIUS_VALUES: [u32; 7] = [4, 8, 10, 12, 14, 16, 999];
@@ -261,7 +276,10 @@ const TYPE_TOKENS: [(&str, &str); 13] = [
     ("fs-numeral", "24px"),
     ("fs-title-wallet", "26px"),
     ("fs-title-wizard", "30px"),
-    ("fs-title-page", "34px"),
+    (
+        "fs-title-page",
+        r#"dashboard-view == "Register" ? 28px : dashboard-view == "Guided" ? 38px : 34px"#,
+    ),
     ("tag-min", "12px"),
     ("body-min", "14px"),
     ("body-size", "15px"),
