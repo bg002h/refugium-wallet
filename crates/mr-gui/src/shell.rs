@@ -242,6 +242,24 @@ pub fn install_round(
             }
         })
         .collect();
+    let rows = |items: &[(&str, &str)]| {
+        ModelRc::new(VecModel::from(
+            items
+                .iter()
+                .map(|(name, line)| ui::FindingItem {
+                    name: (*name).into(),
+                    line: (*line).into(),
+                })
+                .collect::<Vec<_>>(),
+        ))
+    };
+    let guide: Vec<_> = refugium_view::restore::STEP_TITLES
+        .iter()
+        .copied()
+        .zip(texts::RECOVERY_GUIDE)
+        .collect();
+    b.set_recovery_guide(rows(&guide));
+    b.set_glossary(rows(&texts::GLOSSARY_ENTRIES));
     b.set_finding_items(ModelRc::new(VecModel::from(items)));
     refresh(app, &view.borrow());
     Installed {

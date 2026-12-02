@@ -986,14 +986,14 @@ fn scpp_no_rail_on_start_create_restore() {
 fn page_texts(app: &AppWindow) -> Vec<String> {
     let mut v: Vec<_> = common::text_items(app.window())
         .into_iter()
-        .filter(|t| t.within("NvPage"))
+        .filter(|t| t.within("ReferencePage"))
         .collect();
     v.sort_by(|a, b| a.rect.1.partial_cmp(&b.rect.1).unwrap());
     v.into_iter().map(|t| t.text).collect()
 }
 
 fn page_buttons(app: &AppWindow) -> Vec<String> {
-    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "NvPage")
+    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "ReferencePage")
         .flat_map(|p| {
             let mut out = Vec::new();
             let (px, py, pw, ph) = (
@@ -1039,15 +1039,10 @@ fn esc(app: &AppWindow) {
 /// the button T-NV-02, with only its entry points; Close and Esc return as the
 /// spec says.
 #[test]
-fn scp_unbuilt_target_page() {
+fn reference_pages_show_session_and_return_to_the_opening_screen() {
     let app = dashboard_at(1440.0);
-    // Signers: exactly T-NV-01 and Close.
     rail_to(&app, "Signers", Route::RailSigners);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "Signers"
-    );
+    assert!(page_texts(&app).contains(&"No registration answers available".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::Dashboard, "Close from a rail page");
     // Plates: a Recovery manual button at the top.
@@ -1057,18 +1052,17 @@ fn scp_unbuilt_target_page() {
         names(&["Recovery manual", "Close"]),
         "Plates"
     );
-    assert_eq!(
-        page_texts(&app),
-        names(&["Recovery manual", NV, "Close"]),
-        "Plates texts"
+    assert!(page_texts(&app).contains(&"Plate check".to_owned()));
+    assert!(
+        page_texts(&app).contains(
+            &app.global::<mr_gui::ui::RestoreBridge>()
+                .get_set_id()
+                .to_string()
+        )
     );
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "the manual page"
-    );
+    assert!(page_texts(&app).contains(&"Watch wallet".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailPlates, "Close returns to Plates");
     press(&app, "Recovery manual");
@@ -1086,11 +1080,7 @@ fn scp_unbuilt_target_page() {
     assert!(!has_label(&app, NV), "no T-NV-01 on Settings");
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "the glossary page"
-    );
+    assert!(page_texts(&app).contains(&"Relative lock".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     esc(&app);

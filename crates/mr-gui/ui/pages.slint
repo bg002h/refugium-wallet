@@ -1,50 +1,92 @@
-// The unbuilt pages of SP-13 (screens plan A3): the page every unbuilt target
-// opens, and "Finding your way". No crumb. Each is replaced by its own
-// content when its spec is built.
 import { Theme } from "theme.slint";
 import { Heading, IceButton } from "widgets.slint";
-import { ShellBridge } from "bridge.slint";
-import { RoundPage, SelectableText } from "round/parts.slint";
+import { Route, ShellBridge } from "bridge.slint";
+import { RoundPage, SelectableText, RowTitle, PageIntro } from "round/parts.slint";
+import { RestoreBridge } from "round/restore.slint";
+import { CreateBridge } from "round/create.slint";
+import { HelpBridge } from "help.slint";
 
-// T-NV-01 and the button T-NV-02, with only the entry points of its host: a
-// "Recovery manual" button at the top (Plates), or entries after the text
-// (Settings' rows, "How Refugium works"' entries).
-export component NvPage inherits RoundPage {
-    in property <string> top-button;
-    in property <[string]> entries;
-    callback entry(string);
+component ReferenceRow inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    spacing: Theme.sp-4;
+    RowTitle { text: root.title; }
+    SelectableText { text: root.detail; font-family: Theme.body; color: Theme.text-muted; }
+}
+
+export component ReferencePage inherits RoundPage {
+    in property <Route> route;
+    private property <bool> plates: route == Route.rail-plates;
+    private property <bool> signers: route == Route.rail-signers;
+    private property <bool> manual: route == Route.manual-page;
+    private property <bool> glossary: route == Route.glossary-page;
+    // Registration and kit data only belong here when the held card matches this read.
+    private property <bool> same-set: RestoreBridge.set-id != "" && RestoreBridge.set-id == CreateBridge.set-id;
     content-height: body.preferred-height;
     body := VerticalLayout {
         padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
-        if root.top-button != "": HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: root.top-button;
-                clicked => { root.entry(root.top-button); }
+        Heading {
+            text: root.plates ? "Plates" : root.signers ? "Signers" : root.manual ? HelpBridge.row-manual
+                : root.glossary ? HelpBridge.row-glossary : HelpBridge.explainer-title;
+            font-size: Theme.fs-title-page;
+            wrap: word-wrap;
+        }
+        if root.plates || root.signers: VerticalLayout {
+            spacing: Theme.sp-12;
+            if RestoreBridge.set-id != "": ReferenceRow { title: RestoreBridge.set-id-label; detail: RestoreBridge.set-id; }
+            if root.plates: ReferenceRow {
+                title: "Plate check";
+                detail: RestoreBridge.s5-text != "" ? RestoreBridge.s5-text : "Open the Refugium from its plates and run Check to see the result here.";
+            }
+            if root.plates && RestoreBridge.card-digest != "": ReferenceRow { title: RestoreBridge.card-digest-label; detail: RestoreBridge.card-digest; }
+            if root.plates: ReferenceRow {
+                title: "Recovery inputs";
+                detail: RestoreBridge.key-entry-count + " key plate entries · " + RestoreBridge.seat-entry-count + " seat check entries";
+            }
+            if root.plates && root.same-set: VerticalLayout {
+                spacing: Theme.sp-12;
+                for kit in CreateBridge.kit-cards: ReferenceRow { title: kit.title; detail: kit.count-line; }
+            }
+            if root.signers: PageIntro { text: "Registration answers recorded during Create for this wallet policy."; }
+            if root.signers && (!root.same-set || CreateBridge.register-seats.length == 0): ReferenceRow {
+                title: "No registration answers available";
+                detail: "A plate check verifies recovery inputs. Signer registration answers are recorded separately in Create, under Register signers.";
+            }
+            if root.signers && root.same-set: VerticalLayout {
+                spacing: Theme.sp-12;
+                if CreateBridge.register-wallet-line != "": ReferenceRow { title: "Wallet policy"; detail: CreateBridge.register-wallet-line; }
+                for seat in CreateBridge.register-seats: ReferenceRow {
+                    title: seat.name;
+                    detail: (seat.held-by == "" ? "" : seat.held-by + " · ") + (seat.registered ? "Registered" : seat.refused ? "Refused" : "No answer recorded");
+                }
             }
         }
-        SelectableText {
-            text: ShellBridge.nv-unbuilt;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text;
+        if root.manual: VerticalLayout {
+            spacing: Theme.sp-14;
+            PageIntro { text: "From Start, choose Open a Refugium from its plates. Have the engraved Refugium plate, key plates and available kit notes at hand."; }
+            for step in ShellBridge.recovery-guide: ReferenceRow { title: step.name; detail: step.line; }
         }
-        for e in root.entries: HorizontalLayout {
+        if root.glossary: VerticalLayout {
+            spacing: Theme.sp-14;
+            for term in ShellBridge.glossary: ReferenceRow { title: term.name; detail: term.line; }
+        }
+        if root.route == Route.tour: VerticalLayout {
+            spacing: Theme.sp-14;
+            for title[i] in HelpBridge.intro-titles: ReferenceRow { title: title; detail: HelpBridge.intro-texts[i]; }
+        }
+        if root.plates || root.route == Route.tour: HorizontalLayout {
             alignment: start;
-            IceButton {
-                label: e;
-                clicked => { root.entry(e); }
-            }
+            IceButton { label: HelpBridge.row-manual; clicked => { ShellBridge.navigate(Route.manual-page); } }
         }
-        HorizontalLayout {
+        if root.route == Route.tour: HorizontalLayout {
             alignment: start;
-            IceButton {
-                label: ShellBridge.nv-close;
-                clicked => { ShellBridge.close-page(); }
-            }
+            spacing: Theme.sp-8;
+            IceButton { label: HelpBridge.entry-finding; clicked => { ShellBridge.navigate(Route.finding-your-way); } }
+            IceButton { label: HelpBridge.row-glossary; clicked => { ShellBridge.navigate(Route.glossary-page); } }
         }
+        HorizontalLayout { alignment: start; IceButton { label: ShellBridge.nv-close; clicked => { ShellBridge.close-page(); } } }
     }
 }
 

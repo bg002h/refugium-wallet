@@ -643,7 +643,7 @@ fn c69_settings_page() {
     // The rows open their pages and the page's Close returns to Settings.
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert!(texts(&app).contains(&T_NV_01.to_owned()));
+    assert!(texts(&app).contains(&"Watch wallet".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     // Esc returns to the dashboard.
@@ -924,8 +924,8 @@ fn c69p_e_settings_rows_and_keys() {
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
     assert!(
-        texts(&app).contains(&T_NV_01.to_owned()),
-        "its T-NV-01 page"
+        texts(&app).contains(&"Relative lock".to_owned()),
+        "glossary entries"
     );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);

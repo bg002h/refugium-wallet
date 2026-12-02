@@ -69,6 +69,8 @@ export global RestoreBridge {
     in property <string> digest-refusal;
     // Step 3.
     in-out property <[RsEntry]> plates;
+    in property <int> key-entry-count;
+    in property <int> seat-entry-count;
     // Step 4.
     in-out property <[RsEntry]> seat-checks;
     in property <bool> step4-continue: true;

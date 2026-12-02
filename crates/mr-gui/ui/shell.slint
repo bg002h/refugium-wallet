@@ -17,7 +17,7 @@ import { SendBridge, SendScreen } from "round/send.slint";
 import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
-import { FindingPage, NvPage } from "pages.slint";
+import { FindingPage, ReferencePage } from "pages.slint";
 import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
@@ -595,15 +595,9 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    nv-page := NvPage {
+                    nv-page := ReferencePage {
                         vertical-stretch: 1;
-                        top-button: ShellBridge.route == Route.rail-plates ? "Recovery manual" : "";
-                        entries: ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
-                        entry(e) => {
-                            if (e == "Finding your way") { ShellBridge.navigate(Route.finding-your-way); }
-                            else if (e == "Recovery manual") { ShellBridge.navigate(Route.manual-page); }
-                            else { ShellBridge.navigate(Route.glossary-page); }
-                        }
+                        route: ShellBridge.route;
                     }
                 }
             }
