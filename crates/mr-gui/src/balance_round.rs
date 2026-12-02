@@ -764,6 +764,9 @@ fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
 /// The confirm step's picture and Details table.
 fn set_picture(a: &ActionBridge<'_>, v: &ActionView) {
     let p = v.picture.as_ref();
+    let transfer = p.and_then(|pic| pic.transfer.as_ref());
+    a.set_transfer_inputs(transfer.map_or("", |(inputs, _)| inputs.as_str()).into());
+    a.set_transfer_output(transfer.map_or("", |(_, output)| output.as_str()).into());
     a.set_has_picture(p.is_some());
     if let Some(p) = p {
         a.set_pic_before_head(p.before_head.as_str().into());

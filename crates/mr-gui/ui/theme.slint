@@ -11,62 +11,65 @@ import "fonts/IBMPlexMono-Regular.ttf";
 import "fonts/IBMPlexMono-Medium.ttf";
 
 export global Theme {
+    in property <bool> paper;
+    in property <string> dashboard-view: "Map";
+    callback choose-appearance(string, bool);
     // --- UI §5.1, by the spec's token names ---
     // Window background; soft radial glow at the top.
-    out property <color> ground: #050B17;
-    out property <color> glow: #0F2A4D;
+    out property <color> ground: paper ? #f6f5ec : #050B17;
+    out property <color> glow: paper ? #edf2e7 : #0F2A4D;
     // Cards and sections.
-    out property <color> panel: #0B1628;
+    out property <color> panel: paper ? #fffef7 : #0B1628;
     // Selected card, current step.
-    out property <color> panel-raised: #12284A;
+    out property <color> panel-raised: paper ? #dceae4 : #12284A;
     // Decorative dividers only.
-    out property <color> line: #16294A;
-    out property <color> line-soft: #1C3354;
+    out property <color> line: paper ? #b8c9c4 : #16294A;
+    out property <color> line-soft: paper ? #c6d4cb : #1C3354;
     // Borders of inputs, toggles and empty cells (controls need 3:1).
-    out property <color> control-edge: #5F80AE;
+    out property <color> control-edge: paper ? #637d75 : #5F80AE;
     // Body text.
-    out property <color> text: #E8F3FF;
+    out property <color> text: paper ? #182e32 : #E8F3FF;
     // Secondary text.
-    out property <color> text-muted: #B7CBE4;
+    out property <color> text-muted: paper ? #3b5551 : #B7CBE4;
     // Only for captions of 12 px or more on `panel`.
-    out property <color> caption: #8FA8C8;
+    out property <color> caption: paper ? #445c58 : #8FA8C8;
     // Primary buttons, with dark text.
-    out property <color> frost: #CFE9FF;
-    out property <color> on-frost: #05213F;
+    out property <color> frost: paper ? #005e51 : #CFE9FF;
+    out property <color> on-frost: paper ? #ffffff : #05213F;
     // Accents, links, focus ring on dark grounds, "funded".
-    out property <color> ice: #7CC4FF;
-    out property <color> ice-light: #9DD3FF;
+    out property <color> ice: paper ? #005e51 : #7CC4FF;
+    out property <color> ice-light: paper ? #005a50 : #9DD3FF;
     // Only for things that need the user to act.
-    out property <color> amber: #F2B35B;
+    out property <color> amber: paper ? #883714 : #F2B35B;
     // Heir role tiles and the sealed-card outline (*default*).
-    out property <color> heir: #C9B6F2;
+    out property <color> heir: paper ? #654489 : #C9B6F2;
     // The non-mainnet band (*default*).
-    out property <color> network-text: #9FF0CF;
-    out property <color> network-ground: #0E3A31;
+    out property <color> network-text: paper ? #174c39 : #9FF0CF;
+    out property <color> network-ground: paper ? #d3efde : #0E3A31;
 
     // --- Decorative shades from the approved mockup (the Slint spike) ---
-    out property <color> panel-deep: #081121;
-    out property <color> card: #0D1A30;
-    out property <color> nav-active: #102442;
-    out property <color> nav-hover: #0B1A31;
-    out property <color> button-hover: #1C3459;
-    out property <color> button-pressed: #2C5288;
-    out property <color> frost-hover: #FFFFFF;
-    out property <color> frost-pressed: #6FB0E8;
-    out property <color> amber-hover: #FAD08E;
-    out property <color> amber-pressed: #D17F1A;
-    out property <color> ice-deep: #3D8BFF;
-    out property <color> empty-bar: #2A3E5E;
-    out property <color> amber-pale: #FFD9A0;
-    out property <color> amber-soft: #E9CFA8;
-    out property <color> amber-ground: #1E1608;
-    out property <color> amber-line: #6B4A1A;
-    out property <color> on-amber: #2A1A04;
+    out property <color> panel-deep: paper ? #ecf1e8 : #081121;
+    out property <color> card: paper ? #ffffff : #0D1A30;
+    out property <color> nav-active: paper ? #deebe1 : #102442;
+    out property <color> nav-hover: paper ? #e5efe7 : #0B1A31;
+    out property <color> button-hover: paper ? #deebe3 : #1C3459;
+    out property <color> button-pressed: paper ? #c4d9ce : #2C5288;
+    out property <color> frost-hover: paper ? #006b58 : #FFFFFF;
+    out property <color> frost-pressed: paper ? #004c42 : #6FB0E8;
+    out property <color> amber-hover: paper ? #94461a : #FAD08E;
+    out property <color> amber-pressed: paper ? #713315 : #D17F1A;
+    out property <color> ice-deep: paper ? #276d63 : #3D8BFF;
+    out property <color> empty-bar: paper ? #758880 : #2A3E5E;
+    out property <color> amber-pale: paper ? #793a11 : #FFD9A0;
+    out property <color> amber-soft: paper ? #713f1e : #E9CFA8;
+    out property <color> amber-ground: paper ? #f6eada : #1E1608;
+    out property <color> amber-line: paper ? #966644 : #6B4A1A;
+    out property <color> on-amber: paper ? #ffffff : #2A1A04;
     // R4: the done step's disc. R7: the glow of a selected card (ice at 25 %).
-    out property <color> surface-done: #16335A;
-    out property <color> glow-selected: #7CC4FF40;
+    out property <color> surface-done: paper ? #ccdfd5 : #16335A;
+    out property <color> glow-selected: paper ? #29675328 : #7CC4FF40;
     // R11: the modal scrim, ground at 88 %.
-    out property <color> scrim: #050B17E0;
+    out property <color> scrim: paper ? #102822b8 : #050B17E0;
 
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).

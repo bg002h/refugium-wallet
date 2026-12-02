@@ -1,6 +1,7 @@
 // The wallet frame (screens plan A4, SP-5): the crumb, the title and the
 // subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
 // the stand-in button of the built Send gate until B3b.
+import { GridBridge, WalletMapStrip } from "dashboard/grid.slint";
 import { Theme } from "theme.slint";
 import { FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
@@ -1122,6 +1123,7 @@ export component WalletScreen inherits RoundPage {
                 }
             }
         }
+        if Theme.dashboard-view == "Map" && GridBridge.shown && ShellBridge.wallet-body: WalletMapStrip { }
         // The picture row (D3, D4): the stopwatch or the calendar tile, then the deposit lanes or
         // who can spend and from when; the cards stack in the narrow window.
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && !root.narrow: HorizontalLayout {

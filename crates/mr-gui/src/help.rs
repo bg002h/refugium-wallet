@@ -25,6 +25,23 @@ fn grid_text(id: &str) -> slint::SharedString {
 /// Set the texts and the stored switch, and take the bridge's callbacks.
 pub fn install(app: &AppWindow) {
     let b = app.global::<HelpBridge>();
+    let theme = app.global::<ui::Theme>();
+    let (view, paper) = app_settings::appearance();
+    theme.set_dashboard_view(view.into());
+    theme.set_paper(paper);
+    let weak = app.as_weak();
+    theme.on_choose_appearance(move |view, paper| {
+        if let Some(app) = weak.upgrade() {
+            app_settings::set_appearance(&view, paper);
+            let theme = app.global::<ui::Theme>();
+            let changed_view = theme.get_dashboard_view() != view;
+            theme.set_dashboard_view(view);
+            theme.set_paper(paper);
+            if changed_view {
+                crate::grid_round::render(&app);
+            }
+        }
+    });
     b.set_definitions(app_settings::definitions());
     b.set_explainer_title(texts::HOW_REFUGIUM_WORKS.into());
     b.set_explainer_close(texts::EXPLAINER_CLOSE.into());

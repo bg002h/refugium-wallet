@@ -45,9 +45,19 @@ fn spec_figures_reproduce() {
 
 #[test]
 fn every_token_pair_meets_its_minimum() {
+    check_palette(false);
+}
+
+#[test]
+fn paper_palette_contrast() {
+    check_palette(true);
+}
+
+fn check_palette(paper: bool) {
     i_slint_backend_testing::init_no_event_loop();
     let app = AppWindow::new().unwrap();
     let t = app.global::<Theme>();
+    t.set_paper(paper);
     // Grounds text and controls sit on.
     let grounds = [
         ("ground", t.get_ground()),

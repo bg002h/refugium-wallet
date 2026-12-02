@@ -1098,6 +1098,7 @@ export component ShapeCard inherits Rectangle {
     VerticalLayout {
         padding: 22px;
         spacing: Theme.sp-14;
+        alignment: start;
         HorizontalLayout {
             spacing: Theme.sp-10;
             alignment: start;
@@ -3592,6 +3593,16 @@ component CreateRail inherits VerticalLayout {
     padding-bottom: Theme.sp-4;
     spacing: Theme.sp-4;
     alignment: stretch;
+    SectionTitle { text: "Create a Refugium"; }
+    Muted { text: "Step " + CreateBridge.step + " of " + CreateBridge.rail.length; }
+    Rectangle {
+        height: Theme.sp-4;
+        background: Theme.line-soft;
+        Rectangle {
+            width: parent.width * CreateBridge.step / max(1, CreateBridge.rail.length);
+            background: Theme.ice;
+        }
+    }
     for r in CreateBridge.rail: RailStep {
         number: r.number;
         item: {
@@ -3762,6 +3773,7 @@ export component CreateScreen inherits Rectangle {
             vertical-stretch: 1;
             if !root.narrow: Rectangle {
                 width: 280px;
+                background: Theme.panel-deep;
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
                 rail-pane := Flickable {
                     width: parent.width - 1px;

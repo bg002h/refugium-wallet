@@ -4733,7 +4733,7 @@ fn by_id(app: &AppWindow, id: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_element_id(app, id).collect()
 }
 
-/// The middle box's kicker: "Same wallet" on Refresh, "Into" on Move forward (board D5 draws "Into" there).
+/// Refresh keeps the same-wallet kicker. A move shows an unsigned transaction and its destination.
 #[test]
 fn confirm_timeline_kicker_text_per_action() {
     let app = refresh_step1();
@@ -4746,7 +4746,15 @@ fn confirm_timeline_kicker_text_per_action() {
     });
     tall(&app);
     let t = texts_of_all(&app);
-    assert!(t.iter().any(|x| x == "Into"), "Move forward: {t:?}");
+    assert!(
+        t.iter().any(|x| x == "Proposed transaction"),
+        "Move forward: {t:?}"
+    );
+    assert!(t.iter().any(|x| x == "Unsigned PSBT"));
+    assert!(
+        t.iter()
+            .any(|x| x.starts_with("Into ") && x.contains("minus"))
+    );
     assert!(!t.iter().any(|x| x == "Same wallet"));
     assert!(
         by_id(&app, "TimeLineView::tl-curve").is_empty(),

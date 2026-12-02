@@ -322,6 +322,37 @@ export component BalanceScreen inherits RoundPage {
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
+        if GridBridge.shown: VerticalLayout {
+            spacing: Theme.sp-8;
+            Text { text: "Dashboard view"; color: Theme.caption; font-family: Theme.body; font-size: Theme.body-min; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.sp-4;
+                for mode in ["Map", "Cards", "Register", "Guided"]: IceButton {
+                    label: mode;
+                    primary: Theme.dashboard-view == mode;
+                    spoken: self.primary ? mode + ", selected" : mode;
+                    clicked => { Theme.choose-appearance(mode, Theme.paper); }
+                }
+            }
+        }
+        if GridBridge.shown && Theme.dashboard-view == "Guided": PanelCard {
+            PageTitle { text: "Which wallets need attention?"; }
+            for row in GridBridge.rows: VerticalLayout {
+                for cell in row.cells: HorizontalLayout {
+                    alignment: start;
+                    if cell.tag-kind >= 2 && cell.tag-kind <= 4: IceButton {
+                        label: row.name + " · " + (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.tag;
+                        clicked => {
+                            GridBridge.keep = true;
+                            ShellBridge.open-wallet(cell.k, cell.e, cell.refuge);
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; height: 0px; }
+                }
+            }
+            if GridBridge.attention-count == 0: Muted { text: "No wallet in the displayed epochs is flagged for action."; }
+        }
         if GridBridge.shown: GridPanel { }
         if GridBridge.shown: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {

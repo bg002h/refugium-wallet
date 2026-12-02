@@ -553,6 +553,7 @@ fn grp_label_card() {
 #[test]
 fn grp_cell_faces() {
     let app = dashboard_at(1440.0);
+    press(&app, "Cards");
     let cs = cells(&app);
     assert!(!cs.is_empty());
     for (name, c) in &cs {
@@ -959,6 +960,7 @@ fn grid_hover_card_above_in_last_row() {
 #[test]
 fn grid_hover_card_selected_look_eases_on_pointer() {
     let app = dashboard_at(1440.0);
+    press(&app, "Cards");
     synth(&app, &[ONE_ROW]);
     ms(500);
     let cell = cell_named(&app, "Cell A");
@@ -3536,4 +3538,44 @@ fn canvas_c3b_d2_receive_reason_is_visible_text() {
         t.rect.1 + t.rect.3 <= box_of(&card).1 + 0.5,
         "under the header buttons, above the card"
     );
+}
+
+/// Switching presentations must keep the manually reordered wallets and their live values.
+#[test]
+fn dashboard_views_share_the_reordered_grid() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = bridge(&app);
+    g.invoke_move_row(0, true);
+    let names = row_names(&app);
+    assert_eq!(names, ["Beta", "Alpha", "Gamma"]);
+    let before = g
+        .get_rows()
+        .iter()
+        .flat_map(|r| {
+            r.cells
+                .iter()
+                .map(|c| (c.k, c.e, c.amount))
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    for view in ["Register", "Guided", "Cards", "Map"] {
+        press(&app, view);
+        assert_eq!(app.global::<mr_gui::ui::Theme>().get_dashboard_view(), view);
+        assert_eq!(row_names(&app), names);
+        let after = g
+            .get_rows()
+            .iter()
+            .flat_map(|r| {
+                r.cells
+                    .iter()
+                    .map(|c| (c.k, c.e, c.amount))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(after, before);
+    }
+    press(&app, "Cards");
+    mr_gui::app_settings::reset();
+    assert_eq!(mr_gui::app_settings::appearance().0, "Cards");
 }

@@ -135,35 +135,31 @@ fn x1c_an_arrow_key_with_a_modifier_moves_nothing() {
     }
 }
 
-/// Canvas C3e (G5-C2, board D7 frame 2): the Start buttons stand in one centred column of
-/// equal widths.
+/// Start actions share one column beside the introduction on desktop and below it on narrow windows.
 #[test]
-fn c3e_g5_c2_start_column_centred_equal() {
+fn start_actions_align_in_both_layouts() {
     let app = app();
     app.global::<ShellBridge>().set_route(Route::Start);
-    let nodes = common::dump(&app);
-    let mut b: Vec<_> = nodes
-        .iter()
-        .filter(|n| {
-            n.role == i_slint_backend_testing::AccessibleRole::Button
-                && START.contains(&n.label.as_str())
-        })
-        .collect();
-    b.sort_by(|a, c| a.y.total_cmp(&c.y));
-    assert_eq!(b.len(), 4, "the four Start buttons");
-    let w0 = b[0].w;
-    for n in &b {
-        assert!(
-            (n.w - w0).abs() < 1.0,
-            "{:?} is {} wide, not {w0}",
-            n.label,
-            n.w
-        );
-        let centre = n.x + n.w / 2.0;
-        assert!(
-            (centre - 500.0).abs() < 2.0,
-            "{:?} centred at {centre}, window centre 500",
-            n.label
-        );
+    for width in [1000.0, 700.0] {
+        app.window().set_size(slint::LogicalSize::new(width, 700.0));
+        let nodes = common::dump(&app);
+        let buttons: Vec<_> = nodes
+            .iter()
+            .filter(|n| {
+                n.role == i_slint_backend_testing::AccessibleRole::Button
+                    && START.contains(&n.label.as_str())
+            })
+            .collect();
+        assert_eq!(buttons.len(), START.len());
+        for button in &buttons {
+            assert!((button.x - buttons[0].x).abs() < 1.0);
+            assert!((button.w - buttons[0].w).abs() < 1.0);
+        }
+        let centre = buttons[0].x + buttons[0].w / 2.0;
+        if width >= 960.0 {
+            assert!(centre > width / 2.0);
+        } else {
+            assert!((centre - width / 2.0).abs() < 2.0);
+        }
     }
 }

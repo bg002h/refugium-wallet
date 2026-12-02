@@ -20,6 +20,8 @@ const FILE: &str = "app-settings";
 /// The settings as kept.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Settings {
+    dashboard_view: String,
+    paper: bool,
     definitions: bool,
     explained: BTreeSet<String>,
     /// The three-panel intro showed by itself once on this computer.
@@ -29,6 +31,8 @@ struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            dashboard_view: "Map".into(),
+            paper: false,
             definitions: true,
             explained: BTreeSet::new(),
             intro_seen: false,
@@ -70,7 +74,15 @@ fn parse(text: &str) -> Option<Settings> {
         .get("intro_seen")
         .and_then(Value::as_bool)
         .unwrap_or(false);
+    let dashboard_view = v
+        .get("dashboard_view")
+        .and_then(Value::as_str)
+        .filter(|name| matches!(*name, "Map" | "Cards" | "Register" | "Guided"))
+        .unwrap_or("Map")
+        .to_owned();
     Some(Settings {
+        dashboard_view,
+        paper: v.get("paper").and_then(Value::as_bool).unwrap_or(false),
         definitions,
         explained,
         intro_seen,
@@ -84,6 +96,12 @@ fn write(path: &std::path::Path, s: &Settings) -> Option<()> {
         "explained": s.explained.iter().collect::<Vec<_>>(),
     });
     // Written only once true, so a file with the intro unseen is as it was before the intro.
+    if s.dashboard_view != "Map" {
+        v["dashboard_view"] = json!(s.dashboard_view);
+    }
+    if s.paper {
+        v["paper"] = json!(true);
+    }
     if s.intro_seen {
         v["intro_seen"] = json!(true);
     }
@@ -168,5 +186,17 @@ pub fn mark_intro_seen() {
             st.settings.intro_seen = true;
             save(st);
         }
+    });
+}
+
+pub fn appearance() -> (String, bool) {
+    with(|st| (st.settings.dashboard_view.clone(), st.settings.paper))
+}
+
+pub fn set_appearance(view: &str, paper: bool) {
+    with(|st| {
+        st.settings.dashboard_view = view.to_owned();
+        st.settings.paper = paper;
+        save(st);
     });
 }

@@ -87,6 +87,7 @@ export struct GridTickItem {
 export global GridBridge {
     // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
     in property <bool> shown;
+    in property <int> attention-count;
     in property <string> heading;
     // The defined word in the heading (empty: none) with the text before and after it.
     in property <string> heading-before;
@@ -588,7 +589,17 @@ component HoverCard inherits Rectangle {
 export component GridCell inherits Rectangle {
     in property <GridCellItem> c;
     out property <bool> focused: focus.has-focus;
+    property <bool> map-view: Theme.dashboard-view == "Map";
+    property <bool> register-view: Theme.dashboard-view == "Register";
     property <int> key: root.c.k * 100000 + root.c.e;
+    // Shield the reading below the station from the Today marker, while the
+    // refuge's horizontal rail still runs through the instrument.
+    if root.map-view: Rectangle {
+        y: 31px;
+        height: 2px;
+        background: Theme.control-edge;
+        accessible-role: none;
+    }
     // The cell whose hover card shows takes the selected look (GR-5.3, GR-8.1); by pointer it
     // eases in over 180 ms (GR-15, M10's recipe: colour only, the glow's blur does not grow).
     out property <bool> selected: GridCard.shown-key == root.key;
@@ -596,9 +607,9 @@ export component GridCell inherits Rectangle {
     width: 124px;
     height: root.c.h;
     border-radius: Theme.r-14;
-    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
+    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : root.map-view || root.register-view ? Theme.panel : Theme.card;
     border-width: 1px;
-    border-color: root.selected ? Theme.ice : Theme.control-edge;
+    border-color: root.selected ? Theme.ice : root.map-view || root.register-view ? transparent : Theme.control-edge;
     drop-shadow-blur: 24px;
     drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
     drop-shadow-offset-x: 0px;
@@ -707,9 +718,16 @@ export component GridCell inherits Rectangle {
         padding-top: Theme.sp-8;
         padding-bottom: Theme.sp-8;
         spacing: Theme.sp-4;
+        if root.register-view: Text {
+            text: root.c.origin ? "Origin" : "Epoch " + root.c.numeral;
+            color: Theme.text;
+            font-family: Theme.body;
+            font-weight: 600;
+            font-size: Theme.fs-label;
+        }
         // The instrument (48 x 48): a stopwatch with its ring for a wait cell, a calendar page
         // for a date cell; Origin's shield where a numeral sits.
-        Rectangle {
+        if !root.register-view: Rectangle {
             height: 48px;
             if root.c.wait: Rectangle {
                 width: 48px;
@@ -812,8 +830,17 @@ export component GridCell inherits Rectangle {
             color: Theme.caption;
             accessible-role: none;
         }
+        if root.map-view: Rectangle {
+            height: Theme.sp-12;
+            Rectangle {
+                height: 3px;
+                y: (parent.height - self.height) / 2;
+                width: parent.width * (root.c.bar / 58px);
+                background: root.c.empty ? Theme.empty-bar : root.c.ring-amber ? Theme.amber : Theme.ice;
+            }
+        }
         // The bar well (58 px).
-        Rectangle {
+        if !root.map-view && !root.register-view: Rectangle {
             height: 58px;
             Rectangle {
                 y: parent.height - 1px;
@@ -1494,6 +1521,12 @@ component GridRow inherits Rectangle {
                         accessible-role: none;
                     }
                 }
+                if Theme.dashboard-view == "Map": Rectangle {
+                    y: 58px;
+                    height: 2px;
+                    background: Theme.control-edge;
+                    accessible-role: none;
+                }
                 // The variant shelves (GR-17.3): under every cell, no placement space; the upper one over the lower.
                 for c in root.r.cells: Rectangle {
                     if c.variants > 0: VariantShelf {
@@ -2058,5 +2091,73 @@ export component GridPanel inherits Rectangle {
         word-h: HelpBridge.word-h;
         bound-w: root.width;
         bound-h: root.height;
+    }
+}
+
+
+// A read-only slice of the same time axis while inspecting a wallet. Centre
+// the current epoch at its actual grid coordinate, including on return from a move.
+export component WalletMapStrip inherits VerticalLayout {
+    for row in GridBridge.rows: VerticalLayout {
+        if row.k == ShellBridge.wallet-k: VerticalLayout {
+            for selected in row.cells: VerticalLayout {
+                if selected.e == ShellBridge.wallet-e: VerticalLayout {
+                    spacing: Theme.sp-6;
+                    Text {
+                        text: row.name + " · Wallet timeline";
+                        color: Theme.caption;
+                        font-family: Theme.body;
+                        font-size: Theme.body-min;
+                    }
+                    track := Rectangle {
+                        height: 90px;
+                        clip: true;
+                        background: Theme.panel-deep;
+                        border-radius: Theme.r-10;
+                        accessible-role: groupbox;
+                        accessible-label: selected.name;
+                        Rectangle {
+                            y: 30px;
+                            height: 2px;
+                            background: Theme.control-edge;
+                        }
+                        for cell in row.cells: Rectangle {
+                            x: (track.width - self.width) / 2 + cell.x - selected.x;
+                            width: 124px;
+                            height: track.height;
+                            if cell.e == selected.e: Rectangle {
+                                border-radius: Theme.r-10;
+                                background: Theme.panel-raised;
+                                border-width: 1px;
+                                border-color: Theme.ice;
+                            }
+                            if cell.wait: StopwatchIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: Theme.sp-14;
+                                width: 32px; height: 32px;
+                                stroke: Theme.ice;
+                                name: "Relative wait";
+                            }
+                            if !cell.wait: CalendarIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: Theme.sp-14;
+                                width: 32px; height: 32px;
+                                stroke: Theme.ice;
+                                name: "Absolute date";
+                            }
+                            Text {
+                                y: 50px;
+                                width: parent.width;
+                                text: cell.origin ? "Origin" : "Epoch " + cell.numeral;
+                                horizontal-alignment: center;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

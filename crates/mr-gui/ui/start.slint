@@ -3,7 +3,7 @@
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
 import { Motion, Theme } from "theme.slint";
-import { Brand, EntranceStep, FadeInText, Kicker, IceButton, PageKey, Paging } from "widgets.slint";
+import { Brand, EntranceStep, FadeInText, IceButton, Kicker, PageKey, Paging } from "widgets.slint";
 
 export component StartScreen inherits Rectangle {
     // A modal (the minted overview) covers the screen: its buttons are off.
@@ -76,7 +76,7 @@ export component StartScreen inherits Rectangle {
             content-height: col.preferred-height;
             flicked => { Paging.scrolled += 1; }
             col := VerticalLayout {
-                padding-top: 48px;
+                padding-top: 64px;
                 padding-bottom: 48px;
                 padding-left: Theme.sp-32;
                 padding-right: Theme.sp-32;
@@ -84,15 +84,33 @@ export component StartScreen inherits Rectangle {
                 alignment: start;
                 HorizontalLayout {
                     alignment: center;
-                    VerticalLayout {
-                        max-width: 720px;
-                        spacing: 28px;
+                    GridLayout {
+                        max-width: 960px;
+                        spacing-horizontal: root.width < Theme.narrow-below ? 0px : Theme.sp-32;
+                        spacing-vertical: Theme.sp-24;
                         EntranceStep {
+                            row: 0; col: 0;
                             step: 0;
                             play: root.fresh;
                             spacing: 28px;
                             Brand { }
                             Kicker { text: "START"; }
+                            Text {
+                                text: "Where are you starting?";
+                                wrap: word-wrap;
+                                font-family: Theme.body;
+                                font-weight: 600;
+                                font-size: Theme.fs-title-page;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: "Create a wallet set, recover from plates, or continue from a saved file.";
+                                wrap: word-wrap;
+                                max-width: Theme.start-col-w;
+                                font-family: Theme.body;
+                                font-size: Theme.fs-label;
+                                color: Theme.text-muted;
+                            }
                             if root.file-line != "": start-file-line := Text {
                                 text: root.file-line;
                                 font-family: Theme.body;
@@ -102,11 +120,14 @@ export component StartScreen inherits Rectangle {
                             }
                         }
                         VerticalLayout {
+                            row: root.width < Theme.narrow-below ? 1 : 0;
+                            col: root.width < Theme.narrow-below ? 0 : 1;
                             spacing: Theme.sp-10;
                             alignment: start;
                             if root.work-held: HorizontalLayout {
                                 alignment: center;
                                 return-button := IceButton {
+                                    primary: true;
                                     preferred-width: Theme.start-col-w;
                                     enabled: !root.covered;
                                     label: "Return to your work";
@@ -121,7 +142,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: center;
-                                    create-button := IceButton { preferred-width: Theme.start-col-w; label: "Create a Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
+                                    create-button := IceButton { icon: "M12 5v14 M5 12h14"; primary: !root.work-held; preferred-width: Theme.start-col-w; label: "Create a Refugium"; grab: root.first-grab; enabled: !root.covered; clicked => { root.create-setup(); } }
                                 }
                             }
                             EntranceStep {
@@ -129,7 +150,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: center;
-                                    plates-button := IceButton { preferred-width: Theme.start-col-w; label: "Open a Refugium from its plates"; enabled: !root.covered; clicked => { root.open-from-plates(); } }
+                                    plates-button := IceButton { icon: "M3 8l9-5 9 5-9 5z M3 12l9 5 9-5 M3 16l9 5 9-5"; preferred-width: Theme.start-col-w; label: "Open a Refugium from its plates"; enabled: !root.covered; clicked => { root.open-from-plates(); } }
                                 }
                             }
                             EntranceStep {
@@ -137,7 +158,7 @@ export component StartScreen inherits Rectangle {
                                 play: root.fresh;
                                 HorizontalLayout {
                                     alignment: center;
-                                    saved-button := IceButton { preferred-width: Theme.start-col-w; label: "Open saved work"; enabled: !root.covered; clicked => { root.open-saved-work(); } }
+                                    saved-button := IceButton { icon: "M3 6h7l2 3h9v11H3z"; preferred-width: Theme.start-col-w; label: "Open saved work"; enabled: !root.covered; clicked => { root.open-saved-work(); } }
                                 }
                             }
                             // M4: the refusal arrives over 220 ms.

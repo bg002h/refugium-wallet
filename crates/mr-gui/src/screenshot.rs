@@ -283,6 +283,7 @@ pub fn render_all_with(
     scale: f32,
     mut inspect: impl FnMut(&str, &slint::Window),
 ) -> Result<Vec<(String, Frame)>, PlatformError> {
+    crate::grid_round::set_settings_dir(None);
     let window = headless_window()?;
     let mut frames = Vec::new();
     // The dashboard's and the wizard's own states follow the shell's (plans U2, U3).

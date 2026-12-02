@@ -27,9 +27,19 @@ fn ratio(a: Color, b: Color) -> f64 {
 
 #[test]
 fn dashboard_token_pairs_meet_their_minimums() {
+    check_palette(false);
+}
+
+#[test]
+fn paper_palette_contrast() {
+    check_palette(true);
+}
+
+fn check_palette(paper: bool) {
     i_slint_backend_testing::init_no_event_loop();
     let app = AppWindow::new().unwrap();
     let t = app.global::<Theme>();
+    t.set_paper(paper);
     let mut failures = Vec::new();
     let mut check = |what: &str, fg: (&str, Color), bg: (&str, Color), min: f64| {
         let r = ratio(fg.1, bg.1);

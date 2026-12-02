@@ -372,8 +372,8 @@ const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
         "round/action.slint",
         "height",
         96,
-        1,
-        "a box beside the tiles, not a tile (R1, unsure: left)",
+        0,
+        "the transaction panel grows from Theme.tile to fit its contents",
     ),
     ("wallet.slint", "width", 96, 2, "a WHEN column width"),
     (

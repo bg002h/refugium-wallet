@@ -659,6 +659,17 @@ export component SettingsPage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
+        Heading { text: "Appearance"; font-size: Theme.fs-h-section; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.sp-8;
+            for option in ["Midnight", "Paper"]: IceButton {
+                primary: Theme.paper == (option == "Paper");
+                label: option;
+                spoken: self.primary ? option + ", selected" : option;
+                clicked => { Theme.choose-appearance(Theme.dashboard-view, option == "Paper"); }
+            }
+        }
         Rectangle {
             // G5-N7: about half the page wide (the board's card is 560 px), not full width.
             max-width: 560px;

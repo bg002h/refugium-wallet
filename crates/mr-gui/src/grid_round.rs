@@ -492,7 +492,7 @@ pub fn show(app: &AppWindow, read: Option<&GridRead>) {
     render(app);
 }
 
-fn render(app: &AppWindow) {
+pub(crate) fn render(app: &AppWindow) {
     let read = STATE.with(|s| s.borrow().clone());
     let read = read.as_ref();
     // GR-8.1: a read ending closes the card; no cell of the old read survives it.
@@ -570,7 +570,19 @@ fn render(app: &AppWindow) {
         .max()
         .unwrap_or(0);
     let mut rows = vec![];
+    let mut attention_count = 0;
     let mut y = 0.0_f32;
+    // Register replaces the instrument and graph with a heading. Map uses a
+    // horizontal amount bar. Keep long lock readings at their full height.
+    let base_height = match app
+        .global::<crate::ui::Theme>()
+        .get_dashboard_view()
+        .as_str()
+    {
+        "Register" => CELL_H - BAR_WELL - 24.0,
+        "Map" => CELL_H - BAR_WELL + 12.0,
+        _ => CELL_H,
+    };
     let k_total = grid.rows.len();
     for (n, row) in shown.iter().filter_map(|k| grid.row(*k)).enumerate() {
         let drawn: Vec<(&Cell, &refugium_view::dashboard::grid::layout::CellLayout)> = layout
@@ -588,9 +600,9 @@ fn render(app: &AppWindow) {
             .map(|t| {
                 let extra = (lines(&t.reading.join(" ")) + t.reading.len().saturating_sub(1))
                     .saturating_sub(2);
-                CELL_H + 16.0 * extra as f32
+                base_height + 16.0 * extra as f32
             })
-            .fold(CELL_H, f32::max);
+            .fold(base_height, f32::max);
         let h = tallest + 32.0;
         let cells: Vec<GridCellItem> = drawn
             .iter()
@@ -684,6 +696,7 @@ fn render(app: &AppWindow) {
                 }
             })
             .collect();
+        attention_count += cells.iter().filter(|c| matches!(c.tag_kind, 2..=4)).count();
         let wait = row.wait_refuge;
         rows.push(GridRowItem {
             k: i32::try_from(row.k).unwrap_or(0),
@@ -713,6 +726,7 @@ fn render(app: &AppWindow) {
         });
         y += h;
     }
+    b.set_attention_count(i32::try_from(attention_count).unwrap_or(i32::MAX));
     {
         use refugium_view::dashboard::grid::texts::{fill, t};
         let main = shown_banners.main.as_ref();

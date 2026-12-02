@@ -70,6 +70,9 @@ pub struct PictureView {
     pub into_epoch: String,
     /// "0.35 BTC" or "1.20 + 0.05 BTC".
     pub into_amount: String,
+    /// Confirmed inputs and what reaches the new epoch after its estimated fee.
+    /// Present only for Move forward.
+    pub transfer: Option<(String, String)>,
     /// "After, every coin" or "After, in Epoch II".
     pub after_head: String,
     /// The After tile.
@@ -339,6 +342,24 @@ fn amount_pair(existing: u64, moved: u64) -> String {
     }
 }
 
+/// Keep exact calendar readings distinct from the estimate for a block height.
+fn date_caption(r: &Reading, f: &Facts) -> String {
+    let mut caption = r.epoch_date.map_or_else(String::new, |h| {
+        let mut value = format!("Opens to your heirs at {}", format::block(h));
+        if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
+            value.push_str(&format!(", {a}"));
+        }
+        value
+    });
+    if let Some(date) = &r.calendar_date {
+        if !caption.is_empty() {
+            caption.push('\n');
+        }
+        caption.push_str(&format!("Calendar date · {date}"));
+    }
+    caption
+}
+
 /// The After tile and caption of a coin moved into the target wallet `f.t`, read from its label:
 /// a wait wallet's coins start a full wait now; a date wallet shows its date.
 fn target_after(f: &Facts, e: u64) -> (TileView, String) {
@@ -349,18 +370,7 @@ fn target_after(f: &Facts, e: u64) -> (TileView, String) {
             let (tile, caption, _) = after_tile(rt, f, e, months(wait), wait, false);
             (tile, caption)
         }
-        Some(rt) => (
-            calendar(f.t, false),
-            rt.epoch_date
-                .map(|h| {
-                    let mut s = format!("Opens to your heirs at {}", format::block(h));
-                    if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
-                        s.push_str(&format!(", {a}"));
-                    }
-                    s
-                })
-                .unwrap_or_default(),
-        ),
+        Some(rt) => (calendar(f.t, false), date_caption(rt, f)),
         None => (calendar(f.t, false), String::new()),
     }
 }
@@ -390,6 +400,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.e),
                 into_amount: sbtc(f.confirmed),
+                transfer: None,
                 after_head: "After, every coin".to_owned(),
                 after,
                 after_caption,
@@ -421,6 +432,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 into_refuge: crate::variants::INTO_REFUGE.to_owned(),
                 into_epoch: epoch_title(f.e),
                 into_amount: amount_pair(f.target_existing, f.confirmed),
+                transfer: None,
                 after_head: crate::variants::AFTER_HEAD.to_owned(),
                 after,
                 after_caption,
@@ -432,18 +444,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let (before, before_caption) = match before_wait(&r, f) {
                 Some((t, c, _)) => (t, c),
                 None if src_open => (calendar(f.e, true), OPEN_NOW.to_owned()),
-                None => (
-                    calendar(f.e, false),
-                    r.epoch_date
-                        .map(|h| {
-                            let mut s = format!("Opens to your heirs at {}", format::block(h));
-                            if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
-                                s.push_str(&format!(", {a}"));
-                            }
-                            s
-                        })
-                        .unwrap_or_default(),
-                ),
+                None => (calendar(f.e, false), date_caption(&r, f)),
             };
             let (after, after_caption) = target_after(f, f.t);
             Some(PictureView {
@@ -454,6 +455,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.t),
                 into_amount: amount_pair(f.target_existing, f.confirmed),
+                transfer: Some((sbtc(f.confirmed), amount_less_fee(f))),
                 after_head: format!("After, in {}", epoch_title(f.t)),
                 after,
                 after_caption,
@@ -463,14 +465,17 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
     }
 }
 
+fn amount_less_fee(f: &Facts) -> String {
+    f.fee.map_or_else(
+        || format!("{} minus the network fee", sbtc(f.confirmed)),
+        |v| format!("{} minus about {}", sbtc(f.confirmed), sbtc(v)),
+    )
+}
+
 fn fee_rows(f: &Facts, label: String) -> [DetailRow; 2] {
     let fee = f
         .fee
         .map_or_else(|| FEE_LATER.to_owned(), |v| format!("about {}", sbtc(v)));
-    let minus = f.fee.map_or_else(
-        || format!("{} minus the network fee", sbtc(f.confirmed)),
-        |v| format!("{} minus about {}", sbtc(f.confirmed), sbtc(v)),
-    );
     [
         DetailRow {
             label: "Network fee, paid from these coins".to_owned(),
@@ -478,7 +483,7 @@ fn fee_rows(f: &Facts, label: String) -> [DetailRow; 2] {
         },
         DetailRow {
             label,
-            value: minus,
+            value: amount_less_fee(f),
         },
     ]
 }
@@ -685,6 +690,18 @@ mod tests {
         let d = details(&facts(Some(22_001), Some(1234)));
         assert_eq!(d[1].value, "about 0.00001234 sBTC");
         assert_eq!(d[2].value, "0.15000000 sBTC minus about 0.00001234 sBTC");
+    }
+
+    #[test]
+    fn move_picture_keeps_calendar_dates_and_fee_estimate() {
+        let mut f = facts(Some(1), Some(1234));
+        f.kind = ActionKind::Move;
+        f.src_label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2030-12-15; shape 0 (id 00000000)";
+        f.tgt_label = Some("member (2, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2031-12-15; shape 0 (id 00000000)");
+        let p = picture(&f).unwrap();
+        assert_eq!(p.before_caption, "Calendar date · 2030-12-15");
+        assert_eq!(p.after_caption, "Calendar date · 2031-12-15");
+        assert_eq!(p.transfer.unwrap().1, details(&f)[2].value);
     }
 
     const DATED: &str = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 1,260,000 (estimated between 2034-11-27 and 2035-05-26); shape 0 (id 00000000)";
