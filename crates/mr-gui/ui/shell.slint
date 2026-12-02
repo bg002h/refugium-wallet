@@ -17,7 +17,7 @@ import { SendBridge, SendScreen } from "round/send.slint";
 import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
 import { RailFrame } from "rail.slint";
-import { FindingPage, ReferencePage } from "pages.slint";
+import { FindingPage, PlateKitEntry, ReferencePage } from "pages.slint";
 import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
@@ -133,10 +133,7 @@ component Content inherits Rectangle {
         title: "Setups";
         note: "Several setups, and a new setup from the existing bundle, are built in plan U6.";
     }
-    if root.route == Route.plates-kits: PlaceholderScreen {
-        title: "Plates & kits";
-        note: "Plates and kit sheets are built in plans U3 and U5.";
-    }
+    if root.route == Route.plates-kits: PlateKitEntry { }
     if root.route == Route.signers: PlaceholderScreen {
         title: "Signers";
         note: "Signers are built on plan A3a and A3b.";

@@ -130,6 +130,15 @@ fn sidebar_navigates_in_the_specs_order() {
 }
 
 #[test]
+fn profile_plate_kits_opens_plate_entry() {
+    let app = app();
+    app.invoke_open_profile(0);
+    by_label(&app, "Plates & kits").invoke_accessible_default_action();
+    by_label(&app, "Enter plates").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Restore);
+}
+
+#[test]
 fn signet_profile_shows_the_band_naming_the_network() {
     let app = app();
     app.invoke_open_profile(1);

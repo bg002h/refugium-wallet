@@ -82,6 +82,30 @@ component PlatesOverview inherits VerticalLayout {
     }
 }
 
+// The profile shell has no bound plate set. Start recovery from the plates
+// in hand without borrowing the round dashboard’s inventory.
+export component PlateKitEntry inherits RoundPage {
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: Theme.page-inset;
+        spacing: Theme.sp-18;
+        alignment: start;
+        Heading { text: "Plates & kits"; font-size: Theme.fs-title-page; }
+        Panel {
+            VerticalLayout {
+                padding: Theme.sp-16;
+                spacing: Theme.sp-8;
+                RowTitle { text: "Open a Refugium from its plates"; }
+                PageIntro { text: "Start with the engraved Refugium card. You can then enter the key plates you have and check which seats they cover."; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton { label: "Enter plates"; primary: true; clicked => { ShellBridge.navigate(Route.restore); } }
+                }
+            }
+        }
+    }
+}
+
 export component ReferencePage inherits RoundPage {
     in property <Route> route;
     private property <bool> plates: route == Route.rail-plates;
