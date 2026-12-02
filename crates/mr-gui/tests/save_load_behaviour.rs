@@ -539,12 +539,17 @@ fn slp1_gui_open_flow() {
     settle(&app);
     press(&app, "Open saved work");
     field(&app, "Open from").set_accessible_value(path.display().to_string());
-    // A wrong password: T13, the field cleared, the dialog stays.
+    // A wrong password: T13, the field clears and keeps its position for the retry.
+    let password_y = field(&app, "Password, hidden").absolute_position().y;
     field(&app, "Password, hidden").set_accessible_value("not the password");
     press_id(&app, "SlOpenDialog::open-button");
     settle(&app);
     assert!(has_label(&app, texts::T13), "no T13");
     assert!(has_field(&app, "Open from"), "the dialog closed on T13");
+    assert_eq!(
+        field(&app, "Password, hidden").absolute_position().y,
+        password_y
+    );
     assert_eq!(app.global::<SaveLoadBridge>().get_open_password(), "");
     // The right one: Create, on its saved step.
     field(&app, "Password, hidden").set_accessible_value(PW);

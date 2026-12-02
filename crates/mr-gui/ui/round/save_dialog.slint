@@ -266,6 +266,7 @@ export component SlSaveDialog inherits Modal {
 
 // Open saved work (SL-5): a modal over the start screen.
 export component SlOpenDialog inherits Modal {
+    anchor-top: true;
     // Enter in either field presses "Open" when it is enabled (Brian walk M4f, 2026-11-18).
     property <bool> can-open: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
     function press-default() { if (root.can-open) { SaveLoadBridge.open-press(); } }
@@ -288,14 +289,6 @@ export component SlOpenDialog inherits Modal {
             text <=> SaveLoadBridge.open-password;
             accepted => { root.press-default(); }
         }
-        if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
-        if SaveLoadBridge.open-busy: BusyLine { }
-        if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
-            text: SaveLoadBridge.open-reason;
-            color: Theme.text-muted;
-            font-size: Theme.body-min;
-            wrap: word-wrap;
-        }
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
@@ -310,6 +303,14 @@ export component SlOpenDialog inherits Modal {
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
             }
+        }
+        if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
+        if SaveLoadBridge.open-busy: BusyLine { }
+        if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
+            text: SaveLoadBridge.open-reason;
+            color: Theme.text-muted;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
         }
     }
 }
