@@ -3369,7 +3369,7 @@ component EngraveStep inherits VerticalLayout {
                             clicked => { CreateBridge.open-plan-save(p.x); }
                         }
                     }
-                    if p.saved-line != "": SelectableNotice { text: p.saved-line; }
+                    if p.saved-line != "": SelectableNotice { text: p.saved-line; icon: WizIcons.check; icon-color: Theme.ice; color: Theme.text; }
                 }
             }
             if CreateBridge.engrave-compare-hint != "": Muted { text: CreateBridge.engrave-compare-hint; }

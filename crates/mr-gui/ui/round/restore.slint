@@ -191,6 +191,7 @@ component Step2 inherits VerticalLayout {
 }
 
 component Step3 inherits VerticalLayout {
+    private property <int> focus-entry: -1;
     StepHead {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
@@ -204,6 +205,9 @@ component Step3 inherits VerticalLayout {
             spacing: Theme.sp-4;
             if RestoreBridge.plates.length > 1: Muted { text: "Plate " + (i + 1) + " of " + RestoreBridge.plates.length; }
             GuardedField {
+                init => {
+                    if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
+                }
                 label: RestoreBridge.plate-label;
                 multi-line: true;
                 min-height: 96px;
@@ -216,9 +220,9 @@ component Step3 inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             IceButton {
-                label: RestoreBridge.add-another;
+                label: RestoreBridge.plates.length == 0 ? "Add key plate" : RestoreBridge.add-another;
                 enabled: RestoreBridge.inputs-enabled;
-                clicked => { let i = RestoreBridge.add-plate(); }
+                clicked => { root.focus-entry = RestoreBridge.plates.length; let i = RestoreBridge.add-plate(); if (i < 0) { root.focus-entry = -1; } }
             }
         }
         Continue { to: 4; }
@@ -226,6 +230,7 @@ component Step3 inherits VerticalLayout {
 }
 
 component Step4 inherits VerticalLayout {
+    private property <int> focus-entry: -1;
     StepHead {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
@@ -238,6 +243,9 @@ component Step4 inherits VerticalLayout {
         for e[i] in RestoreBridge.seat-checks: VerticalLayout {
             spacing: Theme.sp-4;
             GuardedField {
+                init => {
+                    if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
+                }
                 label: RestoreBridge.seat-check-label;
                 enabled: RestoreBridge.inputs-enabled;
                 text <=> e.text;
@@ -248,9 +256,9 @@ component Step4 inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             IceButton {
-                label: RestoreBridge.add-another;
+                label: RestoreBridge.seat-checks.length == 0 ? "Add seat check" : RestoreBridge.add-another;
                 enabled: RestoreBridge.inputs-enabled;
-                clicked => { let i = RestoreBridge.add-seat-check(); }
+                clicked => { root.focus-entry = RestoreBridge.seat-checks.length; let i = RestoreBridge.add-seat-check(); if (i < 0) { root.focus-entry = -1; } }
             }
         }
         Continue { to: 5; enabled: RestoreBridge.step4-continue; }

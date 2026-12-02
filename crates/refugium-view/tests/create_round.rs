@@ -3236,6 +3236,23 @@ fn create_disclosures_state() {
 }
 
 #[test]
+fn preset_warns_on_selection_when_its_fixed_deadline_is_too_late() {
+    let (young, _) = connected(1);
+    let (mature, _) = connected(324_700);
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(
+        m.action_bar(&young)
+            .reason
+            .unwrap()
+            .contains("Build my own")
+    );
+    assert!(m.action_bar(&mature).reason.is_none());
+    assert!(m.choose_build_my_own());
+    assert!(m.action_bar(&young).reason.is_none());
+}
+
+#[test]
 fn create_dating_from_session_tip() {
     use create::cards::dating;
     let node = Node::new(Network::signet(), resolve());

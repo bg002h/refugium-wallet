@@ -349,24 +349,21 @@ impl RestoreModel {
             .collect()
     }
 
-    /// A step's rail status (walk-1118 Q3, canvas-cmp-1122 S-2): done once its result
-    /// stands. Step 1 Node: Synced. 2 Refugium plate: a card line read, none refused.
-    /// 3 Key plates: a key plate read, none refused. 4 Seat checks: a seat check read,
-    /// none refused. 5 Check: Checked (also "not every seat tied": Watch may follow).
-    /// 6 Watch wallet: Watching. Steps 5 and 6 follow Row E1's clearing.
+    /// Input checkmarks describe the current verified inputs. Editing an input
+    /// or invalidating the node session clears the verification result.
     pub fn rail_status(&self, node: &Node, n: u8) -> crate::create::RailStatus {
         use crate::create::RailStatus;
+        let verified = self.results(node).is_some_and(|r| {
+            r.verify.code == 0
+                && r.verify.stdout.last().is_some_and(|line| {
+                    line == VERIFY_PASSED || line.starts_with(VERIFY_PASSED_BUT)
+                })
+        });
         let done = match n {
             1 => self.current_step() >= 2 && node.state() == &NodeState::Synced,
-            2 => !self.card_values().is_empty() && self.card_refusals().is_empty(),
-            3 => {
-                !self.plate_values().is_empty()
-                    && (0..self.plates.len()).all(|i| self.plate_refusal(i).is_none())
-            }
-            4 => {
-                !self.seat_check_values().is_empty()
-                    && (0..self.seat_checks.len()).all(|i| self.seat_check_refusal(i).is_none())
-            }
+            2 => verified,
+            3 => verified && !self.plate_values().is_empty(),
+            4 => verified && !self.seat_check_values().is_empty(),
             5 => self.step5(node).state.watchable(),
             6 => self.amounts(node) == Amounts::Watching,
             _ => false,

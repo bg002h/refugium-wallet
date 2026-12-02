@@ -88,6 +88,9 @@ fn two_seats<'a>(model: &CreateModel, s: &'a str, and: &str) -> Option<(String, 
 /// after its `mr: `) matches.
 fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
     let bmo = model.entry() == Entry::BuildMyOwn;
+    if !bmo && l.starts_with(mr_codec::guard::LATE_UNLOCK_HEAD) {
+        return Some(("This preset fixes the heir’s lock at block 1,260,000. Choose Build my own to set an earlier lock, or reconnect to a synced signet node with a suitable height.".to_owned(), 1));
+    }
     const ONE_SEED: &str = ": equal master fingerprints need one letter, not ";
     if l.starts_with("seat @") && l.contains(", not at this seat's path ") {
         let mut names = Vec::new();

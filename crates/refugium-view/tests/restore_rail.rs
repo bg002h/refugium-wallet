@@ -56,21 +56,15 @@ fn rail_done_step1_not_done_unsynced_later_step() {
 }
 
 #[test]
-fn rail_done_step2_plate_read() {
+fn entered_card_waits_for_verification() {
     let m = model(CARD, &[], &[]);
-    assert_eq!(
-        statuses(&m, &fresh_node()),
-        [NONE, DONE, NONE, NONE, NONE, NONE]
-    );
+    assert_eq!(statuses(&m, &fresh_node()), [NONE; 6]);
 }
 
 #[test]
-fn rail_done_step3_key_plates_read() {
+fn entered_key_plate_waits_for_verification() {
     let m = model(CARD, &[&format!("@0={PLATE0}")], &[]);
-    assert_eq!(
-        statuses(&m, &fresh_node()),
-        [NONE, DONE, DONE, NONE, NONE, NONE]
-    );
+    assert_eq!(statuses(&m, &fresh_node()), [NONE; 6]);
 }
 
 #[test]
@@ -80,12 +74,9 @@ fn rail_done_step3_refused_plate_not_done() {
 }
 
 #[test]
-fn rail_done_step4_seats_checked() {
+fn entered_seat_check_waits_for_verification() {
     let m = model(CARD, &[&format!("@0={PLATE0}")], &[SC0]);
-    assert_eq!(
-        statuses(&m, &fresh_node()),
-        [NONE, DONE, DONE, DONE, NONE, NONE]
-    );
+    assert_eq!(statuses(&m, &fresh_node()), [NONE; 6]);
 }
 
 #[test]
@@ -109,6 +100,7 @@ fn rail_done_input_change_clears_steps_5_and_6() {
     let (mut m, node, _sc) = watching_fast();
     assert!(!m.edit_digest("0000000000000000"));
     let s = statuses(&m, &node);
+    assert_eq!(&s[1..4], &[NONE; 3]);
     assert_eq!(s[4], NONE);
     assert_eq!(s[5], NONE);
 }

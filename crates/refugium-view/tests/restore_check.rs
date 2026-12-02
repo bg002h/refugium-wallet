@@ -898,9 +898,17 @@ fn check_s5_5_verify_refused() {
         &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
         &[SC0, SC1],
     );
+    assert_eq!(
+        m.rail_status(&node, 2),
+        refugium_view::create::RailStatus::None
+    );
     check(&mut m, &mut node, &sc, &api);
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert_eq!(
+        m.rail_status(&node, 2),
+        refugium_view::create::RailStatus::None
+    );
     let line = s.lead.last().unwrap();
     assert!(
         line.starts_with(
