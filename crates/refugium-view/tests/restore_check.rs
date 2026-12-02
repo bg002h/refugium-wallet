@@ -798,13 +798,17 @@ fn check_s5_2_not_every_seat_tied() {
     let mut m = model(
         CARD,
         &[&format!("@0={PLATE0}"), &format!("@1={PLATE1}")],
-        &[],
+        &[SC0],
     );
     check(&mut m, &mut node, &sc, &api);
     let last = verify_last_line(&m, &node);
     assert!(last.starts_with("verify: passed, but "), "{last}");
     let s = m.step5(&node);
     assert_eq!(s.state, Step5State::NotEveryTied);
+    assert_eq!(
+        m.rail_status(&node, 4),
+        refugium_view::create::RailStatus::None
+    );
     assert!(s.state.amber());
     assert_eq!(s.text, Some(NOT_TIED));
     assert!(m.watch_gate(&node).enabled);

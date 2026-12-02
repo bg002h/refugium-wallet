@@ -138,6 +138,20 @@ struct Results {
     epoch: u64,
 }
 
+impl Results {
+    /// mr can verify the supplied plates while still asking for a missing seat check.
+    fn verified_state(&self) -> Option<Step5State> {
+        if self.verify.code != 0 {
+            return None;
+        }
+        match self.verify.stdout.last()?.as_str() {
+            VERIFY_PASSED => Some(Step5State::Checked),
+            line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEveryTied),
+            _ => None,
+        }
+    }
+}
+
 /// One plate or seat-check entry.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Entry {
@@ -353,17 +367,12 @@ impl RestoreModel {
     /// or invalidating the node session clears the verification result.
     pub fn rail_status(&self, node: &Node, n: u8) -> crate::create::RailStatus {
         use crate::create::RailStatus;
-        let verified = self.results(node).is_some_and(|r| {
-            r.verify.code == 0
-                && r.verify.stdout.last().is_some_and(|line| {
-                    line == VERIFY_PASSED || line.starts_with(VERIFY_PASSED_BUT)
-                })
-        });
+        let verified = self.results(node).and_then(Results::verified_state);
         let done = match n {
             1 => self.current_step() >= 2 && node.state() == &NodeState::Synced,
-            2 => verified,
-            3 => verified && !self.plate_values().is_empty(),
-            4 => verified && !self.seat_check_values().is_empty(),
+            2 => verified.is_some(),
+            3 => verified.is_some() && !self.plate_values().is_empty(),
+            4 => verified == Some(Step5State::Checked) && !self.seat_check_values().is_empty(),
             5 => self.step5(node).state.watchable(),
             6 => self.amounts(node) == Amounts::Watching,
             _ => false,
@@ -794,14 +803,7 @@ impl RestoreModel {
         if r.verify.code != 0 {
             return Step5State::VerifyRefused(CallState::of_code(r.verify.code));
         }
-        let last = r.verify.stdout.last().map(String::as_str).unwrap_or("");
-        let tied = if last == VERIFY_PASSED {
-            Step5State::Checked
-        } else if last.starts_with(VERIFY_PASSED_BUT) {
-            Step5State::NotEveryTied
-        } else {
-            // Unreachable at 922027fe (verify's code 0 ends with one of the
-            // two lines): fails closed, as the usage state (64).
+        let Some(tied) = r.verified_state() else {
             return Step5State::VerifyRefused(CallState::Usage);
         };
         match &r.export {
