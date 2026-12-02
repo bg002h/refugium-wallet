@@ -221,6 +221,9 @@ fn c69_engrave_list() {
         );
         assert!(g.rows.iter().all(|r| !r.string.contains(' ')));
     }
+    by_role(&app, AccessibleRole::Button, "All kits")
+        .unwrap()
+        .invoke_accessible_default_action();
     // Each tick's accessible name is "<title>, Engraved"; T-CE-04 stands under the list.
     for g in &groups {
         for r in g.rows.iter() {

@@ -565,6 +565,9 @@ fn c6ep_payload_blocks_screen() {
         assert!(text.contains(&format!("\npayload {x} of 2\n")), "{text}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+    by_role(&app, AccessibleRole::Button, "Next kit")
+        .unwrap()
+        .invoke_accessible_default_action();
     // Ben's card row shows a T-KE-35 line.
     let ben = b.get_engrave_groups().iter().nth(1).unwrap();
     let first = ben.rows.row_data(0).unwrap().handshake;

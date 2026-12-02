@@ -184,20 +184,21 @@ export component StartScreen inherits Rectangle {
                             EntranceStep {
                                 step: 4;
                                 play: root.fresh;
+                                spacing: Theme.sp-10;
                                 HorizontalLayout {
                                     alignment: center;
                                     how-button := IceButton { preferred-width: Theme.start-col-w; label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
                                 }
-                            }
-                            HorizontalLayout {
-                                alignment: center;
-                                IceButton {
-                                    label: "Appearance";
-                                    expandable: true;
-                                    expanded: root.appearance-open;
-                                    preferred-width: Theme.start-col-w;
-                                    enabled: !root.covered;
-                                    clicked => { root.appearance-open = !root.appearance-open; }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    IceButton {
+                                        label: "Appearance";
+                                        expandable: true;
+                                        expanded: root.appearance-open;
+                                        preferred-width: Theme.start-col-w;
+                                        enabled: !root.covered;
+                                        clicked => { root.appearance-open = !root.appearance-open; }
+                                    }
                                 }
                             }
                             if root.appearance-open: AppearancePanel { }

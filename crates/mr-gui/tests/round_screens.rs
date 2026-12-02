@@ -1277,7 +1277,8 @@ fn round_entry_points() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Appearance"
         ],
         "the start screen's controls"
     );
@@ -6010,12 +6011,14 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if n == 4 || n == 6 {
-                    let want_intro = if n == 4 {
-                        refugium_view::restore::SEAT_CHECK_INTRO
-                    } else {
-                        refugium_view::restore::STEP6_INTRO
-                    };
+                let intro_text = match n {
+                    2 => Some("Enter the mr1 strings together, in the order shown on your Refugium plate."),
+                    3 => Some("Use one entry per physical key plate. Keep all mk1 strings from that plate together."),
+                    4 => Some(refugium_view::restore::SEAT_CHECK_INTRO),
+                    6 => Some(refugium_view::restore::STEP6_INTRO),
+                    _ => None,
+                };
+                if let Some(want_intro) = intro_text {
                     if text("PageIntro").as_deref() != Some(want_intro) {
                         return Err(format!("the intro {:?}", text("PageIntro")));
                     }
