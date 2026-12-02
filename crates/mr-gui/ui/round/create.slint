@@ -3738,7 +3738,7 @@ component ActionBar inherits Rectangle {
 // window (walk1 N-8). Each step opens with its first line at the page's
 // top, the stacked rail just above it (walk1 N-1).
 export component CreateScreen inherits Rectangle {
-    property <bool> narrow: root.width < Theme.narrow-below;
+    property <bool> narrow: Theme.guided || root.width < Theme.narrow-below;
     property <int> step: CreateBridge.step;
     // A Mint that gives Minted shows the step from where it opens [D24-E34
     // (9)].
@@ -3810,7 +3810,7 @@ export component CreateScreen inherits Rectangle {
                         if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                         steps := StepFade {
                             key: root.step;
-                            padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
+                            padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                             alignment: start;
                             if CreateBridge.live-note != "": create-live-note := SelectableNotice { text: CreateBridge.live-note; }
                             if CreateBridge.step == 1: Step1 { }

@@ -13,6 +13,8 @@ import "fonts/IBMPlexMono-Medium.ttf";
 export global Theme {
     in property <bool> paper;
     in property <string> dashboard-view: "Map";
+    out property <bool> guided: dashboard-view == "Guided";
+    out property <length> page-inset: dashboard-view == "Register" ? sp-18 : sp-32;
     callback choose-appearance(string, bool);
     // --- UI §5.1, by the spec's token names ---
     // Window background; soft radial glow at the top.

@@ -440,7 +440,7 @@ component RestoreRail inherits VerticalLayout {
 // opens with its first line at the page's top, the stacked rail just above
 // it (walk1 N-1).
 export component RestoreScreen inherits Rectangle {
-    property <bool> narrow: root.width < Theme.narrow-below;
+    property <bool> narrow: Theme.guided || root.width < Theme.narrow-below;
     property <int> step: RestoreBridge.step;
     // The step's first line at the page's top: on a step change, on first
     // open (the screen is created with its step already set), and when the
@@ -498,7 +498,7 @@ export component RestoreScreen inherits Rectangle {
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                 steps := StepFade {
                     key: root.step;
-                    padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
+                    padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;

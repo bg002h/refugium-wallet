@@ -15,7 +15,7 @@ export component NvPage inherits RoundPage {
     callback entry(string);
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.sp-32;
+        padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
         if root.top-button != "": HorizontalLayout {
@@ -53,7 +53,7 @@ export component NvPage inherits RoundPage {
 export component FindingPage inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.sp-32;
+        padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
         Heading {

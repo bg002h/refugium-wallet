@@ -525,7 +525,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    send-screen := SendScreen { vertical-stretch: 1; narrow: root.narrow; }
+                    send-screen := SendScreen { vertical-stretch: 1; narrow: Theme.guided || root.narrow; }
                 }
             }
         }
@@ -558,7 +558,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: Theme.guided || root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
                 }
             }
         }

@@ -120,8 +120,8 @@ export component StartScreen inherits Rectangle {
                             }
                         }
                         VerticalLayout {
-                            row: root.width < Theme.narrow-below ? 1 : 0;
-                            col: root.width < Theme.narrow-below ? 0 : 1;
+                            row: Theme.guided || root.width < Theme.narrow-below ? 1 : 0;
+                            col: Theme.guided || root.width < Theme.narrow-below ? 0 : 1;
                             spacing: Theme.sp-10;
                             alignment: start;
                             if root.work-held: HorizontalLayout {
