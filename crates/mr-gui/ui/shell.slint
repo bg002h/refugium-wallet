@@ -580,7 +580,11 @@ export component AppWindow inherits Window {
                         back-label: ShellBridge.rail-shown ? "Back to dashboard" : "Back to start";
                         back => { ShellBridge.close-page(); }
                     }
-                    settings-page := SettingsPage { vertical-stretch: 1; compact-designs: root.width < 760px; }
+                    settings-page := SettingsPage {
+                        vertical-stretch: 1;
+                        compact-designs: root.width < 760px;
+                        side-by-side: root.width >= 1120px;
+                    }
                 }
             }
         }

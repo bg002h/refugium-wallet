@@ -642,6 +642,7 @@ component ListRow inherits Rectangle {
 
 export component SettingsPage inherits RoundPage {
     in property <bool> compact-designs;
+    in property <bool> side-by-side;
     content-height: body.preferred-height;
     public function opened() {
         if (HelpBridge.focus-switch) {
@@ -661,79 +662,90 @@ export component SettingsPage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
-        AppearancePanel { compact: root.compact-designs; }
-        Rectangle {
-            // G5-N7: about half the page wide (the board's card is 560 px), not full width.
-            max-width: 560px;
-            background: Theme.panel;
-            border-radius: Theme.r-14;
-            border-width: 1px;
-            border-color: Theme.control-edge;
+        GridLayout {
+            spacing: Theme.sp-18;
             VerticalLayout {
-                padding: Theme.sp-20;
-                spacing: Theme.sp-14;
-                Text {
-                    text: HelpBridge.help-heading;
-                    font-family: Theme.body;
-                    font-size: Theme.body-size;
-                    font-weight: 700;
-                    color: Theme.text;
-                }
-                HorizontalLayout {
-                    spacing: Theme.sp-16;
+                row: 0; col: 0;
+                alignment: start;
+                AppearancePanel { compact: root.compact-designs; }
+            }
+            VerticalLayout {
+                row: root.side-by-side ? 0 : 1;
+                col: root.side-by-side ? 1 : 0;
+                alignment: start;
+                Rectangle {
+                    max-width: 560px;
+                    background: Theme.panel;
+                    border-radius: Theme.r-14;
+                    border-width: 1px;
+                    border-color: Theme.control-edge;
                     VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: Theme.sp-4;
+                        padding: Theme.sp-20;
+                        spacing: Theme.sp-14;
                         Text {
-                            text: HelpBridge.help-switch;
-                            wrap: word-wrap;
+                            text: HelpBridge.help-heading;
                             font-family: Theme.body;
                             font-size: Theme.body-size;
+                            font-weight: 700;
                             color: Theme.text;
                         }
+                        HorizontalLayout {
+                            spacing: Theme.sp-16;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: Theme.sp-4;
+                                Text {
+                                    text: HelpBridge.help-switch;
+                                    wrap: word-wrap;
+                                    font-family: Theme.body;
+                                    font-size: Theme.body-size;
+                                    color: Theme.text;
+                                }
+                                Text {
+                                    text: HelpBridge.help-switch-desc;
+                                    wrap: word-wrap;
+                                    font-family: Theme.body;
+                                    font-size: Theme.body-size;
+                                    color: Theme.text-muted;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: Theme.sp-4;
+                                sw := HelpSwitch {
+                                    on: HelpBridge.definitions;
+                                    label: HelpBridge.help-switch;
+                                    toggled => { HelpBridge.set-definitions(!HelpBridge.definitions); }
+                                }
+                                Text {
+                                    text: HelpBridge.definitions ? HelpBridge.state-on : HelpBridge.state-off;
+                                    horizontal-alignment: center;
+                                    font-family: Theme.body;
+                                    font-size: Theme.body-size;
+                                    color: Theme.text;
+                                }
+                            }
+                        }
                         Text {
-                            text: HelpBridge.help-switch-desc;
+                            text: HelpBridge.help-kept;
                             wrap: word-wrap;
                             font-family: Theme.body;
-                            font-size: Theme.body-size;
-                            color: Theme.text-muted;
+                            font-size: Theme.tag-min;
+                            color: Theme.caption;
                         }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: Theme.sp-4;
-                        sw := HelpSwitch {
-                            on: HelpBridge.definitions;
-                            label: HelpBridge.help-switch;
-                            toggled => { HelpBridge.set-definitions(!HelpBridge.definitions); }
+                        // G5-N7 (board HoverDefsRuledV2): two plain list rows with a separator between.
+                        VerticalLayout {
+                            spacing: 0px;
+                            ListRow {
+                                label: HelpBridge.row-manual;
+                                clicked => { ShellBridge.navigate(Route.manual-page); }
+                            }
+                            Rectangle { height: 1px; background: Theme.control-edge; }
+                            ListRow {
+                                label: HelpBridge.row-glossary;
+                                clicked => { ShellBridge.navigate(Route.glossary-page); }
+                            }
                         }
-                        Text {
-                            text: HelpBridge.definitions ? HelpBridge.state-on : HelpBridge.state-off;
-                            horizontal-alignment: center;
-                            font-family: Theme.body;
-                            font-size: Theme.body-size;
-                            color: Theme.text;
-                        }
-                    }
-                }
-                Text {
-                    text: HelpBridge.help-kept;
-                    wrap: word-wrap;
-                    font-family: Theme.body;
-                    font-size: Theme.tag-min;
-                    color: Theme.caption;
-                }
-                // G5-N7 (board HoverDefsRuledV2): two plain list rows with a separator between.
-                VerticalLayout {
-                    spacing: 0px;
-                    ListRow {
-                        label: HelpBridge.row-manual;
-                        clicked => { ShellBridge.navigate(Route.manual-page); }
-                    }
-                    Rectangle { height: 1px; background: Theme.control-edge; }
-                    ListRow {
-                        label: HelpBridge.row-glossary;
-                        clicked => { ShellBridge.navigate(Route.glossary-page); }
                     }
                 }
             }
