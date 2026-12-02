@@ -697,7 +697,9 @@ mod tests {
         let mut f = facts(Some(1), Some(1234));
         f.kind = ActionKind::Move;
         f.src_label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2030-12-15; shape 0 (id 00000000)";
-        f.tgt_label = Some("member (2, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2031-12-15; shape 0 (id 00000000)");
+        f.tgt_label = Some(
+            "member (2, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2031-12-15; shape 0 (id 00000000)",
+        );
         let p = picture(&f).unwrap();
         assert_eq!(p.before_caption, "Calendar date · 2030-12-15");
         assert_eq!(p.after_caption, "Calendar date · 2031-12-15");

@@ -5,6 +5,8 @@
 import { Motion, Theme } from "theme.slint";
 import { Brand, EntranceStep, FadeInText, IceButton, Kicker, PageKey, Paging } from "widgets.slint";
 
+import { NodeBridge } from "round/node.slint";
+
 export component StartScreen inherits Rectangle {
     // A modal (the minted overview) covers the screen: its buttons are off.
     in property <bool> covered: false;
@@ -105,12 +107,23 @@ export component StartScreen inherits Rectangle {
                                 color: Theme.text;
                             }
                             Text {
-                                text: "Create a wallet set, recover from plates, or continue from a saved file.";
+                                text: "This window uses Bitcoin " + NodeBridge.band + ".";
                                 wrap: word-wrap;
                                 max-width: Theme.start-col-w;
                                 font-family: Theme.body;
                                 font-size: Theme.fs-label;
                                 color: Theme.text-muted;
+                            }
+                            if NodeBridge.other-network != "": HorizontalLayout {
+                                alignment: start;
+                                IceButton {
+                                    label: "Open " + NodeBridge.other-network + " window";
+                                    enabled: !root.covered;
+                                    clicked => { NodeBridge.open-other-network(); }
+                                }
+                            }
+                            if NodeBridge.launch-error != "": Text {
+                                text: NodeBridge.launch-error; wrap: word-wrap; color: Theme.text;
                             }
                             if root.file-line != "": start-file-line := Text {
                                 text: root.file-line;

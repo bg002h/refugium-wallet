@@ -53,7 +53,7 @@ pub(super) fn preset_deadline_warning(dating: Dating) -> Option<&'static str> {
     let remaining = i128::from(DEADLINE) - i128::from(tip.height);
     let earliest = i128::from(tip.time) + remaining * mr_codec::tip::BAND_EARLY_SECONDS_PER_BLOCK;
     (remaining > 0 && earliest >= mr_codec::guard::LATE_UNLOCK_UNIX).then_some(
-        "At this node’s height the preset’s fixed heir lock (block 1,260,000) opens in 2046 or later. Choose Build my own to set an earlier lock, or connect to a synced signet node with a suitable height.",
+        "At this node’s height the preset’s fixed heir lock (block 1,260,000) opens in 2046 or later. Choose Build my own to set an earlier lock, or connect to a synced node with a suitable height.",
     )
 }
 

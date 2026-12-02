@@ -314,7 +314,7 @@ impl CreateModel {
         } = self;
         let v = json!({
             "schema": SCHEMA,
-            "network": "signet",
+            "network": refugium_node::node::Network::session().chain(),
             "step": current,
             "entry": entry_word(*entry),
             "level": level_word(*level),
@@ -358,7 +358,9 @@ impl CreateModel {
         let v: Value = serde_json::from_str(text).ok()?;
         let top = v.as_object()?;
         let schema = top.get("schema")?.as_u64()?;
-        if !(1..=SCHEMA).contains(&schema) || top.get("network")?.as_str()? != "signet" {
+        if !(1..=SCHEMA).contains(&schema)
+            || top.get("network")?.as_str()? != refugium_node::node::Network::session().chain()
+        {
             return None;
         }
         let mut m = CreateModel::new();

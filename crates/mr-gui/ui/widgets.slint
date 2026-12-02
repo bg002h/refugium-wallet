@@ -546,9 +546,19 @@ export component Shield inherits Image {
 export component Brand inherits HorizontalLayout {
     // The shield alone, for a header too narrow for the words (walk1 N-8).
     in property <bool> compact: false;
+    in property <string> network;
     spacing: Theme.sp-12;
     alignment: start;
-    Shield { }
+    VerticalLayout {
+        alignment: center;
+        Shield { }
+        if root.compact && root.network != "": Text {
+            text: root.network;
+            horizontal-alignment: center;
+            font-size: Theme.tag-min;
+            color: Theme.text-muted;
+        }
+    }
     if !root.compact: VerticalLayout {
         alignment: center;
         spacing: Theme.sp-2;
@@ -574,7 +584,7 @@ export component Brand inherits HorizontalLayout {
             }
         }
         Text {
-            text: "TIMELOCKED COLD STORAGE";
+            text: root.network == "" ? "TIMELOCKED COLD STORAGE" : "Bitcoin " + root.network;
             font-size: Theme.tag-min;
             letter-spacing: 1.8px;
             color: Theme.text-muted;

@@ -65,6 +65,8 @@ impl Renderer {
 /// The launcher's options.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LaunchOptions {
+    /// Bitcoin Core chain to pass to every renderer attempt.
+    pub network: refugium_node::node::Network,
     /// `--software-render` or `REFUGIUM_SOFTWARE_RENDER=1` (G-4).
     pub software_only: bool,
     /// `--diagnostic` (G-5a).
@@ -246,7 +248,10 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
             host,
             std::env::var_os("WAYLAND_DISPLAY"),
         ) {
-            Ok(cmd) => supervise(cmd, timeout),
+            Ok(mut cmd) => {
+                cmd.arg("--network").arg(opts.network.chain());
+                supervise(cmd, timeout)
+            }
             Err(e) => {
                 diag!("cannot find own executable: {e}");
                 Err(e)
@@ -867,6 +872,7 @@ mod tests {
             [Renderer::Femtovg, Renderer::Software]
         );
         let soft = LaunchOptions {
+            network: Default::default(),
             software_only: true,
             diagnostic: false,
         };
@@ -966,6 +972,7 @@ mod tests {
     #[test]
     fn h8_software_switch_keeps_its_meaning() {
         let soft = LaunchOptions {
+            network: Default::default(),
             software_only: true,
             diagnostic: false,
         };

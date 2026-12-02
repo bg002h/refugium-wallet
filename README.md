@@ -5,7 +5,7 @@ from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engra
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
 and what to do before each epoch opens to your heirs.
 
-Status: early implementation, pre-release 0.1.0-alpha.1 (not v0.1.0). The connected signet round supports public setup
+Status: early implementation, pre-release 0.1.0-alpha.1 (not v0.1.0). The connected Signet and Testnet4 windows support public setup
 creation (with the engrave step and the hand-off to the offline Sitting),
 restore/watch, balance, receive and unsigned PSBT export, and Create and Restore
 work can be kept in password-sealed save files. Profile dashboards and the older
@@ -22,8 +22,15 @@ an onboarding prompt.
 - Logo concept: [design/assets/refugium-logo-concept.png](design/assets/refugium-logo-concept.png)
 
 Private until ready. The intended product serves mainnet cold storage; the
-implemented connected workflow here targets signet. Mainnet fixture profiles
-are not implemented mainnet wallet management.
+connected workflow in this design branch supports Signet and Testnet4.
+
+The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
+`mr-gui --network testnet4`. Each window uses its selected chain throughout
+Create, Restore, Receive and transaction preparation. Connect the Testnet4
+window to an unpruned Bitcoin Core 28 or newer running with `-testnet4 -server`.
+The default RPC port is 48332. The default cookie is in Core's
+`testnet4/.cookie` and Testnet4 settings and scan records live in the
+`testnet4` subdirectory of the application config folder.
 
 ## Build, run and test (`mr-gui`)
 

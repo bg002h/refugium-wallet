@@ -811,7 +811,7 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
     s.set_fee_label(send_model::FEE_LABEL.into());
     s.set_build_label(send_model::BUILD_LABEL.into());
     s.set_save_label(send_model::SAVE_LABEL.into());
-    s.set_amount_suffix(refugium_view::balance::amount::UNIT.into());
+    s.set_amount_suffix(refugium_view::balance::amount::unit().into());
     s.set_fee_suffix("sat/vB".into());
     s.set_save_heading(send_model::SAVE_HEADING.into());
     s.set_save_field_label(create::SAVE_FIELD_LABEL.into());

@@ -55,8 +55,11 @@ export global NodeBridge {
     // The serial the button last took the focus for (ContinueButton): the
     // button is made when Synced arrives, after the serial changed.
     in-out property <int> continue-focused: 0;
-    // The network band: "Signet" on every screen this round (UI §6).
-    in property <string> band;
+    // The chain bound to this wallet window.
+    in property <string> band: "Signet";
+    in property <string> other-network;
+    in property <string> launch-error;
+    callback open-other-network();
     callback connect();
     callback continue-pressed();
     callback edit-port(string);
@@ -277,7 +280,7 @@ export component NodeForm inherits Rectangle {
         }
         // PROVISIONAL P-4; a note's look (D24-E32 (19)).
         node-network := SelectableText {
-            text: "Network: signet";
+            text: "Network: " + NodeBridge.band;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;

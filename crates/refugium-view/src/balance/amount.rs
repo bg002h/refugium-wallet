@@ -11,6 +11,15 @@ const COIN: u64 = 100_000_000;
 /// The network's unit (§4.2: signet sBTC).
 pub const UNIT: &str = "sBTC";
 
+/// Currency suffix for amounts shown in this wallet window.
+pub fn unit() -> &'static str {
+    if refugium_node::node::Network::session() == refugium_node::node::Network::testnet4() {
+        "tBTC"
+    } else {
+        UNIT
+    }
+}
+
 /// An amount's JSON text (`0.29000000`) as satoshis: digits, then at most
 /// one "." and 1 to 8 digits. Anything else (a sign, an exponent, more than
 /// 8 decimals, a value past `u64`) is not an amount Core returns: `None`.
@@ -36,7 +45,7 @@ pub fn sats(text: &str) -> Option<u64> {
 
 /// `sats` with 8 decimals and "sBTC": `0.29000000 sBTC`.
 pub fn sbtc(sats: u64) -> String {
-    format::amount_with_unit(sats, UNIT)
+    format::amount_with_unit(sats, unit())
 }
 
 /// A signed difference with 8 decimals (a minus sign when below 0).

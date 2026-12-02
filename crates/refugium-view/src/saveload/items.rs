@@ -320,29 +320,28 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
         tier: 2,
         data: data.into_bytes(),
     };
-    Some((
-        card.set_id.clone(),
-        vec![
-            text(KIND_CARD_TEXT, card.strings.join("\n")),
-            text(KIND_CARD_DIGEST, card.digest.clone()),
-            text(KIND_KIT_NOTES, create.save_text()?),
-            Record {
-                kind: KIND_CREATE_DRAFT,
-                tier: 2,
-                data: create.to_draft(),
-            },
-            Record {
-                kind: KIND_MINT_REPLAY,
-                tier: 2,
-                data: create.mint_replay()?.to_bytes(),
-            },
-            Record {
-                kind: KIND_STEP_RECORD,
-                tier: 2,
-                data: create.step_record()?.to_bytes(),
-            },
-        ],
-    ))
+    let mut records = vec![
+        text(KIND_CARD_TEXT, card.strings.join("\n")),
+        text(KIND_CARD_DIGEST, card.digest.clone()),
+        text(KIND_KIT_NOTES, create.save_text()?),
+        Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: create.to_draft(),
+        },
+        Record {
+            kind: KIND_MINT_REPLAY,
+            tier: 2,
+            data: create.mint_replay()?.to_bytes(),
+        },
+        Record {
+            kind: KIND_STEP_RECORD,
+            tier: 2,
+            data: create.step_record()?.to_bytes(),
+        },
+    ];
+    super::format::tag_network(&mut records, 2);
+    Some((card.set_id.clone(), records))
 }
 
 /// A Create draft's entry, from its saved draft.

@@ -307,7 +307,7 @@ component StartFlowHeader inherits Rectangle {
         padding-top: Theme.sp-12;
         padding-bottom: Theme.sp-12;
         spacing: Theme.sp-16;
-        Brand { compact: root.compact; }
+        Brand { compact: root.compact; network: NodeBridge.band; }
         Rectangle { horizontal-stretch: 1; }
         if root.done-shown: header-done := IceButton {
             label: "Done";
@@ -363,7 +363,7 @@ component StartFlowHeader inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: SaveLoadBridge.window-title;
+    title: NodeBridge.other-network == "" ? SaveLoadBridge.window-title : SaveLoadBridge.window-title + " · " + NodeBridge.band;
     preferred-width: 1440px;
     preferred-height: 1080px;
     min-width: 960px;

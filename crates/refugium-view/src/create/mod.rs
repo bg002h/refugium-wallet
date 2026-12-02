@@ -4131,7 +4131,7 @@ impl CreateModel {
                         .is_some_and(menu::seeds::Make::is_sitting);
                 let record = if bmo && !sitting {
                     self.seat_letter(s)
-                        .map(|l| record_command(s, l, run::NETWORK))
+                        .map(|l| record_command(s, l, crate::restore::session_network()))
                 } else {
                     None
                 };

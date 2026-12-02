@@ -9,7 +9,7 @@ use refugium_node::node::Tip;
 use super::late::{Late, RangeState, SpotBlock, StepRecord, WholeState};
 use super::menu;
 use super::texts::*;
-use super::{CreateModel, Entry, NETWORK, finish};
+use super::{CreateModel, Entry, finish};
 use crate::balance::{AddressApi, FirstEpoch};
 use crate::wizard::texts::fill;
 
@@ -347,7 +347,16 @@ impl CreateModel {
             return FirstEpoch::Refused(String::new());
         };
         let api = Arc::clone(&self.epoch_api.0);
-        let run = move || crate::balance::first_epoch(&src.card, k, 180, NETWORK, tip, &*api);
+        let run = move || {
+            crate::balance::first_epoch(
+                &src.card,
+                k,
+                180,
+                crate::restore::session_network(),
+                tip,
+                &*api,
+            )
+        };
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
             .spawn(run)
@@ -674,7 +683,7 @@ impl CreateModel {
                 ..MemberRequest::default()
             };
             let mut io = mr_codec::api::ScriptedIo::new("");
-            let o = mr_codec::api::member_policy(req, NETWORK, &mut io);
+            let o = mr_codec::api::member_policy(req, crate::restore::session_network(), &mut io);
             match &o.result {
                 Ok((_, Some(p))) => Ok((p.desc_template.clone(), p.keys_info.clone())),
                 _ => {

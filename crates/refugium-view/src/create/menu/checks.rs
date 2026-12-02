@@ -422,7 +422,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
 fn too_many_paths(r: &Refuge, st: &super::derive::Seats, first: usize, now: u64) -> bool {
     use mr_codec::template::{Keys, parse_template};
     let text = template(r, st, first, GATE_HEIGHT, now);
-    let Ok(t) = parse_template(&text, Keys::Synthetic, crate::create::run::NETWORK) else {
+    let Ok(t) = parse_template(&text, Keys::Synthetic, crate::restore::session_network()) else {
         return false;
     };
     let Ok(w) = mr_codec::walk::unit_walk(&t.descriptor) else {

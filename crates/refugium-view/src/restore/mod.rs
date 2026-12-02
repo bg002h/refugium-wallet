@@ -41,7 +41,9 @@ pub use crate::create::{Gate, RailItem};
 use crate::field_guard::{self, GuardedText};
 use crate::mr_panel::{self, CallState, LegendContext, Shown};
 
-pub use check::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check};
+pub use check::{
+    CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check, session_network,
+};
 pub use run::{IMPORT_BATCH, Progress, RunCall, RunDone, run_watch, wallet_name};
 pub use texts::*;
 pub use watch::{Action, Amounts, Kept, Step6, Step6State, WatchStamp};

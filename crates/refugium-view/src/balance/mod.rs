@@ -1180,7 +1180,11 @@ impl BalanceModel {
                     v.address = Some(address.clone());
                     v.index = Some(*index);
                     v.shown = Some(shown.clone());
-                    v.amber_block = vec![SIGNER_TRAILER.to_owned(), NO_SIGNER_TEXT.to_owned()];
+                    v.amber_block = vec![
+                        SIGNER_TRAILER.to_owned(),
+                        NO_SIGNER_TEXT
+                            .replace("signet", refugium_node::node::Network::session().chain()),
+                    ];
                     if let Some((_, Some(last))) = restore.kept_inputs(node) {
                         v.amber_block.push(last.to_owned());
                     }

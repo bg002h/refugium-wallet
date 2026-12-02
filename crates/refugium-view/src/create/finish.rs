@@ -3,7 +3,6 @@
 
 use mr_codec::seatcheck;
 
-use super::NETWORK;
 use crate::restore::HeldInputs;
 
 /// The Mint that gave the Minted card, as the finish reads it.
@@ -57,7 +56,7 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
     // `record_plates` reads the card with mr's own stack need (§4.1.1 "Calling convention").
     let plates = std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || mr_codec::api::record_plates(card, keys, NETWORK))
+        .spawn(move || mr_codec::api::record_plates(card, keys, crate::restore::session_network()))
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "record_plates did not finish".to_owned())?

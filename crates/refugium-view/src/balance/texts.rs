@@ -36,7 +36,10 @@ pub fn read_line(at: ClockTime, blocks: u64) -> String {
 
 /// The `getbalances` check line, `difference` with 8 decimals.
 pub fn core_line(difference: &str) -> String {
-    format!("Bitcoin Core counts {difference} sBTC in this wallet outside the wallets shown above.")
+    format!(
+        "Bitcoin Core counts {difference} {} in this wallet outside the wallets shown above.",
+        super::amount::unit()
+    )
 }
 
 /// T-DB-08: a member with funds that the grid places in no cell (its label names no `member (e, s)` or no final

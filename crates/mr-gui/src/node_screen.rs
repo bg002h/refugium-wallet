@@ -17,7 +17,7 @@ use refugium_node::core::Core;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
 use refugium_node::remembered::PathStore;
-use refugium_view::network::Network as ViewNetwork;
+
 use refugium_view::route::Route;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -118,11 +118,30 @@ fn save_remembered(ctl: &NodeCtl) {
     }
 }
 
+/// Each window has its own launcher, GUI worker and immutable network/profile.
+fn open_network_window(network: Network) -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let mut cmd = Command::new(std::env::current_exe()?);
+    cmd.arg("--network")
+        .arg(network.chain())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(display) = std::env::var_os(crate::args::HOST_WAYLAND_DISPLAY_VAR) {
+        cmd.env("WAYLAND_DISPLAY", display);
+    }
+    let mut child = cmd.spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
+}
+
 /// Install the Node screen's controller on the window. Makes no call.
 pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> NodeHandle {
     let (tx, rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
-        node: Node::new(Network::signet(), resolve_default(&[])),
+        node: Node::new(Network::session(), resolve_default(&[])),
         factory,
         view: view.clone(),
         listeners: Vec::new(),
@@ -133,7 +152,24 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
         rx,
     }));
     let bridge = app.global::<NodeBridge>();
-    bridge.set_band(ViewNetwork::Signet.name().into());
+    let network = Network::session();
+    bridge.set_band(network.label().into());
+    let other = if network == Network::testnet4() {
+        Network::signet()
+    } else {
+        Network::testnet4()
+    };
+    bridge.set_other_network(other.label().into());
+    let weak = app.as_weak();
+    bridge.on_open_other_network(move || {
+        if let Err(error) = open_network_window(other)
+            && let Some(app) = weak.upgrade()
+        {
+            app.global::<NodeBridge>().set_launch_error(
+                format!("Could not open a {} window: {error}", other.label()).into(),
+            );
+        }
+    });
 
     let (c, w) = (ctl.clone(), app.as_weak());
     bridge.on_connect(move || {

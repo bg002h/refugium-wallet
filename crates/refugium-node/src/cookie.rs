@@ -134,8 +134,8 @@ impl CookieEnv {
     }
 }
 
-fn signet_cookie(dir: &Path) -> PathBuf {
-    dir.join("Bitcoin").join("signet").join(".cookie")
+fn chain_cookie(dir: &Path, chain: &str) -> PathBuf {
+    dir.join("Bitcoin").join(chain).join(".cookie")
 }
 
 /// The Cookie file field's default: the first that exists of this OS's paths
@@ -146,14 +146,23 @@ fn signet_cookie(dir: &Path) -> PathBuf {
 /// directory `%APPDATA%\Bitcoin` exists and otherwise the `%LOCALAPPDATA%`
 /// path. `exists` says whether a file or directory exists.
 pub fn default_cookie_file(os: Os, env: &CookieEnv, exists: &dyn Fn(&Path) -> bool) -> PathBuf {
+    default_for_chain(os, env, exists, "signet")
+}
+
+fn default_for_chain(
+    os: Os,
+    env: &CookieEnv,
+    exists: &dyn Fn(&Path) -> bool,
+    chain: &str,
+) -> PathBuf {
     let home = env.home.clone().unwrap_or_default();
     match os {
-        Os::Linux => home.join(".bitcoin").join("signet").join(".cookie"),
-        Os::MacOs => signet_cookie(&home.join("Library").join("Application Support")),
+        Os::Linux => home.join(".bitcoin").join(chain).join(".cookie"),
+        Os::MacOs => chain_cookie(&home.join("Library").join("Application Support"), chain),
         Os::Windows => {
             let appdata = env.appdata.clone().unwrap_or_default();
             let local = env.local_appdata.clone().unwrap_or_default();
-            let (a, l) = (signet_cookie(&appdata), signet_cookie(&local));
+            let (a, l) = (chain_cookie(&appdata, chain), chain_cookie(&local, chain));
             if exists(&a) {
                 a
             } else if exists(&l) {
@@ -168,16 +177,17 @@ pub fn default_cookie_file(os: Os, env: &CookieEnv, exists: &dyn Fn(&Path) -> bo
 }
 
 /// This OS's cookie paths, in the order the default tries them.
-fn system_paths(os: Os, env: &CookieEnv) -> Vec<PathBuf> {
+fn system_paths(os: Os, env: &CookieEnv, chain: &str) -> Vec<PathBuf> {
     let home = env.home.clone().unwrap_or_default();
     match os {
-        Os::Linux => vec![home.join(".bitcoin").join("signet").join(".cookie")],
-        Os::MacOs => vec![signet_cookie(
+        Os::Linux => vec![home.join(".bitcoin").join(chain).join(".cookie")],
+        Os::MacOs => vec![chain_cookie(
             &home.join("Library").join("Application Support"),
+            chain,
         )],
         Os::Windows => vec![
-            signet_cookie(&env.appdata.clone().unwrap_or_default()),
-            signet_cookie(&env.local_appdata.clone().unwrap_or_default()),
+            chain_cookie(&env.appdata.clone().unwrap_or_default(), chain),
+            chain_cookie(&env.local_appdata.clone().unwrap_or_default(), chain),
         ],
     }
 }
@@ -192,19 +202,36 @@ pub fn default_cookie_file_remembered(
     env: &CookieEnv,
     exists: &dyn Fn(&Path) -> bool,
 ) -> PathBuf {
+    remembered_for_chain(remembered, os, env, exists, "signet")
+}
+
+/// Resolve remembered and platform-default cookies for a specific Core chain.
+pub fn remembered_for_chain(
+    remembered: &[PathBuf],
+    os: Os,
+    env: &CookieEnv,
+    exists: &dyn Fn(&Path) -> bool,
+    chain: &str,
+) -> PathBuf {
     if let Some(p) = remembered.iter().find(|p| exists(p)) {
         return p.clone();
     }
-    if let Some(p) = system_paths(os, env).into_iter().find(|p| exists(p)) {
+    if let Some(p) = system_paths(os, env, chain).into_iter().find(|p| exists(p)) {
         return p;
     }
     if let Some(p) = remembered.first() {
         return p.clone();
     }
-    default_cookie_file(os, env, exists)
+    default_for_chain(os, env, exists, chain)
 }
 
 /// [`default_cookie_file_remembered`] for this OS and environment.
 pub fn system_default_cookie_file_remembered(remembered: &[PathBuf]) -> PathBuf {
-    default_cookie_file_remembered(remembered, Os::this(), &CookieEnv::this(), &|p| p.exists())
+    remembered_for_chain(
+        remembered,
+        Os::this(),
+        &CookieEnv::this(),
+        &|p| p.exists(),
+        crate::node::Network::session().chain(),
+    )
 }
