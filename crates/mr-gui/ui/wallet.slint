@@ -5,7 +5,7 @@ import { GridBridge, WalletMapStrip } from "dashboard/grid.slint";
 import { Theme } from "theme.slint";
 import { FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
-import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
+import { CalendarIcon, MoveSoonMark, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
@@ -153,12 +153,15 @@ component StatePill inherits Rectangle {
     in property <string> text;
     in property <int> kind;
     height: 24px;
-    width: pill.preferred-width + 20px;
+    width: pill.preferred-width + 20px + (root.kind == 3 ? 22px : 0px);
     border-radius: Theme.r-pill;
     background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
     border-width: root.kind == 2 || root.kind == 5 ? 0px : 1px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
+    if root.kind == 3: MoveSoonMark { x: Theme.sp-6; y: (parent.height - self.height) / 2; }
     pill := Text {
+        x: root.kind == 3 ? 22px : 0px;
+        width: parent.width - self.x;
         text: root.text;
         horizontal-alignment: center;
         vertical-alignment: center;

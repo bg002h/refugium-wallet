@@ -10,7 +10,7 @@
 // Stand-in data (plan U2 decided scope): until plan A2 and A4 exist the model is
 // fed from fixtures, and no address is handed out, nothing is signed or sent.
 import { Motion, Theme } from "../theme.slint";
-import { Heading, Kicker, Icon, Dot, Panel, FocusRing, PageKeys, Paging } from "../widgets.slint";
+import { Heading, Kicker, Icon, MoveSoonMark, Dot, Panel, FocusRing, PageKeys, Paging } from "../widgets.slint";
 import { ShellBridge, Route } from "../bridge.slint";
 
 // A status tag's look (UI §7 "Epoch status tags"); `unknown` without a node.
@@ -251,7 +251,8 @@ component StatusTag inherits Rectangle {
         padding-left: 9px;
         padding-right: Theme.sp-10;
         spacing: Theme.sp-4;
-        if root.icon != DashIcon.none: DashGlyph {
+        if root.tag == EpochTag.move-soon: MoveSoonMark { y: (parent.height - self.height) / 2; }
+        if root.tag != EpochTag.move-soon && root.icon != DashIcon.none: DashGlyph {
             kind: root.icon;
             width: 13px;
             height: 13px;

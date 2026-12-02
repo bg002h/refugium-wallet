@@ -114,6 +114,20 @@ export component CalendarIcon inherits Image {
     accessible-label: root.name;
 }
 
+// The short amber arc identifies the Move soon state at badge size.
+export component MoveSoonMark inherits Rectangle {
+    width: 18px;
+    height: 18px;
+    border-radius: Theme.r-4;
+    background: #102a40;
+    accessible-role: none;
+    Image {
+        source: @image-url("../../../design/assets/small-marks/countdown-clock-shield-amber.svg");
+        image-fit: contain;
+        accessible-role: none;
+    }
+}
+
 export component StopwatchIcon inherits Image {
     in property <string> name: "Stopwatch: opens after a wait";
     in property <color> stroke: Theme.ice-light;

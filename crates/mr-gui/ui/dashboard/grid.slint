@@ -4,7 +4,7 @@
 // draws them and forwards the holder's actions (the one open-wallet entry of ShellBridge).
 import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
-import { CalendarIcon, FocusRing, IceButton, Icon, LineIcons, OriginShield, StopwatchIcon } from "../widgets.slint";
+import { CalendarIcon, FocusRing, IceButton, Icon, MoveSoonMark, OriginShield, StopwatchIcon } from "../widgets.slint";
 import { SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
@@ -442,7 +442,8 @@ component TagPill inherits Rectangle {
         padding-right: Theme.sp-8;
         spacing: Theme.sp-4;
         alignment: center;
-        if GridIcons.tag-icon(root.kind) != "": Icon {
+        if root.kind == 3: MoveSoonMark { y: (parent.height - self.height) / 2; }
+        if root.kind != 3 && GridIcons.tag-icon(root.kind) != "": Icon {
             d: GridIcons.tag-icon(root.kind);
             width: 11px;
             height: 11px;
