@@ -114,17 +114,6 @@ export component StartScreen inherits Rectangle {
                                 font-size: Theme.fs-label;
                                 color: Theme.text-muted;
                             }
-                            if NodeBridge.other-network != "": HorizontalLayout {
-                                alignment: start;
-                                IceButton {
-                                    label: "Open " + NodeBridge.other-network + " window";
-                                    enabled: !root.covered;
-                                    clicked => { NodeBridge.open-other-network(); }
-                                }
-                            }
-                            if NodeBridge.launch-error != "": Text {
-                                text: NodeBridge.launch-error; wrap: word-wrap; color: Theme.text;
-                            }
                             if root.file-line != "": start-file-line := Text {
                                 text: root.file-line;
                                 font-family: Theme.body;
@@ -210,6 +199,18 @@ export component StartScreen inherits Rectangle {
                                         enabled: !root.covered;
                                         clicked => { root.settings(); }
                                     }
+                                }
+                                if NodeBridge.other-network != "": HorizontalLayout {
+                                    alignment: center;
+                                    IceButton {
+                                        preferred-width: Theme.start-col-w;
+                                        label: "Open " + NodeBridge.other-network + " window";
+                                        enabled: !root.covered;
+                                        clicked => { NodeBridge.open-other-network(); }
+                                    }
+                                }
+                                if NodeBridge.launch-error != "": Text {
+                                    text: NodeBridge.launch-error; wrap: word-wrap; color: Theme.text;
                                 }
                             }
                         }

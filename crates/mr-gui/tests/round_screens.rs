@@ -1274,13 +1274,13 @@ fn round_entry_points() {
     assert_eq!(
         labels,
         [
-            "Open Testnet4 window",
             "Create a Refugium",
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
             "How Refugium works",
-            "Settings"
+            "Settings",
+            "Open Testnet4 window"
         ],
         "the start screen's controls"
     );

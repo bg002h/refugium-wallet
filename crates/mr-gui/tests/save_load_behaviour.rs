@@ -380,7 +380,8 @@ fn sl1_open_button() {
             "Open saved work",
             "Connect to your node",
             "How Refugium works",
-            "Settings"
+            "Settings",
+            "Open Testnet4 window"
         ]
     );
 }
