@@ -541,7 +541,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    action-screen := ActionScreen { vertical-stretch: 1; }
+                    action-screen := ActionScreen { vertical-stretch: 1; stacked: root.narrow || Theme.guided; }
                 }
             }
         }

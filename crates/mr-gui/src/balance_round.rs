@@ -609,6 +609,11 @@ fn refresh_action(
     let Some(v) = v else { return };
     let s2 = v.step2.as_ref();
     a.set_has_step2(s2.is_some());
+    a.set_review_source(s2.map_or("", |s| s.source.as_str()).into());
+    a.set_review_destination(s2.map_or("", |s| s.destination.as_str()).into());
+    a.set_review_inputs(s2.map_or("", |s| s.inputs_total.as_str()).into());
+    a.set_review_output(s2.map_or("", |s| s.output_total.as_str()).into());
+    a.set_review_fee(s2.map_or("", |s| s.network_fee.as_str()).into());
     a.set_step2_text(s2.map_or(String::new(), |s| s.lines.join("\n")).into());
     a.set_save_label(s2.map_or("", |s| s.save_label).into());
     a.set_step2_lead(s2.map_or("", |s| s.lead).into());

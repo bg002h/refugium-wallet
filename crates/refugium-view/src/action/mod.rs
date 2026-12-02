@@ -247,6 +247,12 @@ pub fn output_mark(name: &str) -> String {
 /// Step 2, "Save for signing".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step2View {
+    /// Origin, destination and values for the visual review of the built transaction.
+    pub source: String,
+    pub destination: String,
+    pub inputs_total: String,
+    pub output_total: String,
+    pub network_fee: String,
     /// Canvas Q11 (board D6): the lead under the title.
     pub lead: &'static str,
     /// The line under the buttons, before and after a save.
@@ -718,7 +724,17 @@ impl ActionModel {
             ),
             None => (Vec::new(), BACK_TO_STEP1.to_owned()),
         };
+        let epoch = crate::dashboard::format::epoch_title(self.wallet.1);
+        let source = match self.kind {
+            ActionKind::MoveIn { slot } => format!("{epoch} · variant {slot}"),
+            _ => epoch,
+        };
         Step2View {
+            source,
+            destination: s.name.clone(),
+            inputs_total: sbtc(s.built.inputs_sum),
+            output_total: sbtc(paid),
+            network_fee: sbtc(s.built.fee),
             lead: STEP2_LEAD,
             footer: BOX_LINE_MOVES,
             cancel_label: CANCEL_LABEL,

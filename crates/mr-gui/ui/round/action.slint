@@ -106,6 +106,11 @@ export global ActionBridge {
     // Step 2, "Save for signing".
     in property <bool> has-step2;
     in property <string> step2-text;
+    in property <string> review-source;
+    in property <string> review-destination;
+    in property <string> review-inputs;
+    in property <string> review-output;
+    in property <string> review-fee;
     in property <string> save-label;
     in property <string> saved-text;
     in property <string> back-label;
@@ -507,7 +512,24 @@ component ActionStepper inherits HorizontalLayout {
     }
 }
 
+component ReviewTile inherits Card {
+    in property <string> label;
+    in property <string> name;
+    in property <string> value;
+    in property <bool> transaction;
+    background: root.transaction ? Theme.panel-raised : Theme.card;
+    VerticalLayout {
+        padding: Theme.sp-12;
+        spacing: Theme.sp-6;
+        alignment: start;
+        Muted { text: root.label; }
+        Line { text: root.name; font-weight: 600; }
+        Line { text: root.value; font-family: Theme.mono; }
+    }
+}
+
 export component ActionScreen inherits Rectangle {
+    in property <bool> stacked;
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
         content-height: body.preferred-height;
@@ -766,6 +788,21 @@ export component ActionScreen inherits Rectangle {
                             font-weight: 700;
                             font-size: Theme.fs-h-modal;
                             color: Theme.text;
+                        }
+                        if ActionBridge.review-destination != "": GridLayout {
+                            spacing: Theme.sp-8;
+                            ReviewTile {
+                                row: 0; col: 0; label: "From"; name: ActionBridge.review-source; value: ActionBridge.review-inputs;
+                            }
+                            Text { row: root.stacked ? 1 : 0; col: root.stacked ? 0 : 1; text: root.stacked ? "↓" : "→"; horizontal-alignment: center; vertical-alignment: center; color: Theme.ice; }
+                            ReviewTile {
+                                row: root.stacked ? 2 : 0; col: root.stacked ? 0 : 2; transaction: true;
+                                label: "Unsigned PSBT"; name: "Network fee"; value: ActionBridge.review-fee;
+                            }
+                            Text { row: root.stacked ? 3 : 0; col: root.stacked ? 0 : 3; text: root.stacked ? "↓" : "→"; horizontal-alignment: center; vertical-alignment: center; color: Theme.ice; }
+                            ReviewTile {
+                                row: root.stacked ? 4 : 0; col: root.stacked ? 0 : 4; label: "To"; name: ActionBridge.review-destination; value: ActionBridge.review-output;
+                            }
                         }
                         action-review := SelectableText { text: ActionBridge.step2-text; }
                         if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }

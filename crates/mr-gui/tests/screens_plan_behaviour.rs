@@ -1042,7 +1042,7 @@ fn esc(app: &AppWindow) {
 fn reference_pages_show_session_and_return_to_the_opening_screen() {
     let app = dashboard_at(1440.0);
     rail_to(&app, "Signers", Route::RailSigners);
-    assert!(page_texts(&app).contains(&"No registration answers available".to_owned()));
+    assert_eq!(page_texts(&app), names(&[NV, "Close"]));
     press(&app, "Close");
     assert_eq!(route(&app), Route::Dashboard, "Close from a rail page");
     // Plates: a Recovery manual button at the top.
@@ -3273,6 +3273,9 @@ fn scpp_walk_refresh() {
         "mr's line in {:?}",
         texts_of_all(&app)
     );
+    assert_eq!(a.get_review_fee(), "0.00000141 sBTC");
+    assert_eq!(a.get_review_inputs(), "0.00200000 sBTC");
+    assert_eq!(a.get_review_output(), "0.00199859 sBTC");
     assert!(
         a.get_step2_text()
             .as_str()

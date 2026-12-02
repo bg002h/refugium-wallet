@@ -17,7 +17,6 @@ component ReferenceRow inherits VerticalLayout {
 export component ReferencePage inherits RoundPage {
     in property <Route> route;
     private property <bool> plates: route == Route.rail-plates;
-    private property <bool> signers: route == Route.rail-signers;
     private property <bool> manual: route == Route.manual-page;
     private property <bool> glossary: route == Route.glossary-page;
     // Registration and kit data only belong here when the held card matches this read.
@@ -27,13 +26,13 @@ export component ReferencePage inherits RoundPage {
         padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
-        Heading {
-            text: root.plates ? "Plates" : root.signers ? "Signers" : root.manual ? HelpBridge.row-manual
+        if root.route != Route.rail-signers: Heading {
+            text: root.plates ? "Plates" : root.manual ? HelpBridge.row-manual
                 : root.glossary ? HelpBridge.row-glossary : HelpBridge.explainer-title;
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
-        if root.plates || root.signers: VerticalLayout {
+        if root.plates: VerticalLayout {
             spacing: Theme.sp-12;
             if RestoreBridge.set-id != "": ReferenceRow { title: RestoreBridge.set-id-label; detail: RestoreBridge.set-id; }
             if root.plates: ReferenceRow {
@@ -49,20 +48,8 @@ export component ReferencePage inherits RoundPage {
                 spacing: Theme.sp-12;
                 for kit in CreateBridge.kit-cards: ReferenceRow { title: kit.title; detail: kit.count-line; }
             }
-            if root.signers: PageIntro { text: "Registration answers recorded during Create for this wallet policy."; }
-            if root.signers && (!root.same-set || CreateBridge.register-seats.length == 0): ReferenceRow {
-                title: "No registration answers available";
-                detail: "A plate check verifies recovery inputs. Signer registration answers are recorded separately in Create, under Register signers.";
-            }
-            if root.signers && root.same-set: VerticalLayout {
-                spacing: Theme.sp-12;
-                if CreateBridge.register-wallet-line != "": ReferenceRow { title: "Wallet policy"; detail: CreateBridge.register-wallet-line; }
-                for seat in CreateBridge.register-seats: ReferenceRow {
-                    title: seat.name;
-                    detail: (seat.held-by == "" ? "" : seat.held-by + " · ") + (seat.registered ? "Registered" : seat.refused ? "Refused" : "No answer recorded");
-                }
-            }
         }
+        if root.route == Route.rail-signers: SelectableText { text: ShellBridge.nv-unbuilt; font-family: Theme.body; }
         if root.manual: VerticalLayout {
             spacing: Theme.sp-14;
             PageIntro { text: "From Start, choose Open a Refugium from its plates. Have the engraved Refugium plate, key plates and available kit notes at hand."; }
