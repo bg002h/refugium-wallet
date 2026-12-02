@@ -73,7 +73,8 @@ export global Theme {
 
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).
-    out property <string> display: "Cinzel";
+    out property <string> display: dashboard-view == "Register" ? "IBM Plex Mono"
+        : dashboard-view == "Guided" ? "IBM Plex Sans" : "Cinzel";
     // Body.
     out property <string> body: "IBM Plex Sans";
     // Amounts, heights, addresses, plate strings.
@@ -107,7 +108,7 @@ export global Theme {
     // wizard heading.
     out property <length> fs-title-wizard: 30px;
     // page titles.
-    out property <length> fs-title-page: 34px;
+    out property <length> fs-title-page: dashboard-view == "Register" ? 28px : dashboard-view == "Guided" ? 38px : 34px;
 
     // UI §5.5: targets of at least 44 px.
     out property <length> min-target: 44px;
@@ -135,11 +136,11 @@ export global Theme {
 
     // Corner radii: the values the shapes used as literals (no visual change).
     out property <length> r-4: 4px;
-    out property <length> r-8: 8px;
-    out property <length> r-10: 10px;
-    out property <length> r-12: 12px;
-    out property <length> r-14: 14px;
-    out property <length> r-16: 16px;
+    out property <length> r-8: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 12px : 8px;
+    out property <length> r-10: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 14px : 10px;
+    out property <length> r-12: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 16px : 12px;
+    out property <length> r-14: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 18px : 14px;
+    out property <length> r-16: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 20px : 16px;
     out property <length> r-pill: 999px;
 
     // Addendum §3: the narrow layout stacks the sidebar above the content (UI §6).
