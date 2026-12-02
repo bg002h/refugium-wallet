@@ -68,9 +68,12 @@ component PlatesOverview inherits VerticalLayout {
                 if root.expanded-kit == i: VerticalLayout {
                     spacing: Theme.sp-6;
                     if kit.role-line != "": PageIntro { text: kit.role-line; }
-                    if kit.sealed: RowTitle { text: "Sealed kit"; }
-                    for tile in kit.tiles: SelectableText { text: tile.label + "  " + tile.mark; font-family: Theme.body; }
-                    if kit.plain: SelectableText { text: kit.notes; }
+                    for tile in kit.tiles: VerticalLayout {
+                        spacing: Theme.sp-4;
+                        SelectableText { text: tile.label + "  " + tile.mark; font-family: Theme.body; }
+                        if kit.sealed: PageIntro { text: tile.kind == 1 ? "Outside the sealed packet" : "Inside the sealed packet"; }
+                    }
+                    if kit.plain: PageIntro { text: "See the kit notes in Create for the contents."; }
                     if kit.no-card-line != "": PageIntro { text: kit.no-card-line; }
                     if kit.emergency-line != "": PageIntro { text: kit.emergency-line; }
                 }

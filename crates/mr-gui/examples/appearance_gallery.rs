@@ -60,6 +60,71 @@ fn multi_read(
     }
 }
 
+fn sample_plate_kits(app: &AppWindow) {
+    use mr_gui::ui::{CrKit, CrTile, CreateBridge, RestoreBridge};
+    let create = app.global::<CreateBridge>();
+    let restore = app.global::<RestoreBridge>();
+    let set_id = "2137a84b584e5429";
+    create.set_set_id(set_id.into());
+    restore.set_set_id(set_id.into());
+    restore.set_s5_text("The entered plates belong to this Refugium.".into());
+    restore.set_key_entry_count(2);
+    create.set_plates_total("6 plates across 2 kits".into());
+    let kits = ["Creator’s kit", "Recovery kit"].map(|title| CrKit {
+        title: title.into(),
+        count_line: "1 Refugium card · 1 seed plate · 1 key plate".into(),
+        tiles: slint::ModelRc::new(slint::VecModel::from(vec![
+            CrTile {
+                kind: 0,
+                label: "Refugium card".into(),
+                mark: "MR1".into(),
+            },
+            CrTile {
+                kind: 1,
+                label: "Seed plate".into(),
+                mark: "Seed A".into(),
+            },
+            CrTile {
+                kind: 2,
+                label: "Key plate".into(),
+                mark: "MK1".into(),
+            },
+        ])),
+        ..Default::default()
+    });
+    create.set_kit_cards(slint::ModelRc::new(slint::VecModel::from(Vec::from(kits))));
+}
+
+fn sample_engraving(app: &AppWindow) {
+    use mr_gui::ui::{CrEngraveGroup, CrEngraveRow, CrSeedRow, CreateBridge};
+    let create = app.global::<CreateBridge>();
+    create.set_bmo(false);
+    create.set_step(6);
+    create.set_page_title("Engrave the plates".into());
+    create.set_page_intro("Work through each kit with the physical plates in front of you.".into());
+    create.set_engrave_seed_rows(slint::ModelRc::new(slint::VecModel::from(vec![
+        CrSeedRow {
+            title: "Creator’s seed plate".into(),
+            mark: "Seed A".into(),
+            ticked: true,
+            ..Default::default()
+        },
+    ])));
+    let groups = ["Creator’s kit", "Recovery kit"].map(|title| CrEngraveGroup {
+        title: title.into(),
+        rows: slint::ModelRc::new(slint::VecModel::from(vec![CrEngraveRow {
+            title: "Refugium card".into(),
+            kind: "MR1".into(),
+            mark: "0011aabb".into(),
+            ..Default::default()
+        }])),
+        ..Default::default()
+    });
+    create.set_engrave_groups(slint::ModelRc::new(slint::VecModel::from(Vec::from(
+        groups,
+    ))));
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     mr_gui::grid_round::set_settings_dir(None);
     let window = screenshot::headless_window()?;
@@ -93,6 +158,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     shell.invoke_navigate(Route::CreateSetup);
     app.global::<mr_gui::ui::OverviewBridge>().set_open(false);
     save("create")?;
+    sample_engraving(&app);
+    save("engrave")?;
     shell.set_route(Route::Dashboard);
     let balance = app.global::<BalanceBridge>();
     balance.set_balance_title("Family Refugium".into());
@@ -272,6 +339,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         shell.invoke_navigate(route);
         assert_eq!(shell.get_route(), route);
+        if route == Route::RailPlates {
+            sample_plate_kits(&app);
+        }
         save(name)?;
     }
     app.hide()?;
