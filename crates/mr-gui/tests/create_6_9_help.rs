@@ -671,6 +671,14 @@ fn settings_from_start_returns_to_start_after_a_reference_page() {
     press(&app, "Back to start");
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
     assert_eq!(app_settings::appearance(), ("Cards".to_owned(), true));
+    // Later, entering Settings from a wallet's manual uses the wallet rail.
+    let shell = app.global::<ShellBridge>();
+    shell.invoke_navigate(Route::Dashboard);
+    shell.invoke_navigate(Route::ManualPage);
+    shell.invoke_navigate(Route::RailSettings);
+    assert!(shell.get_rail_shown());
+    shell.invoke_close_page();
+    assert_eq!(shell.get_route(), Route::Dashboard);
 }
 
 #[test]

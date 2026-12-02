@@ -124,15 +124,6 @@ impl AppView {
         if route.needs_profile() && self.active.is_none() {
             return Err(NavError::NoProfile);
         }
-        if route == Route::RailSettings
-            && !matches!(
-                self.route,
-                Route::RailSettings | Route::ManualPage | Route::GlossaryPage
-            )
-            && !(self.route == Route::Node && self.node_opened_from == Some(route))
-        {
-            self.settings_from_start = self.route == Route::Start;
-        }
         // The Node screen records the screen it opened from; opened again
         // while it is shown (the start-up try ending on it), the place stays
         // (D24-E32 (1)).
@@ -146,6 +137,13 @@ impl AppView {
         }
         // A page reached again by the Node screen's Continue keeps the place it was opened from.
         let page_via_node = self.route == Route::Node && self.node_opened_from == Some(route);
+        if route == Route::RailSettings && route != self.route && !page_via_node {
+            let returning_from_help = matches!(self.route, Route::ManualPage | Route::GlossaryPage)
+                && self.page_opened_from == Some(Route::RailSettings);
+            if !returning_from_help {
+                self.settings_from_start = self.route == Route::Start;
+            }
+        }
         if route != self.route
             && !page_via_node
             && matches!(
