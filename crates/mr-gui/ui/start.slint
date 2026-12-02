@@ -2,6 +2,7 @@
 // Signet profile, so no profile picker and no lost-computer report; "Open a
 // setup from its plates" and "Connect to your node", after "Create a setup"
 // (D23-3); "Open saved work" follows "Open a setup from its plates" (save/load P1c).
+import { AppearancePanel } from "appearance.slint";
 import { Motion, Theme } from "theme.slint";
 import { Brand, EntranceStep, FadeInText, IceButton, Kicker, PageKey, Paging } from "widgets.slint";
 
@@ -24,6 +25,7 @@ export component StartScreen inherits Rectangle {
     callback connect-node();
     // The three-panel intro (walk intro): Start's own button, and the focus returned to it.
     callback how-works();
+    private property <bool> appearance-open: false;
     in property <int> how-grab: 0;
     // The automatic showing closed: the first action takes the focus.
     in property <int> first-grab: 0;
@@ -187,6 +189,18 @@ export component StartScreen inherits Rectangle {
                                     how-button := IceButton { preferred-width: Theme.start-col-w; label: "How Refugium works"; enabled: !root.covered; grab: root.how-grab; clicked => { root.how-works(); } }
                                 }
                             }
+                            HorizontalLayout {
+                                alignment: center;
+                                IceButton {
+                                    label: "Appearance";
+                                    expandable: true;
+                                    expanded: root.appearance-open;
+                                    preferred-width: Theme.start-col-w;
+                                    enabled: !root.covered;
+                                    clicked => { root.appearance-open = !root.appearance-open; }
+                                }
+                            }
+                            if root.appearance-open: AppearancePanel { }
                         }
                     }
                 }

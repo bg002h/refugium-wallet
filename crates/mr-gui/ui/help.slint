@@ -8,6 +8,7 @@ import { FocusRing, Heading, IceButton, Icon, Kicker } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { Modal } from "round/modal.slint";
 import { RoundPage } from "round/parts.slint";
+import { AppearancePanel } from "appearance.slint";
 import { IntroPanels } from "intro.slint";
 
 export global HelpBridge {
@@ -659,48 +660,7 @@ export component SettingsPage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
-        Rectangle {
-            max-width: 720px;
-            background: Theme.panel;
-            border-radius: Theme.r-14;
-            border-width: 1px;
-            border-color: Theme.control-edge;
-            VerticalLayout {
-                padding: Theme.sp-20;
-                spacing: Theme.sp-12;
-                Heading { text: "Appearance"; font-size: Theme.fs-h-section; }
-                Text { text: "Design"; font-family: Theme.body; font-size: Theme.body-size; font-weight: 600; color: Theme.text; }
-                GridLayout {
-                    spacing: Theme.sp-8;
-                    for option[i] in ["Map", "Cards", "Register", "Guided"]: IceButton {
-                        row: floor(i / 2);
-                        col: mod(i, 2);
-                        primary: Theme.dashboard-view == option;
-                        label: option;
-                        spoken: self.primary ? option + ", selected" : option;
-                        clicked => { Theme.choose-appearance(option, Theme.paper); }
-                    }
-                }
-                Text {
-                    text: Theme.dashboard-view == "Map" ? "Follow wallet epochs along a time line."
-                        : Theme.dashboard-view == "Cards" ? "Browse wallet shapes as individual cards."
-                        : Theme.dashboard-view == "Register" ? "Scan compact wallet rows with monospaced headings."
-                        : "See which wallets need attention before exploring the grid.";
-                    wrap: word-wrap; font-family: Theme.body; color: Theme.text-muted; font-size: Theme.body-size;
-                }
-                Text { text: "Color theme"; font-family: Theme.body; font-size: Theme.body-size; font-weight: 600; color: Theme.text; }
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: Theme.sp-8;
-                    for option in ["Midnight", "Paper"]: IceButton {
-                        primary: Theme.paper == (option == "Paper");
-                        label: option;
-                        spoken: self.primary ? option + ", selected" : option;
-                        clicked => { Theme.choose-appearance(Theme.dashboard-view, option == "Paper"); }
-                    }
-                }
-            }
-        }
+        AppearancePanel { }
         Rectangle {
             // G5-N7: about half the page wide (the board's card is 560 px), not full width.
             max-width: 560px;
