@@ -1,4 +1,6 @@
-//! Render native screen previews against synthetic wallets and a scripted node.
+//! Render one native design and palette with synthetic wallets and an offline node.
+//! Example: `cargo run -p mr-gui --example appearance_gallery -- design/appearance-gallery/Map-Paper Map Paper`.
+//! The gallery index reads sibling directories named `<Design>-<Palette>`.
 use mr_gui::ui::{AppWindow, BalanceBridge, GridBridge, HelpBridge, Route, ShellBridge, Theme};
 use mr_gui::{screenshot, shell};
 use slint::ComponentHandle;
