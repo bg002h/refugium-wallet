@@ -31,7 +31,7 @@ component DesignChoice inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Path {
-                width: 48px; height: 40px;
+                width: 48px; height: self.width * 42 / 50;
                 viewbox-width: 50; viewbox-height: 42;
                 commands: root.drawing;
                 stroke: root.selected ? Theme.ice : Theme.text-muted;
