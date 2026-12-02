@@ -297,7 +297,7 @@ component StartFlowHeader inherits Rectangle {
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
     // do not fit side by side: the brand shows its shield only (walk1 N-8).
-    property <bool> compact: root.width < 480px;
+    property <bool> compact: root.width < 480px || (root.width < 600px && root.back-label == "Back to dashboard");
     background: Theme.panel-deep;
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
     VerticalLayout {

@@ -20,6 +20,7 @@ export component RailItem inherits Rectangle {
     in property <string> d;
     in property <bool> selected;
     in property <bool> bar;
+    in property <bool> icon-only;
     callback activated;
     min-height: bar ? Theme.min-target : Theme.rail-item-h;
     min-width: bar ? 0px : Theme.min-target;
@@ -80,8 +81,8 @@ export component RailItem inherits Rectangle {
         }
     }
     if root.bar: HorizontalLayout {
-        padding-left: Theme.sp-12;
-        padding-right: Theme.sp-14;
+        padding-left: root.icon-only ? 0px : Theme.sp-12;
+        padding-right: root.icon-only ? 0px : Theme.sp-14;
         spacing: Theme.sp-8;
         alignment: center;
         Icon {
@@ -93,7 +94,7 @@ export component RailItem inherits Rectangle {
             stroke-line-cap: round;
             stroke-line-join: round;
         }
-        Text {
+        if !root.icon-only: Text {
             text: root.label;
             vertical-alignment: center;
             font-family: Theme.body;
@@ -114,6 +115,7 @@ export component RailItem inherits Rectangle {
 // connected); the same rule as the status bar's dot.
 export component RailNodeMark inherits Rectangle {
     in property <bool> bar;
+    in property <bool> icon-only;
     // The wide form (board D7) for the 280 px step rails: the dot beside the
     // word, left-aligned, the Block line under it. The icon rail keeps the
     // centred 88 px form.
@@ -256,11 +258,11 @@ export component RailFrame inherits Rectangle {
             padding-top: Theme.sp-4;
             padding-bottom: Theme.sp-4;
             spacing: Theme.sp-4;
-            RailItem { bar: true; label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
-            RailItem { bar: true; label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
-            RailItem { bar: true; label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
-            RailItem { bar: true; label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
-            RailItem { bar: true; label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
+            RailItem { bar: true; icon-only: root.width < 600px; label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
+            RailItem { bar: true; icon-only: root.width < 600px; label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
+            RailItem { bar: true; icon-only: root.width < 600px; label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
+            RailItem { bar: true; icon-only: root.width < 600px; label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
+            RailItem { bar: true; icon-only: root.width < 600px; label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
             Rectangle { horizontal-stretch: 1; }
             RailNodeMark { bar: true; }
         }
