@@ -76,7 +76,7 @@ export component StartScreen inherits Rectangle {
             content-height: col.preferred-height;
             flicked => { Paging.scrolled += 1; }
             col := VerticalLayout {
-                padding-top: 64px;
+                padding-top: root.width < Theme.narrow-below ? Theme.sp-8 : 64px;
                 padding-bottom: 48px;
                 padding-left: Theme.sp-32;
                 padding-right: Theme.sp-32;
@@ -87,12 +87,12 @@ export component StartScreen inherits Rectangle {
                     GridLayout {
                         max-width: 960px;
                         spacing-horizontal: root.width < Theme.narrow-below ? 0px : Theme.sp-32;
-                        spacing-vertical: Theme.sp-24;
+                        spacing-vertical: root.width < Theme.narrow-below ? Theme.sp-8 : Theme.sp-24;
                         EntranceStep {
                             row: 0; col: 0;
                             step: 0;
                             play: root.fresh;
-                            spacing: 28px;
+                            spacing: root.width < Theme.narrow-below ? Theme.sp-4 : 28px;
                             Brand { }
                             Kicker { text: "START"; }
                             Text {
