@@ -1128,9 +1128,12 @@ fn scpp_wallet_header_subtitle() {
 /// SP-8 item 2: exactly one note by kind.
 #[test]
 fn scpp_wallet_notes_by_kind() {
+    let deposit = [(100_000, 6)];
     let open_body = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
     let move_them = "Move them forward to put them back under a later date.";
     let s = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen();
@@ -1144,12 +1147,16 @@ fn scpp_wallet_notes_by_kind() {
     assert!(n.solid);
     // d none: the last sentence is absent.
     let s = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::None)
         .screen();
     assert_eq!(s.note.unwrap().body, open_body);
     // Inside the lead: T-WS-06, outlined.
     let w = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_200_000)
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
     let n = w.screen().note.expect("lead note");
@@ -1166,6 +1173,8 @@ fn scpp_wallet_notes_by_kind() {
     assert!(!n.solid);
     // A calendar date: T-WS-21, T-WS-22.
     let n = Wal::new(DATE_CAL)
+        .coins(&deposit)
+        .target()
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
         .note
@@ -1178,6 +1187,8 @@ fn scpp_wallet_notes_by_kind() {
         "T-WS-21"
     );
     let n = Wal::new(DATE_CAL)
+        .coins(&deposit)
+        .target()
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
         .screen()
         .note
@@ -1189,6 +1200,8 @@ fn scpp_wallet_notes_by_kind() {
     );
     // Both dates: open with the height reached: T-WS-28; inside the lead: T-WS-29.
     let n = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
@@ -1196,6 +1209,8 @@ fn scpp_wallet_notes_by_kind() {
         .unwrap();
     assert!(n.body.starts_with("Origin opened to your heirs at block 1,260,000 or on 2033-05-18, whichever came first, and it stays open"), "T-WS-28: {}", n.body);
     let w = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_200_000)
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
     let n = w.screen().note.unwrap();
@@ -1209,6 +1224,8 @@ fn scpp_wallet_notes_by_kind() {
     );
     // Open with no `from height` lock reached: the calendar-date text.
     let n = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_000_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
@@ -1272,6 +1289,35 @@ fn scpp_wallet_notes_by_kind() {
                 .note,
             None
         );
+    }
+}
+
+/// A recheck after a full move keeps the date visible but clears the instruction to act.
+#[test]
+fn wallet_date_note_matches_remaining_coins() {
+    for paths in [DATE_H, DATE_CAL, BOTH_DATES] {
+        for kind in [Kind::Open, Kind::InsideLead] {
+            for coins in [&[][..], &[(100_000, 0)][..], &[(100_000, 1)][..]] {
+                for target in [false, true] {
+                    let mut wallet = Wal::new(paths)
+                        .coins(coins)
+                        .at(if kind == Kind::Open {
+                            1_300_000
+                        } else {
+                            1_200_000
+                        })
+                        .kind(Some(kind), FirstEpoch::Epoch(2));
+                    if target {
+                        wallet = wallet.target();
+                    }
+                    let note = wallet.screen().note.expect("keep the opening date");
+                    let confirmed = coins.iter().any(|&(_, n)| n > 0);
+                    assert!(note.body.contains("heirs"));
+                    assert_eq!(note.body.contains("Move "), confirmed && target);
+                    assert_eq!(note.heading.is_some(), confirmed && kind == Kind::Open);
+                }
+            }
+        }
     }
 }
 
