@@ -105,7 +105,7 @@ export component CalendarIcon inherits Image {
     in property <string> name: "Calendar: opens by date";
     in property <color> stroke: Theme.ice-light;
     property <bool> tinted: Theme.paper || root.stroke != Theme.ice-light;
-    source: root.tinted ? @image-url("img/calendar-shield-ink.svg") : @image-url("../../../design/assets/small-marks/calendar-shield.svg");
+    source: root.tinted ? @image-url("../../../design/assets/small-marks/calendar-shield-ink.svg") : @image-url("../../../design/assets/small-marks/calendar-shield.svg");
     colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
     height: 20px;
