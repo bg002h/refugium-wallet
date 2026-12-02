@@ -1239,7 +1239,7 @@ component Step1 inherits VerticalLayout {
         Rectangle {
             min-height: card-rows.preferred-height;
             card-rows := VerticalLayout {
-                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 276px)));
+                property <int> per-row: max(1, min(Theme.guided ? 1 : Theme.dashboard-view == "Cards" ? 2 : 3, floor((self.width + 16px) / 276px)));
                 property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
                 x: 0px;
                 y: 0px;
@@ -3194,7 +3194,7 @@ component Step5 inherits VerticalLayout {
         Rectangle {
             min-height: kit-rows.preferred-height;
             kit-rows := VerticalLayout {
-                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 266px)));
+                property <int> per-row: max(1, min(Theme.guided ? 1 : Theme.dashboard-view == "Cards" ? 2 : 3, floor((self.width + 16px) / 266px)));
                 property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
                 x: 0px;
                 y: 0px;

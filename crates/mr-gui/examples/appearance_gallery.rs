@@ -128,6 +128,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     shell.set_wallet_numeral("I".into());
     shell.set_wallet_tile_caption("15 December 2030".into());
     shell.set_wallet_subtitle_full("Opens by date".into());
+    use mr_gui::ui::{WalletActivity, WalletControl, WalletWho};
+    let model = |controls: Vec<WalletControl>| slint::ModelRc::new(slint::VecModel::from(controls));
+    let controls: Vec<_> = ["Receive", "Send", "Refresh the wait", "Move forward"]
+        .into_iter()
+        .enumerate()
+        .map(|(i, label)| WalletControl {
+            idx: i as i32,
+            label: label.into(),
+            enabled: i != 2,
+            line: if i == 2 {
+                "This wallet opens by date."
+            } else {
+                ""
+            }
+            .into(),
+            ..Default::default()
+        })
+        .collect();
+    shell.set_wallet_action_controls(model(controls[2..].to_vec()));
+    shell.set_wallet_controls(model(controls));
+    shell.set_wallet_who(slint::ModelRc::new(slint::VecModel::from(vec![
+        WalletWho {
+            who: "Owner".into(),
+            when: "Any time".into(),
+        },
+        WalletWho {
+            who: "Heir".into(),
+            when: "From 15 December 2030".into(),
+        },
+    ])));
+    shell.set_wallet_activity_heading("Activity".into());
+    shell.set_wallet_activity(slint::ModelRc::new(slint::VecModel::from(vec![
+        WalletActivity {
+            what: "Deposit".into(),
+            when: "10 confirmations".into(),
+            received: true,
+            amount: "0.60000000 sBTC".into(),
+            opens: "15 December 2030".into(),
+            ..Default::default()
+        },
+    ])));
     save("wallet")?;
 
     shell.set_route(Route::RoundMoveForward);
@@ -152,7 +193,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     a.set_pic_into_epoch("Epoch II".into());
     a.set_pic_into_amount("0.60000000 sBTC".into());
     a.set_transfer_inputs("0.60000000 sBTC".into());
-    a.set_transfer_output("0.60000000 sBTC minus the network fee".into());
+    a.set_transfer_output("0.59999600 sBTC (estimated)".into());
     a.set_fee("2".into());
     save("move-forward")?;
     for (route, title) in [
@@ -169,7 +210,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             .into(),
         );
-        a.set_has_picture(false);
+        a.set_has_picture(route == Route::RoundRefresh);
+        if route == Route::RoundRefresh {
+            a.set_pic_before_head("Current wait".into());
+            a.set_pic_after_head("After confirmation".into());
+            a.set_pic_before(mr_gui::ui::PicTile {
+                ring: true,
+                big: "6".into(),
+                small: "of 12 months".into(),
+                left: "left".into(),
+                ..Default::default()
+            });
+            a.set_pic_after(mr_gui::ui::PicTile {
+                ring: true,
+                arc_full: true,
+                big: "12".into(),
+                small: "of 12 months".into(),
+                left: "left".into(),
+                ..Default::default()
+            });
+            a.set_pic_before_caption("Existing deposit".into());
+            a.set_pic_after_caption("New deposit in the same wallet".into());
+        }
         a.set_has_view(true);
         a.set_box_heading(refugium_view::action::BOX_HEADING.into());
         a.set_box_lines(slint::ModelRc::new(slint::VecModel::from(vec![
