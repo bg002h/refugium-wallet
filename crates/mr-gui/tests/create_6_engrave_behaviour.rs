@@ -331,6 +331,16 @@ fn c6ep_part3_lines_screen() {
         .flat_map(|g| g.rows.iter().map(|r| r.handshake.to_string()))
         .collect();
     assert_eq!(got, handshakes);
+    assert!(shows_line(&app, handshakes[0]));
+    assert!(!shows_line(&app, handshakes[2]));
+    by_role(&app, AccessibleRole::Button, "Next kit")
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert!(shows_line(&app, handshakes[2]));
+    assert!(!shows_line(&app, handshakes[0]));
+    by_role(&app, AccessibleRole::Button, "All kits")
+        .unwrap()
+        .invoke_accessible_default_action();
     for h in handshakes {
         assert!(shows_line(&app, h), "{h}");
     }

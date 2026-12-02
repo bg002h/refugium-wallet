@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { Heading, IceButton } from "widgets.slint";
+import { Heading, IceButton, Panel } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { RoundPage, SelectableText, RowTitle, PageIntro } from "round/parts.slint";
 import { RestoreBridge } from "round/restore.slint";
@@ -12,6 +12,71 @@ component ReferenceRow inherits VerticalLayout {
     spacing: Theme.sp-4;
     RowTitle { text: root.title; }
     SelectableText { text: root.detail; font-family: Theme.body; color: Theme.text-muted; }
+}
+
+component PlatesOverview inherits VerticalLayout {
+    in property <bool> same-set;
+    private property <int> expanded-kit: -1;
+    private property <bool> show-identifiers: false;
+    spacing: Theme.sp-18;
+    Panel {
+        VerticalLayout {
+            padding: Theme.sp-16;
+            spacing: Theme.sp-8;
+            RowTitle { text: "Plate check"; }
+            SelectableText {
+                text: RestoreBridge.s5-text != "" ? RestoreBridge.s5-text : "Open your Refugium from its plates, then run Check.";
+                font-family: Theme.body;
+                color: RestoreBridge.s5-amber ? Theme.amber : Theme.text;
+            }
+            if RestoreBridge.s5-tie != "": SelectableText { text: RestoreBridge.s5-tie; font-family: Theme.body; color: Theme.amber; }
+            for warning in RestoreBridge.s5-warnings: SelectableText { text: warning; font-family: Theme.body; color: Theme.amber; }
+            if RestoreBridge.key-entry-count > 0 || RestoreBridge.seat-entry-count > 0: PageIntro {
+                text: "Recovery inputs · " + RestoreBridge.key-entry-count + (RestoreBridge.key-entry-count == 1 ? " key plate entry" : " key plate entries") + " · " + RestoreBridge.seat-entry-count + (RestoreBridge.seat-entry-count == 1 ? " seat check" : " seat checks");
+            }
+            if RestoreBridge.set-id != "" || RestoreBridge.card-digest != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: root.show-identifiers ? "Hide identifiers" : "Show identifiers";
+                    expandable: true; expanded: root.show-identifiers;
+                    clicked => { root.show-identifiers = !root.show-identifiers; }
+                }
+            }
+            if root.show-identifiers && RestoreBridge.set-id != "": ReferenceRow { title: RestoreBridge.set-id-label; detail: RestoreBridge.set-id; }
+            if root.show-identifiers && RestoreBridge.card-digest != "": ReferenceRow { title: RestoreBridge.card-digest-label; detail: RestoreBridge.card-digest; }
+        }
+    }
+    if root.same-set && CreateBridge.kit-cards.length > 0: VerticalLayout {
+        spacing: Theme.sp-8;
+        RowTitle { text: "Plate kits"; }
+        if CreateBridge.plates-total != "": PageIntro { text: CreateBridge.plates-total; }
+        for kit[i] in CreateBridge.kit-cards: Panel {
+            VerticalLayout {
+                padding: Theme.sp-16;
+                spacing: Theme.sp-8;
+                RowTitle { text: kit.title; }
+                if kit.count-line != "": PageIntro { text: kit.count-line; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: root.expanded-kit == i ? "Hide contents" : "Show contents";
+                        spoken: self.label + ", " + kit.title;
+                        expandable: true; expanded: root.expanded-kit == i;
+                        clicked => { root.expanded-kit = root.expanded-kit == i ? -1 : i; }
+                    }
+                }
+                if root.expanded-kit == i: VerticalLayout {
+                    spacing: Theme.sp-6;
+                    if kit.role-line != "": PageIntro { text: kit.role-line; }
+                    if kit.sealed: RowTitle { text: "Sealed kit"; }
+                    for tile in kit.tiles: SelectableText { text: tile.label + "  " + tile.mark; font-family: Theme.body; }
+                    if kit.plain: SelectableText { text: kit.notes; }
+                    if kit.no-card-line != "": PageIntro { text: kit.no-card-line; }
+                    if kit.emergency-line != "": PageIntro { text: kit.emergency-line; }
+                }
+            }
+        }
+    }
 }
 
 export component ReferencePage inherits RoundPage {
@@ -32,23 +97,7 @@ export component ReferencePage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
-        if root.plates: VerticalLayout {
-            spacing: Theme.sp-12;
-            if RestoreBridge.set-id != "": ReferenceRow { title: RestoreBridge.set-id-label; detail: RestoreBridge.set-id; }
-            if root.plates: ReferenceRow {
-                title: "Plate check";
-                detail: RestoreBridge.s5-text != "" ? RestoreBridge.s5-text : "Open the Refugium from its plates and run Check to see the result here.";
-            }
-            if root.plates && RestoreBridge.card-digest != "": ReferenceRow { title: RestoreBridge.card-digest-label; detail: RestoreBridge.card-digest; }
-            if root.plates: ReferenceRow {
-                title: "Recovery inputs";
-                detail: RestoreBridge.key-entry-count + " key plate entries · " + RestoreBridge.seat-entry-count + " seat check entries";
-            }
-            if root.plates && root.same-set: VerticalLayout {
-                spacing: Theme.sp-12;
-                for kit in CreateBridge.kit-cards: ReferenceRow { title: kit.title; detail: kit.count-line; }
-            }
-        }
+        if root.plates: PlatesOverview { same-set: root.same-set; }
         if root.route == Route.rail-signers: SelectableText { text: ShellBridge.nv-unbuilt; font-family: Theme.body; }
         if root.manual: VerticalLayout {
             spacing: Theme.sp-14;

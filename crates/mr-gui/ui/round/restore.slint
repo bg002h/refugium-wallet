@@ -165,6 +165,7 @@ component Step2 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Refugium plate";
+        intro: "Enter the mr1 strings together, in the order shown on your Refugium plate.";
     }
     VerticalLayout {
         spacing: Theme.sp-18;
@@ -194,12 +195,14 @@ component Step3 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Key plates";
+        intro: "Use one entry per physical key plate. Keep all mk1 strings from that plate together.";
     }
     VerticalLayout {
         spacing: Theme.sp-18;
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.plates: VerticalLayout {
             spacing: Theme.sp-4;
+            if RestoreBridge.plates.length > 1: Muted { text: "Plate " + (i + 1) + " of " + RestoreBridge.plates.length; }
             GuardedField {
                 label: RestoreBridge.plate-label;
                 multi-line: true;

@@ -1053,6 +1053,7 @@ fn reference_pages_show_session_and_return_to_the_opening_screen() {
         "Plates"
     );
     assert!(page_texts(&app).contains(&"Plate check".to_owned()));
+    press(&app, "Show identifiers");
     assert!(
         page_texts(&app).contains(
             &app.global::<mr_gui::ui::RestoreBridge>()
