@@ -63,7 +63,8 @@ fn start_screen_lists_every_profile() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Appearance"
         ]
     );
 }
