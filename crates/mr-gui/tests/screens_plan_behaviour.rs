@@ -4074,9 +4074,11 @@ fn g5_n7_settings_rows_are_list_rows() {
         (b.y - a.y - h).abs() <= 2.0 && (b.x - a.x).abs() < 0.5,
         "the second row sits under the first, one row height apart (rows {a:?} {b:?}, height {h})"
     );
-    // The card holds the rows with 20 px of padding: its right edge is at most 60 % of 1440 px.
-    let right = a.x + r[0].size().width + 20.0;
-    assert!(right <= 0.6 * 1440.0, "the card's right edge is at {right}");
+    // The Help card occupies the second column on a wide display. Its rows
+    // keep the card's 20 px side padding and the 560 px maximum width.
+    let card_width = r[0].size().width + 40.0;
+    assert!(card_width <= 561.0, "the Help card is {card_width} px wide");
+    assert!(a.x > 720.0 && a.x + r[0].size().width <= 1440.0);
     // Both still navigate.
     r[0].invoke_accessible_default_action();
     pump_until(&app, "manual", |_| true);
