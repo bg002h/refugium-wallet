@@ -247,11 +247,15 @@ pub fn output_mark(name: &str) -> String {
 /// Step 2, "Save for signing".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step2View {
-    /// Origin, destination and values for the visual review of the built transaction.
+    /// Wallet providing the inputs.
     pub source: String,
+    /// Destination shown in the transaction review.
     pub destination: String,
+    /// Formatted sum of the built transaction's inputs.
     pub inputs_total: String,
+    /// Formatted sum of the built transaction's outputs.
     pub output_total: String,
+    /// Formatted fee for the built transaction.
     pub network_fee: String,
     /// Canvas Q11 (board D6): the lead under the title.
     pub lead: &'static str,
