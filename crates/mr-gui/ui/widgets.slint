@@ -101,36 +101,28 @@ export component HoverTip inherits Rectangle {
     }
 }
 
-// The calendar line icon: a date refuge or a date wallet. Named as on the board by `name`.
-export component CalendarIcon inherits Path {
+export component CalendarIcon inherits Image {
     in property <string> name: "Calendar: opens by date";
-    commands: LineIcons.calendar;
-    viewbox-width: 24;
-    viewbox-height: 24;
+    in property <color> stroke: Theme.ice-light;
+    property <bool> tinted: Theme.paper || root.stroke != Theme.ice-light;
+    source: root.tinted ? @image-url("img/calendar-shield-ink.svg") : @image-url("../../../design/assets/small-marks/calendar-shield.svg");
+    colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
     height: 20px;
-    fill: transparent;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    stroke: Theme.ice-light;
+    image-fit: contain;
     accessible-role: image;
     accessible-label: root.name;
 }
 
-// The stopwatch line icon: a wait refuge or a wait wallet.
-export component StopwatchIcon inherits Path {
+export component StopwatchIcon inherits Image {
     in property <string> name: "Stopwatch: opens after a wait";
-    commands: LineIcons.stopwatch;
-    viewbox-width: 24;
-    viewbox-height: 24;
+    in property <color> stroke: Theme.ice-light;
+    property <bool> tinted: Theme.paper || root.stroke != Theme.ice-light;
+    source: root.tinted ? @image-url("../../../design/assets/small-marks/clock-shield.svg") : @image-url("../../../design/assets/small-marks/clock-shield.svg");
+    colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
     height: 20px;
-    fill: transparent;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    stroke: Theme.ice-light;
+    image-fit: contain;
     accessible-role: image;
     accessible-label: root.name;
 }
@@ -527,21 +519,14 @@ export component IceGround inherits Rectangle {
     }
 }
 
-// The shield cropped from the logo concept, as in the mockup.
-export component Shield inherits Rectangle {
+export component Shield inherits Image {
     in property <float> scale: 1.0;
     width: 56px * root.scale;
     height: 62px * root.scale;
-    clip: true;
-    Image {
-        source: @image-url("img/logo.png");
-        x: -31px * root.scale;
-        y: -15px * root.scale;
-        width: 117px * root.scale;
-        image-rendering: smooth;
-        accessible-role: image;
-        accessible-label: "Refugium Wallet shield";
-    }
+    source: @image-url("../../../design/assets/small-marks/faceted-shield.svg");
+    image-fit: contain;
+    accessible-role: image;
+    accessible-label: "Refugium Wallet shield";
 }
 
 export component Brand inherits HorizontalLayout {
@@ -553,13 +538,26 @@ export component Brand inherits HorizontalLayout {
     if !root.compact: VerticalLayout {
         alignment: center;
         spacing: Theme.sp-2;
-        Text {
-            text: "REFUGIUM WALLET";
-            font-family: Theme.display;
-            font-weight: 700;
-            font-size: Theme.fs-h-section;
-            letter-spacing: 2.4px;
-            color: Theme.text;
+        HorizontalLayout {
+            spacing: Theme.sp-6;
+            alignment: start;
+            Image {
+                source: @image-url("../../../design/assets/small-marks/inline-refugium.svg");
+                width: 88px;
+                height: 24px;
+                colorize: Theme.text;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: "Refugium";
+            }
+            Text {
+                text: "Wallet";
+                font-family: Theme.body;
+                font-size: Theme.fs-h-section;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
         }
         Text {
             text: "TIMELOCKED COLD STORAGE";
