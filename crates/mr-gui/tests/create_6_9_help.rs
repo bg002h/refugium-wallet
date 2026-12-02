@@ -658,6 +658,26 @@ fn open_settings(app: &AppWindow) {
 }
 
 #[test]
+fn settings_design_and_palette_are_independent_and_persist() {
+    let (app, _installed, _id, _core) = dashboard("appearance", true);
+    open_settings(&app);
+    press(&app, "Register");
+    press(&app, "Paper");
+    press(&app, "Guided");
+    mr_gui::app_settings::reset();
+    assert_eq!(
+        mr_gui::app_settings::appearance(),
+        ("Guided".to_owned(), true)
+    );
+    press(&app, "Midnight");
+    assert_eq!(
+        app.global::<mr_gui::ui::Theme>().get_dashboard_view(),
+        "Guided"
+    );
+    assert!(!app.global::<mr_gui::ui::Theme>().get_paper());
+}
+
+#[test]
 fn c69_off_modal() {
     let (app, _i, _id, _sc) = dashboard("off_modal", true);
     open_settings(&app);

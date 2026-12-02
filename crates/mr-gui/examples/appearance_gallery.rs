@@ -62,11 +62,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     mr_gui::grid_round::set_settings_dir(None);
     let window = screenshot::headless_window()?;
     let app = AppWindow::new()?;
-    let fixture = refugium_node::fake::ScriptedCore::new();
     let session = shell::install_round(
         &app,
         refugium_view::fixtures::profiles(),
-        Box::new(fixture.factory()),
+        screenshot::no_node(),
         Rc::new(mr_gui::clock::InstantClock::new()),
     );
     let mut args = std::env::args().skip(1);
@@ -221,7 +220,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let view = shell::install(
             &app,
             refugium_view::fixtures::profiles(),
-            Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+            screenshot::no_node(),
             Rc::new(mr_gui::clock::InstantClock::new()),
         );
         (shot.set)(&view, &app);

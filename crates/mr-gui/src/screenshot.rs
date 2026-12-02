@@ -227,7 +227,7 @@ pub const SHOTS: &[Shot] = &[
 /// "Test seams"). A release build has no ScriptedCore (it is compiled only
 /// with debug assertions), so there the harness gets a Core that answers no
 /// call either; the harness runs no job, so neither is ever asked.
-fn no_node() -> crate::node_screen::NodeFactory {
+pub fn no_node() -> crate::node_screen::NodeFactory {
     #[cfg(debug_assertions)]
     {
         Box::new(refugium_node::fake::ScriptedCore::new().factory())
