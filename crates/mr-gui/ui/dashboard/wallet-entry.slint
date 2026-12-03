@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
-import { GridPanel, GridBridge, GridCellItem, GridRowItem } from "grid.slint";
+import { GridBridge, GridCellItem } from "grid.slint";
 import { ShellBridge } from "../bridge.slint";
-import { IceButton, CalendarIcon, StopwatchIcon, Heading, FocusRing } from "../widgets.slint";
+import { CalendarIcon, StopwatchIcon, Heading, FocusRing } from "../widgets.slint";
 import { PanelFocus } from "../round/parts.slint";
 
 component Caption inherits Text {
@@ -20,6 +20,9 @@ export component WalletEntry inherits Rectangle {
     min-height: max(Theme.min-target, details.preferred-height);
     background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.panel-raised : transparent;
     border-radius: root.tile ? Theme.r-4 : 0px;
+    if root.ledger && GridBridge.map-has-selection && GridBridge.map-selection.k == root.cell.k && GridBridge.map-selection.e == root.cell.e: Rectangle {
+        y: parent.height - 1px; height: 1px; background: Theme.ice;
+    }
     if root.tile && root.cell.empty: Rectangle { x: 0px; y: 0px; width: 1px; background: Theme.line-soft; }
     accessible-role: button;
     accessible-label: root.cell.name;

@@ -26,10 +26,9 @@ export component RefugeLabel inherits Rectangle {
             GridBridge.select-station(c.k,c.e);
         }
     }
-    accessible-role: root.index-entry ? AccessibleRole.button : AccessibleRole.none;
-    accessible-label: root.index-entry ? root.refuge.name : "";
-    accessible-action-default => { root.pick(); }
     if root.index-entry: entry-focus := FocusScope {
+        accessible-role: button; accessible-label: root.refuge.name;
+        accessible-action-default => { root.pick(); }
         key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pick(); return accept; } reject }
         if self.has-focus: Rectangle { border-width: 2px; border-color: Theme.ice; }
     }

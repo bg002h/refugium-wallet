@@ -5,10 +5,9 @@ import { StationMap } from "station-map.slint";
 // Alternate presentations consume the grid's read model. All wallet actions go
 // through the same shell callback as the timeline.
 import { Theme } from "../theme.slint";
-import { GridPanel, GridBridge, GridCellItem, GridRowItem } from "grid.slint";
+import { GridPanel, GridBridge } from "grid.slint";
 import { ShellBridge } from "../bridge.slint";
-import { IceButton, CalendarIcon, StopwatchIcon, Heading, FocusRing } from "../widgets.slint";
-import { PanelFocus } from "../round/parts.slint";
+import { IceButton, CalendarIcon, StopwatchIcon, Heading } from "../widgets.slint";
 
 component Caption inherits Text {
     font-family: Theme.body;
