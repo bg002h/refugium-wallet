@@ -889,6 +889,28 @@ fn vmp_step1_picture_cases() {
     assert!(p.time_line.is_none());
 }
 
+#[test]
+fn move_in_previews_the_variants_calendar_lock() {
+    for (paths, caption) in [
+        (
+            "@0 any time; @1 from 2030-12-15",
+            "Calendar date · 2030-12-15".to_owned(),
+        ),
+        (
+            "@0 any time; @1 from height 1,260,000; @1 from 2030-12-15",
+            format!(
+                "Opens to your heirs at {}\nCalendar date · 2030-12-15",
+                blk(1_260_000)
+            ),
+        ),
+    ] {
+        let mut f =
+            fx(Spec::kind(1, "deposits", MAIN_52).with_variant(1, paths, &[("0.02000000", 2)]));
+        f.open(1);
+        assert_eq!(f.view().picture.unwrap().before_caption, caption);
+    }
+}
+
 /// VM-6 item 5 (plan row): the conditions of the rows.
 #[test]
 fn vmp_step1_details_conditions() {

@@ -343,10 +343,10 @@ fn amount_pair(existing: u64, moved: u64) -> String {
 }
 
 /// Keep exact calendar readings distinct from the estimate for a block height.
-fn date_caption(r: &Reading, f: &Facts) -> String {
+fn date_caption(r: &Reading, dating: Dating) -> String {
     let mut caption = r.epoch_date.map_or_else(String::new, |h| {
         let mut value = format!("Opens to your heirs at {}", format::block(h));
-        if let Some(a) = u64::try_from(h).ok().and_then(|h| about(h, f)) {
+        if let Some(a) = format::about_when(h, dating) {
             value.push_str(&format!(", {a}"));
         }
         value
@@ -370,7 +370,7 @@ fn target_after(f: &Facts, e: u64) -> (TileView, String) {
             let (tile, caption, _) = after_tile(rt, f, e, months(wait), wait, false);
             (tile, caption)
         }
-        Some(rt) => (calendar(f.t, false), date_caption(rt, f)),
+        Some(rt) => (calendar(f.t, false), date_caption(rt, tip(f))),
         None => (calendar(f.t, false), String::new()),
     }
 }
@@ -415,12 +415,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             } else {
                 match before_wait(&r, f) {
                     Some((t, c, _)) => (t, c),
-                    None => (
-                        calendar(f.e, false),
-                        r.epoch_date
-                            .map(|h| format!("Opens to your heirs at {}", format::block(h)))
-                            .unwrap_or_default(),
-                    ),
+                    None => (calendar(f.e, false), date_caption(&r, Dating::Unknown)),
                 }
             };
             let (after, after_caption) = target_after(f, f.e);
@@ -444,7 +439,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let (before, before_caption) = match before_wait(&r, f) {
                 Some((t, c, _)) => (t, c),
                 None if src_open => (calendar(f.e, true), OPEN_NOW.to_owned()),
-                None => (calendar(f.e, false), date_caption(&r, f)),
+                None => (calendar(f.e, false), date_caption(&r, tip(f))),
             };
             let (after, after_caption) = target_after(f, f.t);
             Some(PictureView {
