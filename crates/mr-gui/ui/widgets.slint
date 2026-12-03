@@ -521,7 +521,7 @@ export component IceGround inherits Rectangle {
     background: Theme.ground;
     clip: true;
     Rectangle {
-        opacity: root.glow-shown;
+        opacity: Theme.register ? 0 : Theme.cards ? 0.35 * root.glow-shown : root.glow-shown;
         x: root.glow-x - 700px;
         y: -520px;
         width: 1400px;

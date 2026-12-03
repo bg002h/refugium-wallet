@@ -14,12 +14,17 @@ export global Theme {
     in property <bool> paper;
     in property <string> dashboard-view: "Map";
     out property <bool> guided: dashboard-view == "Guided";
-    out property <length> page-inset: dashboard-view == "Register" ? sp-18 : sp-32;
+    out property <bool> register: dashboard-view == "Register";
+    out property <bool> cards: dashboard-view == "Cards";
+    out property <length> page-inset: register ? sp-18 : cards ? sp-24 : guided ? 36px : sp-32;
     callback choose-view(string);
     callback choose-paper(bool);
     // --- UI §5.1, by the spec's token names ---
     // Window background; soft radial glow at the top.
-    out property <color> ground: paper ? #f6f5ec : #050B17;
+    out property <color> ground: register ? (paper ? #fafaf4 : #0a111b)
+        : cards ? (paper ? #e5ebe7 : #101d30)
+        : guided ? (paper ? #f5f1e9 : #101928)
+        : paper ? #f6f5ec : #050B17;
     out property <color> glow: paper ? #edf2e7 : #0F2A4D;
     // Cards and sections.
     out property <color> panel: paper ? #fffef7 : #0B1628;
@@ -52,6 +57,7 @@ export global Theme {
 
     // --- Decorative shades from the approved mockup (the Slint spike) ---
     out property <color> panel-deep: paper ? #ecf1e8 : #081121;
+    out property <color> notice: paper ? panel-raised : #0E2240;
     out property <color> card: paper ? #ffffff : #0D1A30;
     out property <color> nav-active: paper ? #deebe1 : #102442;
     out property <color> nav-hover: paper ? #e5efe7 : #0B1A31;
@@ -77,7 +83,7 @@ export global Theme {
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).
     out property <string> display: dashboard-view == "Register" ? "IBM Plex Mono"
-        : dashboard-view == "Guided" ? "IBM Plex Sans" : "Cinzel";
+        : (guided || cards) ? "IBM Plex Sans" : "Cinzel";
     // Body.
     out property <string> body: "IBM Plex Sans";
     // Amounts, heights, addresses, plate strings.

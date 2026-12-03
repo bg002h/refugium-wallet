@@ -702,6 +702,32 @@ fn settings_design_and_palette_are_independent_and_persist() {
 }
 
 #[test]
+fn settings_style_the_node_screen_after_navigation() {
+    let (app, _installed, _id, _core) = dashboard("appearance_node", true);
+    for (design, palette, family) in [
+        ("Cards", "Paper", "IBM Plex Sans"),
+        ("Register", "Midnight", "IBM Plex Mono"),
+    ] {
+        open_settings(&app);
+        press(&app, design);
+        press(&app, palette);
+        app.global::<ShellBridge>().invoke_navigate(Route::Node);
+        pump(&app);
+        let title = text_items(app.window())
+            .into_iter()
+            .find(|item| item.text == "Node" && item.within("NodeForm"))
+            .expect("visible node page title");
+        assert_eq!(title.family.as_deref(), Some(family));
+        let text = if palette == "Paper" {
+            0x182e32
+        } else {
+            0xe8f3ff
+        };
+        assert_eq!(title.color.as_argb_encoded(), 0xff00_0000 | text);
+    }
+}
+
+#[test]
 fn c69_off_modal() {
     let (app, _i, _id, _sc) = dashboard("off_modal", true);
     open_settings(&app);

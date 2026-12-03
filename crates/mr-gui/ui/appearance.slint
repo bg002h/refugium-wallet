@@ -69,14 +69,14 @@ export component AppearancePanel inherits Rectangle {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
         Heading { text: "Appearance"; font-size: Theme.fs-h-section; }
-        Text { text: "Dashboard design"; font-family: Theme.body; font-size: Theme.body-size; font-weight: 600; color: Theme.text; }
+        Text { text: "Wallet design"; font-family: Theme.body; font-size: Theme.body-size; font-weight: 600; color: Theme.text; }
         GridLayout {
             spacing: Theme.sp-8;
             for option[i] in [
-                { name: "Map", detail: "Follow refuges across epochs.", drawing: "M3 21h43m-6-5 6 5-6 5M11 14l6 7-6 7-6-7zM29 14l6 7-6 7-6-7z" },
-                { name: "Cards", detail: "Browse one wallet per card.", drawing: "M3 5h19v14H3zM28 5h19v14H28zM3 24h19v14H3zM28 24h19v14H28zM7 10h9m16 0h9M7 29h9m16 0h9" },
-                { name: "Register", detail: "Scan a compact list of wallets.", drawing: "M3 6h44v30H3zM3 14h44M3 22h44M3 29h44M16 6v30" },
-                { name: "Guided", detail: "Find wallets that need attention.", drawing: "M3 5h44v12H3zM7 11h3m4 0h24M4 24h5m5 0h29M4 33h5m5 0h22" }
+                { name: "Map", detail: "Classic headings and an epoch timeline.", drawing: "M3 21h43m-6-5 6 5-6 5M11 14l6 7-6 7-6-7zM29 14l6 7-6 7-6-7z" },
+                { name: "Cards", detail: "Rounded panels and a card for each wallet.", drawing: "M3 5h19v14H3zM28 5h19v14H28zM3 24h19v14H3zM28 24h19v14H28zM7 10h9m16 0h9M7 29h9m16 0h9" },
+                { name: "Register", detail: "Compact margins and a wallet ledger.", drawing: "M3 6h44v30H3zM3 14h44M3 22h44M3 29h44M16 6v30" },
+                { name: "Guided", detail: "Roomier pages and wallets grouped by priority.", drawing: "M3 5h44v12H3zM7 11h3m4 0h24M4 24h5m5 0h29M4 33h5m5 0h22" }
             ]: DesignChoice {
                 row: root.compact ? i : floor(i / 2);
                 col: root.compact ? 0 : mod(i, 2);

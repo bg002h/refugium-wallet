@@ -22,13 +22,17 @@ fn grid_text(id: &str) -> slint::SharedString {
     refugium_view::dashboard::grid::texts::t(id).into()
 }
 
+pub(crate) fn load_appearance(theme: &ui::Theme<'_>) {
+    let (view, paper) = app_settings::appearance();
+    theme.set_dashboard_view(view.into());
+    theme.set_paper(paper);
+}
+
 /// Set the texts and the stored switch, and take the bridge's callbacks.
 pub fn install(app: &AppWindow) {
     let b = app.global::<HelpBridge>();
     let theme = app.global::<ui::Theme>();
-    let (view, paper) = app_settings::appearance();
-    theme.set_dashboard_view(view.into());
-    theme.set_paper(paper);
+    load_appearance(&theme);
     let weak = app.as_weak();
     theme.on_choose_view(move |view| {
         if let Some(app) = weak.upgrade() {

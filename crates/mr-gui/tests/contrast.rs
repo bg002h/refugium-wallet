@@ -58,12 +58,20 @@ fn check_palette(paper: bool) {
     let app = AppWindow::new().unwrap();
     let t = app.global::<Theme>();
     t.set_paper(paper);
+    for design in ["Map", "Register", "Guided", "Cards"] {
+        t.set_dashboard_view(design.into());
+        check_design(&t);
+    }
+}
+
+fn check_design(t: &Theme<'_>) {
     // Grounds text and controls sit on.
     let grounds = [
         ("ground", t.get_ground()),
         ("glow", t.get_glow()),
         ("panel", t.get_panel()),
         ("panel-raised", t.get_panel_raised()),
+        ("notice", t.get_notice()),
         ("panel-deep", t.get_panel_deep()),
         ("card", t.get_card()),
         ("nav-active", t.get_nav_active()),
