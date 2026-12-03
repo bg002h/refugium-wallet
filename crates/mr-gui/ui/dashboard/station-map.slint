@@ -119,7 +119,7 @@ export component StationMap inherits VerticalLayout {
                 cell: cell; wait: cell.wait;
                 reveal => { root.reveal(self.x,self.width); }
             }
-            Text { x: parent.width - 14px; width: 14px; text: "›"; color: Theme.ice; font-size: 24px; vertical-alignment: center; }
+            Text { x: parent.width - 14px; width: 14px; text: "›"; color: Theme.ice; font-size: Theme.fs-numeral; vertical-alignment: center; }
         }
     }
     if root.full > root.track + 1px: HorizontalLayout {
