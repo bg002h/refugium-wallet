@@ -3643,3 +3643,25 @@ fn paper_map_selects_reorders_and_inspects_the_same_wallet() {
     assert_eq!(app.global::<ShellBridge>().get_wallet_k(), station.k);
     assert_eq!(app.global::<ShellBridge>().get_wallet_e(), station.e);
 }
+
+#[test]
+fn paper_map_refresh_replaces_a_missing_station_and_clears_an_ended_read() {
+    let app = dashboard_at(1200.);
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    let mut read = multi_read(
+        &["Family reserve", "Continuity"],
+        &[(0, 1, 100), (1, 1, 200)],
+    );
+    mr_gui::grid_round::show(&app, Some(&read));
+    let grid = bridge(&app);
+    grid.invoke_select_station(1, 1);
+    assert_eq!(grid.get_map_selection().k, 1);
+    read.wallets.retain(|w| w.k == 0);
+    read.refuges.truncate(1);
+    mr_gui::grid_round::show(&app, Some(&read));
+    assert!(grid.get_map_has_selection());
+    assert_eq!(grid.get_map_selection().k, 0);
+    mr_gui::grid_round::show(&app, None);
+    assert!(!grid.get_map_has_selection());
+}
