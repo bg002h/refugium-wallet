@@ -118,23 +118,28 @@ fn save_remembered(ctl: &NodeCtl) {
     }
 }
 
-/// Each window has its own launcher, GUI worker and immutable network/profile.
-fn open_network_window(network: Network) -> std::io::Result<()> {
-    use std::process::{Command, Stdio};
-    let mut cmd = Command::new(std::env::current_exe()?);
-    cmd.arg("--network")
-        .arg(network.chain())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    if let Some(display) = std::env::var_os(crate::args::HOST_WAYLAND_DISPLAY_VAR) {
-        cmd.env("WAYLAND_DISPLAY", display);
+fn other_network(network: Network) -> Network {
+    if network == Network::testnet4() {
+        Network::signet()
+    } else {
+        Network::testnet4()
     }
-    let mut child = cmd.spawn()?;
-    std::thread::spawn(move || {
-        let _ = child.wait();
+}
+
+/// A new window should start with the renderer that worked for this one.
+pub(crate) fn install_network_launcher(app: &AppWindow, renderer: crate::launcher::Renderer) {
+    let other = other_network(Network::session());
+    let bridge = app.global::<NodeBridge>();
+    let weak = app.as_weak();
+    bridge.on_open_other_network(move || {
+        if let Some(app) = weak.upgrade() {
+            let error = crate::launcher::open_network_window(other, renderer)
+                .err()
+                .map(|e| format!("Could not open a {} window: {e}", other.label()))
+                .unwrap_or_default();
+            app.global::<NodeBridge>().set_launch_error(error.into());
+        }
     });
-    Ok(())
 }
 
 /// Install the Node screen's controller on the window. Makes no call.
@@ -154,22 +159,7 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
     let bridge = app.global::<NodeBridge>();
     let network = Network::session();
     bridge.set_band(network.label().into());
-    let other = if network == Network::testnet4() {
-        Network::signet()
-    } else {
-        Network::testnet4()
-    };
-    bridge.set_other_network(other.label().into());
-    let weak = app.as_weak();
-    bridge.on_open_other_network(move || {
-        if let Err(error) = open_network_window(other)
-            && let Some(app) = weak.upgrade()
-        {
-            app.global::<NodeBridge>().set_launch_error(
-                format!("Could not open a {} window: {error}", other.label()).into(),
-            );
-        }
-    });
+    bridge.set_other_network(other_network(network).label().into());
 
     let (c, w) = (ctl.clone(), app.as_weak());
     bridge.on_connect(move || {

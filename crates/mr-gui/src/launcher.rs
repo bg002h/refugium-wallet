@@ -17,6 +17,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use mr_codec::app::exit_codes;
+use refugium_node::node::Network;
 use refugium_view::texts;
 
 use crate::diag;
@@ -279,7 +280,39 @@ pub fn run(opts: LaunchOptions) -> ExitCode {
 }
 
 fn own_exe() -> std::io::Result<Command> {
-    Ok(Command::new(std::env::current_exe()?))
+    let path = std::env::current_exe()?;
+    // After an atomic install Linux reports the unlinked binary's name with " (deleted)".
+    // Both the launcher and its child can still execute the running image through procfs.
+    #[cfg(target_os = "linux")]
+    if !path.is_file() && std::path::Path::new("/proc/self/exe").is_file() {
+        return Ok(Command::new("/proc/self/exe"));
+    }
+    Ok(Command::new(path))
+}
+
+/// Carry the working display and rendering mode into a new, network-bound launcher.
+fn network_window_command(network: Network, renderer: Renderer) -> std::io::Result<Command> {
+    let mut cmd = own_exe()?;
+    cmd.arg("--network").arg(network.chain());
+    if renderer == Renderer::Software {
+        cmd.arg("--software-render");
+    }
+    if let Some(display) = std::env::var_os(crate::args::HOST_WAYLAND_DISPLAY_VAR) {
+        cmd.env("WAYLAND_DISPLAY", display);
+    }
+    Ok(cmd)
+}
+
+pub(crate) fn open_network_window(network: Network, renderer: Renderer) -> std::io::Result<()> {
+    let mut child = network_window_command(network, renderer)?
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
 
 /// The UI child's command line and environment (G-4).
@@ -661,6 +694,27 @@ mod tests {
             success,
             panic_at: at.map(str::to_owned),
             ran_for: Duration::from_secs(secs),
+        }
+    }
+
+    #[test]
+    fn new_network_window_carries_its_network_and_renderer() {
+        for network in [Network::testnet4(), Network::signet()] {
+            for renderer in [Renderer::Femtovg, Renderer::Software] {
+                let cmd = network_window_command(network, renderer).unwrap();
+                let args = cmd
+                    .get_args()
+                    .map(|arg| arg.to_str().unwrap().to_owned())
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    crate::args::parse(&args, false),
+                    crate::args::Mode::Launch(LaunchOptions {
+                        network,
+                        software_only: renderer == Renderer::Software,
+                        diagnostic: false,
+                    })
+                );
+            }
         }
     }
 
