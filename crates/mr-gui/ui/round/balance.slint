@@ -332,7 +332,7 @@ export component BalanceScreen inherits RoundPage {
                     label: mode;
                     primary: Theme.dashboard-view == mode;
                     spoken: self.primary ? mode + ", selected" : mode;
-                    clicked => { Theme.choose-appearance(mode, Theme.paper); }
+                    clicked => { Theme.choose-view(mode); }
                 }
             }
         }

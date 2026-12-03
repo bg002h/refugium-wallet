@@ -963,6 +963,50 @@ fn c69_app_settings_file() {
 }
 
 #[test]
+fn settings_keep_edits_from_another_open_window() {
+    use mr_gui::app_settings as s;
+
+    let dir = settings_folder("two_open_windows");
+    assert!(s::definitions()); // This window has read its starting preferences.
+    std::thread::spawn(move || {
+        mr_gui::grid_round::set_settings_dir(Some(dir));
+        s::set_dashboard_view("Register");
+        s::mark_explained(SET_ID);
+    })
+    .join()
+    .unwrap();
+    s::set_paper(true);
+    s::set_definitions(false);
+    s::reset();
+    assert_eq!(s::appearance(), ("Register".into(), true));
+    assert!(s::is_explained(SET_ID));
+    assert!(!s::definitions());
+}
+
+#[test]
+fn simultaneous_windows_keep_each_explained_set() {
+    use mr_gui::app_settings as s;
+    let dir = settings_folder("simultaneous_windows");
+    let start = std::sync::Barrier::new(4);
+    std::thread::scope(|threads| {
+        for i in 0..4 {
+            let (dir, start) = (dir.clone(), &start);
+            threads.spawn(move || {
+                mr_gui::grid_round::set_settings_dir(Some(dir));
+                let id = format!("set-{i}");
+                assert!(!s::is_explained(&id));
+                start.wait();
+                s::mark_explained(&id);
+            });
+        }
+    });
+    s::reset();
+    for i in 0..4 {
+        assert!(s::is_explained(&format!("set-{i}")));
+    }
+}
+
+#[test]
 fn c69p_e_settings_file_io() {
     use mr_gui::app_settings as s;
     // Written .tmp, flush, rename: the file is whole and no .tmp is left.

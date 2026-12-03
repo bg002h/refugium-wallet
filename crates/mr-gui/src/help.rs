@@ -30,16 +30,21 @@ pub fn install(app: &AppWindow) {
     theme.set_dashboard_view(view.into());
     theme.set_paper(paper);
     let weak = app.as_weak();
-    theme.on_choose_appearance(move |view, paper| {
+    theme.on_choose_view(move |view| {
         if let Some(app) = weak.upgrade() {
-            app_settings::set_appearance(&view, paper);
+            app_settings::set_dashboard_view(&view);
             let theme = app.global::<ui::Theme>();
-            let changed_view = theme.get_dashboard_view() != view;
-            theme.set_dashboard_view(view);
-            theme.set_paper(paper);
-            if changed_view {
+            if theme.get_dashboard_view() != view {
+                theme.set_dashboard_view(view);
                 crate::grid_round::render(&app);
             }
+        }
+    });
+    let weak = app.as_weak();
+    theme.on_choose_paper(move |paper| {
+        if let Some(app) = weak.upgrade() {
+            app_settings::set_paper(paper);
+            app.global::<ui::Theme>().set_paper(paper);
         }
     });
     b.set_definitions(app_settings::definitions());
@@ -100,9 +105,9 @@ pub fn install(app: &AppWindow) {
     let w = app.as_weak();
     b.on_set_definitions(move |on| {
         let Some(app) = w.upgrade() else { return };
-        let was = app_settings::definitions();
-        app_settings::set_definitions(on);
         let b = app.global::<HelpBridge>();
+        let was = b.get_definitions();
+        app_settings::set_definitions(on);
         b.set_definitions(on);
         if was && !on {
             b.invoke_close_card();

@@ -16,7 +16,7 @@ component DesignChoice inherits Rectangle {
     accessible-description: root.detail;
     accessible-checkable: true;
     accessible-checked: root.selected;
-    function choose() { Theme.choose-appearance(root.name, Theme.paper); }
+    function choose() { Theme.choose-view(root.name); }
     accessible-action-default => { root.choose(); }
     forward-focus: focus;
     focus := FocusScope {
@@ -94,7 +94,7 @@ export component AppearancePanel inherits Rectangle {
                 spoken: self.primary ? option + ", selected" : option;
                 accessible-checkable: true;
                 accessible-checked: self.primary;
-                clicked => { Theme.choose-appearance(Theme.dashboard-view, option == "Paper"); }
+                clicked => { Theme.choose-paper(option == "Paper"); }
             }
         }
         Text { text: "Changes apply immediately and are saved for the next launch."; font-family: Theme.body; color: Theme.text-muted; font-size: Theme.body-min; wrap: word-wrap; }

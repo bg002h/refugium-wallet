@@ -176,7 +176,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.global::<HelpBridge>().set_explainer_open(false);
     let shell = app.global::<ShellBridge>();
     let theme = app.global::<Theme>();
-    theme.invoke_choose_appearance(mode.as_str().into(), palette == "Paper");
+    theme.invoke_choose_view(mode.as_str().into());
+    theme.invoke_choose_paper(palette == "Paper");
     app.show()?;
     let save = |name: &str| -> std::io::Result<()> {
         let frame = screenshot::capture(&window, (1440, 1000), 1.0);
@@ -386,8 +387,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Rc::new(mr_gui::clock::InstantClock::new()),
         );
         (shot.set)(&view, &app);
-        app.global::<Theme>()
-            .invoke_choose_appearance(mode.as_str().into(), palette == "Paper");
+        let theme = app.global::<Theme>();
+        theme.invoke_choose_view(mode.as_str().into());
+        theme.invoke_choose_paper(palette == "Paper");
         app.show()?;
         screenshot::write_png(
             &screenshot::capture(&window, shot.size, 1.0),
