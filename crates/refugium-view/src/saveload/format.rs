@@ -340,6 +340,17 @@ pub struct Record {
     pub data: Vec<u8>,
 }
 
+/// The exact Core chain for a Restore draft or setup. The original file format
+/// was Signet-only. Reject ambiguous markers before loading any saved fields.
+pub(crate) fn record_chain(records: &[Record]) -> Option<&str> {
+    let mut markers = records.iter().filter(|r| r.kind == KIND_NETWORK);
+    let chain = match markers.next() {
+        Some(r) => std::str::from_utf8(&r.data).ok()?,
+        None => "signet",
+    };
+    markers.next().is_none().then_some(chain)
+}
+
 /// Tag newly saved work while keeping the legacy Signet layout readable by older versions.
 pub(crate) fn tag_network(records: &mut Vec<Record>, tier: u8) {
     let network = refugium_node::node::Network::session();

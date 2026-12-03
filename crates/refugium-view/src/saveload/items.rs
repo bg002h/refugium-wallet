@@ -281,6 +281,28 @@ fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     Some(row_of(item, name, "Finished Refugium", None, clock))
 }
 
+/// The other supported chain, if the decrypted file contains identifiable work for it.
+pub(super) fn foreign_network(body: &Body) -> Option<&'static str> {
+    use refugium_node::node::Network;
+    let other = if Network::session() == Network::testnet4() {
+        Network::signet()
+    } else {
+        Network::testnet4()
+    };
+    body.items
+        .iter()
+        .any(|item| match item.kind {
+            ITEM_KIND_CREATE => only_record(item, KIND_CREATE_DRAFT)
+                .and_then(|r| serde_json::from_slice::<serde_json::Value>(&r.data).ok())
+                .is_some_and(|v| v.get("network").and_then(|s| s.as_str()) == Some(other.chain())),
+            ITEM_KIND_RESTORE | ITEM_KIND_SETUP => {
+                super::format::record_chain(&item.records) == Some(other.chain())
+            }
+            _ => false,
+        })
+        .then_some(other.label())
+}
+
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
     body.items

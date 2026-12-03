@@ -26,14 +26,8 @@ fn guarded(data: &[u8]) -> Option<GuardedText> {
 /// is missing.
 fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>, Vec<Entry>)> {
     let first = |kind: u16| records.iter().find(|r| r.kind == kind);
-    let mut networks = records
-        .iter()
-        .filter(|r| r.kind == crate::saveload::format::KIND_NETWORK);
-    let chain = networks
-        .next()
-        .map_or(b"signet".as_slice(), |r| r.data.as_slice());
-    if networks.next().is_some()
-        || chain != refugium_node::node::Network::session().chain().as_bytes()
+    if crate::saveload::format::record_chain(records)?
+        != refugium_node::node::Network::session().chain()
     {
         return None;
     }
