@@ -249,15 +249,6 @@ component WaitRing inherits Rectangle {
             font-weight: 700;
             color: Theme.text;
         }
-        if ShellBridge.wallet-ring-of != "": Text {
-            text: ShellBridge.wallet-ring-of;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-            width: 56px;
-            font-family: Theme.body;
-            font-size: 9px;
-            color: Theme.text-muted;
-        }
     }
 }
 
@@ -394,6 +385,14 @@ component RingCard inherits Card {
             alignment: center;
             if ShellBridge.wallet-is-wait: WaitRing { }
             if !ShellBridge.wallet-is-wait: DateTile { }
+        }
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-ring-of != "": Text {
+            text: ShellBridge.wallet-ring-of;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
         }
         // G2-W8 (board D4): the tile's caption, and under it the date's state.
         if !ShellBridge.wallet-is-wait && ShellBridge.wallet-tile-caption != "": Text {
@@ -996,8 +995,8 @@ export component WalletScreen inherits RoundPage {
                 Rectangle { horizontal-stretch: 1; }
             }
             if ShellBridge.wallet-body: VerticalLayout {
-                row: root.narrow ? 1 : 0;
-                col: root.narrow ? 0 : 1;
+                row: root.narrow || root.medium ? 1 : 0;
+                col: root.narrow || root.medium ? 0 : 1;
                 spacing: Theme.sp-8;
                 alignment: start;
                 // "This wallet": the wallet's total as the boards draw it.

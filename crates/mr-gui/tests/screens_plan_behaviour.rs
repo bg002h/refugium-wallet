@@ -4999,3 +4999,28 @@ fn wallet_return_keeps_the_complete_cell_visible() {
         "{rings:?}"
     );
 }
+
+#[test]
+fn wallet_heading_and_wait_caption_at_minimum_width() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    let shell = app.global::<ShellBridge>();
+    shell.set_wallet_heading("Family reserve · Epoch I".into());
+    shell.set_wallet_dot(false);
+    shell.set_wallet_ring_n("6".into());
+    shell.set_wallet_ring_of("of 12 months left".into());
+    pump_until(&app, "wallet layout", |_| true);
+    let items = common::text_items(app.window());
+    let find = |text: &str| items.iter().find(|item| item.text == text).unwrap();
+    let heading = find("Family reserve · Epoch I");
+    let balance = find("This wallet");
+    assert!(heading.rect.1 + heading.rect.3 <= balance.rect.1 + 1.0);
+    let number = items
+        .iter()
+        .find(|item| item.text == "6" && item.within("WaitRing"))
+        .unwrap();
+    let unit = find("of 12 months left");
+    assert!(unit.size.unwrap() >= 13.0);
+    assert!(number.rect.1 + number.rect.3 <= unit.rect.1);
+}
