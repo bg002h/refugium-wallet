@@ -479,10 +479,10 @@ export component NetworkBand inherits Rectangle {
 
 // Structural sections share a skin. Status notices and interactive fields keep their own semantics.
 export component SectionSurface inherits Rectangle {
-    in property <color> fill: Theme.card;
+    in property <color> surface-color: Theme.card;
     in property <color> edge: Theme.line-soft;
     in property <length> radius: Theme.r-12;
-    background: Theme.register ? Theme.ground : root.fill;
+    background: Theme.register ? Theme.ground : root.surface-color;
     border-width: Theme.register ? 0px : 1px;
     border-color: root.edge;
     border-radius: Theme.register ? 0px : root.radius;
@@ -496,7 +496,7 @@ export component SectionSurface inherits Rectangle {
 
 export component Panel inherits SectionSurface {
     radius: Theme.r-16;
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
 }
 

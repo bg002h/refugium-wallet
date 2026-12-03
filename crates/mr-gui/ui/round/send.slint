@@ -170,7 +170,7 @@ component SendFromCard inherits SectionSurface {
     // really has (text-height), and the card's height follows the layout of those.
     min-height: col.min-height + 2 * Theme.sp-18;
     preferred-height: col.preferred-height + 2 * Theme.sp-18;
-    fill: Theme.card;
+    surface-color: Theme.card;
     edge: Theme.line-soft;
     radius: Theme.r-12;
     col := VerticalLayout {
@@ -270,7 +270,7 @@ component SendFromCard inherits SectionSurface {
 }
 
 component SendFormCard inherits SectionSurface {
-    fill: Theme.card;
+    surface-color: Theme.card;
     edge: Theme.line-soft;
     radius: Theme.r-12;
     VerticalLayout {
@@ -374,7 +374,7 @@ component SendFormCard inherits SectionSurface {
 }
 
 component SendPsbtCard inherits SectionSurface {
-    fill: Theme.card;
+    surface-color: Theme.card;
     edge: Theme.line-soft;
     radius: Theme.r-12;
     VerticalLayout {

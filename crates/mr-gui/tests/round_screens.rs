@@ -945,9 +945,8 @@ fn round_screens_contrast() {
     let mut controls = BTreeSet::new();
     let mut unknown = Vec::new();
     for (file, text) in round_sources() {
-        for tok in tokens_of(&text, "background") {
-            grounds.insert(tok);
-        }
+        grounds.extend(tokens_of(&text, "background"));
+        grounds.extend(tokens_of(&text, "surface-color"));
         for tok in tokens_of(&text, "color") {
             texts.insert(tok);
         }

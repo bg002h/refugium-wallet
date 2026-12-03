@@ -1365,7 +1365,7 @@ export component QuietButton inherits Rectangle {
 // per seat in the concept's seat table's columns [D24-E33 (13)]; not
 // selectable blocks; "Copy" puts its text on the clipboard (R-8).
 component GlanceCard inherits SectionSurface {
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     radius: Theme.r-16;
     VerticalLayout {
@@ -1443,7 +1443,7 @@ component LetterTableDisclosure inherits VerticalLayout {
 component PersonCard inherits SectionSurface {
     in property <CrRow> person;
     radius: Theme.r-12;
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
@@ -1573,7 +1573,7 @@ component SeatPicker inherits VerticalLayout {
 component MenuPersonCard inherits SectionSurface {
     in property <CrPerson> person;
     radius: Theme.r-12;
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
@@ -1995,7 +1995,7 @@ component MenuRefuge inherits Rectangle {
 component MenuBand inherits SectionSurface {
     in property <CrBand> band;
     radius: Theme.r-16;
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
@@ -2598,7 +2598,7 @@ component FirstWordChecks inherits VerticalLayout {
 // 2 : 2 : 1.4; cells in the glance card's look but the fingerprint (Plex
 // Mono) and "entered" (hint) [D24-E34 (5)].
 component MintSummaryCard inherits SectionSurface {
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     radius: Theme.r-16;
     VerticalLayout {
@@ -2934,7 +2934,7 @@ component KitCardView inherits SectionSurface {
     // The bag's tag line and the gap under it, and the outline's padding:
     // a seed tile after the bag starts this far down.
     property <length> bag-tiles-top: 16px + 6px + 6px;
-    fill: Theme.panel;
+    surface-color: Theme.panel;
     edge: Theme.line;
     radius: Theme.r-16;
     accessible-role: groupbox;

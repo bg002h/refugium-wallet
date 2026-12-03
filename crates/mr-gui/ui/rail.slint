@@ -189,7 +189,7 @@ export component RailNodeMark inherits Rectangle {
         alignment: end;
         PulseDot {
             running: NodeBridge.job-running;
-            tone: root.fine ? Theme.rail-ink : root.dim ? Theme.control-edge : Theme.amber;
+            tone: root.fine ? ((Theme.register || Theme.cards) && Theme.colors.light ? Theme.rail-ink : Theme.ice) : root.dim ? Theme.control-edge : Theme.amber;
             cross: !root.fine && !root.dim;
             y: (parent.height - self.height) / 2;
         }

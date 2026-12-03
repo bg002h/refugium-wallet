@@ -335,7 +335,7 @@ const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 20] = [
         "dashboard/grid.slint",
         "width",
         44,
-        3,
+        2,
         "grid geometry, not touched",
     ),
     (
