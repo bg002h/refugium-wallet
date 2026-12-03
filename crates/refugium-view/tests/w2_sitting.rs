@@ -4142,3 +4142,34 @@ fn w2_finish_reopen_keeps_exchange() {
     let g = m2.finish_gate(&node);
     assert!(g.enabled, "{:?}", g.reason);
 }
+
+#[test]
+fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
+    let mut ex = example_at(EXPORT_T);
+    let path = ex.m.paths(ex.vault)[0];
+    all_to(&mut ex.m, Make::Grown);
+    let row = ex.m.path_row(path);
+    assert!(
+        row.contains("Alice, Bob") && row.contains("root alone meets the threshold"),
+        "{row}"
+    );
+    ex.m.set_seed_make(seed(ex.b, SeedKind::Cosigner), Make::Draws);
+    assert!(
+        ex.m.path_row(path)
+            .contains("one additional signature is needed")
+    );
+
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _, hb) = exported(&mut ex);
+    let incomplete = handback_with(|h| {
+        h.roots[0].children.clear();
+    });
+    std::fs::write(&hb, &incomplete).unwrap();
+    assert!(matches!(ex.m.read_handback(None), ReadOutcome::Refused(_)));
+    assert!(ex.m.handback_bytes().is_none());
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let mut saved = draft_json(&ex.m);
+    saved["sitting"]["handback"] = json!(incomplete);
+    assert!(!CreateModel::new().from_draft(&serde_json::to_vec(&saved).unwrap()));
+}

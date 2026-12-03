@@ -712,7 +712,7 @@ impl mr_gui::clipboard::Clipboard for Recording {
 }
 
 /// mr's address 0 of wallet (0, e) at the kept tip, from the same inputs the job uses.
-fn mr_address(app: &AppWindow, installed: &Installed) -> String {
+fn mr_address(app: &AppWindow, installed: &Installed, change: bool) -> String {
     let (src, e, tip) = installed.create.with_model(app, |m| {
         let r = m.step_record().unwrap();
         (m.finish_source().unwrap(), r.e.unwrap(), r.tip.unwrap())
@@ -726,6 +726,7 @@ fn mr_address(app: &AppWindow, installed: &Installed) -> String {
                 epoch: e,
                 slot: 0,
                 index: 0,
+                change,
                 keys: KeyRequest {
                     keys: held.plates.clone(),
                     ..KeyRequest::default()
@@ -795,14 +796,20 @@ fn c69_first_address_handout() {
     let sc = script();
     let (app, installed, _clip) = open_step9(&sc);
     let b = app.global::<CreateBridge>();
-    let address = mr_address(&app, &installed);
+    let address = mr_address(&app, &installed, false);
+    let change = mr_address(&app, &installed, true);
     sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    sc.reply(Method::DeriveAddresses, json!([change.clone()]));
     let before = sc.calls().len();
     press_first(&app);
     let calls: Vec<Method> = sc.calls()[before..].to_vec();
     assert_eq!(
         calls,
-        [Method::GetBlockchainInfo, Method::DeriveAddresses],
+        [
+            Method::GetBlockchainInfo,
+            Method::DeriveAddresses,
+            Method::DeriveAddresses
+        ],
         "the job's Core calls, none naming a node wallet"
     );
     assert_eq!(b.get_first_address(), address);
@@ -812,14 +819,14 @@ fn c69_first_address_handout() {
     assert_eq!(
         b.get_first_under(),
         format!(
-            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.",
+            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.\nFirst change address (index 0): {change}",
             &id[..8]
         )
     );
     assert!(!b.get_first_copy_enabled());
     assert_eq!(
         b.get_first_copy_reason(),
-        "Copy waits until your signer shows this same address."
+        "Copy waits until you have checked both addresses on your signer."
     );
     // A Core that derives another address: T-RH-05, no address, no tick.
     let sc2 = script();
@@ -842,8 +849,10 @@ fn c69_first_address_tick_unlocks_copy() {
     let sc = script();
     let (app, installed, clip) = open_step9(&sc);
     let b = app.global::<CreateBridge>();
-    let address = mr_address(&app, &installed);
+    let address = mr_address(&app, &installed, false);
+    let change = mr_address(&app, &installed, true);
     sc.reply(Method::DeriveAddresses, json!([address.clone()]));
+    sc.reply(Method::DeriveAddresses, json!([change.clone()]));
     press_first(&app);
     assert!(b.get_first_tick_shown());
     b.invoke_copy_first_address();

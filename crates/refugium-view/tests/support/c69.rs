@@ -193,6 +193,10 @@ pub fn bmo_two_refuges_minted() -> CreateModel {
 /// What mr hands out as address 0 of wallet (0, e) of `m`'s Minted card at its kept tip (the
 /// expected value a Core that derives the same address replies with).
 pub fn expected_address(m: &CreateModel) -> String {
+    expected_branch_address(m, false)
+}
+
+fn expected_branch_address(m: &CreateModel, change: bool) -> String {
     use mr_codec::api::{AddressRequest, GuardRequest, KeyRequest, SeatCheckRequest, TipRequest};
     let r = m.step_record().unwrap();
     let (e, tip) = (r.e.unwrap(), r.tip.unwrap());
@@ -204,6 +208,7 @@ pub fn expected_address(m: &CreateModel) -> String {
             slot: 0,
             shape: None,
             index: 0,
+            change,
             keys: KeyRequest {
                 keys: held.plates.clone(),
                 ..KeyRequest::default()
@@ -257,8 +262,21 @@ pub fn first_address_done(
     address: &str,
     tip: (u64, u64),
 ) -> refugium_view::create::first_address::FirstAddressDone {
+    let change = expected_branch_address(m, true);
+    first_addresses_done(m, node, sc, address, &change, tip)
+}
+
+pub fn first_addresses_done(
+    m: &mut CreateModel,
+    node: &mut Node,
+    sc: &ScriptedCore,
+    address: &str,
+    change: &str,
+    tip: (u64, u64),
+) -> refugium_view::create::first_address::FirstAddressDone {
     sc.reply(Method::GetBlockchainInfo, tip_reply(tip.0, tip.1));
     sc.reply(Method::DeriveAddresses, json!([address]));
+    sc.reply(Method::DeriveAddresses, json!([change]));
     let call = m.begin_first_address(node).expect("the job starts");
     let api = m.epoch_api();
     let mut core = sc.clone();

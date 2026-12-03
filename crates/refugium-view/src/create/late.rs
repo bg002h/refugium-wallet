@@ -766,6 +766,7 @@ impl StepRecord {
             "tip": self.tip.map(|(h, t)| [h, t]),
             "seats": self.seats,
             "first_address": self.first_address,
+            "change_address": self.first_address,
             "live": self.live,
             "done": self.done,
             "misengraved": self.misengraved.iter().map(|(k, s)| serde_json::json!([k, s])).collect::<Vec<_>>(),
@@ -918,7 +919,8 @@ impl StepRecord {
             },
             tip,
             seats,
-            first_address: v.get("first_address")?.as_bool()?,
+            first_address: v.get("first_address")?.as_bool()?
+                && v.get("change_address").and_then(serde_json::Value::as_bool) == Some(true),
             live: v.get("live")?.as_bool()?,
             done,
             misengraved,

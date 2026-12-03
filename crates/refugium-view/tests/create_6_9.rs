@@ -1169,7 +1169,7 @@ fn c69p_b_step_record_replaced() {
         rec,
         serde_json::json!({
             "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
-            "tip": null, "seats": [], "first_address": false, "live": false,
+            "tip": null, "seats": [], "first_address": false, "change_address": false, "live": false,
             "done": [false, false, false, false], "misengraved": [],
             "seeds": [], "md1": false, "end": null, "card_checked": false
         })
@@ -1659,15 +1659,18 @@ fn c69p_d_head() {
     );
     assert_eq!(
         cr::FIRST_ADDRESS_INTRO,
-        "The first deposit address of this Refugium, shown on a registered signer and ticked against this screen."
+        "Check the first receive and change addresses of this wallet on a registered signer before depositing."
     );
     let v = m.first_address_view(&node).unwrap();
     assert_eq!(v.button_label, "Show the first address");
-    assert_eq!(v.tick_label, "My signer shows this same address");
+    assert_eq!(
+        v.tick_label,
+        "My signer shows both the receive and change addresses"
+    );
     assert!(v.button_enabled && v.address.is_none() && !v.tick_shown);
     assert_eq!(
         cr::FIRST_ADDRESS_COPY_WAITS,
-        "Copy waits until your signer shows this same address."
+        "Copy waits until you have checked both addresses on your signer."
     );
     // A Build my own card with two refuges: step 10 is the same page and has no refuge picker
     // (the field does not exist: the choice is step 9's, Register signers).
@@ -2366,4 +2369,30 @@ fn create_finish_preserves_seat_checks_on_extra_plate_labels() {
         Step5State::Checked,
         "the Mint printed one complete extra-plate seat check for each seat"
     );
+}
+
+#[test]
+fn inconsistent_change_clears_a_previously_confirmed_address_pair() {
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+
+    let mut legacy: serde_json::Value =
+        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
+    legacy.as_object_mut().unwrap().remove("change_address");
+    assert!(
+        !cr::late::StepRecord::from_bytes(&serde_json::to_vec(&legacy).unwrap())
+            .unwrap()
+            .first_address
+    );
+
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &address, &address, tip);
+    m.finish_first_address(&mut node, done);
+    assert!(!m.first_address_ticked());
+    let view = m.first_address_view(&node).unwrap();
+    assert!(!view.copy_enabled && !view.tick_shown && view.address.is_none());
 }

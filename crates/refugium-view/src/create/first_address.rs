@@ -65,6 +65,8 @@ pub enum FirstOutcome {
     Ready {
         /// The address.
         address: String,
+        /// Independently checked change address at index zero.
+        change: String,
         /// mr's panel.
         shown: Shown,
     },
@@ -234,31 +236,43 @@ fn steps(
     let Some(r) = crate::wallet::wallet_descriptor(&descriptors, k, e) else {
         return Ok(FirstOutcome::NoDescriptor);
     };
-    let raw = job
-        .call(
-            None,
-            Method::DeriveAddresses,
-            vec![json!(r.descriptor), json!([0, 0])],
-        )
-        .map_err(|_| Halt::Reply)?;
-    let core_address = serde_json::from_str::<Value>(raw.get())
-        .ok()
-        .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
-        .ok_or(Halt::Outcome(FirstOutcome::Unreadable(
-            Method::DeriveAddresses,
-        )))?;
-    let req = receive::request(inputs, (k, e), 0, tip, false).ok_or(Halt::Outcome(
-        FirstOutcome::Unreadable(Method::GetBlockchainInfo),
-    ))?;
-    let mut io = ScriptedIo::new("");
-    let o = api.address(req, crate::restore::session_network(), &mut io);
-    let shown = Shown::of(&o, &io);
-    let code = o.code();
-    let value = o.result.ok().and_then(|(_, a)| a);
-    Ok(match (code, value) {
-        (0, Some(a)) if a == core_address => FirstOutcome::Ready { address: a, shown },
-        (0, _) => FirstOutcome::Disagree { shown },
-        _ => FirstOutcome::Refused { shown },
+    let change_desc = crate::wallet::label::change_descriptor(&descriptors, k, e)
+        .ok_or(Halt::Outcome(FirstOutcome::NoDescriptor))?;
+    let mut checked = |descriptor: &str, change: bool| {
+        let raw = job
+            .call(
+                None,
+                Method::DeriveAddresses,
+                vec![json!(descriptor), json!([0, 0])],
+            )
+            .map_err(|_| Halt::Reply)?;
+        let core_address = serde_json::from_str::<Value>(raw.get())
+            .ok()
+            .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
+            .ok_or(Halt::Outcome(FirstOutcome::Unreadable(
+                Method::DeriveAddresses,
+            )))?;
+        let mut req = receive::request(inputs, (k, e), 0, tip, false).ok_or(Halt::Outcome(
+            FirstOutcome::Unreadable(Method::GetBlockchainInfo),
+        ))?;
+        req.change = change;
+        let mut io = ScriptedIo::new("");
+        let o = api.address(req, crate::restore::session_network(), &mut io);
+        let shown = Shown::of(&o, &io);
+        let code = o.code();
+        let value = o.result.ok().and_then(|(_, a)| a);
+        match (code, value) {
+            (0, Some(a)) if a == core_address => Ok((a, shown)),
+            (0, _) => Err(Halt::Outcome(FirstOutcome::Disagree { shown })),
+            _ => Err(Halt::Outcome(FirstOutcome::Refused { shown })),
+        }
+    };
+    let (address, shown) = checked(&r.descriptor, false)?;
+    let (change, _) = checked(&change_desc.descriptor, true)?;
+    Ok(FirstOutcome::Ready {
+        address,
+        change,
+        shown,
     })
 }
 
@@ -375,6 +389,12 @@ impl CreateModel {
         if outcome == FirstOutcome::Ended {
             return;
         }
+        if !matches!((&m.late.first, &outcome),
+            (Some(old), FirstOutcome::Ready { address, change, .. })
+            if matches!(&old.outcome, FirstOutcome::Ready { address: a, change: c, .. } if a == address && c == change))
+        {
+            m.late.first_address = false;
+        }
         m.late.first = Some(FirstShown {
             outcome,
             wallet,
@@ -406,14 +426,31 @@ impl CreateModel {
         };
         let panel = |s: &Shown| s.panel().lines().iter().map(|l| l.text.clone()).collect();
         match &f.outcome {
-            FirstOutcome::Ready { address, shown } => {
+            FirstOutcome::Ready {
+                address,
+                change,
+                shown,
+            } => {
                 v.address = Some(address.clone());
                 v.tick_shown = true;
                 v.copy_enabled = m.late.first_address;
                 v.copy_reason = (!m.late.first_address).then_some(FIRST_ADDRESS_COPY_WAITS);
                 let id: String = m.view.set_id.chars().take(8).collect();
                 let name = format!("{id}-r{}e{}s0", m.late.k, m.late.e.unwrap_or(0));
-                v.under_address = Some(fill(FIRST_ADDRESS_UNDER, &[("<NAME>", &name)]));
+                v.under_address = Some(format!(
+                    "{}\nFirst change address (index 0): {change}",
+                    fill(FIRST_ADDRESS_UNDER, &[("<NAME>", &name)])
+                ));
+                if let Some(refuge) = self.plane.ordered().get(m.late.k as usize) {
+                    for path in self.plane.paths(refuge.id) {
+                        if let Some(custody) = self.root_custody(path) {
+                            v.lines.push(format!(
+                                "Spending path {}. {custody}",
+                                self.plane.path_number(path).unwrap_or(0)
+                            ));
+                        }
+                    }
+                }
                 v.panel = panel(shown);
             }
             FirstOutcome::Disagree { shown } => {

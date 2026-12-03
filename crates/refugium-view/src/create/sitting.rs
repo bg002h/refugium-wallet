@@ -268,6 +268,44 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
             ));
         }
     }
+    if plan.roots.len() != hb.roots.len() {
+        return Some("its number of roots differs from the plan".to_owned());
+    }
+    for (expected, returned) in plan.roots.iter().zip(&hb.roots) {
+        let letters: Vec<_> = plan
+            .keys
+            .iter()
+            .filter(|key| key.make == plan::Make::GrownRoot(expected.number))
+            .filter_map(|key| key.letter)
+            .collect();
+        if letters.is_empty()
+            || expected.number != returned.number
+            || expected.letters != returned.letters
+            || returned.children.len() != letters.len()
+            || !letters.iter().all(|letter| {
+                returned
+                    .children
+                    .iter()
+                    .filter(|c| c.letter == *letter)
+                    .count()
+                    == 1
+                    && returned.children.iter().any(|c| {
+                        c.letter == *letter
+                            && hb.keys.iter().any(|k| {
+                                k.letter == *letter
+                                    && k.fingerprint == c.fingerprint
+                                    && !k.records.is_empty()
+                                    && k.records.iter().all(|r| r.fingerprint == c.fingerprint)
+                            })
+                    })
+            })
+        {
+            return Some(format!(
+                "root {}'s child records differ from its planned keys",
+                expected.number
+            ));
+        }
+    }
     if hb.hot.is_some() && plan.hot.is_none() {
         return Some("it has a phone wallet, and the plan has none".to_owned());
     }
@@ -646,6 +684,13 @@ impl CreateModel {
             let p = plan::parse(&e.bytes).ok()?;
             let bytes = hb.into_bytes();
             let h = handback::parse(&bytes).ok()?;
+            if h.plan_id != p.plan_id
+                || h.network != p.network
+                || h.plan_sha256 != format!("{:x}", Sha256::digest(&e.bytes))
+                || answers(&p, &h).is_some()
+            {
+                return None;
+            }
             let mut notice = vec![W2_HB_05.to_owned()];
             if h.networked {
                 notice.push(

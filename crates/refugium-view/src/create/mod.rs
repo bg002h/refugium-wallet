@@ -1676,7 +1676,58 @@ impl CreateModel {
     /// The path's row: "Spending path <j>: <summary>".
     pub fn path_row(&self, p: menu::path::PathId) -> String {
         let j = self.plane.path_number(p).unwrap_or(0);
-        format!("Spending path {j}: {}", self.path_summary(p))
+        let summary = format!("Spending path {j}: {}", self.path_summary(p));
+        match self.root_custody(p) {
+            Some(custody) => format!("{summary}. {custody}"),
+            None => summary,
+        }
+    }
+
+    /// What a single root can contribute, assuming the holder also knows the
+    /// applicable passphrases. Other signatures may themselves share custody.
+    fn root_custody(&self, id: menu::path::PathId) -> Option<String> {
+        let path = self.plane.path(id)?;
+        let grown: Vec<_> = path
+            .people()
+            .iter()
+            .copied()
+            .filter(|person| {
+                let seed = menu::seeds::SeedId {
+                    person: *person,
+                    kind: menu::seeds::kind_on(&self.people, path.kind(), *person),
+                };
+                self.makes.get(seed) == Some(menu::seeds::Make::Grown)
+            })
+            .map(|person| self.people.title(person))
+            .collect();
+        if grown.is_empty() {
+            return None;
+        }
+        let count = u32::try_from(grown.len()).ok()?;
+        let holder = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|p| self.people.has(*p, Role::Creator))
+            .map(|p| self.people.title(p))
+            .unwrap_or_else(|| "the creator".to_owned());
+        let extra = |threshold: u32| match threshold.saturating_sub(count) {
+            0 => "the root alone meets the threshold".to_owned(),
+            1 => "one additional signature is needed".to_owned(),
+            n => format!("{n} additional signatures are needed"),
+        };
+        let mut note = format!(
+            "With the applicable root and child passphrases, root 1 ({holder}) can sign for {}. Once this path opens, {}.",
+            grown.join(", "),
+            extra(path.keys())
+        );
+        if path.kind() == menu::path::PathKind::Decaying {
+            note.push_str(&format!(
+                " After the decay wait, {}.",
+                extra(path.keys_after())
+            ));
+        }
+        Some(note)
     }
 
     /// "Remove" on a path's row.
