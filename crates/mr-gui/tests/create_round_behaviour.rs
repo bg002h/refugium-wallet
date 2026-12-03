@@ -1146,6 +1146,46 @@ fn create_step1_cards_on_screen() {
 }
 
 #[test]
+fn preset_card_text_stays_clear_when_heir_conditions_wrap() {
+    use slint::Model;
+    let app = open_create(&script());
+    let bridge = app.global::<CreateBridge>();
+    bridge.invoke_set_advanced(true);
+    let names: Vec<_> = bridge.get_presets().iter().map(|p| p.name).collect();
+    for mode in ["Map", "Cards", "Register", "Guided"] {
+        app.global::<mr_gui::ui::Theme>()
+            .set_dashboard_view(mode.into());
+        for width in [960.0, 1156.0, 1440.0] {
+            app.window()
+                .set_size(slint::LogicalSize::new(width, 2000.0));
+            for name in &names {
+                bridge.invoke_choose_preset(name.clone());
+                settle(&app);
+                let labels: Vec<_> = common::text_items(app.window())
+                    .into_iter()
+                    .filter(|t| t.within("ShapeCard"))
+                    .collect();
+                assert!(labels.iter().any(|t| t.text.starts_with("Heir 2 alone")));
+                for (i, a) in labels.iter().enumerate() {
+                    let (x, y, w, h) = a.rect;
+                    for b in &labels[i + 1..] {
+                        let (xx, yy, ww, hh) = b.rect;
+                        let dx = (x + w).min(xx + ww) - x.max(xx);
+                        let dy = (y + h).min(yy + hh) - y.max(yy);
+                        assert!(
+                            dx <= 0.5 || dy <= 0.5,
+                            "{mode} at {width} with {name} selected: {:?} overlaps {:?}",
+                            a.text,
+                            b.text
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn create_step1_cards_per_row() {
     let sc = script();
     let app = open_create(&sc);
