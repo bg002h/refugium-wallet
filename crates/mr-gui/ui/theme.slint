@@ -29,7 +29,7 @@ export global Theme {
     out property <bool> register: dashboard-view == "Register";
     out property <bool> cards: dashboard-view == "Cards";
     out property <length> page-inset: register ? sp-18 : cards ? sp-24 : guided ? 36px : sp-32;
-    pure function side-rail(w: length) -> bool { return w >= 1200px && !register; }
+    public pure function side-rail(w: length) -> bool { return w >= 1200px && !register; }
     out property <color> rail-fill: register ? colors.register-rail : panel-deep;
     out property <color> rail-ink: register ? colors.register-rail-ink : text-muted;
     callback choose-view(string);

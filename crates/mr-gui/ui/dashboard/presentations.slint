@@ -64,7 +64,43 @@ component WalletEntry inherits Rectangle {
     if focus.has-focus: FocusRing { radius: Theme.r-8; }
 }
 
+global LabelDrag {
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <int> target: -1;
+}
+
 component RefugeLabel inherits Rectangle {
+    in property <int> index;
+    property <bool> hovering: GridBridge.drag-k >= 0
+        && LabelDrag.x >= root.absolute-position.x && LabelDrag.x < root.absolute-position.x + root.width
+        && LabelDrag.y >= root.absolute-position.y && LabelDrag.y < root.absolute-position.y + root.height;
+    property <int> insertion: root.hovering ? root.index + (LabelDrag.y > root.absolute-position.y + root.height / 2 ? 1 : 0) : -1;
+    changed insertion => {
+        if (root.insertion >= 0) { LabelDrag.target = root.index; GridBridge.drop-at = root.insertion; }
+        else if (LabelDrag.target == root.index) { LabelDrag.target = -1; }
+    }
+    TouchArea {
+        enabled: !GridBridge.single;
+        mouse-cursor: grab;
+        pointer-event(ev) => {
+            let x = root.absolute-position.x + self.mouse-x;
+            let y = root.absolute-position.y + self.mouse-y;
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                GridBridge.drag-press(y);
+                LabelDrag.target = -1;
+            } else if (ev.kind == PointerEventKind.move && GridBridge.drag-armed) {
+                if (abs(y - GridBridge.drag-y0) > 4px) { GridBridge.drag-k = root.refuge.k; }
+                LabelDrag.x = x; LabelDrag.y = y;
+            } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                GridBridge.drag-release(ev.kind == PointerEventKind.up && LabelDrag.target >= 0);
+            }
+        }
+    }
+    if root.hovering: Rectangle {
+        y: root.insertion == root.index ? 0px : parent.height - 2px;
+        height: 2px; background: Theme.ice;
+    }
     in property <GridRowItem> refuge;
     min-height: info.preferred-height;
     background: Theme.register ? Theme.nav-active : transparent;
@@ -112,10 +148,10 @@ export component EpochRegister inherits VerticalLayout {
             Heading { font-size: Theme.fs-h-card; text: GridBridge.footer[root.first-column + i].epoch-title; wrap: word-wrap; }
         }
     }
-    for refuge in GridBridge.rows: VerticalLayout {
+    for refuge[row-index] in GridBridge.rows: VerticalLayout {
         Rectangle { height: 1px; background: Theme.line-soft; }
         HorizontalLayout {
-            RefugeLabel { width: root.label-width; refuge: refuge; }
+            RefugeLabel { index: row-index; width: root.label-width; refuge: refuge; }
             for i in root.count: VerticalLayout {
                 width: root.col-width;
                 for c in refuge.cells: VerticalLayout {
@@ -145,8 +181,8 @@ export component WalletCards inherits VerticalLayout {
     in property <length> available;
     property <int> columns: max(1, min(4, floor(root.available / 220px)));
     spacing: Theme.sp-18;
-    for refuge in GridBridge.rows: VerticalLayout {
-        RefugeLabel { refuge: refuge; }
+    for refuge[row-index] in GridBridge.rows: VerticalLayout {
+        RefugeLabel { index: row-index; refuge: refuge; }
         GridLayout {
             spacing: Theme.sp-8;
             for cell[i] in refuge.cells: WalletEntry {
@@ -190,6 +226,14 @@ component AttentionList inherits VerticalLayout {
 export component DashboardPresentation inherits VerticalLayout {
     in property <length> available;
     spacing: Theme.sp-12;
+    init => {
+        if (!GridBridge.keep) {
+            GridBridge.register-column = 0;
+            GridBridge.scroll-x = 0px;
+            GridBridge.opened();
+        }
+        GridBridge.keep = false;
+    }
     if Theme.guided: AttentionList { }
     if !Theme.map && !GridBridge.single: order-controls := VerticalLayout {
         property <bool> expanded;

@@ -1764,12 +1764,6 @@ export component GridPanel inherits Rectangle {
     height: panel-body.preferred-height + 44px;
     init => {
         GridBridge.track-w = root.track-w;
-        // GR-3.3, GR-14.2: a dashboard not reached from a wallet starts at the window's start.
-        if (!GridBridge.keep) {
-            GridBridge.scroll-x = 0px;
-            GridBridge.opened();
-        }
-        GridBridge.keep = false;
         // The rows were made before this width was known: each row's marker is judged again (S-4).
         GridBridge.scrolled();
     }
