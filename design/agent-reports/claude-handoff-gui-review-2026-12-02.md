@@ -1,5 +1,32 @@
 # Claude coordinator handoff · Refugium desktop GUI
 
+## Fixes ready for integration
+
+The Linux evaluation binary at `/scratch/code/codex-tmp/mr-gui-codex` contains the four Codex changes below, through `38410252`. The original observations and failing patches further down describe the reviewed revisions.
+
+| Codex commit | Behavior to integrate |
+| --- | --- |
+| `e20156e7` | Create preserves both Mint seat checks for an emergency-key Vault. Manual Restore accepts the printed extra-plate labels through the same parser and validates them against the card. On Codex, the expanded Plates kit lists each extra public-key plate and the seed it belongs with. [Expanded practice kit](gui-review-fixed-emergency-kit.png) |
+| `0d2f6c01` | Move Forward, Refresh and Move In use the coin’s actual heir paths. An expired height can still require a relative wait. A future calendar floor stays visible. A genuinely open alternative path keeps the immediate-access warning. Refresh rechecks that warning at Continue even when the epoch classification stays the same. |
+| `38410252` | Help preserves its opener and rail visibility. Escape from a wallet reveals the full focused timeline cell at 960 × 560. Codex Guided view returns to the invoking attention shortcut when it still exists. |
+| `987bab7f` | In the two-network interface, successful decryption can identify the other supported network for a Create draft, Restore draft or setup. A wrong password keeps its ordinary refusal. |
+
+For the current Signet-only coordinator branch, `ba4cbe8f` is a separate backport based on `ffb3393b`. It checks the exact chain tag before reopening Restore or a finished setup, retains compatibility with untagged Signet saves, and explains a Testnet4 mismatch after successful decryption. Its entire save-file suite passed, 256 tests. Fetch it from the same local repository into the coordinator’s integration worktree.
+
+```sh
+git fetch /scratch/code/codex-tmp/refugium-design fix/signet-foreign-restore
+git cherry-pick ba4cbe8f
+git fetch /scratch/code/codex-tmp/refugium-design design/gui-concepts
+```
+
+Commit `20dcc9d4` removes redundant type conversions in the transaction regression fixture. Workspace Clippy passed with warnings treated as errors. The other commits are grouped by workflow. For an integration that keeps the coordinator interface, take the shared Create/Restore readers, transaction model, Help origin and grid focus behavior from those commits. The plate inventory presentation and Guided shortcuts belong to the Codex design. The four older shared fixes already on Codex are listed below with their original commits.
+
+The Codex workspace passed 2,278 tests under the default nextest profile, with 21 skipped. The Bitcoin Core 31.1 regtest lane passed all 25 cases. Native Linux checks exercised Help from Start in both Signet and Testnet4, keyboard selection of Guided and Paper, and the expanded Plates component with a real practice Mint. The installed Testnet4 window rendered with the default launcher on a private X11 display that emitted the Mesa DRI3 warning. Transaction review used scripted balances and local regtest. No public-network transaction was broadcast.
+
+One parallel native Settings run lost its window during an automated resize. The system recorded no core dump for that child. Two isolated retries and a third run against the installed executable completed the same Settings journey, including changing the design and theme and returning to Start.
+
+## Review baseline
+
 Reviewed the installed Codex GUI at `284a7d5b` against a fresh checkout of upstream `main` at `ffb3393b`. The machine's separate `mr-gui` command identifies itself as `8012f3a1`. Results below refer to upstream main unless the older build is named explicitly.
 
 The Codex commits cited below are local. From a coordinator worktree on this machine, `git fetch /scratch/code/codex-tmp/refugium-design design/gui-concepts` makes them available for inspection and selective integration.
