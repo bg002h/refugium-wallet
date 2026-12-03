@@ -72,12 +72,7 @@ export component AppearancePanel inherits Rectangle {
         Text { text: "Wallet design"; font-family: Theme.body; font-size: Theme.body-size; font-weight: 600; color: Theme.text; }
         GridLayout {
             spacing: Theme.sp-8;
-            for option[i] in [
-                { name: "Map", detail: "Classic headings and an epoch timeline.", drawing: "M3 21h43m-6-5 6 5-6 5M11 14l6 7-6 7-6-7zM29 14l6 7-6 7-6-7z" },
-                { name: "Cards", detail: "Rounded panels and a card for each wallet.", drawing: "M3 5h19v14H3zM28 5h19v14H28zM3 24h19v14H3zM28 24h19v14H28zM7 10h9m16 0h9M7 29h9m16 0h9" },
-                { name: "Register", detail: "Compact margins and a wallet ledger.", drawing: "M3 6h44v30H3zM3 14h44M3 22h44M3 29h44M16 6v30" },
-                { name: "Guided", detail: "Roomier pages and wallets grouped by priority.", drawing: "M3 5h44v12H3zM7 11h3m4 0h24M4 24h5m5 0h29M4 33h5m5 0h22" }
-            ]: DesignChoice {
+            for option[i] in Theme.designs: DesignChoice {
                 row: root.compact ? i : floor(i / 2);
                 col: root.compact ? 0 : mod(i, 2);
                 name: option.name; detail: option.detail; drawing: option.drawing;
@@ -87,14 +82,15 @@ export component AppearancePanel inherits Rectangle {
         HorizontalLayout {
             alignment: start;
             spacing: Theme.sp-8;
-            for option in ["Midnight", "Paper"]: IceButton {
-                primary: Theme.paper == (option == "Paper");
+            for palette in Theme.palettes: IceButton {
+                property <string> option: palette.name;
+                primary: Theme.colors.name == option;
                 label: option;
                 icon: option == "Paper" ? "M5 3h11l3 3v15H5zM8 9h8m-8 4h8" : "M20 15a9 9 0 0 1-11-12 9 9 0 1 0 11 12z";
                 spoken: self.primary ? option + ", selected" : option;
                 accessible-checkable: true;
                 accessible-checked: self.primary;
-                clicked => { Theme.choose-paper(option == "Paper"); }
+                clicked => { Theme.choose-palette(option); }
             }
         }
         Text { text: "Changes apply immediately and are saved for the next launch."; font-family: Theme.body; color: Theme.text-muted; font-size: Theme.body-min; wrap: word-wrap; }

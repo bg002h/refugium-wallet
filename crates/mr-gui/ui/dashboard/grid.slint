@@ -72,6 +72,9 @@ export struct GridRowItem {
 
 // A footer epoch cell (GR-13.1): its place in the track, its word, the sum and the open-to-heir sum.
 export struct GridFooterItem {
+    epoch: int,
+    epoch-title: string,
+    shared-date: string,
     x: length,
     width: length,
     label: string,
@@ -88,6 +91,7 @@ export global GridBridge {
     // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
     in property <bool> shown;
     in property <int> attention-count;
+    in-out property <int> register-column;
     in property <string> heading;
     // The defined word in the heading (empty: none) with the text before and after it.
     in property <string> heading-before;
@@ -595,12 +599,10 @@ component HoverCard inherits Rectangle {
 export component GridCell inherits Rectangle {
     in property <GridCellItem> c;
     out property <bool> focused: focus.has-focus;
-    property <bool> map-view: Theme.dashboard-view == "Map";
-    property <bool> register-view: Theme.dashboard-view == "Register";
     property <int> key: root.c.k * 100000 + root.c.e;
     // Shield the reading below the station from the Today marker, while the
     // refuge's horizontal rail still runs through the instrument.
-    if root.map-view: Rectangle {
+    Rectangle {
         y: 31px;
         height: 2px;
         background: Theme.control-edge;
@@ -613,9 +615,9 @@ export component GridCell inherits Rectangle {
     width: 124px;
     height: root.c.h;
     border-radius: Theme.r-14;
-    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : root.map-view || root.register-view ? Theme.panel : Theme.card;
+    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.panel;
     border-width: 1px;
-    border-color: root.selected ? Theme.ice : root.map-view || root.register-view ? transparent : Theme.control-edge;
+    border-color: root.selected ? Theme.ice : transparent;
     drop-shadow-blur: 24px;
     drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
     drop-shadow-offset-x: 0px;
@@ -733,16 +735,9 @@ export component GridCell inherits Rectangle {
         padding-top: Theme.sp-8;
         padding-bottom: Theme.sp-8;
         spacing: Theme.sp-4;
-        if root.register-view: Text {
-            text: root.c.origin ? "Origin" : "Epoch " + root.c.numeral;
-            color: Theme.text;
-            font-family: Theme.body;
-            font-weight: 600;
-            font-size: Theme.fs-label;
-        }
         // The instrument (48 x 48): a stopwatch with its ring for a wait cell, a calendar page
         // for a date cell; Origin's shield where a numeral sits.
-        if !root.register-view: Rectangle {
+        Rectangle {
             height: 48px;
             if root.c.wait: Rectangle {
                 width: 48px;
@@ -845,33 +840,13 @@ export component GridCell inherits Rectangle {
             color: Theme.caption;
             accessible-role: none;
         }
-        if root.map-view: Rectangle {
+        Rectangle {
             height: Theme.sp-12;
             Rectangle {
                 height: 3px;
                 y: (parent.height - self.height) / 2;
                 width: parent.width * (root.c.bar / 58px);
                 background: root.c.empty ? Theme.empty-bar : root.c.ring-amber ? Theme.amber : Theme.ice;
-            }
-        }
-        // The bar well (58 px).
-        if !root.map-view && !root.register-view: Rectangle {
-            height: 58px;
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.line-soft;
-            }
-            Rectangle {
-                x: (parent.width - 44px) / 2;
-                width: 44px;
-                height: root.c.bar;
-                y: parent.height - self.height - 1px;
-                border-radius: Theme.r-4;
-                background: root.c.empty ? Theme.empty-bar
-                    : root.c.tag-kind == 2 ? Theme.amber
-                    : root.c.tag-kind == 3 || root.c.tag-kind == 4 ? Theme.amber.transparentize(0.45)
-                    : @linear-gradient(0deg, Theme.ice-deep 0%, Theme.frost 100%);
             }
         }
         // The amount: the value never breaks, the unit wraps to a second line.
@@ -1249,12 +1224,12 @@ component LabelCard inherits Rectangle {
     width: 224px;
     // Board D1: the card fills the row, 7 px under its top down to the tiles' bottom edge (5 px above the row's).
     height: root.r.h - 12px;
-    background: root.held ? Theme.panel-deep : Theme.card;
+    background: root.held ? Theme.panel-deep : transparent;
     border-top-left-radius: 14px;
     border-top-right-radius: 0px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
-    border-width: 1px;
+    border-width: root.held ? 1px : 0px;
     // A 1 px `line-focus` outline while held (Slint draws no dashed border: logged).
     border-color: root.held ? Theme.ice : Theme.control-edge;
     accessible-role: groupbox;
@@ -1536,7 +1511,7 @@ component GridRow inherits Rectangle {
                         accessible-role: none;
                     }
                 }
-                if Theme.dashboard-view == "Map": Rectangle {
+                Rectangle {
                     y: 58px;
                     height: 2px;
                     background: Theme.control-edge;

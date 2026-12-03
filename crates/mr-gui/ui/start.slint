@@ -101,7 +101,7 @@ export component StartScreen inherits Rectangle {
                             Text {
                                 text: "Where are you starting?";
                                 wrap: word-wrap;
-                                font-family: Theme.body;
+                                font-family: Theme.map ? Theme.body : Theme.display;
                                 font-weight: 600;
                                 font-size: Theme.fs-title-page;
                                 color: Theme.text;

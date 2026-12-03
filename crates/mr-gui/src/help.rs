@@ -8,7 +8,7 @@ use std::cell::Cell;
 
 use refugium_view::route::Route;
 use refugium_view::texts;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use crate::app_settings;
 use crate::ui::{self, AppWindow, HelpBridge, ShellBridge};
@@ -22,10 +22,25 @@ fn grid_text(id: &str) -> slint::SharedString {
     refugium_view::dashboard::grid::texts::t(id).into()
 }
 
+fn apply_palette(theme: &ui::Theme<'_>, name: &str) -> bool {
+    let Some((index, palette)) = theme
+        .get_palettes()
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.name == name)
+    else {
+        return false;
+    };
+    theme.set_paper(palette.light);
+    theme.set_palette_index(index as i32);
+    true
+}
+
 pub(crate) fn load_appearance(theme: &ui::Theme<'_>) {
-    let (view, paper) = app_settings::appearance();
+    let (view, _) = app_settings::appearance();
+    theme.set_designs(crate::designs::choices());
     theme.set_dashboard_view(view.into());
-    theme.set_paper(paper);
+    apply_palette(theme, &app_settings::palette());
 }
 
 /// Set the texts and the stored switch, and take the bridge's callbacks.
@@ -45,10 +60,18 @@ pub fn install(app: &AppWindow) {
         }
     });
     let weak = app.as_weak();
+    theme.on_choose_palette(move |name| {
+        if let Some(app) = weak.upgrade()
+            && apply_palette(&app.global::<ui::Theme>(), &name)
+        {
+            app_settings::set_palette(&name);
+        }
+    });
+    let weak = app.as_weak();
     theme.on_choose_paper(move |paper| {
         if let Some(app) = weak.upgrade() {
-            app_settings::set_paper(paper);
-            app.global::<ui::Theme>().set_paper(paper);
+            app.global::<ui::Theme>()
+                .invoke_choose_palette(if paper { "Paper" } else { "Midnight" }.into());
         }
     });
     b.set_definitions(app_settings::definitions());

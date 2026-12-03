@@ -706,7 +706,7 @@ fn settings_style_the_node_screen_after_navigation() {
     let (app, _installed, _id, _core) = dashboard("appearance_node", true);
     for (design, palette, family) in [
         ("Cards", "Paper", "IBM Plex Sans"),
-        ("Register", "Midnight", "IBM Plex Mono"),
+        ("Register", "Midnight", "Liberation Serif"),
     ] {
         open_settings(&app);
         press(&app, design);

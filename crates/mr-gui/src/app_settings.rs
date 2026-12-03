@@ -22,7 +22,7 @@ const FILE: &str = "app-settings";
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Settings {
     dashboard_view: String,
-    paper: bool,
+    palette: String,
     definitions: bool,
     explained: BTreeSet<String>,
     /// The three-panel intro showed by itself once on this computer.
@@ -33,7 +33,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             dashboard_view: "Map".into(),
-            paper: false,
+            palette: "Midnight".into(),
             definitions: true,
             explained: BTreeSet::new(),
             intro_seen: false,
@@ -78,12 +78,22 @@ fn parse(text: &str) -> Option<Settings> {
     let dashboard_view = v
         .get("dashboard_view")
         .and_then(Value::as_str)
-        .filter(|name| matches!(*name, "Map" | "Cards" | "Register" | "Guided"))
+        .filter(|name| crate::designs::known(name))
         .unwrap_or("Map")
         .to_owned();
     Some(Settings {
         dashboard_view,
-        paper: v.get("paper").and_then(Value::as_bool).unwrap_or(false),
+        palette: v
+            .get("palette")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| {
+                if v.get("paper").and_then(Value::as_bool) == Some(true) {
+                    "Paper"
+                } else {
+                    "Midnight"
+                }
+            })
+            .to_owned(),
         definitions,
         explained,
         intro_seen,
@@ -100,8 +110,10 @@ fn write(path: &std::path::Path, s: &Settings) -> Option<()> {
     if s.dashboard_view != "Map" {
         v["dashboard_view"] = json!(s.dashboard_view);
     }
-    if s.paper {
+    if s.palette == "Paper" {
         v["paper"] = json!(true);
+    } else if s.palette != "Midnight" {
+        v["palette"] = json!(s.palette);
     }
     if s.intro_seen {
         v["intro_seen"] = json!(true);
@@ -214,7 +226,12 @@ pub fn mark_intro_seen() {
 }
 
 pub fn appearance() -> (String, bool) {
-    with(|st| (st.settings.dashboard_view.clone(), st.settings.paper))
+    with(|st| {
+        (
+            st.settings.dashboard_view.clone(),
+            st.settings.palette == "Paper",
+        )
+    })
 }
 
 pub fn set_dashboard_view(view: &str) {
@@ -222,5 +239,13 @@ pub fn set_dashboard_view(view: &str) {
 }
 
 pub fn set_paper(paper: bool) {
-    update(|s| s.paper = paper);
+    set_palette(if paper { "Paper" } else { "Midnight" });
+}
+
+pub(crate) fn palette() -> String {
+    with(|st| st.settings.palette.clone())
+}
+
+pub(crate) fn set_palette(name: &str) {
+    update(|s| name.clone_into(&mut s.palette));
 }

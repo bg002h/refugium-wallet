@@ -90,7 +90,7 @@ export component RailItem inherits Rectangle {
             width: 24px;
             height: 24px;
             y: (parent.height - self.height) / 2;
-            stroke: root.selected ? Theme.ice-light : Theme.text-muted;
+            stroke: root.selected ? Theme.ice-light : (touch.has-hover ? Theme.text-muted : Theme.rail-ink);
             stroke-line-cap: round;
             stroke-line-join: round;
         }
@@ -100,7 +100,7 @@ export component RailItem inherits Rectangle {
             font-family: Theme.body;
             font-size: Theme.fs-caption;
             font-weight: 500;
-            color: root.selected ? Theme.text : Theme.text-muted;
+            color: root.selected ? Theme.text : (touch.has-hover ? Theme.text-muted : Theme.rail-ink);
             accessible-role: none;
         }
     }
@@ -189,7 +189,7 @@ export component RailNodeMark inherits Rectangle {
         alignment: end;
         PulseDot {
             running: NodeBridge.job-running;
-            tone: root.fine ? Theme.ice : root.dim ? Theme.control-edge : Theme.amber;
+            tone: root.fine ? Theme.rail-ink : root.dim ? Theme.control-edge : Theme.amber;
             cross: !root.fine && !root.dim;
             y: (parent.height - self.height) / 2;
         }
@@ -199,13 +199,13 @@ export component RailNodeMark inherits Rectangle {
                 text: root.name;
                 font-family: Theme.body;
                 font-size: Theme.body-min;
-                color: Theme.text;
+                color: Theme.rail-ink;
             }
             if NodeBridge.block-line != "": Text {
                 text: NodeBridge.block-line;
                 font-family: Theme.body;
                 font-size: Theme.tag-min;
-                color: Theme.text-muted;
+                color: Theme.rail-ink;
                 wrap: word-wrap;
             }
         }
@@ -219,7 +219,7 @@ export component RailFrame inherits Rectangle {
     in property <bool> shown: true;
     in property <int> selected;
     callback picked(int);
-    property <bool> wide: root.width >= 1200px;
+    property <bool> wide: Theme.side-rail(root.width);
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
     property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
@@ -229,7 +229,7 @@ export component RailFrame inherits Rectangle {
         y: 0px;
         width: Theme.rail-w;
         height: root.height;
-        background: Theme.panel-deep;
+        background: Theme.rail-fill;
         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
         VerticalLayout {
             padding: Theme.sp-8;
@@ -250,7 +250,7 @@ export component RailFrame inherits Rectangle {
         y: 0px;
         width: root.width;
         height: Theme.topbar-h;
-        background: Theme.panel-deep;
+        background: Theme.rail-fill;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         HorizontalLayout {
             padding-left: Theme.sp-8;

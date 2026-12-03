@@ -3,7 +3,7 @@
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
 import { Motion, Theme } from "../theme.slint";
-import { ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
+import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
@@ -1364,11 +1364,10 @@ export component QuietButton inherits Rectangle {
 // "Your setup at a glance" (§8.3 "Step 2's page", item 1, P-18c): one row
 // per seat in the concept's seat table's columns [D24-E33 (13)]; not
 // selectable blocks; "Copy" puts its text on the clipboard (R-8).
-component GlanceCard inherits Rectangle {
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+component GlanceCard inherits SectionSurface {
+    fill: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -1441,12 +1440,11 @@ component LetterTableDisclosure inherits VerticalLayout {
 // One person's card (§8.3 "Step 2's page", item 2): the row title and the
 // quiet Remove; Role and its pills; Name; the ticks (not on an Executor's
 // row) with their gate notices; an heir's card mode and its line.
-component PersonCard inherits Rectangle {
+component PersonCard inherits SectionSurface {
     in property <CrRow> person;
-    border-radius: Theme.r-12;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-12;
+    fill: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-10;
@@ -1572,12 +1570,11 @@ component SeatPicker inherits VerticalLayout {
 
 // Build my own's step 2 (S4-3): the People part alone. Each row: its title and
 // "Remove"; "Roles" and four checkboxes; "Name"; for an Heir, how the card is kept.
-component MenuPersonCard inherits Rectangle {
+component MenuPersonCard inherits SectionSurface {
     in property <CrPerson> person;
-    border-radius: Theme.r-12;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-12;
+    fill: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-10;
@@ -1995,12 +1992,11 @@ component MenuRefuge inherits Rectangle {
     }
 }
 
-component MenuBand inherits Rectangle {
+component MenuBand inherits SectionSurface {
     in property <CrBand> band;
-    border-radius: Theme.r-16;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-16;
+    fill: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-12;
@@ -2601,11 +2597,10 @@ component FirstWordChecks inherits VerticalLayout {
 // Held by and Key record share the rest less 16 px between each two as
 // 2 : 2 : 1.4; cells in the glance card's look but the fingerprint (Plex
 // Mono) and "entered" (hint) [D24-E34 (5)].
-component MintSummaryCard inherits Rectangle {
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+component MintSummaryCard inherits SectionSurface {
+    fill: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -2933,16 +2928,15 @@ component PlateTile inherits Rectangle {
 // count line (D24-E34 (4)); no Tab stop itself. A sealed kit's bag (the card
 // and key tiles in a 2 px `heir` outline under "SEALED") stands first, its
 // seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
-component KitCardView inherits Rectangle {
+component KitCardView inherits SectionSurface {
     in property <CrKit> kit;
     in property <int> index;
     // The bag's tag line and the gap under it, and the outline's padding:
     // a seed tile after the bag starts this far down.
     property <length> bag-tiles-top: 16px + 6px + 6px;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+    fill: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     accessible-role: groupbox;
     accessible-label: root.kit.title;
     accessible-description: root.kit.spoken;

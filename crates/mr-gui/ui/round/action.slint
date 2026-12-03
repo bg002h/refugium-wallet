@@ -4,7 +4,7 @@
 import { GridBridge, WalletMapStrip } from "../dashboard/grid.slint";
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { IceButton, Icon, OriginShield, PageKey } from "../widgets.slint";
+import { SectionSurface, IceButton, Icon, OriginShield, PageKey } from "../widgets.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
@@ -151,11 +151,10 @@ component Line inherits SelectableText {
     color: Theme.text;
 }
 
-component Card inherits Rectangle {
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-12;
+component Card inherits SectionSurface {
+    fill: Theme.card;
+    edge: Theme.line;
+    radius: Theme.r-12;
 }
 
 // The warning card of an older-epoch refresh (board R5): the panel with an amber 1 px edge.
@@ -556,16 +555,18 @@ export component ActionScreen inherits Rectangle {
                             font-size: Theme.fs-h-modal;
                             color: Theme.text;
                         }
-                        HorizontalLayout {
+                        GridLayout {
                             spacing: Theme.sp-16;
                             before-col := PicColumn {
+                                row: Theme.guided ? 0 : 0; col: Theme.guided ? 0 : 0;
                                 head: ActionBridge.pic-before-head;
                                 t: ActionBridge.pic-before;
                                 caption: ActionBridge.pic-before-caption;
                                 caption-amber: ActionBridge.pic-before.amber;
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
+                            Text { row: Theme.guided ? 1 : 0; col: Theme.guided ? 0 : 1; text: Theme.guided ? "↓" : "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             VerticalLayout {
+                                row: Theme.guided ? 2 : 0; col: Theme.guided ? 0 : 2;
                                 min-width: 140px;
                                 preferred-width: 240px;
                                 max-width: 260px;
@@ -618,8 +619,9 @@ export component ActionScreen inherits Rectangle {
                                     }
                                 }
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
+                            Text { row: Theme.guided ? 3 : 0; col: Theme.guided ? 0 : 3; text: Theme.guided ? "↓" : "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             after-col := PicColumn {
+                                row: Theme.guided ? 4 : 0; col: Theme.guided ? 0 : 4;
                                 head: ActionBridge.pic-after-head;
                                 destination: ActionBridge.transfer-inputs == "" ? "" : ActionBridge.pic-into-refuge + " · " + ActionBridge.pic-into-epoch;
                                 destination-coins: ActionBridge.transfer-inputs == "" ? "" : ActionBridge.pic-into-amount;

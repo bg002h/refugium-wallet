@@ -104,7 +104,7 @@ export component HoverTip inherits Rectangle {
 export component CalendarIcon inherits Image {
     in property <string> name: "Calendar: opens by date";
     in property <color> stroke: Theme.ice-light;
-    property <bool> tinted: Theme.paper || root.stroke != Theme.ice-light;
+    property <bool> tinted: Theme.colors.light || root.stroke != Theme.ice-light;
     source: root.tinted ? @image-url("../../../design/assets/small-marks/calendar-shield-ink.svg") : @image-url("../../../design/assets/small-marks/calendar-shield.svg");
     colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
@@ -131,7 +131,7 @@ export component MoveSoonMark inherits Rectangle {
 export component StopwatchIcon inherits Image {
     in property <string> name: "Stopwatch: opens after a wait";
     in property <color> stroke: Theme.ice-light;
-    property <bool> tinted: Theme.paper || root.stroke != Theme.ice-light;
+    property <bool> tinted: Theme.colors.light || root.stroke != Theme.ice-light;
     source: root.tinted ? @image-url("../../../design/assets/small-marks/clock-shield.svg") : @image-url("../../../design/assets/small-marks/clock-shield.svg");
     colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
@@ -477,11 +477,27 @@ export component NetworkBand inherits Rectangle {
     }
 }
 
-export component Panel inherits Rectangle {
-    border-radius: Theme.r-16;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+// Structural sections share a skin. Status notices and interactive fields keep their own semantics.
+export component SectionSurface inherits Rectangle {
+    in property <color> fill: Theme.card;
+    in property <color> edge: Theme.line-soft;
+    in property <length> radius: Theme.r-12;
+    background: Theme.register ? Theme.ground : root.fill;
+    border-width: Theme.register ? 0px : 1px;
+    border-color: root.edge;
+    border-radius: Theme.register ? 0px : root.radius;
+    drop-shadow-blur: Theme.cards ? 8px : 0px;
+    drop-shadow-offset-y: Theme.cards ? 2px : 0px;
+    drop-shadow-color: Theme.colors.shadow;
+    if Theme.register: Rectangle { height: 1px; background: Theme.control-edge; }
+    if Theme.guided: Rectangle { width: 3px; background: Theme.ice; }
+    @children
+}
+
+export component Panel inherits SectionSurface {
+    radius: Theme.r-16;
+    fill: Theme.panel;
+    edge: Theme.line;
 }
 
 // The window-wide half of M16: any key press anywhere in the window, whichever

@@ -3581,6 +3581,30 @@ fn dashboard_views_share_the_reordered_grid() {
 }
 
 #[test]
+fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    press(&app, "Register");
+    pump_until(&app, "register", |_| true);
+    let g = bridge(&app);
+    let rows: Vec<_> = g.get_rows().iter().collect();
+    let epoch = rows[0].cells.iter().find(|c| c.e == 1).unwrap();
+    let peer = rows[1].cells.iter().find(|c| c.e == epoch.e).unwrap();
+    let button = |name: &str| by_role(&app, AccessibleRole::Button, name).unwrap();
+    let a = button(&epoch.name).absolute_position();
+    let b = button(&peer.name).absolute_position();
+    assert!((a.x - b.x).abs() < 1.0 && a.y < b.y);
+    assert!(common::shows_line(&app, "Column totals"));
+    press(&app, "Cards");
+    pump_until(&app, "cards", |_| true);
+    assert!(!common::shows_line(&app, "Column totals"));
+    press(&app, &peer.name);
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
+}
+
+#[test]
 fn guided_returns_to_the_flagged_wallet_shortcut() {
     let app = dashboard_at(960.0);
     app.window().set_size(slint::LogicalSize::new(960.0, 560.0));

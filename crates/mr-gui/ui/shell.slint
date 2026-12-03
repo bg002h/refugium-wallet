@@ -506,7 +506,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    balance-screen := BalanceScreen { vertical-stretch: 1; }
+                    balance-screen := BalanceScreen { vertical-stretch: 1; available: root.width - (Theme.side-rail(root.width) ? Theme.rail-w : 0px); }
                 }
             }
         }

@@ -597,17 +597,8 @@ pub(crate) fn render(app: &AppWindow) {
     let mut rows = vec![];
     let mut attention_count = 0;
     let mut y = 0.0_f32;
-    // Register replaces the instrument and graph with a heading. Map uses a
-    // horizontal amount bar. Keep long lock readings at their full height.
-    let base_height = match app
-        .global::<crate::ui::Theme>()
-        .get_dashboard_view()
-        .as_str()
-    {
-        "Register" => CELL_H - BAR_WELL - 24.0,
-        "Map" => CELL_H - BAR_WELL + 12.0,
-        _ => CELL_H,
-    };
+    // The Map station uses a horizontal bar. Alternative views size their own entries.
+    let base_height = CELL_H - BAR_WELL + 12.0;
     let k_total = grid.rows.len();
     for (n, row) in shown.iter().filter_map(|k| grid.row(*k)).enumerate() {
         let drawn: Vec<(&Cell, &refugium_view::dashboard::grid::layout::CellLayout)> = layout
@@ -785,6 +776,22 @@ pub(crate) fn render(app: &AppWindow) {
             .footer
             .iter()
             .map(|f| GridFooterItem {
+                epoch: i32::try_from(f.e).unwrap_or(i32::MAX),
+                epoch_title: refugium_view::dashboard::format::epoch_title(f.e).into(),
+                shared_date: {
+                    // A column date is truthful only when its wallets share a fixed date.
+                    let mut dates = grid
+                        .rows
+                        .iter()
+                        .filter_map(|r| grid.cell(r.k, f.e))
+                        .map(|c| c.calendar.as_ref().map(|cal| cal.date.as_str()));
+                    dates
+                        .next()
+                        .flatten()
+                        .filter(|first| dates.all(|date| date == Some(*first)))
+                        .unwrap_or_default()
+                        .into()
+                },
                 x: px(f.x),
                 width: px(f.width),
                 label: fill(
