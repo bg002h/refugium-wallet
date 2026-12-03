@@ -2030,7 +2030,7 @@ fn picker_closed(app: &AppWindow) {
     );
 }
 
-/// SP-6: three stacked buttons at the header's right, top to bottom Recheck balance, Receive, How
+/// The wide dashboard toolbar, in reading order: Recheck balance, Receive, How
 /// Refugium works, in one column; with no read with amounts Receive is disabled and its reason is
 /// the panel's text. (The bright border of Recheck balance is the `primary` look, which the
 /// accessibility tree does not carry: not observed here.)
@@ -2043,12 +2043,12 @@ fn scpp_dashboard_header_buttons() {
         .collect();
     let at: Vec<_> = b.iter().map(|e| e.absolute_position()).collect();
     assert!(
-        at[0].y < at[1].y && at[1].y < at[2].y,
-        "stacked top to bottom: {at:?}"
+        at[0].x < at[1].x && at[1].x < at[2].x,
+        "ordered toolbar: {at:?}"
     );
     assert!(
-        (at[0].x - at[1].x).abs() < 1.0 && (at[1].x - at[2].x).abs() < 1.0,
-        "one column: {at:?}"
+        (at[0].y - at[1].y).abs() < 1.0 && (at[1].y - at[2].y).abs() < 1.0,
+        "one horizontal row at desktop width: {at:?}"
     );
     let total = rect_of(&app, "Where your bitcoin rests");
     assert!(at[1].x > total.0, "the right column");

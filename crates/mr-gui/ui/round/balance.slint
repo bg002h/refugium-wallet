@@ -205,6 +205,7 @@ component PanelCard inherits SectionSurface {
 }
 
 component BalanceHeader inherits HorizontalLayout {
+    in property <bool> inline-actions;
     spacing: Theme.sp-24;
     if !GridBridge.shown || Theme.map: PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
     VerticalLayout {
@@ -222,35 +223,37 @@ component BalanceHeader inherits HorizontalLayout {
             font-size: Theme.body-min;
             color: Theme.text-muted;
         }
-        // D2 (boards win): with no read the header has no Recheck balance; it stands with the panel's text.
-        // Board R3 frame 1 (G4-R3-1): the three header buttons are outlined, each with a glyph.
-        if BalanceBridge.has-sums: RefreshRow {
-            primary: false;
-            grab: GridBridge.grab-recheck;
-            enabled: BalanceBridge.refresh-enabled;
-            reason: BalanceBridge.refresh-reason;
-            show-reason: BalanceBridge.refresh-reason-shown;
-            pressed => { BalanceBridge.refresh(); }
-        }
-        // SP-6: Receive, the second of the three stacked buttons (SP-9).
-        HorizontalLayout {
-            alignment: start;
-            WizButton {
-                label: BalanceBridge.receive-label;
-                icon: "M17 7 7 17 M7 9v8h8";
-                enabled: BalanceBridge.header-receive-enabled;
-                reason: BalanceBridge.header-receive-reason;
-                clicked => { BalanceBridge.header-receive(); }
+        GridLayout {
+            spacing: Theme.sp-8;
+            if BalanceBridge.has-sums: RefreshRow {
+                row: 0; col: 0;
+                primary: false;
+                grab: GridBridge.grab-recheck;
+                enabled: BalanceBridge.refresh-enabled;
+                reason: BalanceBridge.refresh-reason;
+                show-reason: BalanceBridge.refresh-reason-shown;
+                pressed => { BalanceBridge.refresh(); }
             }
-        }
-        // SP-6: the third of the stacked buttons.
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: "How Refugium works";
-                icon: "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z M9 4v16";
-                grab: HelpBridge.header-grab;
-                clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.explainer-open = true; }
+            HorizontalLayout {
+                row: root.inline-actions ? 0 : 1; col: root.inline-actions ? 1 : 0;
+                alignment: start;
+                WizButton {
+                    label: BalanceBridge.receive-label;
+                    icon: "M17 7 7 17 M7 9v8h8";
+                    enabled: BalanceBridge.header-receive-enabled;
+                    reason: BalanceBridge.header-receive-reason;
+                    clicked => { BalanceBridge.header-receive(); }
+                }
+            }
+            HorizontalLayout {
+                row: root.inline-actions ? 0 : 2; col: root.inline-actions ? 2 : 0;
+                alignment: start;
+                IceButton {
+                    label: "How Refugium works";
+                    icon: "M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z M9 4v16";
+                    grab: HelpBridge.header-grab;
+                    clicked => { HelpBridge.explainer-header = true; HelpBridge.explainer-start = false; HelpBridge.explainer-open = true; }
+                }
             }
         }
         // D2 (boards win): the Receive reason as a visible line, not only the button's description.
@@ -276,7 +279,7 @@ export component BalanceScreen inherits RoundPage {
         }
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
-        if !GridBridge.shown || Theme.map: BalanceHeader { }
+        if !GridBridge.shown || Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
         if GridBridge.shown && !Theme.map: VerticalLayout {
             spacing: Theme.sp-4;
             PageTitle { text: Theme.register ? "Epoch register" : Theme.cards ? "Wallet cards" : "Wallet review"; }
@@ -336,7 +339,7 @@ export component BalanceScreen inherits RoundPage {
             alignment: start;
             IceButton { label: GridBridge.earlier-button; clicked => { GridBridge.toggle-earlier(); } }
         }
-        if GridBridge.shown && !Theme.map: BalanceHeader { }
+        if GridBridge.shown && !Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
         if GridBridge.shown && Theme.map: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: Theme.sp-14;
