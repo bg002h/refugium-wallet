@@ -322,7 +322,14 @@ const CONTROL_PROPS: [&str; 6] = [
 ];
 const CONTROL_VALUES: [u32; 7] = [88, 60, 52, 40, 36, 96, 44];
 // (file, property, px, count, reason). grid.slint is not touched (data-driven geometry).
-const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 20] = [
+const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 21] = [
+    (
+        "dashboard/station-map.slint",
+        "height",
+        52,
+        1,
+        "gap between the rails and legend in the reference artwork",
+    ),
     ("widgets.slint", "width", 88, 1, "inline wordmark artwork"),
     (
         "dashboard/grid.slint",
