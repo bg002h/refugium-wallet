@@ -281,9 +281,23 @@ export component BalanceScreen inherits RoundPage {
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         if !GridBridge.shown || Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
-        if GridBridge.shown && !Theme.map: VerticalLayout {
+        if GridBridge.shown && Theme.cards: GridLayout {
+            property <bool> wide: root.available >= 860px;
+            spacing: Theme.sp-8;
+            PageTitle {
+                row: 0; col: 0; horizontal-stretch: 1;
+                text: "Wallet timeline"; font-weight: 400; letter-spacing: 0px;
+            }
+            Text {
+                row: parent.wide ? 0 : 1; col: parent.wide ? 1 : 0;
+                text: BalanceBridge.total-line; font-family: Theme.mono; font-size: Theme.fs-h-card;
+                color: Theme.text; wrap: word-wrap; vertical-alignment: center;
+                horizontal-alignment: parent.wide ? right : left;
+            }
+        }
+        if GridBridge.shown && (Theme.register || Theme.guided): VerticalLayout {
             spacing: Theme.sp-4;
-            PageTitle { text: Theme.register ? "Epoch register" : Theme.cards ? "Wallet timeline" : "Wallet review"; }
+            PageTitle { text: Theme.register ? "Epoch register" : "Wallet review"; }
             Muted { text: BalanceBridge.total-line; }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
