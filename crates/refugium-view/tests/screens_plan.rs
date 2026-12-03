@@ -3797,7 +3797,7 @@ fn scp_label_parts_both_dates() {
     let e1 = fmt::epoch_title(1);
     // Open: o = 1 > e = 0, the height date reached.
     let f = act(
-        &[(0, 0, &past), (0, 2, &ahead)],
+        &[(0, 0, &past)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -3818,7 +3818,8 @@ fn scp_label_parts_both_dates() {
             .unwrap();
     assert_eq!(
         note.body,
-        wallet::texts::open_both(&e0, "block 300,000", "2033-05-18", true),
+        // Only Origin is listed. Its dates remain visible without advice to move.
+        wallet::texts::open_both(&e0, "block 300,000", "2033-05-18", false),
         "T-WS-28"
     );
     let t = fb(&past, 0, FallbackKind::Open);
@@ -3828,7 +3829,7 @@ fn scp_label_parts_both_dates() {
     );
     // Inside the lead: o = 1 <= e = 1.
     let f = act(
-        &[(0, 1, &ahead), (0, 2, &ahead)],
+        &[(0, 1, &ahead)],
         (0, 1),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
