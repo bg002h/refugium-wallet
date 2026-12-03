@@ -264,6 +264,7 @@ component BalanceHeader inherits HorizontalLayout {
 }
 
 export component BalanceScreen inherits RoundPage {
+    callback back();
     mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);
     in property <length> available;
     content-height: body.preferred-height;
@@ -392,6 +393,10 @@ export component BalanceScreen inherits RoundPage {
                 font-size: Theme.body-size;
                 color: Theme.text;
             }
+        }
+        if Theme.station-map && GridBridge.shown: HorizontalLayout {
+            alignment: start;
+            IceButton { label: "Back to start"; clicked => { root.back(); } }
         }
     }
 }

@@ -508,8 +508,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     if !Theme.station-map || !GridBridge.shown: StartFlowHeader { back => { root.switch-profile(); } }
-                    balance-screen := BalanceScreen { vertical-stretch: 1; available: root.width - ((!Theme.station-map || !GridBridge.shown) && Theme.side-rail(root.width) ? Theme.rail-w : 0px); }
-                    if Theme.station-map && GridBridge.shown: HorizontalLayout { alignment: start; IceButton { label: "Back to start"; clicked => { root.switch-profile(); } } }
+                    balance-screen := BalanceScreen { back => { root.switch-profile(); } vertical-stretch: 1; available: root.width - ((!Theme.station-map || !GridBridge.shown) && Theme.side-rail(root.width) ? Theme.rail-w : 0px); }
                 }
             }
         }
