@@ -50,7 +50,9 @@ pub fn install(app: &AppWindow) {
     load_appearance(&theme);
     let weak = app.as_weak();
     theme.on_choose_view(move |view| {
-        if let Some(app) = weak.upgrade() {
+        if crate::designs::known(&view)
+            && let Some(app) = weak.upgrade()
+        {
             app_settings::set_dashboard_view(&view);
             let theme = app.global::<ui::Theme>();
             if theme.get_dashboard_view() != view {

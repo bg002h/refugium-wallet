@@ -3,7 +3,7 @@
 //! The gallery index reads sibling directories named `<Design>-<Palette>`.
 use mr_gui::ui::{AppWindow, BalanceBridge, GridBridge, HelpBridge, Route, ShellBridge, Theme};
 use mr_gui::{screenshot, shell};
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 use std::{path::Path, rc::Rc};
 fn multi_read(
     names: &[&str],
@@ -167,17 +167,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let dst = args.next().ok_or("output directory required")?;
     let mode = args.next().ok_or("design required")?;
     let palette = args.next().ok_or("theme required")?;
-    if !["Map", "Cards", "Register", "Guided"].contains(&mode.as_str())
-        || !["Paper", "Midnight"].contains(&palette.as_str())
+    let theme = app.global::<Theme>();
+    if !theme.get_designs().iter().any(|d| d.name == mode.as_str())
+        || !theme
+            .get_palettes()
+            .iter()
+            .any(|p| p.name == palette.as_str())
     {
         return Err("unknown design or theme".into());
     }
     std::fs::create_dir_all(&dst)?;
     app.global::<HelpBridge>().set_explainer_open(false);
     let shell = app.global::<ShellBridge>();
-    let theme = app.global::<Theme>();
     theme.invoke_choose_view(mode.as_str().into());
-    theme.invoke_choose_paper(palette == "Paper");
+    theme.invoke_choose_palette(palette.as_str().into());
     app.show()?;
     let save = |name: &str| -> std::io::Result<()> {
         let frame = screenshot::capture(&window, (1440, 1000), 1.0);
@@ -389,7 +392,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (shot.set)(&view, &app);
         let theme = app.global::<Theme>();
         theme.invoke_choose_view(mode.as_str().into());
-        theme.invoke_choose_paper(palette == "Paper");
+        theme.invoke_choose_palette(palette.as_str().into());
         app.show()?;
         screenshot::write_png(
             &screenshot::capture(&window, shot.size, 1.0),
