@@ -248,6 +248,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 &Path::new(&dst).join(format!("{name}.png")),
             )?;
         }
+        let mut many = read.clone();
+        many.refuges[0] = "Family reserve for children and grandchildren".into();
+        many.epochs
+            .d
+            .fill(refugium_view::balance::FirstEpoch::Epoch(11));
+        let templates: Vec<_> = read.wallets.iter().filter(|wallet| wallet.e == 3).collect();
+        for e in 4..=12 {
+            for template in &templates {
+                let mut wallet = (*template).clone();
+                wallet.e = e;
+                wallet.label = wallet
+                    .label
+                    .replace("member (3, 0)", &format!("member ({e}, 0)"))
+                    .replace("2028-12-15", &format!("{}-12-15", 2025 + e));
+                many.wallets.push(wallet);
+            }
+        }
+        mr_gui::grid_round::show(&app, Some(&many));
+        screenshot::write_png(
+            &screenshot::capture(&window, (600, 850), 1.),
+            &Path::new(&dst).join("map-many-epochs.png"),
+        )?;
+        mr_gui::grid_round::show(&app, Some(&read));
     }
     shell.set_route(Route::Wallet);
     shell.set_wallet_body(true);
