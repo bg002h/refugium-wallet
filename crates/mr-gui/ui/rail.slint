@@ -219,7 +219,8 @@ export component RailFrame inherits Rectangle {
     in property <bool> shown: true;
     in property <int> selected;
     callback picked(int);
-    property <bool> wide: Theme.side-rail(root.width);
+    in property <bool> map-dashboard;
+    property <bool> wide: !root.map-dashboard && Theme.side-rail(root.width);
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
     property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
@@ -258,6 +259,7 @@ export component RailFrame inherits Rectangle {
             padding-top: Theme.sp-4;
             padding-bottom: Theme.sp-4;
             spacing: Theme.sp-4;
+            if root.map-dashboard && root.width >= 850px: Text { text: "Refugium"; color: Theme.rail-ink; font-family: Theme.display; font-size: 24px; vertical-alignment: center; }
             RailItem { bar: true; icon-only: root.width < 600px; label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
             RailItem { bar: true; icon-only: root.width < 600px; label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
             RailItem { bar: true; icon-only: root.width < 600px; label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }

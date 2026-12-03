@@ -207,11 +207,11 @@ component PanelCard inherits SectionSurface {
 component BalanceHeader inherits HorizontalLayout {
     in property <bool> inline-actions;
     spacing: Theme.sp-24;
-    if !GridBridge.shown || Theme.map: PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
+    if !GridBridge.shown || (Theme.map && !Theme.station-map): PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
     VerticalLayout {
         spacing: Theme.sp-8;
         alignment: start;
-        if !GridBridge.shown || Theme.map: dashboard-total := SelectableText {
+        if !GridBridge.shown || (Theme.map && !Theme.station-map): dashboard-total := SelectableText {
             text: BalanceBridge.total-line;
             font-family: Theme.body;
             font-size: Theme.body-size;
@@ -264,7 +264,7 @@ component BalanceHeader inherits HorizontalLayout {
 }
 
 export component BalanceScreen inherits RoundPage {
-    mouse-drag-pan-enabled: !GridBridge.shown || Theme.map;
+    mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);
     in property <length> available;
     content-height: body.preferred-height;
     body := VerticalLayout {
@@ -272,7 +272,7 @@ export component BalanceScreen inherits RoundPage {
         spacing: Theme.sp-18;
         alignment: start;
         // The eyebrow above the title (board D1, architect Q25).
-        Text {
+        if !GridBridge.shown || !Theme.station-map: Text {
             text: SaveLoadBridge.dashboard-eyebrow;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -280,7 +280,7 @@ export component BalanceScreen inherits RoundPage {
         }
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
-        if !GridBridge.shown || Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
+        if !GridBridge.shown || (Theme.map && !Theme.station-map): BalanceHeader { inline-actions: root.available >= 1100px; }
         if GridBridge.shown && Theme.cards: GridLayout {
             property <bool> wide: root.available >= 860px;
             spacing: Theme.sp-8;
@@ -350,12 +350,12 @@ export component BalanceScreen inherits RoundPage {
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
         if GridBridge.shown: DashboardPresentation { available: root.available - 2 * Theme.page-inset; }
-        if GridBridge.shown && !Theme.map && GridBridge.earlier-button != "": HorizontalLayout {
+        if GridBridge.shown && (!Theme.map || Theme.station-map) && GridBridge.earlier-button != "": HorizontalLayout {
             alignment: start;
             IceButton { label: GridBridge.earlier-button; clicked => { GridBridge.toggle-earlier(); } }
         }
-        if GridBridge.shown && !Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
-        if GridBridge.shown && Theme.map: GridKey { }
+        if GridBridge.shown && (!Theme.map || Theme.station-map): BalanceHeader { inline-actions: root.available >= 1100px; }
+        if GridBridge.shown && Theme.map && !Theme.station-map: GridKey { }
         if BalanceBridge.has-sums: VerticalLayout {
             spacing: Theme.sp-14;
             HorizontalLayout {

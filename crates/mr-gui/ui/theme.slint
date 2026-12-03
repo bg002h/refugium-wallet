@@ -25,15 +25,16 @@ export global Theme {
     callback choose-palette(string);
     in property <string> dashboard-view: "Map";
     out property <bool> map: dashboard-view == "Map";
+    out property <bool> station-map: map && colors.name == "Paper";
     out property <bool> guided: dashboard-view == "Guided";
     out property <bool> register: dashboard-view == "Register";
     out property <bool> cards: dashboard-view == "Cards";
     out property <length> page-inset: register ? sp-18 : cards ? sp-24 : guided ? 36px : sp-32;
     public pure function side-rail(w: length) -> bool { return w >= 1200px && !register && !cards; }
-    out property <color> rail-fill: register || cards ? colors.register-rail : panel-deep;
-    out property <color> rail-ink: register || cards ? colors.register-rail-ink : text-muted;
-    out property <color> rail-ok: register || cards ? colors.register-rail-ok : ice;
-    out property <color> rail-warning: register || cards ? colors.register-rail-warning : amber;
+    out property <color> rail-fill: register || cards || station-map ? colors.register-rail : panel-deep;
+    out property <color> rail-ink: register || cards || station-map ? colors.register-rail-ink : text-muted;
+    out property <color> rail-ok: register || cards || station-map ? colors.register-rail-ok : ice;
+    out property <color> rail-warning: register || cards || station-map ? colors.register-rail-warning : amber;
     callback choose-view(string);
     callback choose-paper(bool);
     // --- UI §5.1, by the spec's token names ---

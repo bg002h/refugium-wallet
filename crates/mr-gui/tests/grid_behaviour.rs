@@ -3621,3 +3621,25 @@ fn guided_returns_to_the_flagged_wallet_shortcut() {
     common::tab(app.window());
     assert!(focused(&app).is_some_and(|name| name.starts_with("Gamma · ")));
 }
+
+#[test]
+fn paper_map_selects_reorders_and_inspects_the_same_wallet() {
+    let app = dashboard_at(1200.);
+    three(&app);
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    let grid = bridge(&app);
+    let peer = grid.get_rows().row_data(1).unwrap();
+    let station = peer.cells.row_data(1).unwrap();
+    press(&app, &station.name);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(grid.get_map_selection().name, station.name);
+    press(&app, "Refuge order");
+    press(&app, &peer.up_name);
+    assert_eq!(grid.get_rows().row_data(0).unwrap().k, peer.k);
+    assert_eq!(grid.get_map_selection().name, station.name);
+    press(&app, "Inspect wallet");
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), station.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), station.e);
+}

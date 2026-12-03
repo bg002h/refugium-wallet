@@ -1,0 +1,78 @@
+import { Theme } from "../theme.slint";
+import { GridBridge, GridRowItem } from "grid.slint";
+import { IceButton, CalendarIcon, StopwatchIcon, Heading } from "../widgets.slint";
+component Caption inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+global LabelDrag {
+    in-out property <length> x;
+    in-out property <length> y;
+    in-out property <int> target: -1;
+}
+
+export component RefugeLabel inherits Rectangle {
+    in property <int> index;
+    in property <bool> schematic;
+    in property <bool> reorder-controls: true;
+    property <bool> hovering: GridBridge.drag-k >= 0
+        && LabelDrag.x >= root.absolute-position.x && LabelDrag.x < root.absolute-position.x + root.width
+        && LabelDrag.y >= root.absolute-position.y && LabelDrag.y < root.absolute-position.y + root.height;
+    property <int> insertion: root.hovering ? root.index + (LabelDrag.y > root.absolute-position.y + root.height / 2 ? 1 : 0) : -1;
+    changed insertion => {
+        if (root.insertion >= 0) { LabelDrag.target = root.index; GridBridge.drop-at = root.insertion; }
+        else if (LabelDrag.target == root.index) { LabelDrag.target = -1; }
+    }
+    TouchArea {
+        enabled: !GridBridge.single;
+        mouse-cursor: grab;
+        pointer-event(ev) => {
+            let x = root.absolute-position.x + self.mouse-x;
+            let y = root.absolute-position.y + self.mouse-y;
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                GridBridge.drag-press(y);
+                LabelDrag.target = -1;
+            } else if (ev.kind == PointerEventKind.move && GridBridge.drag-armed) {
+                if (abs(y - GridBridge.drag-y0) > 4px) { GridBridge.drag-k = root.refuge.k; }
+                LabelDrag.x = x; LabelDrag.y = y;
+            } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                GridBridge.drag-release(ev.kind == PointerEventKind.up && LabelDrag.target >= 0);
+            }
+        }
+    }
+    if root.hovering: Rectangle {
+        y: root.insertion == root.index ? 0px : parent.height - 2px;
+        height: 2px; background: Theme.ice;
+    }
+    in property <GridRowItem> refuge;
+    min-height: info.preferred-height;
+    background: Theme.register ? Theme.nav-active : transparent;
+    info := VerticalLayout {
+        padding: Theme.sp-8;
+        spacing: Theme.sp-4;
+        HorizontalLayout {
+            spacing: Theme.sp-6;
+            if !root.schematic && root.refuge.wait: StopwatchIcon { }
+            if !root.schematic && !root.refuge.wait: CalendarIcon { }
+            if root.schematic && !GridBridge.single: Caption { text: "⠿"; }
+            Heading { text: root.refuge.name; font-size: Theme.fs-h-card; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        Caption { text: root.schematic ? (root.refuge.wait ? "Per-deposit wait" : root.refuge.rule) : root.refuge.rule; }
+        if !root.schematic: Caption { text: root.refuge.total; font-family: Theme.mono; }
+        if !GridBridge.single && root.reorder-controls: HorizontalLayout {
+            alignment: start;
+            for down in [false, true]: IceButton {
+                property <bool> restore-arrow: GridBridge.arrow-k == root.refuge.k && GridBridge.arrow-down == down;
+                changed restore-arrow => { if (self.restore-arrow) { self.focus(); GridBridge.arrow-k = -1; } }
+                icon-only: true;
+                icon: down ? "M5 9l7 7 7-7" : "M5 15l7-7 7 7";
+                spoken: down ? root.refuge.down-name : root.refuge.up-name;
+                enabled: down ? root.refuge.down-reason == "" : root.refuge.up-reason == "";
+                clicked => { GridBridge.move-row(root.refuge.k, down); }
+            }
+        }
+    }
+}

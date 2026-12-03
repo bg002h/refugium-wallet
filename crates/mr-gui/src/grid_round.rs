@@ -240,6 +240,21 @@ fn wire(app: &AppWindow) {
         }
     });
     let w = app.as_weak();
+    let station_window = app.as_weak();
+    b.on_select_station(move |k, e| {
+        if let Some(app) = station_window.upgrade() {
+            let grid = app.global::<GridBridge>();
+            if let Some(cell) = grid
+                .get_rows()
+                .iter()
+                .find(|row| row.k == k)
+                .and_then(|row| row.cells.iter().find(|c| c.e == e))
+            {
+                grid.set_map_selection(cell);
+                grid.set_map_has_selection(true);
+            }
+        }
+    });
     b.on_opened(move || {
         if let Some(app) = w.upgrade()
             && earlier_shown()
@@ -513,6 +528,15 @@ pub fn refresh_markers(app: &AppWindow) {
 /// Push the grid of `read` (or nothing) into `GridBridge`.
 pub fn show(app: &AppWindow, read: Option<&GridRead>) {
     wire(app);
+    let same_set = STATE.with(|s| {
+        s.borrow()
+            .as_ref()
+            .zip(read)
+            .is_some_and(|(a, b)| a.set_id == b.set_id)
+    });
+    if !same_set {
+        app.global::<GridBridge>().set_map_has_selection(false);
+    }
     STATE.with(|s| *s.borrow_mut() = read.cloned());
     render(app);
 }
@@ -666,6 +690,24 @@ pub(crate) fn render(app: &AppWindow) {
                         .into(),
                     arc_full: ring.and_then(|r| r.arc).is_some_and(|f| f >= 0.9999),
                     ring_amber: ring.is_some_and(|r| r.amber),
+                    station_reading: if let Some(cal) = &c.calendar {
+                        refugium_view::dashboard::format::record_date(&cal.date)
+                    } else if let Some(first) = c.first.filter(|f| ring.is_some() && f.l > 0) {
+                        format!(
+                            "{} blocks left",
+                            refugium_view::dashboard::format::int(first.l)
+                        )
+                    } else if ring.is_some()
+                        && !c.funded
+                        && c.kind.is_some()
+                        && !c.no_opening
+                        && !c.floored
+                    {
+                        "On deposit".into()
+                    } else {
+                        t.reading.first().cloned().unwrap_or_default()
+                    }
+                    .into(),
                     reading: t.reading.first().cloned().unwrap_or_default().into(),
                     second: t
                         .reading
@@ -885,6 +927,45 @@ pub(crate) fn render(app: &AppWindow) {
     let (today, block) = layout.today.clone().unwrap_or_default();
     b.set_today(today.into());
     b.set_today_block(block.into());
+    let centres = layout.cells.iter().map(|cell| cell.x + CELL_W / 2.);
+    let start = centres
+        .clone()
+        .chain(layout.tip_x)
+        .reduce(f64::min)
+        .unwrap_or(0.);
+    let end = centres
+        .chain(layout.tip_x)
+        .reduce(f64::max)
+        .unwrap_or(start);
+    b.set_map_start(px(start));
+    b.set_map_span(px(end - start));
+    let mut dates: Vec<_> = layout
+        .cells
+        .iter()
+        .filter_map(|placed| {
+            let date = &grid.cell(placed.k, placed.e)?.calendar.as_ref()?.date;
+            let iso = refugium_view::dashboard::format::record_date(date);
+            let label = iso.split_once(' ')?.1.to_owned();
+            Some((placed.ideal_x, label))
+        })
+        .collect();
+    dates.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut dated = Vec::new();
+    let mut previous = f64::NEG_INFINITY;
+    for (x, label) in dates {
+        if x - previous >= 70. && layout.tip_x.is_none_or(|tip| (tip - x).abs() >= 44.) {
+            dated.push(GridTickItem {
+                x: px(x),
+                label: label.into(),
+            });
+            previous = x;
+        }
+    }
+    b.set_map_ticks(if dated.is_empty() {
+        ticks(&layout)
+    } else {
+        ModelRc::new(VecModel::from(dated))
+    });
     b.set_extent(px(layout.extent));
     b.set_tau(px(layout.tau));
     b.set_rows_h(y);
@@ -944,6 +1025,14 @@ pub(crate) fn render(app: &AppWindow) {
             b.set_stop(0);
         }
     }
+    let previous = b.get_map_selection();
+    let selected = rows
+        .iter()
+        .find(|row| b.get_map_has_selection() && row.k == previous.k)
+        .and_then(|row| row.cells.iter().find(|c| c.e == previous.e))
+        .or_else(|| rows.iter().find_map(|row| row.cells.row_data(0)));
+    b.set_map_has_selection(selected.is_some());
+    b.set_map_selection(selected.unwrap_or_default());
     b.set_rows(ModelRc::new(VecModel::from(rows)));
     b.set_shown(true);
     refresh_markers(app);

@@ -23,6 +23,7 @@ export struct GridCellItem {
     arc-path: string,
     arc-full: bool,
     ring-amber: bool,
+    station-reading: string,
     reading: string,
     second: string,
     bar: length,
@@ -89,6 +90,12 @@ export struct GridTickItem {
 
 export global GridBridge {
     // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
+    in property <length> map-start;
+    in property <length> map-span;
+    in property <[GridTickItem]> map-ticks;
+    in property <GridCellItem> map-selection;
+    in property <bool> map-has-selection;
+    callback select-station(int, int);
     in property <bool> shown;
     in property <int> attention-count;
     in-out property <int> register-column;

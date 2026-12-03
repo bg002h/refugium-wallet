@@ -213,10 +213,42 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     }
+    if mode == "Map" && palette == "Paper" {
+        use refugium_view::balance::FirstEpoch;
+        use refugium_view::dashboard::grid::date_unix;
+        read.epochs.mediantime =
+            u64::try_from(date_unix("2026-12-15").ok_or("invalid gallery date")? - 39_420 * 600)?;
+        read.epochs.d.fill(FirstEpoch::Epoch(2));
+        for wallet in &mut read.wallets {
+            if wallet.e == 0 {
+                wallet.e = 3;
+            }
+            let paths = if wallet.k == 0 {
+                format!("@1 from {}-12-15", 2025 + wallet.e)
+            } else {
+                "@1 each UTXO's confirmation + 52,560 blocks".to_owned()
+            };
+            wallet.label = format!(
+                "member ({}, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; {paths}; shape {} (id 0102030{})",
+                wallet.e, wallet.k, wallet.k
+            );
+            for coin in &mut wallet.coins {
+                coin.confirmations = 13_141;
+            }
+        }
+    }
     mr_gui::grid_round::show(&app, Some(&read));
     let grid = app.global::<GridBridge>();
     assert!(grid.get_shown());
     save("dashboard")?;
+    if mode == "Map" && palette == "Paper" {
+        for (name, size) in [("map-reference", (1200, 748)), ("map-narrow", (480, 800))] {
+            screenshot::write_png(
+                &screenshot::capture(&window, size, 1.),
+                &Path::new(&dst).join(format!("{name}.png")),
+            )?;
+        }
+    }
     shell.set_route(Route::Wallet);
     shell.set_wallet_body(true);
     shell.set_wallet_k(0);

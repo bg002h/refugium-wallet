@@ -361,11 +361,9 @@ fn selectable_text_tab_leaves_block() {
 #[test]
 fn only_wallet_reordering_changes_mouse_drag_pan() {
     let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/round/balance.slint");
-    assert!(
-        std::fs::read_to_string(&page)
-            .unwrap()
-            .contains("mouse-drag-pan-enabled: !GridBridge.shown || Theme.map;")
-    );
+    assert!(std::fs::read_to_string(&page).unwrap().contains(
+        "mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);"
+    ));
     assert_eq!(
         sources_holding("mouse-drag-pan-enabled"),
         vec![page.display().to_string()]
