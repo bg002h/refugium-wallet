@@ -234,27 +234,48 @@ export component DashboardPresentation inherits VerticalLayout {
         }
         GridBridge.keep = false;
     }
-    if Theme.guided: AttentionList { }
-    if !Theme.map && !GridBridge.single: order-controls := VerticalLayout {
-        property <bool> expanded;
-        HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: GridBridge.order-name;
-                expandable: true; expanded: order-controls.expanded;
-                clicked => { order-controls.expanded = !order-controls.expanded; }
-            }
-        }
-        if order-controls.expanded: VerticalLayout {
-            for choice[i] in GridBridge.order-items: HorizontalLayout {
+    GridLayout {
+        spacing: Theme.sp-8;
+        VerticalLayout {
+            row: 0; col: 0;
+            spacing: Theme.sp-8;
+            if Theme.map: Text { text: "Dashboard view"; color: Theme.caption; font-family: Theme.body; font-size: Theme.body-min; }
+            HorizontalLayout {
                 alignment: start;
-                IceButton {
-                    label: choice; primary: GridBridge.order-checked == i;
-                    clicked => { GridBridge.choose-order(i); order-controls.expanded = false; }
+                spacing: Theme.sp-4;
+                for option in Theme.designs: IceButton {
+                    property <string> mode: option.name;
+                    label: mode;
+                    primary: Theme.dashboard-view == mode;
+                    spoken: self.primary ? mode + ", selected" : mode;
+                    clicked => { Theme.choose-view(mode); }
                 }
             }
         }
+        if !Theme.map && !GridBridge.single: order-controls := VerticalLayout {
+            row: root.available < 700px ? 1 : 0; col: root.available < 700px ? 0 : 1;
+            property <bool> expanded;
+            HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: GridBridge.order-word; spoken: GridBridge.order-name;
+                    expandable: true; expanded: order-controls.expanded;
+                    clicked => { order-controls.expanded = !order-controls.expanded; }
+                }
+            }
+            if order-controls.expanded: VerticalLayout {
+                for choice[i] in GridBridge.order-items: HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: choice; primary: GridBridge.order-checked == i;
+                        clicked => { GridBridge.choose-order(i); order-controls.expanded = false; }
+                    }
+                }
+            }
+        }
+        Rectangle { row: 0; col: 2; horizontal-stretch: 1; }
     }
+    if Theme.guided: AttentionList { }
     if Theme.map: GridPanel { }
     if Theme.register || Theme.guided: EpochRegister { available: root.available; }
     if Theme.cards: WalletCards { available: root.available; }

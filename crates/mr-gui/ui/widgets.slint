@@ -489,8 +489,8 @@ export component SectionSurface inherits Rectangle {
     drop-shadow-blur: Theme.cards ? 8px : 0px;
     drop-shadow-offset-y: Theme.cards ? 2px : 0px;
     drop-shadow-color: Theme.colors.shadow;
-    if Theme.register: Rectangle { height: 1px; background: Theme.control-edge; }
-    if Theme.guided: Rectangle { width: 3px; background: Theme.ice; }
+    if Theme.register: Rectangle { x: 0px; y: 0px; height: 1px; background: Theme.control-edge; }
+    if Theme.guided: Rectangle { x: 0px; y: 0px; width: 3px; background: Theme.ice; }
     @children
 }
 

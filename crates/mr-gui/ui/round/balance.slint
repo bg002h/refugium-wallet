@@ -206,11 +206,11 @@ component PanelCard inherits SectionSurface {
 
 component BalanceHeader inherits HorizontalLayout {
     spacing: Theme.sp-24;
-    PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
+    if !GridBridge.shown || Theme.map: PageTitle { text: BalanceBridge.balance-title; horizontal-stretch: 1; }
     VerticalLayout {
         spacing: Theme.sp-8;
         alignment: start;
-        dashboard-total := SelectableText {
+        if !GridBridge.shown || Theme.map: dashboard-total := SelectableText {
             text: BalanceBridge.total-line;
             font-family: Theme.body;
             font-size: Theme.body-size;
@@ -331,21 +331,6 @@ export component BalanceScreen inherits RoundPage {
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
-        if GridBridge.shown: VerticalLayout {
-            spacing: Theme.sp-8;
-            Text { text: "Dashboard view"; color: Theme.caption; font-family: Theme.body; font-size: Theme.body-min; }
-            HorizontalLayout {
-                alignment: start;
-                spacing: Theme.sp-4;
-                for option in Theme.designs: IceButton {
-                    property <string> mode: option.name;
-                    label: mode;
-                    primary: Theme.dashboard-view == mode;
-                    spoken: self.primary ? mode + ", selected" : mode;
-                    clicked => { Theme.choose-view(mode); }
-                }
-            }
-        }
         if GridBridge.shown: DashboardPresentation { available: root.available - 2 * Theme.page-inset; }
         if GridBridge.shown && !Theme.map && GridBridge.earlier-button != "": HorizontalLayout {
             alignment: start;
