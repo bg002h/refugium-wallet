@@ -705,7 +705,7 @@ fn settings_design_and_palette_are_independent_and_persist() {
 fn settings_style_the_node_screen_after_navigation() {
     let (app, _installed, _id, _core) = dashboard("appearance_node", true);
     for (design, palette, family) in [
-        ("Cards", "Paper", "IBM Plex Sans"),
+        ("Cards", "Paper", "Liberation Serif"),
         ("Register", "Midnight", "Liberation Serif"),
     ] {
         open_settings(&app);

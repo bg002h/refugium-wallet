@@ -16,12 +16,12 @@ component Caption inherits Text {
 component WalletEntry inherits Rectangle {
     in property <GridCellItem> cell;
     in property <bool> tile;
+    in property <bool> relative-lock;
     min-width: 0px;
     min-height: max(Theme.min-target, details.preferred-height);
-    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile ? Theme.card : transparent;
-    border-radius: root.tile ? Theme.r-14 : 0px;
-    border-color: Theme.line-soft;
-    border-width: root.tile ? 1px : 0px;
+    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.panel-raised : transparent;
+    border-radius: root.tile ? Theme.r-4 : 0px;
+    if root.tile && root.cell.empty: Rectangle { x: 0px; y: 0px; width: 1px; background: Theme.line-soft; }
     accessible-role: button;
     accessible-label: root.cell.name;
     accessible-description: root.cell.desc;
@@ -53,11 +53,25 @@ component WalletEntry inherits Rectangle {
         padding: root.tile ? Theme.sp-16 : Theme.sp-8;
         spacing: Theme.sp-4;
         alignment: center;
-        if root.tile: Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
-        Caption { text: root.cell.amount + " " + root.cell.unit; color: Theme.text; font-family: Theme.mono; }
-        if root.cell.tag != "": Caption { text: root.cell.tag; color: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.text-muted; }
+        if root.tile: HorizontalLayout {
+            alignment: start; spacing: Theme.sp-8;
+            if root.relative-lock: StopwatchIcon { width: 28px; height: 28px; }
+            if !root.relative-lock: CalendarIcon { width: 28px; height: 28px; }
+            Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
+        }
         if root.cell.reading != "": Caption { text: root.cell.reading; }
         if root.cell.second != "": Caption { text: root.cell.second; }
+        GridLayout {
+            spacing: Theme.sp-4;
+            Caption { row: 0; col: 0; text: root.cell.amount + " " + root.cell.unit; color: Theme.text; font-family: Theme.mono; }
+            if root.cell.tag != "": Caption {
+                row: root.tile && root.width >= 230px ? 0 : 1;
+                col: root.tile && root.width >= 230px ? 1 : 0;
+                text: root.cell.tag;
+                horizontal-alignment: root.tile && root.width >= 230px ? right : left;
+                color: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.text-muted;
+            }
+        }
         if root.cell.variants > 0: Caption { text: "Variants · " + root.cell.chip; }
     }
     hit := TouchArea { mouse-cursor: pointer; clicked => { focus.focus(); root.open(); } }
@@ -130,15 +144,16 @@ component RefugeLabel inherits Rectangle {
     }
 }
 
-export component EpochRegister inherits VerticalLayout {
+component EpochMatrix inherits VerticalLayout {
+    in property <bool> tiles;
     in property <length> available;
-    property <int> capacity: max(1, min(5, floor((root.available - 194px) / 168px)));
+    property <int> capacity: max(1, min(5, floor((root.available - 194px) / (root.tiles ? 224px : 168px))));
     property <int> requested <=> GridBridge.register-column;
     property <int> first-column: min(root.requested, max(0, GridBridge.footer.length - root.capacity));
     property <length> label-width: min(230px, root.available * 0.43);
     property <int> count: min(root.capacity, GridBridge.footer.length);
     property <length> col-width: (root.available - root.label-width) / max(1, root.count);
-    spacing: Theme.sp-4;
+    spacing: root.tiles ? Theme.sp-12 : Theme.sp-4;
     HorizontalLayout {
         Rectangle { width: root.label-width; Caption { text: "Refuges"; vertical-alignment: center; } }
         for i in root.count: VerticalLayout {
@@ -148,21 +163,28 @@ export component EpochRegister inherits VerticalLayout {
             Heading { font-size: Theme.fs-h-card; text: GridBridge.footer[root.first-column + i].epoch-title; wrap: word-wrap; }
         }
     }
-    for refuge[row-index] in GridBridge.rows: VerticalLayout {
-        Rectangle { height: 1px; background: Theme.line-soft; }
-        HorizontalLayout {
+    for refuge[row-index] in GridBridge.rows: Rectangle {
+        min-height: row-content.preferred-height;
+        background: root.tiles ? Theme.card : transparent;
+        border-width: root.tiles ? 1px : 0px;
+        border-color: Theme.line-soft;
+        if !root.tiles: Rectangle { x: 0px; y: 0px; height: 1px; background: Theme.line-soft; }
+        if root.tiles: Rectangle { x: 0px; y: 0px; width: 3px; background: Theme.ice; }
+        row-content := HorizontalLayout {
             RefugeLabel { index: row-index; width: root.label-width; refuge: refuge; }
             for i in root.count: VerticalLayout {
                 width: root.col-width;
+                padding: root.tiles ? Theme.sp-6 : 0px;
+                alignment: center;
                 for c in refuge.cells: VerticalLayout {
-                    if c.e == GridBridge.footer[root.first-column + i].epoch: WalletEntry { cell: c; }
+                    if c.e == GridBridge.footer[root.first-column + i].epoch: WalletEntry { cell: c; tile: root.tiles; relative-lock: refuge.wait; }
                 }
             }
         }
     }
     Rectangle { height: 2px; background: Theme.control-edge; }
     HorizontalLayout {
-        Rectangle { width: root.label-width; min-height: total.preferred-height; total := Caption { text: "Column totals"; } }
+        Rectangle { width: root.label-width; min-height: total.preferred-height; total := Caption { text: root.tiles ? "Epoch totals" : "Column totals"; } }
         for i in root.count: VerticalLayout {
             width: root.col-width;
             padding-left: Theme.sp-8;
@@ -177,19 +199,17 @@ export component EpochRegister inherits VerticalLayout {
     }
 }
 
-export component WalletCards inherits VerticalLayout {
-    in property <length> available;
-    property <int> columns: max(1, min(4, floor(root.available / 220px)));
-    spacing: Theme.sp-18;
-    for refuge[row-index] in GridBridge.rows: VerticalLayout {
-        RefugeLabel { index: row-index; refuge: refuge; }
-        GridLayout {
-            spacing: Theme.sp-8;
-            for cell[i] in refuge.cells: WalletEntry {
-                row: floor(i / root.columns); col: mod(i, root.columns);
-                cell: cell; tile: true;
-            }
-        }
+component WalletCards inherits EpochMatrix {
+    tiles: true;
+    HorizontalLayout {
+        alignment: start;
+        spacing: Theme.sp-8;
+        CalendarIcon { }
+        Caption { text: "Fixed opening date"; }
+        StopwatchIcon { }
+        Caption { text: "Wait per deposit"; }
+        Rectangle { horizontal-stretch: 1; }
+        Caption { text: "Time advances →"; }
     }
 }
 
@@ -286,6 +306,6 @@ export component DashboardPresentation inherits VerticalLayout {
     }
     if Theme.guided: AttentionList { }
     if Theme.map: GridPanel { }
-    if Theme.register || Theme.guided: EpochRegister { available: root.available; }
+    if Theme.register || Theme.guided: EpochMatrix { available: root.available; }
     if Theme.cards: WalletCards { available: root.available; }
 }

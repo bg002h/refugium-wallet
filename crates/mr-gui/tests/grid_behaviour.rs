@@ -3597,7 +3597,10 @@ fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
     assert!(common::shows_line(&app, "Column totals"));
     press(&app, "Cards");
     pump_until(&app, "cards", |_| true);
-    assert!(!common::shows_line(&app, "Column totals"));
+    assert!(common::shows_line(&app, "Epoch totals"));
+    let card_a = button(&epoch.name).absolute_position();
+    let card_b = button(&peer.name).absolute_position();
+    assert!((card_a.x - card_b.x).abs() < 1.0 && card_a.y < card_b.y);
     press(&app, &peer.name);
     assert_eq!(route(&app), Route::Wallet);
     assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);

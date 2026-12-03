@@ -12,4 +12,4 @@ Register a stable choice in `crates/mr-gui/src/designs.rs`. Both Settings and th
 
 Use GridBridge.rows for refuge order and wallet values. Identify wallets by their `(k, e)` keys. GridBridge.footer supplies the ordered union of displayed epochs and their totals. A missing wallet at an epoch has no entry. A wallet with zero funds has an entry and can be opened. Route opens through ShellBridge.open-wallet and reordering through GridBridge so keyboard, pointer, saved ordering, and read data agree.
 
-The appearance_gallery example renders the actual Slint components for fixture wallets. Compare dashboard, wallet detail and Move Forward images against `design/interaction-studies/`, and check both narrow and wide layouts after changing components.
+The appearance_gallery example renders the actual Slint components for fixture wallets. Compare dashboard, wallet detail and Move Forward images against `design/interaction-studies/`, use the grid in `design/visual-concepts/folio-0.svg` for Paper Cards, and check both narrow and wide layouts after changing components.

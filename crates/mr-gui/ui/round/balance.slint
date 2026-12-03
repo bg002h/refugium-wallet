@@ -264,6 +264,7 @@ component BalanceHeader inherits HorizontalLayout {
 }
 
 export component BalanceScreen inherits RoundPage {
+    mouse-drag-pan-enabled: !GridBridge.shown || Theme.map;
     in property <length> available;
     content-height: body.preferred-height;
     body := VerticalLayout {
@@ -282,7 +283,7 @@ export component BalanceScreen inherits RoundPage {
         if !GridBridge.shown || Theme.map: BalanceHeader { inline-actions: root.available >= 1100px; }
         if GridBridge.shown && !Theme.map: VerticalLayout {
             spacing: Theme.sp-4;
-            PageTitle { text: Theme.register ? "Epoch register" : Theme.cards ? "Wallet cards" : "Wallet review"; }
+            PageTitle { text: Theme.register ? "Epoch register" : Theme.cards ? "Wallet timeline" : "Wallet review"; }
             Muted { text: BalanceBridge.total-line; }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
