@@ -7,7 +7,7 @@ use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, Tip, epoch_numeral, epoch_title};
 use crate::dashboard::grid::lead_blocks;
 use crate::epoch::Kind;
-use crate::wallet::label::{Reading, read_label, wallet_open_height};
+use crate::wallet::label::{Reading, read_label};
 
 use super::ActionKind;
 
@@ -176,7 +176,7 @@ fn time_line(
     open: Option<u64>,
     new_open: Option<u64>,
 ) -> Option<TimeLine> {
-    let src_open = f.src_kind == Some(Kind::Open);
+    let src_open = r.independent_path_open(f.blocks, f.mediantime);
     let now_ends = match open {
         Some(h) => format!("now ends {}", about(h, f)?),
         None if src_open => format!("ended {}", about(u64::try_from(r.epoch_date?).ok()?, f)?),
@@ -236,21 +236,21 @@ fn calendar(e: u64, amber: bool) -> TileView {
 
 /// The coins' opening height now (`None`: no confirmed coin or no height answer).
 fn open_now(r: &Reading, f: &Facts) -> Option<u64> {
-    f.oldest?;
-    wallet_open_height(r, f.blocks, f.oldest)
+    let confirmation = f.blocks.saturating_add(1).saturating_sub(f.oldest?);
+    r.opening_at_tip(confirmation, f.mediantime)
 }
 
 /// The Before tile and caption of a wait wallet's coins.
 fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)> {
     let n = r.wait_blocks?;
     let open = open_now(r, f);
-    let left = open.map_or(0, |h| {
-        i64::try_from(h).unwrap_or(i64::MAX) - f.blocks as i64
-    });
-    if f.src_kind == Some(Kind::Open) || left <= 0 {
+    if r.independent_path_open(f.blocks, f.mediantime) || open.is_some_and(|h| h <= f.blocks) {
         return Some((ring(0, months(n), None, true), OPEN_NOW.to_owned(), None));
     }
-    let l = u64::try_from(left).unwrap_or(0);
+    let Some(h) = open else {
+        return Some((calendar(f.e, false), r.spending_conditions(), None));
+    };
+    let l = h - f.blocks;
     // A Not-before height later than the wait sets the opening (W-F8): the ring counts to it, so
     // its length is the longer of the wait and the time left, as the caption's blocks are.
     let full = n.max(l);
@@ -259,7 +259,7 @@ fn before_wait(r: &Reading, f: &Facts) -> Option<(TileView, String, Option<u64>)
     } else {
         months(n)
     };
-    let amber = left < lead_blocks();
+    let amber = i64::try_from(l).unwrap_or(i64::MAX) < lead_blocks();
     let caption = if amber {
         NEARLY_OVER.to_owned()
     } else {
@@ -283,8 +283,11 @@ fn wait_in(blocks: u64) -> Option<String> {
 /// The After line of a wallet read `r` whose coins start a full wait now, and its open height
 /// (none when the coins are open now or the label gives no height).
 fn after_line(r: &Reading, f: &Facts, e: u64) -> (String, Option<u64>) {
-    let Some(h) = r.coin_open_height(f.blocks + 1) else {
-        return ("Full wait again".to_owned(), None);
+    if r.independent_path_open(f.blocks, f.mediantime) {
+        return (OPEN_NOW.to_owned(), None);
+    }
+    let Some(h) = r.opening_at_tip(f.blocks.saturating_add(1), f.mediantime) else {
+        return (r.spending_conditions(), None);
     };
     let Some(wait) = wait_in(h.saturating_sub(f.blocks)) else {
         return (OPEN_NOW.to_owned(), None);
@@ -301,7 +304,7 @@ fn after_line(r: &Reading, f: &Facts, e: u64) -> (String, Option<u64>) {
 }
 
 /// The After tile, its caption and its open height for coins that start a full wait now. The
-/// ring is drawn from the open height as the Before ring is: open now (or `force_open`) is an
+/// ring is drawn from the open height as the Before ring is: a proven open path is an
 /// amber ring of 0, a height inside the wait is the months to it, and only no bounding height
 /// draws the full ice ring.
 fn after_tile(
@@ -310,10 +313,9 @@ fn after_tile(
     e: u64,
     of: u64,
     wait: u64,
-    force_open: bool,
 ) -> (TileView, String, Option<u64>) {
     let (caption, open) = after_line(r, f, e);
-    if force_open || caption == OPEN_NOW {
+    if caption == OPEN_NOW {
         return (ring(0, of, None, true), OPEN_NOW.to_owned(), None);
     }
     let l = open.map_or(0, |h| h.saturating_sub(f.blocks));
@@ -367,7 +369,7 @@ fn target_after(f: &Facts, e: u64) -> (TileView, String) {
     match &rt {
         Some(rt) if rt.wait_blocks.is_some() => {
             let wait = rt.wait_blocks.unwrap_or(MONTH_BLOCKS);
-            let (tile, caption, _) = after_tile(rt, f, e, months(wait), wait, false);
+            let (tile, caption, _) = after_tile(rt, f, e, months(wait), wait);
             (tile, caption)
         }
         Some(rt) => (calendar(f.t, false), date_caption(rt, tip(f))),
@@ -389,8 +391,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let (before, before_caption, open) = before_wait(&r, f)?;
             let wait = r.wait_blocks?;
             let of = months(wait);
-            let (after, after_caption, new_open) =
-                after_tile(&r, f, f.e, of, wait, f.src_kind == Some(Kind::Open));
+            let (after, after_caption, new_open) = after_tile(&r, f, f.e, of, wait);
             let time_line = time_line(&r, f, wait, open, new_open);
             Some(PictureView {
                 before_head: "Before, oldest coins".to_owned(),
@@ -435,7 +436,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             })
         }
         ActionKind::Move => {
-            let src_open = f.src_kind == Some(Kind::Open);
+            let src_open = r.independent_path_open(f.blocks, f.mediantime);
             let (before, before_caption) = match before_wait(&r, f) {
                 Some((t, c, _)) => (t, c),
                 None if src_open => (calendar(f.e, true), OPEN_NOW.to_owned()),
@@ -508,7 +509,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             rows.extend([fee, stays]);
             if let Some(r) = read_label(f.src_label) {
                 let (_, open) = after_line(&r, f, f.e);
-                if f.src_kind == Some(Kind::Open) {
+                if r.independent_path_open(f.blocks, f.mediantime) {
                     // Canvas Q15 (board R5 f2 Details): the heirs can spend now, and the
                     // refresh does not change that.
                     if let Some(wait) = r.wait_blocks {
@@ -539,7 +540,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                         ));
                     }
                 }
-                if let Some(h) = open.filter(|_| f.src_kind != Some(Kind::Open)) {
+                if let Some(h) = open.filter(|_| !r.independent_path_open(f.blocks, f.mediantime)) {
                     let mut lines = vec![match about(h, f) {
                         Some(a) => format!("{a} · {}", format::block(h as i64)),
                         None => format::block(h as i64),

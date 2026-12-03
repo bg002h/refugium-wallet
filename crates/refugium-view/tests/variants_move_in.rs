@@ -29,7 +29,7 @@ const T_AC_29: &str = "Continue turns on when the box is ticked.";
 const T_AC_33: &str =
     "The chain moved since you opened this screen. Check what changes and confirm again.";
 const T_VM_40: &str = "To move them anyway, type this sentence:";
-const T_VM_55: &str = "I know my heir may be able to spend this as soon as the move confirms.";
+const T_VM_55: &str = "I understand this move could give my heirs access sooner.";
 const T_VM_18: &str = "Variant 1 holds no confirmed coins to move yet.";
 const T_WS_19: &str = "Refugium Wallet cannot tell which epoch of Rainy-day refuge takes deposits: mr refused, as shown below.";
 
@@ -713,7 +713,11 @@ fn vm_step1_lead_cases() {
         )
     );
     // (6) epoch e open: T-VM-19f alone.
-    let s = Spec::kind(0, "open", &wait_only(52_560)).with_variant(1, VAR_26, &[("0.02000000", 2)]);
+    let s = Spec::kind(0, "open", &dated(52_560, 300_000)).with_variant(
+        1,
+        VAR_26,
+        &[("0.02000000", 2)],
+    );
     assert_eq!(lead(s), t19f(v2, &name, "Origin"));
     // (7) epoch e inside the lead.
     let h = TIP + 30_000;
@@ -997,7 +1001,15 @@ fn field_ok(v: &ActionView) {
     let s = blockv(v).sentence.as_ref().expect("the sentence field");
     assert_eq!(
         (s.label, s.sentence, s.text.as_str()),
-        (T_VM_40, T_AC_22, "")
+        (
+            T_VM_40,
+            if blockv(v).tick.is_some() {
+                refugium_view::variants::TIMING_SENTENCE
+            } else {
+                T_AC_22
+            },
+            ""
+        )
     );
     assert_eq!(s.hint, T_AC_23);
 }
@@ -1005,7 +1017,7 @@ fn field_ok(v: &ActionView) {
 /// Walk the "both" gate: the sentence is read first, then the box.
 fn both_gate(f: &mut Fx) {
     assert_eq!(gate(f), (false, Some(T_AC_25.to_owned())));
-    f.a.edit_sentence(T_AC_22);
+    f.a.edit_sentence(refugium_view::variants::TIMING_SENTENCE);
     assert_eq!(f.view().block.unwrap().sentence.unwrap().hint, T_AC_24);
     assert_eq!(gate(f), (false, Some(T_AC_29.to_owned())));
     f.a.edit_sentence("");
@@ -1015,7 +1027,7 @@ fn both_gate(f: &mut Fx) {
         (false, Some(T_AC_25.to_owned())),
         "ticked, field empty"
     );
-    f.a.edit_sentence(T_AC_22);
+    f.a.edit_sentence(refugium_view::variants::TIMING_SENTENCE);
     assert_eq!(gate(f), (true, None));
 }
 
@@ -1059,6 +1071,31 @@ fn vm_open_epoch_typed_confirm() {
     assert!(sent(&f)[0].5, "accept_deadline");
 }
 
+#[test]
+fn uc_regression_move_in_acknowledges_only_an_open_heir_path() {
+    let alternatives = dated(52_560, 300_000);
+    let together =
+        "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
+    for (paths, expected_height) in [
+        (alternatives.as_str(), 300_000),
+        (together, TIP + 1 + 52_560),
+    ] {
+        let spec = Spec::kind(0, "open", paths).with_variant(1, VAR_26, &[("0.02000000", 2)]);
+        let f = open_fx(spec, 1, "1.5");
+        assert!(notice(&f, 1).button.enabled);
+        let wallet = refugium_view::wallet::read_label(&main_descs(0, paths)[0].label).unwrap();
+        assert_eq!(wallet.coin_open_height(TIP + 1), Some(expected_height));
+        let view = f.view();
+        let sentence = view
+            .block
+            .as_ref()
+            .and_then(|block| block.sentence.as_ref());
+        let requires_immediate =
+            sentence.is_some_and(|s| s.sentence == "I know my heir can spend this immediately");
+        assert_eq!(requires_immediate, expected_height <= TIP + 1);
+    }
+}
+
 /// VM-6 item 8 (inside the lead): the tick names `h`, the moved coins' opening.
 #[test]
 fn vm_inside_lead_tick_names_after_height() {
@@ -1091,8 +1128,12 @@ fn vm_inside_lead_tick_names_after_height() {
 #[test]
 fn vm_dk_none_kinds() {
     for (e, sentence) in [(0, true), (1, false)] {
-        let mut s =
-            Spec::kind(e, "open", &wait_only(52_560)).with_variant(1, VAR_26, &[("0.02000000", 2)]);
+        let mut s = Spec::kind(
+            e,
+            "open",
+            &dated(52_560, if e == 0 { 300_000 } else { TIP + 10_000 }),
+        )
+        .with_variant(1, VAR_26, &[("0.02000000", 2)]);
         s.d = FirstEpoch::None;
         s.o = FirstEpoch::Epoch(1);
         let mut f = fx(s);
@@ -1486,30 +1527,21 @@ fn vm_variant_calendar_hv_none() {
 
 /// T-VM-39n: epoch e has no date to name (and the label-not-read case).
 #[test]
-fn vm_open_no_date_text() {
-    let hv = opens(2, 26_280);
+fn vm_open_epoch_without_a_proven_open_path_requires_review() {
     for main in [wait_only(52_560), "weird path".to_owned()] {
-        let f = open_fx(
+        let mut f = open_fx(
             Spec::kind(0, "open", &main).with_variant(1, VAR_26, &[("0.02000000", 2)]),
             1,
             "1.5",
         );
         let v = f.view();
         let b = blockv(&v);
-        assert_eq!(
-            b.heading.as_deref(),
-            Some(
-                "Origin has opened to your heirs: they can spend these coins as soon as this move confirms"
-            )
-        );
-        assert_eq!(
-            b.lines,
-            vec![format!(
-                "Moved into this wallet, your heirs can spend these coins as soon as the move confirms, while in Variant 1 they open at {}.",
-                when_h(hv)
-            )]
-        );
-        field_ok(&v);
+        assert!(b.sentence.is_none());
+        assert!(b.tick.is_some());
+        assert!(!v.lead.contains("as soon as the move confirms"));
+        assert!(!v.cont.enabled);
+        f.a.set_tick(true);
+        assert!(f.view().cont.enabled);
     }
 }
 
@@ -1547,8 +1579,8 @@ fn vm_inside_lead_no_date_text() {
 /// STOP-VM-4: when the moved coins' opening cannot be told (K4).
 #[test]
 fn vm_cannot_tell_block() {
-    const HEAD: &str = "Refugium cannot tell when these coins open to your heirs once moved into Epoch I: your heirs may be able to spend them as soon as the move confirms";
-    const BODY: &str = "This wallet's locks do not give Refugium a block height or a date for when its coins open to your heirs, so it cannot tell whether this move opens these coins sooner. Take it that your heirs may be able to spend them as soon as the move confirms.";
+    const HEAD: &str = "Review when your heirs could spend coins moved into Epoch I";
+    const BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
     let h30 = fmt::int((TIP + 30_000) as i64);
     let mains: Vec<(String, bool)> = vec![
         (VAR_SECONDS.to_owned(), false),
@@ -1579,10 +1611,15 @@ fn vm_cannot_tell_block() {
         assert_eq!(b.lines, vec![BODY.to_owned()]);
         assert_eq!(b.tick.as_ref().unwrap().label, T_VM_55);
         field_ok(&v);
-        assert_eq!(
-            v.picture.as_ref().unwrap().after_caption,
-            "Refugium cannot tell when these coins open to your heirs."
-        );
+        let caption = &v.picture.as_ref().unwrap().after_caption;
+        if main.contains("from 2033-05-18 and") {
+            assert!(caption.contains("2033-05-18") && caption.contains("52,560 blocks"));
+        } else {
+            assert_eq!(
+                caption,
+                "Refugium cannot tell when these coins open to your heirs."
+            );
+        }
         assert!(v.details.iter().all(|r| r.label != "Their new wait ends"));
         both_gate(&mut f);
         f.build_ok();
@@ -2249,4 +2286,24 @@ fn vm_same_opening_19i() {
         when_h(h)
     );
     assert!(lead.ends_with(&end), "{lead}");
+}
+
+#[test]
+fn deep_review_funded_variant_has_both_locks() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18";
+    let mut f = fx(Spec::kind(1, "deposits", MAIN_52)
+        .with_main(&[("0.35000000", 10)])
+        .with_variant(1, paths, &[("0.02000000", 10)]));
+    let ns = f.notices().unwrap();
+    assert!(
+        ns.notices[0].button.enabled,
+        "the funded variant action must be reachable"
+    );
+    f.open(1);
+    let p = f.view().picture.unwrap();
+    assert_eq!(p.before_head, "Before, in Variant 1");
+    assert_ne!(
+        p.before_caption, "Open to your heirs now",
+        "the 52,560-block wait and the 2033 calendar floor are both still unmet"
+    );
 }

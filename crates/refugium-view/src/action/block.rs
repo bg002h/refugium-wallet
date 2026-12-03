@@ -6,7 +6,7 @@ use crate::balance::FirstEpoch;
 use crate::dashboard::format::{self, Dating, Tip, epoch_title};
 use crate::epoch::Kind;
 use crate::send::fallback::Ack;
-use crate::wallet::label::{Dates, Floor, Lock, classes, days_to_date, read_label};
+use crate::wallet::label::{Dates, Floor, classes, days_to_date, read_label};
 
 /// The block's texts and what it asks the holder to do.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,17 +47,22 @@ pub fn block_text(
     };
     let when = |h: i64| format::when(h, Dating::Live(tip));
     let block = format::block;
-    let calendar_reached = open
-        && !r.parts.iter().any(|p| {
-            p.locks.iter().any(
-            |l| matches!(l, Lock::FromHeight(h) if u64::try_from(*h).is_ok_and(|h| h <= blocks)),
-        )
-        });
-    if matches!(&r.floor, Floor::Calendar(_)) && !calendar_reached {
+    if matches!(&r.floor, Floor::Calendar(_)) && !open {
         return None;
     }
-    let wait = r.wait_words.clone().unwrap_or_default();
     let dates = classes(&r).dates;
+    if !r.independent_path_open(blocks, mediantime) && (open || dates == Dates::None) {
+        return Some(BlockText {
+            heading: Some(format!("Review the spending conditions for {e_title}")),
+            body: Some(r.spending_conditions()),
+            move_hint: None,
+            move_button: None,
+            ack: Ack::Tick(
+                "I have reviewed when my heirs can spend the refreshed coins.".to_owned(),
+            ),
+        });
+    }
+    let wait = r.wait_words.clone().unwrap_or_default();
     let (heading, body, ack) = if open {
         let body = match &dates {
             Dates::Epoch(h) => Some(format!(

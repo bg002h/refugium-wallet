@@ -2863,7 +2863,16 @@ fn wait_descs(real: Vec<mr_codec::api::WatchDescriptor>) -> Vec<mr_codec::api::W
     let relabel = |label: &str, e: u64| {
         let parts: Vec<&str> = label.split("; ").collect();
         let head = parts[0].replacen("member (0, 0)", &format!("member ({e}, 0)"), 1);
-        format!("{head}; {WAIT_PATHS}; {}", parts[parts.len() - 1])
+        // Later epochs have later deadlines, including when Origin has just opened.
+        let paths = if e == 0 {
+            WAIT_PATHS.to_owned()
+        } else {
+            let height = 1_260_000 + e * 10_000;
+            format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height {height}"
+            )
+        };
+        format!("{head}; {paths}; {}", parts[parts.len() - 1])
     };
     let mut out = real.clone();
     out[0].label = relabel(&real[0].label, 0);
@@ -2951,7 +2960,17 @@ fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
 
 /// [`wait_wallet`] with `api::address` answering `addr`; the script is given back.
 fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWindow, ScriptedCore) {
-    READ_BLOCKS.store(800_000, std::sync::atomic::Ordering::SeqCst);
+    wait_wallet_at_height(d, o, addr, 800_000)
+}
+
+/// Exercise the same wallet before and after its independent height path opens.
+fn wait_wallet_at_height(
+    d: FirstEpoch,
+    o: FirstEpoch,
+    addr: Option<String>,
+    blocks: u64,
+) -> (AppWindow, ScriptedCore) {
+    READ_BLOCKS.store(blocks, std::sync::atomic::Ordering::SeqCst);
     let sc = script();
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());
@@ -3005,7 +3024,7 @@ fn canvas_c3b_h1_activity_opens_about_with_hover() {
 #[test]
 fn scpp_action_buttons_open_step1() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     assert!(enabled(&app, "Refresh the wait"), "Refresh is on");
     assert!(enabled(&app, "Move forward"), "Move forward is on");
     press(&app, "Refresh the wait");
@@ -3041,7 +3060,7 @@ fn scpp_action_buttons_open_step1() {
 #[test]
 fn scpp_action_step1_layout() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -3085,7 +3104,7 @@ fn scpp_action_step1_layout() {
 #[test]
 fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -3138,7 +3157,7 @@ fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
 #[test]
 fn scp_no_deposit_epoch_kinds() {
     use refugium_view::balance::FirstEpoch::{Epoch, None as NoEpoch};
-    let app = wait_wallet(NoEpoch, Epoch(1));
+    let app = wait_wallet_at_height(NoEpoch, Epoch(1), None, 1_260_001).0;
     let t_sd_10 = format!(
         "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
     );
@@ -3220,7 +3239,7 @@ fn scpp_walk_refresh() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
     assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
-    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    let (app, sc) = wait_wallet_at_height(Epoch(2), Epoch(1), Some(target.clone()), 1_260_001);
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -4615,7 +4634,7 @@ fn c3f_g3_n10_transaction_card() {
 fn arc218_m2_stepper_one_label_per_step() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
-    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    let (app, sc) = wait_wallet_at_height(Epoch(2), Epoch(1), Some(target.clone()), 1_260_001);
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -4718,7 +4737,7 @@ fn arc218_m2_stepper_one_label_per_step() {
 
 fn refresh_step1() -> AppWindow {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);

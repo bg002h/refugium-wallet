@@ -385,6 +385,43 @@ pub fn wallet_open_height(
 }
 
 impl Reading {
+    /// Whether a complete heir path with no relative wait has opened. Dates in a
+    /// descriptor label have day precision. Only a previous UTC day proves that
+    /// every possible timestamp on that date precedes the median time past.
+    pub(crate) fn independent_path_open(&self, blocks: u64, mediantime: u64) -> bool {
+        let date = super::texts::block_date(mediantime);
+        self.parts.iter().any(|p| {
+            p.kind == PartKind::Date
+                && p.locks.iter().all(|lock| match lock {
+                    Lock::FromHeight(h) => u64::try_from(*h).is_ok_and(|h| h <= blocks),
+                    Lock::FromDate(d) => d < &date,
+                    _ => false,
+                })
+        })
+    }
+
+    /// Opening height using only calendar information the displayed tip proves.
+    pub(crate) fn opening_at_tip(&self, confirmation: u64, mediantime: u64) -> Option<u64> {
+        let reached = self
+            .earliest_date()
+            .is_some_and(|d| d < super::texts::block_date(mediantime).as_str());
+        self.coin_open_height_reached(confirmation, reached)
+    }
+
+    /// Preserve conjunctions and separate paths when there is no single opening height.
+    pub(crate) fn spending_conditions(&self) -> String {
+        let paths = self
+            .parts
+            .iter()
+            .filter(|p| p.kind != PartKind::Open)
+            .map(|p| p.text.as_str())
+            .collect::<Vec<_>>();
+        if paths.is_empty() {
+            return "Opening time unavailable".to_owned();
+        }
+        format!("Heir spending conditions: {}", paths.join(" or "))
+    }
+
     /// The open height of a coin first confirmed at height `h` (SP-2 A coin's opening): each heir
     /// part opens at the latest of its locks, the coin at the earliest of the parts whose locks
     /// are all heights; none for a label with a seconds wait.
