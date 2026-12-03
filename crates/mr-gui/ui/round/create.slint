@@ -923,6 +923,9 @@ export global CreateBridge {
     in property <string> close-message;
 
     callback set-advanced(bool);
+    in property <string> primary-preset;
+    in property <[CrChoice]> extra-choices;
+    callback toggle-extra-preset(string);
     callback choose-preset(string);
     callback choose-slot(string);
     callback add-participant() -> int;
@@ -1267,6 +1270,23 @@ component Step1 inherits VerticalLayout {
                             picked => { CreateBridge.choose-preset(p.name); }
                         }
                     }
+                }
+            }
+        }
+        if !CreateBridge.bmo && CreateBridge.primary-preset != "": preset-additions := VerticalLayout {
+            property <bool> expanded;
+            IceButton {
+                label: "Add another preset";
+                enabled: CreateBridge.inputs-enabled;
+                clicked => { preset-additions.expanded = !preset-additions.expanded; }
+            }
+            if preset-additions.expanded: Muted { text: "Each checked preset adds a refuge. Solo and quorum owners have separate seats. Quorums share corresponding keys, and heirs share a key when their spending condition matches."; }
+            for p in CreateBridge.extra-choices: VerticalLayout {
+                if preset-additions.expanded || p.selected: TickBox {
+                    label: p.label;
+                    checked: p.selected;
+                    enabled: CreateBridge.inputs-enabled;
+                    toggled => { CreateBridge.toggle-extra-preset(p.value); }
                 }
             }
         }

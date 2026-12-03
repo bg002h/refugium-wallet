@@ -114,19 +114,21 @@ impl CreateModel {
     /// title).
     pub fn overview_rows(&self) -> Vec<RefugeRow> {
         if self.entry == Entry::Preset {
-            let Some(p) = self.preset else {
-                return Vec::new();
-            };
-            let name = super::cards::preset_card(p, Dating::Unknown)
-                .map_or_else(|| p.to_owned(), |c| c.title);
-            return vec![RefugeRow {
-                id: None,
-                name,
-                keys: self.seat_count(),
-                wait: None,
-                not_before: None,
-                has_paths: true,
-            }];
+            return self
+                .preset_names()
+                .map(|p| {
+                    let name = super::cards::preset_card(p, Dating::Unknown)
+                        .map_or_else(|| p.to_owned(), |c| c.title);
+                    RefugeRow {
+                        id: None,
+                        name,
+                        keys: Self::preset_roles(p).len(),
+                        wait: None,
+                        not_before: None,
+                        has_paths: true,
+                    }
+                })
+                .collect();
         }
         self.plane
             .ordered()
@@ -219,6 +221,9 @@ impl CreateModel {
 
     /// Why Delete is disabled (FH-18): the last refuge, or a preset draft's one refuge.
     pub fn delete_gate(&self) -> Option<&'static str> {
+        if self.entry == Entry::Preset && !self.extra_presets.is_empty() {
+            return Some("To remove a preset, open Start and uncheck it under Add another preset.");
+        }
         (self.entry == Entry::Preset || self.plane.ids().len() <= 1).then_some(DELETE_LAST_REASON)
     }
 

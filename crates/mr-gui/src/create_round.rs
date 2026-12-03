@@ -96,6 +96,7 @@ pub(crate) struct Ctl {
     first_rx: Receiver<create::first_address::FirstAddressDone>,
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
+    extra_choices: Rc<VecModel<CrChoice>>,
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
     bands: Rc<VecModel<CrBand>>,
@@ -211,6 +212,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (first_tx, first_rx) = channel();
     let (path_tx, path_rx) = channel();
+    let extra_choices = Rc::new(VecModel::default());
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
     let bands = Rc::new(VecModel::default());
@@ -237,6 +239,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         first_rx,
         path_tx,
         path_rx,
+        extra_choices: extra_choices.clone(),
         rows: rows.clone(),
         people: people.clone(),
         bands: bands.clone(),
@@ -246,6 +249,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         sit: sitting::SittingUi::new(),
     }));
     let b = app.global::<CreateBridge>();
+    b.set_extra_choices(ModelRc::from(extra_choices));
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
     b.set_bands(ModelRc::from(bands));
@@ -280,6 +284,13 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             c.borrow_mut().model.choose_build_my_own();
         } else {
             c.borrow_mut().model.choose_preset(&p);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_toggle_extra_preset(move |p| {
+        if editable(&c) {
+            c.borrow_mut().model.toggle_extra_preset(&p);
         }
         redraw(&w, &c);
     });
@@ -2046,7 +2057,6 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
 fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
     let dating = create::cards::dating(node);
     let blocks = model.seat_blocks(node);
-    let preset = model.preset().unwrap_or_default();
     (0..model.seat_count())
         .map(|s| {
             let k = model.key_field(s);
@@ -2057,12 +2067,10 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 .collect();
             let block = blocks.get(s);
             CrSeat {
-                name: create::seats::seat_name(preset, s)
-                    .unwrap_or_default()
-                    .into(),
+                name: model.seat_name_of(s).into(),
                 spends: block
                     .and_then(|b| b.spends.clone())
-                    .or_else(|| create::seats::seat_spends(preset, s, dating))
+                    .or_else(|| model.preset_spends(s, dating))
                     .unwrap_or_default()
                     .into(),
                 choices: ModelRc::new(VecModel::from(
@@ -2383,6 +2391,19 @@ fn draw(app: &AppWindow, c: &Shared) {
                 selected: c.selected,
             })
             .collect();
+        b.set_primary_preset(m.preset().unwrap_or_default().into());
+        sync(
+            &ctl.extra_choices,
+            presets
+                .iter()
+                .filter(|p| p.name != create::menu::BMO_CARD && Some(p.name.as_str()) != m.preset())
+                .map(|p| CrChoice {
+                    label: p.title.clone(),
+                    value: p.name.clone(),
+                    selected: m.includes_extra_preset(&p.name),
+                })
+                .collect::<Vec<_>>(),
+        );
         b.set_presets(ModelRc::new(VecModel::from(presets)));
         b.set_step1_details(strings(&m.step1_details()));
         b.set_step1_details_open(m.details_open(&Disclosure::Step1));

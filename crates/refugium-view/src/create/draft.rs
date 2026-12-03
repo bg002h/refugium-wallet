@@ -16,8 +16,9 @@ use super::menu::seeds::{Letters, Make, SeedId, SeedKind};
 use super::menu::{Band, RefugeId};
 use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
-/// The schema this build writes (D-6).
+/// Schema for single-preset and Build my own drafts.
 pub(super) const SCHEMA: u64 = 2;
+const PRESET_SET_SCHEMA: u64 = 3;
 
 // ---- writing ---------------------------------------------------------------
 
@@ -271,6 +272,7 @@ impl CreateModel {
             plane_notices: _,
             level,
             preset,
+            extra_presets,
             slot,
             rows,
             next_id,
@@ -312,7 +314,7 @@ impl CreateModel {
             letter_moved: _,
             sitting: _,
         } = self;
-        let v = json!({
+        let mut v = json!({
             "schema": SCHEMA,
             "network": refugium_node::node::Network::session().chain(),
             "step": current,
@@ -332,6 +334,10 @@ impl CreateModel {
             "key_ids": key_ids.iter().map(|(s, c)| tagged(*s, opt_letter(*c))).collect::<Vec<_>>(),
             "sitting": self.sitting_value(),
         });
+        if self.entry == Entry::Preset && !extra_presets.is_empty() {
+            v["schema"] = json!(PRESET_SET_SCHEMA);
+            v["extra_presets"] = json!(extra_presets);
+        }
         v.to_string().into_bytes()
     }
 
@@ -358,7 +364,7 @@ impl CreateModel {
         let v: Value = serde_json::from_str(text).ok()?;
         let top = v.as_object()?;
         let schema = top.get("schema")?.as_u64()?;
-        if !(1..=SCHEMA).contains(&schema)
+        if !(1..=PRESET_SET_SCHEMA).contains(&schema)
             || top.get("network")?.as_str()? != refugium_node::node::Network::session().chain()
         {
             return None;
@@ -389,6 +395,25 @@ impl CreateModel {
             } else {
                 Some(preset_entry(x.as_str()?)?.0)
             };
+        }
+        if schema == PRESET_SET_SCHEMA {
+            if m.entry != Entry::Preset || !m.offered_presets().contains(&m.preset?) {
+                return None;
+            }
+            let extras = top.get("extra_presets")?.as_array()?;
+            if extras.is_empty() {
+                return None;
+            }
+            for x in extras {
+                let p = preset_entry(x.as_str()?)?.0;
+                if !m.offered_presets().contains(&p)
+                    || Some(p) == m.preset
+                    || m.extra_presets.contains(&p)
+                {
+                    return None;
+                }
+                m.extra_presets.push(p);
+            }
         }
         if let Some(x) = top.get("slot") {
             m.slot = match x.as_str()? {
@@ -461,6 +486,11 @@ impl CreateModel {
                 })
                 .collect::<Option<_>>()?;
         }
+        if schema == PRESET_SET_SCHEMA
+            && (m.seats.len() != m.seat_count() || m.keys.len() != m.seat_count())
+        {
+            return None;
+        }
         // Each counter is at least one above the highest loaded id.
         let above = |max: Option<u32>| max.map_or(0, |n| n.saturating_add(1));
         m.next_id = m.next_id.max(above(m.rows.iter().map(|r| r.id.0).max()));
@@ -504,7 +534,7 @@ impl CreateModel {
             }
         }
         // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
-        if schema == 2
+        if schema >= 2
             && let Some(k) = top.get("sitting")?.get("known")
         {
             for e in k.as_array()? {
@@ -524,7 +554,7 @@ impl CreateModel {
             }
         }
         m.fall_back();
-        if schema == 2 {
+        if schema >= 2 {
             m.load_sitting(top.get("sitting")?)?;
         }
         Some(m)

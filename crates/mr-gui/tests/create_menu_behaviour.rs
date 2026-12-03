@@ -2287,3 +2287,21 @@ fn bmo_steps_texts_do_not_overlap_narrow() {
     }
     assert!(over.is_empty(), "texts drawn over each other: {over:#?}");
 }
+
+#[test]
+fn add_another_named_preset_from_the_start_screen() {
+    use slint::Model;
+    let app = open_bmo(&script());
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset("owner-heir".into());
+    by_label(&app, "Add another preset").invoke_accessible_default_action();
+    let choice = b.get_extra_choices().row_data(0).unwrap();
+    let check = || by_role(&app, &choice.label, AccessibleRole::Checkbox)[0].clone();
+    check().invoke_accessible_default_action();
+    assert_eq!(check().accessible_checked(), Some(true));
+    assert!(b.invoke_open_step(2));
+    assert_eq!(b.get_seats().row_count(), 5);
+    assert!(b.invoke_open_step(1));
+    check().invoke_accessible_default_action();
+    assert_eq!(b.get_seats().row_count(), 2);
+}

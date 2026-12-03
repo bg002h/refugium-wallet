@@ -7621,3 +7621,97 @@ fn mode600(p: &std::path::Path) {
         p.display()
     );
 }
+
+#[test]
+fn named_preset_set_round_trips_and_mints_both_policies() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 5);
+    let people = m.participants();
+    // The first shape contributes owner 1 and the deadline heir, then the
+    // second contributes all three quorum keys. Both shapes use the same heir.
+    for (seat, person, letter) in [
+        (0, 0, 'B'),
+        (1, 4, 'F'),
+        (2, 1, 'G'),
+        (3, 2, 'M'),
+        (4, 3, 'N'),
+    ] {
+        let id = people[person];
+        m.toggle_kit_letter(id, m.roles(id)[0], letter);
+        assert!(m.choose_seat_seed(seat, letter));
+    }
+    assert!(m.step2_gate().enabled);
+    let mut loaded = CreateModel::new();
+    assert!(loaded.from_draft(&m.to_draft()));
+    assert!(loaded.includes_extra_preset("2of3-heir"));
+    let req = loaded.mint_request(G4_TIP);
+    let path = req.shapes.as_ref().unwrap();
+    let shapes = std::fs::read_to_string(path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert!(shapes.contains("thresh(2,pk(@2),s:pk(@3),s:pk(@4)),and_v(v:pkh(@1),after(1260000))"));
+    ready(&mut loaded);
+    mint_now(&mut loaded, &RealApi);
+    let minted = loaded.minted().unwrap_or_else(|| {
+        panic!(
+            "mint refused: {:?}",
+            loaded.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let output = minted.panel.copy_all();
+    assert!(output.contains("refuge 0 \"owner-heir\""), "{output}");
+    assert!(output.contains("refuge 1 \"2of3-heir\""), "{output}");
+    let reg = loaded.register_view().unwrap();
+    assert_eq!(reg.refuges.len(), 2);
+    assert_eq!(reg.seats.len(), 2);
+    assert!(loaded.choose_refuge(1));
+    assert_eq!(loaded.register_view().unwrap().seats.len(), 4);
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 2);
+    assert_eq!(
+        m.mint_request(G4_TIP).template_preset.as_deref(),
+        Some("owner-heir")
+    );
+}
+
+#[test]
+fn named_preset_set_keeps_taproot_heirs_and_key_assignments() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_preset("3of5-2heirs-tr"));
+    assert!(m.toggle_extra_preset("2of3-heir-tr"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 7);
+    let people = m.participants();
+    for (seat, (id, word)) in people
+        .iter()
+        .zip(["bacon", "flag", "gas", "slice", "summer", "they", "zebra"])
+        .enumerate()
+    {
+        let letter = char::from(b'A' + mr_codec::seeds::word1_letter(seat as u32, word).unwrap());
+        m.toggle_kit_letter(*id, m.roles(*id)[0], letter);
+        assert!(m.choose_seat_seed(seat, letter));
+    }
+    let spends = m.preset_spends(6, NO).unwrap();
+    for p in ["3of5-2heirs-tr", "2of3-heir-tr", "2of3-heir"] {
+        assert!(spends.contains(p));
+    }
+    assert!(!m.preset_spends(5, NO).unwrap().contains("2of3-heir-tr"));
+    let mut guided = m.clone();
+    guided.set_level(Level::Guided);
+    assert_eq!(guided.preset(), Some("3of5-2heirs"));
+    assert!(guided.includes_extra_preset("2of3-heir"));
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let minted = m.minted().unwrap_or_else(|| {
+        panic!(
+            "mint refused: {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let blocks = refugium_view::create::menu::mint::mr_blocks(&minted.panel);
+    assert_eq!(blocks.len(), 3);
+    assert!(blocks[1].header.contains("2of3-heir-tr"));
+    assert!(blocks[1].paths.iter().any(|p| p.contains("@6")));
+}

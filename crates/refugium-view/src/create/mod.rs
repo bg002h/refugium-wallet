@@ -34,6 +34,7 @@ pub mod menu;
 pub mod minted;
 mod overview;
 pub mod phone;
+mod preset_set;
 pub mod refusal;
 pub mod register;
 pub mod replay;
@@ -732,6 +733,7 @@ pub struct CreateModel {
     plane_notices: Vec<String>,
     level: Level,
     preset: Option<&'static str>,
+    extra_presets: Vec<&'static str>,
     slot: SlotTable,
     rows: Vec<Row>,
     next_id: u32,
@@ -874,6 +876,7 @@ impl CreateModel {
             plane_notices: Vec::new(),
             level: Level::Guided,
             preset: None,
+            extra_presets: Vec::new(),
             slot: SlotTable::None,
             rows: vec![{
                 let mut r = Row::new(RowId(0));
@@ -1141,6 +1144,17 @@ impl CreateModel {
                     self.preset = Some(w);
                     step1 = true;
                 }
+            }
+            let mut guided = Vec::new();
+            for &extra in &self.extra_presets {
+                let p = wsh_form(extra);
+                if Some(p) != self.preset && !guided.contains(&p) {
+                    guided.push(p);
+                }
+            }
+            if guided != self.extra_presets {
+                self.extra_presets = guided;
+                step1 = true;
             }
             if self.slot != SlotTable::None {
                 self.slot = SlotTable::None;
@@ -2646,10 +2660,22 @@ impl CreateModel {
             // H-11: rows the holder has not touched are replaced by the new
             // preset's People; rows with edits stay as they are.
             let untouched = self.rows_untouched();
+            if !self.extra_presets.is_empty() && self.preset != Some(p) {
+                let old = self.layout();
+                if let Some(pos) = self.extra_presets.iter().position(|x| *x == p)
+                    && let Some(primary) = self.preset
+                {
+                    self.extra_presets[pos] = primary;
+                }
+                self.preset = Some(p);
+                self.entry = Entry::Preset;
+                self.apply_selection_change(old, untouched);
+                return true;
+            }
             self.preset = Some(p);
             self.entry = Entry::Preset;
             if untouched {
-                self.prefill_rows(p);
+                self.prefill_rows();
             }
             self.step1_changed();
         }
@@ -2683,9 +2709,7 @@ impl CreateModel {
     /// chosen, a new Create) starts with, and the holder has typed nothing
     /// into them: no name, no letter, no card mode.
     fn rows_untouched(&self) -> bool {
-        let start = self
-            .preset
-            .map_or_else(|| vec![Role::Creator], Self::preset_roles);
+        let start = self.initial_preset_roles();
         self.rows.len() == start.len()
             && self.rows.iter().zip(&start).all(|(r, role)| {
                 r.name.is_empty()
@@ -2697,9 +2721,9 @@ impl CreateModel {
 
     /// Replace the rows by the preset's People: one row per participant, its
     /// role ticked, the name blank, no letters.
-    fn prefill_rows(&mut self, name: &str) {
+    fn prefill_rows(&mut self) {
         self.rows.clear();
-        for role in Self::preset_roles(name) {
+        for role in self.initial_preset_roles() {
             let id = RowId(self.next_id);
             self.next_id += 1;
             self.rows.push(Row::new(id));
@@ -2737,6 +2761,9 @@ impl CreateModel {
     pub fn seat_count(&self) -> usize {
         if self.entry == Entry::BuildMyOwn {
             return menu::derive::seats(&self.people, &self.plane).seats.len();
+        }
+        if !self.extra_presets.is_empty() {
+            return self.layout().len();
         }
         self.preset
             .and_then(preset_entry)
@@ -2823,8 +2850,10 @@ impl CreateModel {
     /// Why `role`'s checkbox is disabled in the chosen preset (PT-1): the
     /// presets with no Key seat have no Co-signer.
     pub fn role_disabled(&self, role: Role) -> Option<String> {
-        (role == Role::Cosigner && matches!(self.preset, Some("owner-heir" | "owner-heir-tr")))
-            .then(|| ROW_COSIGNER_DISABLED.to_owned())
+        (role == Role::Cosigner
+            && self.preset.is_some()
+            && self.preset_names().all(|p| wsh_form(p) == "owner-heir"))
+        .then(|| ROW_COSIGNER_DISABLED.to_owned())
     }
 
     /// The lowest number from 1 that no row but `except` holds for `role`.
@@ -3110,7 +3139,7 @@ impl CreateModel {
     }
 
     /// Seat `seat`'s name by the current preset.
-    fn seat_name_of(&self, seat: usize) -> String {
+    pub fn seat_name_of(&self, seat: usize) -> String {
         if self.entry == Entry::BuildMyOwn {
             return menu::derive::seat_name(
                 &self.people,
@@ -3118,6 +3147,9 @@ impl CreateModel {
                 &menu::derive::seats(&self.people, &self.plane),
                 seat,
             );
+        }
+        if !self.extra_presets.is_empty() {
+            return self.layout().name(seat).unwrap_or_default();
         }
         self.preset
             .and_then(|p| seats::seat_name(p, seat))
@@ -3152,7 +3184,11 @@ impl CreateModel {
             .into_iter()
             .flat_map(|role| r.sets[role_index(role)].iter().copied())
             .collect();
-        let bad = seats::heir_any_time_seats(preset, &self.filled_by(&union));
+        let bad = if self.extra_presets.is_empty() {
+            seats::heir_any_time_seats(preset, &self.filled_by(&union))
+        } else {
+            self.layout().heir_refusal(&self.filled_by(&union))
+        };
         if bad.is_empty() {
             return None;
         }
@@ -3365,7 +3401,6 @@ impl CreateModel {
     /// "Your setup at a glance": one row per seat, the sentence, and the
     /// text "Copy" puts on the clipboard (P-18c).
     pub fn glance(&self, dating: Dating) -> Glance {
-        let preset = self.preset.unwrap_or_default();
         let rows: Vec<[String; 4]> = (0..self.seat_count())
             .map(|s| {
                 let (seed, held) = match self.seat_letter(s) {
@@ -3382,7 +3417,7 @@ impl CreateModel {
                 };
                 [
                     self.seat_name_of(s),
-                    seats::seat_spends(preset, s, dating).unwrap_or_default(),
+                    self.preset_spends(s, dating).unwrap_or_default(),
                     seed,
                     held,
                 ]
@@ -3530,6 +3565,7 @@ impl CreateModel {
                 keys: self.keys_values(),
                 consents: self.consents,
                 creator_letters: self.creator_letters(),
+                named_shapes: None,
                 shapes: Some(run::ShapesSource {
                     people: self.people.clone(),
                     plane: self.plane.clone(),
@@ -3580,8 +3616,15 @@ impl CreateModel {
             .collect::<Vec<_>>()
             .join(",");
         run::Inputs {
-            template_preset: self.preset.map(str::to_owned),
-            preset: Some(self.slot.name().to_owned()),
+            template_preset: self
+                .preset
+                .filter(|_| self.extra_presets.is_empty())
+                .map(str::to_owned),
+            preset: self
+                .extra_presets
+                .is_empty()
+                .then(|| self.slot.name().to_owned()),
+            named_shapes: self.named_shapes(),
             role,
             seat_map,
             heir_card,
@@ -4440,6 +4483,11 @@ impl CreateModel {
                 }
                 let who_can_spend = if bmo {
                     self.bmo_who_can_spend(&r.panel)
+                } else if !self.extra_presets.is_empty() {
+                    menu::mint::mr_blocks(&r.panel)
+                        .into_iter()
+                        .flat_map(|b| std::iter::once(b.header).chain(b.paths).chain(b.epoch))
+                        .collect()
                 } else {
                     minted::who_can_spend(self.preset.unwrap_or_default(), dating)
                 };
@@ -4625,6 +4673,11 @@ impl CreateModel {
         let bmo = self.entry == Entry::BuildMyOwn;
         let (card_title, card_lines) = if bmo {
             (String::new(), Vec::new())
+        } else if !self.extra_presets.is_empty() {
+            (
+                self.preset_names().collect::<Vec<_>>().join(" + "),
+                self.combined_lines(dating),
+            )
         } else {
             let c = cards::preset_card(self.preset?, dating)?;
             (c.title, c.lines)
