@@ -3576,14 +3576,6 @@ fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
     assert!((a.x - b.x).abs() < 1.0 && a.y < b.y);
     assert!(common::shows_line(&app, "Column totals"));
     assert!(common::shows_line(&app, "ACROSS ALL REFUGES"));
-    press(&app, &peer.name);
-    assert_eq!(route(&app), Route::Dashboard);
-    assert_eq!(g.get_map_selection().name, peer.name);
-    press(&app, &format!("Open {} · {}", peer.refuge, peer.numeral));
-    assert_eq!(route(&app), Route::Wallet);
-    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
-    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
-    app.global::<ShellBridge>().set_route(Route::Dashboard);
     press(&app, "Cards");
     pump_until(&app, "cards", |_| true);
     assert!(common::shows_line(&app, "Epoch totals"));
@@ -3591,6 +3583,23 @@ fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
     let card_b = button(&peer.name).absolute_position();
     assert!((card_a.x - card_b.x).abs() < 1.0 && card_a.y < card_b.y);
     press(&app, &peer.name);
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
+}
+
+#[test]
+fn register_select_then_open_uses_the_highlighted_posting() {
+    let app = dashboard_at(1440.);
+    three(&app);
+    press(&app, "Register");
+    let g = bridge(&app);
+    let row = g.get_rows().row_data(1).unwrap();
+    let peer = row.cells.iter().find(|cell| cell.e == 1).unwrap();
+    press(&app, &peer.name);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(g.get_map_selection().name, peer.name);
+    press(&app, &format!("Open {} · {}", peer.refuge, peer.numeral));
     assert_eq!(route(&app), Route::Wallet);
     assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
     assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
