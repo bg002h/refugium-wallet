@@ -5,7 +5,7 @@
 import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
 import { CalendarIcon, FocusRing, IceButton, Icon, MoveSoonMark, OriginShield, StopwatchIcon } from "../widgets.slint";
-import { SelectableText } from "../round/parts.slint";
+import { PanelFocus, SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
 // A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded.
@@ -262,6 +262,11 @@ export global GridBridge {
     // The cell that takes the focus next (k, e; -1 none): cells watch these.
     in-out property <int> focus-k: -1;
     in-out property <int> focus-e: -1;
+    in-out property <bool> return-attention;
+    in-out property <int> attention-k: -1;
+    in-out property <int> attention-e: -1;
+    in-out property <int> wallet-return;
+
     // GR-10.5: the last focused stop of the panel and the banners (0 none; 101 the Main banner's Open, 102 its
     // Dismiss, 103 the variant banner's Dismiss, 104 the earlier button, 105 the order button, 106 an arrow, 107 the
     // marker); a stop that goes while holding focus leaves its id here, so the glue knows where focus was.
@@ -690,11 +695,20 @@ export component GridCell inherits Rectangle {
     }
     // Opens wallet (k, e); the way back keeps the earlier epochs (GR-10.6).
     function open() {
+        GridBridge.attention-k = -1;
         GridBridge.keep = true;
         ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
     }
     // The cell the glue or a key names takes the focus.
-    property <bool> want: GridBridge.focus-k == root.c.k && (GridBridge.focus-e == root.c.e || (GridBridge.focus-e < 0 && root.c.first));
+    property <int> wallet-return: GridBridge.wallet-return;
+    changed wallet-return => {
+        if (focus.has-focus) {
+            PanelFocus.y = root.absolute-position.y;
+            PanelFocus.h = root.height;
+            PanelFocus.serial += 1;
+        }
+    }
+    property <bool> want: !GridBridge.return-attention && GridBridge.focus-k == root.c.k && (GridBridge.focus-e == root.c.e || (GridBridge.focus-e < 0 && root.c.first));
     // The request stays until the cell's own focus event clears it (GridCard.focus): the cells that a
     // read replaces must not use it up before the new ones are made.
     changed want => {

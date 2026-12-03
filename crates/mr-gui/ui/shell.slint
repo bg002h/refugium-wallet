@@ -614,7 +614,7 @@ export component AppWindow inherits Window {
             paged(k) => { finding-page.page(k); }
             init => { self.focus(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {

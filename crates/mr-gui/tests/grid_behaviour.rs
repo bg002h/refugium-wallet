@@ -3579,3 +3579,38 @@ fn dashboard_views_share_the_reordered_grid() {
     mr_gui::app_settings::reset();
     assert_eq!(mr_gui::app_settings::appearance().0, "Cards");
 }
+
+#[test]
+fn guided_returns_to_the_flagged_wallet_shortcut() {
+    let app = dashboard_at(960.0);
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    let read = multi_read(
+        &["Alpha", "Beta", "Gamma"],
+        &[(0, 1, 100000), (1, 1, 300000), (2, 0, 200000)],
+    );
+    mr_gui::grid_round::show(&app, Some(&read));
+    let tab_to = |prefix: &str| {
+        for _ in 0..110 {
+            common::tab(app.window());
+            pump_until(&app, "dashboard layout", |_| true);
+            if focused(&app).is_some_and(|name| name.starts_with(prefix)) {
+                return;
+            }
+        }
+        panic!("could not reach {prefix}");
+    };
+    tab_to("Guided");
+    common::enter(app.window());
+    tab_to("Alpha · ");
+    let shortcut = focused(&app).unwrap();
+    common::enter(app.window());
+    assert_eq!(route(&app), Route::Wallet);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&read));
+    esc(&app);
+    pump_until(&app, "attention button", |app| {
+        focused(app).as_ref() == Some(&shortcut)
+    });
+    common::tab(app.window());
+    assert!(focused(&app).is_some_and(|name| name.starts_with("Gamma · ")));
+}

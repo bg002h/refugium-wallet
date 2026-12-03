@@ -167,8 +167,33 @@ pub fn returning(app: &AppWindow, k: usize, e: u64) {
             }
         }
     }
-    b.set_focus_k(i32::try_from(k).unwrap_or(-1));
-    b.set_focus_e(i32::try_from(target).unwrap_or(-1));
+    let k = i32::try_from(k).unwrap_or(-1);
+    let e = i32::try_from(target).unwrap_or(-1);
+    let guided = app.global::<crate::ui::Theme>().get_dashboard_view() == "Guided"
+        && b.get_attention_k() == k
+        && b.get_attention_e() == e
+        && b.get_rows().iter().any(|row| {
+            row.cells
+                .iter()
+                .any(|c| c.k == k && c.e == e && (2..=4).contains(&c.tag_kind))
+        });
+    b.set_return_attention(guided);
+    if !guided {
+        b.set_attention_k(-1);
+        b.set_focus_k(k);
+        b.set_focus_e(e);
+    }
+    // The dashboard is constructed after the wallet closes. Scroll the final sized
+    // cell (or restore the Guided shortcut) on the next event-loop turn.
+    let weak = app.as_weak();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(app) = weak.upgrade()
+            && app.global::<crate::ui::ShellBridge>().get_route() == crate::ui::Route::Dashboard
+        {
+            let grid = app.global::<GridBridge>();
+            grid.set_wallet_return(grid.get_wallet_return().wrapping_add(1));
+        }
+    });
 }
 
 /// Wire the panel's callbacks (the earlier button, scroll, keys, the marker).

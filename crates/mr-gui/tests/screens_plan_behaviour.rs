@@ -4967,3 +4967,35 @@ fn confirm_ring_centre_text_three_lines() {
         "inside the outline"
     );
 }
+
+#[test]
+fn wallet_return_keeps_the_complete_cell_visible() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    for _ in 0..100 {
+        common::tab(app.window());
+        pump_until(&app, "wallet layout", |_| true);
+        if focused(&app).as_deref() == Some("Receive") {
+            break;
+        }
+    }
+    assert_eq!(focused(&app).as_deref(), Some("Receive"));
+    esc(&app);
+    pump_until(&app, "returned to the dashboard", |app| {
+        route(app) == Route::Dashboard
+    });
+    for _ in 0..4 {
+        let _ = common::focus_rings(&app);
+        mock_elapsed_time(Duration::from_millis(16));
+        pump_until(&app, "settled return geometry", |_| true);
+    }
+    let rings = common::focus_rings(&app);
+    assert!(focused(&app).is_some_and(|n| n.contains("Origin epoch")));
+    assert_eq!(rings.len(), 1);
+    let (x, y, w, h) = rings[0];
+    assert!(
+        x >= 0.0 && x + w <= 960.0 && y >= 0.0 && y + h <= 560.0,
+        "{rings:?}"
+    );
+}

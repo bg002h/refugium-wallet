@@ -154,12 +154,11 @@ pub fn navigated(to: Route) {
     }
 }
 
-/// Close or Esc moved from `from` to `to`: from a page the explainer opened, the dashboard
-/// shows with the explainer open again.
+/// Close or Esc moved from `from` to `to`: returning to the screen that opened the explainer
+/// also restores its dialog, including when it was opened from Start.
 pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
-    let came = RETURN.with(|r| r.replace(false));
-    if came
-        && to == Route::Dashboard
+    if matches!(to, Route::Dashboard | Route::Start)
+        && RETURN.with(|r| r.replace(false))
         && matches!(
             from,
             Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage

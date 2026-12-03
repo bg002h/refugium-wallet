@@ -341,9 +341,21 @@ export component BalanceScreen inherits RoundPage {
             for row in GridBridge.rows: VerticalLayout {
                 for cell in row.cells: HorizontalLayout {
                     alignment: start;
-                    if cell.tag-kind >= 2 && cell.tag-kind <= 4: IceButton {
+                    if cell.tag-kind >= 2 && cell.tag-kind <= 4: attention := IceButton {
+                        property <bool> returning: GridBridge.return-attention && GridBridge.attention-k == cell.k && GridBridge.attention-e == cell.e;
+                        function restore-focus() {
+                            if (self.returning) {
+                                self.focus();
+                                GridBridge.return-attention = false;
+                                GridBridge.attention-k = -1;
+                            }
+                        }
+                        init => { self.restore-focus(); }
+                        changed returning => { self.restore-focus(); }
                         label: row.name + " · " + (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.tag;
                         clicked => {
+                            GridBridge.attention-k = cell.k;
+                            GridBridge.attention-e = cell.e;
                             GridBridge.keep = true;
                             ShellBridge.open-wallet(cell.k, cell.e, cell.refuge);
                         }
