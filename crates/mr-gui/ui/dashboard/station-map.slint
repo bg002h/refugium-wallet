@@ -1,3 +1,4 @@
+import { LockSymbol } from "lock-symbol.slint";
 // A shared time axis. Pixel positions come from the grid's collision-resolved
 // layout; zoom and translation are identical for every refuge and the time ticks.
 import { Theme } from "../theme.slint";
@@ -11,22 +12,6 @@ import { RefugeLabel } from "refuge-label.slint";
 
 component Note inherits Text {
     font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap;
-}
-
-component LockSymbol inherits Rectangle {
-    in property <bool> wait;
-    in property <string> numeral;
-    background: Theme.ground;
-    Image {
-        width: root.width; height: root.height;
-        source: root.wait ? @image-url("../../../../design/assets/map-stations/stopwatch.svg") : @image-url("../../../../design/assets/map-stations/calendar.svg");
-        colorize: Theme.ice; image-fit: contain;
-    }
-    Text {
-        width: root.width; height: root.height; y: 2px; text: root.numeral; color: Theme.text;
-        font-family: Theme.display; font-size: parent.height * 0.27;
-        horizontal-alignment: center; vertical-alignment: center;
-    }
 }
 
 component Station inherits Rectangle {

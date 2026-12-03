@@ -820,6 +820,23 @@ pub(crate) fn render(app: &AppWindow) {
             .map(|f| GridFooterItem {
                 epoch: i32::try_from(f.e).unwrap_or(i32::MAX),
                 epoch_title: refugium_view::dashboard::format::epoch_title(f.e).into(),
+                decimal_total: refugium_view::dashboard::format::amount(f.sum).into(),
+                register_date: {
+                    // A fixed-date heading describes the dated refuges. Relative waits have their own row label.
+                    let mut fixed = grid
+                        .rows
+                        .iter()
+                        .filter_map(|r| grid.cell(r.k, f.e))
+                        .filter(|c| !c.reading.as_ref().is_some_and(|r| r.is_wait))
+                        .map(|c| c.calendar.as_ref().map(|cal| cal.date.as_str()));
+                    fixed
+                        .next()
+                        .flatten()
+                        .filter(|d| fixed.all(|other| other == Some(*d)))
+                        .map(refugium_view::dashboard::format::record_date)
+                        .unwrap_or_default()
+                        .into()
+                },
                 shared_date: {
                     // A column date is truthful only when its wallets share a fixed date.
                     let mut dates = grid

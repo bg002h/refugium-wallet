@@ -213,7 +213,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     }
-    if mode == "Map" && palette == "Paper" {
+    if mode == "Register" || (mode == "Map" && palette == "Paper") {
         use refugium_view::balance::FirstEpoch;
         use refugium_view::dashboard::grid::date_unix;
         read.epochs.mediantime =
@@ -241,6 +241,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let grid = app.global::<GridBridge>();
     assert!(grid.get_shown());
     save("dashboard")?;
+    if mode == "Register" {
+        for (name, size) in [
+            ("register-reference", (1200, 748)),
+            ("register-narrow", (600, 850)),
+        ] {
+            screenshot::write_png(
+                &screenshot::capture(&window, size, 1.),
+                &Path::new(&dst).join(format!("{name}.png")),
+            )?;
+        }
+    }
     if mode == "Map" && palette == "Paper" {
         for (name, size) in [("map-reference", (1200, 748)), ("map-narrow", (480, 800))] {
             screenshot::write_png(

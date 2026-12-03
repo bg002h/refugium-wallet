@@ -1,3 +1,5 @@
+import { WalletEntry } from "wallet-entry.slint";
+import { EpochRegister } from "epoch-register.slint";
 import { RefugeLabel } from "refuge-label.slint";
 import { StationMap } from "station-map.slint";
 // Alternate presentations consume the grid's read model. All wallet actions go
@@ -13,71 +15,6 @@ component Caption inherits Text {
     font-size: Theme.body-min;
     color: Theme.text-muted;
     wrap: word-wrap;
-}
-
-component WalletEntry inherits Rectangle {
-    in property <GridCellItem> cell;
-    in property <bool> tile;
-    in property <bool> relative-lock;
-    min-width: 0px;
-    min-height: max(Theme.min-target, details.preferred-height);
-    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.panel-raised : transparent;
-    border-radius: root.tile ? Theme.r-4 : 0px;
-    if root.tile && root.cell.empty: Rectangle { x: 0px; y: 0px; width: 1px; background: Theme.line-soft; }
-    accessible-role: button;
-    accessible-label: root.cell.name;
-    accessible-description: root.cell.desc;
-    accessible-action-default => { root.open(); }
-    function open() {
-        GridBridge.attention-k = -1;
-        GridBridge.keep = true;
-        ShellBridge.open-wallet(root.cell.k, root.cell.e, root.cell.refuge);
-    }
-    property <bool> return-here: !GridBridge.return-attention && GridBridge.focus-k == root.cell.k && GridBridge.focus-e == root.cell.e;
-    function restore-focus() { if (root.return-here) { focus.focus(); GridBridge.focus-k = -1; } }
-    changed return-here => { root.restore-focus(); }
-    init => { root.restore-focus(); }
-    forward-focus: focus;
-    focus := FocusScope {
-        changed has-focus => {
-            if (self.has-focus) {
-                PanelFocus.y = root.absolute-position.y;
-                PanelFocus.h = root.height;
-                PanelFocus.serial += 1;
-            }
-        }
-        key-pressed(e) => {
-            if (e.text == Key.Return || e.text == " ") { root.open(); return accept; }
-            reject
-        }
-    }
-    details := VerticalLayout {
-        padding: root.tile ? Theme.sp-16 : Theme.sp-8;
-        spacing: Theme.sp-4;
-        alignment: center;
-        if root.tile: HorizontalLayout {
-            alignment: start; spacing: Theme.sp-8;
-            if root.relative-lock: StopwatchIcon { width: 28px; height: 28px; }
-            if !root.relative-lock: CalendarIcon { width: 28px; height: 28px; }
-            Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
-        }
-        if root.cell.reading != "": Caption { text: root.cell.reading; }
-        if root.cell.second != "": Caption { text: root.cell.second; }
-        GridLayout {
-            spacing: Theme.sp-4;
-            Caption { row: 0; col: 0; text: root.cell.amount + " " + root.cell.unit; color: Theme.text; font-family: Theme.mono; }
-            if root.cell.tag != "": Caption {
-                row: root.tile && root.width >= 230px ? 0 : 1;
-                col: root.tile && root.width >= 230px ? 1 : 0;
-                text: root.cell.tag;
-                horizontal-alignment: root.tile && root.width >= 230px ? right : left;
-                color: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.text-muted;
-            }
-        }
-        if root.cell.variants > 0: Caption { text: "Variants · " + root.cell.chip; }
-    }
-    hit := TouchArea { mouse-cursor: pointer; clicked => { focus.focus(); root.open(); } }
-    if focus.has-focus: FocusRing { radius: Theme.r-8; }
 }
 
 component EpochMatrix inherits VerticalLayout {
@@ -199,6 +136,7 @@ export component DashboardPresentation inherits VerticalLayout {
         }
         GridBridge.keep = false;
     }
+    if Theme.register: EpochRegister { available: root.available; }
     if Theme.station-map: StationMap { available: root.available; }
     GridLayout {
         spacing: Theme.sp-8;
@@ -243,6 +181,6 @@ export component DashboardPresentation inherits VerticalLayout {
     }
     if Theme.guided: AttentionList { }
     if Theme.map && !Theme.station-map: GridPanel { }
-    if Theme.register || Theme.guided: EpochMatrix { available: root.available; }
+    if Theme.guided: EpochMatrix { available: root.available; }
     if Theme.cards: WalletCards { available: root.available; }
 }

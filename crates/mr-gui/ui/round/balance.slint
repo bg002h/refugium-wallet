@@ -273,7 +273,7 @@ export component BalanceScreen inherits RoundPage {
         spacing: Theme.sp-18;
         alignment: start;
         // The eyebrow above the title (board D1, architect Q25).
-        if !GridBridge.shown || !Theme.station-map: Text {
+        if !GridBridge.shown || (!Theme.station-map && !Theme.register): Text {
             text: SaveLoadBridge.dashboard-eyebrow;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -296,9 +296,9 @@ export component BalanceScreen inherits RoundPage {
                 horizontal-alignment: parent.wide ? right : left;
             }
         }
-        if GridBridge.shown && (Theme.register || Theme.guided): VerticalLayout {
+        if GridBridge.shown && Theme.guided: VerticalLayout {
             spacing: Theme.sp-4;
-            PageTitle { text: Theme.register ? "Epoch register" : "Wallet review"; }
+            PageTitle { text: "Wallet review"; }
             Muted { text: BalanceBridge.total-line; }
         }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
@@ -394,7 +394,7 @@ export component BalanceScreen inherits RoundPage {
                 color: Theme.text;
             }
         }
-        if Theme.station-map && GridBridge.shown: HorizontalLayout {
+        if (Theme.station-map || Theme.register) && GridBridge.shown: HorizontalLayout {
             alignment: start;
             IceButton { label: "Back to start"; clicked => { root.back(); } }
         }

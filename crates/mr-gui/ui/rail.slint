@@ -23,8 +23,8 @@ export component RailItem inherits Rectangle {
     in property <bool> icon-only;
     callback activated;
     min-height: bar ? Theme.min-target : Theme.rail-item-h;
-    min-width: bar && icon-only && Theme.station-map ? Theme.min-target : bar ? 0px : Theme.min-target;
-    max-width: bar && icon-only && Theme.station-map ? Theme.min-target : 100000px;
+    min-width: bar && icon-only && (Theme.station-map || Theme.register) ? Theme.min-target : bar ? 0px : Theme.min-target;
+    max-width: bar && icon-only && (Theme.station-map || Theme.register) ? Theme.min-target : 100000px;
     // G1-N11: the places pack at the top of the rail; they do not stretch to the window height.
     vertical-stretch: bar ? 1 : 0;
     border-radius: Theme.r-12;
@@ -220,8 +220,8 @@ export component RailFrame inherits Rectangle {
     in property <bool> shown: true;
     in property <int> selected;
     callback picked(int);
-    in property <bool> map-dashboard;
-    property <bool> wide: !root.map-dashboard && Theme.side-rail(root.width);
+    in property <bool> compact-dashboard;
+    property <bool> wide: !root.compact-dashboard && Theme.side-rail(root.width);
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
     property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
@@ -260,14 +260,14 @@ export component RailFrame inherits Rectangle {
             padding-top: Theme.sp-4;
             padding-bottom: Theme.sp-4;
             spacing: Theme.sp-4;
-            if root.map-dashboard && root.width >= 1050px: Text { text: "Refugium · " + NodeBridge.band; color: Theme.rail-ink; font-family: Theme.display; font-size: Theme.fs-numeral; vertical-alignment: center; }
-            RailItem { bar: true; icon-only: root.width < (root.map-dashboard ? 850px : 600px); label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
-            RailItem { bar: true; icon-only: root.width < (root.map-dashboard ? 850px : 600px); label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
-            RailItem { bar: true; icon-only: root.width < (root.map-dashboard ? 850px : 600px); label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
-            RailItem { bar: true; icon-only: root.width < (root.map-dashboard ? 850px : 600px); label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
-            RailItem { bar: true; icon-only: root.width < (root.map-dashboard ? 850px : 600px); label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
+            if root.compact-dashboard && root.width >= 1050px: Text { text: "Refugium · " + NodeBridge.band; color: Theme.rail-ink; font-family: Theme.display; font-size: Theme.fs-numeral; vertical-alignment: center; }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
             Rectangle { horizontal-stretch: 1; }
-            RailNodeMark { bar: true; min-width: root.map-dashboard ? 125px : 0px; }
+            RailNodeMark { bar: true; min-width: root.compact-dashboard ? 125px : 0px; }
         }
     }
     Rectangle {
