@@ -2330,3 +2330,40 @@ fn fold_rw181_i1_step9_reasons_say_below_when_buttons_below() {
     assert_eq!(m.first_address_gate(&node).reason.as_deref(), line);
     assert_eq!(m.finish_gate(&node).reason.as_deref(), line);
 }
+
+#[test]
+fn create_finish_preserves_seat_checks_on_extra_plate_labels() {
+    use refugium_view::create::finish::held_inputs;
+    use refugium_view::restore::{RealApi, RestoreModel, Step5State};
+
+    let model = c69::extras_minted();
+    let source = model.finish_source().expect("a Minted Alice-only Vault");
+    let held = held_inputs(&source).expect("the Mint's public plates");
+    let mut manual = RestoreModel::new();
+    for line in source
+        .stdout
+        .iter()
+        .filter(|l| l.starts_with("extra plate, set "))
+    {
+        let entry = manual.add_seat_check();
+        assert!(!manual.edit_seat_check(entry, line));
+        assert!(manual.seat_check_refusal(entry).is_none());
+    }
+    assert_eq!(manual.seat_check_values().len(), 2);
+    assert_eq!(held.seat_checks.len(), 2);
+
+    let mut restore = RestoreModel::new();
+    restore.hold(held);
+
+    let (mut node, mut core) = c69::connected(324_700);
+    core.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
+    );
+    c69::big(|| restore.check(&mut node, &mut core, &c69::CLOCK, &RealApi)).unwrap();
+    assert_eq!(
+        restore.step5(&node).state,
+        Step5State::Checked,
+        "the Mint printed one complete extra-plate seat check for each seat"
+    );
+}

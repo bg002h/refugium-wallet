@@ -73,6 +73,8 @@ component PlatesOverview inherits VerticalLayout {
                         SelectableText { text: tile.label + "  " + tile.mark; font-family: Theme.body; }
                         if kit.sealed: PageIntro { text: tile.kind == 1 ? "Outside the sealed packet" : "Inside the sealed packet"; }
                     }
+                    if kit.extra-placement != "": RowTitle { text: "Extra public key plates"; }
+                    if kit.extra-placement != "": SelectableText { text: kit.extra-placement; font-family: Theme.body; }
                     if kit.plain: PageIntro { text: "See the kit notes in Create for the contents."; }
                     if kit.no-card-line != "": PageIntro { text: kit.no-card-line; }
                     if kit.emergency-line != "": PageIntro { text: kit.emergency-line; }

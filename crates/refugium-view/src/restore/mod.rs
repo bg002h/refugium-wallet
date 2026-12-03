@@ -298,7 +298,8 @@ fn seat_check_check(raw: &str) -> SeatCheckCheck {
     }
     let unquoted = v.trim_matches('`');
     let bare = unquoted.strip_prefix("--seat-check ").unwrap_or(unquoted);
-    match seatcheck::parse(bare) {
+    let extra = crate::create::finish::extra_plate_check(bare);
+    match seatcheck::parse(extra.as_deref().unwrap_or(bare)) {
         Ok(a) => SeatCheckCheck::Value(a),
         Err(t) => SeatCheckCheck::Refused(t),
     }

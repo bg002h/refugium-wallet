@@ -2754,6 +2754,14 @@ fn draw(app: &AppWindow, c: &Shared) {
                 no_card_line: k.no_card_line.as_deref().unwrap_or_default().into(),
                 count_line: k.count_line.as_str().into(),
                 notes: mono(&k.notes).into(),
+                extra_placement: k
+                    .notes
+                    .iter()
+                    .filter(|line| line.starts_with("extra mk1 plate for seat "))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+                    .into(),
                 notes_open: m.details_open(&k.notes_disclosure()),
                 plain: k.plain,
                 spoken: k.spoken.as_str().into(),
