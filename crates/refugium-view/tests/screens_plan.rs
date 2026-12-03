@@ -3737,8 +3737,8 @@ fn uc_regression_move_forward_lead_agrees_with_source_deposit() {
     let card = minted.card.clone();
     let epochs = support::on_stack_bytes_worker(move || {
         let tip = refugium_node::node::Tip {
-            blocks: u64::from(TIP_HEIGHT),
-            mediantime: u64::from(TIP_TIME),
+            blocks: TIP_HEIGHT,
+            mediantime: TIP_TIME,
         };
         let words = card
             .split_whitespace()
