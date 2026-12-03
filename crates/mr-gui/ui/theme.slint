@@ -32,6 +32,8 @@ export global Theme {
     public pure function side-rail(w: length) -> bool { return w >= 1200px && !register && !cards; }
     out property <color> rail-fill: register || cards ? colors.register-rail : panel-deep;
     out property <color> rail-ink: register || cards ? colors.register-rail-ink : text-muted;
+    out property <color> rail-ok: register || cards ? colors.register-rail-ok : ice;
+    out property <color> rail-warning: register || cards ? colors.register-rail-warning : amber;
     callback choose-view(string);
     callback choose-paper(bool);
     // --- UI §5.1, by the spec's token names ---
