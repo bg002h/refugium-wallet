@@ -53,21 +53,30 @@ fn traverse(app: &AppWindow, window: &MinimalSoftwareWindow) -> Vec<String> {
     screenshot::capture(window, (WIDE.0, 6000), 1.0);
     let all = interactive_labels(app);
     screenshot::capture(window, WIDE, 1.0);
-    let mut order = Vec::new();
-    for _ in 0..all.len() {
+    // Tab until the traversal wraps. The tall window lists what it shows; an epoch column the
+    // horizon strip clips at the side (Brian 2026-12-04: the mainnet Family vault has more
+    // epochs than the strip shows) is reached by Tab too, scrolled into view.
+    let mut order: Vec<String> = Vec::new();
+    loop {
         tab(app.window());
-        order.push(focused(app, window).label);
+        let label = focused(app, window).label;
+        if order.first() == Some(&label) {
+            break;
+        }
+        assert!(
+            !order.contains(&label),
+            "{label:?} reached twice before wrapping"
+        );
+        order.push(label);
+        assert!(order.len() < 200, "no wrap");
     }
     let reached: BTreeSet<String> = order.iter().cloned().collect();
-    assert_eq!(
-        reached, all,
-        "Tab must reach every interactive element once"
-    );
-    tab(app.window());
-    assert_eq!(
-        focused(app, window).label,
-        order[0],
-        "traversal wraps to the start"
+    let missed: Vec<&String> = all.difference(&reached).collect();
+    assert!(missed.is_empty(), "Tab never reaches {missed:?}");
+    let clipped: Vec<&String> = reached.difference(&all).collect();
+    assert!(
+        clipped.iter().all(|l| l.starts_with("Epoch ")),
+        "Tab must reach every interactive element once; extra: {clipped:?}"
     );
     order
 }

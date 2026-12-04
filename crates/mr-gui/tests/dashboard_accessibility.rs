@@ -210,7 +210,14 @@ fn keyboard_only_reaches_every_dashboard_control() {
             shot.name
         );
         if !shot.name.contains("narrow") {
-            assert_eq!(reached, all, "{}", shot.name);
+            // Besides, only epoch columns the strip clips at its side (Brian 2026-12-04: the
+            // mainnet Family vault has more epochs than the strip shows).
+            let extra: Vec<&String> = reached.difference(&all).collect();
+            assert!(
+                extra.iter().all(|l| l.starts_with("Epoch ")),
+                "{}: Tab reaches {extra:?}",
+                shot.name
+            );
         }
 
         // Return on a column selects it; Space too.

@@ -3611,6 +3611,11 @@ fn narrow_order_controls_clear_the_first_epoch_heading() {
     let app = dashboard_at(600.);
     three(&app);
     resize(&app, 600.);
+    // Tall enough to show the open order list under the edge indicators (Brian 2026-12-04),
+    // which sit above the order control when a warned epoch is on another page.
+    app.window()
+        .set_size(slint::LogicalSize::new(600.0, 1600.0));
+    pump_until(&app, "the taller window", |_| true);
     for mode in ["Cards", "Guided"] {
         app.global::<mr_gui::ui::Theme>()
             .invoke_choose_view(mode.into());
@@ -3777,12 +3782,18 @@ fn edge_indicator_pages_show_only_when_the_warned_epoch_is_off_screen() {
     // Origin shows; Epoch I (warned) is on the next page, to the right.
     let e = edge_buttons(&app);
     assert_eq!(e.len(), 1, "{e:#?}");
-    assert_eq!(e[0].label, "Epoch I of Alpha \u{2192} your heirs can spend now");
+    assert_eq!(
+        e[0].label,
+        "Epoch I of Alpha \u{2192} your heirs can spend now"
+    );
     // Epoch I shows; Origin (warned) is to the left and nothing warned lies to the right.
     page_to(&app, 1);
     let e = edge_buttons(&app);
     assert_eq!(e.len(), 1, "{e:#?}");
-    assert_eq!(e[0].label, "\u{2190} Origin of Gamma: your heirs can spend now");
+    assert_eq!(
+        e[0].label,
+        "\u{2190} Origin of Gamma: your heirs can spend now"
+    );
     // Epoch II shows: both are to the left, the soonest named (a tie keeps the earlier epoch).
     page_to(&app, 2);
     let e = edge_buttons(&app);
@@ -3816,7 +3827,11 @@ fn edge_indicator_pages_press_brings_the_epoch_into_view_with_focus() {
         assert!(e[0].label.starts_with("\u{2190} Origin of Gamma"), "{view}");
         common::by_label(&app, &e[0].label).invoke_accessible_default_action();
         pump_until(&app, "the page", |_| true);
-        assert_eq!(bridge(&app).get_register_column(), 0, "{view}: paged to Origin");
+        assert_eq!(
+            bridge(&app).get_register_column(),
+            0,
+            "{view}: paged to Origin"
+        );
         let gamma_origin = bridge(&app)
             .get_rows()
             .iter()
@@ -3897,13 +3912,20 @@ fn edge_indicator_grid_scrolls_to_the_warned_cell_and_sits_on_its_side() {
     // A is now out of view on the left, and its indicator sits on the left.
     let e = edge_buttons(&app);
     assert_eq!(e.len(), 1, "{e:#?}");
-    assert_eq!(e[0].label, "\u{2190} Epoch A of R: your heirs can spend in 10 blocks");
+    assert_eq!(
+        e[0].label,
+        "\u{2190} Epoch A of R: your heirs can spend in 10 blocks"
+    );
     // Press it: back to the start, A focused, and the right indicator returns.
     common::by_label(&app, &e[0].label).invoke_accessible_default_action();
     after_press(&app);
     assert_eq!(scroll_x(&app), 0.0);
     assert_eq!(focused(&app).as_deref(), Some("R, A"));
-    assert!(edge_buttons(&app)[0].label.starts_with("Epoch C of R \u{2192}"));
+    assert!(
+        edge_buttons(&app)[0]
+            .label
+            .starts_with("Epoch C of R \u{2192}")
+    );
     // The same cells with no warning (a fresh read replaces the rows): no indicator.
     synth(
         &app,
