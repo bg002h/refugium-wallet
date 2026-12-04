@@ -2391,6 +2391,11 @@ fn codex_rw_change_unverified_step9_refuses_a_differing_change_address() {
         "{:?}",
         v.lines
     );
+    assert!(
+        !v.panel.iter().any(|l| l.contains("change")),
+        "Q4: the change call's panel stays off the screen: {:?}",
+        v.panel
+    );
     m.set_first_address_tick(true);
     assert!(
         !m.first_address_ticked(),
@@ -2470,6 +2475,244 @@ fn codex_rw_change_unverified_reopened_tick_needs_a_change_check_in_memory() {
     let v = m.first_address_view(&node).unwrap();
     assert_eq!(v.address.as_deref(), Some(address.as_str()));
     assert!(m.first_address_ticked() && v.copy_enabled);
+}
+
+#[test]
+fn codex_rw_change_unverified_reopened_tick_holds_receive_until_change_check() {
+    // Astra Q10: a reopened draft's saved step-9 tick alone cannot unlock the Receive
+    // hand-outs on the card; a successful change check for the current descriptor must have
+    // run in memory. Before the run, after a run that ended (no reply) and after a run whose
+    // change address Core disputes, the wait reason stands; after a run whose branches agree
+    // it is gone.
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    let card = m.finish_source().unwrap().card;
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(
+        m.receive_wait_for(&card),
+        None,
+        "the same session, checked and ticked: nothing waits"
+    );
+    let rec = m.step_record().unwrap().to_bytes();
+    let wait = Some("Finish First address first.".to_owned());
+
+    // Opened again: the tick is kept, no change check has run in memory.
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), wait, "saved tick alone");
+
+    // A run that ends: the change call gets no reply.
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(tip.0, tip.1),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address]),
+    );
+    let call = m.begin_first_address(&mut node).expect("the job starts");
+    let api = m.epoch_api();
+    let mut core = sc.clone();
+    let done = c69::big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &c69::CLOCK,
+            &*api,
+            &refugium_view::restore::check::RealApi,
+        )
+    });
+    m.finish_first_address(&mut node, done);
+    assert_eq!(m.receive_wait_for(&card), wait, "after a run that ended");
+
+    // A run whose change address Core disputes (a new connection: the ended run dropped the
+    // old one).
+    let (mut node, sc) = c69::connected(324_700);
+    m.apply_step_record(Some(&rec));
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &address, &address, tip);
+    m.finish_first_address(&mut node, done);
+    assert_eq!(
+        m.receive_wait_for(&card),
+        wait,
+        "after a failed change check"
+    );
+
+    // A run whose two branches agree, with the saved tick standing.
+    m.apply_step_record(Some(&rec));
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), None, "after a good change check");
+}
+
+#[test]
+fn s2_reopened_tick_is_unticked_by_an_unreadable_change_reply() {
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    m.set_first_address_tick(true);
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(tip.0, tip.1),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address]),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!(null),
+    );
+    let call = m.begin_first_address(&mut node).expect("the job starts");
+    let api = m.epoch_api();
+    let mut core = sc.clone();
+    let done = c69::big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &c69::CLOCK,
+            &*api,
+            &refugium_view::restore::check::RealApi,
+        )
+    });
+    m.finish_first_address(&mut node, done);
+    assert!(
+        !m.first_address_ticked(),
+        "an unreadable change reply un-ticks step 9"
+    );
+    assert!(!m.step_record().unwrap().first_address);
+}
+
+/// mr refuses every change-branch `address` call (exit code 2) and answers the rest as the
+/// real mr does.
+struct RefusesChange;
+
+impl AddressApi for RefusesChange {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        if !req.change {
+            return RealAddressApi.address(req, network, io);
+        }
+        mr_codec::api::Outcome {
+            report: mr_codec::api::Report::default(),
+            result: Err(mr_codec::api::Failure {
+                code: 2,
+                message: "no change address".to_owned(),
+                keep: None,
+            }),
+        }
+    }
+    fn first_receivable_epoch(
+        &self,
+        req: mr_codec::api::FirstReceivableEpochRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> FirstEpoch {
+        RealAddressApi.first_receivable_epoch(req, network, io)
+    }
+}
+
+/// `api::export` as the real mr answers it, minus the change descriptors.
+struct ExportsNoChange;
+
+impl refugium_view::restore::check::RestoreApi for ExportsNoChange {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<()> {
+        refugium_view::restore::check::RealApi.verify(req, network, io)
+    }
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        let mut o = refugium_view::restore::check::RealApi.export(req, network, io);
+        if let Ok((_, d)) = o.result.as_mut() {
+            d.retain(|w| !w.change);
+        }
+        o
+    }
+}
+
+/// A reopened draft with step 9 ticked, then one run of step 9 against `api` and `export`
+/// with Core agreeing on both branches' addresses: step 9 ends un-ticked, in memory and in
+/// the step record, and the Receive hand-outs wait.
+fn reopened_tick_then_run(
+    api: &dyn AddressApi,
+    export: &dyn refugium_view::restore::check::RestoreApi,
+) {
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    let card = m.finish_source().unwrap().card;
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    m.set_first_address_tick(true);
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(tip.0, tip.1),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address]),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address]),
+    );
+    let call = m.begin_first_address(&mut node).expect("the job starts");
+    let mut core = sc.clone();
+    let done = c69::big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &c69::CLOCK,
+            api,
+            export,
+        )
+    });
+    m.finish_first_address(&mut node, done);
+    assert!(
+        !m.first_address_ticked(),
+        "a run that did not agree un-ticks"
+    );
+    assert!(!m.step_record().unwrap().first_address);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.copy_enabled);
+    assert_eq!(
+        m.receive_wait_for(&card),
+        Some("Finish First address first.".to_owned())
+    );
+}
+
+#[test]
+fn s2_reopened_tick_is_unticked_by_a_refused_change_address() {
+    reopened_tick_then_run(&RefusesChange, &refugium_view::restore::check::RealApi);
+}
+
+#[test]
+fn s2_reopened_tick_is_unticked_by_a_missing_change_descriptor() {
+    reopened_tick_then_run(&RealAddressApi, &ExportsNoChange);
 }
 
 #[test]

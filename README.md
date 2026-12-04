@@ -36,7 +36,7 @@ The default RPC port is 48332. The default cookie is in Core's
 
 The creation summary shows how many signatures each spending path requires and which seats derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
 
-Compare the full registered policy and both receive and change addresses at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter root words, child words and private passphrases only in the offline sitting helper.
+Compare the full registered policy and the receive address at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter root words, child words and private passphrases only in the offline sitting helper.
 
 ## Build, run and test (`mr-gui`)
 

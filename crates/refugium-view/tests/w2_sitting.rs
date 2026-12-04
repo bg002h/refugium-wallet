@@ -4232,6 +4232,17 @@ fn codex_rw_handback_consistency_import_child_records() {
     assert_eq!(refused_for_what_differs(&record), differs);
 }
 
+#[test]
+fn s2_extra_child_line_is_refused() {
+    let differs = "root 1's child records differ from its planned keys";
+    let extra = handback_with(|h| {
+        let mut c = h.roots[0].children[0].clone();
+        c.letter = 'P';
+        h.roots[0].children.push(c);
+    });
+    assert_eq!(refused_for_what_differs(&extra), differs);
+}
+
 /// The example's saved draft with the hand-back replaced by `text` and nothing else changed.
 fn draft_with_handback(text: &str) -> Vec<u8> {
     let mut ex = example_at(EXPORT_T);

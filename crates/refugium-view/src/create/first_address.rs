@@ -268,7 +268,14 @@ fn steps(
         }
     };
     let (address, shown) = checked(&r.descriptor, false)?;
-    checked(&change_desc.descriptor, true)?;
+    // A change mismatch shows the receive call's panel, never the change call's (Q4: the
+    // change address stays off the screen).
+    match checked(&change_desc.descriptor, true) {
+        Err(Halt::Outcome(FirstOutcome::Disagree { .. })) => {
+            return Err(Halt::Outcome(FirstOutcome::Disagree { shown }));
+        }
+        other => other?,
+    };
     Ok(FirstOutcome::Ready { address, shown })
 }
 
@@ -385,8 +392,10 @@ impl CreateModel {
         if outcome == FirstOutcome::Ended {
             return;
         }
-        // A run that does not end with both branches agreeing un-ticks step 9: a saved tick
-        // (a reopened draft's) never stands in for a change check that failed or did not run.
+        // A run that ends on anything but both branches agreeing un-ticks step 9. A run that
+        // ended with no reply returns above and leaves a saved tick; that tick alone holds
+        // back neither step 9's address (an in-memory Ready shows it) nor, through
+        // `receive_wait_for`, the Receive hand-outs.
         if !matches!(outcome, FirstOutcome::Ready { .. }) {
             m.late.first_address = false;
         }
@@ -539,7 +548,16 @@ impl CreateModel {
                 .collect()
         };
         let m = self.minted.as_ref()?;
-        if lines(&m.view.strings) != lines(card) || lines(card).is_empty() || self.setup_done() {
+        // A saved tick (a reopened draft's) finishes the wait only once a change check ran in
+        // memory for the chosen wallet and both branches agreed (Astra Q10).
+        let checked = m.late.first.as_ref().is_some_and(|f| {
+            matches!(f.outcome, FirstOutcome::Ready { .. })
+                && f.wallet == (m.late.k as usize, m.late.e.unwrap_or(u64::MAX))
+        });
+        if lines(&m.view.strings) != lines(card)
+            || lines(card).is_empty()
+            || (self.setup_done() && checked)
+        {
             return None;
         }
         let first = (self.first_late_step()..=self.first_late_step() + 3)
