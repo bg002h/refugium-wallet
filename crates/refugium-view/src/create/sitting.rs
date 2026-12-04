@@ -1394,6 +1394,22 @@ impl CreateModel {
         })
     }
 
+    /// Refuge names and the distinct public key seats used across their paths.
+    pub fn sitting_refuge_seats(&self) -> Vec<(String, Vec<usize>)> {
+        let seats = menu::derive::seats(&self.people, &self.plane);
+        let mut paths = seats.paths.into_iter();
+        self.plane
+            .ordered()
+            .into_iter()
+            .map(|refuge| {
+                let mut used: Vec<_> = paths.by_ref().take(refuge.paths.len()).flatten().collect();
+                used.sort_unstable();
+                used.dedup();
+                (self.plane.name(refuge.id), used)
+            })
+            .collect()
+    }
+
     /// The display name belonging to an exported person's stable token.
     pub fn sitting_holder(&self, token: &str) -> String {
         self.people

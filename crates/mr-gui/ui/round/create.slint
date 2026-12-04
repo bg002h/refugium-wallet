@@ -2,7 +2,7 @@
 // real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
-import { GuidePath, SeedPath } from "sitting_diagram.slint";
+import { GuidePath } from "sitting_diagram.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Motion, Theme } from "../theme.slint";
 import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
@@ -581,6 +581,7 @@ export global CreateBridge {
     callback export-plan();
     in-out property <bool> sitting-guide-open;
     in property <[GuidePath]> sitting-guide-paths;
+    in property <image> sitting-map;
     callback continue-sitting();
     callback read-handback();
     callback read-handback-other();
@@ -3973,19 +3974,35 @@ export component CloseQuestion inherits Rectangle {
 
 // Both views present the relationships captured at export.
 export component SittingGuide inherits Modal {
-    property <bool> show-plan: false;
+    property <bool> show-plan: CreateBridge.sitting-map.width == 0;
     box-width: 1060px;
     cancel => { CreateBridge.sitting-guide-open = false; }
     focus-first => { toggle.focus(); }
     focus-last => { launch.focus(); }
-    SectionTitle { text: "Before your sitting"; }
-    toggle := IceButton {
-        label: root.show-plan ? "View diagram" : "View as text";
-        init => { self.focus(); }
-        clicked => { root.show-plan = !root.show-plan; }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        SectionTitle { text: "Before your sitting"; horizontal-stretch: 1; }
+        toggle := IceButton {
+            label: root.show-plan ? "View diagram" : "View as text";
+            enabled: CreateBridge.sitting-map.width > 0;
+            init => { self.focus(); }
+            clicked => { root.show-plan = !root.show-plan; }
+        }
     }
-    ScrollView {
-        height: max(120px, root.height - 250px);
+    if !root.show-plan: ScrollView {
+        height: max(120px, root.height - 180px);
+        content-width: max(self.visible-width, 730px);
+        content-height: drawing.height;
+        drawing := Image {
+            width: parent.content-width;
+            height: self.width * CreateBridge.sitting-map.height / max(1,CreateBridge.sitting-map.width);
+            source: CreateBridge.sitting-map;
+            accessible-role: image;
+            accessible-label: "Seed family tree and public key connections for your plan. Choose View as text for the full relationships.";
+        }
+    }
+    if root.show-plan: ScrollView {
+        height: max(120px, root.height - 180px);
         content-width: self.visible-width;
         content-height: sheet.height;
         sheet := VerticalLayout {
@@ -3996,8 +4013,7 @@ export component SittingGuide inherits Modal {
             RowTitle { text: "Your seeds, keys and refuges"; }
             if CreateBridge.sitting-guide-paths.length == 0: Body { text: "The diagram is unavailable for this export."; }
             for path in CreateBridge.sitting-guide-paths: VerticalLayout {
-                if !root.show-plan: SeedPath { item: path; stacked: sheet.width < 640px; }
-                if root.show-plan: Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
+                Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
             }
             if CreateBridge.sitting-guide-paths.length > 0: Body {
                 text: "The hand-back returns public key records to the wallet. Private seed words stay in the sitting. The public kit uses MR1 for wallet policy and MK1 for public keys.";

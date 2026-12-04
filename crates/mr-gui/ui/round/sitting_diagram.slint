@@ -1,5 +1,3 @@
-import { Theme } from "../theme.slint";
-
 // One source-to-destination relationship, shared with the plain-text view.
 export struct GuidePath {
     holder: string,
@@ -7,48 +5,4 @@ export struct GuidePath {
     key: string,
     plate: string,
     destination: string,
-}
-
-component Card inherits Rectangle {
-    in property <string> heading;
-    in property <string> detail;
-    in property <color> accent;
-    background: Theme.panel-raised;
-    border-radius: 8px;
-    border-color: Theme.line;
-    border-width: 1px;
-    horizontal-stretch: 1;
-    VerticalLayout {
-        padding: Theme.sp-12;
-        spacing: Theme.sp-8;
-        alignment: start;
-        Text { text: root.heading; font-family: Theme.body; font-weight: 600; color: root.accent; wrap: word-wrap; }
-        Text { text: root.detail; font-family: Theme.body; font-size: Theme.body-size; color: Theme.text; wrap: word-wrap; }
-    }
-}
-
-component Link inherits Text {
-    text: "→";
-    color: Theme.ice;
-    vertical-alignment: center;
-    accessible-role: none;
-}
-
-export component SeedPath inherits VerticalLayout {
-    in property <GuidePath> item;
-    in property <bool> stacked;
-    spacing: Theme.sp-8;
-    if !root.stacked: HorizontalLayout {
-        spacing: Theme.sp-8;
-        Card { heading: root.item.holder; detail: root.item.source; accent: Theme.ice; }
-        Link {}
-        Card { heading: root.item.key; detail: root.item.plate; accent: Theme.amber; }
-        Link {}
-        Card { heading: "Where it is used"; detail: root.item.destination; accent: Theme.ice; }
-    }
-    if root.stacked: Card {
-        heading: root.item.holder;
-        detail: root.item.source + "\n↓ " + root.item.key + "\n" + root.item.plate + "\n↓ " + root.item.destination;
-        accent: Theme.ice;
-    }
 }

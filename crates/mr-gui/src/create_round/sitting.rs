@@ -382,16 +382,22 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         let mut ctl = c.borrow_mut();
         ctl.sit.watch_timer.stop();
         ctl.sit.watch = None;
-        let paths = ctl
+        let (paths, image) = ctl
             .model
             .exported_plan()
             .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
             .map(|plan| {
-                ctl.node
-                    .with_ref(|node| guide_paths(&ctl.model, node, plan))
+                let svg = super::sitting_map::draw(&ctl.model, &plan);
+                let image = slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default();
+                (
+                    ctl.node
+                        .with_ref(|node| guide_paths(&ctl.model, node, plan)),
+                    image,
+                )
             })
             .unwrap_or_default();
         let bridge = app.global::<CreateBridge>();
+        bridge.set_sitting_map(image);
         bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
         bridge.set_sitting_guide_open(true);
     }

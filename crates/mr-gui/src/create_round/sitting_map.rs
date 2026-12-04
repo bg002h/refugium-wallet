@@ -1,0 +1,241 @@
+//! The sitting map uses only the public plan and the wallet's seat assignments.
+use mr_codec::sitting::plan::{HotParent, Make, Plan};
+use refugium_view::create::{CreateModel, menu::seeds};
+use std::fmt::Write;
+
+const GREEN: &str = "#286253";
+const INK: &str = "#193833";
+const GOLD: &str = "#965327";
+
+fn text(x: usize, y: usize, value: &str, size: usize, ink: &str, bold: bool) -> String {
+    let value = value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let weight = if bold { "bold" } else { "normal" };
+    format!(
+        r#"<text x="{x}" y="{y}" fill="{ink}" font-family="sans-serif" font-weight="{weight}" font-size="{size}">{value}</text>"#
+    )
+}
+
+fn short(value: &str, limit: usize) -> String {
+    if value.chars().count() <= limit {
+        return value.to_owned();
+    }
+    format!("{}…", value.chars().take(limit - 1).collect::<String>())
+}
+
+fn plate(x: usize, y: usize, label: &str, ink: &str) -> String {
+    format!(
+        r#"<g fill="none" stroke="{ink}" stroke-width="1.6"><rect x="{x}" y="{}" width="21" height="14" rx="2"/><path d="M{} {}h10m-10 4h7"/></g>{}"#,
+        y - 12,
+        x + 5,
+        y - 7,
+        text(x + 28, y, label, 14, ink, true)
+    )
+}
+
+// Draw connections behind their nodes. A shared key has one outlet, even across refuges.
+fn edge(x: usize, y: usize, end: usize, to: usize, ink: &str) -> String {
+    let mid = (x + end) / 2;
+    format!(
+        r#"<path d="M{x} {y} C{mid} {y} {mid} {to} {} {to}" fill="none" stroke="{ink}" stroke-width="2.3"/><path d="M{} {}l7 4 -7 4z" fill="{ink}"/>"#,
+        end - 5,
+        end - 7,
+        to - 4
+    )
+}
+
+struct Seed {
+    holder: String,
+    title: String,
+    kind: &'static str,
+    root: Option<u32>,
+    plate: &'static str,
+    seats: Vec<usize>,
+}
+
+pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
+    let mut seeds: Vec<_> = plan
+        .keys
+        .iter()
+        .map(|key| {
+            let (kind, root, backup) = match key.make {
+                Make::GrownRoot(n) => (
+                    "CHILD SEED",
+                    Some(n),
+                    if key.role == "creator" {
+                        ""
+                    } else {
+                        "Seed plate"
+                    },
+                ),
+                Make::Existing => ("BROUGHT SEED", None, "Plate optional"),
+                Make::Draws => ("INDEPENDENT SEED", None, "Seed plate"),
+            };
+            Seed {
+                holder: model.sitting_holder(&key.person),
+                title: key
+                    .letter
+                    .map_or_else(|| "Existing seed".into(), |l| format!("Seed {l}")),
+                kind,
+                root,
+                plate: backup,
+                seats: key.seats.iter().map(|s| s.seat as usize).collect(),
+            }
+        })
+        .collect();
+    seeds.sort_by_key(|s| (s.root.is_none(), s.root));
+    for (j, id) in model.seat_seeds().into_iter().enumerate() {
+        if model.seed_make(id) == Some(seeds::Make::Record) {
+            seeds.push(Seed {
+                holder: model.person_title(id.person),
+                title: "External signer".into(),
+                kind: "KEY RECORD",
+                root: None,
+                plate: "",
+                seats: vec![j],
+            });
+        }
+    }
+    let refuges = model.sitting_refuge_seats();
+    let top = 112usize;
+    let mut cursor = top;
+    let mut nodes = String::new();
+    let mut links = String::new();
+    let mut roots = std::collections::BTreeMap::<u32, Vec<usize>>::new();
+    let mut outlets = Vec::new();
+    for s in &seeds {
+        let h = (s.seats.len() * 48 + 12).max(108);
+        let cy = cursor + h / 2;
+        let ink = if s.root.is_some() { GREEN } else { GOLD };
+        let fill = if s.root.is_some() {
+            "#e9f0e7"
+        } else {
+            "#f7ebd5"
+        };
+        let _ = write!(
+            nodes,
+            r#"<rect x="275" y="{}" width="214" height="96" rx="11" fill="{fill}" stroke="{ink}"/>"#,
+            cy - 48
+        );
+        nodes += &text(292, cy - 25, s.kind, 13, ink, true);
+        nodes += &text(292, cy, &s.title, 23, INK, true);
+        nodes += &text(292, cy + 21, &short(&s.holder, 19), 17, INK, false);
+        if !s.plate.is_empty() {
+            nodes += &plate(292, cy + 41, s.plate, ink);
+        }
+        if let Some(n) = s.root {
+            roots.entry(n).or_default().push(cy);
+        }
+        for (i, &seat) in s.seats.iter().enumerate() {
+            let y = cy + i * 48 - (s.seats.len() - 1) * 24;
+            links += &edge(489, cy, 547, y, ink);
+            let _ = write!(
+                nodes,
+                r##"<rect x="547" y="{}" width="137" height="38" rx="19" fill="#fffdf6" stroke="{ink}"/><g fill="none" stroke="{ink}" stroke-width="2.6"><circle cx="563" cy="{y}" r="4.5"/><path d="M568 {y}h11v4m-5 -4v3"/></g>"##,
+                y - 19
+            );
+            nodes += &text(586, y + 6, &format!("Key @{seat}"), 17, INK, true);
+            outlets.push((seat, y));
+        }
+        cursor += h + 14;
+    }
+    let span = (cursor - top).max(refuges.len() * 108).max(140);
+    for root in &plan.roots {
+        if let Some(children) = roots.get(&root.number) {
+            let y = (children[0] + children[children.len() - 1]) / 2;
+            // One trunk, with an elbow and arrow at each child.
+            let _ = write!(
+                links,
+                r#"<path d="M200 {y}H235 M235 {}V{}" fill="none" stroke="{GREEN}" stroke-width="3"/>"#,
+                children[0],
+                children[children.len() - 1]
+            );
+            for &child in children {
+                links += &edge(235, child, 275, child, GREEN);
+            }
+            let _ = write!(
+                nodes,
+                r##"<rect x="22" y="{}" width="178" height="108" rx="12" fill="#d8e8dc" stroke="{GREEN}" stroke-width="2"/>"##,
+                y - 54
+            );
+            nodes += &text(36, y - 29, "BIP-85 ROOT", 14, GREEN, true);
+            nodes += &text(
+                36,
+                y,
+                &short(&model.sitting_holder(&root.person), 13),
+                21,
+                INK,
+                true,
+            );
+            nodes += &plate(36, y + 33, &format!("ROOT {}", root.number), GREEN);
+        }
+    }
+    for (i, (name, seats)) in refuges.iter().enumerate() {
+        let y = top + span * (2 * i + 1) / (2 * refuges.len());
+        for &(seat, sy) in &outlets {
+            if seats.contains(&seat) {
+                links += &edge(684, sy, 772, y, "#56837b");
+            }
+        }
+        let _ = write!(
+            nodes,
+            r##"<rect x="772" y="{}" width="206" height="88" rx="12" fill="#e1ece7" stroke="#577b72"/><path d="M790 {}l9 -3 9 3v8q-1 8 -9 12q-8 -4 -9 -12z" fill="none" stroke="{GREEN}" stroke-width="2"/>"##,
+            y - 44,
+            y - 24
+        );
+        nodes += &text(818, y - 11, "REFUGE", 13, GREEN, true);
+        nodes += &text(790, y + 20, &short(name, 14), 21, INK, true);
+    }
+    let footer = top + span + 28;
+    let height = footer + if plan.hot.is_some() { 91 } else { 49 };
+    let offset = if roots.is_empty() { 250 } else { 0 };
+    let width = 1000 - offset;
+    let mut svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="{width}" height="{height}" rx="12" fill="#f8f6ed"/>"##
+    );
+    svg += &text(24, 33, "REFUGIUM   /   SITTING PLAN", 14, GREEN, true);
+    svg += &text(24, 73, "Your seed family tree", 32, INK, true);
+    let _ = write!(svg, r#"<g transform="translate(-{offset} 0)">"#);
+    svg += &links;
+    svg += &nodes;
+    svg += "</g>";
+    let _ = write!(svg, r##"<path d="M24 {footer}h952" stroke="#c9c8b9"/>"##);
+    svg += &plate(24, footer + 29, "Private backup", GREEN);
+    svg += &text(
+        205,
+        footer + 29,
+        "Public kit plates   ·   MR1 wallet policy   /   MK1 public key",
+        16,
+        INK,
+        false,
+    );
+    if let Some(hot) = &plan.hot {
+        let parent = match &hot.parent {
+            HotParent::Letter { letter, .. } => format!("Seed {letter}"),
+            HotParent::Brought { person, .. } => format!(
+                "{}’s brought seed",
+                short(&model.sitting_holder(person), 20)
+            ),
+        };
+        let backup = if hot.plate {
+            "  ·  phone-wallet plate"
+        } else {
+            ""
+        };
+        svg += &text(
+            24,
+            footer + 68,
+            &format!(
+                "{parent}  →  {}’s phone wallet{backup}",
+                short(&model.sitting_holder(&hot.holder), 20)
+            ),
+            18,
+            INK,
+            true,
+        );
+    }
+    svg += "</svg>";
+    svg
+}
