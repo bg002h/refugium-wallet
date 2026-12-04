@@ -7859,9 +7859,11 @@ fn rw241_s2_i3_a_combined_draft_load_refuses_each_inconsistency() {
     assert!(!rw241_loads(&m, |v| {
         v["extra_presets"] = json!(["2of3-heir-tr"]);
     }));
-    // A schema 3 draft with no extra preset.
+    // A schema 3 draft with no extra preset (its seats and keys fit the first preset alone).
     assert!(!rw241_loads(&m, |v| {
         v["extra_presets"] = json!([]);
+        v["seats"].as_array_mut().unwrap().truncate(2);
+        v["keys"].as_array_mut().unwrap().truncate(2);
     }));
     // A schema 3 draft that is not a preset entry (no seats, so only the entry refuses it).
     assert!(!rw241_loads(&m, |v| {
