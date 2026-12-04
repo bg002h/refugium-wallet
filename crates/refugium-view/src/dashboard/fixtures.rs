@@ -189,10 +189,16 @@ fn family_vault() -> SetupData {
             // 912,345: inside the 180-day lead, so Move soon.
             funded(1, 42 * BTC / 100, 880_000, EpochStatus::MoveSoon),
             funded(2, 180 * BTC / 100, 905_000, EpochStatus::Funded),
-            funded(3, 75 * BTC / 100, 910_000, EpochStatus::Funded),
+            funded(3, 67 * BTC / 100, 910_000, EpochStatus::Funded),
             empty(4),
             empty(5),
             empty(6),
+            empty(7),
+            // A far-future epoch (own lock block 1,343,800) whose coins, paid in long ago,
+            // carry Heir 1's relative deadline (block 936,000, 23,655 blocks past the tip)
+            // inside the lead: Refresh soon, and off screen on a narrow window or in this
+            // wide one, where the horizon scrolls (Brian 2026-12-04, edge indicators).
+            funded(8, 8 * BTC / 100, 870_465, EpochStatus::RefreshSoon),
         ],
         plates: vec![
             plate("mr1 card", PlateKind::Mr1, None, verified("2025-08-20")),

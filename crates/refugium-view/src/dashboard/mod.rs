@@ -12,6 +12,7 @@
 //!   worded (UI §5.4 through [`format`], texts through [`texts`]). The screen
 //!   and `mr-gui`'s `dashboard.rs` hold no rule (plan lane U).
 
+pub mod edge;
 pub mod fixtures;
 pub mod format;
 pub mod grid;
@@ -675,12 +676,31 @@ pub struct EpochView {
     pub height: String,
     /// Earlier spend paths of the epoch's coins, one line each (empty for none).
     pub earlier: Vec<String>,
+    /// The warning an edge indicator names when this column is off screen: the earliest
+    /// heir deadline of an epoch tagged Refresh soon, Move soon or Open; none otherwise.
+    pub warn: Option<edge::Warn>,
     /// The bar's height as a fraction of the setup's largest epoch (visual).
     pub bar: f32,
     /// Each path in words.
     pub paths: Vec<String>,
     /// Whether "Plan the move" is offered for this epoch (an amber tag).
     pub plan_move: bool,
+}
+
+impl SetupView {
+    /// The edge indicators of the epoch columns outside `first..=last` (the visible
+    /// range, by column index): the left one and the right one.
+    pub fn edges(&self, first: usize, last: usize) -> (Option<edge::Edge>, Option<edge::Edge>) {
+        let cols: Vec<edge::Column> = self
+            .epochs
+            .iter()
+            .map(|e| edge::Column {
+                title: e.title.clone(),
+                warn: e.warn.clone(),
+            })
+            .collect();
+        edge::edges(&cols, first, last)
+    }
 }
 
 /// One D-4 row, worded.
@@ -1120,6 +1140,33 @@ fn earlier_deadlines(e: &EpochData, dating: Dating) -> Vec<String> {
         .collect()
 }
 
+/// The warning an edge indicator carries for this epoch: for a column tagged Refresh soon,
+/// Move soon or Open, the earliest heir deadline over its non-quorum paths (a relative
+/// path's earliest coin, an absolute lock), who it is and how long is left. None for any
+/// other tag, and with no node's tip (the tags are unknown then too).
+fn epoch_warn(e: &EpochData, d: &DashboardData) -> Option<edge::Warn> {
+    if !e.status.is_some_and(EpochStatus::is_amber) {
+        return None;
+    }
+    let tip = d.dating().tip()?.height;
+    let (h, who) = e
+        .paths
+        .iter()
+        .filter_map(|p| match p.opening {
+            Opening::Relative {
+                earliest: Some(h), ..
+            }
+            | Opening::Absolute { height: h } => Some((h, p.who.as_str())),
+            _ => None,
+        })
+        .min_by_key(|(h, _)| *h)?;
+    let left = h - tip;
+    Some(edge::Warn {
+        left,
+        text: texts::warned_deadline(who, left),
+    })
+}
+
 fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
     let amount = match e.sats {
         None => d.node_label.clone(),
@@ -1171,6 +1218,7 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
         date,
         height,
         earlier,
+        warn: epoch_warn(e, d),
         bar,
         paths: e.paths.iter().map(|p| path_line(p, d.dating())).collect(),
         plan_move: e.status.is_some_and(EpochStatus::is_amber),

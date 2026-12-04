@@ -348,9 +348,9 @@ fn epoch_columns_show_their_own_lock_and_the_earlier_deadline_on_its_own_line() 
     let all = labels(&app);
     assert!(has_label(&app, "block 415,200"), "{all:#?}");
     assert!(
-        all.iter().any(|l| l.starts_with(
-            "Heir 1 alone can spend from block 270,000, estimated between "
-        ) && !l.contains(": ")),
+        all.iter().any(|l| l
+            .starts_with("Heir 1 alone can spend from block 270,000, estimated between ")
+            && !l.contains(": ")),
         "{all:#?}"
     );
     // No column shows block 270,000 as its own date.
@@ -360,11 +360,15 @@ fn epoch_columns_show_their_own_lock_and_the_earlier_deadline_on_its_own_line() 
         .iter()
         .find(|l| l.starts_with("Epoch 3, Refresh soon"))
         .unwrap_or_else(|| panic!("{all:#?}"));
-    assert!(col.contains(", opens block 415,200, estimated between "), "{col}");
+    assert!(
+        col.contains(", opens block 415,200, estimated between "),
+        "{col}"
+    );
     // The banner keeps the earliest deadline.
     assert!(
         all.iter()
-            .any(|l| l.starts_with("Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000")),
+            .any(|l| l
+                .starts_with("Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000")),
         "{all:#?}"
     );
     // The columns stay in epoch order.
@@ -381,4 +385,132 @@ fn epoch_columns_show_their_own_lock_and_the_earlier_deadline_on_its_own_line() 
     for (c, w) in cols.iter().zip(want) {
         assert!(c.starts_with(w), "{c} vs {w}");
     }
+}
+
+/// Lay the screen out until its conditional parts exist (a pass makes the row, the next its buttons).
+fn settle(app: &AppWindow) {
+    for _ in 0..4 {
+        let _ = common::dump(app);
+    }
+}
+
+/// The edge indicators, as (side arrow, label): every button naming an epoch with an arrow.
+fn edge_buttons(app: &AppWindow) -> Vec<common::Node> {
+    common::dump(app)
+        .into_iter()
+        .filter(|n| {
+            n.role == AccessibleRole::Button
+                && (n.label.starts_with("\u{2190} Epoch") || n.label.contains(" \u{2192} "))
+        })
+        .collect()
+}
+
+/// A column on screen (a column clipped out of the strip is not in the dump).
+fn column_on_screen(app: &AppWindow, title: &str) -> Option<common::Node> {
+    common::dump(app)
+        .into_iter()
+        .find(|n| n.role == AccessibleRole::ListItem && n.label.starts_with(title))
+}
+
+fn column(app: &AppWindow, title: &str) -> common::Node {
+    column_on_screen(app, title).unwrap_or_else(|| panic!("no column {title}"))
+}
+
+#[test]
+fn overview_edge_indicator_shows_only_when_the_warned_epoch_is_off_screen() {
+    // Brian 2026-12-04 (e): mainnet's Family vault has Epoch I (Move soon) and Epoch VIII
+    // (Refresh soon, Heir 1 alone) warned. At 1800 wide every column shows: no indicator.
+    let app = app();
+    app.window().set_size(slint::LogicalSize::new(1800.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    assert_eq!(edge_buttons(&app).len(), 0, "{:#?}", labels(&app));
+    // At 700 wide the strip scrolls: Origin to Epoch 4 show, Epoch VIII is off screen on the
+    // right and Epoch I (inside the range) is not flagged.
+    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    settle(&app);
+    let edges = edge_buttons(&app);
+    assert_eq!(edges.len(), 1, "{edges:#?}");
+    assert_eq!(
+        edges[0].label,
+        "Epoch VIII \u{2192} Heir 1 alone can spend in 23,655 blocks (147 to 181 days)"
+    );
+}
+
+#[test]
+fn overview_edge_indicator_is_on_the_side_of_the_off_screen_epoch() {
+    let app = app();
+    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    // The right indicator sits right of centre.
+    let right = edge_buttons(&app).remove(0);
+    assert!(right.x + right.w / 2.0 > 700.0 / 2.0, "{right:?}");
+    // Bring Epoch VIII into view: Epoch I is now off screen on the left, and its indicator
+    // is on the left.
+    by_label(&app, &right.label).invoke_accessible_default_action();
+    settle(&app);
+    let edges = edge_buttons(&app);
+    assert_eq!(edges.len(), 1, "{edges:#?}");
+    assert!(edges[0].label.starts_with("\u{2190} Epoch I: Heir 2 alone can spend in 22,655 blocks"));
+    assert!(edges[0].x + edges[0].w / 2.0 < 700.0 / 2.0, "{:?}", edges[0]);
+}
+
+#[test]
+fn overview_edge_indicator_pressed_brings_the_epoch_into_view() {
+    let app = app();
+    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    // Epoch VIII is outside the window before the press...
+    assert!(
+        column_on_screen(&app, "Epoch 8").is_none_or(|c| c.x + c.w > 700.0),
+        "Epoch 8 starts off screen"
+    );
+    let label = edge_buttons(&app).remove(0).label;
+    by_label(&app, &label).invoke_accessible_default_action();
+    settle(&app);
+    // ... and wholly inside it after, selected.
+    let after = column(&app, "Epoch 8");
+    assert!(after.x >= 0.0 && after.x + after.w <= 700.0, "{after:?}");
+    assert_eq!(app.global::<DashboardBridge>().get_selected_epoch(), 8);
+    // The edge back to Epoch I returns the strip to the start.
+    let back = edge_buttons(&app).remove(0).label;
+    by_label(&app, &back).invoke_accessible_default_action();
+    settle(&app);
+    let first = column(&app, "Epoch 1");
+    assert!(first.x >= 0.0 && first.x + first.w <= 700.0, "{first:?}");
+    assert_eq!(app.global::<DashboardBridge>().get_selected_epoch(), 1);
+}
+
+#[test]
+fn overview_edge_indicator_keyboard_activation_returns_focus_to_the_epoch() {
+    let app = app();
+    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    let btn = edge_buttons(&app).remove(0);
+    let on = |r: &(f32, f32, f32, f32), n: &common::Node| {
+        (r.0 - (n.x - 4.0)).abs() < 1.5 && (r.1 - (n.y - 4.0)).abs() < 1.5
+    };
+    let mut focused = false;
+    for _ in 0..80 {
+        common::tab(app.window());
+        settle(&app);
+        if common::focus_rings(&app).iter().any(|r| on(r, &btn)) {
+            focused = true;
+            break;
+        }
+    }
+    assert!(focused, "Tab never reached the edge indicator");
+    common::enter(app.window());
+    settle(&app);
+    // Focus is on Epoch VIII's column (its ring is drawn on it), which is in view.
+    let col = column(&app, "Epoch 8");
+    assert!(col.x >= 0.0 && col.x + col.w <= 700.0, "{col:?}");
+    assert!(
+        common::focus_rings(&app).iter().any(|r| on(r, &col)),
+        "{:?} vs {col:?}",
+        common::focus_rings(&app)
+    );
 }
