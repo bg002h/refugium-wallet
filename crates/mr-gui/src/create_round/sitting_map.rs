@@ -1,4 +1,6 @@
 //! The sitting map uses only the public plan and the wallet's seat assignments.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
 use mr_codec::sitting::plan::{HotParent, Make, Plan};
 use refugium_view::create::{CreateModel, menu::seeds};
 use std::fmt::Write;
