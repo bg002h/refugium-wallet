@@ -281,6 +281,32 @@ fn public_plates_follow_executor_custody() {
     });
 }
 
+#[test]
+fn public_kits_title_a_two_role_person_by_role() {
+    let r = rig_with_example(Platform::Other);
+    r.create.with_model(&r.app, |m| {
+        // Bob is a Co-signer and an Heir: two kits, told apart by the role in the title.
+        let bob = m.people()[1];
+        m.tick_role(bob, Role::Heir, true);
+        let v = m.refuges()[0];
+        add_path(m, v, &[bob], PathKind::PrimaryHeir);
+        let names: Vec<String> = m
+            .sitting_public_kits()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Alice".to_owned(),
+                format!("Bob ({})", Role::Cosigner.label()),
+                format!("Bob ({})", Role::Heir.label()),
+                "Carol".to_owned(),
+            ]
+        );
+    });
+}
+
 fn rig_with_example(platform: Platform) -> Rig {
     let r = rig();
     r.create.with_model(&r.app, |m| {
