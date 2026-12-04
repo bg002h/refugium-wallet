@@ -6776,3 +6776,37 @@ fn rvf_g3_n18_each_path_its_own_wait_and_floor_date() {
         ]
     );
 }
+
+/// rw#238 s2 I-2 item 4: the Refresh line's "stays open to your heirs." is fed by the balance
+/// model's own `independent_path_open` (balance/mod.rs `wallet_actions`), not by a hand-built input.
+#[test]
+fn scp_refresh_line_stays_open_follows_the_balance_models_heir_path() {
+    let line = |paths: &str| {
+        let f = act(
+            &[(0, 0, paths)],
+            (0, 0),
+            &[("0.00150000", 3)],
+            FirstEpoch::Epoch(2),
+            FirstEpoch::Epoch(1),
+            ActionKind::Refresh,
+        );
+        f.b.wallet_actions(&f.m, &f.node, 0, 0, "R")
+            .controls
+            .into_iter()
+            .find(|c| c.label == "Refresh the wait")
+            .expect("the Refresh card")
+            .line
+    };
+    // A past-height heir path with no wait: independent of the wait, so it stays open.
+    let open = line(OPEN_WAIT);
+    assert!(
+        open.ends_with(" Origin stays open to your heirs."),
+        "{open}"
+    );
+    // A wait-only wallet has no independent heir path.
+    let wait_only = line(WAIT_ONLY);
+    assert!(
+        !wait_only.contains("stays open to your heirs."),
+        "{wait_only}"
+    );
+}
