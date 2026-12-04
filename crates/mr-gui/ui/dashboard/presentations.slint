@@ -41,16 +41,19 @@ component OrderMenu inherits VerticalLayout {
 component EpochMatrix inherits VerticalLayout {
     in property <bool> tiles;
     in property <length> available;
-    property <int> capacity: max(1, min(5, floor((root.available - 194px) / (root.tiles ? 224px : 168px))));
+    property <int> capacity: max(1, min(5, floor((root.available - root.label-width) / (root.tiles ? 224px : 168px))));
     property <int> requested <=> GridBridge.register-column;
     property <int> first-column: min(root.requested, max(0, GridBridge.footer.length - root.capacity));
-    property <length> label-width: min(root.available * (root.tiles ? 0.21 : 0.29), root.available < 700px ? 166px : 320px);
+    property <length> label-width: root.available < 700px ? min(170px, root.available * 0.36) : min(320px, root.available * (root.tiles ? 0.21 : 0.29));
     property <int> count: min(root.capacity, GridBridge.footer.length);
     property <length> col-width: (root.available - root.label-width) / max(1, root.count);
     spacing: root.tiles ? Theme.sp-12 : Theme.sp-4;
     property <bool> reordering;
+    if !GridBridge.single && root.available < 700px: OrderMenu { expanded <=> root.reordering; }
     HorizontalLayout {
-        OrderMenu { expanded <=> root.reordering; width: root.label-width; visible: !GridBridge.single;
+        VerticalLayout {
+            width: root.label-width;
+            if !GridBridge.single && root.available >= 700px: OrderMenu { expanded <=> root.reordering; }
         }
         for i in root.count: Caption {
             width: root.col-width; vertical-alignment: center; font-family: Theme.mono;
@@ -78,7 +81,7 @@ component EpochMatrix inherits VerticalLayout {
     }
     if root.tiles: Rectangle { height: 2px; background: Theme.control-edge; }
     if root.tiles: HorizontalLayout {
-        Rectangle { width: root.label-width; min-height: total.preferred-height; total := Caption { text: root.tiles ? "Epoch totals" : "Column totals"; } }
+        Rectangle { width: root.label-width; min-height: total.preferred-height; total := Caption { text: "Epoch totals"; horizontal-alignment: left; } }
         for i in root.count: VerticalLayout {
             width: root.col-width;
             padding-left: Theme.sp-8;
@@ -96,14 +99,13 @@ component EpochMatrix inherits VerticalLayout {
 component WalletCards inherits EpochMatrix {
     tiles: true;
     HorizontalLayout {
-        alignment: start;
         spacing: Theme.sp-8;
         CalendarIcon { }
-        Caption { text: "Fixed opening date"; }
+        Caption { text: "Fixed opening date"; horizontal-stretch: 0; }
         StopwatchIcon { }
-        Caption { text: "Wait per deposit"; }
+        Caption { text: "Wait per deposit"; horizontal-stretch: 0; }
         Rectangle { horizontal-stretch: 1; }
-        Caption { text: "Time advances →"; }
+        Caption { text: "Time advances →"; horizontal-stretch: 0; }
     }
 }
 
@@ -116,11 +118,11 @@ component AttentionList inherits VerticalLayout {
                 min-height: max(126px,notice.preferred-height);
                 notice := GridLayout {
                     padding: Theme.sp-16; spacing: Theme.sp-12;
-                    LockSymbol { row: 0; col: 0; background: transparent; width: 60px; height: 60px; wait: cell.wait; numeral: cell.numeral; }
+                    LockSymbol { row: 0; col: 0; background: transparent; width: 68px; height: self.width; wait: cell.wait; numeral: cell.numeral; }
                     VerticalLayout {
                         row: 0; col: 1; horizontal-stretch: 1; alignment: center; spacing: Theme.sp-6;
-                        Heading { text: row.name + " · " + cell.tag; font-family: "Liberation Serif"; font-size: Theme.fs-title-wallet; wrap: word-wrap; }
-                        Caption { text: (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.station-reading + " · " + cell.amount + " " + cell.unit; }
+                        Heading { text: cell.fixed-date && cell.tag-kind == 3 ? row.name + " opens on " + cell.station-reading : row.name + " · " + cell.tag; font-family: "Liberation Serif"; font-size: Theme.fs-title-wallet; wrap: word-wrap; }
+                        Caption { text: (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + (cell.fixed-date && cell.tag-kind == 3 ? cell.tag : cell.station-reading) + " · " + cell.amount + " " + cell.unit; }
                     }
                     HorizontalLayout {
                         row: root.available >= 720px ? 0 : 1; col: root.available >= 720px ? 2 : 1; alignment: center;
@@ -174,7 +176,7 @@ export component DashboardPresentation inherits VerticalLayout {
             spacing: Theme.sp-8;
             VerticalLayout {
                 row: 0; col: 0; horizontal-stretch: 1;
-                Heading { text: Theme.cards ? "Wallet timeline" : "Which wallet needs attention?"; font-family: Theme.guided ? "Liberation Serif" : Theme.display; font-size: root.available < 700px ? Theme.fs-title-page : 48px; font-weight: Theme.cards && !Theme.colors.light ? 700 : 400; wrap: word-wrap; }
+                Heading { text: Theme.cards ? "Wallet timeline" : "Which wallet needs attention?"; font-family: Theme.guided ? "Liberation Serif" : Theme.display; letter-spacing: 0px; font-size: root.available < 700px ? Theme.fs-title-page : 48px; font-weight: Theme.cards && !Theme.colors.light ? 700 : 400; wrap: word-wrap; }
                 if Theme.cards: Caption { text: "Each row is a refuge. Follow its wallets through time."; }
             }
             if Theme.cards: VerticalLayout {

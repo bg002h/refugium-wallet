@@ -3606,6 +3606,46 @@ fn register_select_then_open_uses_the_highlighted_posting() {
 }
 
 #[test]
+fn narrow_order_controls_clear_the_first_epoch_heading() {
+    let app = dashboard_at(600.);
+    three(&app);
+    resize(&app, 600.);
+    for mode in ["Cards", "Guided"] {
+        press(&app, mode);
+        let grid = bridge(&app);
+        let first = grid.get_footer().row_data(0).unwrap();
+        let heading = if first.register_date.is_empty() {
+            first.epoch_title
+        } else {
+            first.register_date
+        };
+        for expanded in [false, true] {
+            let order = common::by_label(&app, &grid.get_order_name());
+            if expanded {
+                order.invoke_accessible_default_action();
+            }
+            pump_until(&app, "order layout", |_| true);
+            let last = if expanded {
+                let choices = grid.get_order_items();
+                common::by_label(&app, &choices.row_data(choices.row_count() - 1).unwrap())
+            } else {
+                order
+            };
+            let heading_y = text_items(app.window())
+                .into_iter()
+                .filter(|item| item.text == heading.as_str() && item.rect.3 > 0.)
+                .map(|item| item.rect.1)
+                .min_by(f32::total_cmp)
+                .unwrap();
+            assert!(
+                last.absolute_position().y + last.size().height <= heading_y + 1.,
+                "{mode}, expanded={expanded}"
+            );
+        }
+    }
+}
+
+#[test]
 fn guided_returns_to_the_flagged_wallet_shortcut() {
     let app = dashboard_at(960.0);
     app.window().set_size(slint::LogicalSize::new(960.0, 560.0));

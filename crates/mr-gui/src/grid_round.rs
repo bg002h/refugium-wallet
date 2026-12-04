@@ -690,6 +690,7 @@ pub(crate) fn render(app: &AppWindow) {
                         .into(),
                     arc_full: ring.and_then(|r| r.arc).is_some_and(|f| f >= 0.9999),
                     ring_amber: ring.is_some_and(|r| r.amber),
+                    fixed_date: c.calendar.is_some(),
                     station_reading: if let Some(cal) = &c.calendar {
                         refugium_view::dashboard::format::record_date(&cal.date)
                     } else if let Some(first) = c.first.filter(|f| ring.is_some() && f.l > 0) {
@@ -760,6 +761,17 @@ pub(crate) fn render(app: &AppWindow) {
             k: i32::try_from(row.k).unwrap_or(0),
             name: row.name.as_str().into(),
             rule: grid.rule_line(row.k).into(),
+            short_rule: match (row.refused, row.axis, wait) {
+                (false, refugium_view::dashboard::grid::Axis::TimeLock, false) => {
+                    "Absolute dates".into()
+                }
+                (false, refugium_view::dashboard::grid::Axis::Blocks, true)
+                    if row.cells.iter().all(|c| c.epoch_date.is_none()) =>
+                {
+                    "Relative waits".into()
+                }
+                _ => grid.rule_line(row.k).into(),
+            },
             total: sbtc(row.total).into(),
             wait,
             a11y: refugium_view::dashboard::grid::texts::label_name(row, n + 1, k_total).into(),
