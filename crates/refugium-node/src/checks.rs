@@ -72,9 +72,23 @@ pub(crate) fn chain_info(raw: &RawValue) -> Option<ChainInfo> {
 /// A tip read that failed check 5, 6 or 7.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum TipFail {
-    Network { chain: String },
+    Network { chain: String, expected: Network },
     Syncing { blocks: u64, headers: u64 },
     Old,
+}
+
+pub(crate) fn wrong_network_text(chain: &str, network: Network, button: &str) -> String {
+    let expected = network.chain();
+    if (chain == "testnet4" && network == Network::signet())
+        || (chain == "signet" && network == Network::testnet4())
+    {
+        return format!(
+            "This node is on {chain}. This window uses {expected}. Choose a {expected} node, or open the other network from Start."
+        );
+    }
+    format!(
+        "This node is on {chain}, not {expected}. Start it with -{expected}, then press {button}."
+    )
 }
 
 impl TipFail {
@@ -89,9 +103,7 @@ impl TipFail {
     /// The check's text with `button` for "Retry" (row R14).
     pub(crate) fn text(&self, button: &str) -> String {
         match self {
-            TipFail::Network { chain } => format!(
-                "This node is on {chain}, not signet. Start it with -signet, then press {button}."
-            ),
+            TipFail::Network { chain, expected } => wrong_network_text(chain, *expected, button),
             TipFail::Syncing { blocks, headers } => format!(
                 "Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up."
             ),
@@ -104,7 +116,7 @@ impl TipFail {
 
     fn state(self) -> NodeState {
         match self {
-            TipFail::Network { chain } => NodeState::WrongNetwork { chain },
+            TipFail::Network { chain, expected } => NodeState::WrongNetwork { chain, expected },
             TipFail::Syncing { blocks, headers } => NodeState::Syncing { blocks, headers },
             TipFail::Old => NodeState::TipOld,
         }
@@ -120,6 +132,7 @@ pub(crate) fn tip_checks(
     if info.chain != network.chain() {
         return Err(TipFail::Network {
             chain: info.chain.clone(),
+            expected: network,
         });
     }
     if info.initialblockdownload || info.headers != info.blocks {
@@ -205,8 +218,13 @@ pub fn connect(
         return done(out, other_failure(Failure::Http { status: 200 }, port));
     };
     out.version = Some(version);
-    if version < MIN_VERSION {
-        return done(out, NodeState::TooOld { version });
+    let minimum = if network == Network::testnet4() {
+        280_000
+    } else {
+        MIN_VERSION
+    };
+    if version < minimum {
+        return done(out, NodeState::TooOld { version, minimum });
     }
     // Checks 5, 6, 7 and 9: getblockchaininfo.
     let info = match core.getblockchaininfo() {
@@ -216,7 +234,7 @@ pub fn connect(
     let Some(info) = info else {
         return done(out, other_failure(Failure::Http { status: 200 }, port));
     };
-    if info.chain == network.chain() {
+    if info.chain == "signet" && info.chain == network.chain() {
         // The challenge line, from this reply, once check 5 passed.
         out.challenge = if version >= CHALLENGE_VERSION {
             info.signet_challenge

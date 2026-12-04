@@ -38,8 +38,12 @@ fn canvas_q27_node_texts_have_no_backticks() {
         assert!(!t.contains('`'), "backtick in {t}");
     }
     let states = [
-        NodeState::TooOld { version: 250_000 },
+        NodeState::TooOld {
+            version: 250_000,
+            minimum: 260_000,
+        },
         NodeState::WrongNetwork {
+            expected: Network::signet(),
             chain: "main".into(),
         },
         NodeState::Syncing {

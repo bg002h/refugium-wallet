@@ -1,0 +1,158 @@
+--- a/crates/refugium-view/tests/screens_plan.rs
++++ b/crates/refugium-view/tests/screens_plan.rs
+@@ -3647,6 +3647,91 @@
+     );
+ }
+ 
++#[test]
++fn uc_regression_refresh_keeps_a_required_relative_wait() {
++    let paths = "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
++    let mut f = act(
++        &[(0, 0, paths)],
++        (0, 0),
++        &[("0.00150000", 3)],
++        FirstEpoch::Epoch(2),
++        FirstEpoch::Epoch(1),
++        ActionKind::Refresh,
++    );
++    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 0, "R");
++    assert!(
++        actions
++            .controls
++            .iter()
++            .any(|c| c.label == "Refresh the wait" && c.enabled)
++    );
++    let wallet = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
++    assert!(wallet.rows.iter().any(|row| row.contains("377,258")));
++    f.a.edit_fee("1.5");
++    let view = f.view();
++    let picture = view.picture.expect("funded Refresh preview");
++    assert_ne!(picture.before_caption, "Open to your heirs now");
++    assert_ne!(picture.after_caption, "Open to your heirs now");
++}
++
++#[test]
++fn uc_regression_move_forward_lead_agrees_with_source_deposit() {
++    let policy = "wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:after(300000),older(52560)))))";
++    let minted = cards::mint(
++        policy,
++        2,
++        280_000,
++        support::TIP_TIME,
++        cards::Delta::Blocks(52_560),
++    );
++    let card = minted.card.clone();
++    let epochs = support::on_stack_bytes_worker(move || {
++        let tip = refugium_node::node::Tip {
++            blocks: u64::from(TIP_HEIGHT),
++            mediantime: u64::from(TIP_TIME),
++        };
++        let words = card
++            .split_whitespace()
++            .map(str::to_owned)
++            .collect::<Vec<_>>();
++        balance::epoch_calls(&words, 1, Network::Signet, tip, &balance::RealAddressApi)
++    });
++    assert_eq!(epochs.d[0], FirstEpoch::Epoch(1));
++    assert_eq!(epochs.o[0], FirstEpoch::Epoch(1));
++    let source = "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
++    let target = "@0 any time; @1 from height 352560 and each UTXO's confirmation + 52,560 blocks";
++    let out = send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]);
++    let mut f = act_in(
++        restore_set_in(&minted.card),
++        &[(0, 0, source), (0, 1, target)],
++        Vec::new(),
++        &[out],
++        (0, 0),
++        Arc::new(move |_, lead| {
++            if lead == 180 {
++                epochs.d[0].clone()
++            } else {
++                epochs.o[0].clone()
++            }
++        }),
++        ActionKind::Move,
++    );
++    let wallet = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
++    assert!(wallet.rows.iter().any(|row| row.contains("377,258")));
++    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 0, "R");
++    assert!(
++        actions
++            .controls
++            .iter()
++            .any(|c| c.label == "Move forward" && c.enabled)
++    );
++    f.a.edit_fee("1.5");
++    let review = f.view();
++    assert_eq!(review.target, Some((0, 1)));
++    assert!(review.cont.enabled);
++    assert!(!review.lead.contains("Your heirs can spend these coins now"));
++}
++
+ /// SP-11 inside the lead: one tick box, no text field.
+ #[test]
+ fn scp_refresh_inside_lead_needs_tick() {
+--- a/crates/refugium-view/tests/variants_move_in.rs
++++ b/crates/refugium-view/tests/variants_move_in.rs
+@@ -1035,6 +1035,31 @@
+     f.build_ok();
+     assert!(f.a.at_step2());
+     assert!(sent(&f)[0].5, "accept_deadline");
++}
++
++#[test]
++fn uc_regression_move_in_acknowledges_only_an_open_heir_path() {
++    let alternatives = dated(52_560, 300_000);
++    let together =
++        "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
++    for (paths, expected_height) in [
++        (alternatives.as_str(), 300_000),
++        (together, TIP + 1 + 52_560),
++    ] {
++        let spec = Spec::kind(0, "open", paths).with_variant(1, VAR_26, &[("0.02000000", 2)]);
++        let f = open_fx(spec, 1, "1.5");
++        assert!(notice(&f, 1).button.enabled);
++        let wallet = refugium_view::wallet::read_label(&main_descs(0, paths)[0].label).unwrap();
++        assert_eq!(wallet.coin_open_height(TIP + 1), Some(expected_height));
++        let view = f.view();
++        let sentence = view
++            .block
++            .as_ref()
++            .and_then(|block| block.sentence.as_ref());
++        let requires_immediate =
++            sentence.is_some_and(|s| s.sentence == "I know my heir can spend this immediately");
++        assert_eq!(requires_immediate, expected_height <= TIP + 1);
++    }
+ }
+ 
+ /// VM-6 item 8 (inside the lead): the tick names `h`, the moved coins' opening.
+--- a/crates/refugium-view/tests/create_6_9.rs
++++ b/crates/refugium-view/tests/create_6_9.rs
+@@ -2330,3 +2330,27 @@
+     assert_eq!(m.first_address_gate(&node).reason.as_deref(), line);
+     assert_eq!(m.finish_gate(&node).reason.as_deref(), line);
+ }
++
++#[test]
++fn create_finish_preserves_seat_checks_on_extra_plate_labels() {
++    use refugium_view::create::finish::held_inputs;
++    use refugium_view::restore::{RealApi, RestoreModel, Step5State};
++
++    let model = c69::extras_minted();
++    let source = model.finish_source().expect("a Minted Alice-only Vault");
++    let held = held_inputs(&source).expect("the Mint's public plates");
++    let mut restore = RestoreModel::new();
++    restore.hold(held);
++
++    let (mut node, mut core) = c69::connected(324_700);
++    core.reply(
++        refugium_node::core::Method::GetBlockchainInfo,
++        c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
++    );
++    c69::big(|| restore.check(&mut node, &mut core, &c69::CLOCK, &RealApi)).unwrap();
++    assert_eq!(
++        restore.step5(&node).state,
++        Step5State::Checked,
++        "the Mint printed one complete extra-plate seat check for each seat"
++    );
++}

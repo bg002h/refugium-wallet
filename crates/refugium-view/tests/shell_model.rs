@@ -479,3 +479,19 @@ fn walk_i1_page_keeps_its_opener_through_node_continue() {
     assert_eq!(app.close_target(), Some(Route::RailPlates));
     assert_eq!(app.rail_selected(), 1);
 }
+
+#[test]
+fn nested_help_retains_the_origin_and_rail() {
+    for origin in [Route::Start, Route::Dashboard] {
+        let mut app = AppView::new(fixtures::profiles());
+        app.navigate(origin).unwrap();
+        app.navigate(Route::Tour).unwrap();
+        app.navigate(Route::FindingYourWay).unwrap();
+        assert_eq!(app.rail_shown(), origin == Route::Dashboard);
+        assert!(app.close_page());
+        assert_eq!(app.route(), Route::Tour);
+        assert_eq!(app.rail_shown(), origin == Route::Dashboard);
+        assert!(app.close_page());
+        assert_eq!(app.route(), origin);
+    }
+}

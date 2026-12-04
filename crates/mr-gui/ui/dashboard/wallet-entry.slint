@@ -1,0 +1,91 @@
+import { LockSymbol } from "lock-symbol.slint";
+import { Theme } from "../theme.slint";
+import { GridBridge, GridCellItem } from "grid.slint";
+import { ShellBridge } from "../bridge.slint";
+import { CalendarIcon, StopwatchIcon, Heading, FocusRing } from "../widgets.slint";
+import { PanelFocus } from "../round/parts.slint";
+
+component Caption inherits Text {
+    font-family: Theme.body;
+    font-size: Theme.body-min;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+export component WalletEntry inherits Rectangle {
+    in property <GridCellItem> cell;
+    in property <bool> tile;
+    in property <bool> ledger;
+    in property <bool> compact;
+    min-width: 0px;
+    min-height: max(Theme.min-target, details.preferred-height);
+    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.colors.cards-funded : transparent;
+    border-radius: root.tile ? Theme.r-4 : 0px;
+    if root.ledger && GridBridge.map-has-selection && GridBridge.map-selection.k == root.cell.k && GridBridge.map-selection.e == root.cell.e: Rectangle {
+        y: parent.height - 1px; height: 1px; background: Theme.ice;
+    }
+    if root.tile && root.cell.empty: Rectangle { x: 0px; y: 0px; width: 1px; background: Theme.line-soft; }
+    accessible-role: button;
+    accessible-label: root.cell.name;
+    accessible-checkable: root.ledger;
+    accessible-checked: root.ledger && GridBridge.map-selection.k == root.cell.k && GridBridge.map-selection.e == root.cell.e;
+    accessible-description: root.cell.desc;
+    accessible-action-default => { root.activate(); }
+    function activate() {
+        if (root.ledger) { GridBridge.select-station(root.cell.k,root.cell.e); return; }
+        GridBridge.attention-k = -1;
+        GridBridge.keep = true;
+        ShellBridge.open-wallet(root.cell.k, root.cell.e, root.cell.refuge);
+    }
+    property <bool> return-here: !GridBridge.return-attention && GridBridge.focus-k == root.cell.k && GridBridge.focus-e == root.cell.e;
+    function restore-focus() { if (root.return-here) { focus.focus(); GridBridge.focus-k = -1; } }
+    changed return-here => { root.restore-focus(); }
+    init => { root.restore-focus(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        changed has-focus => {
+            if (self.has-focus) {
+                PanelFocus.y = root.absolute-position.y;
+                PanelFocus.h = root.height;
+                PanelFocus.serial += 1;
+            }
+        }
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") { root.activate(); return accept; }
+            reject
+        }
+    }
+    details := VerticalLayout {
+        padding: root.tile ? Theme.sp-16 : Theme.sp-8;
+        spacing: Theme.sp-4;
+        alignment: center;
+        if root.tile || root.compact: HorizontalLayout {
+            alignment: start; spacing: Theme.sp-12;
+            LockSymbol { width: root.tile ? 42px : 34px; height: self.width; background: transparent; wait: root.cell.wait; numeral: root.cell.numeral; }
+            VerticalLayout {
+                alignment: center;
+                if root.tile: Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
+                Caption { text: root.tile ? root.cell.station-reading : root.cell.empty ? "Empty" : root.cell.amount + " " + root.cell.unit; }
+            }
+        }
+        if root.tile: Rectangle { height: Theme.sp-8; }
+        if !root.compact: GridLayout {
+            spacing: Theme.sp-4;
+            Caption { row: 0; col: 0; text: root.ledger ? root.cell.amount : root.cell.amount + " " + root.cell.unit; font-size: root.ledger ? Theme.fs-h-card : Theme.body-min; color: Theme.text; font-family: Theme.mono; }
+            if root.cell.tag != "": Caption {
+                row: root.tile && root.width >= 230px ? 0 : 1;
+                col: root.tile && root.width >= 230px ? 1 : 0;
+                text: root.cell.tag;
+                horizontal-alignment: root.tile && root.width >= 230px ? right : left;
+                color: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.text-muted;
+            }
+        }
+        if root.tile && !Theme.colors.light: Rectangle {
+            height: 3px; background: Theme.empty-bar;
+            Rectangle { width: root.cell.empty ? 0px : parent.width * clamp(root.cell.bar / 58px,0,1); background: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.colors.cards-accent; }
+        }
+        if root.cell.variants > 0: Caption { text: "Variants · " + root.cell.chip; }
+    }
+    hit := TouchArea { mouse-cursor: pointer; clicked => { focus.focus(); root.activate(); } }
+    if focus.has-focus: FocusRing { radius: Theme.r-8; }
+}

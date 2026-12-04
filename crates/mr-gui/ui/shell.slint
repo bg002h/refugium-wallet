@@ -16,8 +16,9 @@ import { ReceivePicker } from "round/receive_picker.slint";
 import { SendBridge, SendScreen } from "round/send.slint";
 import { ActionBridge, ActionScreen } from "round/action.slint";
 import { SelectableText } from "round/parts.slint";
+import { GridBridge } from "dashboard/grid.slint";
 import { RailFrame } from "rail.slint";
-import { FindingPage, NvPage } from "pages.slint";
+import { FindingPage, PlateKitEntry, ReferencePage } from "pages.slint";
 import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
@@ -133,10 +134,7 @@ component Content inherits Rectangle {
         title: "Setups";
         note: "Several setups, and a new setup from the existing bundle, are built in plan U6.";
     }
-    if root.route == Route.plates-kits: PlaceholderScreen {
-        title: "Plates & kits";
-        note: "Plates and kit sheets are built in plans U3 and U5.";
-    }
+    if root.route == Route.plates-kits: PlateKitEntry { }
     if root.route == Route.signers: PlaceholderScreen {
         title: "Signers";
         note: "Signers are built on plan A3a and A3b.";
@@ -278,6 +276,7 @@ component Footer inherits Rectangle {
 // it belongs to no profile, so it has no sidebar and no footer, only the way
 // back (R1-I2).
 component StartFlowHeader inherits Rectangle {
+    in property <string> back-label: "Back to start";
     callback back();
     // The header Save (save/load P1c): only the Create route turns it on.
     in property <bool> save-shown: false;
@@ -299,7 +298,7 @@ component StartFlowHeader inherits Rectangle {
     min-height: 72px;
     // At the AppWindow's minimum width the brand's words and "Back to start"
     // do not fit side by side: the brand shows its shield only (walk1 N-8).
-    property <bool> compact: root.width < 480px;
+    property <bool> compact: root.width < 480px || (root.width < 600px && root.back-label == "Back to dashboard");
     background: Theme.panel-deep;
     Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
     VerticalLayout {
@@ -309,7 +308,7 @@ component StartFlowHeader inherits Rectangle {
         padding-top: Theme.sp-12;
         padding-bottom: Theme.sp-12;
         spacing: Theme.sp-16;
-        Brand { compact: root.compact; }
+        Brand { compact: root.compact; network: NodeBridge.band; }
         Rectangle { horizontal-stretch: 1; }
         if root.done-shown: header-done := IceButton {
             label: "Done";
@@ -330,7 +329,7 @@ component StartFlowHeader inherits Rectangle {
             clicked => { root.close(); }
         }
         IceButton {
-            label: "Back to start";
+            label: root.back-label;
             icon: "M15 6l-6 6 6 6";
             clicked => { root.back(); }
         }
@@ -365,7 +364,7 @@ component StartFlowHeader inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: SaveLoadBridge.window-title;
+    title: NodeBridge.other-network == "" ? SaveLoadBridge.window-title : SaveLoadBridge.window-title + " · " + NodeBridge.band;
     preferred-width: 1440px;
     preferred-height: 1080px;
     min-width: 960px;
@@ -426,6 +425,7 @@ export component AppWindow inherits Window {
                     open-saved-work => { SaveLoadBridge.open-saved-work(); }
                     open-refusal: SaveLoadBridge.open-refusal;
                     connect-node => { ShellBridge.navigate(Route.node); }
+                    settings => { ShellBridge.navigate(Route.rail-settings); }
                     arrived => { ground.replay(); }
                     how-grab: HelpBridge.start-grab;
                     first-grab: HelpBridge.start-first-grab;
@@ -503,11 +503,12 @@ export component AppWindow inherits Window {
             paged(k) => { balance-screen.page(k); }
             RailFrame {
                 shown: true;
+                compact-dashboard: Theme.compact-grid && GridBridge.shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
-                    StartFlowHeader { back => { root.switch-profile(); } }
-                    balance-screen := BalanceScreen { vertical-stretch: 1; }
+                    if !Theme.compact-grid || !GridBridge.shown: StartFlowHeader { back => { root.switch-profile(); } }
+                    balance-screen := BalanceScreen { back => { root.switch-profile(); } vertical-stretch: 1; available: root.width - ((!Theme.compact-grid || !GridBridge.shown) && Theme.side-rail(root.width) ? Theme.rail-w : 0px); }
                 }
             }
         }
@@ -525,7 +526,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    send-screen := SendScreen { vertical-stretch: 1; narrow: root.narrow; }
+                    send-screen := SendScreen { vertical-stretch: 1; narrow: Theme.guided || root.narrow; }
                 }
             }
         }
@@ -541,7 +542,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    action-screen := ActionScreen { vertical-stretch: 1; }
+                    action-screen := ActionScreen { vertical-stretch: 1; stacked: root.narrow || Theme.guided; }
                 }
             }
         }
@@ -558,7 +559,7 @@ export component AppWindow inherits Window {
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
+                    wallet-screen := WalletScreen { vertical-stretch: 1; narrow: Theme.guided || root.narrow; medium: root.width < 1200px; compact: root.width < 480px; }
                 }
             }
         }
@@ -573,12 +574,19 @@ export component AppWindow inherits Window {
             paged(k) => { settings-page.page(k); }
             init => { self.focus(); settings-page.opened(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
-                    StartFlowHeader { back => { root.switch-profile(); } }
-                    settings-page := SettingsPage { vertical-stretch: 1; }
+                    StartFlowHeader {
+                        back-label: ShellBridge.rail-shown ? "Back to dashboard" : "Back to start";
+                        back => { ShellBridge.close-page(); }
+                    }
+                    settings-page := SettingsPage {
+                        vertical-stretch: 1;
+                        compact-designs: root.width < 760px;
+                        side-by-side: root.width >= 1120px;
+                    }
                 }
             }
         }
@@ -590,20 +598,14 @@ export component AppWindow inherits Window {
             paged(k) => { nv-page.page(k); }
             init => { self.focus(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {
                     StartFlowHeader { back => { root.switch-profile(); } }
-                    nv-page := NvPage {
+                    nv-page := ReferencePage {
                         vertical-stretch: 1;
-                        top-button: ShellBridge.route == Route.rail-plates ? "Recovery manual" : "";
-                        entries: ShellBridge.route == Route.tour ? ["Finding your way", "Recovery manual", "Glossary"] : [];
-                        entry(e) => {
-                            if (e == "Finding your way") { ShellBridge.navigate(Route.finding-your-way); }
-                            else if (e == "Recovery manual") { ShellBridge.navigate(Route.manual-page); }
-                            else { ShellBridge.navigate(Route.glossary-page); }
-                        }
+                        route: ShellBridge.route;
                     }
                 }
             }
@@ -614,7 +616,7 @@ export component AppWindow inherits Window {
             paged(k) => { finding-page.page(k); }
             init => { self.focus(); }
             RailFrame {
-                shown: true;
+                shown: ShellBridge.rail-shown;
                 selected: ShellBridge.rail-selected;
                 picked(i) => { root.rail-picked(i); }
                 VerticalLayout {

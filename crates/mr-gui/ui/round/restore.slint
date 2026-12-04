@@ -69,6 +69,8 @@ export global RestoreBridge {
     in property <string> digest-refusal;
     // Step 3.
     in-out property <[RsEntry]> plates;
+    in property <int> key-entry-count;
+    in property <int> seat-entry-count;
     // Step 4.
     in-out property <[RsEntry]> seat-checks;
     in property <bool> step4-continue: true;
@@ -163,6 +165,7 @@ component Step2 inherits VerticalLayout {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Refugium plate";
+        intro: "Enter the mr1 strings together, in the order shown on your Refugium plate.";
     }
     VerticalLayout {
         spacing: Theme.sp-18;
@@ -188,17 +191,23 @@ component Step2 inherits VerticalLayout {
 }
 
 component Step3 inherits VerticalLayout {
+    private property <int> focus-entry: -1;
     StepHead {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
         title: "Key plates";
+        intro: "Use one entry per physical key plate. Keep all mk1 strings from that plate together.";
     }
     VerticalLayout {
         spacing: Theme.sp-18;
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.plates: VerticalLayout {
             spacing: Theme.sp-4;
+            if RestoreBridge.plates.length > 1: Muted { text: "Plate " + (i + 1) + " of " + RestoreBridge.plates.length; }
             GuardedField {
+                init => {
+                    if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
+                }
                 label: RestoreBridge.plate-label;
                 multi-line: true;
                 min-height: 96px;
@@ -211,9 +220,9 @@ component Step3 inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             IceButton {
-                label: RestoreBridge.add-another;
+                label: RestoreBridge.plates.length == 0 ? "Add key plate" : RestoreBridge.add-another;
                 enabled: RestoreBridge.inputs-enabled;
-                clicked => { let i = RestoreBridge.add-plate(); }
+                clicked => { root.focus-entry = RestoreBridge.plates.length; let i = RestoreBridge.add-plate(); if (i < 0) { root.focus-entry = -1; } }
             }
         }
         Continue { to: 4; }
@@ -221,6 +230,7 @@ component Step3 inherits VerticalLayout {
 }
 
 component Step4 inherits VerticalLayout {
+    private property <int> focus-entry: -1;
     StepHead {
         kicker: RestoreBridge.kicker;
         kicker-spoken: RestoreBridge.kicker-spoken;
@@ -233,6 +243,9 @@ component Step4 inherits VerticalLayout {
         for e[i] in RestoreBridge.seat-checks: VerticalLayout {
             spacing: Theme.sp-4;
             GuardedField {
+                init => {
+                    if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
+                }
                 label: RestoreBridge.seat-check-label;
                 enabled: RestoreBridge.inputs-enabled;
                 text <=> e.text;
@@ -243,9 +256,9 @@ component Step4 inherits VerticalLayout {
         HorizontalLayout {
             alignment: start;
             IceButton {
-                label: RestoreBridge.add-another;
+                label: RestoreBridge.seat-checks.length == 0 ? "Add seat check" : RestoreBridge.add-another;
                 enabled: RestoreBridge.inputs-enabled;
-                clicked => { let i = RestoreBridge.add-seat-check(); }
+                clicked => { root.focus-entry = RestoreBridge.seat-checks.length; let i = RestoreBridge.add-seat-check(); if (i < 0) { root.focus-entry = -1; } }
             }
         }
         Continue { to: 5; enabled: RestoreBridge.step4-continue; }
@@ -440,7 +453,7 @@ component RestoreRail inherits VerticalLayout {
 // opens with its first line at the page's top, the stacked rail just above
 // it (walk1 N-1).
 export component RestoreScreen inherits Rectangle {
-    property <bool> narrow: root.width < Theme.narrow-below;
+    property <bool> narrow: Theme.guided || root.width < Theme.narrow-below;
     property <int> step: RestoreBridge.step;
     // The step's first line at the page's top: on a step change, on first
     // open (the screen is created with its step already set), and when the
@@ -498,7 +511,7 @@ export component RestoreScreen inherits Rectangle {
                 if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                 steps := StepFade {
                     key: root.step;
-                    padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
+                    padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
                     if RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;

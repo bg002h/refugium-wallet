@@ -28,7 +28,9 @@ impl PlateSource for MrPlates {
         let (card, keys) = (card.to_vec(), keys.to_vec());
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
-            .spawn(move || mr_codec::api::record_plates(card, keys, super::NETWORK))
+            .spawn(move || {
+                mr_codec::api::record_plates(card, keys, crate::restore::session_network())
+            })
             .map_err(|e| e.to_string())?
             .join()
             .map_err(|_| "record_plates did not finish".to_owned())?

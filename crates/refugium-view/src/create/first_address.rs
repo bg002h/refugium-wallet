@@ -3,14 +3,14 @@
 //! it against Bitcoin Core's own derivation. Nothing of the result is recorded in the item
 //! except the tick (`first_address`).
 
-use mr_codec::api::{Network, ScriptedIo};
+use mr_codec::api::ScriptedIo;
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobKind, JobRun};
 use refugium_node::node::{Clock, Node, NodeState, Ticket};
 use serde_json::{Value, json};
 
 use super::texts::*;
-use super::{CreateModel, Entry, finish, run::NETWORK};
+use super::{CreateModel, Entry, finish};
 use crate::balance::receive;
 use crate::balance::{AddressApi, FirstEpoch, disagree_for, no_member_for};
 use crate::mr_panel::Shown;
@@ -196,13 +196,19 @@ fn steps(
     export: &dyn RestoreApi,
 ) -> Result<FirstOutcome, Halt> {
     let _ = name;
-    let _: Network = NETWORK;
     job.call(None, Method::GetBlockchainInfo, vec![])
         .map_err(|_| Halt::Reply)?;
     let tip = job.tip().ok_or(Halt::Outcome(FirstOutcome::Unreadable(
         Method::GetBlockchainInfo,
     )))?;
-    match crate::balance::first_epoch(&inputs.card, k, 180, NETWORK, tip, api) {
+    match crate::balance::first_epoch(
+        &inputs.card,
+        k,
+        180,
+        crate::restore::session_network(),
+        tip,
+        api,
+    ) {
         FirstEpoch::Epoch(first) if first > e => {
             return Ok(FirstOutcome::TooClose {
                 height: tip.blocks,
@@ -214,7 +220,11 @@ fn steps(
         FirstEpoch::Refused(line) => return Ok(FirstOutcome::EpochRefused(line)),
     }
     let mut io = ScriptedIo::new("");
-    let o = export.export(inputs.export_request(tip), NETWORK, &mut io);
+    let o = export.export(
+        inputs.export_request(tip),
+        crate::restore::session_network(),
+        &mut io,
+    );
     let code = o.code();
     let shown = Shown::of(&o, &io);
     let descriptors = match o.result {
@@ -241,7 +251,7 @@ fn steps(
         FirstOutcome::Unreadable(Method::GetBlockchainInfo),
     ))?;
     let mut io = ScriptedIo::new("");
-    let o = api.address(req, NETWORK, &mut io);
+    let o = api.address(req, crate::restore::session_network(), &mut io);
     let shown = Shown::of(&o, &io);
     let code = o.code();
     let value = o.result.ok().and_then(|(_, a)| a);

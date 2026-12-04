@@ -1227,7 +1227,11 @@ fn set_texts(b: &CreateBridge) {
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
     b.set_add_person_label(create::menu::ADD_PERSON.into());
-    b.set_key_record_text(create::KEY_RECORD_TEXT.into());
+    b.set_key_record_text(
+        create::KEY_RECORD_TEXT
+            .replace("signet", refugium_node::node::Network::session().chain())
+            .into(),
+    );
     b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
     b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());
     b.set_first_word_text(create::FIRST_WORD_TEXT.into());
@@ -2750,6 +2754,14 @@ fn draw(app: &AppWindow, c: &Shared) {
                 no_card_line: k.no_card_line.as_deref().unwrap_or_default().into(),
                 count_line: k.count_line.as_str().into(),
                 notes: mono(&k.notes).into(),
+                extra_placement: k
+                    .notes
+                    .iter()
+                    .filter(|line| line.starts_with("extra mk1 plate for seat "))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join("\n\n")
+                    .into(),
                 notes_open: m.details_open(&k.notes_disclosure()),
                 plain: k.plain,
                 spoken: k.spoken.as_str().into(),

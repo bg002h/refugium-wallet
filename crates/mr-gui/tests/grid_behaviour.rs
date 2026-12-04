@@ -548,46 +548,28 @@ fn grp_label_card() {
     }
 }
 
-/// GR-5.2: a cell 124 px wide and the row's height, its reading line, amount (the built `sbtc` form) and tag word;
-/// no move, refresh or bulk button.
+/// Cards show the reading, amount, and status on an accessible wallet target.
 #[test]
 fn grp_cell_faces() {
     let app = dashboard_at(1440.0);
-    let cs = cells(&app);
-    assert!(!cs.is_empty());
-    for (name, c) in &cs {
-        let s = c.size();
-        assert_eq!(s.width, 124.0, "{name}");
-        assert!(s.height >= 236.0, "{name}: at least 236 px tall");
-        assert_eq!(c.accessible_role(), Some(AccessibleRole::Button), "{name}");
-    }
+    three(&app);
+    press(&app, "Cards");
     let t = texts(&app);
     let rows = app.global::<GridBridge>().get_rows();
-    for r in rows.iter() {
-        let hs: Vec<f32> = r.cells.iter().map(|c| c.h).collect();
-        assert!(
-            hs.windows(2).all(|w| w[0] == w[1]),
-            "every cell takes the row's height"
-        );
-        for c in r.cells.iter() {
-            assert!(
-                t.contains(&c.reading.to_string()),
-                "the reading line {:?}",
-                c.reading
-            );
-            assert!(
-                t.contains(&c.amount.to_string()),
-                "the amount's value {:?}",
-                c.amount
-            );
-            assert_eq!(c.unit, "sBTC", "the built sbtc unit");
-            if !c.tag.is_empty() {
-                assert!(
-                    t.contains(&c.tag.to_string()),
-                    "the tag's word is shown, not colour alone"
-                );
+    assert!(rows.row_count() > 0);
+    for row in rows.iter() {
+        for c in row.cells.iter() {
+            let button = by_role(&app, AccessibleRole::Button, &c.name).expect("wallet tile");
+            let size = button.size();
+            assert!(size.width >= 44.0 && size.height >= 44.0);
+            if !c.reading.is_empty() {
+                assert!(t.contains(&c.reading.to_string()));
             }
-            assert!(c.bar >= 3.0, "the bar is at least 3 px");
+            assert_eq!(c.unit, "sBTC");
+            assert!(t.contains(&format!("{} {}", c.amount, c.unit)));
+            if !c.tag.is_empty() {
+                assert!(t.contains(&c.tag.to_string()));
+            }
         }
     }
     for forbidden in ["Move now", "Refresh now", "Move all", "Refresh all"] {
@@ -964,7 +946,7 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
     let cell = cell_named(&app, "Cell A");
     let (fill0, border0, _) = look(&app, &cell);
     assert!(
-        near(fill0, CARD) && near(border0, CONTROL_EDGE),
+        near(fill0, [0x0B, 0x16, 0x28, 255]) && border0[3] == 0,
         "rest {fill0:?} {border0:?}"
     );
     point_at(&app, centre(&cell));
@@ -977,11 +959,11 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
     ms(60);
     let (fill, border, glow) = look(&app, &cell);
     assert!(
-        !near(fill, CARD) && !near(fill, PANEL_RAISED),
+        !near(fill, fill0) && !near(fill, PANEL_RAISED),
         "fill at 60 ms {fill:?}"
     );
     assert!(
-        !near(border, CONTROL_EDGE) && !near(border, ICE),
+        border[3] > 0 && border[3] < 255,
         "border at 60 ms {border:?}"
     );
     assert!(
@@ -3536,4 +3518,210 @@ fn canvas_c3b_d2_receive_reason_is_visible_text() {
         t.rect.1 + t.rect.3 <= box_of(&card).1 + 0.5,
         "under the header buttons, above the card"
     );
+}
+
+/// Switching presentations must keep the manually reordered wallets and their live values.
+#[test]
+fn dashboard_views_share_the_reordered_grid() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    let g = bridge(&app);
+    g.invoke_move_row(0, true);
+    let names = row_names(&app);
+    assert_eq!(names, ["Beta", "Alpha", "Gamma"]);
+    let before = g
+        .get_rows()
+        .iter()
+        .flat_map(|r| {
+            r.cells
+                .iter()
+                .map(|c| (c.k, c.e, c.amount))
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    for view in ["Register", "Guided", "Cards", "Map"] {
+        press(&app, view);
+        assert_eq!(app.global::<mr_gui::ui::Theme>().get_dashboard_view(), view);
+        assert_eq!(row_names(&app), names);
+        let after = g
+            .get_rows()
+            .iter()
+            .flat_map(|r| {
+                r.cells
+                    .iter()
+                    .map(|c| (c.k, c.e, c.amount))
+                    .collect::<Vec<_>>()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(after, before);
+    }
+    press(&app, "Cards");
+    mr_gui::app_settings::reset();
+    assert_eq!(mr_gui::app_settings::appearance().0, "Cards");
+}
+
+#[test]
+fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
+    let app = dashboard_at(1440.0);
+    three(&app);
+    press(&app, "Register");
+    pump_until(&app, "register", |_| true);
+    let g = bridge(&app);
+    let rows: Vec<_> = g.get_rows().iter().collect();
+    let epoch = rows[0].cells.iter().find(|c| c.e == 1).unwrap();
+    let peer = rows[1].cells.iter().find(|c| c.e == epoch.e).unwrap();
+    let button = |name: &str| by_role(&app, AccessibleRole::Button, name).unwrap();
+    let a = button(&epoch.name).absolute_position();
+    let b = button(&peer.name).absolute_position();
+    assert!((a.x - b.x).abs() < 1.0 && a.y < b.y);
+    assert!(common::shows_line(&app, "Column totals"));
+    assert!(common::shows_line(&app, "ACROSS ALL REFUGES"));
+    press(&app, "Cards");
+    pump_until(&app, "cards", |_| true);
+    assert!(common::shows_line(&app, "Epoch totals"));
+    let card_a = button(&epoch.name).absolute_position();
+    let card_b = button(&peer.name).absolute_position();
+    assert!((card_a.x - card_b.x).abs() < 1.0 && card_a.y < card_b.y);
+    press(&app, &peer.name);
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
+}
+
+#[test]
+fn register_select_then_open_uses_the_highlighted_posting() {
+    let app = dashboard_at(1440.);
+    three(&app);
+    press(&app, "Register");
+    let g = bridge(&app);
+    let row = g.get_rows().row_data(1).unwrap();
+    let peer = row.cells.iter().find(|cell| cell.e == 1).unwrap();
+    press(&app, &peer.name);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(g.get_map_selection().name, peer.name);
+    press(&app, &format!("Open {} · {}", peer.refuge, peer.numeral));
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), peer.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), peer.e);
+}
+
+#[test]
+fn narrow_order_controls_clear_the_first_epoch_heading() {
+    let app = dashboard_at(600.);
+    three(&app);
+    resize(&app, 600.);
+    for mode in ["Cards", "Guided"] {
+        app.global::<mr_gui::ui::Theme>()
+            .invoke_choose_view(mode.into());
+        pump_until(&app, "narrow grid", |_| true);
+        let grid = bridge(&app);
+        let first = grid.get_footer().row_data(0).unwrap();
+        let heading = if first.register_date.is_empty() {
+            first.epoch_title
+        } else {
+            first.register_date
+        };
+        for expanded in [false, true] {
+            let order = common::by_label(&app, &grid.get_order_name());
+            if expanded {
+                order.invoke_accessible_default_action();
+            }
+            pump_until(&app, "order layout", |_| true);
+            let last = if expanded {
+                let choices = grid.get_order_items();
+                common::by_label(&app, &choices.row_data(choices.row_count() - 1).unwrap())
+            } else {
+                order
+            };
+            let heading_y = text_items(app.window())
+                .into_iter()
+                .filter(|item| item.text == heading.as_str() && item.rect.3 > 0.)
+                .map(|item| item.rect.1)
+                .min_by(f32::total_cmp)
+                .unwrap();
+            assert!(
+                last.absolute_position().y + last.size().height <= heading_y + 1.,
+                "{mode}, expanded={expanded}"
+            );
+        }
+    }
+}
+
+#[test]
+fn guided_returns_to_the_flagged_wallet_shortcut() {
+    let app = dashboard_at(960.0);
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    let read = multi_read(
+        &["Alpha", "Beta", "Gamma"],
+        &[(0, 1, 100000), (1, 1, 300000), (2, 0, 200000)],
+    );
+    mr_gui::grid_round::show(&app, Some(&read));
+    let tab_to = |prefix: &str| {
+        for _ in 0..110 {
+            common::tab(app.window());
+            pump_until(&app, "dashboard layout", |_| true);
+            if focused(&app).is_some_and(|name| name.starts_with(prefix)) {
+                return;
+            }
+        }
+        panic!("could not reach {prefix}");
+    };
+    tab_to("Guided");
+    common::enter(app.window());
+    tab_to("Alpha · ");
+    let shortcut = focused(&app).unwrap();
+    common::enter(app.window());
+    assert_eq!(route(&app), Route::Wallet);
+    settle(&app);
+    mr_gui::grid_round::show(&app, Some(&read));
+    esc(&app);
+    pump_until(&app, "attention button", |app| {
+        focused(app).as_ref() == Some(&shortcut)
+    });
+    common::tab(app.window());
+    assert!(focused(&app).is_some_and(|name| name.starts_with("Gamma · ")));
+}
+
+#[test]
+fn paper_map_selects_reorders_and_inspects_the_same_wallet() {
+    let app = dashboard_at(1200.);
+    three(&app);
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    let grid = bridge(&app);
+    let peer = grid.get_rows().row_data(1).unwrap();
+    let station = peer.cells.row_data(1).unwrap();
+    press(&app, &station.name);
+    assert_eq!(route(&app), Route::Dashboard);
+    assert_eq!(grid.get_map_selection().name, station.name);
+    press(&app, "Refuge order");
+    press(&app, &peer.up_name);
+    assert_eq!(grid.get_rows().row_data(0).unwrap().k, peer.k);
+    assert_eq!(grid.get_map_selection().name, station.name);
+    press(&app, "Inspect wallet");
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_k(), station.k);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), station.e);
+}
+
+#[test]
+fn paper_map_refresh_replaces_a_missing_station_and_clears_an_ended_read() {
+    let app = dashboard_at(1200.);
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    let mut read = multi_read(
+        &["Family reserve", "Continuity"],
+        &[(0, 1, 100), (1, 1, 200)],
+    );
+    mr_gui::grid_round::show(&app, Some(&read));
+    let grid = bridge(&app);
+    grid.invoke_select_station(1, 1);
+    assert_eq!(grid.get_map_selection().k, 1);
+    read.wallets.retain(|w| w.k == 0);
+    read.refuges.truncate(1);
+    mr_gui::grid_round::show(&app, Some(&read));
+    assert!(grid.get_map_has_selection());
+    assert_eq!(grid.get_map_selection().k, 0);
+    mr_gui::grid_round::show(&app, None);
+    assert!(!grid.get_map_has_selection());
 }

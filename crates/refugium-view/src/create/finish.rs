@@ -3,7 +3,6 @@
 
 use mr_codec::seatcheck;
 
-use super::NETWORK;
 use crate::restore::HeldInputs;
 
 /// The Mint that gave the Minted card, as the finish reads it.
@@ -21,27 +20,51 @@ pub struct FinishSource {
     pub stdout: Vec<String>,
 }
 
+/// Turn the codec's printed extra-plate label (independent seed or root child)
+/// into the same argument as its ordinary kit notes. The codec validates the
+/// set, seat and check before either Create or Restore accepts the value.
+pub(crate) fn extra_plate_check(line: &str) -> Option<String> {
+    let (set, rest) = line
+        .trim()
+        .strip_prefix("extra plate, set ")?
+        .split_once(", seat ")?;
+    let (seat, rest) = rest.split_once(", seed ")?;
+    let (_, check) = rest.split_once(", sc:")?;
+    let (check, placement) = check.split_once(": keep away from ")?;
+    if placement.is_empty() || placement.contains("sc:") || placement.contains("--seat-check") {
+        return None;
+    }
+    Some(format!("{set}:{seat}=sc:{check}"))
+}
+
 /// Every `--seat-check` value in `stdout` that `seatcheck::parse` accepts and whose set id is
 /// `set_id`'s (full or its eight-digit prefix), each once, in the order printed.
 pub fn seat_checks(stdout: &[String], set_id: &str) -> Vec<String> {
     const MARK: &str = "`--seat-check ";
     let set_id = set_id.to_ascii_lowercase();
     let mut out: Vec<String> = Vec::new();
+    let mut keep = |value: &str| {
+        let Ok(arg) = seatcheck::parse(value) else {
+            return;
+        };
+        if arg
+            .set_id
+            .as_deref()
+            .is_some_and(|id| !id.is_empty() && set_id.starts_with(id))
+            && !out.iter().any(|o| o == value)
+        {
+            out.push(value.to_owned());
+        }
+    };
     for line in stdout {
+        if let Some(value) = extra_plate_check(line) {
+            keep(&value);
+        }
         let mut rest = line.as_str();
         while let Some((_, after)) = rest.split_once(MARK) {
             let value = after.split('`').next().unwrap_or(after);
             rest = &after[value.len()..];
-            let Ok(arg) = seatcheck::parse(value) else {
-                continue;
-            };
-            let ours = arg
-                .set_id
-                .as_deref()
-                .is_some_and(|id| !id.is_empty() && set_id.starts_with(id));
-            if ours && !out.iter().any(|o| o == value) {
-                out.push(value.to_owned());
-            }
+            keep(value);
         }
     }
     out
@@ -57,7 +80,7 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
     // `record_plates` reads the card with mr's own stack need (§4.1.1 "Calling convention").
     let plates = std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(move || mr_codec::api::record_plates(card, keys, NETWORK))
+        .spawn(move || mr_codec::api::record_plates(card, keys, crate::restore::session_network()))
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "record_plates did not finish".to_owned())?

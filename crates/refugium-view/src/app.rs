@@ -35,7 +35,9 @@ pub struct AppView {
     node_opened_from: Option<Route>,
     /// The screen an unbuilt page (the tour, a manual or glossary page,
     /// "Finding your way") was opened from; Close returns there (SP-13).
-    page_opened_from: Option<Route>,
+    page_history: Vec<Route>,
+    /// Whether Settings was opened before entering the wallet dashboard.
+    settings_from_start: bool,
     /// The wallet (k, e) the wallet screen shows (SP-5).
     wallet: Option<WalletRef>,
     /// Whether Send was opened from a wallet screen (its crumb has a fourth
@@ -68,6 +70,13 @@ impl WalletRef {
     }
 }
 
+fn is_help_page(route: Route) -> bool {
+    matches!(
+        route,
+        Route::Tour | Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay
+    )
+}
+
 impl AppView {
     /// The start screen over these profiles.
     pub fn new(profiles: Vec<ProfileView>) -> Self {
@@ -76,7 +85,8 @@ impl AppView {
             active: None,
             route: Route::Start,
             node_opened_from: None,
-            page_opened_from: None,
+            page_history: Vec::new(),
+            settings_from_start: false,
             wallet: None,
             send_from_wallet: false,
             receive_pressed: false,
@@ -134,6 +144,13 @@ impl AppView {
         }
         // A page reached again by the Node screen's Continue keeps the place it was opened from.
         let page_via_node = self.route == Route::Node && self.node_opened_from == Some(route);
+        if route == Route::RailSettings && route != self.route && !page_via_node {
+            let returning_from_help = matches!(self.route, Route::ManualPage | Route::GlossaryPage)
+                && self.page_history.last().copied() == Some(Route::RailSettings);
+            if !returning_from_help {
+                self.settings_from_start = self.route == Route::Start;
+            }
+        }
         if route != self.route
             && !page_via_node
             && matches!(
@@ -141,7 +158,14 @@ impl AppView {
                 Route::Tour | Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage
             )
         {
-            self.page_opened_from = Some(self.route);
+            if !is_help_page(self.route) {
+                self.page_history.clear();
+                self.page_history.push(self.route);
+            } else if let Some(index) = self.page_history.iter().position(|&page| page == route) {
+                self.page_history.truncate(index);
+            } else {
+                self.page_history.push(self.route);
+            }
         }
         self.route = route;
         self.receive_pressed = false;
@@ -153,12 +177,14 @@ impl AppView {
     /// otherwise. `None` on any other screen.
     pub fn close_target(&self) -> Option<Route> {
         match self.route {
-            Route::RailPlates | Route::RailSigners | Route::RailSettings | Route::Tour => {
-                Some(Route::Dashboard)
-            }
-            Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay => {
-                Some(self.page_opened_from.unwrap_or(Route::Dashboard))
-            }
+            Route::RailSettings if self.settings_from_start => Some(Route::Start),
+            Route::RailPlates | Route::RailSigners | Route::RailSettings => Some(Route::Dashboard),
+            Route::Tour | Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay => Some(
+                self.page_history
+                    .last()
+                    .copied()
+                    .unwrap_or(Route::Dashboard),
+            ),
             _ => None,
         }
     }
@@ -222,6 +248,18 @@ impl AppView {
             )
         }
         match self.route {
+            Route::RailSettings => !self.settings_from_start,
+            _ if is_help_page(self.route)
+                || (self.route == Route::Node
+                    && self.node_opened_from.is_some_and(is_help_page)) =>
+            {
+                self.page_history.first().is_some_and(|origin| {
+                    opened(*origin) && !(*origin == Route::RailSettings && self.settings_from_start)
+                })
+            }
+            Route::Node if self.node_opened_from == Some(Route::RailSettings) => {
+                !self.settings_from_start
+            }
             Route::Node => self.node_opened_from.is_some_and(opened),
             r => opened(r),
         }
@@ -236,7 +274,7 @@ impl AppView {
             Route::Node => 3,
             Route::RailSettings => 4,
             // A manual or glossary page marks the item of the page it came from.
-            Route::ManualPage | Route::GlossaryPage => match self.page_opened_from {
+            Route::ManualPage | Route::GlossaryPage => match self.page_history.last().copied() {
                 Some(Route::RailPlates) => 1,
                 Some(Route::RailSettings) => 4,
                 _ => 0,
@@ -333,7 +371,8 @@ impl AppView {
         self.send_from_wallet = false;
         self.receive_pressed = false;
         self.node_opened_from = None;
-        self.page_opened_from = None;
+        self.page_history.clear();
+        self.settings_from_start = false;
     }
 
     /// Whether the window shows the open profile's chrome (the sidebar with the

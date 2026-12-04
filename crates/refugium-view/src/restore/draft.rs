@@ -26,6 +26,11 @@ fn guarded(data: &[u8]) -> Option<GuardedText> {
 /// is missing.
 fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>, Vec<Entry>)> {
     let first = |kind: u16| records.iter().find(|r| r.kind == kind);
+    if crate::saveload::format::record_chain(records)?
+        != refugium_node::node::Network::session().chain()
+    {
+        return None;
+    }
     let card = guarded(&first(KIND_CARD_TEXT)?.data)?;
     let digest = guarded(&first(KIND_CARD_DIGEST)?.data)?;
     let entries = |kind: u16| -> Option<Vec<Entry>> {
@@ -82,6 +87,7 @@ impl RestoreModel {
             tier: 1,
             data: vec![self.current],
         });
+        crate::saveload::format::tag_network(&mut records, 1);
         records
     }
 

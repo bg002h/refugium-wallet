@@ -3,7 +3,7 @@
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
 import { Motion, Theme } from "../theme.slint";
-import { ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
+import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
@@ -240,6 +240,7 @@ export struct CrTile {
 
 // One kit card of step 5 (D24-E28, P-17; D24-E34 (4)).
 export struct CrKit {
+    extra-placement: string,
     token: string,
     title: string,
     plates: string,
@@ -1052,6 +1053,9 @@ component Mono inherits Text {
 // border, a glow and a "Selected" chip when chosen.
 export component ShapeCard inherits Rectangle {
     in property <CrPreset> card;
+    in property <length> card-width;
+    width: root.card-width;
+    property <length> content-inset: 22px;
     in property <bool> enabled: true;
     in property <string> reason;
     callback picked;
@@ -1096,8 +1100,9 @@ export component ShapeCard inherits Rectangle {
         mouse-cursor: root.enabled ? pointer : not-allowed;
     }
     VerticalLayout {
-        padding: 22px;
+        padding: root.content-inset;
         spacing: Theme.sp-14;
+        alignment: start;
         HorizontalLayout {
             spacing: Theme.sp-10;
             alignment: start;
@@ -1162,6 +1167,8 @@ export component ShapeCard inherits Rectangle {
                         }
                     }
                     Text {
+                        // Give wrapped conditions their actual width during the card's height calculation.
+                        width: root.card-width - 2 * root.content-inset - 8px - Theme.sp-10;
                         text: l.text;
                         font-family: Theme.body;
                         font-size: Theme.body-min;
@@ -1238,7 +1245,7 @@ component Step1 inherits VerticalLayout {
         Rectangle {
             min-height: card-rows.preferred-height;
             card-rows := VerticalLayout {
-                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 276px)));
+                property <int> per-row: max(1, min(Theme.guided ? 1 : Theme.dashboard-view == "Cards" ? 2 : 3, floor((self.width + 16px) / 276px)));
                 property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
                 x: 0px;
                 y: 0px;
@@ -1253,7 +1260,7 @@ component Step1 inherits VerticalLayout {
                         padding-right: here && i + 1 < (r + 1) * card-rows.per-row
                             && i + 1 < CreateBridge.presets.length ? Theme.sp-16 : 0px;
                         if here: ShapeCard {
-                            width: card-rows.card-width;
+                            card-width: card-rows.card-width;
                             card: p;
                             enabled: CreateBridge.inputs-enabled;
                             reason: CreateBridge.inputs-reason;
@@ -1357,11 +1364,10 @@ export component QuietButton inherits Rectangle {
 // "Your setup at a glance" (§8.3 "Step 2's page", item 1, P-18c): one row
 // per seat in the concept's seat table's columns [D24-E33 (13)]; not
 // selectable blocks; "Copy" puts its text on the clipboard (R-8).
-component GlanceCard inherits Rectangle {
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+component GlanceCard inherits SectionSurface {
+    surface-color: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -1434,12 +1440,11 @@ component LetterTableDisclosure inherits VerticalLayout {
 // One person's card (§8.3 "Step 2's page", item 2): the row title and the
 // quiet Remove; Role and its pills; Name; the ticks (not on an Executor's
 // row) with their gate notices; an heir's card mode and its line.
-component PersonCard inherits Rectangle {
+component PersonCard inherits SectionSurface {
     in property <CrRow> person;
-    border-radius: Theme.r-12;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-12;
+    surface-color: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-10;
@@ -1565,12 +1570,11 @@ component SeatPicker inherits VerticalLayout {
 
 // Build my own's step 2 (S4-3): the People part alone. Each row: its title and
 // "Remove"; "Roles" and four checkboxes; "Name"; for an Heir, how the card is kept.
-component MenuPersonCard inherits Rectangle {
+component MenuPersonCard inherits SectionSurface {
     in property <CrPerson> person;
-    border-radius: Theme.r-12;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-12;
+    surface-color: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-10;
@@ -1988,12 +1992,11 @@ component MenuRefuge inherits Rectangle {
     }
 }
 
-component MenuBand inherits Rectangle {
+component MenuBand inherits SectionSurface {
     in property <CrBand> band;
-    border-radius: Theme.r-16;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+    radius: Theme.r-16;
+    surface-color: Theme.panel;
+    edge: Theme.line;
     VerticalLayout {
         padding: Theme.sp-16;
         spacing: Theme.sp-12;
@@ -2158,6 +2161,7 @@ component SitCommandRow inherits HorizontalLayout {
 // W2-10: one warning per plate the sitting left unchecked, each with "Check this plate",
 // and what the check showed. Shown at step 4, above Mint and at step 6.
 component PlateBlock inherits VerticalLayout {
+    private property <string> alternate-plate: "";
     spacing: Theme.sp-8;
     for p in CreateBridge.plates: VerticalLayout {
         spacing: Theme.sp-8;
@@ -2172,47 +2176,56 @@ component PlateBlock inherits VerticalLayout {
                     clicked => { CreateBridge.check-plate(p.id); }
                 }
             }
-            // Nothing is judged while typing: "Check", or Enter, runs the one check.
-            HorizontalLayout {
+            DetailsButton {
+                open: root.alternate-plate == p.id;
+                show-label: "Enter a verify code or holder confirmation";
+                hide-label: "Hide alternative checks";
+                toggled => { root.alternate-plate = root.alternate-plate == p.id ? "" : p.id; }
+            }
+            if root.alternate-plate == p.id: VerticalLayout {
                 spacing: Theme.sp-12;
-                code-field := GuardedField {
-                    holds-name: true;
-                    label: CreateBridge.plate-code-label;
-                    font-family: Theme.mono;
-                    text: p.code-text;
-                    horizontal-stretch: 1;
-                    accepted => { CreateBridge.check-code(p.id, self.text); }
-                }
-                VerticalLayout {
-                    alignment: end;
-                    IceButton {
-                        label: CreateBridge.plate-field-check-label;
-                        clicked => { CreateBridge.check-code(p.id, code-field.text); }
+                // Nothing is judged while typing: "Check", or Enter, runs the one check.
+                HorizontalLayout {
+                    spacing: Theme.sp-12;
+                    code-field := GuardedField {
+                        holds-name: true;
+                        label: CreateBridge.plate-code-label;
+                        font-family: Theme.mono;
+                        text: p.code-text;
+                        horizontal-stretch: 1;
+                        accepted => { CreateBridge.check-code(p.id, self.text); }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        IceButton {
+                            label: CreateBridge.plate-field-check-label;
+                            clicked => { CreateBridge.check-code(p.id, code-field.text); }
+                        }
                     }
                 }
-            }
-            if p.code-result != "": SelectableNotice { text: p.code-result; }
-            Body { text: p.holder-prompt; }
-            Muted { text: p.holder-hint; }
-            HorizontalLayout {
-                spacing: Theme.sp-12;
-                holder-field := GuardedField {
-                    holds-name: true;
-                    label: CreateBridge.plate-holder-label;
-                    font-family: Theme.body;
-                    text: p.holder-text;
-                    horizontal-stretch: 1;
-                    accepted => { CreateBridge.check-holder(p.id, self.text); }
-                }
-                VerticalLayout {
-                    alignment: end;
-                    IceButton {
-                        label: CreateBridge.plate-field-check-label;
-                        clicked => { CreateBridge.check-holder(p.id, holder-field.text); }
+                if p.code-result != "": SelectableNotice { text: p.code-result; }
+                Body { text: p.holder-prompt; }
+                Muted { text: p.holder-hint; }
+                HorizontalLayout {
+                    spacing: Theme.sp-12;
+                    holder-field := GuardedField {
+                        holds-name: true;
+                        label: CreateBridge.plate-holder-label;
+                        font-family: Theme.body;
+                        text: p.holder-text;
+                        horizontal-stretch: 1;
+                        accepted => { CreateBridge.check-holder(p.id, self.text); }
+                    }
+                    VerticalLayout {
+                        alignment: end;
+                        IceButton {
+                            label: CreateBridge.plate-field-check-label;
+                            clicked => { CreateBridge.check-holder(p.id, holder-field.text); }
+                        }
                     }
                 }
+                if p.holder-result != "": SelectableNotice { text: p.holder-result; }
             }
-            if p.holder-result != "": SelectableNotice { text: p.holder-result; }
         }
     }
     for l in CreateBridge.plate-start: VerticalLayout {
@@ -2584,11 +2597,10 @@ component FirstWordChecks inherits VerticalLayout {
 // Held by and Key record share the rest less 16 px between each two as
 // 2 : 2 : 1.4; cells in the glance card's look but the fingerprint (Plex
 // Mono) and "entered" (hint) [D24-E34 (5)].
-component MintSummaryCard inherits Rectangle {
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+component MintSummaryCard inherits SectionSurface {
+    surface-color: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     VerticalLayout {
         padding: Theme.sp-20;
         spacing: Theme.sp-12;
@@ -2916,16 +2928,15 @@ component PlateTile inherits Rectangle {
 // count line (D24-E34 (4)); no Tab stop itself. A sealed kit's bag (the card
 // and key tiles in a 2 px `heir` outline under "SEALED") stands first, its
 // seed tiles after it, their tops level with the bag's tiles (D24-E34 (3)).
-component KitCardView inherits Rectangle {
+component KitCardView inherits SectionSurface {
     in property <CrKit> kit;
     in property <int> index;
     // The bag's tag line and the gap under it, and the outline's padding:
     // a seed tile after the bag starts this far down.
     property <length> bag-tiles-top: 16px + 6px + 6px;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-16;
+    surface-color: Theme.panel;
+    edge: Theme.line;
+    radius: Theme.r-16;
     accessible-role: groupbox;
     accessible-label: root.kit.title;
     accessible-description: root.kit.spoken;
@@ -3193,7 +3204,7 @@ component Step5 inherits VerticalLayout {
         Rectangle {
             min-height: kit-rows.preferred-height;
             kit-rows := VerticalLayout {
-                property <int> per-row: max(1, min(3, floor((self.width + 16px) / 266px)));
+                property <int> per-row: max(1, min(Theme.guided ? 1 : Theme.dashboard-view == "Cards" ? 2 : 3, floor((self.width + 16px) / 266px)));
                 property <length> card-width: (self.width - (self.per-row - 1) * 16px) / self.per-row;
                 x: 0px;
                 y: 0px;
@@ -3270,6 +3281,36 @@ component Step5 inherits VerticalLayout {
     }
 }
 
+// Local navigation only. Looking at another kit or plate never changes a check in mr.
+component PlatePager inherits VerticalLayout {
+    in property <int> count;
+    in property <string> noun;
+    private property <int> requested: 0;
+    out property <int> current: max(0, min(root.requested, root.count - 1));
+    in-out property <bool> all: false;
+    spacing: Theme.sp-8;
+    if root.count > 1: HorizontalLayout {
+        alignment: start;
+        spacing: Theme.sp-8;
+        if !root.all: IceButton {
+            label: "Previous"; spoken: "Previous " + root.noun;
+            enabled: root.current > 0;
+            clicked => { root.requested = root.current - 1; }
+        }
+        if !root.all: Body { text: (root.current + 1) + " / " + root.count; vertical-alignment: center; }
+        if !root.all: IceButton {
+            label: "Next"; spoken: "Next " + root.noun;
+            enabled: root.current + 1 < root.count;
+            clicked => { root.requested = root.current + 1; }
+        }
+        IceButton {
+            label: root.all ? "One " + root.noun : "All " + root.noun + "s";
+            expandable: true; expanded: root.all;
+            clicked => { root.all = !root.all; }
+        }
+    }
+}
+
 // Step 6 (preset) or 7 (Build my own), Engrave (S4, E6-4): Part 1 the seed plates, Part 2 the kit
 // payload, Part 3 the public cards by kit, Part 4 the ending; mr's refusal in place of Parts 2
 // and 3.
@@ -3328,7 +3369,7 @@ component EngraveStep inherits VerticalLayout {
                             clicked => { CreateBridge.open-plan-save(p.x); }
                         }
                     }
-                    if p.saved-line != "": SelectableNotice { text: p.saved-line; }
+                    if p.saved-line != "": SelectableNotice { text: p.saved-line; icon: WizIcons.check; icon-color: Theme.ice; color: Theme.text; }
                 }
             }
             if CreateBridge.engrave-compare-hint != "": Muted { text: CreateBridge.engrave-compare-hint; }
@@ -3338,30 +3379,32 @@ component EngraveStep inherits VerticalLayout {
             spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.engrave-part3-heading; }
             if CreateBridge.engrave-resume != "": Muted { text: CreateBridge.engrave-resume; }
-            for g in CreateBridge.engrave-groups: VerticalLayout {
-                spacing: Theme.sp-6;
-                SectionTitle { text: g.title; }
-                for r in g.rows: HorizontalLayout {
-                    spacing: Theme.sp-12;
-                    alignment: start;
-                    TickBox {
-                        label: "Engraved";
-                        spoken: r.tick-name;
-                        checked: r.ticked;
-                        toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
-                    }
+            kits := PlatePager { count: CreateBridge.engrave-groups.length; noun: "kit"; }
+            for g[i] in CreateBridge.engrave-groups: VerticalLayout {
+                if kits.all || kits.current == i: Rectangle {
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.line-soft;
+                    border-radius: Theme.r-12;
                     VerticalLayout {
-                        HorizontalLayout {
-                            spacing: Theme.sp-10;
-                            alignment: start;
-                            Body { text: r.kind + " " + r.mark; vertical-alignment: center; }
-                            Body { text: r.title; vertical-alignment: center; }
-                            if r.label: Muted { text: CreateBridge.label-optional; vertical-alignment: center; }
+                        padding: Theme.sp-16;
+                        spacing: Theme.sp-12;
+                        SectionTitle { text: g.title; }
+                        for r in g.rows: VerticalLayout {
+                            spacing: Theme.sp-4;
+                            RowTitle { text: r.kind + " " + r.mark + " · " + r.title; }
+                            if r.label: Muted { text: CreateBridge.label-optional; }
+                            if r.handshake != "": Muted { text: r.handshake; }
+                            TickBox {
+                                label: "Engraved";
+                                spoken: r.tick-name;
+                                checked: r.ticked;
+                                toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
+                            }
                         }
-                        if r.handshake != "": Muted { text: r.handshake; }
+                        if g.complete != "": Muted { text: g.complete; }
                     }
                 }
-                if g.complete != "": Muted { text: g.complete; }
             }
             if CreateBridge.engrave-md1-shown: VerticalLayout {
                 spacing: Theme.sp-6;
@@ -3557,30 +3600,34 @@ component ClosingStep inherits VerticalLayout {
         if CreateBridge.closing-signer-note != "": Muted { text: CreateBridge.closing-signer-note; }
         SectionTitle { text: CreateBridge.spot-heading; }
         Muted { text: CreateBridge.spot-lead; }
-        for s in CreateBridge.spot-rows: VerticalLayout {
-            spacing: Theme.sp-8;
-            for r[i] in s.ranges: VerticalLayout {
-                spacing: Theme.sp-6;
-                GuardedField {
-                    label: r.label;
-                    text: r.typed;
-                    edited(t) => { CreateBridge.spot-range-edited(s.kit, s.string, i, t); }
-                }
-                if r.message != "": SelectableNotice { text: r.message; }
-            }
-            if s.whole-shown: GuardedField {
-                label: s.whole-label;
-                text: s.whole-typed;
-                edited(t) => { CreateBridge.spot-whole-edited(s.kit, s.string, t); }
-            }
-            if s.whole-message != "": SelectableNotice { text: s.whole-message; }
-            if s.matched: HorizontalLayout {
+        plates := PlatePager { count: CreateBridge.spot-rows.length; noun: "plate"; }
+        for s[j] in CreateBridge.spot-rows: VerticalLayout {
+            if plates.all || plates.current == j: VerticalLayout {
+                RowTitle { text: s.title; }
                 spacing: Theme.sp-8;
-                alignment: start;
-                Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
-                Body { text: s.matched-text; }
+                for r[i] in s.ranges: VerticalLayout {
+                    spacing: Theme.sp-6;
+                    GuardedField {
+                        label: r.label;
+                        text: r.typed;
+                        edited(t) => { CreateBridge.spot-range-edited(s.kit, s.string, i, t); }
+                    }
+                    if r.message != "": SelectableNotice { text: r.message; }
+                }
+                if s.whole-shown: GuardedField {
+                    label: s.whole-label;
+                    text: s.whole-typed;
+                    edited(t) => { CreateBridge.spot-whole-edited(s.kit, s.string, t); }
+                }
+                if s.whole-message != "": SelectableNotice { text: s.whole-message; }
+                if s.matched: HorizontalLayout {
+                    spacing: Theme.sp-8;
+                    alignment: start;
+                    Icon { d: WizIcons.check; stroke: Theme.ice; width: 16px; height: 16px; }
+                    Body { text: s.matched-text; }
+                }
+                if s.misengraved != "": SelectableNotice { text: s.misengraved; }
             }
-            if s.misengraved != "": SelectableNotice { text: s.misengraved; }
         }
     }
 }
@@ -3592,6 +3639,16 @@ component CreateRail inherits VerticalLayout {
     padding-bottom: Theme.sp-4;
     spacing: Theme.sp-4;
     alignment: stretch;
+    SectionTitle { text: "Create a Refugium"; }
+    Muted { text: "Step " + CreateBridge.step + " of " + CreateBridge.rail.length; }
+    Rectangle {
+        height: Theme.sp-4;
+        background: Theme.line-soft;
+        Rectangle {
+            width: parent.width * CreateBridge.step / max(1, CreateBridge.rail.length);
+            background: Theme.ice;
+        }
+    }
     for r in CreateBridge.rail: RailStep {
         number: r.number;
         item: {
@@ -3727,7 +3784,7 @@ component ActionBar inherits Rectangle {
 // window (walk1 N-8). Each step opens with its first line at the page's
 // top, the stacked rail just above it (walk1 N-1).
 export component CreateScreen inherits Rectangle {
-    property <bool> narrow: root.width < Theme.narrow-below;
+    property <bool> narrow: Theme.guided || root.width < Theme.narrow-below;
     property <int> step: CreateBridge.step;
     // A Mint that gives Minted shows the step from where it opens [D24-E34
     // (9)].
@@ -3762,6 +3819,7 @@ export component CreateScreen inherits Rectangle {
             vertical-stretch: 1;
             if !root.narrow: Rectangle {
                 width: 280px;
+                background: Theme.panel-deep;
                 Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
                 rail-pane := Flickable {
                     width: parent.width - 1px;
@@ -3798,7 +3856,7 @@ export component CreateScreen inherits Rectangle {
                         if root.narrow: Rectangle { height: 1px; background: Theme.line; }
                         steps := StepFade {
                             key: root.step;
-                            padding: root.narrow ? Theme.sp-20 : Theme.sp-32;
+                            padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                             alignment: start;
                             if CreateBridge.live-note != "": create-live-note := SelectableNotice { text: CreateBridge.live-note; }
                             if CreateBridge.step == 1: Step1 { }

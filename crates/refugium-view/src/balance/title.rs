@@ -214,8 +214,11 @@ pub(crate) fn card_words(card: &[String], roles_known: bool) -> Option<Vec<Strin
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(move || {
             // The card's shapes only: its network is not what the title line shows.
-            let c = mr_codec::app::common::read_card_any_network(&card, crate::restore::NETWORK)
-                .ok()?;
+            let c = mr_codec::app::common::read_card_any_network(
+                &card,
+                crate::restore::session_network(),
+            )
+            .ok()?;
             (0..c.shape_count())
                 .map(|k| {
                     let s = c.shape(k).ok()?;

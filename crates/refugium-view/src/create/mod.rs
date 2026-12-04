@@ -3823,7 +3823,13 @@ impl CreateModel {
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
-                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                let mut reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                if !bmo
+                    && self.preset.is_some()
+                    && let Some(warning) = seats::preset_deadline_warning(cards::dating(node))
+                {
+                    reason = Some(warning.to_owned());
+                }
                 (Some(b), None, reason)
             }
             2 => {
@@ -4125,7 +4131,7 @@ impl CreateModel {
                         .is_some_and(menu::seeds::Make::is_sitting);
                 let record = if bmo && !sitting {
                     self.seat_letter(s)
-                        .map(|l| record_command(s, l, run::NETWORK))
+                        .map(|l| record_command(s, l, crate::restore::session_network()))
                 } else {
                     None
                 };

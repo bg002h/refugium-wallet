@@ -4,7 +4,7 @@
 // forward the holder's presses.
 import { Theme } from "../theme.slint";
 import { IceButton } from "../widgets.slint";
-import { BusyLine, GuardedField, SectionTitle, RowTitle, SelectableNotice } from "parts.slint";
+import { PillRow, BusyLine, GuardedField, SectionTitle, RowTitle, SelectableNotice } from "parts.slint";
 import { Modal } from "modal.slint";
 import { SaveLoadBridge } from "save_dialog.slint";
 
@@ -248,9 +248,7 @@ component OverviewBody inherits VerticalLayout {
             wrap: word-wrap;
         }
     }
-    HorizontalLayout {
-        alignment: start;
-        spacing: Theme.sp-12;
+    PillRow {
         IceButton {
             label: "Check";
             enabled: OverviewBridge.check-enabled;
@@ -309,7 +307,7 @@ export component OverviewPage inherits Rectangle {
     Flickable {
         content-height: body.preferred-height + 64px;
         VerticalLayout {
-            padding: Theme.sp-32;
+            padding: Theme.page-inset;
             body := OverviewBody { }
         }
     }

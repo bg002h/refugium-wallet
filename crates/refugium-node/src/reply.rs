@@ -82,6 +82,7 @@ impl Reason {
     /// "Refugium cannot reach Bitcoin Core: <reason>. Press Retry when
     /// Bitcoin Core is running."
     pub fn text(&self) -> String {
+        let chain = Network::session().chain();
         let wrap = |reason: String| {
             format!(
                 "Refugium Wallet cannot reach Bitcoin Core: {reason}. Press Retry when Bitcoin Core is running."
@@ -89,7 +90,11 @@ impl Reason {
         };
         match self {
             Reason::U1 { path } => {
-                let (a, b) = fill(U1_TEXT, "<path>", &path.display().to_string());
+                let (a, b) = fill(
+                    &U1_TEXT.replace("signet", chain),
+                    "<path>",
+                    &path.display().to_string(),
+                );
                 format!("{a}{b}")
             }
             Reason::U1a { path, error } => {
@@ -100,10 +105,10 @@ impl Reason {
                     ReadKind::PermissionDenied => U1A_PERMISSION,
                     ReadKind::Other => U1A_OTHER,
                 };
-                format!("{a}{b}{c} {ending}")
+                format!("{a}{b}{c} {}", ending.replace("signet", chain))
             }
             Reason::U2 { port } => wrap(format!(
-                "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -signet and \
+                "no node answers at 127.0.0.1:{port}. Start Bitcoin Core with -{chain} and \
                  -server, or correct the port"
             )),
             Reason::U3 => wrap("Bitcoin Core is shutting down".to_owned()),

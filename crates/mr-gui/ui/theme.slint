@@ -10,67 +10,96 @@ import "fonts/IBMPlexSans-600.ttf";
 import "fonts/IBMPlexMono-Regular.ttf";
 import "fonts/IBMPlexMono-Medium.ttf";
 
+import "fonts/LiberationSerif-Regular.ttf";
+import "fonts/LiberationSerif-Bold.ttf";
+
+import { WalletPalette, Palettes } from "palettes.slint";
+
+export struct DesignOption { name: string, detail: string, drawing: string }
 export global Theme {
+    in property <[DesignOption]> designs;
+    in property <bool> paper;
+    in property <int> palette-index: paper ? 1 : 0;
+    out property <[WalletPalette]> palettes: Palettes.choices;
+    out property <WalletPalette> colors: palettes[palette-index];
+    callback choose-palette(string);
+    in property <string> dashboard-view: "Map";
+    out property <bool> map: dashboard-view == "Map";
+    out property <bool> station-map: map && colors.name == "Paper";
+    out property <bool> compact-grid: station-map || cards || guided || register;
+    out property <bool> guided: dashboard-view == "Guided";
+    out property <bool> register: dashboard-view == "Register";
+    out property <bool> cards: dashboard-view == "Cards";
+    out property <length> page-inset: register ? sp-18 : cards ? sp-24 : guided ? 36px : sp-32;
+    public pure function side-rail(w: length) -> bool { return w >= 1200px && !register && !cards; }
+    out property <color> rail-fill: compact-grid ? colors.register-rail : panel-deep;
+    out property <color> rail-ink: compact-grid ? colors.register-rail-ink : text-muted;
+    out property <color> rail-ok: compact-grid ? colors.register-rail-ok : ice;
+    out property <color> rail-warning: compact-grid ? colors.register-rail-warning : amber;
+    callback choose-view(string);
+    callback choose-paper(bool);
     // --- UI §5.1, by the spec's token names ---
     // Window background; soft radial glow at the top.
-    out property <color> ground: #050B17;
-    out property <color> glow: #0F2A4D;
+    out property <color> ground: register ? colors.register-ground : cards ? colors.cards-ground : guided ? colors.guided-ground : colors.ground;
+    out property <color> glow: colors.glow;
     // Cards and sections.
-    out property <color> panel: #0B1628;
+    out property <color> panel: colors.panel;
     // Selected card, current step.
-    out property <color> panel-raised: #12284A;
+    out property <color> panel-raised: colors.panel-raised;
     // Decorative dividers only.
-    out property <color> line: #16294A;
-    out property <color> line-soft: #1C3354;
+    out property <color> line: colors.line;
+    out property <color> line-soft: colors.line-soft;
     // Borders of inputs, toggles and empty cells (controls need 3:1).
-    out property <color> control-edge: #5F80AE;
+    out property <color> control-edge: colors.control-edge;
     // Body text.
-    out property <color> text: #E8F3FF;
+    out property <color> text: colors.text;
     // Secondary text.
-    out property <color> text-muted: #B7CBE4;
+    out property <color> text-muted: colors.text-muted;
     // Only for captions of 12 px or more on `panel`.
-    out property <color> caption: #8FA8C8;
+    out property <color> caption: colors.caption;
     // Primary buttons, with dark text.
-    out property <color> frost: #CFE9FF;
-    out property <color> on-frost: #05213F;
+    out property <color> frost: colors.frost;
+    out property <color> on-frost: colors.on-frost;
     // Accents, links, focus ring on dark grounds, "funded".
-    out property <color> ice: #7CC4FF;
-    out property <color> ice-light: #9DD3FF;
+    out property <color> ice: colors.ice;
+    out property <color> ice-light: colors.ice-light;
     // Only for things that need the user to act.
-    out property <color> amber: #F2B35B;
+    out property <color> amber: colors.amber;
     // Heir role tiles and the sealed-card outline (*default*).
-    out property <color> heir: #C9B6F2;
+    out property <color> heir: colors.heir;
     // The non-mainnet band (*default*).
-    out property <color> network-text: #9FF0CF;
-    out property <color> network-ground: #0E3A31;
+    out property <color> network-text: colors.network-text;
+    out property <color> network-ground: colors.network-ground;
 
     // --- Decorative shades from the approved mockup (the Slint spike) ---
-    out property <color> panel-deep: #081121;
-    out property <color> card: #0D1A30;
-    out property <color> nav-active: #102442;
-    out property <color> nav-hover: #0B1A31;
-    out property <color> button-hover: #1C3459;
-    out property <color> button-pressed: #2C5288;
-    out property <color> frost-hover: #FFFFFF;
-    out property <color> frost-pressed: #6FB0E8;
-    out property <color> amber-hover: #FAD08E;
-    out property <color> amber-pressed: #D17F1A;
-    out property <color> ice-deep: #3D8BFF;
-    out property <color> empty-bar: #2A3E5E;
-    out property <color> amber-pale: #FFD9A0;
-    out property <color> amber-soft: #E9CFA8;
-    out property <color> amber-ground: #1E1608;
-    out property <color> amber-line: #6B4A1A;
-    out property <color> on-amber: #2A1A04;
+    out property <color> panel-deep: colors.panel-deep;
+    out property <color> notice: colors.notice;
+    out property <color> card: colors.card;
+    out property <color> nav-active: colors.nav-active;
+    out property <color> nav-hover: colors.nav-hover;
+    out property <color> button-hover: colors.button-hover;
+    out property <color> button-pressed: colors.button-pressed;
+    out property <color> frost-hover: colors.frost-hover;
+    out property <color> frost-pressed: colors.frost-pressed;
+    out property <color> amber-hover: colors.amber-hover;
+    out property <color> amber-pressed: colors.amber-pressed;
+    out property <color> ice-deep: colors.ice-deep;
+    out property <color> empty-bar: colors.empty-bar;
+    out property <color> amber-pale: colors.amber-pale;
+    out property <color> amber-soft: colors.amber-soft;
+    out property <color> amber-ground: colors.amber-ground;
+    out property <color> amber-line: colors.amber-line;
+    out property <color> on-amber: colors.on-amber;
     // R4: the done step's disc. R7: the glow of a selected card (ice at 25 %).
-    out property <color> surface-done: #16335A;
-    out property <color> glow-selected: #7CC4FF40;
+    out property <color> surface-done: colors.surface-done;
+    out property <color> glow-selected: colors.glow-selected;
     // R11: the modal scrim, ground at 88 %.
-    out property <color> scrim: #050B17E0;
+    out property <color> scrim: colors.scrim;
 
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).
-    out property <string> display: "Cinzel";
+    out property <string> display: station-map || register || (cards && colors.light) ? "Liberation Serif"
+        : (guided || cards) ? "IBM Plex Sans" : "Cinzel";
     // Body.
     out property <string> body: "IBM Plex Sans";
     // Amounts, heights, addresses, plate strings.
@@ -104,7 +133,7 @@ export global Theme {
     // wizard heading.
     out property <length> fs-title-wizard: 30px;
     // page titles.
-    out property <length> fs-title-page: 34px;
+    out property <length> fs-title-page: dashboard-view == "Register" ? 28px : dashboard-view == "Guided" ? 38px : 34px;
 
     // UI §5.5: targets of at least 44 px.
     out property <length> min-target: 44px;
@@ -132,11 +161,11 @@ export global Theme {
 
     // Corner radii: the values the shapes used as literals (no visual change).
     out property <length> r-4: 4px;
-    out property <length> r-8: 8px;
-    out property <length> r-10: 10px;
-    out property <length> r-12: 12px;
-    out property <length> r-14: 14px;
-    out property <length> r-16: 16px;
+    out property <length> r-8: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 12px : 8px;
+    out property <length> r-10: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 14px : 10px;
+    out property <length> r-12: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 16px : 12px;
+    out property <length> r-14: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 18px : 14px;
+    out property <length> r-16: dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 20px : 16px;
     out property <length> r-pill: 999px;
 
     // Addendum §3: the narrow layout stacks the sidebar above the content (UI §6).

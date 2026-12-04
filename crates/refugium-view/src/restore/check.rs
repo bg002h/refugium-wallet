@@ -16,18 +16,24 @@ use refugium_node::node::{Clock, NodeValues, Ticket, Tip};
 
 use crate::mr_panel::Panel;
 
-/// The one network of this round's calls (§4.1.1 "Calling convention").
+/// Default for callers that model a standalone Signet example.
 pub const NETWORK: Network = Network::Signet;
 
-/// mr's network for the node's (PMD-1): Signet in the binary; Regtest only
-/// behind the `test-regtest` feature, for the regtest rows.
+/// Codec network for operations without a node job, such as loading a draft.
+pub fn session_network() -> Network {
+    mr_network(refugium_node::node::Network::session())
+}
+
+/// Map the selected Core chain to the codec network used to derive keys and addresses.
 pub fn mr_network(n: refugium_node::node::Network) -> Network {
+    if n == refugium_node::node::Network::testnet4() {
+        return Network::Testnet;
+    }
     #[cfg(feature = "test-regtest")]
     if n == refugium_node::node::Network::regtest() {
         return Network::Regtest;
     }
-    let _ = n;
-    NETWORK
+    Network::Signet
 }
 
 /// `api::verify` and `api::export`, as Restore calls them: the real calls in

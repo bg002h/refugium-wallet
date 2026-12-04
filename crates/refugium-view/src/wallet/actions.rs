@@ -25,6 +25,8 @@ pub struct ActionsInput<'a> {
     pub confirmed_coins: bool,
     /// d(k).
     pub d: &'a FirstEpoch,
+    /// True when an independent heir path is already open for new coins.
+    pub independent_path_open: bool,
     /// The epoch's kind; `None` when d(k) is refused.
     pub kind: Option<Kind>,
     /// Whether the kept export lists wallet (k, t), t Move forward's target (SP-11).
@@ -231,7 +233,7 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         let mut line = format!(
             "Your coins stay in {e}, and each coin's wait starts again when the refresh confirms."
         );
-        if input.kind == Some(Kind::Open) {
+        if input.kind == Some(Kind::Open) && input.independent_path_open {
             line.push_str(&format!(" {e} stays open to your heirs."));
         }
         on("Refresh the wait", line)

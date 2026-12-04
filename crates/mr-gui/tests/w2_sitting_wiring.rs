@@ -865,6 +865,8 @@ fn w2_wire_plate_fields() {
     // The two fields, each with its Check button, are on the screen at step 4.
     common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4), "step 4 opens");
+    common::by_label(&r.app, "Enter a verify code or holder confirmation")
+        .invoke_accessible_default_action();
     assert!(has_label(&r.app, "Verify code"));
     assert!(has_label(&r.app, "Holder's check"));
     assert!(has_label(&r.app, "Check"));
@@ -877,6 +879,8 @@ fn w2_wire_plate_nothing_while_typing() {
     let b = r.app.global::<CreateBridge>();
     by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
+    common::by_label(&r.app, "Enter a verify code or holder confirmation")
+        .invoke_accessible_default_action();
     by_label(&r.app, "Verify code").set_accessible_value("9A6A");
     by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
     settle(&r.app);
@@ -938,6 +942,8 @@ fn w2_wire_plate_enter_is_check() {
     let b = r.app.global::<CreateBridge>();
     by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
+    common::by_label(&r.app, "Enter a verify code or holder confirmation")
+        .invoke_accessible_default_action();
     let field = by_label(&r.app, "Verify code");
     // Focus the field with a click, type a wrong code, press Enter.
     let (p, s) = (field.absolute_position(), field.size());
@@ -985,6 +991,8 @@ fn w2_wire_plate_check_button() {
     let b = r.app.global::<CreateBridge>();
     by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     assert!(b.invoke_open_step(4));
+    common::by_label(&r.app, "Enter a verify code or holder confirmation")
+        .invoke_accessible_default_action();
     let checks = || -> Vec<ElementHandle> {
         ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
     };
