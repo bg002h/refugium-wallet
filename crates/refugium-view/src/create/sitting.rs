@@ -388,6 +388,8 @@ pub(super) struct State {
     pub(super) exported: Option<Exported>,
     pub(super) anchor: Option<Called>,
     pub(super) read: Option<ReadBack>,
+    /// One pending transition while the imported records wait for the path check.
+    pub(super) advance_after_read: bool,
     pub(super) refusal: Vec<String>,
     /// W2-HB-06 shows: a change made the hand-back stale (§W2-9).
     pub(super) stale: bool,
@@ -1058,6 +1060,8 @@ impl CreateModel {
                 &[("<path>", &shown), ("<what differs>", &what)],
             ));
         }
+        self.sitting.advance_after_read =
+            self.current_step() == self.seat_step() && self.minted().is_none();
         self.keep_handback(&plan, &hb, bytes);
         ReadOutcome::Read
     }
@@ -1275,6 +1279,7 @@ impl CreateModel {
         match v {
             Verdict::Window => {}
             Verdict::Stale => {
+                self.sitting.advance_after_read = false;
                 self.sitting.read = None;
                 self.sitting.stale = true;
             }
@@ -1282,6 +1287,15 @@ impl CreateModel {
                 if let Some(r) = &self.sitting.read {
                     let bytes = r.bytes.clone();
                     self.fill_keys(&bytes);
+                }
+                if std::mem::take(&mut self.sitting.advance_after_read)
+                    && self.current_step() == self.seat_step()
+                    && self.all_records()
+                    && self
+                        .phone_notice()
+                        .is_none_or(|notice| notice.action.is_none())
+                {
+                    self.open_step(self.seat_step() + 1);
                 }
             }
         }

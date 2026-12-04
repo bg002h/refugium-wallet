@@ -4313,7 +4313,7 @@ fn s4p_inherited_texts() {
     let g = ex.m.mint_gate(&node);
     assert_eq!(
         g.reason.as_deref(),
-        Some("Mint waits for your answer about other cards (step 4).")
+        Some("Answer the question about other Refugium cards before minting.")
     );
     // Architect s4-build-choices-5 Q1: Advanced to Guided with a classic refuge is a
     // change at step 3: it clears a Minted card (step 5 then needs attention) and a

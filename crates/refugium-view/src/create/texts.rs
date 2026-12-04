@@ -246,7 +246,7 @@ pub const SIBLING_TICK: &str = "No other mr1 or md1 card of mine is on these pat
 pub const OTHER_CARDS_TITLE: &str = "Other Refugium cards";
 /// §8.3 "Other Refugium cards": the text (hint role; P-11).
 pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at the same path in \
-its seed (the paths above), so mr asks whether you already have another mr1 or md1 card on these \
+its seed, so mr asks whether you already have another mr1 or md1 card on these \
 paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
 holds the plates may recover one card's funds and never learn of the other. This version cannot \
 take a list of your other cards, so it can mint this card only when you have none.";
@@ -918,7 +918,7 @@ pub const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does 
 /// W2-SI-01 (body).
 pub const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
 /// W2-SI-02 (body).
-pub const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+pub const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
 /// W2-SI-03 (warning).
 pub const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
@@ -944,7 +944,7 @@ pub const W2_HB_03: &str = "The hand-back <path> is not for the plan exported la
 /// W2-HB-04 (warning).
 pub const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
 /// W2-HB-05 (body).
-pub const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+pub const W2_HB_05: &str = "Public keys received from the sitting.";
 /// W2-HB-06 (warning).
 pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 /// W2-HB-W1 (warning).

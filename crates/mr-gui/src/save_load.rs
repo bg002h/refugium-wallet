@@ -832,6 +832,7 @@ fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
     } else {
         app.global::<ShellBridge>()
             .invoke_navigate(Route::CreateSetup);
+        crate::create_round::sitting::arm_watch(app, c);
         crate::create_round::start_due_path_call(app, c);
     }
 }

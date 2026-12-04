@@ -3743,6 +3743,9 @@ impl CreateModel {
     /// Open step `n`, when it can be opened.
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
+            if n != self.seat_step() {
+                self.sitting.advance_after_read = false;
+            }
             self.current = n;
             if n == self.first_late() + 1 {
                 // C9-5 item 4: the ranges are chosen when step 7 first opens for the card.
@@ -3815,7 +3818,11 @@ impl CreateModel {
                 4 if self.step_open(4) => {
                     if self.keys.iter().any(|k| k.cleared_text().is_some()) {
                         RailStatus::Attention
-                    } else if self.all_records() && self.sibling {
+                    } else if self.all_records()
+                        && (self.sibling
+                            || self.sitting.read.is_some()
+                                && self.phone_notice().is_none_or(|n| n.action.is_none()))
+                    {
                         RailStatus::Done
                     } else {
                         RailStatus::None

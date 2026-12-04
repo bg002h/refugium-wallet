@@ -21,7 +21,7 @@ use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::sitting::{ExportOutcome, Found, LabelOutcome, Platform, SitCommand};
 use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 
-const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
 const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
 const W2_SI_04: &str =

@@ -81,7 +81,7 @@ pub const BMO_CLEARED_SEATS: &str = "A change cleared the key record of <the sea
 current preset's names, in seat order, joined by ', '> at step 4: paste each again there.";
 /// Mint's gate reason while the other-cards tick is unticked (S4-7 "Inherited texts").
 pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
-    "Mint waits for your answer about other cards (step 4).";
+    "Answer the question about other Refugium cards before minting.";
 
 /// The Creator's kit card's emergency plate line (S6-4), with `<E>` and `<M>` put in.
 pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";

@@ -1494,7 +1494,7 @@ const W2_HB_02: &str =
     "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
 const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
 const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
-const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+const W2_HB_05: &str = "Public keys received from the sitting.";
 const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
 const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
 const W2_K_01: &str = "Filled in from the sitting's hand-back.";

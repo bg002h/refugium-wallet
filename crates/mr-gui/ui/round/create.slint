@@ -2855,6 +2855,14 @@ component Step4 inherits VerticalLayout {
         if CreateBridge.minted: MintedSection { }
         if CreateBridge.closing-lines.length > 0: ClosingBlock { }
         if CreateBridge.sw-shown: SpendWatchBlock { }
+        if !CreateBridge.minted && CreateBridge.handback-notice.length > 0: VerticalLayout {
+            spacing: Theme.sp-8;
+            for l in CreateBridge.handback-notice: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+            OtherCards { }
+        }
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
