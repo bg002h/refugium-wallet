@@ -487,7 +487,10 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     let plan = d.0.join("refugium-plan-2290d2c2.txt");
-    let model_plan = || r.create.with_model(&r.app, |m| m.exported_plan().unwrap().to_vec());
+    let model_plan = || {
+        r.create
+            .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec())
+    };
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
     let at_guide = std::fs::read(&plan).unwrap();
