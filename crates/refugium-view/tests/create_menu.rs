@@ -7715,3 +7715,261 @@ fn named_preset_set_keeps_taproot_heirs_and_key_assignments() {
     assert!(blocks[1].header.contains("2of3-heir-tr"));
     assert!(blocks[1].paths.iter().any(|p| p.contains("@6")));
 }
+
+// ---- rw#241 review fold (s2 I1 to I5): the rules of a combined preset set ----------------------
+
+/// `owner-heir` with `2of3-heir`: five seats (solo owner, heir, quorum keys 1 to 3), each
+/// seat's kit letter and word chosen so `ready` fills every key.
+fn rw241_two_presets() -> CreateModel {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(m.seat_count(), 5);
+    let people = m.participants();
+    for (seat, person, letter) in [
+        (0, 0, 'B'),
+        (1, 4, 'F'),
+        (2, 1, 'G'),
+        (3, 2, 'M'),
+        (4, 3, 'N'),
+    ] {
+        let id = people[person];
+        m.toggle_kit_letter(id, m.roles(id)[0], letter);
+        assert!(m.choose_seat_seed(seat, letter));
+    }
+    m
+}
+
+/// The seat letters of `m`, in seat order.
+fn rw241_letters(m: &CreateModel) -> Vec<Option<char>> {
+    (0..m.seat_count()).map(|s| m.seat_letter(s)).collect()
+}
+
+#[test]
+fn rw241_s2_i1_seat_letters_stay_with_their_signer_across_add_and_remove() {
+    // Adding a preset keeps each old seat's seed and leaves each new seat empty (never the
+    // first seat's seed).
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    let first = m.participants()[0];
+    for l in ['B', 'F', 'G', 'M', 'N'] {
+        m.toggle_kit_letter(first, m.roles(first)[0], l);
+    }
+    assert!(m.choose_seat_seed(0, 'B'));
+    assert!(m.choose_seat_seed(1, 'F'));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(
+        rw241_letters(&m),
+        [Some('B'), Some('F'), None, None, None],
+        "old seats keep their seeds, new seats are empty"
+    );
+    assert!(m.choose_seat_seed(2, 'G'));
+    assert!(m.choose_seat_seed(3, 'M'));
+    assert!(m.choose_seat_seed(4, 'N'));
+    // Removing it again keeps the two old seats' seeds.
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(rw241_letters(&m), [Some('B'), Some('F')]);
+
+    // Removing a preset in the middle moves later seats down: each keeps its own seed.
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("2of3-heir"));
+    assert!(m.toggle_extra_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("3of5-2heirs"));
+    // Seats: quorum 1 to 3, heir, solo owner, quorum 4, quorum 5, heir after the deposit wait.
+    assert_eq!(m.seat_count(), 8);
+    let first = m.participants()[0];
+    for l in 'A'..='H' {
+        m.toggle_kit_letter(first, m.roles(first)[0], l);
+    }
+    for (seat, l) in ('A'..='H').enumerate() {
+        assert!(m.choose_seat_seed(seat, l));
+    }
+    assert!(m.toggle_extra_preset("owner-heir"));
+    assert_eq!(m.seat_count(), 7);
+    assert_eq!(
+        rw241_letters(&m),
+        [
+            Some('A'),
+            Some('B'),
+            Some('C'),
+            Some('D'),
+            Some('F'),
+            Some('G'),
+            Some('H')
+        ],
+        "the solo owner's seed (E) is gone; quorum keys 4 and 5 and the wait heir keep theirs"
+    );
+}
+
+#[test]
+fn rw241_s2_i2_keys_are_cleared_when_the_set_changes() {
+    const CLEARED: &str =
+        "A change at step 1 cleared every key record at step 3: paste each again there.";
+    let mut m = rw241_two_presets();
+    fill_keys(&mut m);
+    assert_eq!(filled(&m), [true; 5]);
+    assert_eq!(m.cleared_notice(), None);
+    // Removing a preset clears every key and says so.
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert_eq!(filled(&m), [false; 2]);
+    assert_eq!(m.cleared_notice().as_deref(), Some(CLEARED));
+    // Adding one clears the keys again.
+    let mut m = rw241_two_presets();
+    fill_keys(&mut m);
+    assert!(m.toggle_extra_preset("3of5-2heirs"));
+    assert!(
+        filled(&m).iter().all(|f| !f),
+        "no key survives an added shape: {:?}",
+        filled(&m)
+    );
+    assert_eq!(m.cleared_notice().as_deref(), Some(CLEARED));
+}
+
+/// The draft of `m` with `edit` applied, loaded into a fresh model: whether it loads.
+fn rw241_loads(m: &CreateModel, edit: impl FnOnce(&mut Value)) -> bool {
+    let mut v: Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    edit(&mut v);
+    CreateModel::new().from_draft(&serde_json::to_vec(&v).unwrap())
+}
+
+#[test]
+fn rw241_s2_i3_a_combined_draft_load_refuses_each_inconsistency() {
+    let m = rw241_two_presets();
+    let d: Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    assert_eq!(d["schema"], 3, "{d}");
+    assert!(rw241_loads(&m, |_| {}), "the unedited draft loads");
+    // The seats or keys array does not match the set's seat count.
+    assert!(!rw241_loads(&m, |v| {
+        v["seats"].as_array_mut().unwrap().pop();
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["keys"].as_array_mut().unwrap().pop();
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["keys"].as_array_mut().unwrap().push(json!(""));
+    }));
+    // The same extra twice, or the first preset again as an extra.
+    assert!(!rw241_loads(&m, |v| {
+        v["extra_presets"] = json!(["2of3-heir", "2of3-heir"]);
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["extra_presets"] = json!(["owner-heir"]);
+    }));
+    // An extra this level does not offer (Guided offers no taproot preset).
+    assert!(!rw241_loads(&m, |v| {
+        v["extra_presets"] = json!(["2of3-heir-tr"]);
+    }));
+    // A schema 3 draft with no extra preset.
+    assert!(!rw241_loads(&m, |v| {
+        v["extra_presets"] = json!([]);
+    }));
+    // A schema 3 draft that is not a preset entry (no seats, so only the entry refuses it).
+    assert!(!rw241_loads(&m, |v| {
+        v["entry"] = json!("build_my_own");
+        v["seats"] = json!([]);
+        v["keys"] = json!([]);
+    }));
+    // A first preset the draft's level does not offer: built at Advanced, loaded as Guided.
+    let mut adv = CreateModel::new();
+    adv.set_level(Level::Advanced);
+    assert!(adv.choose_preset("owner-heir-tr"));
+    assert!(adv.toggle_extra_preset("2of3-heir"));
+    assert!(rw241_loads(&adv, |_| {}));
+    assert!(!rw241_loads(&adv, |v| {
+        v["level"] = json!("guided");
+    }));
+    // The network and the schema range are checked as before.
+    assert!(!rw241_loads(&m, |v| {
+        v["network"] = json!("main");
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["schema"] = json!(4);
+    }));
+}
+
+#[test]
+fn rw241_s2_i4_a_combined_set_refuses_an_heir_who_keeps_any_time_seeds() {
+    use refugium_view::create::Role;
+    let mut m = rw241_two_presets();
+    assert!(m.step2_gate().enabled, "{:?}", m.step2_gate().reason);
+    // The heir (the shared deadline heir, row 4) also keeps the seeds of quorum keys 2 and 3:
+    // in `2of3-heir` they are local seats 1 and 2, card seats 3 and 4 (not the identity).
+    let heir = m.participants()[4];
+    assert_eq!(m.roles(heir), [Role::Heir]);
+    m.toggle_kit_letter(heir, Role::Heir, 'M');
+    m.toggle_kit_letter(heir, Role::Heir, 'N');
+    assert_eq!(
+        m.step2_gate().reason.as_deref(),
+        Some(
+            "An heir cannot keep seeds that spend at any time: Heir 1 keeps the seeds of \
+             Quorum key 2, Quorum key 3. Untick some of them, or pick another role for Heir 1."
+        )
+    );
+    // One quorum key alone is not enough to spend: no refusal.
+    m.toggle_kit_letter(heir, Role::Heir, 'N');
+    assert!(m.step2_gate().enabled, "{:?}", m.step2_gate().reason);
+}
+
+/// The shapes file of `req`, read and removed.
+fn rw241_shapes_text(req: &CreateRequest) -> String {
+    let path = req.shapes.as_ref().expect("a combined set writes shapes");
+    let text = std::fs::read_to_string(path).unwrap();
+    std::fs::remove_file(path).unwrap();
+    text
+}
+
+#[test]
+fn rw241_s2_i5_a_combined_request_carries_shapes_and_no_single_preset_fields() {
+    let mut m = rw241_two_presets();
+    let req = m.mint_request(G4_TIP);
+    assert_eq!(req.template_preset, None);
+    assert_eq!(req.preset, None);
+    let text = rw241_shapes_text(&req);
+    assert_eq!(text.matches("slots none").count(), 2, "{text}");
+    // Back to one preset: the single-preset fields return and no shapes file is written.
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    let req = m.mint_request(G4_TIP);
+    assert_eq!(req.template_preset.as_deref(), Some("owner-heir"));
+    assert_eq!(req.preset.as_deref(), Some("none"));
+    assert!(req.shapes.is_none());
+}
+
+#[test]
+fn rw241_s2_i5_a_combined_request_carries_the_chosen_slot_table() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_slot_table(refugium_view::create::SlotTable::Classic));
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    let text = rw241_shapes_text(&m.mint_request(G4_TIP));
+    assert_eq!(text.matches("slots classic").count(), 2, "{text}");
+    assert!(!text.contains("slots none"), "{text}");
+}
+
+/// Its own process (nextest): the temporary folder cannot be written.
+#[test]
+fn rw241_s2_i5_a_combined_mint_is_refused_when_the_shapes_file_cannot_be_written() {
+    const TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
+    let mut m = rw241_two_presets();
+    ready(&mut m);
+    let (mut node, sc) = connected(324_700);
+    // SAFETY: nextest runs each test in its own process, and nothing else runs here.
+    unsafe {
+        std::env::set_var("TMPDIR", "/nonexistent/rw241-unwritable-tmp");
+        std::env::set_var("TMP", "/nonexistent/rw241-unwritable-tmp");
+        std::env::set_var("TEMP", "/nonexistent/rw241-unwritable-tmp");
+    }
+    let api = Rec::with(Fake::Card);
+    press(
+        &mut m,
+        &mut node,
+        &sc,
+        &api,
+        NOW,
+        324_700,
+        u64::from(TIP_TIME),
+    );
+    assert_eq!(api.calls(), 0, "mr was not asked");
+    assert_eq!(m.job_text(), Some(TEXT));
+    assert!(m.minted().is_none());
+}
