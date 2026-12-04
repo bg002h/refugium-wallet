@@ -3611,7 +3611,9 @@ fn narrow_order_controls_clear_the_first_epoch_heading() {
     three(&app);
     resize(&app, 600.);
     for mode in ["Cards", "Guided"] {
-        press(&app, mode);
+        app.global::<mr_gui::ui::Theme>()
+            .invoke_choose_view(mode.into());
+        pump_until(&app, "narrow grid", |_| true);
         let grid = bridge(&app);
         let first = grid.get_footer().row_data(0).unwrap();
         let heading = if first.register_date.is_empty() {
