@@ -1009,6 +1009,28 @@ fn hot_handback(m: &CreateModel, hot: Option<mr_codec::sitting::handback::Hot>) 
     handback::write(&h)
 }
 
+/// mr#267 (mr `HandBack::check_plan_coverage`, ST-V-10): a hand-back answering the plan mr-gui
+/// exported passes the plan-coverage check, and one whose root lacks a planned grown child is
+/// refused, as `mr-sitting verify` refuses it before any prompt. The check does not exist at the
+/// earlier pin d61c4841 (this file then fails to compile), so the row is RED there.
+#[test]
+fn w2_handback_plan_coverage_mr267() {
+    use mr_codec::sitting::{handback, plan};
+    // A phone wallet makes the plan's grown root 1 (as the cross-repo row's plan has it).
+    let (m, _dir) = exported_model_with(Platform::Linux, true);
+    let p = plan::parse(m.exported_plan().unwrap()).unwrap();
+    let mut h = handback::parse(&hot_handback(&m, None)).unwrap();
+    assert!(!h.roots.is_empty() && !h.roots[0].children.is_empty());
+    let whole = h.check_plan_coverage(&p);
+    assert_eq!(whole, Ok(()), "the whole hand-back covers its plan");
+    h.roots[0].children.pop();
+    let err = h.check_plan_coverage(&p).unwrap_err();
+    assert!(
+        err.starts_with("root 1 differs from its planned children"),
+        "{err}"
+    );
+}
+
 #[test]
 fn w2_hot_mint_real() {
     use mr_codec::sitting::{closing, handback};
