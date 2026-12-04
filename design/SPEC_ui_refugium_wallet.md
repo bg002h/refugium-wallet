@@ -4215,6 +4215,21 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   path's deadline is a separate line ("Heir 1 alone can spend from block 270,000, estimated between
   <e> and <l>"), never the column's date. The tag, D-2's banner and the calendar deadline keep
   the earliest deadline.
+  **Edge indicators** (Brian 2026-12-04, option 1): because epochs stay in time order, an epoch whose
+  coins carry an earlier heir deadline in the warning window (tagged Refresh soon, Move soon or
+  Open to heir) can lie off screen in a presentation that scrolls, pages or clips epochs (the
+  Overview horizon, the Grid track, the Map and the epoch pages of Register, Cards and Guided, in
+  any window width). An amber button on the side where it lies names the soonest such epoch and
+  what its coins' earliest heir path says, in mr's own wait words: "Epoch VIII → Heir 1 alone
+  can spend in 23,655 blocks (147 to 181 days)" on the right, "← Epoch I: Heir 2 alone can spend
+  in 22,655 blocks (141 to 174 days)" on the left, "... can spend now" once the deadline has passed,
+  and " (and N more)" at the end when N further warned epochs are hidden on that side. The Grid
+  family names its cell "Epoch XII of <refuge>" and says "your heirs". Pressing it, by mouse or by
+  Enter or Space, brings that epoch into view (scrolls, or pages to it), selects it and gives it
+  the keyboard focus. A side with no hidden warned epoch has no button, and nothing is shown when
+  every epoch fits. The row of buttons keeps its height while a warned epoch exists and the
+  presentation can hide epochs, so the page does not jump as it scrolls; in a narrow window
+  (under 560 px) the two buttons stack.
 - **D-4 Plates:** plates the user holds show "verified <date>" from step 7 or a later
   re-check. The card and mk1 plates may be re-checked here by typing them (public);
   an ms1 plate only in a sitting ("Check plate <L> in a sitting"), whose

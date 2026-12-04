@@ -48,13 +48,32 @@ pub struct Edge {
 /// The indicators for the columns outside `first..=last` (the visible range, by
 /// index). A side with no hidden warned column has none.
 pub fn edges(cols: &[Column], first: usize, last: usize) -> (Option<Edge>, Option<Edge>) {
-    let side = |side: Side, range: std::ops::Range<usize>| -> Option<Edge> {
+    edges_where(cols, |i| {
+        if i < first {
+            Some(Side::Left)
+        } else if i > last {
+            Some(Side::Right)
+        } else {
+            None
+        }
+    })
+}
+
+/// The indicators when `hidden(i)` says which side column `i` is hidden on (None when
+/// it shows): for a presentation whose visible set is not a run of indexes (a grid whose
+/// cells sit at their own places).
+pub fn edges_where(
+    cols: &[Column],
+    hidden: impl Fn(usize) -> Option<Side>,
+) -> (Option<Edge>, Option<Edge>) {
+    let side = |side: Side| -> Option<Edge> {
         let mut best: Option<(usize, i64)> = None;
         let mut count = 0;
-        for i in range {
-            let Some(w) = cols.get(i).and_then(|c| c.warn.as_ref()) else {
+        for (i, c) in cols.iter().enumerate() {
+            let Some(w) = c.warn.as_ref() else { continue };
+            if hidden(i) != Some(side) {
                 continue;
-            };
+            }
             count += 1;
             // Earlier wins a tie, so the order of the epochs decides.
             if best.is_none_or(|(_, l)| w.left < l) {
@@ -72,10 +91,5 @@ pub fn edges(cols: &[Column], first: usize, last: usize) -> (Option<Edge>, Optio
             count,
         })
     };
-    let left = side(Side::Left, 0..first.min(cols.len()));
-    let right = side(
-        Side::Right,
-        last.saturating_add(1).min(cols.len())..cols.len(),
-    );
-    (left, right)
+    (side(Side::Left), side(Side::Right))
 }

@@ -311,6 +311,42 @@ impl Grid {
         })
     }
 
+    /// The warning an edge indicator carries for cell (k, e) while it is off screen (Brian
+    /// 2026-12-04): a cell tagged Open to heir, Move soon or Refresh soon. Its deadline is the
+    /// first coins' opening F (or a calendar cell's placement height), counted from the tip.
+    pub fn cell_warn(&self, k: usize, e: u64) -> Option<crate::dashboard::edge::Warn> {
+        let row = self.row(k)?;
+        let c = row.cells.iter().find(|c| c.e == e)?;
+        if !matches!(
+            c.tag,
+            Some(Tag::OpenToHeir | Tag::MoveSoon | Tag::RefreshSoon)
+        ) {
+            return None;
+        }
+        let tip = i64::try_from(self.blocks).ok()?;
+        let who = "your heirs";
+        let (h, text) = match (&c.first, &c.calendar) {
+            (Some(f), _) => {
+                let h = i64::try_from(f.f).ok()?;
+                (h, None)
+            }
+            (None, Some(cal)) => (cal.hp, Some(format!("{who} can spend from {}", cal.date))),
+            (None, None) => return None,
+        };
+        let left = h - tip;
+        let text = match text {
+            Some(t) if left > 0 => t,
+            _ => crate::dashboard::texts::warned_deadline(who, left),
+        };
+        Some(crate::dashboard::edge::Warn { left, text })
+    }
+
+    /// How an edge indicator names cell (k, e): "Epoch XII of Family vault".
+    pub fn cell_edge_title(&self, k: usize, e: u64) -> String {
+        let of = self.row(k).map_or("", |r| r.name.as_str());
+        format!("{} of {of}", epoch_title(e))
+    }
+
     /// The label card's rule line of refuge k (GR-4.3).
     pub fn rule_line(&self, k: usize) -> String {
         let Some(row) = self.row(k) else {

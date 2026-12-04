@@ -374,6 +374,12 @@ pub const SHOTS: &[Shot] = &[
         size: (1440, 2600),
         set: |v, a| open(v, a, 0),
     },
+    // Brian 2026-12-04 (e): Epoch VIII is warned and scrolled out of a narrow strip; its edge indicator.
+    Shot {
+        name: "dashboard-overview-mainnet-full-narrow",
+        size: (720, 3400),
+        set: |v, a| open(v, a, 0),
+    },
     Shot {
         name: "dashboard-overview-signet",
         size: WIDE,

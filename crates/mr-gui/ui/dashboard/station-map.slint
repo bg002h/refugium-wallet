@@ -2,7 +2,8 @@ import { LockSymbol } from "lock-symbol.slint";
 // A shared time axis. Pixel positions come from the grid's collision-resolved
 // layout; zoom and translation are identical for every refuge and the time ticks.
 import { Theme } from "../theme.slint";
-import { GridBridge, GridCellItem } from "grid.slint";
+import { GridBridge, GridCellItem, GridEdgeInfo } from "grid.slint";
+import { EdgeBar } from "edge-bar.slint";
 import { ShellBridge } from "../bridge.slint";
 import { NodeBridge } from "../round/node.slint";
 import { SaveLoadBridge } from "../round/save_dialog.slint";
@@ -64,6 +65,9 @@ export component StationMap inherits VerticalLayout {
     property <length> requested;
     property <length> offset: clamp(requested, 0px, full - track);
     property <bool> reorder;
+    // Brian 2026-12-04: a warned station scrolled out of the map gets an edge indicator on its side.
+    // A station shows whole when its left edge, axis(x + 62) - 27, is at 0 or more and its right, 214 px on (or the track), fits.
+    property <GridEdgeInfo> edges: GridBridge.x-edges(GridBridge.rows, (root.offset - 1px) / root.zoom + GridBridge.map-start - 62px, (root.track - min(214px, root.track) - 1px + root.offset) / root.zoom + GridBridge.map-start - 62px);
     pure function axis(at: length) -> length { return (at - GridBridge.map-start)*zoom + 28px - offset; }
     function reveal(at: length, w: length) {
         if (at < 0px) { requested = max(0px,offset + at); }
@@ -92,6 +96,12 @@ export component StationMap inherits VerticalLayout {
             for tick in GridBridge.map-ticks: Note { x: root.axis(tick.x); width: 80px; text: tick.label; vertical-alignment: center; }
             if GridBridge.tip-x >= 0px: Note { x: root.axis(GridBridge.tip-x); width: 65px; text: "Today"; color: Theme.amber; vertical-alignment: center; }
         }
+    }
+    EdgeBar {
+        info: root.edges;
+        active: GridBridge.any-warn && root.full > root.track + 1px;
+        go-left => { GridBridge.focus-k = root.edges.left-k; GridBridge.focus-e = root.edges.left-e; }
+        go-right => { GridBridge.focus-k = root.edges.right-k; GridBridge.focus-e = root.edges.right-e; }
     }
     for row[i] in GridBridge.rows: GridLayout {
         label := RefugeLabel { row: 0; col: 0; index: i; width: root.narrow ? root.track : root.label-w; refuge: row; schematic: true; reorder-controls: root.reorder; }

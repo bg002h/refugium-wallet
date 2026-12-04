@@ -421,13 +421,15 @@ fn overview_edge_indicator_shows_only_when_the_warned_epoch_is_off_screen() {
     // Brian 2026-12-04 (e): mainnet's Family vault has Epoch I (Move soon) and Epoch VIII
     // (Refresh soon, Heir 1 alone) warned. At 1800 wide every column shows: no indicator.
     let app = app();
-    app.window().set_size(slint::LogicalSize::new(1800.0, 3200.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(1800.0, 3200.0));
     open(&app, MAINNET);
     settle(&app);
     assert_eq!(edge_buttons(&app).len(), 0, "{:#?}", labels(&app));
     // At 700 wide the strip scrolls: Origin to Epoch 4 show, Epoch VIII is off screen on the
     // right and Epoch I (inside the range) is not flagged.
-    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
     settle(&app);
     let edges = edge_buttons(&app);
     assert_eq!(edges.len(), 1, "{edges:#?}");
@@ -440,7 +442,8 @@ fn overview_edge_indicator_shows_only_when_the_warned_epoch_is_off_screen() {
 #[test]
 fn overview_edge_indicator_is_on_the_side_of_the_off_screen_epoch() {
     let app = app();
-    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
     open(&app, MAINNET);
     settle(&app);
     // The right indicator sits right of centre.
@@ -452,14 +455,23 @@ fn overview_edge_indicator_is_on_the_side_of_the_off_screen_epoch() {
     settle(&app);
     let edges = edge_buttons(&app);
     assert_eq!(edges.len(), 1, "{edges:#?}");
-    assert!(edges[0].label.starts_with("\u{2190} Epoch I: Heir 2 alone can spend in 22,655 blocks"));
-    assert!(edges[0].x + edges[0].w / 2.0 < 700.0 / 2.0, "{:?}", edges[0]);
+    assert!(
+        edges[0]
+            .label
+            .starts_with("\u{2190} Epoch I: Heir 2 alone can spend in 22,655 blocks")
+    );
+    assert!(
+        edges[0].x + edges[0].w / 2.0 < 700.0 / 2.0,
+        "{:?}",
+        edges[0]
+    );
 }
 
 #[test]
 fn overview_edge_indicator_pressed_brings_the_epoch_into_view() {
     let app = app();
-    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
     open(&app, MAINNET);
     settle(&app);
     // Epoch VIII is outside the window before the press...
@@ -486,7 +498,8 @@ fn overview_edge_indicator_pressed_brings_the_epoch_into_view() {
 #[test]
 fn overview_edge_indicator_keyboard_activation_returns_focus_to_the_epoch() {
     let app = app();
-    app.window().set_size(slint::LogicalSize::new(700.0, 3200.0));
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
     open(&app, MAINNET);
     settle(&app);
     let btn = edge_buttons(&app).remove(0);
