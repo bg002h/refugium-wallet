@@ -478,6 +478,39 @@ fn w2_wire_export_spawns() {
 }
 
 #[test]
+fn w2_wire_guide_keeps_plan_bytes_and_launch() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    let plan = d.0.join("refugium-plan-2290d2c2.txt");
+    let model_plan = || r.create.with_model(&r.app, |m| m.exported_plan().unwrap().to_vec());
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let at_guide = std::fs::read(&plan).unwrap();
+    assert_eq!(at_guide, model_plan(), "the guide shows the exported bytes");
+    // Back leaves the exported plan on disk, untouched, and launches nothing.
+    b.set_sitting_guide_open(false);
+    settle(&r.app);
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert!(!stubs.0.join("sit.argv").exists());
+    // An unchanged re-export passes through the guide with the same bytes.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert_eq!(model_plan(), at_guide);
+    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    assert!(argv.contains(&plan.display().to_string()), "{argv}");
+}
+
+#[test]
 fn w2_wire_export_refused() {
     let r = rig_with_example(Platform::Other);
     let d = TempDir::new();
