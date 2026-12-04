@@ -357,6 +357,12 @@ fn w2_wire_export_picker_cancel() {
     );
     assert!(!b.get_sitting_exported(), "cancelling exports nothing");
     assert_eq!(texts(b.get_sitting_start()), []);
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a cancelled export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
 }
 
 #[test]
@@ -525,7 +531,53 @@ fn w2_wire_export_refused() {
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert!(shown[0].contains(&gone.display().to_string()), "{shown:?}");
     assert!(!b.get_sitting_exported());
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a refused export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
     assert_eq!(plan_files(&d.0), Vec::<String>::new());
+}
+
+#[test]
+fn w2_wire_refused_re_export_keeps_guide_closed() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    let gone = d.0.join("no such folder");
+    r.picker
+        .folders
+        .borrow_mut()
+        .extend([Some(d.0.clone()), Some(gone.clone())]);
+    let b = r.app.global::<CreateBridge>();
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    assert!(!b.get_sitting_guide_open());
+    assert!(b.get_sitting_exported(), "the first plan stays exported");
+    // The folder is now one that does not exist: the next export is refused, and the
+    // earlier plan must not be launched by a guide that never opened.
+    b.invoke_choose_sitting_folder();
+    b.invoke_export_plan();
+    let shown = strs(b.get_sitting_refusal());
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(shown[0].contains(&gone.display().to_string()), "{shown:?}");
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a refused export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert!(
+        !stubs.0.join("sit.argv").exists(),
+        "Continue launched a stale plan"
+    );
 }
 
 /// Export the example to a fresh folder (platform not Linux: no spawn).
