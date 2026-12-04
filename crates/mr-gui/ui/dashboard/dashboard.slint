@@ -37,6 +37,8 @@ export struct EpochItem {
     amount: string,
     date: string,
     height: string,
+    // Earlier spend paths of the coins, one line each (Brian 2026-12-04).
+    earlier: [string],
     bar: float,
     paths: [string],
     plan-move: bool,
@@ -61,6 +63,8 @@ export struct SetupItem {
     note: string,
     lead: string,
     epochs: [EpochItem],
+    // The most earlier-deadline lines any column has: the horizon grows to hold them.
+    earlier-lines: int,
     initial-epoch: int,
     plates: [PlateItem],
     signers: [SignerItem],
@@ -415,6 +419,16 @@ export component EpochColumn inherits Rectangle {
             font-size: Theme.tag-min;
             color: Theme.text-muted;
         }
+        // An earlier relative-lock deadline of the coins, on its own line under the
+        // epoch's own lock (Brian 2026-12-04: the column never shows it as its date).
+        for line in root.epoch.earlier: Text {
+            text: line;
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: root.amber ? Theme.amber-pale : Theme.text-muted;
+            wrap: word-wrap;
+        }
         if root.epoch.tag != EpochTag.unknown: HorizontalLayout {
             alignment: center;
             StatusTag { tag: root.epoch.tag; label: root.epoch.tag-label; icon: root.epoch.icon; }
@@ -604,9 +618,12 @@ component SignersPanel inherits Panel {
 // with the focused column kept in view.
 // 360 px: a narrow column's band of dates wraps to three lines (five with
 // "(estimated, no node)"), and its status tag stays inside the card.
+// An earlier-deadline line wraps to about 4 lines in a wide column and 8 in a narrow one:
+// the strip grows by 84 px or 148 px for each, so the tag stays inside the card.
 component HorizonStrip inherits Rectangle {
     in property <[EpochItem]> epochs;
-    height: 360px;
+    in property <int> earlier-lines;
+    height: 360px + earlier-lines * (self.width / max(1, epochs.length) < 170px ? 148px : 84px);
     property <int> focus-serial: DashFocus.serial;
     changed focus-serial => {
         if (DashFocus.column) {
@@ -811,7 +828,7 @@ PageKeys {
                             color: Theme.text-muted;
                             wrap: word-wrap;
                         }
-                        HorizonStrip { epochs: root.setup.epochs; }
+                        HorizonStrip { epochs: root.setup.epochs; earlier-lines: root.setup.earlier-lines; }
                         // The selected column: each path in words (UI §7 D-3).
                         Rectangle {
                             border-radius: Theme.r-12;

@@ -123,7 +123,8 @@ fn lock(first: i64, n: u64) -> i64 {
     first + YEAR_BLOCKS * n as i64
 }
 
-/// An epoch with no coins: its date is its absolute lock.
+/// An epoch with no coins: its date is its absolute lock (as is a funded epoch's:
+/// an earlier relative deadline is a path's `earliest`, shown on its own line).
 fn empty_epoch(n: u64, abs: i64, paths: Vec<PathData>) -> EpochData {
     EpochData {
         epoch: n,
@@ -161,7 +162,7 @@ fn family_vault() -> SetupData {
             epoch: n,
             sats: Some(sats),
             status: Some(status),
-            opens: Some(abs.min(rel)),
+            opens: Some(abs),
             paths: three_of_five_paths(abs, Some(rel)),
         }
     };
@@ -371,7 +372,7 @@ fn signet(height: i64) -> DashboardData {
         epoch: n,
         sats: Some(sats),
         status: Some(status),
-        opens: Some(abs(n).min(earliest)),
+        opens: Some(abs(n)),
         paths: two_of_three_paths(abs(n), Some(earliest)),
     };
     let empty = |n: u64| empty_epoch(n, abs(n), two_of_three_paths(abs(n), None));

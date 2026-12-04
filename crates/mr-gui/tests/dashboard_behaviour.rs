@@ -337,3 +337,48 @@ fn switching_profiles_starts_on_the_new_profiles_first_setup() {
     // The unit follows the profile.
     assert_eq!(b.get_unit(), "sBTC");
 }
+
+#[test]
+fn epoch_columns_show_their_own_lock_and_the_earlier_deadline_on_its_own_line() {
+    // Brian 2026-12-04, option 1: a column's block and date are the epoch's own
+    // absolute lock; Heir 1's earlier relative deadline (block 270,000) is a
+    // separate line in Epoch III's column, whose tag, banner and order stay.
+    let app = app();
+    open(&app, SIGNET);
+    let all = labels(&app);
+    assert!(has_label(&app, "block 415,200"), "{all:#?}");
+    assert!(
+        all.iter().any(|l| l.starts_with(
+            "Heir 1 alone can spend from block 270,000, estimated between "
+        ) && !l.contains(": ")),
+        "{all:#?}"
+    );
+    // No column shows block 270,000 as its own date.
+    assert!(!has_label(&app, "block 270,000"), "{all:#?}");
+    // The column's spoken label: Refresh soon (the earliest deadline), own lock first.
+    let col = all
+        .iter()
+        .find(|l| l.starts_with("Epoch 3, Refresh soon"))
+        .unwrap_or_else(|| panic!("{all:#?}"));
+    assert!(col.contains(", opens block 415,200, estimated between "), "{col}");
+    // The banner keeps the earliest deadline.
+    assert!(
+        all.iter()
+            .any(|l| l.starts_with("Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000")),
+        "{all:#?}"
+    );
+    // The columns stay in epoch order.
+    let cols: Vec<String> = common::dump(&app)
+        .into_iter()
+        .filter(|n| {
+            n.role == AccessibleRole::ListItem
+                && (n.label.starts_with("Epoch ") || n.label.starts_with("Origin epoch"))
+        })
+        .map(|n| n.label)
+        .collect();
+    let want = ["Origin epoch", "Epoch 1", "Epoch 2", "Epoch 3", "Epoch 4"];
+    assert_eq!(cols.len(), want.len(), "{cols:#?}");
+    for (c, w) in cols.iter().zip(want) {
+        assert!(c.starts_with(w), "{c} vs {w}");
+    }
+}

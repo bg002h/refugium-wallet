@@ -265,6 +265,7 @@ fn epoch_item(e: &EpochView) -> EpochItem {
         amount: e.amount.as_str().into(),
         date: e.date.as_str().into(),
         height: e.height.as_str().into(),
+        earlier: strings(e.earlier.iter()),
         bar: e.bar,
         paths: strings(e.paths.iter()),
         plan_move: e.plan_move,
@@ -294,6 +295,8 @@ fn setup_item(s: &SetupView) -> SetupItem {
         note: s.note.as_str().into(),
         lead: s.lead.as_str().into(),
         epochs: model(s.epochs.iter().map(epoch_item)),
+        earlier_lines: i32::try_from(s.epochs.iter().map(|e| e.earlier.len()).max().unwrap_or(0))
+            .unwrap_or(0),
         initial_epoch: i32::try_from(s.initial_epoch).unwrap_or(0),
         plates: model(s.plates.iter().map(plate_item)),
         signers: model(s.signers.iter().map(signer_item)),

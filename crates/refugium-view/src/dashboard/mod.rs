@@ -136,8 +136,9 @@ pub struct EpochData {
     pub sats: Option<Sats>,
     /// The status tag; `None` while the coins are unknown (no usable node).
     pub status: Option<EpochStatus>,
-    /// The earliest height any non-quorum path can spend any of its coins,
-    /// absolute or relative (UI §7 D-3: the column's date).
+    /// The epoch's own absolute lock, funded or not (UI §7 D-3: the column's
+    /// date; Brian 2026-12-04). An earlier relative-lock deadline of its coins
+    /// is a path's `earliest` and shows on its own line, never here.
     pub opens: Option<i64>,
     /// Every path, the quorum path first.
     pub paths: Vec<PathData>,
@@ -672,6 +673,8 @@ pub struct EpochView {
     pub date: String,
     /// The column's height line ("block 1,260,000"; empty without one).
     pub height: String,
+    /// Earlier spend paths of the epoch's coins, one line each (empty for none).
+    pub earlier: Vec<String>,
     /// The bar's height as a fraction of the setup's largest epoch (visual).
     pub bar: f32,
     /// Each path in words.
@@ -1094,6 +1097,29 @@ fn receive_view(state: SetupState, r: &ReceiveData) -> ReceiveView {
     }
 }
 
+/// The lines for the paths whose coins can be spent before the epoch's own
+/// lock (Brian 2026-12-04): "Heir 1 alone can spend from block 270,000, ..."
+/// for each relative-lock path whose earliest coin opens before `opens`,
+/// earliest first (equal heights keep the path order). Without an own lock
+/// every relative path with coins counts. None for an epoch without coins.
+fn earlier_deadlines(e: &EpochData, dating: Dating) -> Vec<String> {
+    let mut found: Vec<(i64, &str)> = e
+        .paths
+        .iter()
+        .filter_map(|p| match p.opening {
+            Opening::Relative {
+                earliest: Some(h), ..
+            } if e.opens.is_none_or(|o| h < o) => Some((h, p.who.as_str())),
+            _ => None,
+        })
+        .collect();
+    found.sort_by_key(|(h, _)| *h);
+    found
+        .into_iter()
+        .map(|(h, who)| texts::earlier_deadline(who, &format::when(h, dating)))
+        .collect()
+}
+
 fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
     let amount = match e.sats {
         None => d.node_label.clone(),
@@ -1106,6 +1132,7 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
         // labelled "estimated, no node" (UI §4.2).
         Some(h) => (format::date_line(h, d.dating()), format::block(h)),
     };
+    let earlier = earlier_deadlines(e, d.dating());
     let bar = match (e.sats, largest) {
         (Some(s), l) if l > 0 => (s as f64 / l as f64) as f32,
         _ => 0.0,
@@ -1129,6 +1156,10 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
             a11y.push_str(&date);
         }
     }
+    for line in &earlier {
+        a11y.push_str(", ");
+        a11y.push_str(line);
+    }
     EpochView {
         title: format::epoch_title(e.epoch),
         numeral: format::epoch_numeral(e.epoch),
@@ -1139,6 +1170,7 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
         amount,
         date,
         height,
+        earlier,
         bar,
         paths: e.paths.iter().map(|p| path_line(p, d.dating())).collect(),
         plan_move: e.status.is_some_and(EpochStatus::is_amber),

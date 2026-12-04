@@ -4209,6 +4209,12 @@ step 6's "Continue" at Watching, and Receive and Send open from Balance [D24-E7]
   no banner. Example: "Heir 1 can spend 0.30000000 sBTC in Epoch III from block H,
   estimated between <e> and <l>: refresh these coins before then."
 - **D-3 The grid**: one row per refuge, its cells on one time line (design/SPEC_grid.md).
+  An epoch's column or cell shows the epoch's own absolute lock (block and estimated date), funded
+  or not, and epochs stay in epoch order (Brian 2026-12-04, option 1). When the coins of a funded
+  epoch have an earlier spend path (a relative lock that opens before the epoch's own lock), that
+  path's deadline is a separate line ("Heir 1 alone can spend from block 270,000, estimated between
+  <e> and <l>"), never the column's date. The tag, D-2's banner and the calendar deadline keep
+  the earliest deadline.
 - **D-4 Plates:** plates the user holds show "verified <date>" from step 7 or a later
   re-check. The card and mk1 plates may be re-checked here by typing them (public);
   an ms1 plate only in a sitting ("Check plate <L> in a sitting"), whose

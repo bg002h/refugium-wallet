@@ -25,6 +25,13 @@ pub const LOST_OR_COMPROMISED: &str = "This computer was lost or compromised";
 /// UI §7 "The waypoint is watched": D-1's line for a waypoint.
 pub const WAYPOINT_NOTE: &str = "Waypoint: heirs cannot find this";
 
+/// UI §7 D-3 (Brian 2026-12-04, option 1): an epoch column's own line for a path
+/// that can spend its coins before the epoch's own lock; `when` is a height with
+/// mr's date band.
+pub fn earlier_deadline(who: &str, when: &str) -> String {
+    format!("{who} can spend from {when}")
+}
+
 /// UI §7 "Move coins": the action that opens the move procedure.
 pub const PLAN_THE_MOVE: &str = "Plan the move";
 
