@@ -582,6 +582,7 @@ export global CreateBridge {
     in-out property <bool> sitting-guide-open;
     in property <[GuidePath]> sitting-guide-paths;
     in property <image> sitting-map;
+    in property <[string]> sitting-kit-lines;
     callback continue-sitting();
     callback read-handback();
     callback read-handback-other();
@@ -4015,6 +4016,8 @@ export component SittingGuide inherits Modal {
             for path in CreateBridge.sitting-guide-paths: VerticalLayout {
                 Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
             }
+            RowTitle { text: "Planned public plates by kit"; }
+            for line in CreateBridge.sitting-kit-lines: Body { text: line; }
             if CreateBridge.sitting-guide-paths.length > 0: Body {
                 text: "The hand-back returns public key records to the wallet. Private seed words stay in the sitting. The public kit uses MR1 for wallet policy and MK1 for public keys.";
             }

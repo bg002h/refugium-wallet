@@ -265,6 +265,22 @@ fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     (a, b, c)
 }
 
+#[test]
+fn public_plates_follow_executor_custody() {
+    let r = rig_with_example(Platform::Other);
+    r.create.with_model(&r.app, |m| {
+        let heir = m.people()[2];
+        let helper = person(m, "Dana", &[Role::Helper]);
+        m.set_person_heir_card(
+            heir,
+            refugium_view::create::HeirCard::Executor(Some(helper)),
+        );
+        let kits = m.sitting_public_kits();
+        assert!(!kits.iter().any(|(name, _)| name == "Carol"));
+        assert!(kits.contains(&("Dana".into(), vec![0, 1, 2])));
+    });
+}
+
 fn rig_with_example(platform: Platform) -> Rig {
     let r = rig();
     r.create.with_model(&r.app, |m| {
@@ -422,6 +438,14 @@ fn w2_wire_export_spawns() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert_eq!(
+        strs(b.get_sitting_kit_lines()),
+        [
+            "Alice · MR1 wallet policy · MK1 public keys @1, @2",
+            "Bob · MR1 wallet policy · MK1 public keys @0, @2",
+            "Carol · MR1 wallet policy · MK1 public keys @0, @1",
+        ]
+    );
     assert!(b.get_sitting_guide_open());
     assert!(!stubs.0.join("sit.argv").exists());
     r.app

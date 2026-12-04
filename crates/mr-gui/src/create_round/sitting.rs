@@ -382,12 +382,13 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         let mut ctl = c.borrow_mut();
         ctl.sit.watch_timer.stop();
         ctl.sit.watch = None;
+        let kits = ctl.model.sitting_public_kits();
         let (paths, image) = ctl
             .model
             .exported_plan()
             .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
             .map(|plan| {
-                let svg = super::sitting_map::draw(&ctl.model, &plan);
+                let svg = super::sitting_map::draw(&ctl.model, &plan, &kits);
                 let image = slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default();
                 (
                     ctl.node
@@ -397,6 +398,22 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
             })
             .unwrap_or_default();
         let bridge = app.global::<CreateBridge>();
+        let kit_lines = kits
+            .into_iter()
+            .map(|(name, seats)| {
+                let keys = seats
+                    .iter()
+                    .map(|j| format!("@{j}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if keys.is_empty() {
+                    format!("{name} · MR1 wallet policy")
+                } else {
+                    format!("{name} · MR1 wallet policy · MK1 public keys {keys}")
+                }
+            })
+            .collect();
+        bridge.set_sitting_kit_lines(super::strings_of(kit_lines));
         bridge.set_sitting_map(image);
         bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
         bridge.set_sitting_guide_open(true);

@@ -238,6 +238,23 @@ pub fn token(people: &People, id: RowId) -> Option<String> {
     })
 }
 
+/// Seed identities listed for a person's kit and passed to Mint for this role.
+pub(in crate::create) fn listed_seeds(mine: &[SeedId], role: Role) -> Vec<SeedId> {
+    if role == Role::Helper {
+        return Vec::new();
+    }
+    let two = mine.iter().filter(|s| !s.is_emergency()).count() > 1;
+    let own = if role == Role::Cosigner {
+        SeedKind::Cosigner
+    } else {
+        SeedKind::Heir
+    };
+    mine.iter()
+        .copied()
+        .filter(|s| !two || s.is_emergency() || s.kind == own)
+        .collect()
+}
+
 /// The `role` values (S4-8 "The request").
 pub fn role_values(people: &People, plane: &Plane, letters: &Letters) -> Vec<String> {
     let all = seeds(people, plane);
@@ -247,21 +264,13 @@ pub fn role_values(people: &People, plane: &Plane, letters: &Letters) -> Vec<Str
             continue;
         };
         let mine: Vec<SeedId> = all.iter().copied().filter(|s| s.person == id).collect();
-        let two = mine.iter().filter(|s| !s.is_emergency()).count() > 1;
         for role in people.roles(id) {
             if role == Role::Helper {
                 v.push(format!("{tok}=helper"));
                 continue;
             }
-            // A person with two seeds lists each role's own seed (S5-3); with
-            // one, that seed in each role's value.
-            let own = match role {
-                Role::Cosigner => SeedKind::Cosigner,
-                _ => SeedKind::Heir,
-            };
-            let ls: Vec<String> = mine
+            let ls: Vec<String> = listed_seeds(&mine, role)
                 .iter()
-                .filter(|s| !two || s.is_emergency() || s.kind == own)
                 .filter_map(|s| letters.get(*s))
                 .map(String::from)
                 .collect();

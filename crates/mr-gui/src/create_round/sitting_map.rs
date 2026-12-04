@@ -55,7 +55,7 @@ struct Seed {
     seats: Vec<usize>,
 }
 
-pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
+pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>)]) -> String {
     let mut seeds: Vec<_> = plan
         .keys
         .iter()
@@ -106,7 +106,7 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
     let mut roots = std::collections::BTreeMap::<u32, Vec<usize>>::new();
     let mut outlets = Vec::new();
     for s in &seeds {
-        let h = (s.seats.len() * 48 + 12).max(108);
+        let h = (s.seats.len() * 70 + 12).max(108);
         let cy = cursor + h / 2;
         let ink = if s.root.is_some() { GREEN } else { GOLD };
         let fill = if s.root.is_some() {
@@ -129,7 +129,7 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
             roots.entry(n).or_default().push(cy);
         }
         for (i, &seat) in s.seats.iter().enumerate() {
-            let y = cy + i * 48 - (s.seats.len() - 1) * 24;
+            let y = cy + i * 70 - (s.seats.len() - 1) * 35;
             links += &edge(489, cy, 547, y, ink);
             let _ = write!(
                 nodes,
@@ -137,6 +137,18 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
                 y - 19
             );
             nodes += &text(586, y + 6, &format!("Key @{seat}"), 17, INK, true);
+            let copies = kits.iter().filter(|(_, keys)| keys.contains(&seat)).count();
+            if copies > 0 {
+                nodes += &plate(
+                    548,
+                    y + 37,
+                    &format!(
+                        "MK1 · {copies} {}",
+                        if copies == 1 { "kit" } else { "kits" }
+                    ),
+                    GREEN,
+                );
+            }
             outlets.push((seat, y));
         }
         cursor += h + 14;
@@ -189,7 +201,9 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
         nodes += &text(790, y + 20, &short(name, 14), 21, INK, true);
     }
     let footer = top + span + 28;
-    let height = footer + if plan.hot.is_some() { 91 } else { 49 };
+    let kit_lines: usize = kits.iter().map(|(_, k)| k.len().div_ceil(7).max(1)).sum();
+    let kit_bottom = footer + 58 + 27 * kit_lines;
+    let height = kit_bottom + if plan.hot.is_some() { 57 } else { 17 };
     let offset = if roots.is_empty() { 250 } else { 0 };
     let width = 1000 - offset;
     let mut svg = format!(
@@ -202,15 +216,33 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
     svg += &nodes;
     svg += "</g>";
     let _ = write!(svg, r##"<path d="M24 {footer}h952" stroke="#c9c8b9"/>"##);
-    svg += &plate(24, footer + 29, "Private backup", GREEN);
+    svg += &plate(24, footer + 29, "MR1 · wallet policy", GREEN);
     svg += &text(
-        205,
+        248,
         footer + 29,
-        "Public kit plates   ·   MR1 wallet policy   /   MK1 public key",
+        "Planned copies · one MR1 per listed kit",
         16,
         INK,
         false,
     );
+    let mut y = footer + 61;
+    for (kit, keys) in kits {
+        svg += &text(24, y, &short(kit, 22), 16, INK, true);
+        if keys.is_empty() {
+            svg += &text(248, y, "No MK1 plates", 16, INK, false);
+            y += 27;
+        } else {
+            for chunk in keys.chunks(7) {
+                let list = chunk
+                    .iter()
+                    .map(|j| format!("@{j}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                svg += &text(248, y, &format!("MK1 · {list}"), 16, GREEN, false);
+                y += 27;
+            }
+        }
+    }
     if let Some(hot) = &plan.hot {
         let parent = match &hot.parent {
             HotParent::Letter { letter, .. } => format!("Seed {letter}"),
@@ -226,7 +258,7 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan) -> String {
         };
         svg += &text(
             24,
-            footer + 68,
+            kit_bottom + 29,
             &format!(
                 "{parent}  →  {}’s phone wallet{backup}",
                 short(&model.sitting_holder(&hot.holder), 20)
