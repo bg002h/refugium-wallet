@@ -340,7 +340,10 @@ component StartFlowHeader inherits Rectangle {
         padding-right: Theme.sp-20;
         padding-bottom: Theme.sp-8;
         Text {
-            text: root.save-line == "" ? " " : root.save-line;
+            // Measure ordinary text even before the first edit. A space-only
+            // wrapped Text can measure two lines on the software renderer.
+            text: root.save-line == "" ? "Save once to turn on autosave." : root.save-line;
+            opacity: root.save-line == "" ? 0 : 1;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;
