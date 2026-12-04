@@ -1,3 +1,4 @@
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 //! Installed presentations. The chooser, dashboard switcher and preferences use the same IDs.
 use crate::ui::DesignOption;
 use slint::{ModelRc, VecModel};
