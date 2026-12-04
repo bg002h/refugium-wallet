@@ -143,6 +143,17 @@ pub fn wallet_descriptor(descs: &[WatchDescriptor], k: usize, e: u64) -> Option<
     })
 }
 
+/// The change descriptor of wallet (k, c): the one right after wallet (k, c)'s receive descriptor.
+pub(crate) fn change_descriptor(
+    descs: &[WatchDescriptor],
+    k: usize,
+    c: u64,
+) -> Option<&WatchDescriptor> {
+    let r = wallet_descriptor(descs, k, c)?;
+    let at = descs.iter().position(|w| std::ptr::eq(w, r))?;
+    descs.get(at + 1).filter(|w| w.change)
+}
+
 /// A number with comma separators.
 fn number(t: &str) -> Option<u64> {
     let digits: String = t.chars().filter(|c| *c != ',').collect();

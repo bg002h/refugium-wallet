@@ -292,13 +292,6 @@ fn change_request(
     })
 }
 
-/// The change descriptor of wallet (k, c): the one right after wallet (k, c)'s receive descriptor.
-fn change_descriptor(descs: &[WatchDescriptor], k: usize, c: u64) -> Option<&WatchDescriptor> {
-    let r = crate::wallet::wallet_descriptor(descs, k, c)?;
-    let at = descs.iter().position(|w| std::ptr::eq(w, r))?;
-    descs.get(at + 1).filter(|w| w.change)
-}
-
 /// The change address of wallet (k, c): Receive's steps 1 to 4 on its change descriptor.
 fn change_address(
     call: &BuildCall,
@@ -309,7 +302,7 @@ fn change_address(
     accept_deadline: bool,
 ) -> Result<String, Stop> {
     let name = crate::balance::wallet_name(&call.refuge, c);
-    let Some(chg) = change_descriptor(&call.descriptors, k, c) else {
+    let Some(chg) = crate::wallet::label::change_descriptor(&call.descriptors, k, c) else {
         return Err(Stop::Outcome(Outcome::NoMember { name }));
     };
     let mut found = None;

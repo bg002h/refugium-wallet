@@ -1311,10 +1311,10 @@ fn s4_path_summaries() {
         .map(|(who, k)| add_path(m, v, who, *k))
         .collect();
     let want = [
-        "Spending path 1: Multisig: Alice alone, any time",
-        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (382 to 468 days) after each deposit",
-        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (164 to 201 days) after each deposit",
-        "Spending path 4: Secondary heir: Carol alone, from 105,120 blocks after Mint, and 65,535 blocks (409 to 501 days) after each deposit",
+        "Spending path 1: Multisig: Alice alone, any time. With the applicable root and child passphrases, root 1 (Alice) can sign for Alice. Once this path opens, the root alone meets the threshold.",
+        "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (382 to 468 days) after each deposit. With the applicable root and child passphrases, root 1 (Alice) can sign for Alice. Once this path opens, the root alone meets the threshold.",
+        "Spending path 3: Primary heir: Bob alone, 26,280 blocks (164 to 201 days) after each deposit. With the applicable root and child passphrases, root 1 (Alice) can sign for Bob. Once this path opens, the root alone meets the threshold.",
+        "Spending path 4: Secondary heir: Carol alone, from 105,120 blocks after Mint, and 65,535 blocks (409 to 501 days) after each deposit. With the applicable root and child passphrases, root 1 (Alice) can sign for Carol. Once this path opens, the root alone meets the threshold.",
     ];
     for (id, w) in ids.iter().zip(want) {
         assert_eq!(m.path_row(*id), w);
@@ -4543,9 +4543,13 @@ fn s2_second_refuge_rows_numbers_and_templates() {
     let pe = add_path(&mut m, e, &[a], PathKind::Multisig);
     // The Vault's template and shapes block do not move with an Everyday before it.
     assert_eq!(m.template_text(v, G4_TIP), VAULT_TEMPLATE);
+    // Alice's seed grows from root 1: the row carries the shared-root custody sentence.
     assert_eq!(
         m.path_row(pe),
-        format!("Spending path 1: {}", m.path_summary(pe))
+        format!(
+            "Spending path 1: {}. With the applicable root and child passphrases, root 1 (Alice) can sign for Alice. Once this path opens, the root alone meets the threshold.",
+            m.path_summary(pe)
+        )
     );
     let ps = m.paths(v);
     for (j, p) in ps.iter().enumerate() {

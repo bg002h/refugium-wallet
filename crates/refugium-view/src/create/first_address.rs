@@ -234,32 +234,49 @@ fn steps(
     let Some(r) = crate::wallet::wallet_descriptor(&descriptors, k, e) else {
         return Ok(FirstOutcome::NoDescriptor);
     };
-    let raw = job
-        .call(
-            None,
-            Method::DeriveAddresses,
-            vec![json!(r.descriptor), json!([0, 0])],
-        )
-        .map_err(|_| Halt::Reply)?;
-    let core_address = serde_json::from_str::<Value>(raw.get())
-        .ok()
-        .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
-        .ok_or(Halt::Outcome(FirstOutcome::Unreadable(
-            Method::DeriveAddresses,
-        )))?;
-    let req = receive::request(inputs, (k, e), 0, tip, false).ok_or(Halt::Outcome(
-        FirstOutcome::Unreadable(Method::GetBlockchainInfo),
-    ))?;
-    let mut io = ScriptedIo::new("");
-    let o = api.address(req, crate::restore::session_network(), &mut io);
-    let shown = Shown::of(&o, &io);
-    let code = o.code();
-    let value = o.result.ok().and_then(|(_, a)| a);
-    Ok(match (code, value) {
-        (0, Some(a)) if a == core_address => FirstOutcome::Ready { address: a, shown },
-        (0, _) => FirstOutcome::Disagree { shown },
-        _ => FirstOutcome::Refused { shown },
-    })
+    let change_desc = crate::wallet::label::change_descriptor(&descriptors, k, e)
+        .ok_or(Halt::Outcome(FirstOutcome::NoDescriptor))?;
+    // Core's address at index 0 of one branch against mr's (receive, then change): a
+    // difference ends the job on the existing mismatch outcome.
+    let mut checked = |descriptor: &str, change: bool| {
+        let raw = job
+            .call(
+                None,
+                Method::DeriveAddresses,
+                vec![json!(descriptor), json!([0, 0])],
+            )
+            .map_err(|_| Halt::Reply)?;
+        let core_address = serde_json::from_str::<Value>(raw.get())
+            .ok()
+            .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
+            .ok_or(Halt::Outcome(FirstOutcome::Unreadable(
+                Method::DeriveAddresses,
+            )))?;
+        let mut req = receive::request(inputs, (k, e), 0, tip, false).ok_or(Halt::Outcome(
+            FirstOutcome::Unreadable(Method::GetBlockchainInfo),
+        ))?;
+        req.change = change;
+        let mut io = ScriptedIo::new("");
+        let o = api.address(req, crate::restore::session_network(), &mut io);
+        let shown = Shown::of(&o, &io);
+        let code = o.code();
+        let value = o.result.ok().and_then(|(_, a)| a);
+        match (code, value) {
+            (0, Some(a)) if a == core_address => Ok((a, shown)),
+            (0, _) => Err(Halt::Outcome(FirstOutcome::Disagree { shown })),
+            _ => Err(Halt::Outcome(FirstOutcome::Refused { shown })),
+        }
+    };
+    let (address, shown) = checked(&r.descriptor, false)?;
+    // A change mismatch shows the receive call's panel, never the change call's (Q4: the
+    // change address stays off the screen).
+    match checked(&change_desc.descriptor, true) {
+        Err(Halt::Outcome(FirstOutcome::Disagree { .. })) => {
+            return Err(Halt::Outcome(FirstOutcome::Disagree { shown }));
+        }
+        other => other?,
+    };
+    Ok(FirstOutcome::Ready { address, shown })
 }
 
 impl CreateModel {
@@ -374,6 +391,13 @@ impl CreateModel {
         }
         if outcome == FirstOutcome::Ended {
             return;
+        }
+        // A run that ends on anything but both branches agreeing un-ticks step 9. A run that
+        // ended with no reply returns above and leaves a saved tick; that tick alone holds
+        // back neither step 9's address (an in-memory Ready shows it) nor, through
+        // `receive_wait_for`, the Receive hand-outs.
+        if !matches!(outcome, FirstOutcome::Ready { .. }) {
+            m.late.first_address = false;
         }
         m.late.first = Some(FirstShown {
             outcome,
@@ -524,7 +548,16 @@ impl CreateModel {
                 .collect()
         };
         let m = self.minted.as_ref()?;
-        if lines(&m.view.strings) != lines(card) || lines(card).is_empty() || self.setup_done() {
+        // A saved tick (a reopened draft's) finishes the wait only once a change check ran in
+        // memory for the chosen wallet and both branches agreed (Astra Q10).
+        let checked = m.late.first.as_ref().is_some_and(|f| {
+            matches!(f.outcome, FirstOutcome::Ready { .. })
+                && f.wallet == (m.late.k as usize, m.late.e.unwrap_or(u64::MAX))
+        });
+        if lines(&m.view.strings) != lines(card)
+            || lines(card).is_empty()
+            || (self.setup_done() && checked)
+        {
             return None;
         }
         let first = (self.first_late_step()..=self.first_late_step() + 3)
