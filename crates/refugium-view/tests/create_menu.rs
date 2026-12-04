@@ -7975,3 +7975,23 @@ fn rw241_s2_i5_a_combined_mint_is_refused_when_the_shapes_file_cannot_be_written
     assert_eq!(m.job_text(), Some(TEXT));
     assert!(m.minted().is_none());
 }
+
+#[test]
+fn rw241_s2_i6_a_combined_draft_load_refuses_a_forged_sitting_block() {
+    // rw#240's resume checks run on a combined draft too: a preset entry has no sitting, so a
+    // hand-back or a half-written export in its draft is refused (the whole draft).
+    let m = rw241_two_presets();
+    let d: Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    assert_eq!(d["sitting"]["exported_to"], Value::Null, "{d}");
+    assert!(rw241_loads(&m, |_| {}));
+    assert!(!rw241_loads(&m, |v| {
+        v["sitting"]["exported_to"] = json!("/somewhere/plan.txt");
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["sitting"]["handback"] = json!("not a hand-back");
+    }));
+    assert!(!rw241_loads(&m, |v| {
+        v["sitting"]["plan"] = json!("not a plan");
+        v["sitting"]["exported_to"] = json!("/somewhere/plan.txt");
+    }));
+}
