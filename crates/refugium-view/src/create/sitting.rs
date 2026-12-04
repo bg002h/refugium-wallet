@@ -278,8 +278,9 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
             .filter(|key| key.make == plan::Make::GrownRoot(expected.number))
             .filter_map(|key| key.letter)
             .collect();
-        if letters.is_empty()
-            || expected.number != returned.number
+        // No `letters.is_empty()` clause: a plan root with no grown key does not parse (mr-codec
+        // plan.rs:399 and :760-791 at the codec pin; SPEC_w2 §W2-3), so `letters` is never empty.
+        if expected.number != returned.number
             || expected.letters != returned.letters
             || returned.children.len() != letters.len()
             || !letters.iter().all(|letter| {

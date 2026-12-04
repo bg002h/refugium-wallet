@@ -65,8 +65,6 @@ pub enum FirstOutcome {
     Ready {
         /// The address.
         address: String,
-        /// Independently checked change address at index zero.
-        change: String,
         /// mr's panel.
         shown: Shown,
     },
@@ -238,6 +236,8 @@ fn steps(
     };
     let change_desc = crate::wallet::label::change_descriptor(&descriptors, k, e)
         .ok_or(Halt::Outcome(FirstOutcome::NoDescriptor))?;
+    // Core's address at index 0 of one branch against mr's (receive, then change): a
+    // difference ends the job on the existing mismatch outcome.
     let mut checked = |descriptor: &str, change: bool| {
         let raw = job
             .call(
@@ -268,12 +268,8 @@ fn steps(
         }
     };
     let (address, shown) = checked(&r.descriptor, false)?;
-    let (change, _) = checked(&change_desc.descriptor, true)?;
-    Ok(FirstOutcome::Ready {
-        address,
-        change,
-        shown,
-    })
+    checked(&change_desc.descriptor, true)?;
+    Ok(FirstOutcome::Ready { address, shown })
 }
 
 impl CreateModel {
@@ -389,10 +385,9 @@ impl CreateModel {
         if outcome == FirstOutcome::Ended {
             return;
         }
-        if !matches!((&m.late.first, &outcome),
-            (Some(old), FirstOutcome::Ready { address, change, .. })
-            if matches!(&old.outcome, FirstOutcome::Ready { address: a, change: c, .. } if a == address && c == change))
-        {
+        // A run that does not end with both branches agreeing un-ticks step 9: a saved tick
+        // (a reopened draft's) never stands in for a change check that failed or did not run.
+        if !matches!(outcome, FirstOutcome::Ready { .. }) {
             m.late.first_address = false;
         }
         m.late.first = Some(FirstShown {
@@ -426,31 +421,14 @@ impl CreateModel {
         };
         let panel = |s: &Shown| s.panel().lines().iter().map(|l| l.text.clone()).collect();
         match &f.outcome {
-            FirstOutcome::Ready {
-                address,
-                change,
-                shown,
-            } => {
+            FirstOutcome::Ready { address, shown } => {
                 v.address = Some(address.clone());
                 v.tick_shown = true;
                 v.copy_enabled = m.late.first_address;
                 v.copy_reason = (!m.late.first_address).then_some(FIRST_ADDRESS_COPY_WAITS);
                 let id: String = m.view.set_id.chars().take(8).collect();
                 let name = format!("{id}-r{}e{}s0", m.late.k, m.late.e.unwrap_or(0));
-                v.under_address = Some(format!(
-                    "{}\nFirst change address (index 0): {change}",
-                    fill(FIRST_ADDRESS_UNDER, &[("<NAME>", &name)])
-                ));
-                if let Some(refuge) = self.plane.ordered().get(m.late.k as usize) {
-                    for path in self.plane.paths(refuge.id) {
-                        if let Some(custody) = self.root_custody(path) {
-                            v.lines.push(format!(
-                                "Spending path {}. {custody}",
-                                self.plane.path_number(path).unwrap_or(0)
-                            ));
-                        }
-                    }
-                }
+                v.under_address = Some(fill(FIRST_ADDRESS_UNDER, &[("<NAME>", &name)]));
                 v.panel = panel(shown);
             }
             FirstOutcome::Disagree { shown } => {

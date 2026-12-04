@@ -1169,7 +1169,7 @@ fn c69p_b_step_record_replaced() {
         rec,
         serde_json::json!({
             "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
-            "tip": null, "seats": [], "first_address": false, "change_address": false, "live": false,
+            "tip": null, "seats": [], "first_address": false, "live": false,
             "done": [false, false, false, false], "misengraved": [],
             "seeds": [], "md1": false, "end": null, "card_checked": false
         })
@@ -1659,18 +1659,15 @@ fn c69p_d_head() {
     );
     assert_eq!(
         cr::FIRST_ADDRESS_INTRO,
-        "Check the first receive and change addresses of this wallet on a registered signer before depositing."
+        "The first deposit address of this Refugium, shown on a registered signer and ticked against this screen."
     );
     let v = m.first_address_view(&node).unwrap();
     assert_eq!(v.button_label, "Show the first address");
-    assert_eq!(
-        v.tick_label,
-        "My signer shows both the receive and change addresses"
-    );
+    assert_eq!(v.tick_label, "My signer shows this same address");
     assert!(v.button_enabled && v.address.is_none() && !v.tick_shown);
     assert_eq!(
         cr::FIRST_ADDRESS_COPY_WAITS,
-        "Copy waits until you have checked both addresses on your signer."
+        "Copy waits until your signer shows this same address."
     );
     // A Build my own card with two refuges: step 10 is the same page and has no refuge picker
     // (the field does not exist: the choice is step 9's, Register signers).
@@ -2372,7 +2369,66 @@ fn create_finish_preserves_seat_checks_on_extra_plate_labels() {
 }
 
 #[test]
-fn inconsistent_change_clears_a_previously_confirmed_address_pair() {
+fn codex_rw_change_unverified_step9_refuses_a_differing_change_address() {
+    // Core's receive address at index 0 equals mr's; Core's change address at index 0 is
+    // another (here the receive address): step 9 ends on the existing mismatch outcome
+    // (T-RH-05), shows no address and cannot be ticked. No other text, no step-record change.
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    let record = m.step_record().unwrap().to_bytes();
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &address, &address, tip);
+    m.finish_first_address(&mut node, done);
+    assert_eq!(node.running(), None, "the node's lock is given back");
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.tick_shown && !v.copy_enabled);
+    assert!(
+        v.lines
+            .iter()
+            .any(|l| l.contains("derived different addresses")),
+        "{:?}",
+        v.lines
+    );
+    m.set_first_address_tick(true);
+    assert!(
+        !m.first_address_ticked(),
+        "no tick for a pair Core disputes"
+    );
+    assert_eq!(m.step_record().unwrap().to_bytes(), record);
+}
+
+#[test]
+fn codex_rw_change_unverified_step9_asks_core_for_both_branches() {
+    // The agreeing pair: the job makes two `deriveaddresses` calls, receive then change, and
+    // the screen is the unchanged receive-address screen.
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    let before = sc.calls().len();
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    let calls = sc.calls()[before..].to_vec();
+    assert_eq!(
+        calls
+            .iter()
+            .filter(|c| **c == refugium_node::core::Method::DeriveAddresses)
+            .count(),
+        2,
+        "{calls:?}"
+    );
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address.as_deref(), Some(address.as_str()));
+    assert!(v.tick_shown);
+}
+
+#[test]
+fn codex_rw_change_unverified_reopened_tick_needs_a_change_check_in_memory() {
+    // A draft saved after a good run and a tick, then opened again: the saved tick alone
+    // hands out and copies nothing; a run whose change address Core disputes un-ticks step 9
+    // and still shows nothing; a run whose two branches agree shows the address with the
+    // saved tick standing (the change check has run in memory for this descriptor).
     let (mut m, mut node, sc) = preset_step9();
     let tip = m.mint_replay().unwrap().tip;
     let tip = (tip.blocks, tip.mediantime);
@@ -2380,19 +2436,78 @@ fn inconsistent_change_clears_a_previously_confirmed_address_pair() {
     c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
     m.set_first_address_tick(true);
     assert!(m.first_address_ticked());
+    let rec = m.step_record().unwrap().to_bytes();
 
-    let mut legacy: serde_json::Value =
-        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
-    legacy.as_object_mut().unwrap().remove("change_address");
-    assert!(
-        !cr::late::StepRecord::from_bytes(&serde_json::to_vec(&legacy).unwrap())
-            .unwrap()
-            .first_address
-    );
+    // Opened again: the tick is kept, but nothing is shown or copyable.
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.copy_enabled, "the saved tick alone enables no copy");
 
+    // The run: receive matches, change differs.
     let done = c69::first_addresses_done(&mut m, &mut node, &sc, &address, &address, tip);
     m.finish_first_address(&mut node, done);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.tick_shown && !v.copy_enabled);
+    assert!(
+        v.lines
+            .iter()
+            .any(|l| l.contains("derived different addresses")),
+        "{:?}",
+        v.lines
+    );
+    assert!(
+        !m.first_address_ticked(),
+        "a refused change check un-ticks step 9"
+    );
+    assert!(!m.step_record().unwrap().first_address);
+
+    // Opened again once more, and the run agrees on both branches: the address shows.
+    m.apply_step_record(Some(&rec));
+    c69::run_first_address(&mut m, &mut node, &sc, &address, tip);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address.as_deref(), Some(address.as_str()));
+    assert!(m.first_address_ticked() && v.copy_enabled);
+}
+
+#[test]
+fn codex_rw_change_unverified_unreadable_change_reply_refuses() {
+    // Core's change derivation answers something that is not an address list: step 9 ends
+    // on the existing unreadable outcome, shows no address and cannot be ticked.
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let address = c69::expected_address(&m);
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(tip.0, tip.1),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address]),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!(null),
+    );
+    let call = m.begin_first_address(&mut node).expect("the job starts");
+    let api = m.epoch_api();
+    let mut core = sc.clone();
+    let done = c69::big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &c69::CLOCK,
+            &*api,
+            &refugium_view::restore::check::RealApi,
+        )
+    });
+    m.finish_first_address(&mut node, done);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.tick_shown);
+    m.set_first_address_tick(true);
     assert!(!m.first_address_ticked());
-    let view = m.first_address_view(&node).unwrap();
-    assert!(!view.copy_enabled && !view.tick_shown && view.address.is_none());
 }

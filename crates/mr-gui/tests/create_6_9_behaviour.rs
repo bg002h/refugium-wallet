@@ -819,14 +819,14 @@ fn c69_first_address_handout() {
     assert_eq!(
         b.get_first_under(),
         format!(
-            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.\nFirst change address (index 0): {change}",
+            "On your signer: Address Explorer, then {}-r0e0s0. Its first address (index 0) must be this one.",
             &id[..8]
         )
     );
     assert!(!b.get_first_copy_enabled());
     assert_eq!(
         b.get_first_copy_reason(),
-        "Copy waits until you have checked both addresses on your signer."
+        "Copy waits until your signer shows this same address."
     );
     // A Core that derives another address: T-RH-05, no address, no tick.
     let sc2 = script();

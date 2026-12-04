@@ -4173,3 +4173,115 @@ fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
     saved["sitting"]["handback"] = json!(incomplete);
     assert!(!CreateModel::new().from_draft(&serde_json::to_vec(&saved).unwrap()));
 }
+
+/// Export the example and read `text` as its hand-back: what W2-HB-04's `<what differs>` says.
+fn refused_for_what_differs(text: &str) -> String {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, text).unwrap();
+    let ReadOutcome::Refused(shown) = ex.m.read_handback(None) else {
+        panic!("a hand-back that does not answer the plan was read");
+    };
+    assert!(ex.m.handback_bytes().is_none());
+    let (head, tail) = W2_HB_04.split_once("<what differs>").unwrap();
+    let head = head.replace("<path>", &hb.display().to_string());
+    shown
+        .strip_prefix(&head)
+        .and_then(|rest| rest.strip_suffix(tail))
+        .unwrap_or_else(|| panic!("not W2-HB-04: {shown}"))
+        .to_owned()
+}
+
+#[test]
+fn codex_rw_handback_consistency_import_root_count() {
+    let extra = handback_with(|h| {
+        let mut second = h.roots[0].clone();
+        second.number = 2;
+        h.roots.push(second);
+    });
+    assert_eq!(
+        refused_for_what_differs(&extra),
+        "its number of roots differs from the plan"
+    );
+}
+
+#[test]
+fn codex_rw_handback_consistency_import_child_records() {
+    let differs = "root 1's child records differ from its planned keys";
+    // A planned child with no child line.
+    let missing = handback_with(|h| {
+        h.roots[0].children.pop();
+    });
+    assert_eq!(refused_for_what_differs(&missing), differs);
+    // A child line for a fingerprint the planned key B does not have.
+    let foreign = handback_with(|h| {
+        h.roots[0].children[0].fingerprint = "deadbeef".to_owned();
+    });
+    assert_eq!(refused_for_what_differs(&foreign), differs);
+    // The same letter twice, the other planned child absent.
+    let twice = handback_with(|h| {
+        let first = h.roots[0].children[0].clone();
+        h.roots[0].children[1] = first;
+    });
+    assert_eq!(refused_for_what_differs(&twice), differs);
+    // A key B (and its records) at another fingerprint than its child line.
+    let record = handback_with(|h| {
+        h.keys[0].fingerprint = "deadbeef".to_owned();
+        h.keys[0].records[0].fingerprint = "deadbeef".to_owned();
+    });
+    assert_eq!(refused_for_what_differs(&record), differs);
+}
+
+/// The example's saved draft with the hand-back replaced by `text` and nothing else changed.
+fn draft_with_handback(text: &str) -> Vec<u8> {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let mut saved = draft_json(&ex.m);
+    saved["sitting"]["handback"] = json!(text);
+    serde_json::to_vec(&saved).unwrap()
+}
+
+#[test]
+fn codex_rw_handback_consistency_resume_checks() {
+    // The control: the fixture itself resumes.
+    assert!(CreateModel::new().from_draft(&draft_with_handback(HANDBACK_FIXTURE)));
+    // Each failing hand-back is T14: `from_draft` false (the model is left as it was; no text).
+    let refused = |text: &str| {
+        let mut m = CreateModel::new();
+        let before = m.to_draft();
+        let loaded = m.from_draft(&draft_with_handback(text));
+        assert_eq!(m.to_draft(), before, "a T14 draft leaves the model alone");
+        loaded
+    };
+    // Another plan's id.
+    assert!(!refused(&HANDBACK_FIXTURE.replacen(
+        "plan-id 2290d2c2",
+        "plan-id 2290d2c3",
+        1
+    )));
+    // Another network.
+    assert!(!refused(&HANDBACK_FIXTURE.replacen(
+        "network signet",
+        "network testnet",
+        1
+    )));
+    // Another plan's digest.
+    let sha = sha_hex(PLAN_FIXTURE.as_bytes());
+    assert!(!refused(&HANDBACK_FIXTURE.replacen(
+        &sha,
+        &format!("0{}", &sha[1..]),
+        1
+    )));
+    // Answers another plan: a child record missing (the number of roots and the
+    // children are the new checks; the key checks were there before).
+    assert!(!refused(&handback_with(|h| {
+        h.roots[0].children.clear();
+    })));
+    assert!(!refused(&handback_with(|h| {
+        let mut second = h.roots[0].clone();
+        second.number = 2;
+        h.roots.push(second);
+    })));
+}

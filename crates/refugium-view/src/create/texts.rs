@@ -1111,12 +1111,11 @@ pub const SAVE_TWICE: &str = "Save this work twice: one copy for the online comp
 /// T-CE-26: step 9's button.
 pub const FIRST_ADDRESS_BUTTON: &str = "Show the first address";
 /// T-CE-27: step 9's tick.
-pub const FIRST_ADDRESS_TICK: &str = "My signer shows both the receive and change addresses";
+pub const FIRST_ADDRESS_TICK: &str = "My signer shows this same address";
 /// T-CE-28: Copy's reason while the tick is not ticked.
-pub const FIRST_ADDRESS_COPY_WAITS: &str =
-    "Copy waits until you have checked both addresses on your signer.";
+pub const FIRST_ADDRESS_COPY_WAITS: &str = "Copy waits until your signer shows this same address.";
 /// T-CE-31: step 9's intro.
-pub const FIRST_ADDRESS_INTRO: &str = "Check the first receive and change addresses of this wallet on a registered signer before depositing.";
+pub const FIRST_ADDRESS_INTRO: &str = "The first deposit address of this Refugium, shown on a registered signer and ticked against this screen.";
 /// T-CE-32: under the address.
 pub const FIRST_ADDRESS_UNDER: &str =
     "On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one.";
