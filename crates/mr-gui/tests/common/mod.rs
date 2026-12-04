@@ -713,6 +713,11 @@ pub fn c69_reach_step9(
         refugium_node::core::Method::DeriveAddresses,
         serde_json::json!([address.clone()]),
     );
+    // The change branch's check (index 0): the same seam hands out the same fixture address.
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!([address.clone()]),
+    );
     by_role_button(app, "Show the first address").invoke_accessible_default_action();
     settle(app);
     app.global::<mr_gui::ui::CreateBridge>()
