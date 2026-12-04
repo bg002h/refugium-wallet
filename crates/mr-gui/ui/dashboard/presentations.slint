@@ -1,3 +1,4 @@
+import { LockSymbol } from "lock-symbol.slint";
 import { WalletEntry } from "wallet-entry.slint";
 import { EpochRegister } from "epoch-register.slint";
 import { RefugeLabel } from "refuge-label.slint";
@@ -16,46 +17,67 @@ component Caption inherits Text {
     wrap: word-wrap;
 }
 
+component OrderMenu inherits VerticalLayout {
+    in-out property <bool> expanded;
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: GridBridge.order-word; spoken: GridBridge.order-name;
+            expandable: true; expanded: root.expanded;
+            clicked => { root.expanded = !root.expanded; }
+        }
+    }
+    if root.expanded: VerticalLayout {
+        for choice[i] in GridBridge.order-items: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: choice; primary: GridBridge.order-checked == i;
+                clicked => { GridBridge.choose-order(i); root.expanded = false; }
+            }
+        }
+    }
+}
+
 component EpochMatrix inherits VerticalLayout {
     in property <bool> tiles;
     in property <length> available;
     property <int> capacity: max(1, min(5, floor((root.available - 194px) / (root.tiles ? 224px : 168px))));
     property <int> requested <=> GridBridge.register-column;
     property <int> first-column: min(root.requested, max(0, GridBridge.footer.length - root.capacity));
-    property <length> label-width: min(230px, root.available * 0.43);
+    property <length> label-width: min(root.available * (root.tiles ? 0.21 : 0.29), root.available < 700px ? 166px : 320px);
     property <int> count: min(root.capacity, GridBridge.footer.length);
     property <length> col-width: (root.available - root.label-width) / max(1, root.count);
     spacing: root.tiles ? Theme.sp-12 : Theme.sp-4;
+    property <bool> reordering;
     HorizontalLayout {
-        Rectangle { width: root.label-width; Caption { text: "Refuges"; vertical-alignment: center; } }
-        for i in root.count: VerticalLayout {
-            width: root.col-width;
-            padding-left: Theme.sp-8;
-            if GridBridge.footer[root.first-column + i].shared-date != "": Caption { text: GridBridge.footer[root.first-column + i].shared-date; font-family: Theme.mono; }
-            Heading { font-size: Theme.fs-h-card; text: GridBridge.footer[root.first-column + i].epoch-title; wrap: word-wrap; }
+        OrderMenu { expanded <=> root.reordering; width: root.label-width; visible: !GridBridge.single;
+        }
+        for i in root.count: Caption {
+            width: root.col-width; vertical-alignment: center; font-family: Theme.mono;
+            text: GridBridge.footer[root.first-column+i].register-date != "" ? GridBridge.footer[root.first-column+i].register-date : GridBridge.footer[root.first-column+i].epoch-title;
         }
     }
     for refuge[row-index] in GridBridge.rows: Rectangle {
-        min-height: row-content.preferred-height;
-        background: root.tiles ? Theme.card : transparent;
+        min-height: max(root.tiles ? 146px : 78px,row-content.preferred-height);
+        background: root.tiles ? Theme.colors.cards-row : transparent;
         border-width: root.tiles ? 1px : 0px;
         border-color: Theme.line-soft;
         if !root.tiles: Rectangle { x: 0px; y: 0px; height: 1px; background: Theme.line-soft; }
-        if root.tiles: Rectangle { x: 0px; y: 0px; width: 3px; background: Theme.ice; }
+        if root.tiles: Rectangle { x: 0px; y: 0px; width: 3px; background: Theme.colors.cards-accent; }
         row-content := HorizontalLayout {
-            RefugeLabel { index: row-index; width: root.label-width; refuge: refuge; }
+            RefugeLabel { summary: true; reorder-controls: root.reordering; index: row-index; width: root.label-width; refuge: refuge; }
             for i in root.count: VerticalLayout {
                 width: root.col-width;
                 padding: root.tiles ? Theme.sp-6 : 0px;
                 alignment: center;
                 for c in refuge.cells: VerticalLayout {
-                    if c.e == GridBridge.footer[root.first-column + i].epoch: WalletEntry { cell: c; tile: root.tiles; relative-lock: refuge.wait; }
+                    if c.e == GridBridge.footer[root.first-column + i].epoch: WalletEntry { cell: c; tile: root.tiles; compact: !root.tiles; }
                 }
             }
         }
     }
-    Rectangle { height: 2px; background: Theme.control-edge; }
-    HorizontalLayout {
+    if root.tiles: Rectangle { height: 2px; background: Theme.control-edge; }
+    if root.tiles: HorizontalLayout {
         Rectangle { width: root.label-width; min-height: total.preferred-height; total := Caption { text: root.tiles ? "Epoch totals" : "Column totals"; } }
         for i in root.count: VerticalLayout {
             width: root.col-width;
@@ -85,42 +107,50 @@ component WalletCards inherits EpochMatrix {
     }
 }
 
-component AttentionList inherits Rectangle {
-    min-height: content.preferred-height;
-    background: Theme.panel-raised;
-    border-radius: Theme.r-12;
-    content := VerticalLayout {
-        padding: Theme.sp-16;
-        spacing: Theme.sp-8;
-        Heading { text: "Which wallets need attention?"; font-size: Theme.fs-title-wallet; wrap: word-wrap; }
-        for row in GridBridge.rows: VerticalLayout {
-            for cell in row.cells: HorizontalLayout {
-                alignment: start;
-                if cell.tag-kind >= 2 && cell.tag-kind <= 4: attention := IceButton {
-                    property <bool> returning: GridBridge.return-attention && GridBridge.attention-k == cell.k && GridBridge.attention-e == cell.e;
-                    function restore-focus() {
-                        if (self.returning) {
-                            self.focus();
-                            GridBridge.return-attention = false;
-                            GridBridge.attention-k = -1;
+component AttentionList inherits VerticalLayout {
+    in property <length> available;
+    for row in GridBridge.rows: VerticalLayout {
+        for cell in row.cells: VerticalLayout {
+            if cell.tag-kind >= 2 && cell.tag-kind <= 4: Rectangle {
+                background: Theme.nav-active; border-radius: Theme.r-8;
+                min-height: max(126px,notice.preferred-height);
+                notice := GridLayout {
+                    padding: Theme.sp-16; spacing: Theme.sp-12;
+                    LockSymbol { row: 0; col: 0; background: transparent; width: 60px; height: 60px; wait: cell.wait; numeral: cell.numeral; }
+                    VerticalLayout {
+                        row: 0; col: 1; horizontal-stretch: 1; alignment: center; spacing: Theme.sp-6;
+                        Heading { text: row.name + " · " + cell.tag; font-family: "Liberation Serif"; font-size: Theme.fs-title-wallet; wrap: word-wrap; }
+                        Caption { text: (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.station-reading + " · " + cell.amount + " " + cell.unit; }
+                    }
+                    HorizontalLayout {
+                        row: root.available >= 720px ? 0 : 1; col: root.available >= 720px ? 2 : 1; alignment: center;
+                        attention := IceButton {
+                            property <bool> returning: GridBridge.return-attention && GridBridge.attention-k == cell.k && GridBridge.attention-e == cell.e;
+                            function restore-focus() {
+                                if (self.returning) {
+                                    self.focus();
+                                    GridBridge.return-attention = false;
+                                    GridBridge.attention-k = -1;
+                                }
+                            }
+                            init => { self.restore-focus(); }
+                            changed returning => { self.restore-focus(); }
+                            primary: true;
+                            label: "Inspect wallet →";
+                            spoken: row.name + " · " + (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.tag;
+                            clicked => {
+                                GridBridge.attention-k = cell.k;
+                                GridBridge.attention-e = cell.e;
+                                GridBridge.keep = true;
+                                ShellBridge.open-wallet(cell.k, cell.e, cell.refuge);
+                            }
                         }
                     }
-                    init => { self.restore-focus(); }
-                    changed returning => { self.restore-focus(); }
-                    primary: true;
-                    label: row.name + " · " + (cell.origin ? "Origin" : "Epoch " + cell.numeral) + " · " + cell.tag;
-                    clicked => {
-                        GridBridge.attention-k = cell.k;
-                        GridBridge.attention-e = cell.e;
-                        GridBridge.keep = true;
-                        ShellBridge.open-wallet(cell.k, cell.e, cell.refuge);
-                    }
                 }
-                Rectangle { horizontal-stretch: 1; height: 0px; }
             }
         }
-        if GridBridge.attention-count == 0: Caption { text: "No wallet in the displayed epochs is flagged for action."; }
     }
+    if GridBridge.attention-count == 0: Caption { text: "No wallet in the displayed epochs is flagged for action."; }
 }
 
 // Route composition belongs here. Presentations read the same rows and open the same wallets.
@@ -137,6 +167,31 @@ export component DashboardPresentation inherits VerticalLayout {
     }
     if Theme.register: EpochRegister { available: root.available; }
     if Theme.station-map: StationMap { available: root.available; }
+    if Theme.guided || Theme.cards: VerticalLayout {
+        spacing: Theme.sp-12;
+        Caption { text: Theme.cards ? "REFUGIUM / DASHBOARD" : "DASHBOARD / NEXT OPENING"; font-family: Theme.mono; }
+        GridLayout {
+            spacing: Theme.sp-8;
+            VerticalLayout {
+                row: 0; col: 0; horizontal-stretch: 1;
+                Heading { text: Theme.cards ? "Wallet timeline" : "Which wallet needs attention?"; font-family: Theme.guided ? "Liberation Serif" : Theme.display; font-size: root.available < 700px ? Theme.fs-title-page : 48px; font-weight: Theme.cards && !Theme.colors.light ? 700 : 400; wrap: word-wrap; }
+                if Theme.cards: Caption { text: "Each row is a refuge. Follow its wallets through time."; }
+            }
+            if Theme.cards: VerticalLayout {
+                row: root.available < 700px ? 1 : 0; col: root.available < 700px ? 0 : 1; alignment: center;
+                Heading { text: GridBridge.footer-total; font-family: Theme.mono; font-size: Theme.fs-title-wallet; }
+                Caption { text: "Across all refuges"; }
+            }
+        }
+    }
+    if Theme.guided: AttentionList { available: root.available; }
+    if Theme.guided: Rectangle { height: Theme.sp-16; }
+    if Theme.guided: HorizontalLayout {
+        Caption { text: "ALL REFUGES"; font-family: Theme.mono; horizontal-stretch: 1; }
+        Caption { text: GridBridge.footer-total + " total"; font-family: Theme.mono; }
+    }
+    if Theme.guided: EpochMatrix { available: root.available; }
+    if Theme.cards: WalletCards { available: root.available; }
     GridLayout {
         spacing: Theme.sp-8;
         VerticalLayout {
@@ -155,31 +210,10 @@ export component DashboardPresentation inherits VerticalLayout {
                 }
             }
         }
-        if (!Theme.map || Theme.station-map) && !GridBridge.single: order-controls := VerticalLayout {
+        if (Theme.register || Theme.station-map) && !GridBridge.single: OrderMenu {
             row: root.available < 700px ? 1 : 0; col: root.available < 700px ? 0 : 1;
-            property <bool> expanded;
-            HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: GridBridge.order-word; spoken: GridBridge.order-name;
-                    expandable: true; expanded: order-controls.expanded;
-                    clicked => { order-controls.expanded = !order-controls.expanded; }
-                }
-            }
-            if order-controls.expanded: VerticalLayout {
-                for choice[i] in GridBridge.order-items: HorizontalLayout {
-                    alignment: start;
-                    IceButton {
-                        label: choice; primary: GridBridge.order-checked == i;
-                        clicked => { GridBridge.choose-order(i); order-controls.expanded = false; }
-                    }
-                }
-            }
         }
         Rectangle { row: 0; col: 2; horizontal-stretch: 1; }
     }
-    if Theme.guided: AttentionList { }
     if Theme.map && !Theme.station-map: GridPanel { }
-    if Theme.guided: EpochMatrix { available: root.available; }
-    if Theme.cards: WalletCards { available: root.available; }
 }

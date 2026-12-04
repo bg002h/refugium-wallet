@@ -17,6 +17,7 @@ global LabelDrag {
 
 export component RefugeLabel inherits Rectangle {
     in property <int> index;
+    in property <bool> summary;
     in property <bool> schematic;
     in property <bool> index-entry;
     property <bool> dragging;
@@ -75,15 +76,16 @@ export component RefugeLabel inherits Rectangle {
         spacing: Theme.sp-4;
         HorizontalLayout {
             spacing: Theme.sp-6;
-            if !root.index-entry && !root.schematic && root.refuge.wait: StopwatchIcon { }
-            if !root.index-entry && !root.schematic && !root.refuge.wait: CalendarIcon { }
-            if root.schematic && !GridBridge.single: Caption { text: "⠿"; }
+            if !root.index-entry && !root.schematic && !root.summary && root.refuge.wait: StopwatchIcon { }
+            if !root.index-entry && !root.schematic && !root.summary && !root.refuge.wait: CalendarIcon { }
+            if (root.schematic || root.summary) && !GridBridge.single: Caption { text: "⠿"; }
             if root.index-entry: Caption { text: "⠿"; vertical-alignment: center; }
             if root.index-entry: LockSymbol { wait: root.refuge.wait; width: 32px; height: 32px; }
             Heading { text: root.refuge.name; font-size: Theme.fs-h-card; wrap: word-wrap; horizontal-stretch: 1; }
         }
-        if !root.index-entry: Caption { text: root.schematic ? (root.refuge.wait ? "Per-deposit wait" : root.refuge.rule) : root.refuge.rule; }
-        if !root.schematic: Caption { text: root.refuge.total; font-family: Theme.mono; }
+        if root.summary && Theme.cards: Caption { text: root.refuge.wait ? "Relative waits" : "Absolute dates"; }
+        if !root.summary && !root.index-entry: Caption { text: root.schematic ? (root.refuge.wait ? "Per-deposit wait" : root.refuge.rule) : root.refuge.rule; }
+        if !root.schematic && (!root.summary || Theme.cards): Caption { text: root.refuge.total; font-family: Theme.mono; }
         if !GridBridge.single && root.reorder-controls: HorizontalLayout {
             alignment: start;
             for down in [false, true]: IceButton {

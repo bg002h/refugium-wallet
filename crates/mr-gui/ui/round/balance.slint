@@ -267,13 +267,14 @@ export component BalanceScreen inherits RoundPage {
     callback back();
     mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);
     in property <length> available;
+    property <length> grid-inset: GridBridge.shown && (Theme.cards || Theme.guided) ? clamp(root.available * 0.045, Theme.sp-16, 72px) : Theme.page-inset;
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.page-inset;
+        padding: root.grid-inset;
         spacing: Theme.sp-18;
         alignment: start;
         // The eyebrow above the title (board D1, architect Q25).
-        if !GridBridge.shown || (!Theme.station-map && !Theme.register): Text {
+        if !GridBridge.shown || !Theme.compact-grid: Text {
             text: SaveLoadBridge.dashboard-eyebrow;
             font-family: Theme.body;
             font-size: Theme.body-min;
@@ -282,25 +283,6 @@ export component BalanceScreen inherits RoundPage {
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         if !GridBridge.shown || (Theme.map && !Theme.station-map): BalanceHeader { inline-actions: root.available >= 1100px; }
-        if GridBridge.shown && Theme.cards: GridLayout {
-            property <bool> wide: root.available >= 860px;
-            spacing: Theme.sp-8;
-            PageTitle {
-                row: 0; col: 0; horizontal-stretch: 1;
-                text: "Wallet timeline"; font-weight: 400; letter-spacing: 0px;
-            }
-            Text {
-                row: parent.wide ? 0 : 1; col: parent.wide ? 1 : 0;
-                text: BalanceBridge.total-line; font-family: Theme.mono; font-size: Theme.fs-h-card;
-                color: Theme.text; wrap: word-wrap; vertical-alignment: center;
-                horizontal-alignment: parent.wide ? right : left;
-            }
-        }
-        if GridBridge.shown && Theme.guided: VerticalLayout {
-            spacing: Theme.sp-4;
-            PageTitle { text: "Wallet review"; }
-            Muted { text: BalanceBridge.total-line; }
-        }
         if BalanceBridge.offer-note != "": offer-note := SelectableNotice { text: BalanceBridge.offer-note; font-size: Theme.body-size; }
         // D2 (boards win): with no read, the panel's text and its buttons stand in one card headed
         // "Your refuges on one time line"; node synced, Recheck balance is there too (frames 4 and 5).
@@ -350,7 +332,7 @@ export component BalanceScreen inherits RoundPage {
         // The grid (design/SPEC_grid.md): only with a read with amounts (GR-3.1).
         // The arrival banners above the panel (GR-12), the key below it (GR-13.3).
         if GridBridge.shown && (GridBridge.main-shown || GridBridge.var-shown): GridBanners { }
-        if GridBridge.shown: DashboardPresentation { available: root.available - 2 * Theme.page-inset; }
+        if GridBridge.shown: DashboardPresentation { available: root.available - 2 * root.grid-inset; }
         if GridBridge.shown && (!Theme.map || Theme.station-map) && GridBridge.earlier-button != "": HorizontalLayout {
             alignment: start;
             IceButton { label: GridBridge.earlier-button; clicked => { GridBridge.toggle-earlier(); } }
@@ -394,7 +376,7 @@ export component BalanceScreen inherits RoundPage {
                 color: Theme.text;
             }
         }
-        if (Theme.station-map || Theme.register) && GridBridge.shown: HorizontalLayout {
+        if Theme.compact-grid && GridBridge.shown: HorizontalLayout {
             alignment: start;
             IceButton { label: "Back to start"; clicked => { root.back(); } }
         }

@@ -231,7 +231,7 @@ export component RailFrame inherits Rectangle {
         y: 0px;
         width: Theme.rail-w;
         height: root.height;
-        background: Theme.station-map ? Theme.panel-deep : Theme.rail-fill;
+        background: Theme.station-map || Theme.guided ? Theme.panel-deep : Theme.rail-fill;
         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
         VerticalLayout {
             padding: Theme.sp-8;

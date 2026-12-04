@@ -213,11 +213,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
     }
-    if mode == "Register" || (mode == "Map" && palette == "Paper") {
+    if mode != "Map" || palette == "Paper" {
         use refugium_view::balance::FirstEpoch;
         use refugium_view::dashboard::grid::date_unix;
-        read.epochs.mediantime =
-            u64::try_from(date_unix("2026-12-15").ok_or("invalid gallery date")? - 39_420 * 600)?;
+        read.epochs.mediantime = u64::try_from(
+            date_unix("2026-12-15").ok_or("invalid gallery date")?
+                - if mode == "Cards" || mode == "Guided" {
+                    144 * 600
+                } else {
+                    39_420 * 600
+                },
+        )?;
         read.epochs.d.fill(FirstEpoch::Epoch(2));
         for wallet in &mut read.wallets {
             if wallet.e == 0 {
@@ -241,6 +247,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let grid = app.global::<GridBridge>();
     assert!(grid.get_shown());
     save("dashboard")?;
+    if mode == "Cards" || mode == "Guided" {
+        let size = if mode == "Cards" {
+            (1380, 845)
+        } else {
+            (1200, 748)
+        };
+        for (name, size) in [("reference", size), ("narrow", (600, 850))] {
+            screenshot::write_png(
+                &screenshot::capture(&window, size, 1.),
+                &Path::new(&dst).join(format!("{name}.png")),
+            )?;
+        }
+    }
     if mode == "Register" {
         for (name, size) in [
             ("register-reference", (1200, 748)),

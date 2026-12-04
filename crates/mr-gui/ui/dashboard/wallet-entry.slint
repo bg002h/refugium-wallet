@@ -1,3 +1,4 @@
+import { LockSymbol } from "lock-symbol.slint";
 import { Theme } from "../theme.slint";
 import { GridBridge, GridCellItem } from "grid.slint";
 import { ShellBridge } from "../bridge.slint";
@@ -15,10 +16,10 @@ export component WalletEntry inherits Rectangle {
     in property <GridCellItem> cell;
     in property <bool> tile;
     in property <bool> ledger;
-    in property <bool> relative-lock;
+    in property <bool> compact;
     min-width: 0px;
     min-height: max(Theme.min-target, details.preferred-height);
-    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.panel-raised : transparent;
+    background: hit.has-hover || focus.has-focus ? Theme.nav-active : root.tile && !root.cell.empty ? Theme.colors.cards-funded : transparent;
     border-radius: root.tile ? Theme.r-4 : 0px;
     if root.ledger && GridBridge.map-has-selection && GridBridge.map-selection.k == root.cell.k && GridBridge.map-selection.e == root.cell.e: Rectangle {
         y: parent.height - 1px; height: 1px; background: Theme.ice;
@@ -58,15 +59,17 @@ export component WalletEntry inherits Rectangle {
         padding: root.tile ? Theme.sp-16 : Theme.sp-8;
         spacing: Theme.sp-4;
         alignment: center;
-        if root.tile: HorizontalLayout {
-            alignment: start; spacing: Theme.sp-8;
-            if root.relative-lock: StopwatchIcon { width: 28px; height: 28px; }
-            if !root.relative-lock: CalendarIcon { width: 28px; height: 28px; }
-            Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
+        if root.tile || root.compact: HorizontalLayout {
+            alignment: start; spacing: Theme.sp-12;
+            LockSymbol { width: root.tile ? 42px : 34px; height: self.width; background: transparent; wait: root.cell.wait; numeral: root.cell.numeral; }
+            VerticalLayout {
+                alignment: center;
+                if root.tile: Heading { text: root.cell.origin ? "Origin" : "Epoch " + root.cell.numeral; font-size: Theme.fs-h-card; wrap: word-wrap; }
+                Caption { text: root.tile ? root.cell.station-reading : root.cell.empty ? "Empty" : root.cell.amount + " " + root.cell.unit; }
+            }
         }
-        if !root.ledger && root.cell.reading != "": Caption { text: root.cell.reading; }
-        if !root.ledger && root.cell.second != "": Caption { text: root.cell.second; }
-        GridLayout {
+        if root.tile: Rectangle { height: Theme.sp-8; }
+        if !root.compact: GridLayout {
             spacing: Theme.sp-4;
             Caption { row: 0; col: 0; text: root.ledger ? root.cell.amount : root.cell.amount + " " + root.cell.unit; font-size: root.ledger ? Theme.fs-h-card : Theme.body-min; color: Theme.text; font-family: Theme.mono; }
             if root.cell.tag != "": Caption {
@@ -76,6 +79,10 @@ export component WalletEntry inherits Rectangle {
                 horizontal-alignment: root.tile && root.width >= 230px ? right : left;
                 color: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.text-muted;
             }
+        }
+        if root.tile && !Theme.colors.light: Rectangle {
+            height: 3px; background: Theme.empty-bar;
+            Rectangle { width: root.cell.empty ? 0px : parent.width * clamp(root.cell.bar / 58px,0,1); background: root.cell.tag-kind >= 2 && root.cell.tag-kind <= 4 ? Theme.amber : Theme.colors.cards-accent; }
         }
         if root.cell.variants > 0: Caption { text: "Variants · " + root.cell.chip; }
     }
