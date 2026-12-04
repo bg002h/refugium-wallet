@@ -335,12 +335,12 @@ component StartFlowHeader inherits Rectangle {
         }
     }
     // The save line (SL-4), in the hint role, under the header Save.
-    if root.save-shown && root.save-line != "": HorizontalLayout {
+    if root.save-shown: HorizontalLayout {
         padding-left: Theme.sp-20;
         padding-right: Theme.sp-20;
         padding-bottom: Theme.sp-8;
         Text {
-            text: root.save-line;
+            text: root.save-line == "" ? " " : root.save-line;
             font-family: Theme.body;
             font-size: Theme.body-min;
             color: Theme.text-muted;

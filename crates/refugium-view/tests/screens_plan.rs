@@ -82,7 +82,7 @@ fn scpp_dashboard_no_sums_panel() {
     assert_eq!(v.total_line, "Total in this Refugium\nNot read yet");
     assert_eq!(
         v.enter_button.as_deref(),
-        Some("Open Restore, step 5"),
+        Some("Check and open wallet"),
         "T-EN-02"
     );
     // With amounts (0.00150000 confirmed): T-DB-02, no "of which" at zero unconfirmed.

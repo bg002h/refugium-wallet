@@ -816,6 +816,12 @@ fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
         ctl.save.session.item_is_setup_on_restore()
             && with_restore(&restore, |r| r.current_step()) == 5
     };
+    if to_dashboard || (!dashboard && on_restore) {
+        let restore = c.borrow().save.restore_handle();
+        if restore.is_some_and(|h| h.open_saved_wallet(app)) {
+            return;
+        }
+    }
     if to_dashboard {
         app.global::<ShellBridge>()
             .invoke_navigate(Route::Dashboard);

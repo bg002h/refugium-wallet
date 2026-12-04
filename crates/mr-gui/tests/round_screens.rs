@@ -1480,7 +1480,8 @@ fn round_entry_points() {
 /// The Node screen's opener on the screens that need the node (STOP 1 (a),
 /// PROVISIONAL): the start screen's label.
 const OPENER: &str = "Connect to your node";
-const CHECK_AGAIN_TEXT: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
+const CHECK_AGAIN_TEXT: &str =
+    "Connect to a synced node to check this wallet and read its balance.";
 
 fn has_button(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label).is_some()
@@ -3918,7 +3919,7 @@ fn round_no_call_on_mock_time() {
             a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
             assert!(common::shows_line(
                 a,
-                "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'."
+                "Connect to a synced node to check this wallet and read its balance."
             ));
         }),
         &mut failures,

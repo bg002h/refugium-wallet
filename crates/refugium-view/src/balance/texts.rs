@@ -12,7 +12,8 @@ pub const CONFIRMED_LABEL: &str = "Confirmed";
 pub const UNCONFIRMED_LABEL: &str = "Unconfirmed";
 
 /// Item 2: the check-again text.
-pub const CHECK_AGAIN_TEXT: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
+pub const CHECK_AGAIN_TEXT: &str =
+    "Connect to a synced node to check this wallet and read its balance.";
 /// Item 4, after the run's line.
 pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
 /// Item 5, after the state's text.
@@ -103,7 +104,7 @@ pub const RECEIVE_NEEDS_TEXT: &str =
 /// T-EN-01: Restore step 6's last button.
 pub const ENTER_LABEL: &str = "Open your Refugium";
 /// T-EN-02: the dashboard panel's button with no kept results.
-pub const ENTER_RESTORE_LABEL: &str = "Open Restore, step 5";
+pub const ENTER_RESTORE_LABEL: &str = "Check and open wallet";
 
 /// T-DB-02: the total line; the "of which" part only when `unconfirmed` is above 0.
 pub fn total_line(confirmed: u64, unconfirmed: u64) -> String {

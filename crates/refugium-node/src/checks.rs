@@ -91,6 +91,18 @@ pub(crate) fn wrong_network_text(chain: &str, network: Network, button: &str) ->
     )
 }
 
+pub(crate) fn syncing_text(blocks: u64, headers: u64, button: &str) -> String {
+    if blocks == headers {
+        format!(
+            "Core has all {blocks} known blocks and is still in initial block download. Check the newest block time and peer connections. On a private practice chain, mine a fresh block. Then press {button}."
+        )
+    } else {
+        format!(
+            "Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up."
+        )
+    }
+}
+
 impl TipFail {
     pub(crate) fn check(&self) -> TipCheck {
         match self {
@@ -104,9 +116,7 @@ impl TipFail {
     pub(crate) fn text(&self, button: &str) -> String {
         match self {
             TipFail::Network { chain, expected } => wrong_network_text(chain, *expected, button),
-            TipFail::Syncing { blocks, headers } => format!(
-                "Your node is still syncing (block {blocks} of {headers}). Press {button} when it has caught up."
-            ),
+            TipFail::Syncing { blocks, headers } => syncing_text(*blocks, *headers, button),
             TipFail::Old => format!(
                 "Your node's newest block is more than 2 hours old. Check its connection to \
                  peers, then press {button}."

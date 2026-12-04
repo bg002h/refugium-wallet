@@ -217,9 +217,7 @@ impl NodeState {
                 (version / 100) % 100, minimum / 10_000
             )),
             NodeState::WrongNetwork { chain, expected } => Some(checks::wrong_network_text(chain, *expected, "Retry")),
-            NodeState::Syncing { blocks, headers } => Some(format!(
-                "Your node is still syncing (block {blocks} of {headers}). Press Retry when it has caught up."
-            )),
+            NodeState::Syncing { blocks, headers } => Some(checks::syncing_text(*blocks, *headers, "Retry")),
             NodeState::TipOld => Some(
                 "Your node's newest block is more than 2 hours old. Check its connection to peers, \
                  then press Retry."

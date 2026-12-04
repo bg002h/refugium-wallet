@@ -375,7 +375,8 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     assert!(!app.window().is_visible(), "the window closes");
     drop(app);
     // Open saved work: the finished setup lands on the dashboard, Restore holding its inputs.
-    let app = start_window(&dir, &knobs);
+    // Offline, the file still opens and retains all the inputs for a later check.
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
     open_saved_work(&app, &path);
     assert_eq!(
         route(&app),

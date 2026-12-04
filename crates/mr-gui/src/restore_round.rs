@@ -37,6 +37,8 @@ use crate::{diag, worker};
 enum Finish {
     Checking,
     Running,
+    OpeningCheck,
+    OpeningWatch,
 }
 
 /// What a step 6 run sends back to the UI thread, in order.
@@ -124,6 +126,27 @@ impl RestoreHandle {
             }
         }
         refresh(app, &self.ctl);
+    }
+
+    /// Revalidate a saved wallet using the regular Restore gates. Leave any
+    /// refusal or wallet creation decision on the corresponding Restore step.
+    pub(crate) fn open_saved_wallet(&self, app: &AppWindow) -> bool {
+        let ready = {
+            let ctl = self.ctl.borrow();
+            ctl.node.with_ref(|n| ctl.model.check_gate(n).enabled)
+        };
+        if !ready {
+            return false;
+        }
+        app.global::<crate::ui::ShellBridge>()
+            .invoke_navigate(crate::ui::Route::Restore);
+        self.ctl.borrow_mut().model.open_step(5);
+        self.ctl.borrow_mut().finish = Some(Finish::OpeningCheck);
+        if !start_check(app, &self.ctl) {
+            self.ctl.borrow_mut().finish = None;
+        }
+        refresh(app, &self.ctl);
+        true
     }
 
     /// Whether Restore holds Create's finish inputs, so Create's finish block shows (fold rw181).
@@ -572,6 +595,23 @@ fn run_messages(app: &AppWindow, c: &Shared) {
 /// Create's finish: its run ended. It stays on Create's step 9 whatever the end is: at Watching the
 /// ready note and T-EN-01 show there (C9-8), which opens the dashboard.
 fn finish_run_ended(app: &AppWindow, c: &Shared) {
+    if c.borrow().finish == Some(Finish::OpeningWatch) {
+        c.borrow_mut().finish = None;
+        let watching = {
+            let ctl = c.borrow();
+            ctl.node.with_ref(|n| {
+                ctl.model.step6(n, ctl.clock.since_start()).state == Step6State::Watching
+            })
+        };
+        if watching
+            && app.global::<crate::ui::ShellBridge>().get_route() == crate::ui::Route::Restore
+        {
+            app.global::<crate::ui::BalanceBridge>().invoke_opened();
+            app.global::<crate::ui::ShellBridge>()
+                .invoke_navigate(crate::ui::Route::Dashboard);
+        }
+        return;
+    }
     if c.borrow().finish != Some(Finish::Running) {
         return;
     }
@@ -599,7 +639,12 @@ fn check_ended(app: &AppWindow, c: &Shared) {
 /// every seat tied' shows T-EN-05 and nothing runs; every other state watches nothing and shows
 /// Restore's text for it (D1b Q2).
 fn finish_checked(app: &AppWindow, c: &Shared) {
-    if c.borrow().finish != Some(Finish::Checking) {
+    let opening = c.borrow().finish == Some(Finish::OpeningCheck);
+    if opening && app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore {
+        c.borrow_mut().finish = None;
+        return;
+    }
+    if !opening && c.borrow().finish != Some(Finish::Checking) {
         return;
     }
     let state = {
@@ -608,14 +653,18 @@ fn finish_checked(app: &AppWindow, c: &Shared) {
     };
     match state {
         Step5State::Checked => {
-            c.borrow_mut().finish = Some(Finish::Running);
+            c.borrow_mut().finish = Some(if opening {
+                Finish::OpeningWatch
+            } else {
+                Finish::Running
+            });
             if start_run(app, c, RestoreModel::begin_watch) {
                 c.borrow_mut().model.open_step(6);
             } else {
                 c.borrow_mut().finish = None;
             }
         }
-        Step5State::NotEveryTied => {
+        Step5State::NotEveryTied if !opening => {
             let mut ctl = c.borrow_mut();
             ctl.finish = None;
             ctl.model.set_finish_note(Some(restore::T_EN_05.to_owned()));

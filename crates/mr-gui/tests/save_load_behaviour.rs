@@ -2281,13 +2281,13 @@ fn sl5_gui_reopen_question() {
         labels,
         [
             Some("Continue at Plate plan".to_owned()),
-            Some("Open in Restore".to_owned()),
+            Some("Open wallet".to_owned()),
             Some("Close".to_owned())
         ]
     );
-    assert!(ring_on_id(&app, ids[0]), "the focus is on Continue");
+    assert!(ring_on_id(&app, ids[1]), "the focus is on Open wallet");
     common::tab(app.window());
-    assert!(ring_on_id(&app, ids[1]), "Tab reaches Open in Restore");
+    assert!(ring_on_id(&app, ids[0]), "Tab reaches Continue");
     // Save as… sits between Open in Restore and Close on the overview.
     common::tab(app.window());
     common::tab(app.window());
@@ -2959,14 +2959,14 @@ fn g2_modal_keyboard_t30() {
             .get_reopen_question()
             .is_empty()
     );
-    assert_eq!(focus_label(&app).as_deref(), Some("Continue at Plate plan"));
+    assert_eq!(focus_label(&app).as_deref(), Some("Open wallet"));
     assert_trapped(
         &app,
         &[
             "Add a refuge (addendum)",
             "Check",
             "Continue at Plate plan",
-            "Open in Restore",
+            "Open wallet",
             "Save as…",
             "Close",
             "Create a Refugium",
@@ -3167,7 +3167,7 @@ fn sl3_h9_walk() {
         .get_reopen_question()
         .is_empty()
     {
-        press(&app, "Open in Restore");
+        press(&app, "Open wallet");
     }
     assert_eq!(route(&app), Route::Restore);
     press(&app, "Back to start");
@@ -4013,7 +4013,7 @@ fn fh_overview_disables() {
     for label in fh_enabled_controls(&app) {
         let ok = allowed_always.contains(&label.as_str())
             || label.starts_with("Continue at ")
-            || label == "Open in Restore"
+            || label == "Open wallet"
             || label == "Add a refuge (addendum)";
         assert!(ok, "enabled under the minted overview: {label:?}");
     }
