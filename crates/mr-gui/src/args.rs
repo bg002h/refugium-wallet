@@ -46,6 +46,8 @@ pub enum Mode {
     Launch(LaunchOptions),
     /// The UI child.
     UiChild {
+        /// The launcher's selected wallet network.
+        network: refugium_node::node::Network,
         /// Its renderer.
         renderer: Renderer,
         /// `--diagnostic`.
@@ -76,6 +78,7 @@ pub enum Mode {
 /// Parse the arguments (without the program name) and the environment switch.
 pub fn parse(args: &[String], software_env: bool) -> Mode {
     let mut opts = LaunchOptions {
+        network: Default::default(),
         software_only: software_env,
         diagnostic: false,
     };
@@ -83,6 +86,14 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     let mut child_renderer = None;
     while let Some(a) = args.get(i) {
         match a.as_str() {
+            "--network" => {
+                opts.network = match args.get(i + 1).map(String::as_str) {
+                    Some("testnet4") => refugium_node::node::Network::testnet4(),
+                    Some("signet") => refugium_node::node::Network::signet(),
+                    _ => return Mode::Usage("--network expects signet or testnet4".into()),
+                };
+                i += 1;
+            }
             "--software-render" => opts.software_only = true,
             "--diagnostic" => opts.diagnostic = true,
             "--check-libs" => return Mode::CheckLibs,
@@ -119,6 +130,7 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
     }
     match child_renderer {
         Some(renderer) => Mode::UiChild {
+            network: opts.network,
             renderer,
             diagnostic: opts.diagnostic,
         },
@@ -129,7 +141,7 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
 /// The usage line, printed by `--help` and after a bad command line.
 fn usage() -> String {
     format!(
-        "usage: mr-gui [--software-render] [--diagnostic] | --check-libs | \
+        "usage: mr-gui [--network signet|testnet4] [--software-render] [--diagnostic] | --check-libs | \
          --screenshot DIR [SCALE {SCALE_MIN} to {SCALE_MAX}] | --version | --help\n"
     )
 }
@@ -156,9 +168,15 @@ pub fn main_with(args: impl Iterator<Item = OsString>) -> ExitCode {
     match parse(&args, software_env) {
         Mode::Launch(opts) => launcher::run(opts),
         Mode::UiChild {
+            network,
             renderer,
             diagnostic,
-        } => crate::child::run_ui_child(renderer, diagnostic),
+        } => {
+            if !network.bind_session() {
+                return ExitCode::FAILURE;
+            }
+            crate::child::run_ui_child(renderer, diagnostic)
+        }
         Mode::MessageChild { message } => crate::message_child::run(&message),
         Mode::CheckLibs => {
             let check = crate::libcheck::check();
@@ -226,6 +244,7 @@ mod tests {
         assert_eq!(
             parse(&s(&["--software-render", "--diagnostic"]), false),
             Mode::Launch(LaunchOptions {
+                network: Default::default(),
                 software_only: true,
                 diagnostic: true
             })
@@ -233,6 +252,7 @@ mod tests {
         assert_eq!(
             parse(&[], true),
             Mode::Launch(LaunchOptions {
+                network: Default::default(),
                 software_only: true,
                 diagnostic: false
             })
@@ -240,10 +260,30 @@ mod tests {
     }
 
     #[test]
+    fn explicit_network_reaches_the_ui_child() {
+        use refugium_node::node::Network;
+        for network in [Network::signet(), Network::testnet4()] {
+            assert!(matches!(parse(&s(&["--network", network.chain()]), false),
+                Mode::Launch(options) if options.network == network));
+            assert!(
+                matches!(parse(&s(&[UI_CHILD, "software", "--network", network.chain()]), false),
+                Mode::UiChild { network: selected, .. } if selected == network)
+            );
+        }
+        for name in ["main", "testnet", "test", "regtest", ""] {
+            assert!(matches!(
+                parse(&s(&["--network", name]), false),
+                Mode::Usage(_)
+            ));
+        }
+    }
+
+    #[test]
     fn children() {
         assert_eq!(
             parse(&s(&[UI_CHILD, "software", "--diagnostic"]), false),
             Mode::UiChild {
+                network: Default::default(),
                 renderer: Renderer::Software,
                 diagnostic: true
             }

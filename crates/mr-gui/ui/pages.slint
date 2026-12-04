@@ -1,50 +1,157 @@
-// The unbuilt pages of SP-13 (screens plan A3): the page every unbuilt target
-// opens, and "Finding your way". No crumb. Each is replaced by its own
-// content when its spec is built.
 import { Theme } from "theme.slint";
-import { Heading, IceButton } from "widgets.slint";
-import { ShellBridge } from "bridge.slint";
-import { RoundPage, SelectableText } from "round/parts.slint";
+import { Heading, IceButton, Panel } from "widgets.slint";
+import { Route, ShellBridge } from "bridge.slint";
+import { RoundPage, SelectableText, RowTitle, PageIntro } from "round/parts.slint";
+import { RestoreBridge } from "round/restore.slint";
+import { CreateBridge } from "round/create.slint";
+import { HelpBridge } from "help.slint";
 
-// T-NV-01 and the button T-NV-02, with only the entry points of its host: a
-// "Recovery manual" button at the top (Plates), or entries after the text
-// (Settings' rows, "How Refugium works"' entries).
-export component NvPage inherits RoundPage {
-    in property <string> top-button;
-    in property <[string]> entries;
-    callback entry(string);
+component ReferenceRow inherits VerticalLayout {
+    in property <string> title;
+    in property <string> detail;
+    spacing: Theme.sp-4;
+    RowTitle { text: root.title; }
+    SelectableText { text: root.detail; font-family: Theme.body; color: Theme.text-muted; }
+}
+
+component PlatesOverview inherits VerticalLayout {
+    in property <bool> same-set;
+    private property <int> expanded-kit: -1;
+    private property <bool> show-identifiers: false;
+    spacing: Theme.sp-18;
+    Panel {
+        VerticalLayout {
+            padding: Theme.sp-16;
+            spacing: Theme.sp-8;
+            RowTitle { text: "Plate check"; }
+            SelectableText {
+                text: RestoreBridge.s5-text != "" ? RestoreBridge.s5-text : "Open your Refugium from its plates, then run Check.";
+                font-family: Theme.body;
+                color: RestoreBridge.s5-amber ? Theme.amber : Theme.text;
+            }
+            if RestoreBridge.s5-tie != "": SelectableText { text: RestoreBridge.s5-tie; font-family: Theme.body; color: Theme.amber; }
+            for warning in RestoreBridge.s5-warnings: SelectableText { text: warning; font-family: Theme.body; color: Theme.amber; }
+            if RestoreBridge.key-entry-count > 0 || RestoreBridge.seat-entry-count > 0: PageIntro {
+                text: "Recovery inputs · " + RestoreBridge.key-entry-count + (RestoreBridge.key-entry-count == 1 ? " key plate entry" : " key plate entries") + " · " + RestoreBridge.seat-entry-count + (RestoreBridge.seat-entry-count == 1 ? " seat check" : " seat checks");
+            }
+            if RestoreBridge.set-id != "" || RestoreBridge.card-digest != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: root.show-identifiers ? "Hide identifiers" : "Show identifiers";
+                    expandable: true; expanded: root.show-identifiers;
+                    clicked => { root.show-identifiers = !root.show-identifiers; }
+                }
+            }
+            if root.show-identifiers && RestoreBridge.set-id != "": ReferenceRow { title: RestoreBridge.set-id-label; detail: RestoreBridge.set-id; }
+            if root.show-identifiers && RestoreBridge.card-digest != "": ReferenceRow { title: RestoreBridge.card-digest-label; detail: RestoreBridge.card-digest; }
+        }
+    }
+    if root.same-set && CreateBridge.kit-cards.length > 0: VerticalLayout {
+        spacing: Theme.sp-8;
+        RowTitle { text: "Plate kits"; }
+        if CreateBridge.plates-total != "": PageIntro { text: CreateBridge.plates-total; }
+        for kit[i] in CreateBridge.kit-cards: Panel {
+            VerticalLayout {
+                padding: Theme.sp-16;
+                spacing: Theme.sp-8;
+                RowTitle { text: kit.title; }
+                if kit.count-line != "": PageIntro { text: kit.count-line; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: root.expanded-kit == i ? "Hide contents" : "Show contents";
+                        spoken: self.label + ", " + kit.title;
+                        expandable: true; expanded: root.expanded-kit == i;
+                        clicked => { root.expanded-kit = root.expanded-kit == i ? -1 : i; }
+                    }
+                }
+                if root.expanded-kit == i: VerticalLayout {
+                    spacing: Theme.sp-6;
+                    if kit.role-line != "": PageIntro { text: kit.role-line; }
+                    for tile in kit.tiles: VerticalLayout {
+                        spacing: Theme.sp-4;
+                        SelectableText { text: tile.label + "  " + tile.mark; font-family: Theme.body; }
+                        if kit.sealed: PageIntro { text: tile.kind == 1 ? "Outside the sealed packet" : "Inside the sealed packet"; }
+                    }
+                    if kit.extra-placement != "": RowTitle { text: "Extra public key plates"; }
+                    if kit.extra-placement != "": SelectableText { text: kit.extra-placement; font-family: Theme.body; }
+                    if kit.plain: PageIntro { text: "See the kit notes in Create for the contents."; }
+                    if kit.no-card-line != "": PageIntro { text: kit.no-card-line; }
+                    if kit.emergency-line != "": PageIntro { text: kit.emergency-line; }
+                }
+            }
+        }
+    }
+}
+
+// The profile shell has no bound plate set. Start recovery from the plates
+// in hand without borrowing the round dashboard’s inventory.
+export component PlateKitEntry inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.sp-32;
+        padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
-        if root.top-button != "": HorizontalLayout {
-            alignment: start;
-            IceButton {
-                label: root.top-button;
-                clicked => { root.entry(root.top-button); }
+        Heading { text: "Plates & kits"; font-size: Theme.fs-title-page; }
+        Panel {
+            VerticalLayout {
+                padding: Theme.sp-16;
+                spacing: Theme.sp-8;
+                RowTitle { text: "Open a Refugium from its plates"; }
+                PageIntro { text: "Start with the engraved Refugium card. You can then enter the key plates you have and check which seats they cover."; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton { label: "Enter plates"; primary: true; clicked => { ShellBridge.navigate(Route.restore); } }
+                }
             }
         }
-        SelectableText {
-            text: ShellBridge.nv-unbuilt;
-            font-family: Theme.body;
-            font-size: Theme.body-size;
-            color: Theme.text;
+    }
+}
+
+export component ReferencePage inherits RoundPage {
+    in property <Route> route;
+    private property <bool> plates: route == Route.rail-plates;
+    private property <bool> manual: route == Route.manual-page;
+    private property <bool> glossary: route == Route.glossary-page;
+    // Registration and kit data only belong here when the held card matches this read.
+    private property <bool> same-set: RestoreBridge.set-id != "" && RestoreBridge.set-id == CreateBridge.set-id;
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: Theme.page-inset;
+        spacing: Theme.sp-18;
+        alignment: start;
+        if root.route != Route.rail-signers: Heading {
+            text: root.plates ? "Plates" : root.manual ? HelpBridge.row-manual
+                : root.glossary ? HelpBridge.row-glossary : HelpBridge.explainer-title;
+            font-size: Theme.fs-title-page;
+            wrap: word-wrap;
         }
-        for e in root.entries: HorizontalLayout {
+        if root.plates: PlatesOverview { same-set: root.same-set; }
+        if root.route == Route.rail-signers: SelectableText { text: ShellBridge.nv-unbuilt; font-family: Theme.body; }
+        if root.manual: VerticalLayout {
+            spacing: Theme.sp-14;
+            PageIntro { text: "From Start, choose Open a Refugium from its plates. Have the engraved Refugium plate, key plates and available kit notes at hand."; }
+            for step in ShellBridge.recovery-guide: ReferenceRow { title: step.name; detail: step.line; }
+        }
+        if root.glossary: VerticalLayout {
+            spacing: Theme.sp-14;
+            for term in ShellBridge.glossary: ReferenceRow { title: term.name; detail: term.line; }
+        }
+        if root.route == Route.tour: VerticalLayout {
+            spacing: Theme.sp-14;
+            for title[i] in HelpBridge.intro-titles: ReferenceRow { title: title; detail: HelpBridge.intro-texts[i]; }
+        }
+        if root.plates || root.route == Route.tour: HorizontalLayout {
             alignment: start;
-            IceButton {
-                label: e;
-                clicked => { root.entry(e); }
-            }
+            IceButton { label: HelpBridge.row-manual; clicked => { ShellBridge.navigate(Route.manual-page); } }
         }
-        HorizontalLayout {
+        if root.route == Route.tour: HorizontalLayout {
             alignment: start;
-            IceButton {
-                label: ShellBridge.nv-close;
-                clicked => { ShellBridge.close-page(); }
-            }
+            spacing: Theme.sp-8;
+            IceButton { label: HelpBridge.entry-finding; clicked => { ShellBridge.navigate(Route.finding-your-way); } }
+            IceButton { label: HelpBridge.row-glossary; clicked => { ShellBridge.navigate(Route.glossary-page); } }
         }
+        HorizontalLayout { alignment: start; IceButton { label: ShellBridge.nv-close; clicked => { ShellBridge.close-page(); } } }
     }
 }
 
@@ -53,7 +160,7 @@ export component NvPage inherits RoundPage {
 export component FindingPage inherits RoundPage {
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.sp-32;
+        padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
         Heading {

@@ -1128,9 +1128,12 @@ fn scpp_wallet_header_subtitle() {
 /// SP-8 item 2: exactly one note by kind.
 #[test]
 fn scpp_wallet_notes_by_kind() {
+    let deposit = [(100_000, 6)];
     let open_body = "Origin opened to your heirs at block 1,260,000, and it stays open: coins sent here later are open to your heirs at once.";
     let move_them = "Move them forward to put them back under a later date.";
     let s = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen();
@@ -1144,12 +1147,16 @@ fn scpp_wallet_notes_by_kind() {
     assert!(n.solid);
     // d none: the last sentence is absent.
     let s = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::None)
         .screen();
     assert_eq!(s.note.unwrap().body, open_body);
     // Inside the lead: T-WS-06, outlined.
     let w = Wal::new(DATE_H)
+        .coins(&deposit)
+        .target()
         .at(1_200_000)
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
     let n = w.screen().note.expect("lead note");
@@ -1166,6 +1173,8 @@ fn scpp_wallet_notes_by_kind() {
     assert!(!n.solid);
     // A calendar date: T-WS-21, T-WS-22.
     let n = Wal::new(DATE_CAL)
+        .coins(&deposit)
+        .target()
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
         .note
@@ -1178,6 +1187,8 @@ fn scpp_wallet_notes_by_kind() {
         "T-WS-21"
     );
     let n = Wal::new(DATE_CAL)
+        .coins(&deposit)
+        .target()
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2))
         .screen()
         .note
@@ -1189,6 +1200,8 @@ fn scpp_wallet_notes_by_kind() {
     );
     // Both dates: open with the height reached: T-WS-28; inside the lead: T-WS-29.
     let n = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_300_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
@@ -1196,6 +1209,8 @@ fn scpp_wallet_notes_by_kind() {
         .unwrap();
     assert!(n.body.starts_with("Origin opened to your heirs at block 1,260,000 or on 2033-05-18, whichever came first, and it stays open"), "T-WS-28: {}", n.body);
     let w = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_200_000)
         .kind(Some(Kind::InsideLead), FirstEpoch::Epoch(2));
     let n = w.screen().note.unwrap();
@@ -1209,6 +1224,8 @@ fn scpp_wallet_notes_by_kind() {
     );
     // Open with no `from height` lock reached: the calendar-date text.
     let n = Wal::new(BOTH_DATES)
+        .coins(&deposit)
+        .target()
         .at(1_000_000)
         .kind(Some(Kind::Open), FirstEpoch::Epoch(2))
         .screen()
@@ -1272,6 +1289,35 @@ fn scpp_wallet_notes_by_kind() {
                 .note,
             None
         );
+    }
+}
+
+/// A recheck after a full move keeps the date visible but clears the instruction to act.
+#[test]
+fn wallet_date_note_matches_remaining_coins() {
+    for paths in [DATE_H, DATE_CAL, BOTH_DATES] {
+        for kind in [Kind::Open, Kind::InsideLead] {
+            for coins in [&[][..], &[(100_000, 0)][..], &[(100_000, 1)][..]] {
+                for target in [false, true] {
+                    let mut wallet = Wal::new(paths)
+                        .coins(coins)
+                        .at(if kind == Kind::Open {
+                            1_300_000
+                        } else {
+                            1_200_000
+                        })
+                        .kind(Some(kind), FirstEpoch::Epoch(2));
+                    if target {
+                        wallet = wallet.target();
+                    }
+                    let note = wallet.screen().note.expect("keep the opening date");
+                    let confirmed = coins.iter().any(|&(_, n)| n > 0);
+                    assert!(note.body.contains("heirs"));
+                    assert_eq!(note.body.contains("Move "), confirmed && target);
+                    assert_eq!(note.heading.is_some(), confirmed && kind == Kind::Open);
+                }
+            }
+        }
     }
 }
 
@@ -1584,6 +1630,7 @@ impl<'a> Act<'a> {
             reading: r.as_ref(),
             descriptor: self.descriptor,
             confirmed_coins: self.confirmed,
+            independent_path_open: self.kind == Some(Kind::Open),
             d: &self.d,
             kind: self.kind,
             target_listed: self.target_listed,
@@ -3376,6 +3423,9 @@ fn wait_dated() -> String {
     )
 }
 
+const OPEN_WAIT: &str =
+    "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 300,000";
+
 struct ActFx {
     a: ActionModel,
     b: BalanceModel,
@@ -3611,9 +3661,9 @@ fn canvas_c3b_h3_refresh_lead_names_the_variant() {
 /// ignoring letter case; Continue stays off until it does.
 #[test]
 fn scp_refresh_open_needs_sentence() {
-    let paths = wait_dated();
+    let paths = OPEN_WAIT;
     let mut f = act(
-        &[(0, 0, &paths)],
+        &[(0, 0, paths)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -3645,6 +3695,91 @@ fn scp_refresh_open_needs_sentence() {
         v.block.unwrap().sentence.unwrap().hint,
         "The sentence matches."
     );
+}
+
+#[test]
+fn uc_regression_refresh_keeps_a_required_relative_wait() {
+    let paths = "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
+    let mut f = act(
+        &[(0, 0, paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Refresh,
+    );
+    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 0, "R");
+    assert!(
+        actions
+            .controls
+            .iter()
+            .any(|c| c.label == "Refresh the wait" && c.enabled)
+    );
+    let wallet = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
+    assert!(wallet.rows.iter().any(|row| row.contains("377,258")));
+    f.a.edit_fee("1.5");
+    let view = f.view();
+    let picture = view.picture.expect("funded Refresh preview");
+    assert_ne!(picture.before_caption, "Open to your heirs now");
+    assert_ne!(picture.after_caption, "Open to your heirs now");
+}
+
+#[test]
+fn uc_regression_move_forward_lead_agrees_with_source_deposit() {
+    let policy = "wsh(or_d(pk(@0),and_v(v:pkh(@1),and_v(v:after(300000),older(52560)))))";
+    let minted = cards::mint(
+        policy,
+        2,
+        280_000,
+        support::TIP_TIME,
+        cards::Delta::Blocks(52_560),
+    );
+    let card = minted.card.clone();
+    let epochs = support::on_stack_bytes_worker(move || {
+        let tip = refugium_node::node::Tip {
+            blocks: TIP_HEIGHT,
+            mediantime: TIP_TIME,
+        };
+        let words = card
+            .split_whitespace()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        balance::epoch_calls(&words, 1, Network::Signet, tip, &balance::RealAddressApi)
+    });
+    assert_eq!(epochs.d[0], FirstEpoch::Epoch(1));
+    assert_eq!(epochs.o[0], FirstEpoch::Epoch(1));
+    let source = "@0 any time; @1 from height 300,000 and each UTXO's confirmation + 52,560 blocks";
+    let target = "@0 any time; @1 from height 352560 and each UTXO's confirmation + 52,560 blocks";
+    let out = send_support::out(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"]);
+    let mut f = act_in(
+        restore_set_in(&minted.card),
+        &[(0, 0, source), (0, 1, target)],
+        Vec::new(),
+        &[out],
+        (0, 0),
+        Arc::new(move |_, lead| {
+            if lead == 180 {
+                epochs.d[0].clone()
+            } else {
+                epochs.o[0].clone()
+            }
+        }),
+        ActionKind::Move,
+    );
+    let wallet = f.b.wallet_screen(&f.m, &f.node, 0, 0, "R").unwrap();
+    assert!(wallet.rows.iter().any(|row| row.contains("377,258")));
+    let actions = f.b.wallet_actions(&f.m, &f.node, 0, 0, "R");
+    assert!(
+        actions
+            .controls
+            .iter()
+            .any(|c| c.label == "Move forward" && c.enabled)
+    );
+    f.a.edit_fee("1.5");
+    let review = f.view();
+    assert_eq!(review.target, Some((0, 1)));
+    assert!(review.cont.enabled);
+    assert!(!review.lead.contains("Your heirs can spend these coins now"));
 }
 
 /// SP-11 inside the lead: one tick box, no text field.
@@ -3685,9 +3820,9 @@ fn scp_move_forward_target() {
     assert_eq!(target_epoch(ActionKind::Move, 0, &FirstEpoch::None), None);
     assert_eq!(target_epoch(ActionKind::Refresh, 3, &d(2)), Some(3));
     // The view's target (the restore set has one refuge).
-    let paths = wait_dated();
+    let paths = OPEN_WAIT;
     let f = act(
-        &[(0, 0, &paths)],
+        &[(0, 0, paths)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -3699,7 +3834,7 @@ fn scp_move_forward_target() {
     assert!(v.block.is_none(), "Move forward never has a block");
     assert_eq!(
         v.lead,
-        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr). Your heirs can spend these coins now; after the move, not before Epoch II opens."
+        "All 0.00150000 sBTC of confirmed coins in this wallet go to a new address of Epoch II (epoch 2 in mr). Your heirs can spend these coins now."
     );
 }
 
@@ -3772,7 +3907,8 @@ fn scp_label_parts_both_dates() {
             .unwrap();
     assert_eq!(
         note.body,
-        wallet::texts::open_both(&e0, "block 300,000", "2033-05-18", true),
+        // Only Origin is listed. Its dates remain visible without advice to move.
+        wallet::texts::open_both(&e0, "block 300,000", "2033-05-18", false),
         "T-WS-28"
     );
     let t = fb(&past, 0, FallbackKind::Open);
@@ -3823,7 +3959,7 @@ fn scp_label_parts_both_dates() {
 /// T-AC-36, T-AC-37 and T-AC-38; the sentence is the same.
 #[test]
 fn scpp_ack_texts_calendar() {
-    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2025-05-18";
     let e0 = fmt::epoch_title(0);
     let e1 = fmt::epoch_title(1);
     let f = act(
@@ -3838,7 +3974,7 @@ fn scpp_ack_texts_calendar() {
     assert_eq!(
         block.lines[0],
         format!(
-            "{e0} opened to your heirs on 2033-05-18. A refresh keeps the coins in {e0}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
+            "{e0} opened to your heirs on 2025-05-18. A refresh keeps the coins in {e0}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
         ),
         "T-AC-35"
     );
@@ -3847,6 +3983,7 @@ fn scpp_ack_texts_calendar() {
         "no height with a calendar date"
     );
     assert_eq!(block.sentence.unwrap().sentence, T_AC_22);
+    let cal = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2033-05-18";
     let f = act(
         &[(0, 1, cal)],
         (0, 1),
@@ -3895,9 +4032,9 @@ fn scpp_typed_match_rules() {
         "I \u{212A}now my heir can spend this immediately"
     ));
     assert!(!sentence_matches(""));
-    let paths = wait_dated();
+    let paths = OPEN_WAIT;
     let mut f = act(
-        &[(0, 0, &paths)],
+        &[(0, 0, paths)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -3931,9 +4068,9 @@ fn scpp_typed_match_rules() {
 /// Fee rate refusal.
 #[test]
 fn scpp_continue_off_reasons() {
-    let paths = wait_dated();
+    let paths = OPEN_WAIT;
     let mut f = act(
-        &[(0, 0, &paths)],
+        &[(0, 0, paths)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -4036,7 +4173,8 @@ impl ActFx {
 #[test]
 fn scp_refresh_accept_deadline_only_when_acknowledged() {
     let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
+    let mut wallets = e2_wallets(&paths);
+    wallets[0].2 = OPEN_WAIT;
     // (wallet epoch, the acknowledgement, the request's accept_deadline)
     for (e, expect) in [(0_u64, true), (1, true), (2, false)] {
         let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
@@ -4069,6 +4207,34 @@ fn scp_refresh_accept_deadline_only_when_acknowledged() {
     }
 }
 
+#[test]
+fn refresh_rechecks_the_actual_opening_even_if_the_epoch_kind_stays_open() {
+    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 324,701";
+    let epochs = (FirstEpoch::Epoch(2), FirstEpoch::Epoch(1));
+    let fake = e2_fake(&Arc::new(Mutex::new(epochs.clone())));
+    let mut f = act(
+        &[(0, 0, paths)],
+        (0, 0),
+        &[("0.00150000", 3)],
+        epochs.0,
+        epochs.1,
+        ActionKind::Refresh,
+    );
+    f.a.edit_fee("1.5");
+    f.a.set_tick(true);
+    assert!(f.view().block.unwrap().tick.is_some());
+    f.sc.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP_HEIGHT + 1, u64::from(support::TIP_TIME)),
+    );
+    f.go(&fake).unwrap();
+    assert!(fake.sent().is_empty());
+    let view = f.view();
+    assert_eq!(view.changed, Some(T_AC_33));
+    assert!(view.block.unwrap().sentence.is_some());
+    assert!(!view.cont.enabled);
+}
+
 /// SP-11 (I-3): Continue reads the tip, d and o again; a changed kind stops Build before any
 /// hand-out, draws step 1 for the new values with the acknowledgement cleared and T-AC-33.
 #[test]
@@ -4098,8 +4264,8 @@ fn scp_continue_rereads_kind() {
     let v = f.view();
     assert_eq!(v.changed, Some(T_AC_33));
     let block = v.block.expect("the block, drawn again");
-    let field = block.sentence.expect("the typed sentence (open)");
-    assert_eq!(field.text, "", "unfilled");
+    let tick = block.tick.expect("review the still-future height");
+    assert!(!tick.ticked, "a change clears the acknowledgement");
     assert!(!v.cont.enabled);
     assert_eq!(
         f.b.epoch_values(&f.m, &f.node).unwrap().o,
@@ -4183,8 +4349,7 @@ fn scp_action_psbt_call() {
 /// started.
 #[test]
 fn scp_r14_names_pressed_button() {
-    let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
+    let wallets = e2_wallets(OPEN_WAIT);
     let syncing = |sc: &ScriptedCore| {
         sc.reply(Method::GetBlockchainInfo, tip_reply_syncing());
     };
@@ -4463,8 +4628,7 @@ fn scpp_continue_psbt_bytes_checked() {
 /// kept.
 #[test]
 fn scpp_continue_refusal_keeps_step1() {
-    let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
+    let wallets = e2_wallets(OPEN_WAIT);
     let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
     let mut fake = e2_fake(&ask);
     fake.address = Some(Err("mr: epoch 0 is not handed out".to_owned()));
@@ -4606,10 +4770,15 @@ fn scpp_continue_kind_changed_replaces_held() {
     assert!(!f.a.edit_fee("1.5"));
     let v = f.view();
     assert!(
-        v.block.as_ref().unwrap().sentence.is_some(),
-        "the typed sentence (open)"
+        v.block
+            .as_ref()
+            .unwrap()
+            .tick
+            .as_ref()
+            .is_some_and(|t| !t.ticked),
+        "review the still-future height"
     );
-    f.a.edit_sentence(T_AC_22);
+    f.a.set_tick(true);
     f.script_continue(Some((&outs, &["0.00150000"], "0.00149859")));
     f.go(&fake).unwrap();
     assert_eq!(fake.sent(), [(1, None, false, 180, true)]);
@@ -4628,8 +4797,7 @@ const M_WARNING: &str = "the deadline is near";
 /// A refresh of wallet (0, 0) (open: the sentence typed), Continue run with a hand-out that
 /// prints [`M_WARNING`]; step 2 holds the PSBT.
 fn step2_fixture() -> (ActFx, FakeEpochs) {
-    let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
+    let wallets = e2_wallets(OPEN_WAIT);
     let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
     let mut fake = e2_fake(&ask);
     fake.warnings = vec![M_WARNING.to_owned()];
@@ -4726,13 +4894,13 @@ fn c1_q11_step2_lead_footer_cancel_and_box_line() {
 }
 
 /// Canvas Q11 (board D5): a Move forward from an open wallet says the heirs can spend these coins
-/// now and, after the move, not before the target opens.
+/// now. The destination has its own spending conditions.
 #[test]
 fn c1_q11_move_lead_heirs_sentence() {
     // An open wallet (this fixture's label reads Open): the sentence closes the lead.
-    let paths = wait_dated();
+    let paths = OPEN_WAIT;
     let f = act(
-        &[(0, 0, &paths)],
+        &[(0, 0, paths)],
         (0, 0),
         &[("0.00150000", 3)],
         FirstEpoch::Epoch(2),
@@ -4740,11 +4908,25 @@ fn c1_q11_move_lead_heirs_sentence() {
         ActionKind::Move,
     );
     assert!(
-        f.view().lead.ends_with(
-            " Your heirs can spend these coins now; after the move, not before Epoch II opens."
-        ),
+        f.view()
+            .lead
+            .ends_with(" Your heirs can spend these coins now."),
         "{}",
         f.view().lead
+    );
+    let mixed = act(
+        &[(0, 0, "@0 any time; @1 each UTXO's confirmation + 10 blocks")],
+        (0, 0),
+        &[("0.00040000", 30), ("0.00110000", 2)],
+        FirstEpoch::Epoch(2),
+        FirstEpoch::Epoch(1),
+        ActionKind::Move,
+    );
+    assert!(
+        mixed
+            .view()
+            .lead
+            .contains("can already spend 0.00040000 sBTC")
     );
     // A wallet still waiting: no sentence.
     let f = act(
@@ -4789,7 +4971,7 @@ fn scpp_action_step2_fee_rate() {
         ActionKind::Refresh,
     );
     assert!(!f.a.edit_fee("1.5"));
-    f.a.edit_sentence(T_AC_22);
+    f.a.set_tick(true);
     send_support::script_tip(&f.sc);
     f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
@@ -4866,8 +5048,7 @@ fn scpp_action_save_lines() {
 /// step 2 of (0, 2)'s action.
 #[test]
 fn scpp_continue_result_after_reopen() {
-    let paths = wait_dated();
-    let wallets = e2_wallets(&paths);
+    let wallets = e2_wallets(OPEN_WAIT);
     let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
     let fake = e2_fake(&ask);
     let outs = [
@@ -6120,7 +6301,7 @@ fn rw207_model_wiring_date_ahead_on_a_real_card() {
 #[test]
 fn canvas_c3a_open_ring_empty_amber() {
     use refugium_view::action::picture::{Facts, picture};
-    let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; shape 0 (id 00000000)";
+    let label = "member (1, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height 900,000; shape 0 (id 00000000)";
     let f = Facts {
         kind: ActionKind::Refresh,
         e: 1,

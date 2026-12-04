@@ -58,6 +58,7 @@ pub fn run(message: &str) -> ExitCode {
             return ExitCode::from(START_FAILED);
         }
     };
+    crate::help::load_appearance(&window.global::<crate::ui::Theme>());
     window.set_message(message.into());
     window.on_dismiss(|| {
         let _ = slint::quit_event_loop();

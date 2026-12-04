@@ -226,11 +226,26 @@ fn item1_no_spacing_or_padding_literal_has_a_token() {
 // Item 2: radii.
 const RADIUS_TOKENS: [(&str, &str); 7] = [
     ("r-4", "4px"),
-    ("r-8", "8px"),
-    ("r-10", "10px"),
-    ("r-12", "12px"),
-    ("r-14", "14px"),
-    ("r-16", "16px"),
+    (
+        "r-8",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 12px : 8px"#,
+    ),
+    (
+        "r-10",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 14px : 10px"#,
+    ),
+    (
+        "r-12",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 16px : 12px"#,
+    ),
+    (
+        "r-14",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 18px : 14px"#,
+    ),
+    (
+        "r-16",
+        r#"dashboard-view == "Register" ? 4px : dashboard-view == "Cards" ? 20px : 16px"#,
+    ),
     ("r-pill", "999px"),
 ];
 const RADIUS_VALUES: [u32; 7] = [4, 8, 10, 12, 14, 16, 999];
@@ -261,7 +276,10 @@ const TYPE_TOKENS: [(&str, &str); 13] = [
     ("fs-numeral", "24px"),
     ("fs-title-wallet", "26px"),
     ("fs-title-wizard", "30px"),
-    ("fs-title-page", "34px"),
+    (
+        "fs-title-page",
+        r#"dashboard-view == "Register" ? 28px : dashboard-view == "Guided" ? 38px : 34px"#,
+    ),
     ("tag-min", "12px"),
     ("body-min", "14px"),
     ("body-size", "15px"),
@@ -304,7 +322,15 @@ const CONTROL_PROPS: [&str; 6] = [
 ];
 const CONTROL_VALUES: [u32; 7] = [88, 60, 52, 40, 36, 96, 44];
 // (file, property, px, count, reason). grid.slint is not touched (data-driven geometry).
-const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
+const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 21] = [
+    (
+        "dashboard/station-map.slint",
+        "height",
+        52,
+        1,
+        "gap between the rails and legend in the reference artwork",
+    ),
+    ("widgets.slint", "width", 88, 1, "inline wordmark artwork"),
     (
         "dashboard/grid.slint",
         "height",
@@ -316,7 +342,7 @@ const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
         "dashboard/grid.slint",
         "width",
         44,
-        3,
+        2,
         "grid geometry, not touched",
     ),
     (
@@ -372,8 +398,8 @@ const CONTROL_ALLOW: [(&str, &str, u32, usize, &str); 19] = [
         "round/action.slint",
         "height",
         96,
-        1,
-        "a box beside the tiles, not a tile (R1, unsure: left)",
+        0,
+        "the transaction panel grows from Theme.tile to fit its contents",
     ),
     ("wallet.slint", "width", 96, 2, "a WHEN column width"),
     (

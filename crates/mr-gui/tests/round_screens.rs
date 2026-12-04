@@ -945,9 +945,8 @@ fn round_screens_contrast() {
     let mut controls = BTreeSet::new();
     let mut unknown = Vec::new();
     for (file, text) in round_sources() {
-        for tok in tokens_of(&text, "background") {
-            grounds.insert(tok);
-        }
+        grounds.extend(tokens_of(&text, "background"));
+        grounds.extend(tokens_of(&text, "surface-color"));
         for tok in tokens_of(&text, "color") {
             texts.insert(tok);
         }
@@ -1269,6 +1268,7 @@ fn round_entry_points() {
         !has_label(&app, "Network: Signet"),
         "no network band (SPEC_screens_plan E21)"
     );
+    assert!(has_label(&app, "This window uses Bitcoin Signet."));
     let labels: Vec<String> = interactive(&app).into_iter().map(|n| n.label).collect();
     assert_eq!(
         labels,
@@ -1277,7 +1277,9 @@ fn round_entry_points() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Settings",
+            "Open Testnet4 window"
         ],
         "the start screen's controls"
     );
@@ -2165,7 +2167,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
     if node_form {
         out.push(("node-address", "127.0.0.1".into()));
         out.push(("node-signin", "Cookie file".into()));
-        out.push(("node-network", "Network: signet".into()));
+        out.push(("node-network", "Network: Signet".into()));
         some("node-first-run", nb.get_first_run_line(), &mut out);
         some("node-port-refusal", nb.get_port_refusal(), &mut out);
         each(nb.get_remembered(), "node-remembered-path", &mut out);
@@ -6010,12 +6012,18 @@ fn create_page_heads_on_screen() {
                 if text("PageTitle").as_deref() != Some(want) {
                     return Err(format!("the title {:?}, not {want:?}", text("PageTitle")));
                 }
-                if n == 4 || n == 6 {
-                    let want_intro = if n == 4 {
-                        refugium_view::restore::SEAT_CHECK_INTRO
-                    } else {
-                        refugium_view::restore::STEP6_INTRO
-                    };
+                let intro_text = match n {
+                    2 => Some(
+                        "Enter the mr1 strings together, in the order shown on your Refugium plate.",
+                    ),
+                    3 => Some(
+                        "Use one entry per physical key plate. Keep all mk1 strings from that plate together.",
+                    ),
+                    4 => Some(refugium_view::restore::SEAT_CHECK_INTRO),
+                    6 => Some(refugium_view::restore::STEP6_INTRO),
+                    _ => None,
+                };
+                if let Some(want_intro) = intro_text {
                     if text("PageIntro").as_deref() != Some(want_intro) {
                         return Err(format!("the intro {:?}", text("PageIntro")));
                     }

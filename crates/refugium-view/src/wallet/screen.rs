@@ -246,7 +246,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     s.subtitle = subtitle.join(" · ");
 
     let blocks = input.blocks;
-    let last = !matches!(input.d, FirstEpoch::None);
     // A calendar date is reached when the epoch is open, mr's time deadline is below the median time
     // past and every `from height` lock is ahead (SP-2): an anchor-only axis can open the epoch first.
     let height_reached = r
@@ -267,6 +266,13 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         .map(|c| c.confirmations)
         .collect();
     let oldest = confirmed.iter().copied().max();
+    let has_confirmed = oldest.is_some();
+    let advise_move = has_confirmed && input.move_target && matches!(input.d, FirstEpoch::Epoch(_));
+    let open_note = |body| Note {
+        heading: has_confirmed.then(|| texts::OPEN_HEADING.to_owned()),
+        body,
+        solid: has_confirmed,
+    };
     // A reached calendar date no longer holds a coin: the ordinary opening (SP-2) shows.
     let wallet_open = r.coin_open_height_reached(
         oldest.map_or(blocks.saturating_add(1), |c| {
@@ -282,28 +288,33 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     } else {
         match (input.kind, &c.dates) {
             (Some(Kind::Open), Dates::Epoch(h)) => {
-                Some(open_note(texts::open_epoch(&e, &h_block(*h), last)))
+                Some(open_note(texts::open_epoch(&e, &h_block(*h), advise_move)))
             }
             (Some(Kind::Open), Dates::Calendar(d)) => {
-                Some(open_note(texts::open_calendar(&e, d, last)))
+                Some(open_note(texts::open_calendar(&e, d, advise_move)))
             }
             (Some(Kind::Open), Dates::Both(h, d)) => Some(open_note(if height_reached {
-                texts::open_both(&e, &h_block(*h), d, last)
+                texts::open_both(&e, &h_block(*h), d, advise_move)
             } else {
-                texts::open_calendar(&e, d, last)
+                texts::open_calendar(&e, d, advise_move)
             })),
             (Some(Kind::InsideLead), Dates::Epoch(h)) => {
                 let days = u64::try_from(*h)
                     .ok()
                     .and_then(|_| days_to_date(*h, blocks));
-                days.map(|days| lead_note(texts::lead_epoch(&e, &when(*h as u64), &days, last)))
+                days.map(|days| {
+                    lead_note(texts::lead_epoch(&e, &when(*h as u64), &days, advise_move))
+                })
             }
             (Some(Kind::InsideLead), Dates::Calendar(d)) => {
-                Some(lead_note(texts::lead_calendar(&e, d, last)))
+                Some(lead_note(texts::lead_calendar(&e, d, advise_move)))
             }
-            (Some(Kind::InsideLead), Dates::Both(h, d)) => {
-                Some(lead_note(texts::lead_both(&e, &when(*h as u64), d, last)))
-            }
+            (Some(Kind::InsideLead), Dates::Both(h, d)) => Some(lead_note(texts::lead_both(
+                &e,
+                &when(*h as u64),
+                d,
+                advise_move,
+            ))),
             (Some(Kind::TakesDeposits | Kind::Later), _) if r.is_wait => {
                 let due = oldest.is_some() && wallet_open.is_some_and(|o| o <= blocks);
                 due.then(|| Note {
@@ -725,14 +736,6 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
         });
     }
     s
-}
-
-fn open_note(body: String) -> Note {
-    Note {
-        heading: Some(texts::OPEN_HEADING.to_owned()),
-        body,
-        solid: true,
-    }
 }
 
 fn lead_note(body: String) -> Note {

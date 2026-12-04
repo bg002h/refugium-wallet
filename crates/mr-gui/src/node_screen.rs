@@ -17,7 +17,7 @@ use refugium_node::core::Core;
 use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
 use refugium_node::remembered::PathStore;
-use refugium_view::network::Network as ViewNetwork;
+
 use refugium_view::route::Route;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -118,11 +118,35 @@ fn save_remembered(ctl: &NodeCtl) {
     }
 }
 
+fn other_network(network: Network) -> Network {
+    if network == Network::testnet4() {
+        Network::signet()
+    } else {
+        Network::testnet4()
+    }
+}
+
+/// A new window should start with the renderer that worked for this one.
+pub(crate) fn install_network_launcher(app: &AppWindow, renderer: crate::launcher::Renderer) {
+    let other = other_network(Network::session());
+    let bridge = app.global::<NodeBridge>();
+    let weak = app.as_weak();
+    bridge.on_open_other_network(move || {
+        if let Some(app) = weak.upgrade() {
+            let error = crate::launcher::open_network_window(other, renderer)
+                .err()
+                .map(|e| format!("Could not open a {} window: {e}", other.label()))
+                .unwrap_or_default();
+            app.global::<NodeBridge>().set_launch_error(error.into());
+        }
+    });
+}
+
 /// Install the Node screen's controller on the window. Makes no call.
 pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> NodeHandle {
     let (tx, rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
-        node: Node::new(Network::signet(), resolve_default(&[])),
+        node: Node::new(Network::session(), resolve_default(&[])),
         factory,
         view: view.clone(),
         listeners: Vec::new(),
@@ -133,7 +157,9 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
         rx,
     }));
     let bridge = app.global::<NodeBridge>();
-    bridge.set_band(ViewNetwork::Signet.name().into());
+    let network = Network::session();
+    bridge.set_band(network.label().into());
+    bridge.set_other_network(other_network(network).label().into());
 
     let (c, w) = (ctl.clone(), app.as_weak());
     bridge.on_connect(move || {

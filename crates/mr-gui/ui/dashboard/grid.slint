@@ -4,8 +4,8 @@
 // draws them and forwards the holder's actions (the one open-wallet entry of ShellBridge).
 import { Motion, Theme } from "../theme.slint";
 import { ShellBridge } from "../bridge.slint";
-import { CalendarIcon, FocusRing, IceButton, Icon, LineIcons, OriginShield, StopwatchIcon } from "../widgets.slint";
-import { SelectableText } from "../round/parts.slint";
+import { CalendarIcon, FocusRing, IceButton, Icon, MoveSoonMark, OriginShield, StopwatchIcon } from "../widgets.slint";
+import { PanelFocus, SelectableText } from "../round/parts.slint";
 import { DefCard, DefHeading, HelpBridge } from "../help.slint";
 
 // A cell (GR-5): tag-kind 0 none, 1 Empty, 2 Open to heir, 3 Move soon, 4 Refresh soon, 5 Funded.
@@ -23,6 +23,8 @@ export struct GridCellItem {
     arc-path: string,
     arc-full: bool,
     ring-amber: bool,
+    fixed-date: bool,
+    station-reading: string,
     reading: string,
     second: string,
     bar: length,
@@ -52,6 +54,7 @@ export struct GridRowItem {
     k: int,
     name: string,
     rule: string,
+    short-rule: string,
     total: string,
     wait: bool,
     a11y: string,
@@ -72,6 +75,11 @@ export struct GridRowItem {
 
 // A footer epoch cell (GR-13.1): its place in the track, its word, the sum and the open-to-heir sum.
 export struct GridFooterItem {
+    epoch: int,
+    epoch-title: string,
+    shared-date: string,
+    register-date: string,
+    decimal-total: string,
     x: length,
     width: length,
     label: string,
@@ -86,7 +94,15 @@ export struct GridTickItem {
 
 export global GridBridge {
     // Whether a read with amounts exists (GR-3.1): nothing is drawn without one.
+    in property <length> map-start;
+    in property <length> map-span;
+    in property <[GridTickItem]> map-ticks;
+    in property <GridCellItem> map-selection;
+    in property <bool> map-has-selection;
+    callback select-station(int, int);
     in property <bool> shown;
+    in property <int> attention-count;
+    in-out property <int> register-column;
     in property <string> heading;
     // The defined word in the heading (empty: none) with the text before and after it.
     in property <string> heading-before;
@@ -261,6 +277,11 @@ export global GridBridge {
     // The cell that takes the focus next (k, e; -1 none): cells watch these.
     in-out property <int> focus-k: -1;
     in-out property <int> focus-e: -1;
+    in-out property <bool> return-attention;
+    in-out property <int> attention-k: -1;
+    in-out property <int> attention-e: -1;
+    in-out property <int> wallet-return;
+
     // GR-10.5: the last focused stop of the panel and the banners (0 none; 101 the Main banner's Open, 102 its
     // Dismiss, 103 the variant banner's Dismiss, 104 the earlier button, 105 the order button, 106 an arrow, 107 the
     // marker); a stop that goes while holding focus leaves its id here, so the glue knows where focus was.
@@ -441,7 +462,8 @@ component TagPill inherits Rectangle {
         padding-right: Theme.sp-8;
         spacing: Theme.sp-4;
         alignment: center;
-        if GridIcons.tag-icon(root.kind) != "": Icon {
+        if root.kind == 3: MoveSoonMark { y: (parent.height - self.height) / 2; }
+        if root.kind != 3 && GridIcons.tag-icon(root.kind) != "": Icon {
             d: GridIcons.tag-icon(root.kind);
             width: 11px;
             height: 11px;
@@ -589,6 +611,14 @@ export component GridCell inherits Rectangle {
     in property <GridCellItem> c;
     out property <bool> focused: focus.has-focus;
     property <int> key: root.c.k * 100000 + root.c.e;
+    // Shield the reading below the station from the Today marker, while the
+    // refuge's horizontal rail still runs through the instrument.
+    Rectangle {
+        y: 31px;
+        height: 2px;
+        background: Theme.control-edge;
+        accessible-role: none;
+    }
     // The cell whose hover card shows takes the selected look (GR-5.3, GR-8.1); by pointer it
     // eases in over 180 ms (GR-15, M10's recipe: colour only, the glow's blur does not grow).
     out property <bool> selected: GridCard.shown-key == root.key;
@@ -596,9 +626,9 @@ export component GridCell inherits Rectangle {
     width: 124px;
     height: root.c.h;
     border-radius: Theme.r-14;
-    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.card;
+    background: root.selected ? Theme.panel-raised : touch.has-hover ? Theme.nav-active : Theme.panel;
     border-width: 1px;
-    border-color: root.selected ? Theme.ice : Theme.control-edge;
+    border-color: root.selected ? Theme.ice : transparent;
     drop-shadow-blur: 24px;
     drop-shadow-color: root.selected ? Theme.glow-selected : Theme.glow-selected.transparentize(1);
     drop-shadow-offset-x: 0px;
@@ -678,11 +708,20 @@ export component GridCell inherits Rectangle {
     }
     // Opens wallet (k, e); the way back keeps the earlier epochs (GR-10.6).
     function open() {
+        GridBridge.attention-k = -1;
         GridBridge.keep = true;
         ShellBridge.open-wallet(root.c.k, root.c.e, root.c.refuge);
     }
     // The cell the glue or a key names takes the focus.
-    property <bool> want: GridBridge.focus-k == root.c.k && (GridBridge.focus-e == root.c.e || (GridBridge.focus-e < 0 && root.c.first));
+    property <int> wallet-return: GridBridge.wallet-return;
+    changed wallet-return => {
+        if (focus.has-focus) {
+            PanelFocus.y = root.absolute-position.y;
+            PanelFocus.h = root.height;
+            PanelFocus.serial += 1;
+        }
+    }
+    property <bool> want: !GridBridge.return-attention && GridBridge.focus-k == root.c.k && (GridBridge.focus-e == root.c.e || (GridBridge.focus-e < 0 && root.c.first));
     // The request stays until the cell's own focus event clears it (GridCard.focus): the cells that a
     // read replaces must not use it up before the new ones are made.
     changed want => {
@@ -812,24 +851,13 @@ export component GridCell inherits Rectangle {
             color: Theme.caption;
             accessible-role: none;
         }
-        // The bar well (58 px).
         Rectangle {
-            height: 58px;
+            height: Theme.sp-12;
             Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.line-soft;
-            }
-            Rectangle {
-                x: (parent.width - 44px) / 2;
-                width: 44px;
-                height: root.c.bar;
-                y: parent.height - self.height - 1px;
-                border-radius: Theme.r-4;
-                background: root.c.empty ? Theme.empty-bar
-                    : root.c.tag-kind == 2 ? Theme.amber
-                    : root.c.tag-kind == 3 || root.c.tag-kind == 4 ? Theme.amber.transparentize(0.45)
-                    : @linear-gradient(0deg, Theme.ice-deep 0%, Theme.frost 100%);
+                height: 3px;
+                y: (parent.height - self.height) / 2;
+                width: parent.width * (root.c.bar / 58px);
+                background: root.c.empty ? Theme.empty-bar : root.c.ring-amber ? Theme.amber : Theme.ice;
             }
         }
         // The amount: the value never breaks, the unit wraps to a second line.
@@ -1207,12 +1235,12 @@ component LabelCard inherits Rectangle {
     width: 224px;
     // Board D1: the card fills the row, 7 px under its top down to the tiles' bottom edge (5 px above the row's).
     height: root.r.h - 12px;
-    background: root.held ? Theme.panel-deep : Theme.card;
+    background: root.held ? Theme.panel-deep : transparent;
     border-top-left-radius: 14px;
     border-top-right-radius: 0px;
     border-bottom-left-radius: 14px;
     border-bottom-right-radius: 14px;
-    border-width: 1px;
+    border-width: root.held ? 1px : 0px;
     // A 1 px `line-focus` outline while held (Slint draws no dashed border: logged).
     border-color: root.held ? Theme.ice : Theme.control-edge;
     accessible-role: groupbox;
@@ -1494,6 +1522,12 @@ component GridRow inherits Rectangle {
                         accessible-role: none;
                     }
                 }
+                Rectangle {
+                    y: 58px;
+                    height: 2px;
+                    background: Theme.control-edge;
+                    accessible-role: none;
+                }
                 // The variant shelves (GR-17.3): under every cell, no placement space; the upper one over the lower.
                 for c in root.r.cells: Rectangle {
                     if c.variants > 0: VariantShelf {
@@ -1644,7 +1678,7 @@ export component GridKey inherits VerticalLayout {
     // 2: the calendar glyph, the stopwatch glyphs.
     HorizontalLayout {
         spacing: Theme.sp-12;
-        Icon { d: LineIcons.calendar; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
+        CalendarIcon { width: 16px; height: 16px; y: 3px; accessible-role: none; }
         // The board's mini calendar page: 26 x 21, a 6 px band with two ring tabs, the numeral I.
         Rectangle {
             width: 26px;
@@ -1668,7 +1702,7 @@ export component GridKey inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: Theme.sp-12;
-        Icon { d: LineIcons.stopwatch; width: 16px; height: 16px; y: 3px; stroke: Theme.ice-light; stroke-line-cap: round; stroke-line-join: round; }
+        StopwatchIcon { width: 16px; height: 16px; y: 3px; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.ice; accessible-role: none; }
         Rectangle { width: 22px; height: 22px; border-radius: 11px; border-width: 3px; border-color: Theme.amber; accessible-role: none; }
         KeyText { text: GridBridge.key[5]; horizontal-stretch: 1; }
@@ -1741,12 +1775,6 @@ export component GridPanel inherits Rectangle {
     height: panel-body.preferred-height + 44px;
     init => {
         GridBridge.track-w = root.track-w;
-        // GR-3.3, GR-14.2: a dashboard not reached from a wallet starts at the window's start.
-        if (!GridBridge.keep) {
-            GridBridge.scroll-x = 0px;
-            GridBridge.opened();
-        }
-        GridBridge.keep = false;
         // The rows were made before this width was known: each row's marker is judged again (S-4).
         GridBridge.scrolled();
     }
@@ -2058,5 +2086,73 @@ export component GridPanel inherits Rectangle {
         word-h: HelpBridge.word-h;
         bound-w: root.width;
         bound-h: root.height;
+    }
+}
+
+
+// A read-only slice of the same time axis while inspecting a wallet. Centre
+// the current epoch at its actual grid coordinate, including on return from a move.
+export component WalletMapStrip inherits VerticalLayout {
+    for row in GridBridge.rows: VerticalLayout {
+        if row.k == ShellBridge.wallet-k: VerticalLayout {
+            for selected in row.cells: VerticalLayout {
+                if selected.e == ShellBridge.wallet-e: VerticalLayout {
+                    spacing: Theme.sp-6;
+                    Text {
+                        text: row.name + " · Wallet timeline";
+                        color: Theme.caption;
+                        font-family: Theme.body;
+                        font-size: Theme.body-min;
+                    }
+                    track := Rectangle {
+                        height: 90px;
+                        clip: true;
+                        background: Theme.panel-deep;
+                        border-radius: Theme.r-10;
+                        accessible-role: groupbox;
+                        accessible-label: selected.name;
+                        Rectangle {
+                            y: 30px;
+                            height: 2px;
+                            background: Theme.control-edge;
+                        }
+                        for cell in row.cells: Rectangle {
+                            x: (track.width - self.width) / 2 + cell.x - selected.x;
+                            width: 124px;
+                            height: track.height;
+                            if cell.e == selected.e: Rectangle {
+                                border-radius: Theme.r-10;
+                                background: Theme.panel-raised;
+                                border-width: 1px;
+                                border-color: Theme.ice;
+                            }
+                            if cell.wait: StopwatchIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: Theme.sp-14;
+                                width: 32px; height: 32px;
+                                stroke: Theme.ice;
+                                name: "Relative wait";
+                            }
+                            if !cell.wait: CalendarIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: Theme.sp-14;
+                                width: 32px; height: 32px;
+                                stroke: Theme.ice;
+                                name: "Absolute date";
+                            }
+                            Text {
+                                y: 50px;
+                                width: parent.width;
+                                text: cell.origin ? "Origin" : "Epoch " + cell.numeral;
+                                horizontal-alignment: center;
+                                font-family: Theme.body;
+                                font-size: Theme.body-min;
+                                color: Theme.text;
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

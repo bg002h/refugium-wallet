@@ -741,6 +741,7 @@ fn draw(app: &AppWindow, c: &Shared) {
                 refusal: m.plate_refusal(i).unwrap_or_default().into(),
             })
             .collect();
+        b.set_key_entry_count(ps.iter().filter(|p| !p.text.trim().is_empty()).count() as i32);
         sync(plates, ps);
         let ss: Vec<RsEntry> = m
             .seat_checks()
@@ -751,6 +752,7 @@ fn draw(app: &AppWindow, c: &Shared) {
                 refusal: m.seat_check_refusal(i).unwrap_or_default().into(),
             })
             .collect();
+        b.set_seat_entry_count(ss.iter().filter(|p| !p.text.trim().is_empty()).count() as i32);
         sync(seat_checks, ss);
         b.set_step4_continue(m.continue_enabled(4));
 

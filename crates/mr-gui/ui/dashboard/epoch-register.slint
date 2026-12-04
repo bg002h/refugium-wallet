@@ -1,0 +1,116 @@
+// One ruling per refuge, one posting column per epoch. The index and the
+// journal share the live grid and its stable wallet identifiers.
+import { Theme } from "../theme.slint";
+import { IceButton } from "../widgets.slint";
+import { SaveLoadBridge } from "../round/save_dialog.slint";
+import { ShellBridge } from "../bridge.slint";
+import { GridBridge } from "grid.slint";
+import { RefugeLabel } from "refuge-label.slint";
+import { WalletEntry } from "wallet-entry.slint";
+
+component Print inherits Text {
+    font-family: Theme.body; font-size: Theme.body-size; color: Theme.text; wrap: word-wrap;
+}
+component FolioLabel inherits Print {
+    font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted;
+}
+component Serif inherits Print { font-family: Theme.display; font-size: Theme.fs-h-card; }
+
+export component EpochRegister inherits GridLayout {
+    in property <length> available;
+    property <bool> stacked: available < 760px;
+    property <length> index-w: stacked ? available : min(300px,available * 0.225);
+    property <length> journal-w: available - (stacked ? 0px : index-w);
+    property <length> inset: min(34px, journal-w * 0.035);
+    property <length> inner: journal-w - 2 * inset;
+    property <length> names-w: min(235px,inner * 0.27);
+    property <int> capacity: max(1,min(5,floor((inner - names-w)/154px)));
+    property <int> count: min(capacity,GridBridge.footer.length);
+    property <int> first: clamp(GridBridge.register-column,0,max(0,GridBridge.footer.length - capacity));
+    property <length> col-w: (inner - names-w)/max(1,count);
+    property <bool> reordering;
+    property <string> open-label: "Open " + GridBridge.map-selection.refuge + " · " + (GridBridge.map-selection.origin ? "Origin" : GridBridge.map-selection.numeral);
+    Rectangle {
+        row: 0; col: 0; width: root.index-w;
+        min-height: index.preferred-height; background: Theme.nav-active;
+        index := VerticalLayout {
+            padding: Theme.sp-16; spacing: Theme.sp-12;
+            FolioLabel { text: "WALLET REGISTER"; }
+            HorizontalLayout {
+                Serif { text: "Refuges"; font-size: Theme.fs-title-page; horizontal-stretch: 1; vertical-alignment: center; }
+                if !GridBridge.single: IceButton {
+                    icon-only: true; spoken: "Reorder refuges"; icon: "M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4";
+                    expandable: true; expanded: root.reordering; clicked => { root.reordering = !root.reordering; }
+                }
+            }
+            for row[i] in GridBridge.rows: RefugeLabel {
+                index: i; refuge: row; index-entry: true; reorder-controls: root.reordering;
+                min-height: max(72px,self.content-minimum);
+            }
+            Rectangle { vertical-stretch: 1; min-height: Theme.sp-12; }
+            FolioLabel { text: "ACROSS ALL REFUGES"; }
+            Print { text: GridBridge.footer-total; font-family: Theme.mono; font-size: Theme.fs-h-card; }
+        }
+    }
+    journal := VerticalLayout {
+        row: root.stacked ? 1 : 0; col: root.stacked ? 0 : 1; width: root.journal-w;
+        padding-left: root.inset; padding-right: root.inset; padding-top: Theme.sp-24; padding-bottom: Theme.sp-24;
+        alignment: start;
+        Serif { text: "Epoch register"; font-size: 48px; }
+        Print { text: "Compare each refuge at the same point in time."; color: Theme.text-muted; }
+        Rectangle { height: root.stacked ? Theme.sp-16 : 46px; }
+        HorizontalLayout {
+            min-height: 85px;
+            Rectangle { width: root.names-w; }
+            for i in root.count: VerticalLayout {
+                width: root.col-w; alignment: center; padding-left: Theme.sp-8; spacing: Theme.sp-12;
+                FolioLabel { text: GridBridge.footer[root.first+i].register-date; }
+                Serif { text: GridBridge.footer[root.first+i].epoch-title; font-weight: 700; }
+            }
+        }
+        for refuge in GridBridge.rows: VerticalLayout {
+            Rectangle { height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                min-height: root.stacked ? 82px : 102px;
+                VerticalLayout {
+                    width: root.names-w; padding-right: Theme.sp-8; spacing: Theme.sp-6; alignment: center;
+                    Serif { text: refuge.name; font-weight: 700; }
+                    Print { text: refuge.wait ? "Per-deposit wait" : refuge.rule; color: Theme.text-muted; }
+                }
+                for i in root.count: VerticalLayout {
+                    width: root.col-w; alignment: center;
+                    for cell in refuge.cells: VerticalLayout {
+                        if cell.e == GridBridge.footer[root.first+i].epoch: WalletEntry { ledger: true; cell: cell; }
+                    }
+                }
+            }
+        }
+        Rectangle { height: 2px; background: Theme.ice; }
+        HorizontalLayout {
+            min-height: 70px;
+            VerticalLayout {
+                width: root.names-w; alignment: center;
+                FolioLabel { text: "Column totals"; }
+                if GridBridge.map-has-selection: FolioLabel { text: GridBridge.map-selection.unit; }
+            }
+            for i in root.count: VerticalLayout {
+                width: root.col-w; alignment: center; padding-left: Theme.sp-8;
+                Print { text: GridBridge.footer[root.first+i].decimal-total; font-family: Theme.mono; font-size: Theme.fs-h-card; }
+            }
+        }
+        if GridBridge.footer.length > root.capacity: HorizontalLayout {
+            alignment: start; spacing: Theme.sp-8;
+            IceButton { label: "Previous epochs"; enabled: root.first > 0; clicked => { GridBridge.register-column = max(0,root.first - root.capacity); } }
+            IceButton { label: "Next epochs"; enabled: root.first + root.capacity < GridBridge.footer.length; clicked => { GridBridge.register-column = root.first + root.capacity; } }
+        }
+        Rectangle { height: root.stacked ? Theme.sp-16 : 46px; }
+        if GridBridge.map-has-selection: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: root.open-label; primary: true;
+                clicked => { let c = GridBridge.map-selection; GridBridge.attention-k = -1; GridBridge.keep = true; ShellBridge.open-wallet(c.k,c.e,c.refuge); }
+            }
+        }
+        if SaveLoadBridge.file-line != "": Print { text: SaveLoadBridge.file-line; }
+    }
+}

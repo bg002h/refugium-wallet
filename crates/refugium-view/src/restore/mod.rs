@@ -41,7 +41,9 @@ pub use crate::create::{Gate, RailItem};
 use crate::field_guard::{self, GuardedText};
 use crate::mr_panel::{self, CallState, LegendContext, Shown};
 
-pub use check::{CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check};
+pub use check::{
+    CheckCall, CheckDone, NETWORK, RealApi, RestoreApi, mr_network, run_check, session_network,
+};
 pub use run::{IMPORT_BATCH, Progress, RunCall, RunDone, run_watch, wallet_name};
 pub use texts::*;
 pub use watch::{Action, Amounts, Kept, Step6, Step6State, WatchStamp};
@@ -136,6 +138,20 @@ struct Results {
     export: Option<check::Called>,
     /// The node's [`Node::results_epoch`] when they were taken.
     epoch: u64,
+}
+
+impl Results {
+    /// mr can verify the supplied plates while still asking for a missing seat check.
+    fn verified_state(&self) -> Option<Step5State> {
+        if self.verify.code != 0 {
+            return None;
+        }
+        match self.verify.stdout.last()?.as_str() {
+            VERIFY_PASSED => Some(Step5State::Checked),
+            line if line.starts_with(VERIFY_PASSED_BUT) => Some(Step5State::NotEveryTied),
+            _ => None,
+        }
+    }
 }
 
 /// One plate or seat-check entry.
@@ -282,7 +298,8 @@ fn seat_check_check(raw: &str) -> SeatCheckCheck {
     }
     let unquoted = v.trim_matches('`');
     let bare = unquoted.strip_prefix("--seat-check ").unwrap_or(unquoted);
-    match seatcheck::parse(bare) {
+    let extra = crate::create::finish::extra_plate_check(bare);
+    match seatcheck::parse(extra.as_deref().unwrap_or(bare)) {
         Ok(a) => SeatCheckCheck::Value(a),
         Err(t) => SeatCheckCheck::Refused(t),
     }
@@ -349,24 +366,16 @@ impl RestoreModel {
             .collect()
     }
 
-    /// A step's rail status (walk-1118 Q3, canvas-cmp-1122 S-2): done once its result
-    /// stands. Step 1 Node: Synced. 2 Refugium plate: a card line read, none refused.
-    /// 3 Key plates: a key plate read, none refused. 4 Seat checks: a seat check read,
-    /// none refused. 5 Check: Checked (also "not every seat tied": Watch may follow).
-    /// 6 Watch wallet: Watching. Steps 5 and 6 follow Row E1's clearing.
+    /// Input checkmarks describe the current verified inputs. Editing an input
+    /// or invalidating the node session clears the verification result.
     pub fn rail_status(&self, node: &Node, n: u8) -> crate::create::RailStatus {
         use crate::create::RailStatus;
+        let verified = self.results(node).and_then(Results::verified_state);
         let done = match n {
             1 => self.current_step() >= 2 && node.state() == &NodeState::Synced,
-            2 => !self.card_values().is_empty() && self.card_refusals().is_empty(),
-            3 => {
-                !self.plate_values().is_empty()
-                    && (0..self.plates.len()).all(|i| self.plate_refusal(i).is_none())
-            }
-            4 => {
-                !self.seat_check_values().is_empty()
-                    && (0..self.seat_checks.len()).all(|i| self.seat_check_refusal(i).is_none())
-            }
+            2 => verified.is_some(),
+            3 => verified.is_some() && !self.plate_values().is_empty(),
+            4 => verified == Some(Step5State::Checked) && !self.seat_check_values().is_empty(),
             5 => self.step5(node).state.watchable(),
             6 => self.amounts(node) == Amounts::Watching,
             _ => false,
@@ -797,14 +806,7 @@ impl RestoreModel {
         if r.verify.code != 0 {
             return Step5State::VerifyRefused(CallState::of_code(r.verify.code));
         }
-        let last = r.verify.stdout.last().map(String::as_str).unwrap_or("");
-        let tied = if last == VERIFY_PASSED {
-            Step5State::Checked
-        } else if last.starts_with(VERIFY_PASSED_BUT) {
-            Step5State::NotEveryTied
-        } else {
-            // Unreachable at 922027fe (verify's code 0 ends with one of the
-            // two lines): fails closed, as the usage state (64).
+        let Some(tied) = r.verified_state() else {
             return Step5State::VerifyRefused(CallState::Usage);
         };
         match &r.export {

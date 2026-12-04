@@ -1,9 +1,10 @@
 // Refresh the wait and Move forward, step 1 "What changes" (screens plan SP-11). Every rule and
 // text is refugium-view's `action` model (src/balance_round.rs sets ActionBridge); this
 // component shows it and forwards the holder's actions.
+import { GridBridge, WalletMapStrip } from "../dashboard/grid.slint";
 import { Theme } from "../theme.slint";
 import { WizButton } from "../wizard/parts.slint";
-import { IceButton, Icon, OriginShield, PageKey } from "../widgets.slint";
+import { SectionSurface, IceButton, Icon, OriginShield, PageKey } from "../widgets.slint";
 import { GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { Modal } from "modal.slint";
 import { PageTitle } from "parts.slint";
@@ -37,6 +38,8 @@ export global ActionBridge {
     in property <string> pic-before-head;
     in property <PicTile> pic-before;
     in property <string> pic-before-caption;
+    in property <string> transfer-inputs;
+    in property <string> transfer-output;
     in property <string> pic-into-head;
     in property <string> pic-into-refuge;
     in property <string> pic-into-epoch;
@@ -103,6 +106,11 @@ export global ActionBridge {
     // Step 2, "Save for signing".
     in property <bool> has-step2;
     in property <string> step2-text;
+    in property <string> review-source;
+    in property <string> review-destination;
+    in property <string> review-inputs;
+    in property <string> review-output;
+    in property <string> review-fee;
     in property <string> save-label;
     in property <string> saved-text;
     in property <string> back-label;
@@ -143,11 +151,10 @@ component Line inherits SelectableText {
     color: Theme.text;
 }
 
-component Card inherits Rectangle {
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line;
-    border-radius: Theme.r-12;
+component Card inherits SectionSurface {
+    surface-color: Theme.card;
+    edge: Theme.line;
+    radius: Theme.r-12;
 }
 
 // The warning card of an older-epoch refresh (board R5): the panel with an amber 1 px edge.
@@ -404,6 +411,8 @@ component TimeLineView inherits Rectangle {
 
 component PicColumn inherits VerticalLayout {
     in property <string> head;
+    in property <string> destination;
+    in property <string> destination-coins;
     in property <string> caption;
     in property <bool> caption-amber;
     in property <PicTile> t;
@@ -422,6 +431,22 @@ component PicColumn inherits VerticalLayout {
     HorizontalLayout {
         alignment: center;
         PicTileView { t: root.t; }
+    }
+    if root.destination != "": Text {
+        text: root.destination;
+        wrap: word-wrap;
+        color: Theme.text;
+        font-family: Theme.body;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    if root.destination-coins != "": Text {
+        text: "Before fee · " + root.destination-coins;
+        wrap: word-wrap;
+        color: Theme.text-muted;
+        font-family: Theme.mono;
+        font-size: Theme.tag-min;
+        horizontal-alignment: center;
     }
     Text {
         text: root.caption;
@@ -486,18 +511,36 @@ component ActionStepper inherits HorizontalLayout {
     }
 }
 
+component ReviewTile inherits Card {
+    in property <string> label;
+    in property <string> name;
+    in property <string> value;
+    in property <bool> transaction;
+    background: root.transaction ? Theme.panel-raised : Theme.card;
+    VerticalLayout {
+        padding: Theme.sp-12;
+        spacing: Theme.sp-6;
+        alignment: start;
+        Muted { text: root.label; }
+        Line { text: root.name; font-weight: 600; }
+        Line { text: root.value; font-family: Theme.mono; }
+    }
+}
+
 export component ActionScreen inherits Rectangle {
+    in property <bool> stacked;
     public function page(k: PageKey) { page.page(k); }
     page := RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
-            padding: Theme.sp-32;
+            padding: Theme.page-inset;
             spacing: Theme.sp-18;
             alignment: start;
             Crumb { }
             PageTitle { text: ActionBridge.title; }
             if ActionBridge.has-view && !ActionBridge.has-step2: VerticalLayout {
                 spacing: Theme.sp-18;
+                if Theme.dashboard-view == "Map" && GridBridge.shown && ShellBridge.route == Route.round-move-forward: WalletMapStrip { }
                 action-stepper := ActionStepper { step: 1; }
                 action-lead := Line { text: ActionBridge.lead; }
                 if ActionBridge.unconfirmed != "": action-unconfirmed := Line { text: ActionBridge.unconfirmed; }
@@ -512,44 +555,76 @@ export component ActionScreen inherits Rectangle {
                             font-size: Theme.fs-h-modal;
                             color: Theme.text;
                         }
-                        HorizontalLayout {
+                        GridLayout {
                             spacing: Theme.sp-16;
                             before-col := PicColumn {
+                                row: 0; col: 0;
                                 head: ActionBridge.pic-before-head;
                                 t: ActionBridge.pic-before;
                                 caption: ActionBridge.pic-before-caption;
                                 caption-amber: ActionBridge.pic-before.amber;
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
+                            Text { row: Theme.guided ? 1 : 0; col: Theme.guided ? 0 : 1; text: Theme.guided ? "↓" : "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             VerticalLayout {
-                                width: 240px;
+                                row: Theme.guided ? 2 : 0; col: Theme.guided ? 0 : 2;
+                                min-width: 140px;
+                                preferred-width: 240px;
+                                max-width: 260px;
                                 spacing: Theme.sp-8;
                                 alignment: start;
                                 Text {
-                                    text: ActionBridge.pic-into-head;
+                                    text: ShellBridge.route == Route.round-move-forward ? "Proposed transaction" : ActionBridge.pic-into-head;
                                     horizontal-alignment: center;
                                     font-family: Theme.mono;
                                     font-size: Theme.tag-min;
                                     color: Theme.caption;
                                 }
                                 Rectangle {
-                                    height: 96px;
+                                    min-height: max(Theme.tile, tx-content.preferred-height + Theme.sp-16);
                                     border-radius: Theme.r-10;
                                     border-width: 1px;
                                     border-color: Theme.line-soft;
-                                    background: Theme.panel-deep;
-                                    VerticalLayout {
+                                    background: Theme.panel-raised;
+                                    tx-content := VerticalLayout {
+                                        padding-left: Theme.sp-6;
+                                        padding-right: Theme.sp-6;
                                         alignment: center;
                                         spacing: Theme.sp-2;
-                                        Text { text: ActionBridge.pic-into-refuge; horizontal-alignment: center; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; overflow: elide; }
-                                        Text { text: ActionBridge.pic-into-epoch; horizontal-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 18px; color: Theme.text; }
-                                        Text { text: ActionBridge.pic-into-amount; horizontal-alignment: center; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; }
+                                        if ShellBridge.route == Route.round-move-forward: Text {
+                                            text: "Unsigned PSBT";
+                                            color: Theme.ice;
+                                            horizontal-alignment: center;
+                                            font-family: Theme.body;
+                                            font-size: Theme.body-min;
+                                        }
+                                        if ActionBridge.transfer-inputs == "": Text { text: ActionBridge.pic-into-refuge; horizontal-alignment: center; font-family: Theme.body; font-size: Theme.body-min; color: Theme.text; overflow: elide; }
+                                        if ActionBridge.transfer-inputs == "": Text { text: ActionBridge.pic-into-epoch; horizontal-alignment: center; font-family: Theme.display; font-weight: 700; font-size: 18px; color: Theme.text; }
+                                        if ActionBridge.transfer-inputs != "": Text {
+                                            text: "Inputs  " + ActionBridge.transfer-inputs;
+                                            color: Theme.text;
+                                            wrap: word-wrap;
+                                            horizontal-alignment: center;
+                                            font-family: Theme.mono;
+                                            font-size: Theme.body-min;
+                                        }
+                                        if ActionBridge.transfer-output != "": Text {
+                                            text: "Into " + ActionBridge.pic-into-epoch + " · " + ActionBridge.transfer-output;
+                                            color: Theme.text-muted;
+                                            wrap: word-wrap;
+                                            horizontal-alignment: center;
+                                            font-family: Theme.body;
+                                            font-size: Theme.body-min;
+                                        }
+                                        if ShellBridge.route != Route.round-move-forward: Text { text: ActionBridge.pic-into-amount; horizontal-alignment: center; font-family: Theme.mono; font-size: Theme.tag-min; color: Theme.text-muted; }
                                     }
                                 }
                             }
-                            Text { text: "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
+                            Text { row: Theme.guided ? 3 : 0; col: Theme.guided ? 0 : 3; text: Theme.guided ? "↓" : "→"; vertical-alignment: center; color: Theme.caption; font-size: Theme.fs-h-sub; }
                             after-col := PicColumn {
+                                row: Theme.guided ? 4 : 0; col: Theme.guided ? 0 : 4;
                                 head: ActionBridge.pic-after-head;
+                                destination: ActionBridge.transfer-inputs == "" ? "" : ActionBridge.pic-into-refuge + " · " + ActionBridge.pic-into-epoch;
+                                destination-coins: ActionBridge.transfer-inputs == "" ? "" : ActionBridge.pic-into-amount;
                                 t: ActionBridge.pic-after;
                                 caption: ActionBridge.pic-after-caption;
                                 caption-amber: ActionBridge.pic-after.amber;
@@ -715,6 +790,21 @@ export component ActionScreen inherits Rectangle {
                             font-weight: 700;
                             font-size: Theme.fs-h-modal;
                             color: Theme.text;
+                        }
+                        if ActionBridge.review-destination != "": GridLayout {
+                            spacing: Theme.sp-8;
+                            ReviewTile {
+                                row: 0; col: 0; label: "From"; name: ActionBridge.review-source; value: ActionBridge.review-inputs;
+                            }
+                            Text { row: root.stacked ? 1 : 0; col: root.stacked ? 0 : 1; text: root.stacked ? "↓" : "→"; horizontal-alignment: center; vertical-alignment: center; color: Theme.ice; }
+                            ReviewTile {
+                                row: root.stacked ? 2 : 0; col: root.stacked ? 0 : 2; transaction: true;
+                                label: "Unsigned PSBT"; name: "Network fee"; value: ActionBridge.review-fee;
+                            }
+                            Text { row: root.stacked ? 3 : 0; col: root.stacked ? 0 : 3; text: root.stacked ? "↓" : "→"; horizontal-alignment: center; vertical-alignment: center; color: Theme.ice; }
+                            ReviewTile {
+                                row: root.stacked ? 4 : 0; col: root.stacked ? 0 : 4; label: "To"; name: ActionBridge.review-destination; value: ActionBridge.review-output;
+                            }
                         }
                         action-review := SelectableText { text: ActionBridge.step2-text; }
                         if ActionBridge.has-panel: MrPanel { view: ActionBridge.panel; }

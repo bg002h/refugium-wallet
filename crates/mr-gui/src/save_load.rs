@@ -14,8 +14,8 @@ use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use refugium_view::create::run::NETWORK;
 use refugium_view::restore::RestoreModel;
+use refugium_view::restore::session_network;
 use refugium_view::saveload::file::{self, CreateError, OpenError, OpenFile, SaveServices};
 use refugium_view::saveload::items::ItemRow;
 use refugium_view::saveload::model::{
@@ -251,7 +251,10 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     b.on_password_warning(move |text| {
         let mut probe = SaveDialog::new(&svc.borrow());
         probe.set_password(&text);
-        probe.weak_warning(NETWORK).unwrap_or_default().into()
+        probe
+            .weak_warning(session_network())
+            .unwrap_or_default()
+            .into()
     });
 
     let (c, w) = (ctl.clone(), app.as_weak());

@@ -183,8 +183,9 @@ fn restore_screens_render_model() {
 
     // Step 3: a plate entry, its record refusal, "Add another".
     assert!(b.invoke_open_step(3));
-    assert!(has_label(&app, "Add another"));
+    assert!(has_label(&app, "Add key plate"));
     let i = b.invoke_add_plate();
+    assert!(has_label(&app, "Add another"));
     assert_eq!(slint::Model::row_count(&b.get_plates()), 1);
     assert!(has_label(&app, "Key plate"));
     b.invoke_edit_plate(i, RECORD0.into());
@@ -202,6 +203,7 @@ fn restore_screens_render_model() {
 
     // Step 4: a seat check's parse error, verbatim; Continue disabled.
     assert!(b.invoke_open_step(4));
+    assert!(has_label(&app, "Add seat check"));
     let k = b.invoke_add_seat_check();
     assert!(has_label(&app, "Seat check"));
     b.invoke_edit_seat_check(k, "sc:c400".into());

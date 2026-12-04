@@ -331,6 +331,16 @@ fn c6ep_part3_lines_screen() {
         .flat_map(|g| g.rows.iter().map(|r| r.handshake.to_string()))
         .collect();
     assert_eq!(got, handshakes);
+    assert!(shows_line(&app, handshakes[0]));
+    assert!(!shows_line(&app, handshakes[2]));
+    by_role(&app, AccessibleRole::Button, "Next kit")
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert!(shows_line(&app, handshakes[2]));
+    assert!(!shows_line(&app, handshakes[0]));
+    by_role(&app, AccessibleRole::Button, "All kits")
+        .unwrap()
+        .invoke_accessible_default_action();
     for h in handshakes {
         assert!(shows_line(&app, h), "{h}");
     }
@@ -555,6 +565,9 @@ fn c6ep_payload_blocks_screen() {
         assert!(text.contains(&format!("\npayload {x} of 2\n")), "{text}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+    by_role(&app, AccessibleRole::Button, "Next kit")
+        .unwrap()
+        .invoke_accessible_default_action();
     // Ben's card row shows a T-KE-35 line.
     let ben = b.get_engrave_groups().iter().nth(1).unwrap();
     let first = ben.rows.row_data(0).unwrap().handshake;

@@ -842,7 +842,7 @@ fn in_order(app: &AppWindow, parts: &[(&str, Option<AccessibleRole>)], case: &st
 
 const FORM_TOP: [(&str, Option<AccessibleRole>); 7] = [
     ("Node", None),
-    ("Network: signet", None),
+    ("Network: Signet", None),
     ("Address", None),
     ("Port", Some(AccessibleRole::TextInput)),
     ("Sign in with", None),
@@ -896,10 +896,10 @@ fn node_form_order() {
     parts.push(("Hide details", Some(AccessibleRole::Button)));
     parts.push(("Signet challenge: 512103ad", None));
     in_order(&app, &parts, "Tip old, Show details pressed");
-    // "Network: signet" on Restore step 1.
+    // "Network: Signet" on Restore step 1.
     to_restore_step_1(&app);
     assert!(
-        in_column(&app, "Network: signet", None).is_some(),
+        in_column(&app, "Network: Signet", None).is_some(),
         "Restore step 1"
     );
     drop(app);
@@ -921,7 +921,7 @@ fn node_form_order() {
     );
     drop(app);
 
-    // The first-run line above "Network: signet" (S4c).
+    // The first-run line above "Network: Signet" (S4c).
     let sc = ScriptedCore::new();
     let app = app_with_store(&sc, None);
     shell::start_up_connect(&app);
@@ -1271,8 +1271,8 @@ fn node_screen_first_run_line() {
     settle(&app);
     assert_eq!(route(&app), Route::Node);
     let line = in_column(&app, FIRST_RUN, None).expect("the first-run line");
-    let net = in_column(&app, "Network: signet", None).unwrap();
-    assert!(rect(&line).1 < rect(&net).1, "above Network: signet");
+    let net = in_column(&app, "Network: Signet", None).unwrap();
+    assert!(rect(&line).1 < rect(&net).1, "above Network: Signet");
     to_restore_step_1(&app);
     assert!(in_column(&app, FIRST_RUN, None).is_some(), "Restore step 1");
     by_label(&app, "Back to start").invoke_accessible_default_action();
@@ -1391,7 +1391,7 @@ fn node_form_selectable_blocks() {
     open_node_screen(&app);
     assert_eq!(
         column_blocks(&app),
-        sorted(&["127.0.0.1", "Cookie file", "Network: signet", &b_s]),
+        sorted(&["127.0.0.1", "Cookie file", "Network: Signet", &b_s]),
         "Not connected"
     );
     drop(app);
@@ -1410,7 +1410,7 @@ fn node_form_selectable_blocks() {
         sorted(&[
             "127.0.0.1",
             "Cookie file",
-            "Network: signet",
+            "Network: Signet",
             FIRST_RUN,
             "Port: from 1 to 65535.",
             &state,
@@ -1445,7 +1445,7 @@ fn node_form_selectable_blocks() {
         sorted(&[
             "127.0.0.1",
             "Cookie file",
-            "Network: signet",
+            "Network: Signet",
             &used,
             CONNECTED_31_1,
             "Signet challenge: 512103ad",
@@ -1474,7 +1474,7 @@ fn node_form_selectable_blocks() {
         sorted(&[
             "127.0.0.1",
             "Cookie file",
-            "Network: signet",
+            "Network: Signet",
             &state,
             "Signet challenge: 512103ad",
         ]),

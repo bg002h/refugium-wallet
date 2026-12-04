@@ -1,10 +1,11 @@
 // The wallet frame (screens plan A4, SP-5): the crumb, the title and the
 // subtitle of wallet (k, e). The wallet screen's body is phase B's; Send is
 // the stand-in button of the built Send gate until B3b.
+import { GridBridge, WalletMapStrip } from "dashboard/grid.slint";
 import { Theme } from "theme.slint";
-import { FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
+import { SectionSurface, FocusRing, HoverTip, IceButton, Icon } from "widgets.slint";
 import { Route, ShellBridge, VariantNoticeView } from "bridge.slint";
-import { CalendarIcon, OriginShield, StopwatchIcon } from "widgets.slint";
+import { CalendarIcon, MoveSoonMark, OriginShield, StopwatchIcon } from "widgets.slint";
 import { MrPanel, PageTitle, RoundPage, SelectableNotice, SelectableText } from "round/parts.slint";
 import { BalanceBridge, Body, RefreshRow, TextLines } from "round/balance.slint";
 import { WizButton } from "wizard/parts.slint";
@@ -123,13 +124,12 @@ export component Crumb inherits HorizontalLayout {
 }
 
 // A card of the wallet screen (boards D3, D4): the panel with its 1 px edge.
-component Card inherits Rectangle {
+component Card inherits SectionSurface {
     // The bottom edge's room under the last line.
     in property <length> slack: 24px;
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line-soft;
-    border-radius: Theme.r-12;
+    surface-color: Theme.card;
+    edge: Theme.line-soft;
+    radius: Theme.r-12;
     VerticalLayout {
         padding: Theme.sp-18;
         padding-bottom: root.slack;
@@ -152,12 +152,15 @@ component StatePill inherits Rectangle {
     in property <string> text;
     in property <int> kind;
     height: 24px;
-    width: pill.preferred-width + 20px;
+    width: pill.preferred-width + 20px + (root.kind == 3 ? 22px : 0px);
     border-radius: Theme.r-pill;
     background: root.kind == 2 ? Theme.amber : root.kind == 5 ? Theme.ice-light : transparent;
     border-width: root.kind == 2 || root.kind == 5 ? 0px : 1px;
     border-color: root.kind == 1 ? Theme.empty-bar : Theme.amber;
+    if root.kind == 3: MoveSoonMark { x: Theme.sp-6; y: (parent.height - self.height) / 2; }
     pill := Text {
+        x: root.kind == 3 ? 22px : 0px;
+        width: parent.width - self.x;
         text: root.text;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -244,15 +247,6 @@ component WaitRing inherits Rectangle {
             font-size: Theme.fs-h-sub;
             font-weight: 700;
             color: Theme.text;
-        }
-        if ShellBridge.wallet-ring-of != "": Text {
-            text: ShellBridge.wallet-ring-of;
-            horizontal-alignment: center;
-            wrap: word-wrap;
-            width: 56px;
-            font-family: Theme.body;
-            font-size: 9px;
-            color: Theme.text-muted;
         }
     }
 }
@@ -390,6 +384,14 @@ component RingCard inherits Card {
             alignment: center;
             if ShellBridge.wallet-is-wait: WaitRing { }
             if !ShellBridge.wallet-is-wait: DateTile { }
+        }
+        if ShellBridge.wallet-is-wait && ShellBridge.wallet-ring-of != "": Text {
+            text: ShellBridge.wallet-ring-of;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            font-family: Theme.body;
+            font-size: Theme.body-min;
+            color: Theme.text;
         }
         // G2-W8 (board D4): the tile's caption, and under it the date's state.
         if !ShellBridge.wallet-is-wait && ShellBridge.wallet-tile-caption != "": Text {
@@ -563,7 +565,7 @@ component VariantNotice inherits Rectangle {
     property <bool> open: false;
     border-width: 1px;
     border-color: Theme.ice;
-    background: #0E2240;
+    background: Theme.notice;
     VerticalLayout {
         padding: Theme.sp-14;
         spacing: Theme.sp-6;
@@ -963,7 +965,7 @@ export component WalletScreen inherits RoundPage {
     }
     content-height: body.preferred-height;
     body := VerticalLayout {
-        padding: Theme.sp-32;
+        padding: Theme.page-inset;
         spacing: Theme.sp-18;
         alignment: start;
         Crumb { }
@@ -992,8 +994,8 @@ export component WalletScreen inherits RoundPage {
                 Rectangle { horizontal-stretch: 1; }
             }
             if ShellBridge.wallet-body: VerticalLayout {
-                row: root.narrow ? 1 : 0;
-                col: root.narrow ? 0 : 1;
+                row: root.narrow || root.medium ? 1 : 0;
+                col: root.narrow || root.medium ? 0 : 1;
                 spacing: Theme.sp-8;
                 alignment: start;
                 // "This wallet": the wallet's total as the boards draw it.
@@ -1122,6 +1124,7 @@ export component WalletScreen inherits RoundPage {
                 }
             }
         }
+        if Theme.dashboard-view == "Map" && GridBridge.shown && ShellBridge.wallet-body: WalletMapStrip { }
         // The picture row (D3, D4): the stopwatch or the calendar tile, then the deposit lanes or
         // who can spend and from when; the cards stack in the narrow window.
         if ShellBridge.wallet-body && ShellBridge.wallet-visual && !root.narrow: HorizontalLayout {
@@ -1134,6 +1137,7 @@ export component WalletScreen inherits RoundPage {
             RingCard { }
             LanesCard { medium: root.medium; narrow: root.narrow; }
         }
+        if Theme.register: ActivityCard { narrow: root.narrow; medium: root.medium; }
         // The lower row (D3, D4): the actions card, the Activity list with its Opens column, and
         // Receive here. Stacked below 960 px; Activity on its own row below 1200 px.
         // Narrow: the three cards stacked, as siblings of the page's column (a column of their own
@@ -1141,7 +1145,7 @@ export component WalletScreen inherits RoundPage {
         // them, 2 px over the 16 px of the side-by-side rows.
         if root.narrow: ActionsCard { go-receive => { root.go-receive(); } }
         if root.narrow: ReceiveCard { receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
-        if root.narrow: ActivityCard { narrow: root.narrow; medium: root.medium; }
+        if root.narrow && !Theme.register: ActivityCard { narrow: root.narrow; medium: root.medium; }
         // Medium: the actions and Receive cards side by side, then Activity on its own row. Two
         // siblings of the page's column, not a column of their own: a layout inside a layout measured
         // the Receive card short by the wrapped lines of its last blocks (canvas S-10).
@@ -1150,11 +1154,11 @@ export component WalletScreen inherits RoundPage {
             ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
             ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
-        if !root.narrow && root.medium: ActivityCard { narrow: root.narrow; medium: root.medium; }
+        if !root.narrow && root.medium && !Theme.register: ActivityCard { narrow: root.narrow; medium: root.medium; }
         if !root.narrow && !root.medium: HorizontalLayout {
             spacing: Theme.sp-16;
             ActionsCard { horizontal-stretch: 3; go-receive => { root.go-receive(); } }
-            ActivityCard { horizontal-stretch: 5; narrow: root.narrow; medium: root.medium; }
+            if !Theme.register: ActivityCard { horizontal-stretch: 5; narrow: root.narrow; medium: root.medium; }
             ReceiveCard { horizontal-stretch: 3; receive-on: root.receive-on; focus-tick: root.focus-tick; top <=> root.receive-top; }
         }
     }

@@ -118,7 +118,7 @@ export component MotionHarness inherits Window {
                     number: 1;
                 }
             }
-            ShapeCard { card: root.card; }
+            ShapeCard { card: root.card; card-width: root.preferred-width - 2 * Theme.sp-20; }
             HorizontalLayout { alignment: start; TickBox { label: "Tick"; checked: root.ticked; } }
             PresetCard {
                 preset: { name: "owner-heir", spoken: "Preset card", title: "Preset", blurb: "", paths: [], selected: root.glow-selected };

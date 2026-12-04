@@ -609,6 +609,11 @@ fn refresh_action(
     let Some(v) = v else { return };
     let s2 = v.step2.as_ref();
     a.set_has_step2(s2.is_some());
+    a.set_review_source(s2.map_or("", |s| s.source.as_str()).into());
+    a.set_review_destination(s2.map_or("", |s| s.destination.as_str()).into());
+    a.set_review_inputs(s2.map_or("", |s| s.inputs_total.as_str()).into());
+    a.set_review_output(s2.map_or("", |s| s.output_total.as_str()).into());
+    a.set_review_fee(s2.map_or("", |s| s.network_fee.as_str()).into());
     a.set_step2_text(s2.map_or(String::new(), |s| s.lines.join("\n")).into());
     a.set_save_label(s2.map_or("", |s| s.save_label).into());
     a.set_step2_lead(s2.map_or("", |s| s.lead).into());
@@ -764,6 +769,9 @@ fn pic_tile(t: &action_model::picture::TileView) -> crate::ui::PicTile {
 /// The confirm step's picture and Details table.
 fn set_picture(a: &ActionBridge<'_>, v: &ActionView) {
     let p = v.picture.as_ref();
+    let transfer = p.and_then(|pic| pic.transfer.as_ref());
+    a.set_transfer_inputs(transfer.map_or("", |(inputs, _)| inputs.as_str()).into());
+    a.set_transfer_output(transfer.map_or("", |(_, output)| output.as_str()).into());
     a.set_has_picture(p.is_some());
     if let Some(p) = p {
         a.set_pic_before_head(p.before_head.as_str().into());
@@ -803,7 +811,7 @@ fn install_send(app: &AppWindow, ctl: &Shared) {
     s.set_fee_label(send_model::FEE_LABEL.into());
     s.set_build_label(send_model::BUILD_LABEL.into());
     s.set_save_label(send_model::SAVE_LABEL.into());
-    s.set_amount_suffix(refugium_view::balance::amount::UNIT.into());
+    s.set_amount_suffix(refugium_view::balance::amount::unit().into());
     s.set_fee_suffix("sat/vB".into());
     s.set_save_heading(send_model::SAVE_HEADING.into());
     s.set_save_field_label(create::SAVE_FIELD_LABEL.into());

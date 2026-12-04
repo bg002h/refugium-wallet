@@ -3,7 +3,7 @@
 // component shows it and forwards the holder's actions. Send reads nothing
 // until "Build PSBT" (MD24-10), and nothing runs by itself (ruling S1).
 import { Theme } from "../theme.slint";
-import { ActionNotice, Heading, IceButton, PageKey } from "../widgets.slint";
+import { SectionSurface, ActionNotice, Heading, IceButton, PageKey } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle } from "parts.slint";
@@ -164,16 +164,15 @@ component Body inherits Text {
 
 // The three cards of Send (board R1, boards win): From, then Pay to / Amount / Fee rate / Build at the left, and
 // "The PSBT" with the Review at the right once a PSBT is built.
-component SendFromCard inherits Rectangle {
+component SendFromCard inherits SectionSurface {
     // G4-N1: a layout's own height estimate measures a wrapped text unwrapped, so the card
     // ended above its last lines. Each wrapped text here reports its height at the width it
     // really has (text-height), and the card's height follows the layout of those.
     min-height: col.min-height + 2 * Theme.sp-18;
     preferred-height: col.preferred-height + 2 * Theme.sp-18;
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line-soft;
-    border-radius: Theme.r-12;
+    surface-color: Theme.card;
+    edge: Theme.line-soft;
+    radius: Theme.r-12;
     col := VerticalLayout {
         x: Theme.sp-18;
         y: Theme.sp-18;
@@ -270,11 +269,10 @@ component SendFromCard inherits Rectangle {
     }
 }
 
-component SendFormCard inherits Rectangle {
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line-soft;
-    border-radius: Theme.r-12;
+component SendFormCard inherits SectionSurface {
+    surface-color: Theme.card;
+    edge: Theme.line-soft;
+    radius: Theme.r-12;
     VerticalLayout {
         padding: Theme.sp-18;
         spacing: Theme.sp-14;
@@ -375,11 +373,10 @@ component SendFormCard inherits Rectangle {
     }
 }
 
-component SendPsbtCard inherits Rectangle {
-    background: Theme.card;
-    border-width: 1px;
-    border-color: Theme.line-soft;
-    border-radius: Theme.r-12;
+component SendPsbtCard inherits SectionSurface {
+    surface-color: Theme.card;
+    edge: Theme.line-soft;
+    radius: Theme.r-12;
     VerticalLayout {
         padding: Theme.sp-18;
         spacing: Theme.sp-12;
@@ -472,7 +469,7 @@ export component SendScreen inherits Rectangle {
     page := RoundPage {
         content-height: body.preferred-height;
         body := VerticalLayout {
-            padding: Theme.sp-32;
+            padding: Theme.page-inset;
             spacing: Theme.sp-18;
             alignment: start;
             if ShellBridge.send-from-wallet: Crumb { }

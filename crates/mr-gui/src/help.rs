@@ -8,7 +8,7 @@ use std::cell::Cell;
 
 use refugium_view::route::Route;
 use refugium_view::texts;
-use slint::ComponentHandle;
+use slint::{ComponentHandle, Model};
 
 use crate::app_settings;
 use crate::ui::{self, AppWindow, HelpBridge, ShellBridge};
@@ -22,9 +22,60 @@ fn grid_text(id: &str) -> slint::SharedString {
     refugium_view::dashboard::grid::texts::t(id).into()
 }
 
+fn apply_palette(theme: &ui::Theme<'_>, name: &str) -> bool {
+    let Some((index, palette)) = theme
+        .get_palettes()
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.name == name)
+    else {
+        return false;
+    };
+    theme.set_paper(palette.light);
+    theme.set_palette_index(index as i32);
+    true
+}
+
+pub(crate) fn load_appearance(theme: &ui::Theme<'_>) {
+    let (view, _) = app_settings::appearance();
+    theme.set_designs(crate::designs::choices());
+    theme.set_dashboard_view(view.into());
+    apply_palette(theme, &app_settings::palette());
+}
+
 /// Set the texts and the stored switch, and take the bridge's callbacks.
 pub fn install(app: &AppWindow) {
     let b = app.global::<HelpBridge>();
+    let theme = app.global::<ui::Theme>();
+    load_appearance(&theme);
+    let weak = app.as_weak();
+    theme.on_choose_view(move |view| {
+        if crate::designs::known(&view)
+            && let Some(app) = weak.upgrade()
+        {
+            app_settings::set_dashboard_view(&view);
+            let theme = app.global::<ui::Theme>();
+            if theme.get_dashboard_view() != view {
+                theme.set_dashboard_view(view);
+                crate::grid_round::render(&app);
+            }
+        }
+    });
+    let weak = app.as_weak();
+    theme.on_choose_palette(move |name| {
+        if let Some(app) = weak.upgrade()
+            && apply_palette(&app.global::<ui::Theme>(), &name)
+        {
+            app_settings::set_palette(&name);
+        }
+    });
+    let weak = app.as_weak();
+    theme.on_choose_paper(move |paper| {
+        if let Some(app) = weak.upgrade() {
+            app.global::<ui::Theme>()
+                .invoke_choose_palette(if paper { "Paper" } else { "Midnight" }.into());
+        }
+    });
     b.set_definitions(app_settings::definitions());
     b.set_explainer_title(texts::HOW_REFUGIUM_WORKS.into());
     b.set_explainer_close(texts::EXPLAINER_CLOSE.into());
@@ -83,9 +134,9 @@ pub fn install(app: &AppWindow) {
     let w = app.as_weak();
     b.on_set_definitions(move |on| {
         let Some(app) = w.upgrade() else { return };
-        let was = app_settings::definitions();
-        app_settings::set_definitions(on);
         let b = app.global::<HelpBridge>();
+        let was = b.get_definitions();
+        app_settings::set_definitions(on);
         b.set_definitions(on);
         if was && !on {
             b.invoke_close_card();
@@ -132,12 +183,11 @@ pub fn navigated(to: Route) {
     }
 }
 
-/// Close or Esc moved from `from` to `to`: from a page the explainer opened, the dashboard
-/// shows with the explainer open again.
+/// Close or Esc moved from `from` to `to`: returning to the screen that opened the explainer
+/// also restores its dialog, including when it was opened from Start.
 pub fn page_closed(app: &AppWindow, from: Route, to: Route) {
-    let came = RETURN.with(|r| r.replace(false));
-    if came
-        && to == Route::Dashboard
+    if matches!(to, Route::Dashboard | Route::Start)
+        && RETURN.with(|r| r.replace(false))
         && matches!(
             from,
             Route::FindingYourWay | Route::ManualPage | Route::GlossaryPage

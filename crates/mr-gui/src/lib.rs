@@ -13,6 +13,7 @@ pub mod clipboard;
 pub mod clock;
 pub mod create_round;
 pub mod dashboard;
+mod designs;
 pub mod diagnostics;
 pub mod grid_round;
 pub mod help;

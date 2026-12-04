@@ -63,7 +63,9 @@ fn start_screen_lists_every_profile() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Settings",
+            "Open Testnet4 window"
         ]
     );
 }
@@ -127,6 +129,15 @@ fn sidebar_navigates_in_the_specs_order() {
         // The selected destination is exposed as selected (addendum §3).
         assert_eq!(by_label(&app, label).accessible_item_selected(), Some(true));
     }
+}
+
+#[test]
+fn profile_plate_kits_opens_plate_entry() {
+    let app = app();
+    app.invoke_open_profile(0);
+    by_label(&app, "Plates & kits").invoke_accessible_default_action();
+    by_label(&app, "Enter plates").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::Restore);
 }
 
 #[test]

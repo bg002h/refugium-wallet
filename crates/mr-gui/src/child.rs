@@ -180,6 +180,7 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
         node,
         Rc::new(InstantClock::new()),
     );
+    crate::node_screen::install_network_launcher(&app, renderer);
     // The scan record in Refugium's config folder (UI §12.1, erratum
     // D24-E6; STOP 1 ruled): only for a real node, so the scripted-Core
     // test hook writes no file.

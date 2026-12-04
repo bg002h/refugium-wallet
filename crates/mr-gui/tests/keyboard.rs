@@ -90,9 +90,9 @@ fn keyboard_only_from_start_to_a_screen() {
     );
 
     // Start screen (PMD-6, rewritten in D23-2; D23-3 adds "Create a Refugium"):
-    // its four buttons (save/load P1c adds "Open saved work").
+    // Include the network window selector in keyboard traversal.
     let order = traverse(&app, &window);
-    assert_eq!(order.len(), 5);
+    assert_eq!(order.len(), 7);
     assert_eq!(
         order,
         [
@@ -100,7 +100,9 @@ fn keyboard_only_from_start_to_a_screen() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Settings",
+            "Open Testnet4 window"
         ]
     );
     // Return on "Connect to your node" opens the Node screen.

@@ -15,6 +15,7 @@ export component Modal inherits Rectangle {
     // Slint animates from the value last read: read both starts, then show.
     init => { let _scrim = self.background; let _box = dialog.opacity; if (!root.shown) { root.shown = true; } }
     // The dialog's preferred and maximum width (the explainer's three panels are wider).
+    in property <bool> anchor-top: false;
     in property <length> box-width: 720px;
     // Esc.
     callback cancel();
@@ -49,7 +50,8 @@ export component Modal inherits Rectangle {
             padding-left: Theme.sp-16;
             padding-right: Theme.sp-16;
             VerticalLayout {
-                alignment: center;
+                alignment: root.anchor-top ? start : center;
+                padding-top: root.anchor-top ? min(root.height * 0.06, Theme.sp-24) : 0px;
                 dialog := Rectangle {
                     opacity: root.shown ? 1 : 0;
                     animate opacity { duration: Motion.modal-enter; easing: Motion.strong; enabled: Motion.enabled; }

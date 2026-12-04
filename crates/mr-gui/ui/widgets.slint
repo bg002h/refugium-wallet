@@ -101,36 +101,42 @@ export component HoverTip inherits Rectangle {
     }
 }
 
-// The calendar line icon: a date refuge or a date wallet. Named as on the board by `name`.
-export component CalendarIcon inherits Path {
+export component CalendarIcon inherits Image {
     in property <string> name: "Calendar: opens by date";
-    commands: LineIcons.calendar;
-    viewbox-width: 24;
-    viewbox-height: 24;
+    in property <color> stroke: Theme.ice-light;
+    property <bool> tinted: Theme.colors.light || root.stroke != Theme.ice-light;
+    source: root.tinted ? @image-url("../../../design/assets/small-marks/calendar-shield-ink.svg") : @image-url("../../../design/assets/small-marks/calendar-shield.svg");
+    colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
     height: 20px;
-    fill: transparent;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    stroke: Theme.ice-light;
+    image-fit: contain;
     accessible-role: image;
     accessible-label: root.name;
 }
 
-// The stopwatch line icon: a wait refuge or a wait wallet.
-export component StopwatchIcon inherits Path {
+// The short amber arc identifies the Move soon state at badge size.
+export component MoveSoonMark inherits Rectangle {
+    width: 18px;
+    height: 18px;
+    border-radius: Theme.r-4;
+    background: #102a40;
+    accessible-role: none;
+    Image {
+        source: @image-url("../../../design/assets/small-marks/countdown-clock-shield-amber.svg");
+        image-fit: contain;
+        accessible-role: none;
+    }
+}
+
+export component StopwatchIcon inherits Image {
     in property <string> name: "Stopwatch: opens after a wait";
-    commands: LineIcons.stopwatch;
-    viewbox-width: 24;
-    viewbox-height: 24;
+    in property <color> stroke: Theme.ice-light;
+    property <bool> tinted: Theme.colors.light || root.stroke != Theme.ice-light;
+    source: root.tinted ? @image-url("../../../design/assets/small-marks/clock-shield.svg") : @image-url("../../../design/assets/small-marks/clock-shield.svg");
+    colorize: root.tinted ? root.stroke : transparent;
     width: 20px;
     height: 20px;
-    fill: transparent;
-    stroke-width: 1.8px;
-    stroke-line-cap: round;
-    stroke-line-join: round;
-    stroke: Theme.ice-light;
+    image-fit: contain;
     accessible-role: image;
     accessible-label: root.name;
 }
@@ -471,11 +477,27 @@ export component NetworkBand inherits Rectangle {
     }
 }
 
-export component Panel inherits Rectangle {
-    border-radius: Theme.r-16;
-    background: Theme.panel;
-    border-width: 1px;
-    border-color: Theme.line;
+// Structural sections share a skin. Status notices and interactive fields keep their own semantics.
+export component SectionSurface inherits Rectangle {
+    in property <color> surface-color: Theme.card;
+    in property <color> edge: Theme.line-soft;
+    in property <length> radius: Theme.r-12;
+    background: Theme.register ? Theme.ground : root.surface-color;
+    border-width: Theme.register ? 0px : 1px;
+    border-color: root.edge;
+    border-radius: Theme.register ? 0px : root.radius;
+    drop-shadow-blur: Theme.cards ? 8px : 0px;
+    drop-shadow-offset-y: Theme.cards ? 2px : 0px;
+    drop-shadow-color: Theme.colors.shadow;
+    if Theme.register: Rectangle { x: 0px; y: 0px; height: 1px; background: Theme.control-edge; }
+    if Theme.guided: Rectangle { x: 0px; y: 0px; width: 3px; background: Theme.ice; }
+    @children
+}
+
+export component Panel inherits SectionSurface {
+    radius: Theme.r-16;
+    surface-color: Theme.panel;
+    edge: Theme.line;
 }
 
 // The window-wide half of M16: any key press anywhere in the window, whichever
@@ -515,7 +537,7 @@ export component IceGround inherits Rectangle {
     background: Theme.ground;
     clip: true;
     Rectangle {
-        opacity: root.glow-shown;
+        opacity: Theme.register ? 0 : Theme.cards ? 0.35 * root.glow-shown : root.glow-shown;
         x: root.glow-x - 700px;
         y: -520px;
         width: 1400px;
@@ -527,42 +549,58 @@ export component IceGround inherits Rectangle {
     }
 }
 
-// The shield cropped from the logo concept, as in the mockup.
-export component Shield inherits Rectangle {
+export component Shield inherits Image {
     in property <float> scale: 1.0;
     width: 56px * root.scale;
     height: 62px * root.scale;
-    clip: true;
-    Image {
-        source: @image-url("img/logo.png");
-        x: -31px * root.scale;
-        y: -15px * root.scale;
-        width: 117px * root.scale;
-        image-rendering: smooth;
-        accessible-role: image;
-        accessible-label: "Refugium Wallet shield";
-    }
+    source: @image-url("../../../design/assets/small-marks/faceted-shield.svg");
+    image-fit: contain;
+    accessible-role: image;
+    accessible-label: "Refugium Wallet shield";
 }
 
 export component Brand inherits HorizontalLayout {
     // The shield alone, for a header too narrow for the words (walk1 N-8).
     in property <bool> compact: false;
+    in property <string> network;
     spacing: Theme.sp-12;
     alignment: start;
-    Shield { }
+    VerticalLayout {
+        alignment: center;
+        Shield { }
+        if root.compact && root.network != "": Text {
+            text: root.network;
+            horizontal-alignment: center;
+            font-size: Theme.tag-min;
+            color: Theme.text-muted;
+        }
+    }
     if !root.compact: VerticalLayout {
         alignment: center;
         spacing: Theme.sp-2;
-        Text {
-            text: "REFUGIUM WALLET";
-            font-family: Theme.display;
-            font-weight: 700;
-            font-size: Theme.fs-h-section;
-            letter-spacing: 2.4px;
-            color: Theme.text;
+        HorizontalLayout {
+            spacing: Theme.sp-6;
+            alignment: start;
+            Image {
+                source: @image-url("../../../design/assets/small-marks/inline-refugium.svg");
+                width: 88px;
+                height: 24px;
+                colorize: Theme.text;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: "Refugium";
+            }
+            Text {
+                text: "Wallet";
+                font-family: Theme.body;
+                font-size: Theme.fs-h-section;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
         }
         Text {
-            text: "TIMELOCKED COLD STORAGE";
+            text: root.network == "" ? "TIMELOCKED COLD STORAGE" : "Bitcoin " + root.network;
             font-size: Theme.tag-min;
             letter-spacing: 1.8px;
             color: Theme.text-muted;

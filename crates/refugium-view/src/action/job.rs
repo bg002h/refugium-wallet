@@ -32,6 +32,8 @@ pub struct ActionCall {
     pub(crate) opened: u64,
     /// The kind of wallet (k, e) and the target epoch step 1 was drawn for.
     pub(crate) held_kind: Option<Kind>,
+    /// The Refresh review warned that the heirs can spend immediately.
+    pub(crate) held_immediate: bool,
     pub(crate) held_target: Option<u64>,
     /// The descriptors of the wallet's member (both chains).
     pub(crate) from: Vec<String>,
@@ -154,7 +156,12 @@ fn calls(
         return Ok(Outcome::Off);
     }
     let changed = match call.kind {
-        ActionKind::Refresh => kind != call.held_kind,
+        ActionKind::Refresh => {
+            let immediate = crate::wallet::wallet_descriptor(&call.descriptors, k, e)
+                .and_then(|desc| crate::wallet::read_label(&desc.label))
+                .is_some_and(|r| r.independent_path_open(tip.blocks, tip.mediantime));
+            kind != call.held_kind || immediate != call.held_immediate
+        }
         ActionKind::Move => target != call.held_target,
         ActionKind::MoveIn { .. } => false,
     };
@@ -239,6 +246,7 @@ fn calls_move_in(
         m_label: &mi.m_label,
         v_label: &mi.v_label,
         blocks: tip.blocks,
+        mediantime: tip.mediantime,
         coins: &coins,
     });
     if ack != mi.held_ack {

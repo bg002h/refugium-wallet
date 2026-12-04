@@ -227,7 +227,7 @@ pub const SHOTS: &[Shot] = &[
 /// "Test seams"). A release build has no ScriptedCore (it is compiled only
 /// with debug assertions), so there the harness gets a Core that answers no
 /// call either; the harness runs no job, so neither is ever asked.
-fn no_node() -> crate::node_screen::NodeFactory {
+pub fn no_node() -> crate::node_screen::NodeFactory {
     #[cfg(debug_assertions)]
     {
         Box::new(refugium_node::fake::ScriptedCore::new().factory())
@@ -283,6 +283,7 @@ pub fn render_all_with(
     scale: f32,
     mut inspect: impl FnMut(&str, &slint::Window),
 ) -> Result<Vec<(String, Frame)>, PlatformError> {
+    crate::grid_round::set_settings_dir(None);
     let window = headless_window()?;
     let mut frames = Vec::new();
     // The dashboard's and the wizard's own states follow the shell's (plans U2, U3).
