@@ -2015,6 +2015,34 @@ fn w2_wire_autoread_reads_when_appears() {
 }
 
 #[test]
+fn w2_wire_autoread_waits_while_guide_open() {
+    // An export armed the watch (Continue), then an unchanged re-export opens the guide
+    // again: no hand-back may be read before the helper is launched.
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(
+        !run_until(&r.app, 3, read_shown),
+        "no read while the guide is open"
+    );
+    assert!(b.get_sitting_guide_open());
+    // Continue arms the watch again, and the file already there is read.
+    b.invoke_continue_sitting();
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "read after Continue arms the watch"
+    );
+    settle(&r.app);
+    assert_eq!(
+        texts(b.get_handback_notice()),
+        [(W2_HB_05.to_owned(), false)]
+    );
+}
+
+#[test]
 fn w2_wire_autoread_bad_file_once() {
     let (r, d) = exported();
     on_create(&r);
