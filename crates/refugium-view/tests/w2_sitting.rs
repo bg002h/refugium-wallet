@@ -414,11 +414,11 @@ fn w2p_show_words() {
     // Grown (Alice, B) and record (Bob, C) show the words; brought (Carol) none.
     assert_eq!(
         ex.m.seed_words(alice).map(|w| w.title).as_deref(),
-        Some("Show letter B's 128 words")
+        Some("Alice’s backup label: Seed B")
     );
     assert_eq!(
         ex.m.seed_words(bob).map(|w| w.title).as_deref(),
-        Some("Show letter C's 128 words")
+        Some("Bob’s backup label: Seed C")
     );
     assert!(ex.m.seed_words(carol).is_none());
     assert!(ex.m.set_seed_make(carol, Make::Draws));

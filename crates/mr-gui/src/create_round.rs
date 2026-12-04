@@ -2133,6 +2133,7 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
         .into_iter()
         .map(|s| {
             let brought = model.brought_letter(s);
+            let words = model.seed_words(s);
             CrSeedBlock {
                 title: model.seed_title(s).into(),
                 choices: ModelRc::new(VecModel::from(
@@ -2152,12 +2153,9 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                         .collect::<Vec<_>>(),
                 )),
                 help: help.into(),
-                words_title: model
-                    .seed_words(s)
-                    .map_or(String::new(), |w| w.title)
-                    .into(),
-                words_flip: model.seed_words(s).map_or("", |w| w.flip).into(),
-                words: strings_of(model.seed_words(s).map_or(Vec::new(), |w| w.lines)),
+                words_title: words.as_ref().map_or("", |w| w.title.as_str()).into(),
+                words_flip: words.as_ref().map_or("", |w| w.flip).into(),
+                words: strings_of(words.map_or(Vec::new(), |w| w.lines)),
                 makes: ModelRc::new(VecModel::from(
                     model
                         .seed_make_choices(s)

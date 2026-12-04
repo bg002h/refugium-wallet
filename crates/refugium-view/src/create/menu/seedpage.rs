@@ -132,10 +132,10 @@ pub struct MakeSection {
     pub seeds: Vec<MakeSeed>,
 }
 
-/// A seed block's "Show letter <L>'s 128 words" disclosure (S5-5).
+/// A seed block's backup label and first-word reference (S5-5).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SeedWords {
-    /// "Show letter <L>'s 128 words".
+    /// The holder and the selected backup label.
     pub title: String,
     /// The text shown first when open.
     pub flip: &'static str,

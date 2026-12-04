@@ -2075,7 +2075,7 @@ fn taken(l: char, title: &str) -> String {
 }
 
 /// S5-4's help under the pills, verbatim.
-const LETTER_HELP_S5: &str = "This seed's letter. Make the seed so that its first word falls in this letter's block (below). Refugium Wallet cannot see your seed, so it cannot check the letter: a seed whose first word falls in another block names the wrong seed in the Refugium, and the check each holder runs with their own seed before the first deposit refuses it. Each seed in this Refugium has its own letter. Use a letter that no other seed of this person's, on any other Refugium, already has.";
+const LETTER_HELP_S5: &str = "The first word of a seed identifies its backup label. Each label from A to P covers 128 words in the English seed word list. The sitting handles this when it creates a seed. When choosing a label, use one this person hasn’t used for another seed. The words below are possible first words for this label.";
 
 #[test]
 fn s4_seed_letters() {
@@ -6023,7 +6023,7 @@ fn s5_block_disclosure() {
     support::records_everywhere(&mut ex.m);
     let s = creator_seed(ex.a);
     let w = ex.m.seed_words(s).expect("Alice's seed is on the card");
-    assert_eq!(w.title, "Show letter B's 128 words");
+    assert_eq!(w.title, "Alice’s backup label: Seed B");
     assert_eq!(w.flip, T_FLIP);
     assert_eq!(w.lines.len(), 128);
     assert_eq!(w.lines[0], "0000000 avoid");
@@ -6032,11 +6032,11 @@ fn s5_block_disclosure() {
     // A letter change redraws it: A starts at the first word of the list, P ends at the last.
     assert!(ex.m.set_seed_letter(s, 'A'));
     let w = ex.m.seed_words(s).unwrap();
-    assert_eq!(w.title, "Show letter A's 128 words");
+    assert_eq!(w.title, "Alice’s backup label: Seed A");
     assert_eq!(w.lines[0], "0000000 abandon");
     assert_eq!(w.lines[127], "1111111 avocado");
     let p = ex.m.seed_words(heir_seed(ex.c)).unwrap();
-    assert_eq!(p.title, "Show letter P's 128 words");
+    assert_eq!(p.title, "Carol’s backup label: Seed P");
     assert_eq!(p.lines[127], "1111111 zoo");
     // A seed that is not on the card has none.
     assert!(ex.m.seed_words(cosigner_seed(ex.b)).is_none());

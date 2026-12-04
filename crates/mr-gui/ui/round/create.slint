@@ -2125,7 +2125,7 @@ component SeedBlock inherits VerticalLayout {
         }
     }
     if root.block.warning != "": SelectableNotice { text: root.block.warning; }
-    Muted { text: "Letter"; }
+    if root.block.words-title != "": RowTitle { text: root.block.words-title; }
     if root.block.letter-line != "": Muted { text: root.block.letter-line; }
     if root.block.show-brought: VerticalLayout {
         spacing: Theme.sp-8;
@@ -2155,19 +2155,20 @@ component SeedBlock inherits VerticalLayout {
             picked => { CreateBridge.set-seed-letter(root.index + 1, c.letter); }
         }
     }
-    Muted { text: root.block.help; }
-    HorizontalLayout {
+    if root.block.words-title != "": HorizontalLayout {
         alignment: start;
         IceButton {
-            label: root.block.words-title;
+            label: "How seed labels work";
+            spoken: "How seed labels work — " + root.block.words-title;
             expandable: true;
             expanded: root.words-open;
             clicked => { root.words-open = !root.words-open; }
         }
     }
-    if root.words-open: VerticalLayout {
+    if root.words-open && root.block.words-title != "": VerticalLayout {
         spacing: Theme.sp-4;
-        Body { text: root.block.words-flip; }
+        Body { text: root.block.help; }
+        if root.block.words-flip != "": Body { text: root.block.words-flip; }
         for w in root.block.words: Mono { text: w; }
     }
     if root.index == 0: LetterTableDisclosure { }

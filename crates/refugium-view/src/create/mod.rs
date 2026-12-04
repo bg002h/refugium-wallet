@@ -2502,8 +2502,12 @@ impl CreateModel {
         }
         let l = self.letters.get(s)?;
         Some(menu::seedpage::SeedWords {
-            title: format!("Show letter {l}'s 128 words"),
-            flip: menu::seedpage::FLIP,
+            title: format!("{}’s backup label: Seed {l}", self.person_title(s.person)),
+            flip: if self.seed_make(s) == Some(menu::seeds::Make::Record) {
+                menu::seedpage::FLIP
+            } else {
+                ""
+            },
             lines: menu::seedpage::words_lines(l),
         })
     }
