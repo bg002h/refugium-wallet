@@ -350,6 +350,9 @@ fn w2_wire_export_not_linux() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_sitting_command().is_empty());
+    b.invoke_continue_sitting();
     assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_05.to_owned(), false)]);
     let cmd = b.get_sitting_command().to_string();
@@ -399,6 +402,7 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(b.get_sitting_exported());
     assert!(
@@ -418,6 +422,23 @@ fn w2_wire_export_spawns() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(!stubs.0.join("sit.argv").exists());
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    common::by_label(&r.app, "View my sitting plan").invoke_accessible_default_action();
+    assert!(
+        strs(b.get_sitting_guide_lines())
+            .iter()
+            .any(|line| line.contains("Root 1"))
+    );
+    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert!(!stubs.0.join("sit.argv").exists());
+    b.invoke_export_plan();
+    common::by_label(&r.app, "Continue to mr-sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -450,6 +471,7 @@ fn exported() -> (Rig, TempDir) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
+    r.app.global::<CreateBridge>().invoke_continue_sitting();
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     (r, d)
 }
@@ -693,6 +715,7 @@ fn w2_wire_brought_letter_read() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     assert!(b.get_sitting_exported());
     let plan = std::fs::read_dir(&d.0)
         .unwrap()
@@ -741,6 +764,7 @@ fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     settle(&r.app);
     std::fs::write(
         d.0.join("refugium-handback-2290d2c2.txt"),
@@ -1357,6 +1381,7 @@ fn scp_create_finish_bmo_keys_survive_export_step10() {
     r.picker.folders.borrow_mut().push(Some(other.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     assert!(b.get_minted(), "the card stays shown after the new export");
     assert!(!seats_filled(&b), "the new export emptied the key fields");
     common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
@@ -1546,6 +1571,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
+    r.app.global::<CreateBridge>().invoke_continue_sitting();
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     let (bytes, path) = r.create.with_model(&r.app, |m| {
         (
@@ -1923,6 +1949,7 @@ fn w2_wire_autoread_new_export_new_path() {
     r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     assert!(b.get_sitting_exported());
     std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
     assert!(

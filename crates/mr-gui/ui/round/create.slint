@@ -2,6 +2,7 @@
 // real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
+import { ScrollView } from "std-widgets.slint";
 import { Motion, Theme } from "../theme.slint";
 import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
@@ -577,6 +578,9 @@ export global CreateBridge {
     callback chooser-done();
     callback choose-sitting-folder();
     callback export-plan();
+    in-out property <bool> sitting-guide-open;
+    in property <[string]> sitting-guide-lines;
+    callback continue-sitting();
     callback read-handback();
     callback read-handback-other();
     // "Copy the command" (W2-6): puts the command shown on the clipboard.
@@ -3963,5 +3967,52 @@ export component CloseQuestion inherits Rectangle {
             close-now := IceButton { label: "Close without saving"; amber: true; clicked => { CreateBridge.close-now(); } }
             close-back := IceButton { label: "Go back"; clicked => { CreateBridge.close-back(); } }
         }
+    }
+}
+
+// The illustration teaches one example. The adjacent view describes the exported plan.
+export component SittingGuide inherits Modal {
+    property <bool> show-plan: false;
+    box-width: 1060px;
+    cancel => { CreateBridge.sitting-guide-open = false; }
+    focus-first => { toggle.focus(); }
+    focus-last => { launch.focus(); }
+    SectionTitle { text: "Before your sitting"; }
+    toggle := IceButton {
+        label: root.show-plan ? "View the illustrated example" : "View my sitting plan";
+        init => { self.focus(); }
+        clicked => { root.show-plan = !root.show-plan; }
+    }
+    if !root.show-plan: ScrollView {
+        height: max(120px, root.height - 250px);
+        content-width: self.visible-width;
+        VerticalLayout {
+            spacing: Theme.sp-8;
+            Body { text: "Illustrated example · Alice and Bob"; }
+            Image {
+                source: @image-url("../img/refugium-before-sitting-plates.png");
+                height: self.width * 1040 / 1200;
+                image-fit: contain;
+                accessible-role: image;
+                accessible-label: "Alice’s root backs up her derived seeds. Bob brings an independent seed and may make a backup plate. Their public keys link to the refuges. Public wallet and key plates describe the wallet.";
+            }
+        }
+    }
+    if root.show-plan: ScrollView {
+        height: max(120px, root.height - 250px);
+        content-width: self.visible-width;
+        VerticalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            RowTitle { text: "Your sitting plan"; }
+            for line in CreateBridge.sitting-guide-lines: Body { text: line; }
+            RowTitle { text: "Where the public keys are used"; }
+            for seat[index] in CreateBridge.seats: Body { text: "@" + index + " · " + seat.spends; }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        IceButton { label: "Back to setup"; clicked => { root.cancel(); } }
+        launch := IceButton { label: "Continue to mr-sitting"; primary: true; clicked => { CreateBridge.continue-sitting(); } }
     }
 }

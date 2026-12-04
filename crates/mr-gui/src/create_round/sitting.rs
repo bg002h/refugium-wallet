@@ -169,6 +169,18 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_continue_sitting(move || {
+        if let Some(app) = w.upgrade() {
+            let bridge = app.global::<CreateBridge>();
+            if bridge.get_sitting_guide_open() {
+                bridge.set_sitting_guide_open(false);
+                start_sitting(&app, &c);
+                arm_watch(&app, &c);
+                redraw(&w, &c);
+            }
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_sitting_launched(move || {
         {
             let mut guard = c.borrow_mut();
@@ -361,16 +373,72 @@ fn export(app: &AppWindow, c: &Shared) {
     after_export(app, c, out);
 }
 
-/// What follows an export's run: the sitting starts when the plan was written.
+/// Show the guide only once the plan is ready for the helper.
 fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
     if matches!(
         out,
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
     ) {
-        start_sitting(app, c);
-        arm_watch(app, c);
+        let mut ctl = c.borrow_mut();
+        ctl.sit.watch_timer.stop();
+        ctl.sit.watch = None;
+        let lines = ctl
+            .model
+            .exported_plan()
+            .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
+            .map(guide_lines)
+            .unwrap_or_default();
+        let bridge = app.global::<CreateBridge>();
+        bridge.set_sitting_guide_lines(super::strings_of(lines));
+        bridge.set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
+}
+
+fn guide_lines(plan: mr_codec::sitting::plan::Plan) -> Vec<String> {
+    use mr_codec::sitting::plan::Make;
+    let mut lines = Vec::new();
+    for root in plan.roots {
+        lines.push(format!(
+            "{} · Root {} · Make a private root backup.",
+            root.person, root.number
+        ));
+    }
+    for key in plan.keys {
+        let source = match key.make {
+            Make::Draws => "Make a new independent seed.".into(),
+            Make::Existing => "Bring the existing seed and its passphrase if it has one. A new seed plate is optional.".into(),
+            Make::GrownRoot(n) => format!("Derive this seed from root {n} using BIP85."),
+        };
+        let seats = key
+            .seats
+            .iter()
+            .map(|s| format!("@{}", s.seat))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let seed = key
+            .letter
+            .map_or_else(|| "Existing seed".into(), |l| format!("Seed {l}"));
+        lines.push(format!(
+            "{} ({}) · {seed} · {source} Public key for {seats}.",
+            key.person, key.role
+        ));
+    }
+    for record in plan.records {
+        lines.push(format!("{} ({}) · Public key record already supplied. No seed or plate to make for this record.", record.person, record.role));
+    }
+    if let Some(hot) = plan.hot {
+        lines.push(format!(
+            "{} · Phone wallet · {}",
+            hot.holder,
+            if hot.plate {
+                "Include a phone-wallet backup plate."
+            } else {
+                "No phone-wallet plate requested."
+            }
+        ));
+    }
+    lines
 }
 
 /// H-12: after an export, look for the hand-back file about once a second (replacing any
