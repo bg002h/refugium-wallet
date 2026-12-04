@@ -356,6 +356,9 @@ fn check_6_syncing() {
         ],
     );
     assert_eq!(n.state().name(), "Syncing");
+    let explanation = n.state().text().unwrap();
+    assert!(explanation.contains("initial block download"));
+    assert!(explanation.contains("newest block time"));
 }
 
 #[test]
