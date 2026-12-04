@@ -5616,6 +5616,67 @@ fn s5_role_values() {
     }
 }
 
+/// A person with a Co-signer seed, an Heir seed and an emergency key keeps the emergency
+/// key in each role's value passed to Mint and in each of their kits: it is theirs in both
+/// roles (`listed_seeds`), so a kit never asks for a public key plate of the key it holds.
+/// The shape comes only from the public calls below (an emergency path made while Dave is
+/// the Creator, then Dave's roles changed); the Refuges gate refuses it afterwards (the
+/// reason is asserted), so this row pins the model, not a state a holder can mint.
+#[test]
+fn s5_role_values_keep_emergency_seed() {
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let d = person(&mut m, "Dave", &[Role::Creator]);
+    let em = add_path(&mut m, v, &[d], PathKind::Emergency);
+    m.tick_role(d, Role::Creator, false);
+    m.tick_role(d, Role::Cosigner, true);
+    m.tick_role(d, Role::Heir, true);
+    add_path(&mut m, v, &[a, d], PathKind::Multisig);
+    let pr = add_path(&mut m, v, &[d], PathKind::PrimaryHeir);
+    set_wait(&mut m, em, "61215");
+    set_wait(&mut m, pr, "26280");
+    assert_eq!(
+        m.refuges_gate().reason.as_deref(),
+        Some(
+            "Spending path 1 of Vault: emergency keys are yours alone. Remove this path, or make Dave the Creator again at step 2."
+        )
+    );
+    // Seats follow the paths: Dave's emergency key, Alice's seed, Dave's two seeds.
+    assert_eq!(
+        m.seat_seeds(),
+        [emerg(d), creator_seed(a), cosigner_seed(d), heir_seed(d)]
+    );
+    letters(
+        &mut m,
+        &[
+            (creator_seed(a), 'B'),
+            (cosigner_seed(d), 'M'),
+            (heir_seed(d), 'G'),
+            (emerg(d), 'F'),
+        ],
+    );
+    let r = m.mint_request(G4_TIP);
+    if let Some(f) = r.shapes.clone() {
+        let _ = std::fs::remove_file(f);
+    }
+    assert_eq!(
+        r.role,
+        [
+            "creator=creator:B",
+            "cosigner1=cosigner:M,F",
+            "cosigner1=heir:G,F"
+        ]
+    );
+    assert_eq!(
+        m.sitting_public_kits(),
+        [
+            ("Alice".to_owned(), vec![0, 2, 3]),
+            ("Dave (Co-signer)".to_owned(), vec![1, 3]),
+            ("Dave (Heir)".to_owned(), vec![1, 2]),
+        ]
+    );
+}
+
 #[test]
 fn s5p_too_many_seeds() {
     // Alice, seven people with a Co-signer and an Heir seed each, and one Heir: 16 role
