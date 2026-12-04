@@ -2882,8 +2882,15 @@ fn combined_step9_walk(k: usize) {
         v.lines
     );
     m.set_first_address_tick(true);
-    assert!(!m.first_address_ticked(), "no tick for a pair Core disputes");
-    assert_eq!(m.receive_wait_for(&card), wait, "after a failed change check");
+    assert!(
+        !m.first_address_ticked(),
+        "no tick for a pair Core disputes"
+    );
+    assert_eq!(
+        m.receive_wait_for(&card),
+        wait,
+        "after a failed change check"
+    );
 
     // Both branches agree: Core is asked for both, this refuge's address shows.
     let before = sc.calls().len();
