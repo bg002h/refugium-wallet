@@ -539,7 +539,9 @@ pub fn receive_wait_reason(step: &str) -> String {
 
 impl CreateModel {
     /// C9-8 item 6: the reason every hand-out on `card` waits, while the Create item open in
-    /// this window holds that card with step 9 not done.
+    /// this window holds that card with step 9 not done. The wait is per card: steps 8 and 9
+    /// serve one wallet (C9-7 item 2), and its check releases every refuge of the card
+    /// (architect-rw241-i1-1204); a per-wallet gate is UI §7's "Register this member".
     pub fn receive_wait_for(&self, card: &[String]) -> Option<String> {
         let lines = |v: &[String]| -> Vec<String> {
             v.iter()
@@ -549,7 +551,9 @@ impl CreateModel {
         };
         let m = self.minted.as_ref()?;
         // A saved tick (a reopened draft's) finishes the wait only once a change check ran in
-        // memory for the chosen wallet and both branches agreed (Astra Q10).
+        // memory for the wallet steps 8 and 9 serve and both branches agreed (Astra Q10). That
+        // one check releases the whole card: the card's other refuges were neither registered
+        // at step 8 nor checked at step 9 (architect-rw241-i1-1204).
         let checked = m.late.first.as_ref().is_some_and(|f| {
             matches!(f.outcome, FirstOutcome::Ready { .. })
                 && f.wallet == (m.late.k as usize, m.late.e.unwrap_or(u64::MAX))

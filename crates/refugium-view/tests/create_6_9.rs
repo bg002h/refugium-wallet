@@ -2754,3 +2754,210 @@ fn codex_rw_change_unverified_unreadable_change_reply_refuses() {
     m.set_first_address_tick(true);
     assert!(!m.first_address_ticked());
 }
+
+// ---- rw#241 review fold (s2 I6): rw#240's step-9 checks on a combined preset set ---------------
+
+/// `owner-heir` with `2of3-heir` (five seats, two refuges of 2 and 4 seats), Minted through
+/// mr's real `create` over a scripted Core.
+fn combined_minted() -> CreateModel {
+    const W: [&str; 5] = ["bacon", "flag", "gas", "slice", "summer"];
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    let people = m.participants();
+    for (seat, person, letter) in [
+        (0, 0, 'B'),
+        (1, 4, 'F'),
+        (2, 1, 'G'),
+        (3, 2, 'M'),
+        (4, 3, 'N'),
+    ] {
+        let id = people[person];
+        m.toggle_kit_letter(id, m.roles(id)[0], letter);
+        assert!(m.choose_seat_seed(seat, letter));
+    }
+    support::records_everywhere(&mut m);
+    for (s, w) in W.iter().enumerate() {
+        assert!(!m.edit_key(s, menu_records::record(w, s as u32)));
+    }
+    m.set_sibling_tick(true);
+    for c in m.first_word_checks() {
+        m.set_first_word_tick(c.letter, true);
+    }
+    c69::mint_now(&mut m);
+    assert!(m.minted().is_some(), "the combined set mints");
+    m
+}
+
+/// What mr hands out as address 0 of refuge `k`'s wallet of `m`'s Minted card at its kept tip
+/// and epoch, on the receive or the change branch.
+fn refuge_address(m: &CreateModel, k: usize, change: bool) -> String {
+    use mr_codec::api::{AddressRequest, GuardRequest, KeyRequest, SeatCheckRequest, TipRequest};
+    let r = m.step_record().unwrap();
+    let (e, tip) = (r.e.unwrap(), r.tip.unwrap());
+    let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
+    c69::big(move || {
+        let req = AddressRequest {
+            card: held.card.clone(),
+            epoch: e,
+            slot: 0,
+            shape: (k > 0).then_some(k),
+            index: 0,
+            change,
+            keys: KeyRequest {
+                keys: held.plates.clone(),
+                ..KeyRequest::default()
+            },
+            tip: TipRequest {
+                height: tip.0 as u32,
+                time: tip.1 as u32,
+                accept_tip: false,
+            },
+            guards: GuardRequest {
+                min_lead: 180,
+                ..GuardRequest::default()
+            },
+            seat_checks: SeatCheckRequest {
+                seat_check: held
+                    .seat_checks
+                    .iter()
+                    .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                    .collect(),
+            },
+            ..AddressRequest::default()
+        };
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        mr_codec::api::address(req, mr_codec::api::Network::Signet, &mut io)
+            .result
+            .unwrap()
+            .1
+            .unwrap()
+    })
+}
+
+/// The combined card with refuge `k` chosen, its signers registered and step 9 open.
+fn combined_step9(k: usize) -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
+    let mut m = combined_minted();
+    tick_all(&mut m);
+    assert!(m.open_step(m.first_late_step() + 1));
+    match_every_range(&mut m);
+    tick_closing(&mut m);
+    assert!(m.open_step(m.first_late_step() + 2));
+    assert!(k == 0 || m.choose_refuge(k), "refuge {k} is chosen");
+    let seats = m.register_view().unwrap().seats.len();
+    assert_eq!(seats, [2, 4][k], "refuge {k}'s own seats");
+    for s in 0..seats {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    let step = m.first_address_step();
+    assert!(m.open_step(step), "step {step} opens");
+    let (node, sc) = connected(324_700);
+    (m, node, sc)
+}
+
+/// The handoff's walk (line 119) on one refuge of a combined set: step 9 compares both
+/// address branches of THAT refuge's wallet, a change address Core disputes refuses and keeps
+/// the Receive hand-outs waiting, and a reopened tick alone releases nothing.
+fn combined_step9_walk(k: usize) {
+    let wait = Some("Finish First address first.".to_owned());
+    let (mut m, mut node, sc) = combined_step9(k);
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let card = m.finish_source().unwrap().card;
+    let (receive, change) = (refuge_address(&m, k, false), refuge_address(&m, k, true));
+    assert_ne!(receive, change, "the two branches differ");
+    assert_eq!(m.receive_wait_for(&card), wait, "before any check");
+
+    // Core's change address is another (the receive address): refused, no tick, still waits.
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &receive, tip);
+    m.finish_first_address(&mut node, done);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.tick_shown && !v.copy_enabled);
+    assert!(
+        v.lines
+            .iter()
+            .any(|l| l.contains("derived different addresses")),
+        "{:?}",
+        v.lines
+    );
+    m.set_first_address_tick(true);
+    assert!(
+        !m.first_address_ticked(),
+        "no tick for a pair Core disputes"
+    );
+    assert_eq!(
+        m.receive_wait_for(&card),
+        wait,
+        "after a failed change check"
+    );
+
+    // Both branches agree: Core is asked for both, this refuge's address shows.
+    let before = sc.calls().len();
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    let asked = sc.calls()[before..]
+        .iter()
+        .filter(|c| **c == refugium_node::core::Method::DeriveAddresses)
+        .count();
+    assert_eq!(asked, 2);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address.as_deref(), Some(receive.as_str()));
+    assert!(v.tick_shown);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), None, "checked and ticked");
+
+    // Opened again: the saved tick alone holds the hand-outs until a change check runs again.
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), wait, "saved tick alone");
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    assert_eq!(m.receive_wait_for(&card), None, "after a good change check");
+}
+
+#[test]
+fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_0() {
+    combined_step9_walk(0);
+}
+
+#[test]
+fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_1() {
+    combined_step9_walk(1);
+}
+
+// ---- rw#241 s1 I1 ruling (architect-rw241-i1-1204, option B): one checked wallet per card ------
+
+/// Steps 8 and 9 serve one wallet of the card (STOP-4; C9-7 item 2). Once that wallet's
+/// change check ran in memory and its tick is ticked, every hand-out on the card is released,
+/// the card's other refuges included: they were neither registered at step 8 nor checked at
+/// step 9, and each of their hand-outs runs Receive's own Core-against-mr comparison.
+#[test]
+fn rw241_i1_one_checked_wallet_releases_the_whole_card() {
+    let wait = Some("Finish First address first.".to_owned());
+    let (mut m, mut node, sc) = combined_step9(1);
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let card = m.finish_source().unwrap().card;
+    // Refuge 1 is the wallet steps 8 and 9 serve; refuge 0 can no longer be chosen.
+    assert_eq!(m.step_record().unwrap().k, 1);
+    assert!(!m.choose_refuge(0), "live: the refuge radios are disabled");
+    assert_eq!(m.receive_wait_for(&card), wait, "before step 9");
+    let (receive, change) = (refuge_address(&m, 1, false), refuge_address(&m, 1, true));
+    assert_ne!(
+        receive,
+        refuge_address(&m, 0, false),
+        "refuge 0 is another wallet"
+    );
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(
+        m.receive_wait_for(&card),
+        None,
+        "refuge 1's check releases every hand-out on the card, refuge 0's included"
+    );
+}
