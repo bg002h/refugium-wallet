@@ -273,3 +273,76 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>
     svg += "</svg>";
     svg
 }
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::draw;
+    use mr_codec::sitting::plan;
+    use refugium_view::create::menu::path::PathKind;
+    use refugium_view::create::menu::{Band, RefugeId};
+    use refugium_view::create::{CreateModel, HeirCard, Role, RowId};
+
+    const PLAN_EXAMPLE: &str =
+        include_str!("../../../refugium-view/tests/fixtures/w2/plan-example.txt");
+
+    fn person(m: &mut CreateModel, name: &str, role: Role) -> RowId {
+        let id = m.add_person();
+        m.set_person_name(id, name);
+        m.tick_role(id, role, true);
+        id
+    }
+
+    fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) {
+        m.open_picker(r);
+        for t in ticked {
+            m.picker_tick(*t, true);
+        }
+        m.picker_choose(kind);
+        m.picker_add().expect("the path is added");
+    }
+
+    /// The model that feeds the diagram: the example of the plan fixture (Alice, Bob,
+    /// Carol; seats @0 to @2), with Carol's heir card handed to Dana the executor, so
+    /// the kits are Alice @1 @2, Bob @0 @2 and Dana @0 @1 @2 (no kit for Carol).
+    #[test]
+    fn sitting_map_counts_kits_per_seat_and_lists_every_kit() {
+        let mut m = CreateModel::new();
+        assert!(m.choose_build_my_own());
+        let a = m.people()[0];
+        m.set_person_name(a, "Alice");
+        let b = person(&mut m, "Bob", Role::Cosigner);
+        let c = person(&mut m, "Carol", Role::Heir);
+        let dana = person(&mut m, "Dana", Role::Helper);
+        m.set_person_heir_card(c, HeirCard::Executor(Some(dana)));
+        let v = m.add_refuge(Band::Vault).unwrap();
+        add_path(&mut m, v, &[a, b], PathKind::Multisig);
+        add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+        let kits = m.sitting_public_kits();
+        assert_eq!(
+            kits,
+            [
+                ("Alice".to_owned(), vec![1, 2]),
+                ("Bob".to_owned(), vec![0, 2]),
+                ("Dana".to_owned(), vec![0, 1, 2]),
+            ]
+        );
+        let plan = plan::parse(PLAN_EXAMPLE.as_bytes()).expect("the plan fixture parses");
+        let svg = draw(&m, &plan, &kits);
+        // Seat @0 is in Bob's and Dana's kits, @1 in Alice's and Dana's, @2 in all three.
+        assert_eq!(svg.matches("MK1 · 2 kits").count(), 2, "{svg}");
+        assert_eq!(svg.matches("MK1 · 3 kits").count(), 1, "{svg}");
+        // The footer lists every kit by name, with its own seat list.
+        for (name, list) in [
+            ("Alice", "MK1 · @1, @2"),
+            ("Bob", "MK1 · @0, @2"),
+            ("Dana", "MK1 · @0, @1, @2"),
+        ] {
+            assert!(
+                svg.contains(&format!(r#"font-size="16">{name}</text>"#)),
+                "kit {name} is listed: {svg}"
+            );
+            assert!(svg.contains(&format!(">{list}</text>")), "{list}: {svg}");
+        }
+    }
+}
