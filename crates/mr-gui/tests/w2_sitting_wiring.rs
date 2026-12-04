@@ -427,11 +427,14 @@ fn w2_wire_export_spawns() {
     r.app
         .window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
-    common::by_label(&r.app, "View my sitting plan").invoke_accessible_default_action();
+    common::by_label(&r.app, "View as text").invoke_accessible_default_action();
     assert!(
-        strs(b.get_sitting_guide_lines())
+        b.get_sitting_guide_paths()
             .iter()
-            .any(|line| line.contains("Root 1"))
+            .any(|row| row.holder.contains("Alice")
+                && row.source.contains("Root 1")
+                && row.plate.contains("ROOT 1")
+                && row.destination.contains("path 1"))
     );
     common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
     b.invoke_continue_sitting();
@@ -715,6 +718,14 @@ fn w2_wire_brought_letter_read() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert!(
+        b.get_sitting_guide_paths()
+            .iter()
+            .any(|r| r.holder.contains("Carol")
+                && r.source.contains("Bring")
+                && r.plate.contains("existing backup")
+                && r.destination.contains("path 2"))
+    );
     b.invoke_continue_sitting();
     assert!(b.get_sitting_exported());
     let plan = std::fs::read_dir(&d.0)

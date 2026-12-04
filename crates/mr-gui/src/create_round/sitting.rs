@@ -382,63 +382,128 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         let mut ctl = c.borrow_mut();
         ctl.sit.watch_timer.stop();
         ctl.sit.watch = None;
-        let lines = ctl
+        let paths = ctl
             .model
             .exported_plan()
             .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
-            .map(guide_lines)
+            .map(|plan| {
+                ctl.node
+                    .with_ref(|node| guide_paths(&ctl.model, node, plan))
+            })
             .unwrap_or_default();
         let bridge = app.global::<CreateBridge>();
-        bridge.set_sitting_guide_lines(super::strings_of(lines));
+        bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
         bridge.set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
 }
 
-fn guide_lines(plan: mr_codec::sitting::plan::Plan) -> Vec<String> {
-    use mr_codec::sitting::plan::Make;
-    let mut lines = Vec::new();
-    for root in plan.roots {
-        lines.push(format!(
-            "{} · Root {} · Make a private root backup.",
-            root.person, root.number
-        ));
-    }
+fn guide_paths(
+    model: &CreateModel,
+    node: &refugium_node::node::Node,
+    plan: mr_codec::sitting::plan::Plan,
+) -> Vec<crate::ui::GuidePath> {
+    use crate::ui::GuidePath;
+    use mr_codec::sitting::plan::{HotParent, Make};
+    let blocks = model.seat_blocks(node);
+    let usage = |seat: usize| {
+        let dest = blocks
+            .get(seat)
+            .and_then(|b| b.spends.as_deref())
+            .unwrap_or("Wallet seat");
+        format!("Public key @{seat} · {dest}")
+    };
+    let mut rows = Vec::new();
     for key in plan.keys {
-        let source = match key.make {
-            Make::Draws => "Make a new independent seed.".into(),
-            Make::Existing => "Bring the existing seed and its passphrase if it has one. A new seed plate is optional.".into(),
-            Make::GrownRoot(n) => format!("Derive this seed from root {n} using BIP85."),
-        };
-        let seats = key
-            .seats
-            .iter()
-            .map(|s| format!("@{}", s.seat))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let holder = model.sitting_holder(&key.person);
         let seed = key
             .letter
-            .map_or_else(|| "Existing seed".into(), |l| format!("Seed {l}"));
-        lines.push(format!(
-            "{} ({}) · {seed} · {source} Public key for {seats}.",
-            key.person, key.role
-        ));
+            .map_or_else(|| "Existing seed".to_string(), |l| format!("Seed {l}"));
+        let (source, plate) = match key.make {
+            Make::GrownRoot(n) => {
+                let owner = plan
+                    .roots
+                    .iter()
+                    .find(|r| r.number == n)
+                    .map(|r| model.sitting_holder(&r.person))
+                    .unwrap_or_default();
+                let plate = if key.role == "creator" {
+                    format!(
+                        "ROOT {n} backs up this child. Keep its derivation settings and any passphrase."
+                    )
+                } else {
+                    format!(
+                        "Private seed plate for {holder}. The child also derives from ROOT {n}."
+                    )
+                };
+                (format!("Root {n} · {owner}’s BIP-85 root"), plate)
+            }
+            Make::Existing => (
+                "Bring the independent seed and any passphrase.".into(),
+                "Keep its existing backup or make a new private seed plate.".into(),
+            ),
+            Make::Draws => (
+                "Make a new independent seed.".into(),
+                "Back up this seed on its own private plate.".into(),
+            ),
+        };
+        rows.push(GuidePath {
+            holder: format!("{holder} · {}", key.role).into(),
+            source: source.into(),
+            key: seed.into(),
+            plate: plate.into(),
+            destination: key
+                .seats
+                .iter()
+                .map(|s| usage(s.seat as usize))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .into(),
+        });
     }
-    for record in plan.records {
-        lines.push(format!("{} ({}) · Public key record already supplied. No seed or plate to make for this record.", record.person, record.role));
+    // The current exporter omits externally made seeds from the helper's job.
+    // Their seats still participate in the wallet. Use only the record's presence.
+    for (j, seed) in model.seat_seeds().into_iter().enumerate() {
+        if model.seed_make(seed) == Some(create::menu::seeds::Make::Record) {
+            let status = if model.key_field(j).record().is_some() {
+                "Public record supplied"
+            } else {
+                "Public record needed"
+            };
+            rows.push(GuidePath {
+                holder: model.person_title(seed.person).into(),
+                source: "Seed managed outside this sitting.".into(),
+                key: status.into(),
+                plate: "No private plate made here.".into(),
+                destination: usage(j).into(),
+            });
+        }
     }
     if let Some(hot) = plan.hot {
-        lines.push(format!(
-            "{} · Phone wallet · {}",
-            hot.holder,
-            if hot.plate {
-                "Include a phone-wallet backup plate."
+        let source = match hot.parent {
+            HotParent::Letter { letter, .. } => format!("Derive from seed {letter}."),
+            HotParent::Brought { person, .. } => format!(
+                "Derive from {}’s brought seed.",
+                model.sitting_holder(&person)
+            ),
+        };
+        rows.push(GuidePath {
+            holder: model.sitting_holder(&hot.holder).into(),
+            source: source.into(),
+            key: "Phone-wallet seed".into(),
+            plate: if hot.plate {
+                "Private phone-wallet plate requested."
             } else {
                 "No phone-wallet plate requested."
             }
-        ));
+            .into(),
+            destination: hot
+                .seat
+                .map_or_else(|| "Phone wallet".to_string(), |s| usage(s.seat as usize))
+                .into(),
+        });
     }
-    lines
+    rows
 }
 
 /// H-12: after an export, look for the hand-back file about once a second (replacing any

@@ -2,6 +2,7 @@
 // real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
 // these components show it and forward the holder's actions.
+import { GuidePath, SeedPath } from "sitting_diagram.slint";
 import { ScrollView } from "std-widgets.slint";
 import { Motion, Theme } from "../theme.slint";
 import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
@@ -579,7 +580,7 @@ export global CreateBridge {
     callback choose-sitting-folder();
     callback export-plan();
     in-out property <bool> sitting-guide-open;
-    in property <[string]> sitting-guide-lines;
+    in property <[GuidePath]> sitting-guide-paths;
     callback continue-sitting();
     callback read-handback();
     callback read-handback-other();
@@ -3970,7 +3971,7 @@ export component CloseQuestion inherits Rectangle {
     }
 }
 
-// The illustration teaches one example. The adjacent view describes the exported plan.
+// Both views present the relationships captured at export.
 export component SittingGuide inherits Modal {
     property <bool> show-plan: false;
     box-width: 1060px;
@@ -3979,35 +3980,28 @@ export component SittingGuide inherits Modal {
     focus-last => { launch.focus(); }
     SectionTitle { text: "Before your sitting"; }
     toggle := IceButton {
-        label: root.show-plan ? "View the illustrated example" : "View my sitting plan";
+        label: root.show-plan ? "View diagram" : "View as text";
         init => { self.focus(); }
         clicked => { root.show-plan = !root.show-plan; }
     }
-    if !root.show-plan: ScrollView {
+    ScrollView {
         height: max(120px, root.height - 250px);
         content-width: self.visible-width;
-        VerticalLayout {
-            spacing: Theme.sp-8;
-            Body { text: "Illustrated example · Alice and Bob"; }
-            Image {
-                source: @image-url("../img/refugium-before-sitting-plates.png");
-                height: self.width * 1040 / 1200;
-                image-fit: contain;
-                accessible-role: image;
-                accessible-label: "Alice’s root backs up her derived seeds. Bob brings an independent seed and may make a backup plate. Their public keys link to the refuges. Public wallet and key plates describe the wallet.";
-            }
-        }
-    }
-    if root.show-plan: ScrollView {
-        height: max(120px, root.height - 250px);
-        content-width: self.visible-width;
-        VerticalLayout {
+        content-height: sheet.height;
+        sheet := VerticalLayout {
+            width: parent.width;
+            height: self.preferred-height;
+            padding-right: Theme.sp-16;
             spacing: Theme.sp-12;
-            alignment: start;
-            RowTitle { text: "Your sitting plan"; }
-            for line in CreateBridge.sitting-guide-lines: Body { text: line; }
-            RowTitle { text: "Where the public keys are used"; }
-            for seat[index] in CreateBridge.seats: Body { text: "@" + index + " · " + seat.spends; }
+            RowTitle { text: "Your seeds, keys and refuges"; }
+            if CreateBridge.sitting-guide-paths.length == 0: Body { text: "The diagram is unavailable for this export."; }
+            for path in CreateBridge.sitting-guide-paths: VerticalLayout {
+                if !root.show-plan: SeedPath { item: path; stacked: sheet.width < 640px; }
+                if root.show-plan: Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
+            }
+            if CreateBridge.sitting-guide-paths.length > 0: Body {
+                text: "The hand-back returns public key records to the wallet. Private seed words stay in the sitting. The public kit uses MR1 for wallet policy and MK1 for public keys.";
+            }
         }
     }
     HorizontalLayout {

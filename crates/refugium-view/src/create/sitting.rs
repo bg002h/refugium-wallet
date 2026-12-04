@@ -1394,6 +1394,18 @@ impl CreateModel {
         })
     }
 
+    /// The display name belonging to an exported person's stable token.
+    pub fn sitting_holder(&self, token: &str) -> String {
+        self.people
+            .ids()
+            .into_iter()
+            .find(|&id| {
+                menu::derive::token(&self.people, id).as_deref()
+                    == Some(token.trim_end_matches("-emergency"))
+            })
+            .map_or_else(|| token.to_owned(), |id| self.person_title(id))
+    }
+
     /// The brought seed a plan's `key ?` block is now: the seed with its `person` and
     /// `role`, while that seed is still brought (`None` after a change since the export).
     fn brought_seed_of(&self, pk: &plan::Key) -> Option<SeedId> {
