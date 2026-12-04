@@ -334,6 +334,24 @@ fn r_descriptors() -> Vec<serde_json::Value> {
 
 // ---- the rows ---------------------------------------------------------------------------
 
+/// The first edit shows the save status without moving the next click target.
+#[test]
+fn restore_digest_stays_put_after_first_card_entry() {
+    let dir = root("restore_digest_geometry");
+    let app = open_restore(&dir, &Arc::new(Knobs::default()));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1000.0));
+    let restore = app.global::<RestoreBridge>();
+    assert!(restore.invoke_open_step(2));
+    settle(&app);
+    let digest = restore.get_digest_label();
+    let before = field(&app, digest.as_str()).absolute_position();
+    field(&app, restore.get_card_label().as_str()).set_accessible_value(RCARD);
+    settle(&app);
+    assert_eq!(restore.get_card_text().as_str(), RCARD);
+    assert_eq!(before, field(&app, digest.as_str()).absolute_position());
+}
+
 /// SP-4 item 2: a finished setup Restore made lands on the dashboard; a draft keeps its step.
 #[test]
 fn scpp_open_saved_work_lands_on_dashboard() {
