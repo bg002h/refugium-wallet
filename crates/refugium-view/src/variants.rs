@@ -997,3 +997,29 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
         }),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// rw#238 s1 I-2: `Kind::Open` is mr's exact verdict (the lock time is under the tip's median
+    /// time past), so on the lock's own UTC day the wallet must not downgrade it to a review.
+    #[test]
+    fn ack_kind_counts_the_locks_own_day_as_reached() {
+        let label = "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2026-12-04; shape 0 (id 01020304)";
+        let i = AckInput {
+            kind: Some(Kind::Open),
+            m_label: label,
+            v_label: label,
+            blocks: 300_000,
+            mediantime: 1_796_385_600, // 2026-12-04 12:00 UTC
+            coins: &[],
+        };
+        assert_eq!(ack_kind(&i), AckKind::Open);
+        let day_before = AckInput {
+            mediantime: 1_796_385_600 - 86_400,
+            ..i
+        };
+        assert_eq!(ack_kind(&day_before), AckKind::ReviewLocks);
+    }
+}

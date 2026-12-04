@@ -158,3 +158,35 @@ pub fn block_text(
         ack,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// rw#238 s1 I-2: on the lock's own UTC day the Refresh block keeps mr's `Kind::Open` verdict
+    /// (typed sentence), not the soft review tick.
+    #[test]
+    fn block_text_counts_the_locks_own_day_as_reached() {
+        let label = "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2026-12-04; shape 0 (id 01020304)";
+        let b = block_text(
+            Some(Kind::Open),
+            2,
+            label,
+            &FirstEpoch::Epoch(5),
+            300_000,
+            1_796_385_600, // 2026-12-04 12:00 UTC
+        )
+        .expect("a block");
+        assert_eq!(b.ack, Ack::Sentence);
+        let before = block_text(
+            Some(Kind::Open),
+            2,
+            label,
+            &FirstEpoch::Epoch(5),
+            300_000,
+            1_796_385_600 - 86_400,
+        )
+        .expect("a block");
+        assert!(matches!(before.ack, Ack::Tick(_)), "{:?}", before.ack);
+    }
+}

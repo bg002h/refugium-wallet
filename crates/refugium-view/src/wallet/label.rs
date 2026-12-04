@@ -386,25 +386,27 @@ pub fn wallet_open_height(
 
 impl Reading {
     /// Whether a complete heir path with no relative wait has opened. Dates in a
-    /// descriptor label have day precision. Only a previous UTC day proves that
-    /// every possible timestamp on that date precedes the median time past.
+    /// descriptor label have day precision. The tip's own UTC day counts as
+    /// reached: mr's exact verdict is the median time past against the lock time,
+    /// so a warning is dropped only once the whole day is surely not ahead.
     pub(crate) fn independent_path_open(&self, blocks: u64, mediantime: u64) -> bool {
         let date = super::texts::block_date(mediantime);
         self.parts.iter().any(|p| {
             p.kind == PartKind::Date
                 && p.locks.iter().all(|lock| match lock {
                     Lock::FromHeight(h) => u64::try_from(*h).is_ok_and(|h| h <= blocks),
-                    Lock::FromDate(d) => d < &date,
+                    Lock::FromDate(d) => d <= &date,
                     _ => false,
                 })
         })
     }
 
-    /// Opening height using only calendar information the displayed tip proves.
+    /// Opening height using only calendar information the displayed tip proves; the tip's own UTC
+    /// day counts as reached (the same rule as [`Self::independent_path_open`]).
     pub(crate) fn opening_at_tip(&self, confirmation: u64, mediantime: u64) -> Option<u64> {
         let reached = self
             .earliest_date()
-            .is_some_and(|d| d < super::texts::block_date(mediantime).as_str());
+            .is_some_and(|d| d <= super::texts::block_date(mediantime).as_str());
         self.coin_open_height_reached(confirmation, reached)
     }
 
@@ -496,5 +498,44 @@ impl Reading {
                 (heights || !dated).then_some(at)
             })
             .min()
+    }
+}
+
+#[cfg(test)]
+mod boundary_tests {
+    use super::*;
+
+    fn lab(p: &str) -> String {
+        format!(
+            "member (0, 0) [card 688c769b]: chain 0, change chain 1; {p}; shape 0 (id bba93cf8)"
+        )
+    }
+    const PATHS: &str =
+        "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from 2025-05-18";
+
+    /// rw#238 s1 I-2: the tip's own UTC day counts as reached.
+    #[test]
+    fn opening_at_tip_counts_the_locks_own_day_as_reached() {
+        let r = read_label(&lab(PATHS)).expect("label");
+        // 2025-05-17 23:59:59 UTC: the lock's day is still ahead.
+        assert_eq!(r.opening_at_tip(300_000, 1_747_526_399), Some(352_560));
+        // 2025-05-18 12:00 UTC: the lock's own day is reached.
+        assert_eq!(r.opening_at_tip(300_000, 1_747_569_600), None);
+        // 2025-05-19 00:00:01 UTC.
+        assert_eq!(r.opening_at_tip(300_000, 1_747_612_801), None);
+    }
+
+    #[test]
+    fn independent_path_counts_the_locks_own_day_as_reached() {
+        let r = read_label(&lab("@0 any time; @1 from 2025-05-18")).expect("label");
+        assert!(!r.independent_path_open(1, 1_747_526_399)); // 2025-05-17 23:59:59 UTC
+        assert!(r.independent_path_open(1, 1_747_569_600)); // 2025-05-18 12:00 UTC
+        assert!(r.independent_path_open(1, 1_747_612_801)); // 2025-05-19 00:00:01 UTC
+    }
+
+    #[test]
+    fn from_never_is_not_open() {
+        let r = read_label(&lab("@0 any time; @1 from after the year 9999")).expect("label");
+        assert!(!r.independent_path_open(5_000_000, 4_000_000_000));
     }
 }
