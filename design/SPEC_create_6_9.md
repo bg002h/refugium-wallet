@@ -283,7 +283,11 @@ complete as Q-17 says, and Create's finish waits for it (T-EN-03). The preset ha
    (Receive here, the sidebar Receive, Move forward's target) is disabled. Its reason is T-CE-40 with `<step>` =
    'First address'. An item with no step record (C9-20 item 6; every file saved before this build) counts as step 9
    not done, and its Continue opens the first of steps 6 to 9 that is not done (Engrave, for such an item). The rule
-   holds while step 9 is not done (C9-3 item 2), also when an earlier step becomes not done after step 9 was done; for a saved item it reads the step record's "done" flags (C9-20 item 6).
+   holds while step 9 is not done (C9-3 item 2), also when an earlier step becomes not done after step 9 was done; for a saved item it reads the step record's "done" flags (C9-20 item 6). The wait is per card. Steps 8 and 9 serve one wallet (C9-7 item 2); once its step 9 is done (with its check run in
+   memory while its Create item is open, Astra Q10), every hand-out on the card is released, its other refuges and later
+   epochs included. Those wallets are neither registered at step 8 nor checked at step 9; each of their hand-outs runs
+   Receive's own comparison of Core's address with mr's. A per-wallet gate is UI §7 Receive's "Register this member",
+   not built yet (architect-rw241-i1-1204).
 
 ## C9-9 The first-open explainer "How Refugium works"
 

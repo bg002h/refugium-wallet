@@ -282,13 +282,16 @@ impl CreateModel {
 
     fn refuge_count(&self) -> usize {
         match self.entry {
-            Entry::Preset => 1,
+            Entry::Preset => 1 + self.extra_presets.len(),
             Entry::BuildMyOwn => self.plane.ordered().len().max(1),
         }
     }
 
     pub(super) fn refuge_label(&self, k: usize) -> String {
         match self.entry {
+            Entry::Preset if !self.extra_presets.is_empty() => {
+                self.preset_names().nth(k).unwrap_or_default().to_owned()
+            }
             Entry::Preset => String::new(),
             Entry::BuildMyOwn => self
                 .plane
@@ -302,7 +305,11 @@ impl CreateModel {
     /// The seats of refuge `k` (shape order), in seat order.
     fn refuge_seats(&self, k: usize) -> Vec<usize> {
         if self.entry == Entry::Preset {
-            return (0..self.seat_count()).collect();
+            return if self.extra_presets.is_empty() {
+                (0..self.seat_count()).collect()
+            } else {
+                self.layout().shape_seats(k)
+            };
         }
         let st = menu::derive::seats(&self.people, &self.plane);
         let ordered = self.plane.ordered();
@@ -419,10 +426,12 @@ impl CreateModel {
         self.work_out_epoch(tip);
     }
 
-    /// Choose refuge `k` (Build my own with more than one refuge); `false` when it cannot be
-    /// chosen now: not Build my own, out of range, or the setup is live.
+    /// Choose a refuge for registration in a multi-refuge set.
     pub fn choose_refuge(&mut self, k: usize) -> bool {
-        if self.entry != Entry::BuildMyOwn || k >= self.refuge_count() || self.is_live() {
+        if (self.entry == Entry::Preset && self.extra_presets.is_empty())
+            || k >= self.refuge_count()
+            || self.is_live()
+        {
             return false;
         }
         let Some(tip) = self.kept_tip() else {
@@ -592,7 +601,7 @@ impl CreateModel {
                 }
             })
             .collect();
-        let refuges = if self.entry == Entry::BuildMyOwn && self.refuge_count() > 1 {
+        let refuges = if self.refuge_count() > 1 {
             (0..self.refuge_count())
                 .map(|i| RefugeChoice {
                     name: self.refuge_label(i),

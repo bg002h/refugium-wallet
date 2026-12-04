@@ -61,6 +61,7 @@ pub(crate) struct Inputs {
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
+    pub(super) named_shapes: Option<(super::preset_set::Layout, super::SlotTable)>,
     /// W2: the hand-back's bytes when it has a `root` block (§W2-9 `root_record`).
     pub(crate) root_record: Option<Vec<u8>>,
     /// W2: a Co-signer seed is grown (§W2-9 `accept_grown_cosigner`).
@@ -186,6 +187,10 @@ impl Inputs {
         None
     }
 
+    fn needs_shapes(&self) -> bool {
+        self.shapes.is_some() || self.named_shapes.is_some()
+    }
+
     /// The request at `tip`; with `keys` false, `keys.keys` stays empty
     /// (step 3's path line). Every other field is `CreateRequest::default()`'s
     /// (§8.3 "Fields left at their default").
@@ -201,6 +206,9 @@ impl Inputs {
             };
             r.root_record = Some(path);
             r.root_first_card = true;
+        }
+        if let Some((layout, slot)) = &self.named_shapes {
+            r.shapes = layout.file(*slot).and_then(|text| write_shapes(&text));
         }
         if let Some(s) = &self.shapes {
             let height = tip.map_or(0, |t| t.blocks);
@@ -319,7 +327,7 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
     if inputs.root_record.is_some() && req.root_record.is_none() {
         return Err(crate::create::texts::W2_M_02.to_owned());
     }
-    if inputs.shapes.is_some() && req.shapes.is_none() {
+    if inputs.needs_shapes() && req.shapes.is_none() {
         if let Some(f) = &req.root_record {
             let _ = std::fs::remove_file(f);
         }
@@ -350,7 +358,7 @@ pub struct PathDone {
 /// Run a path line call (on a `STACK_BYTES` thread). It makes no Core call.
 pub fn run_path_call(c: PathCall, api: &dyn CreateApi) -> PathDone {
     let req = c.inputs.request(Some(c.tip), false);
-    let unwritten = c.inputs.shapes.is_some() && req.shapes.is_none();
+    let unwritten = c.inputs.needs_shapes() && req.shapes.is_none();
     PathDone {
         result: (!unwritten).then(|| call(api, req, Some(c.tip), "")),
         generation: c.generation,
@@ -432,7 +440,7 @@ pub fn run_mint(
                     if inputs.root_record.is_some() && req.root_record.is_none() {
                         refusal = Some(crate::create::texts::W2_M_02.to_owned());
                         None
-                    } else if inputs.shapes.is_some() && req.shapes.is_none() {
+                    } else if inputs.needs_shapes() && req.shapes.is_none() {
                         if let Some(f) = &req.root_record {
                             let _ = std::fs::remove_file(f);
                         }

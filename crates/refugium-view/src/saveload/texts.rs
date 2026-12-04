@@ -245,7 +245,7 @@ pub const FH_24: &str =
 pub const FH_25: &str = "Add a refuge (addendum)";
 /// FH-26: add disabled for a preset the plane cannot express.
 pub const FH_26: &str =
-    "This preset cannot take more refuges. Start a new Refugium with Build my own.";
+    "To combine named presets, edit The Refugium itself and choose Add another preset on Start.";
 /// FH-27: rename disabled on a preset draft.
 pub const FH_27: &str = "A preset refuge keeps the preset's name.";
 /// FH-28: the placeholder's line (D15, Brian 2026-11-22).
