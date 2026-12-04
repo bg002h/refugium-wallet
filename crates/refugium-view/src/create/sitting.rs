@@ -21,6 +21,21 @@ use super::{
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
 
+/// Reference tip for an offline sitting's path request. The codec shares key encoding
+/// between the two testnets, but its built-in Testnet anchor is testnet3's genesis.
+fn sitting_anchor() -> Option<Tip> {
+    if refugium_node::node::Network::session() == refugium_node::node::Network::testnet4() {
+        return Some(Tip {
+            blocks: 0,
+            mediantime: 1_714_777_860,
+        });
+    }
+    mr_codec::tip::anchor(crate::restore::session_network()).map(|anchor| Tip {
+        blocks: u64::try_from(anchor.height).unwrap_or(0),
+        mediantime: u64::try_from(anchor.time).unwrap_or(0),
+    })
+}
+
 /// The folder button's label (§W2-6).
 pub const CHOOSE_FOLDER: &str = "Choose the sitting folder…";
 /// The Export button's label (§W2-6).
@@ -633,7 +648,9 @@ impl CreateModel {
             let h = handback::parse(&bytes).ok()?;
             let mut notice = vec![W2_HB_05.to_owned()];
             if h.networked {
-                notice.push(W2_HB_W1.to_owned());
+                notice.push(
+                    W2_HB_W1.replace("signet", refugium_node::node::Network::session().chain()),
+                );
             }
             let letters = p
                 .keys
@@ -1003,7 +1020,8 @@ impl CreateModel {
     fn keep_handback(&mut self, plan: &plan::Plan, hb: &handback::HandBack, bytes: Vec<u8>) {
         let mut notice = vec![W2_HB_05.to_owned()];
         if hb.networked {
-            notice.push(W2_HB_W1.to_owned());
+            notice
+                .push(W2_HB_W1.replace("signet", refugium_node::node::Network::session().chain()));
         }
         let mut read = Vec::new();
         let mut clashes = Vec::new();
@@ -1141,13 +1159,9 @@ impl CreateModel {
         {
             return None;
         }
-        let anchor = mr_codec::tip::anchor(run::NETWORK)?;
         Some(PathCall {
             inputs: self.inputs(),
-            tip: Tip {
-                blocks: u64::try_from(anchor.height).unwrap_or(0),
-                mediantime: u64::try_from(anchor.time).unwrap_or(0),
-            },
+            tip: sitting_anchor()?,
             generation: self.path_generation,
         })
     }
@@ -1289,13 +1303,9 @@ impl CreateModel {
             return Err(refused(g.reason.into_iter().collect()));
         }
         if self.path.is_none() && self.sitting.anchor.is_none() {
-            let anchor = mr_codec::tip::anchor(run::NETWORK).ok_or_else(|| refused(Vec::new()))?;
             let c = PathCall {
                 inputs: self.inputs(),
-                tip: Tip {
-                    blocks: u64::try_from(anchor.height).unwrap_or(0),
-                    mediantime: u64::try_from(anchor.time).unwrap_or(0),
-                },
+                tip: sitting_anchor().ok_or_else(|| refused(Vec::new()))?,
                 generation: self.path_generation,
             };
             let done = run::run_path_call(c, api);
@@ -1430,7 +1440,7 @@ impl CreateModel {
             });
         }
         Ok(plan::Plan {
-            network: "signet".to_owned(),
+            network: crate::restore::session_network().as_str().to_owned(),
             plan_id: plan_id.to_owned(),
             roots,
             keys,

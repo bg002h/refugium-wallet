@@ -379,7 +379,9 @@ fn sl1_open_button() {
             "Open a Refugium from its plates",
             "Open saved work",
             "Connect to your node",
-            "How Refugium works"
+            "How Refugium works",
+            "Settings",
+            "Open Testnet4 window"
         ]
     );
 }
@@ -538,12 +540,17 @@ fn slp1_gui_open_flow() {
     settle(&app);
     press(&app, "Open saved work");
     field(&app, "Open from").set_accessible_value(path.display().to_string());
-    // A wrong password: T13, the field cleared, the dialog stays.
+    // A wrong password: T13, the field clears and keeps its position for the retry.
+    let password_y = field(&app, "Password, hidden").absolute_position().y;
     field(&app, "Password, hidden").set_accessible_value("not the password");
     press_id(&app, "SlOpenDialog::open-button");
     settle(&app);
     assert!(has_label(&app, texts::T13), "no T13");
     assert!(has_field(&app, "Open from"), "the dialog closed on T13");
+    assert_eq!(
+        field(&app, "Password, hidden").absolute_position().y,
+        password_y
+    );
     assert_eq!(app.global::<SaveLoadBridge>().get_open_password(), "");
     // The right one: Create, on its saved step.
     field(&app, "Password, hidden").set_accessible_value(PW);
@@ -994,6 +1001,7 @@ fn slp6_gui_t25_on_screen() {
     let app = open_create(&script(), services(&dir, &knobs, true));
     fill_steps_1_and_2(&app);
     press_id(&app, "StartFlowHeader::header-save");
+    let confirmation_y = field(&app, "Password again, hidden").absolute_position().y;
     let line = texts::fill(texts::T25, &[("component", "Dropbox")]);
     // The start path names no service: no line.
     assert!(item(&app, &line).is_none());
@@ -1008,21 +1016,14 @@ fn slp6_gui_t25_on_screen() {
     field(&app, "Save to").set_accessible_value(path.display().to_string());
     field(&app, "Password, hidden").set_accessible_value(PW);
     field(&app, "Password again, hidden").set_accessible_value(PW);
-    // T25 shows in amber, under "Save to" and above the password fields.
+    // Feedback follows the form. Typing must not move the next pointer target.
     let t25 = item(&app, &line).expect("T25 is on screen");
     assert_eq!(t25.color, app.global::<Theme>().get_amber());
-    let save_to = common::text_items(app.window())
-        .into_iter()
-        .find(|t| t.input && t.text == path.display().to_string())
-        .expect("the Save to field");
-    let password = item(&app, "Password").expect("the Password label");
-    assert!(
-        save_to.rect.1 < t25.rect.1 && t25.rect.1 < password.rect.1,
-        "T25 is not between Save to and Password: {:?} {:?} {:?}",
-        save_to.rect,
-        t25.rect,
-        password.rect
+    assert_eq!(
+        confirmation_y,
+        field(&app, "Password again, hidden").absolute_position().y
     );
+    assert!(t25.rect.1 > confirmation_y);
     // The component is the typed one, and a long line wraps inside the dialog.
     let long = "OneDrive - Contoso International Holdings Incorporated Worldwide Division";
     let long_path = dir.join("home").join(long).join("work.dat");
@@ -1051,25 +1052,20 @@ fn slp7_gui_t26_on_screen() {
     let app = open_create(&script(), services(&dir, &knobs, true));
     fill_steps_1_and_2(&app);
     press_id(&app, "StartFlowHeader::header-save");
-    // From the dialog's opening (an empty password) T26 shows in amber, under the password
-    // fields and above T3.
     let t26 = item(&app, texts::T26).expect("T26 is on screen at the dialog's opening");
     assert_eq!(t26.color, app.global::<Theme>().get_amber());
-    let again = item(&app, "Password again").expect("the Password again label");
-    let t3 = item(&app, texts::T3).expect("T3 is on screen");
-    assert!(
-        again.rect.1 < t26.rect.1 && t26.rect.1 < t3.rect.1,
-        "T26 is not between the password fields and T3: {:?} {:?} {:?}",
-        again.rect,
-        t26.rect,
-        t3.rect
-    );
+    let again = field(&app, "Password again, hidden").absolute_position().y;
+    assert!(t26.rect.1 > again);
     assert!(item(&app, texts::T27).is_none(), "T27 shows on Signet");
     // A strong password hides it.
     field(&app, "Password, hidden").set_accessible_value("QQ7#vK9!pZ2x");
     assert!(
         item(&app, texts::T26).is_none(),
         "T26 shows for a strong password"
+    );
+    assert_eq!(
+        field(&app, "Password again, hidden").absolute_position().y,
+        again
     );
     // A weak one shows it, and Save stays enabled and writes the file.
     field(&app, "Password, hidden").set_accessible_value("abcd1234");

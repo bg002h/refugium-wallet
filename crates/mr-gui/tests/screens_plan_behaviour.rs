@@ -986,14 +986,14 @@ fn scpp_no_rail_on_start_create_restore() {
 fn page_texts(app: &AppWindow) -> Vec<String> {
     let mut v: Vec<_> = common::text_items(app.window())
         .into_iter()
-        .filter(|t| t.within("NvPage"))
+        .filter(|t| t.within("ReferencePage"))
         .collect();
     v.sort_by(|a, b| a.rect.1.partial_cmp(&b.rect.1).unwrap());
     v.into_iter().map(|t| t.text).collect()
 }
 
 fn page_buttons(app: &AppWindow) -> Vec<String> {
-    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "NvPage")
+    let mut v: Vec<_> = ElementHandle::find_by_element_type_name(app, "ReferencePage")
         .flat_map(|p| {
             let mut out = Vec::new();
             let (px, py, pw, ph) = (
@@ -1039,15 +1039,10 @@ fn esc(app: &AppWindow) {
 /// the button T-NV-02, with only its entry points; Close and Esc return as the
 /// spec says.
 #[test]
-fn scp_unbuilt_target_page() {
+fn reference_pages_show_session_and_return_to_the_opening_screen() {
     let app = dashboard_at(1440.0);
-    // Signers: exactly T-NV-01 and Close.
     rail_to(&app, "Signers", Route::RailSigners);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "Signers"
-    );
+    assert_eq!(page_texts(&app), names(&[NV, "Close"]));
     press(&app, "Close");
     assert_eq!(route(&app), Route::Dashboard, "Close from a rail page");
     // Plates: a Recovery manual button at the top.
@@ -1057,18 +1052,18 @@ fn scp_unbuilt_target_page() {
         names(&["Recovery manual", "Close"]),
         "Plates"
     );
-    assert_eq!(
-        page_texts(&app),
-        names(&["Recovery manual", NV, "Close"]),
-        "Plates texts"
+    assert!(page_texts(&app).contains(&"Plate check".to_owned()));
+    press(&app, "Show identifiers");
+    assert!(
+        page_texts(&app).contains(
+            &app.global::<mr_gui::ui::RestoreBridge>()
+                .get_set_id()
+                .to_string()
+        )
     );
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "the manual page"
-    );
+    assert!(page_texts(&app).contains(&"Watch wallet".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailPlates, "Close returns to Plates");
     press(&app, "Recovery manual");
@@ -1086,11 +1081,7 @@ fn scp_unbuilt_target_page() {
     assert!(!has_label(&app, NV), "no T-NV-01 on Settings");
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
-    assert_eq!(
-        page_texts(&app),
-        vec![NV.to_string(), "Close".into()],
-        "the glossary page"
-    );
+    assert!(page_texts(&app).contains(&"Relative lock".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     esc(&app);
@@ -2039,7 +2030,7 @@ fn picker_closed(app: &AppWindow) {
     );
 }
 
-/// SP-6: three stacked buttons at the header's right, top to bottom Recheck balance, Receive, How
+/// The wide dashboard toolbar, in reading order: Recheck balance, Receive, How
 /// Refugium works, in one column; with no read with amounts Receive is disabled and its reason is
 /// the panel's text. (The bright border of Recheck balance is the `primary` look, which the
 /// accessibility tree does not carry: not observed here.)
@@ -2052,12 +2043,12 @@ fn scpp_dashboard_header_buttons() {
         .collect();
     let at: Vec<_> = b.iter().map(|e| e.absolute_position()).collect();
     assert!(
-        at[0].y < at[1].y && at[1].y < at[2].y,
-        "stacked top to bottom: {at:?}"
+        at[0].x < at[1].x && at[1].x < at[2].x,
+        "ordered toolbar: {at:?}"
     );
     assert!(
-        (at[0].x - at[1].x).abs() < 1.0 && (at[1].x - at[2].x).abs() < 1.0,
-        "one column: {at:?}"
+        (at[0].y - at[1].y).abs() < 1.0 && (at[1].y - at[2].y).abs() < 1.0,
+        "one horizontal row at desktop width: {at:?}"
     );
     let total = rect_of(&app, "Where your bitcoin rests");
     assert!(at[1].x > total.0, "the right column");
@@ -2872,7 +2863,16 @@ fn wait_descs(real: Vec<mr_codec::api::WatchDescriptor>) -> Vec<mr_codec::api::W
     let relabel = |label: &str, e: u64| {
         let parts: Vec<&str> = label.split("; ").collect();
         let head = parts[0].replacen("member (0, 0)", &format!("member ({e}, 0)"), 1);
-        format!("{head}; {WAIT_PATHS}; {}", parts[parts.len() - 1])
+        // Later epochs have later deadlines, including when Origin has just opened.
+        let paths = if e == 0 {
+            WAIT_PATHS.to_owned()
+        } else {
+            let height = 1_260_000 + e * 10_000;
+            format!(
+                "@0 any time; @1 each UTXO's confirmation + 52,560 blocks; @1 from height {height}"
+            )
+        };
+        format!("{head}; {paths}; {}", parts[parts.len() - 1])
     };
     let mut out = real.clone();
     out[0].label = relabel(&real[0].label, 0);
@@ -2960,7 +2960,17 @@ fn wait_wallet(d: FirstEpoch, o: FirstEpoch) -> AppWindow {
 
 /// [`wait_wallet`] with `api::address` answering `addr`; the script is given back.
 fn wait_wallet_at(d: FirstEpoch, o: FirstEpoch, addr: Option<String>) -> (AppWindow, ScriptedCore) {
-    READ_BLOCKS.store(800_000, std::sync::atomic::Ordering::SeqCst);
+    wait_wallet_at_height(d, o, addr, 800_000)
+}
+
+/// Exercise the same wallet before and after its independent height path opens.
+fn wait_wallet_at_height(
+    d: FirstEpoch,
+    o: FirstEpoch,
+    addr: Option<String>,
+    blocks: u64,
+) -> (AppWindow, ScriptedCore) {
+    READ_BLOCKS.store(blocks, std::sync::atomic::Ordering::SeqCst);
     let sc = script();
     sc.reply(Method::ListWallets, json!([RN]));
     sc.reply(Method::GetWalletInfo, r_usable());
@@ -3014,7 +3024,7 @@ fn canvas_c3b_h1_activity_opens_about_with_hover() {
 #[test]
 fn scpp_action_buttons_open_step1() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     assert!(enabled(&app, "Refresh the wait"), "Refresh is on");
     assert!(enabled(&app, "Move forward"), "Move forward is on");
     press(&app, "Refresh the wait");
@@ -3050,7 +3060,7 @@ fn scpp_action_buttons_open_step1() {
 #[test]
 fn scpp_action_step1_layout() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -3094,7 +3104,7 @@ fn scpp_action_step1_layout() {
 #[test]
 fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -3147,7 +3157,7 @@ fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
 #[test]
 fn scp_no_deposit_epoch_kinds() {
     use refugium_view::balance::FirstEpoch::{Epoch, None as NoEpoch};
-    let app = wait_wallet(NoEpoch, Epoch(1));
+    let app = wait_wallet_at_height(NoEpoch, Epoch(1), None, 1_260_001).0;
     let t_sd_10 = format!(
         "Every epoch of {FIXTURE_R} has opened to your heirs or opens within 180 days, so none of them takes deposits."
     );
@@ -3229,7 +3239,7 @@ fn scpp_walk_refresh() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
     assert_eq!(target, RECEIVE0, "the target SWEEP_PSBT pays");
-    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    let (app, sc) = wait_wallet_at_height(Epoch(2), Epoch(1), Some(target.clone()), 1_260_001);
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -3283,6 +3293,9 @@ fn scpp_walk_refresh() {
         "mr's line in {:?}",
         texts_of_all(&app)
     );
+    assert_eq!(a.get_review_fee(), "0.00000141 sBTC");
+    assert_eq!(a.get_review_inputs(), "0.00200000 sBTC");
+    assert_eq!(a.get_review_output(), "0.00199859 sBTC");
     assert!(
         a.get_step2_text()
             .as_str()
@@ -4080,9 +4093,11 @@ fn g5_n7_settings_rows_are_list_rows() {
         (b.y - a.y - h).abs() <= 2.0 && (b.x - a.x).abs() < 0.5,
         "the second row sits under the first, one row height apart (rows {a:?} {b:?}, height {h})"
     );
-    // The card holds the rows with 20 px of padding: its right edge is at most 60 % of 1440 px.
-    let right = a.x + r[0].size().width + 20.0;
-    assert!(right <= 0.6 * 1440.0, "the card's right edge is at {right}");
+    // The Help card occupies the second column on a wide display. Its rows
+    // keep the card's 20 px side padding and the 560 px maximum width.
+    let card_width = r[0].size().width + 40.0;
+    assert!(card_width <= 561.0, "the Help card is {card_width} px wide");
+    assert!(a.x > 720.0 && a.x + r[0].size().width <= 1440.0);
     // Both still navigate.
     r[0].invoke_accessible_default_action();
     pump_until(&app, "manual", |_| true);
@@ -4619,7 +4634,7 @@ fn c3f_g3_n10_transaction_card() {
 fn arc218_m2_stepper_one_label_per_step() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let target = addr_of(0, 0);
-    let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(target.clone()));
+    let (app, sc) = wait_wallet_at_height(Epoch(2), Epoch(1), Some(target.clone()), 1_260_001);
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -4722,7 +4737,7 @@ fn arc218_m2_stepper_one_label_per_step() {
 
 fn refresh_step1() -> AppWindow {
     use refugium_view::balance::FirstEpoch::Epoch;
-    let app = wait_wallet(Epoch(2), Epoch(1));
+    let app = wait_wallet_at_height(Epoch(2), Epoch(1), None, 1_260_001).0;
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
     tall(&app);
@@ -4733,7 +4748,7 @@ fn by_id(app: &AppWindow, id: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_element_id(app, id).collect()
 }
 
-/// The middle box's kicker: "Same wallet" on Refresh, "Into" on Move forward (board D5 draws "Into" there).
+/// Refresh keeps the same-wallet kicker. A move shows an unsigned transaction and its destination.
 #[test]
 fn confirm_timeline_kicker_text_per_action() {
     let app = refresh_step1();
@@ -4746,7 +4761,15 @@ fn confirm_timeline_kicker_text_per_action() {
     });
     tall(&app);
     let t = texts_of_all(&app);
-    assert!(t.iter().any(|x| x == "Into"), "Move forward: {t:?}");
+    assert!(
+        t.iter().any(|x| x == "Proposed transaction"),
+        "Move forward: {t:?}"
+    );
+    assert!(t.iter().any(|x| x == "Unsigned PSBT"));
+    assert!(
+        t.iter()
+            .any(|x| x.starts_with("Into ") && x.contains("minus"))
+    );
     assert!(!t.iter().any(|x| x == "Same wallet"));
     assert!(
         by_id(&app, "TimeLineView::tl-curve").is_empty(),
@@ -4943,4 +4966,61 @@ fn confirm_ring_centre_text_three_lines() {
         n.rect.1 >= oy && left.rect.1 + left.rect.3 <= oy + oh,
         "inside the outline"
     );
+}
+
+#[test]
+fn wallet_return_keeps_the_complete_cell_visible() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    for _ in 0..100 {
+        common::tab(app.window());
+        pump_until(&app, "wallet layout", |_| true);
+        if focused(&app).as_deref() == Some("Receive") {
+            break;
+        }
+    }
+    assert_eq!(focused(&app).as_deref(), Some("Receive"));
+    esc(&app);
+    pump_until(&app, "returned to the dashboard", |app| {
+        route(app) == Route::Dashboard
+    });
+    for _ in 0..4 {
+        let _ = common::focus_rings(&app);
+        mock_elapsed_time(Duration::from_millis(16));
+        pump_until(&app, "settled return geometry", |_| true);
+    }
+    let rings = common::focus_rings(&app);
+    assert!(focused(&app).is_some_and(|n| n.contains("Origin epoch")));
+    assert_eq!(rings.len(), 1);
+    let (x, y, w, h) = rings[0];
+    assert!(
+        x >= 0.0 && x + w <= 960.0 && y >= 0.0 && y + h <= 560.0,
+        "{rings:?}"
+    );
+}
+
+#[test]
+fn wallet_heading_and_wait_caption_at_minimum_width() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    let app = wait_wallet(Epoch(2), Epoch(1));
+    app.window().set_size(slint::LogicalSize::new(960.0, 560.0));
+    let shell = app.global::<ShellBridge>();
+    shell.set_wallet_heading("Family reserve · Epoch I".into());
+    shell.set_wallet_dot(false);
+    shell.set_wallet_ring_n("6".into());
+    shell.set_wallet_ring_of("of 12 months left".into());
+    pump_until(&app, "wallet layout", |_| true);
+    let items = common::text_items(app.window());
+    let find = |text: &str| items.iter().find(|item| item.text == text).unwrap();
+    let heading = find("Family reserve · Epoch I");
+    let balance = find("This wallet");
+    assert!(heading.rect.1 + heading.rect.3 <= balance.rect.1 + 1.0);
+    let number = items
+        .iter()
+        .find(|item| item.text == "6" && item.within("WaitRing"))
+        .unwrap();
+    let unit = find("of 12 months left");
+    assert!(unit.size.unwrap() >= 13.0);
+    assert!(number.rect.1 + number.rect.3 <= unit.rect.1);
 }

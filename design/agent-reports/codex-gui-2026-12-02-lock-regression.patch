@@ -1,0 +1,22 @@
+diff --git i/crates/refugium-view/tests/variants_move_in.rs w/crates/refugium-view/tests/variants_move_in.rs
+index 0500ec97..86d7c960 100644
+--- i/crates/refugium-view/tests/variants_move_in.rs
++++ w/crates/refugium-view/tests/variants_move_in.rs
+@@ -2228,3 +2228,17 @@ fn vm_same_opening_19i() {
+     );
+     assert!(lead.ends_with(&end), "{lead}");
+ }
++
++#[test]
++fn deep_review_funded_variant_has_both_locks() {
++    let paths = "@0 any time; @1 each UTXO's confirmation + 52,560 blocks and from 2033-05-18";
++    let mut f = fx(Spec::kind(1, "deposits", MAIN_52)
++        .with_main(&[("0.35000000", 10)])
++        .with_variant(1, paths, &[("0.02000000", 10)]));
++    let ns = f.notices().unwrap();
++    assert!(ns.notices[0].button.enabled, "the funded variant action must be reachable");
++    f.open(1);
++    let p = f.view().picture.unwrap();
++    assert_eq!(p.before_head, "Before, in Variant 1");
++    assert_ne!(p.before_caption, "Open to your heirs now", "the 52,560-block wait and the 2033 calendar floor are both still unmet");
++}

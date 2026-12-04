@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First opening · Refugium practice kit</title>
+<style>
+:root{color-scheme:light;--ink:#1c302b;--muted:#425a51;--line:#bac9be;--accent:#215f50;--paper:#fffefa}
+*{box-sizing:border-box}body{margin:0;background:#e9ede7;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+nav{max-width:820px;margin:1rem auto;padding:0 1rem;display:flex;align-items:center;gap:.6rem 1.2rem;flex-wrap:wrap}
+a,button{color:var(--accent);font:inherit}button{border:1px solid var(--accent);border-radius:.3rem;background:var(--paper);padding:.35rem .85rem;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:3px solid #007189;outline-offset:3px}.sheet{max-width:800px;margin:1.3rem auto;padding:clamp(1.25rem,5vw,3.25rem);background:var(--paper);border:1px solid var(--line);border-radius:.4rem}
+header{border-bottom:2px solid var(--accent);padding-bottom:.9rem;margin-bottom:1.3rem}.kind,footer{font-size:.85rem;color:var(--muted);letter-spacing:.02em}
+h1,h2,h3{line-height:1.15}h1,h2{font:normal clamp(2rem,5vw,2.85rem)/1.08 Georgia,serif;margin:.35rem 0 .6rem}h3{font-size:1.12rem;margin:1.35rem 0 .25rem}p{margin:.3rem 0 .75rem}
+code{font-size:.92em;overflow-wrap:anywhere}.call{border-left:4px solid var(--accent);padding:.6rem .8rem;background:#eff5ef}.call p:last-child{margin-bottom:0}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.6rem 1.3rem}.line{margin:.55rem 0 1rem;font-size:.9rem;color:var(--muted)}.line::after{content:"";display:block;height:1.8rem;border-bottom:1px solid #607369}
+footer{margin-top:2rem;padding-top:.55rem;border-top:1px solid var(--line)}section{scroll-margin-top:1rem}.entry{padding:.3rem 0 .7rem;border-bottom:1px solid var(--line)}
+@page{margin:15mm}@media print{body{background:white;color:black;font-size:11pt}nav{display:none}.sheet{max-width:none;margin:0;border:0;border-radius:0;padding:0;break-after:page}.sheet:last-child{break-after:auto}h1,h2{font-size:26pt}h3{margin-top:12pt}.call{background:white;border-left-color:black}header{border-bottom-color:black}.line::after{height:1.5rem}.row{grid-template-columns:1fr 1fr}footer{margin-top:15pt}}
+</style></head><body>
+<nav aria-label="Practice kit pages"><a href="#insert">Heir’s insert</a><a href="#incident">Journal</a><a href="#setup">Setup</a><a href="#retired">Retired material</a><a href="#record">Dated entry</a><button type="button" onclick="window.print()">Print practice sheets</button></nav>
+<main>
+<section class="sheet" id="insert">
+<header><div class="kind">Signet practice · Bob’s kit · outside the sealed packet</div><h1>Read this first, Bob</h1>
+<p>Alice created this wallet. You are the heir. The kit notes call Alice <strong>creator</strong> and you <strong>heir1</strong>. Look for “kit heir1” when reading your instructions.</p></header>
+<h3>If you are checking the kit today</h3>
+<p>Leave the packet sealed. Compare its seal with the serial recorded when it was packed. Your kit notes describe how to check your own seed offline using the seat-key lines. An inventory or seal inspection alone does not verify a seed.</p>
+<h3>If something is missing or the seal is broken</h3>
+<p>Leave the remaining items as you found them. Tell Alice if available. The estate letter tells you where to find the creator’s journal. Its first page contains the loss procedure and the named helper. If you cannot reach the journal, use the contact below.</p>
+<div class="line">Designated helper and contact · Alice fills this in when packing</div>
+<h3>If it is time to recover</h3>
+<p>Check that the seal is intact, then follow the instructions on your bag. Once open, check the card against the full digest on the original bag label or in the kit notes. The plate marked <strong>MR1</strong> describes the wallet. The plates marked <strong>MK1</strong> hold public keys. If another holder’s material is needed, follow your kit notes with the helper.</p>
+<div class="call"><p><strong>The plate marked MS1 holds secret seed material.</strong> Its check belongs in the offline sitting. The desktop option “Open a Refugium from its plates” checks public material and can set up watching. Spending is a separate task.</p></div>
+<footer>Dummy owner-and-heir kit · This insert stays with Bob. The following journal pages stay with Alice.</footer></section>
+
+<section class="sheet" id="incident">
+<header><div class="kind">Creator’s journal · first page · signet practice</div><h2>If I’m away and something is missing</h2>
+<p>Leave funds and remaining materials where they are while you establish what happened.</p></header>
+<ol><li>Identify which item is missing or may have been tampered with. Keep the remaining cards, including older copies.</li>
+<li>Use the <strong>Something is lost or stolen: first steps</strong> procedure. It explains which card and other available cards to give <code>mr lost-or-stolen</code> for this set and network. Ask the named helper to read it with you if needed.</li>
+<li>Contact the helper and record what was reported, the date, the decision taken and the next action.</li></ol>
+<div class="row"><div class="line">Helper’s name</div><div class="line">Agreed way to reach them</div></div>
+<p>Keep this journal with the creator’s kit notes and a card copy, apart from the root plate. The estate letter identifies where to find the journal.</p>
+<footer>Creator’s journal · 1 of 3 front pages</footer></section>
+
+<section class="sheet" id="setup">
+<header><div class="kind">Creator’s journal · setup page · signet practice</div><h2>Who holds which seat?</h2>
+<p>Compare these entries with the intended roles and the kit notes at creation. Keep a separate entry for each signer, including signers that hold several seats.</p></header>
+<p><strong>Practice names</strong> · Alice is the creator (seat @0). Bob is the heir (seat @1, called <code>heir1</code> in the notes). A kit can contain a public key plate for another seat. Use the seat assignments from the role table when writing the signer record.</p>
+<div class="entry"><div class="row"><div class="line">Signer name or device label</div><div class="line">Seat or seats held</div></div><div class="line">Can this signer display its seed words? Yes or no</div></div>
+<div class="entry"><div class="row"><div class="line">Signer name or device label</div><div class="line">Seat or seats held</div></div><div class="line">Can this signer display its seed words? Yes or no</div></div>
+<h3>Only for a set made with a root</h3>
+<p>Copy the <em>later cards</em> flags exactly from the newest card’s kit notes. Update them after a successor made with a new root. Keep the root plate’s location out of the journal.</p>
+<div class="line">Later-card flags, if applicable</div>
+<footer>Creator’s journal · 2 of 3 front pages</footer></section>
+
+<section class="sheet" id="retired">
+<header><div class="kind">Creator’s journal · retired material · signet practice</div><h2>What older material still exists?</h2>
+<p>Make one entry for each retired card, plate or signer you keep. Old cards can still receive deposits. A zero balance on one screen is insufficient evidence to discard anything.</p></header>
+<div class="row"><div class="line">Item or label</div><div class="line">Compromised? Yes or no</div></div>
+<div class="line">Where kept, excluding any root plate’s location</div>
+<div class="line">Cards it can spend from · set ID and card digest for each</div>
+<p>For each card you can write the first eight characters of its set ID and card digest as journal references. For a card verification, copy the full 16-character card digest from the kit notes.</p>
+<footer>Creator’s journal · 3 of 3 front pages · copy this sheet for additional items</footer></section>
+
+<section class="sheet" id="record">
+<header><div class="kind">Creator’s journal · repeatable dated entry · signet practice</div><h2>What was checked?</h2>
+<p>Record the event and the evidence you actually obtained. The person doing the offline check can report its outcome without revealing any secret.</p></header>
+<div class="row"><div class="line">UTC date and initials</div><div class="line">Person and kit name from the notes</div></div>
+<div class="row"><div class="line">Set ID</div><div class="line">Card digest from kit notes</div></div>
+<div class="line">Event and action or command name</div>
+<div class="line">Evidence, outcome and any outstanding check</div>
+<div class="line">Next action, responsible person and due date</div>
+<h3>Example from the digital rehearsal</h3>
+<p><strong>2026-12-02 UTC · reviewer</strong> · Signet, owner and heir. Set <code>881b843e8775d317</code>, card digest <code>e453a45deb8c4ca4</code>. Checked the exported MR1 and both public key plates with both seat checks. Public verification passed. Physical plate inspection and each holder’s offline check remain outstanding.</p>
+<p>When recording a sitting, distinguish a seed made today from one the holder brought. Copy the wallet check outcome and any skipped plate checks. If a card has yet to be made, add a dated cross-reference when its ID and digest are available.</p>
+<div class="call"><p>Record only the action and outcome. Omit seed words and fragments, secret or key-plate strings, private keys, passphrases and hints, entropy draws, addresses, transaction IDs, and the location of a root plate.</p></div>
+<footer>Practice sheet · <code>mr procedure the-journal</code> lists the events to record throughout the life of the set.</footer></section>
+</main></body></html>

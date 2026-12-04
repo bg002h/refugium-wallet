@@ -741,7 +741,9 @@ impl RestoreModel {
                 return s;
             }
             s.state = Step6State::InProgress;
-            let blockfilter = || mr_codec::export::rescan_rule(super::NETWORK)[1].replace('`', "");
+            let blockfilter = || {
+                mr_codec::export::rescan_rule(crate::restore::session_network())[1].replace('`', "")
+            };
             s.lines = match r.phase {
                 Phase::Started => vec![JobKind::Run.line().to_owned()],
                 Phase::Importing => vec![blockfilter(), IMPORTING_TEXT.to_owned()],

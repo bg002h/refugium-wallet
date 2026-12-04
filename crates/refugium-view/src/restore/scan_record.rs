@@ -614,7 +614,7 @@ impl ConfigOs {
 /// "Remembered cookie files", R-5). `None` when the variable it needs is
 /// unset.
 pub fn config_dir(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
-    Some(match os {
+    let dir = match os {
         ConfigOs::Unix => match &env.xdg_config_home {
             Some(x) => PathBuf::from(x).join("refugium"),
             None => PathBuf::from(env.home.as_ref()?)
@@ -626,6 +626,12 @@ pub fn config_dir(os: ConfigOs, env: &ConfigEnv) -> Option<PathBuf> {
             .join("Application Support")
             .join("Refugium"),
         ConfigOs::Windows => PathBuf::from(env.appdata.as_ref()?).join("Refugium"),
+    };
+    let network = refugium_node::node::Network::session();
+    Some(if network == refugium_node::node::Network::signet() {
+        dir
+    } else {
+        dir.join(network.chain())
     })
 }
 

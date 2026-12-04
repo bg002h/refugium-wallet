@@ -265,7 +265,7 @@ export component StepHead inherits VerticalLayout {
     in property <string> title;
     in property <string> intro;
     spacing: Theme.sp-8;
-    padding-bottom: 26px;
+    padding-bottom: Theme.register ? Theme.sp-12 : Theme.guided ? Theme.sp-32 : 26px;
     StepKicker { text: root.kicker; spoken: root.kicker-spoken; }
     PageTitle { text: root.title; }
     // The intro in a row, a stretching filler after it: a layout's width

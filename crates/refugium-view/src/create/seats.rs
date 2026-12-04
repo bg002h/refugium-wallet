@@ -44,6 +44,19 @@ pub(crate) fn deadline_text(dating: Dating) -> String {
     format::when(DEADLINE, dating)
 }
 
+/// Early warning for the fixed absolute lock shared by the presets. Use the
+/// early edge of the codec's height band, as its late-unlock guard does.
+pub(super) fn preset_deadline_warning(dating: Dating) -> Option<&'static str> {
+    let Dating::Live(tip) = dating else {
+        return None;
+    };
+    let remaining = i128::from(DEADLINE) - i128::from(tip.height);
+    let earliest = i128::from(tip.time) + remaining * mr_codec::tip::BAND_EARLY_SECONDS_PER_BLOCK;
+    (remaining > 0 && earliest >= mr_codec::guard::LATE_UNLOCK_UNIX).then_some(
+        "At this node’s height the preset’s fixed heir lock (block 1,260,000) opens in 2046 or later. Choose Build my own to set an earlier lock, or connect to a synced node with a suitable height.",
+    )
+}
+
 /// "<W>": heir 1's wait on `3of5-2heirs`, "409 days".
 pub(crate) fn heir1_wait_text() -> String {
     format::wait_text(HEIR1_WAIT)

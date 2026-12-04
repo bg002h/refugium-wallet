@@ -109,6 +109,14 @@ on:
       - 'design/agent-reports/gui-d23-3-stop-7.md'
       - 'design/agent-reports/gui-d23-3-stops-decided.md'
       - 'design/agent-reports/gui-d23-4-stops-decided.md'
+      - 'design/assets/map-stations/calendar.svg'
+      - 'design/assets/map-stations/stopwatch.svg'
+      - 'design/assets/small-marks/calendar-shield-ink.svg'
+      - 'design/assets/small-marks/calendar-shield.svg'
+      - 'design/assets/small-marks/clock-shield.svg'
+      - 'design/assets/small-marks/countdown-clock-shield-amber.svg'
+      - 'design/assets/small-marks/faceted-shield.svg'
+      - 'design/assets/small-marks/inline-refugium.svg'
   workflow_dispatch:
     inputs:
       runners:

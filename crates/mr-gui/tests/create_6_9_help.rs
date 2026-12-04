@@ -643,7 +643,7 @@ fn c69_settings_page() {
     // The rows open their pages and the page's Close returns to Settings.
     press(&app, "Recovery manual");
     assert_eq!(route(&app), Route::ManualPage);
-    assert!(texts(&app).contains(&T_NV_01.to_owned()));
+    assert!(texts(&app).contains(&"Watch wallet".to_owned()));
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);
     // Esc returns to the dashboard.
@@ -655,6 +655,76 @@ fn open_settings(app: &AppWindow) {
     app.global::<ShellBridge>()
         .invoke_navigate(Route::RailSettings);
     pump(app);
+}
+
+#[test]
+fn settings_from_start_returns_to_start_after_a_reference_page() {
+    let (app, _, _, _) = dashboard("appearance_from_start", true);
+    app.invoke_switch_profile();
+    press(&app, "Settings");
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::RailSettings);
+    assert!(!app.global::<ShellBridge>().get_rail_shown());
+    press(&app, "Cards");
+    press(&app, "Paper");
+    press(&app, &app.global::<HelpBridge>().get_row_glossary());
+    app.global::<ShellBridge>().invoke_close_page();
+    press(&app, "Back to start");
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
+    assert_eq!(app_settings::appearance(), ("Cards".to_owned(), true));
+    // Later, entering Settings from a wallet's manual uses the wallet rail.
+    let shell = app.global::<ShellBridge>();
+    shell.invoke_navigate(Route::Dashboard);
+    shell.invoke_navigate(Route::ManualPage);
+    shell.invoke_navigate(Route::RailSettings);
+    assert!(shell.get_rail_shown());
+    shell.invoke_close_page();
+    assert_eq!(shell.get_route(), Route::Dashboard);
+}
+
+#[test]
+fn settings_design_and_palette_are_independent_and_persist() {
+    let (app, _installed, _id, _core) = dashboard("appearance", true);
+    open_settings(&app);
+    press(&app, "Register");
+    press(&app, "Paper");
+    press(&app, "Guided");
+    mr_gui::app_settings::reset();
+    assert_eq!(
+        mr_gui::app_settings::appearance(),
+        ("Guided".to_owned(), true)
+    );
+    press(&app, "Midnight");
+    assert_eq!(
+        app.global::<mr_gui::ui::Theme>().get_dashboard_view(),
+        "Guided"
+    );
+    assert!(!app.global::<mr_gui::ui::Theme>().get_paper());
+}
+
+#[test]
+fn settings_style_the_node_screen_after_navigation() {
+    let (app, _installed, _id, _core) = dashboard("appearance_node", true);
+    for (design, palette, family) in [
+        ("Cards", "Paper", "Liberation Serif"),
+        ("Register", "Midnight", "Liberation Serif"),
+    ] {
+        open_settings(&app);
+        press(&app, design);
+        press(&app, palette);
+        app.global::<ShellBridge>().invoke_navigate(Route::Node);
+        pump(&app);
+        let title = text_items(app.window())
+            .into_iter()
+            .find(|item| item.text == "Node" && item.within("NodeForm"))
+            .expect("visible node page title");
+        assert_eq!(title.family.as_deref(), Some(family));
+        let text = if palette == "Paper" {
+            0x182e32
+        } else {
+            0xe8f3ff
+        };
+        assert_eq!(title.color.as_argb_encoded(), 0xff00_0000 | text);
+    }
 }
 
 #[test]
@@ -904,8 +974,8 @@ fn c69p_e_settings_rows_and_keys() {
     press(&app, "Glossary");
     assert_eq!(route(&app), Route::GlossaryPage);
     assert!(
-        texts(&app).contains(&T_NV_01.to_owned()),
-        "its T-NV-01 page"
+        texts(&app).contains(&"Relative lock".to_owned()),
+        "glossary entries"
     );
     press(&app, "Close");
     assert_eq!(route(&app), Route::RailSettings);

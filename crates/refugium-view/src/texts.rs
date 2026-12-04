@@ -279,3 +279,53 @@ pub const MAIN_WALLET_SUFFIX: &str = " · Main wallet";
 pub fn gloss(epoch: &str, e: u64) -> String {
     format!("{epoch} (epoch {e} in mr)")
 }
+
+/// Companion text for the six Restore screens in their rail order.
+pub const RECOVERY_GUIDE: [&str; 6] = [
+    "Connect to the Bitcoin Core node for this Refugium and wait for it to sync.",
+    "Enter the mr1 strings from the Refugium plate. If your kit notes include a card digest, enter it in the digest field.",
+    "Use a separate entry for each key plate. Keep the mk1 strings engraved on the same plate together.",
+    "Enter each available seat check from the kit notes in its own entry. These let mr check the keys against the seats assigned at minting.",
+    "Run Check. Read mr’s result and any warnings. If a seat could not be tied, review the key plates and seat checks before using a receive address.",
+    "Review the watch-wallet details and follow the progress in Bitcoin Core. When Watching appears, choose Open your Refugium to see the dashboard.",
+];
+
+/// Words used on the wallet, recovery and transaction screens.
+pub const GLOSSARY_ENTRIES: [(&str, &str); 9] = [
+    (
+        "Refuge",
+        "A row in the dashboard. Its policy specifies who can spend and under what conditions.",
+    ),
+    (
+        "Epoch",
+        "A position on a refuge’s time line. A cell opens the wallet for that refuge and epoch.",
+    ),
+    (
+        "Absolute lock",
+        "A calendar mark identifies a condition tied to a particular date or block height.",
+    ),
+    (
+        "Relative lock",
+        "A stopwatch identifies a wait measured from a deposit’s confirmation. Different deposits can finish their waits at different times.",
+    ),
+    (
+        "Move forward",
+        "Build a transaction that moves confirmed coins to the target epoch shown in the review.",
+    ),
+    (
+        "Refresh the wait",
+        "Build a transaction that returns coins to the same wallet. The new deposit’s wait starts when it confirms.",
+    ),
+    (
+        "Seat check",
+        "A value from the kit notes that lets mr check whether a key plate matches a seat in the minted Refugium.",
+    ),
+    (
+        "Watch wallet",
+        "The wallet in Bitcoin Core that tracks the Refugium’s addresses, balances and transactions.",
+    ),
+    (
+        "PSBT",
+        "A partially signed Bitcoin transaction. Refugium exports an unsigned PSBT for signing with your signer.",
+    ),
+];

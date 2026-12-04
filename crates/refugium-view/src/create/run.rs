@@ -13,7 +13,7 @@ use refugium_node::node::{Clock, Ticket, Tip};
 
 use crate::mr_panel::Panel;
 
-/// The one network of this round's calls (§4.1.1 "Calling convention").
+/// Default network used by the standalone Signet examples.
 pub const NETWORK: Network = Network::Signet;
 
 /// `api::create`, as Create calls it: the real call in the app, a recording
@@ -294,7 +294,7 @@ pub(crate) fn call(
     let shapes = req.shapes.clone();
     let root_record = req.root_record.clone();
     let keys = req.keys.keys.clone();
-    let o = api.create(req, NETWORK, &mut io);
+    let o = api.create(req, crate::restore::session_network(), &mut io);
     for f in [shapes, root_record].into_iter().flatten() {
         let _ = std::fs::remove_file(f);
     }

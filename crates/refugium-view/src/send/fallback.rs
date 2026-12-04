@@ -23,8 +23,12 @@ pub const REASON_TICK: &str = "Build turns on when the box is ticked.";
 /// run of white space inside made one space, equal ignoring letter case (Unicode lower case of
 /// both).
 pub fn sentence_matches(text: &str) -> bool {
+    matches_sentence(text, SENTENCE)
+}
+
+pub(crate) fn matches_sentence(text: &str, expected: &str) -> bool {
     let words: Vec<&str> = text.split_whitespace().collect();
-    words.join(" ").to_lowercase() == SENTENCE.to_lowercase()
+    words.join(" ").to_lowercase() == expected.to_lowercase()
 }
 
 /// The kind of epoch e when d(k) is none (SP-10): open, or inside the lead.

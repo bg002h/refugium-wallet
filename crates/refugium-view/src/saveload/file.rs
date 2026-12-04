@@ -1150,6 +1150,7 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_SEAT_CHECK,
     super::format::KIND_STEP,
     super::format::KIND_KIT_NOTES,
+    super::format::KIND_NETWORK,
     super::format::KIND_MINT_REPLAY,
     super::format::KIND_STEP_RECORD,
 ];

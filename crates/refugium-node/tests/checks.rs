@@ -266,6 +266,65 @@ fn check_5_wrong_network() {
 }
 
 #[test]
+fn testnet4_accepts_its_exact_core_chain_only() {
+    use refugium_node::node::Network;
+    let connect = |version, chain| {
+        let server = FakeHttp::start();
+        server.push(Answer::result(networkinfo(version)));
+        server.push(Answer::result(bci_with(
+            json!({"chain": chain, "signet_challenge": null}),
+        )));
+        server.push(Answer::result(json!([])));
+        let mut node = Node::new(
+            Network::testnet4(),
+            support::cookie("testnet4", "__cookie__:aaaa"),
+        );
+        node.edit_port(&server.port().to_string());
+        support::connect(&mut node, &FakeClock::new());
+        (node, methods(&server))
+    };
+    let (node, calls) = connect(280_000, "testnet4");
+    assert_eq!(node.state(), &NodeState::Synced);
+    assert!(node.challenge_line().is_none());
+    assert_eq!(
+        calls,
+        ["getnetworkinfo", "getblockchaininfo", "listwallets"]
+    );
+    for other in ["main", "test", "signet", "regtest"] {
+        let (node, calls) = connect(310_100, other);
+        assert!(
+            matches!(node.state(), NodeState::WrongNetwork { chain, expected }
+            if chain == other && *expected == Network::testnet4())
+        );
+        assert_eq!(calls, ["getnetworkinfo", "getblockchaininfo"]);
+    }
+    let (node, calls) = connect(270_000, "testnet4");
+    assert!(matches!(
+        node.state(),
+        NodeState::TooOld {
+            minimum: 280_000,
+            ..
+        }
+    ));
+    assert_eq!(calls, ["getnetworkinfo"]);
+}
+
+#[test]
+fn testnet4_node_in_signet_window_offers_its_own_window() {
+    let (_, node, _) = connect_with_answers(
+        "check-5-testnet4",
+        vec![
+            Answer::result(networkinfo(310_100)),
+            Answer::result(bci_with(json!({"chain": "testnet4"}))),
+        ],
+    );
+    assert!(matches!(node.state(), NodeState::WrongNetwork { chain, .. } if chain == "testnet4"));
+    let guidance = node.state().text().unwrap();
+    assert!(guidance.contains("This window uses signet"));
+    assert!(guidance.contains("open the other network from Start"));
+}
+
+#[test]
 fn check_6_syncing() {
     let text = "Your node is still syncing (block 10 of 20). Press Retry when it has caught up.";
     for (case, fields) in [

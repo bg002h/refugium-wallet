@@ -186,6 +186,7 @@ component SecretField inherits VerticalLayout {
 
 // The first Save (SL-4): a modal over the screen.
 export component SlSaveDialog inherits Modal {
+    anchor-top: true;
     // Enter in any of its fields presses "Save" when it is enabled (Brian walk M4f, 2026-11-18).
     property <bool> can-save: !SaveLoadBridge.save-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.save-to);
     function press-default() { if (root.can-save) { SaveLoadBridge.save-press(); } }
@@ -208,12 +209,6 @@ export component SlSaveDialog inherits Modal {
             text <=> SaveLoadBridge.save-to;
             accepted => { root.press-default(); }
         }
-        if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text {
-            text: SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to);
-            color: Theme.amber;
-            font-size: Theme.body-min;
-            wrap: word-wrap;
-        }
         SecretField {
             label: "Password";
             enabled: !SaveLoadBridge.save-busy;
@@ -226,22 +221,9 @@ export component SlSaveDialog inherits Modal {
             text <=> SaveLoadBridge.save-again;
             accepted => { root.press-default(); }
         }
-        if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text {
-            text: SaveLoadBridge.password-warning(SaveLoadBridge.save-password);
-            color: Theme.amber;
-            font-size: Theme.body-min;
-            wrap: word-wrap;
-        }
         Text {
             text: SaveLoadBridge.save-warning;
             color: Theme.text;
-            font-size: Theme.body-min;
-            wrap: word-wrap;
-        }
-        if SaveLoadBridge.save-message != "": SelectableNotice { text: SaveLoadBridge.save-message; in-page: false; }
-        if !SaveLoadBridge.names-a-file(SaveLoadBridge.save-to): Text {
-            text: SaveLoadBridge.save-reason;
-            color: Theme.text-muted;
             font-size: Theme.body-min;
             wrap: word-wrap;
         }
@@ -260,11 +242,31 @@ export component SlSaveDialog inherits Modal {
                 clicked => { SaveLoadBridge.save-cancel(); }
             }
         }
+        if SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to) != "": synced-line := Text {
+            text: SaveLoadBridge.save-to-warning(SaveLoadBridge.save-to);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
+        if SaveLoadBridge.password-warning(SaveLoadBridge.save-password) != "": weak-line := Text {
+            text: SaveLoadBridge.password-warning(SaveLoadBridge.save-password);
+            color: Theme.amber;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
+        if SaveLoadBridge.save-message != "": SelectableNotice { text: SaveLoadBridge.save-message; in-page: false; }
+        if !SaveLoadBridge.names-a-file(SaveLoadBridge.save-to): Text {
+            text: SaveLoadBridge.save-reason;
+            color: Theme.text-muted;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
+        }
     }
 }
 
 // Open saved work (SL-5): a modal over the start screen.
 export component SlOpenDialog inherits Modal {
+    anchor-top: true;
     // Enter in either field presses "Open" when it is enabled (Brian walk M4f, 2026-11-18).
     property <bool> can-open: !SaveLoadBridge.open-busy && SaveLoadBridge.names-a-file(SaveLoadBridge.open-from);
     function press-default() { if (root.can-open) { SaveLoadBridge.open-press(); } }
@@ -287,14 +289,6 @@ export component SlOpenDialog inherits Modal {
             text <=> SaveLoadBridge.open-password;
             accepted => { root.press-default(); }
         }
-        if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
-        if SaveLoadBridge.open-busy: BusyLine { }
-        if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
-            text: SaveLoadBridge.open-reason;
-            color: Theme.text-muted;
-            font-size: Theme.body-min;
-            wrap: word-wrap;
-        }
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
@@ -309,6 +303,14 @@ export component SlOpenDialog inherits Modal {
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
             }
+        }
+        if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }
+        if SaveLoadBridge.open-busy: BusyLine { }
+        if !SaveLoadBridge.names-a-file(SaveLoadBridge.open-from): Text {
+            text: SaveLoadBridge.open-reason;
+            color: Theme.text-muted;
+            font-size: Theme.body-min;
+            wrap: word-wrap;
         }
     }
 }

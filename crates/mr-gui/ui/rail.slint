@@ -20,9 +20,11 @@ export component RailItem inherits Rectangle {
     in property <string> d;
     in property <bool> selected;
     in property <bool> bar;
+    in property <bool> icon-only;
     callback activated;
     min-height: bar ? Theme.min-target : Theme.rail-item-h;
-    min-width: bar ? 0px : Theme.min-target;
+    min-width: bar && icon-only && (Theme.station-map || Theme.register) ? Theme.min-target : bar ? 0px : Theme.min-target;
+    max-width: bar && icon-only && (Theme.station-map || Theme.register) ? Theme.min-target : 100000px;
     // G1-N11: the places pack at the top of the rail; they do not stretch to the window height.
     vertical-stretch: bar ? 1 : 0;
     border-radius: Theme.r-12;
@@ -80,8 +82,8 @@ export component RailItem inherits Rectangle {
         }
     }
     if root.bar: HorizontalLayout {
-        padding-left: Theme.sp-12;
-        padding-right: Theme.sp-14;
+        padding-left: root.icon-only ? 0px : Theme.sp-12;
+        padding-right: root.icon-only ? 0px : Theme.sp-14;
         spacing: Theme.sp-8;
         alignment: center;
         Icon {
@@ -89,17 +91,17 @@ export component RailItem inherits Rectangle {
             width: 24px;
             height: 24px;
             y: (parent.height - self.height) / 2;
-            stroke: root.selected ? Theme.ice-light : Theme.text-muted;
+            stroke: root.selected ? Theme.ice-light : (touch.has-hover ? Theme.text-muted : Theme.rail-ink);
             stroke-line-cap: round;
             stroke-line-join: round;
         }
-        Text {
+        if !root.icon-only: Text {
             text: root.label;
             vertical-alignment: center;
             font-family: Theme.body;
             font-size: Theme.fs-caption;
             font-weight: 500;
-            color: root.selected ? Theme.text : Theme.text-muted;
+            color: root.selected ? Theme.text : (touch.has-hover ? Theme.text-muted : Theme.rail-ink);
             accessible-role: none;
         }
     }
@@ -114,6 +116,7 @@ export component RailItem inherits Rectangle {
 // connected); the same rule as the status bar's dot.
 export component RailNodeMark inherits Rectangle {
     in property <bool> bar;
+    in property <bool> icon-only;
     // The wide form (board D7) for the 280 px step rails: the dot beside the
     // word, left-aligned, the Block line under it. The icon rail keeps the
     // centred 88 px form.
@@ -187,7 +190,7 @@ export component RailNodeMark inherits Rectangle {
         alignment: end;
         PulseDot {
             running: NodeBridge.job-running;
-            tone: root.fine ? Theme.ice : root.dim ? Theme.control-edge : Theme.amber;
+            tone: root.fine ? Theme.rail-ok : root.dim ? Theme.control-edge : Theme.rail-warning;
             cross: !root.fine && !root.dim;
             y: (parent.height - self.height) / 2;
         }
@@ -197,13 +200,13 @@ export component RailNodeMark inherits Rectangle {
                 text: root.name;
                 font-family: Theme.body;
                 font-size: Theme.body-min;
-                color: Theme.text;
+                color: Theme.rail-ink;
             }
             if NodeBridge.block-line != "": Text {
                 text: NodeBridge.block-line;
                 font-family: Theme.body;
                 font-size: Theme.tag-min;
-                color: Theme.text-muted;
+                color: Theme.rail-ink;
                 wrap: word-wrap;
             }
         }
@@ -217,7 +220,8 @@ export component RailFrame inherits Rectangle {
     in property <bool> shown: true;
     in property <int> selected;
     callback picked(int);
-    property <bool> wide: root.width >= 1200px;
+    in property <bool> compact-dashboard;
+    property <bool> wide: !root.compact-dashboard && Theme.side-rail(root.width);
     // Placed by position, not by a layout: the screen's own width decides its
     // header's form, and a layout would solve that width from the header's.
     property <length> rail-w: root.shown && root.wide ? Theme.rail-w : 0px;
@@ -227,7 +231,7 @@ export component RailFrame inherits Rectangle {
         y: 0px;
         width: Theme.rail-w;
         height: root.height;
-        background: Theme.panel-deep;
+        background: Theme.station-map || Theme.guided ? Theme.panel-deep : Theme.rail-fill;
         Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
         VerticalLayout {
             padding: Theme.sp-8;
@@ -248,7 +252,7 @@ export component RailFrame inherits Rectangle {
         y: 0px;
         width: root.width;
         height: Theme.topbar-h;
-        background: Theme.panel-deep;
+        background: Theme.rail-fill;
         Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
         HorizontalLayout {
             padding-left: Theme.sp-8;
@@ -256,13 +260,14 @@ export component RailFrame inherits Rectangle {
             padding-top: Theme.sp-4;
             padding-bottom: Theme.sp-4;
             spacing: Theme.sp-4;
-            RailItem { bar: true; label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
-            RailItem { bar: true; label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
-            RailItem { bar: true; label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
-            RailItem { bar: true; label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
-            RailItem { bar: true; label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
+            if root.compact-dashboard && root.width >= 1050px: Text { text: "Refugium · " + NodeBridge.band; color: Theme.rail-ink; font-family: Theme.display; font-size: Theme.fs-numeral; vertical-alignment: center; }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Dashboard"; d: RailGlyphs.dashboard; selected: root.selected == 0; activated => { root.picked(0); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Plates"; d: RailGlyphs.plates; selected: root.selected == 1; activated => { root.picked(1); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Signers"; d: RailGlyphs.signers; selected: root.selected == 2; activated => { root.picked(2); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Node"; d: RailGlyphs.node; selected: root.selected == 3; activated => { root.picked(3); } }
+            RailItem { bar: true; icon-only: root.width < (root.compact-dashboard ? 850px : 600px); label: "Settings"; d: RailGlyphs.settings; selected: root.selected == 4; activated => { root.picked(4); } }
             Rectangle { horizontal-stretch: 1; }
-            RailNodeMark { bar: true; }
+            RailNodeMark { bar: true; min-width: root.compact-dashboard ? 125px : 0px; }
         }
     }
     Rectangle {

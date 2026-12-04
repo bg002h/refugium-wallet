@@ -797,6 +797,7 @@ impl BalanceModel {
                 reading: None,
                 descriptor: "",
                 confirmed_coins: false,
+                independent_path_open: false,
                 d: &none,
                 kind: None,
                 target_listed: false,
@@ -831,6 +832,9 @@ impl BalanceModel {
             e,
             no_read: None,
             reading: reading.as_ref(),
+            independent_path_open: reading
+                .as_ref()
+                .is_some_and(|r| r.independent_path_open(v.blocks, v.mediantime)),
             descriptor: &desc.descriptor,
             confirmed_coins: coins.iter().any(|c| c.confirmations >= 1),
             d,
@@ -1180,7 +1184,11 @@ impl BalanceModel {
                     v.address = Some(address.clone());
                     v.index = Some(*index);
                     v.shown = Some(shown.clone());
-                    v.amber_block = vec![SIGNER_TRAILER.to_owned(), NO_SIGNER_TEXT.to_owned()];
+                    v.amber_block = vec![
+                        SIGNER_TRAILER.to_owned(),
+                        NO_SIGNER_TEXT
+                            .replace("signet", refugium_node::node::Network::session().chain()),
+                    ];
                     if let Some((_, Some(last))) = restore.kept_inputs(node) {
                         v.amber_block.push(last.to_owned());
                     }

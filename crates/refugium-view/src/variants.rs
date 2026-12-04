@@ -45,7 +45,7 @@ pub(crate) fn box_line_2(vshort: &str) -> String {
 }
 
 /// T-VM-53: cannot-tell block heading.
-pub const CANNOT_TELL_HEAD: &str = "Refugium cannot tell when these coins open to your heirs once moved into <E>: your heirs may be able to spend them as soon as the move confirms";
+pub const CANNOT_TELL_HEAD: &str = "Review when your heirs could spend coins moved into <E>";
 /// T-VM-27's lead: "Coins moved, from " and `<VNAME>` follow.
 pub const MOVED_LABEL: &str = "Coins moved, from ";
 /// T-VM-29: Details row 4's label.
@@ -63,11 +63,12 @@ pub(crate) fn empty_set_text(slot: u64) -> String {
 }
 /// T-VM-40: the field label of the open, sooner, unknown-opening and cannot-tell blocks.
 pub const SENTENCE_LABEL: &str = "To move them anyway, type this sentence:";
+/// Confirmation for a move that might bring heir access forward.
+pub const TIMING_SENTENCE: &str = "I have reviewed when my heirs could spend the moved coins";
 /// T-VM-54: the cannot-tell block's body.
-pub const CANNOT_TELL_BODY: &str = "This wallet's locks do not give Refugium a block height or a date for when its coins open to your heirs, so it cannot tell whether this move opens these coins sooner. Take it that your heirs may be able to spend them as soon as the move confirms.";
+pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
 /// T-VM-55: the cannot-tell block's tick box.
-pub const CANNOT_TELL_TICK: &str =
-    "I know my heir may be able to spend this as soon as the move confirms.";
+pub const CANNOT_TELL_TICK: &str = "I understand this move could give my heirs access sooner.";
 /// T-VM-56: the After caption when the moved coins' opening cannot be told.
 pub const CANNOT_TELL_AFTER: &str = "Refugium cannot tell when these coins open to your heirs.";
 
@@ -482,6 +483,8 @@ pub(crate) enum AckKind {
     None,
     /// Epoch e open: the typed sentence.
     Open,
+    /// An expired epoch whose new coins still have spending conditions.
+    ReviewLocks,
     /// Epoch e inside the lead: one tick box (K4: the cannot-tell tick).
     InsideLead,
     /// An epoch that takes deposits or later, the move opens a coin sooner: sentence and tick.
@@ -509,6 +512,7 @@ pub(crate) struct AckInput<'a> {
     pub v_label: &'a str,
     /// The tip.
     pub blocks: u64,
+    pub mediantime: u64,
     /// The variant's counted outputs: (satoshis, confirmations).
     pub coins: &'a [Coin],
 }
@@ -568,7 +572,14 @@ pub(crate) fn ack_kind(i: &AckInput<'_>) -> AckKind {
         return AckKind::None;
     };
     match kind {
-        Kind::Open => AckKind::Open,
+        Kind::Open
+            if read_label(i.m_label).is_some_and(|r| {
+                r.independent_path_open(i.blocks, i.mediantime) || no_wait(&r)
+            }) =>
+        {
+            AckKind::Open
+        }
+        Kind::Open => AckKind::ReviewLocks,
         Kind::InsideLead => AckKind::InsideLead,
         Kind::TakesDeposits | Kind::Later => {
             let hs = heights(i);
@@ -637,7 +648,13 @@ pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
         sbtc(i.vconf),
         vname(i.slot, i.v_reading)
     );
-    if i.kind == Some(Kind::Open) {
+    if *i.ack == AckKind::ReviewLocks {
+        let conditions = i
+            .m_reading
+            .map_or_else(|| CANNOT_TELL_AFTER.to_owned(), |r| r.spending_conditions());
+        return format!("{head} {conditions}");
+    }
+    if *i.ack == AckKind::Open {
         return format!(
             "{head} {e_title} has opened to your heirs, so they can spend these coins as soon as the move confirms."
         );
@@ -835,7 +852,9 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
     let block = |h: i64| format::block(h);
     let dates = i.m_reading.map(|r| crate::wallet::label::classes(r).dates);
     let hv_above = |floor: u64| hs.hv.filter(|hv| *hv > floor);
-    if hs.opening == Opening::K4 && !matches!(i.ack, AckKind::None | AckKind::Open) {
+    if hs.opening == Opening::K4
+        && !matches!(i.ack, AckKind::None | AckKind::Open | AckKind::ReviewLocks)
+    {
         return Some(MoveBlock {
             heading: CANNOT_TELL_HEAD.replace("<E>", &e_title),
             body: vec![CANNOT_TELL_BODY.to_owned()],
@@ -845,6 +864,18 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
     }
     match i.ack {
         AckKind::None | AckKind::Same => None,
+        AckKind::ReviewLocks => Some(MoveBlock {
+            heading: format!("Review the spending conditions for {e_title}"),
+            body: vec![after.map_or_else(
+                || {
+                    i.m_reading
+                        .map_or_else(|| CANNOT_TELL_AFTER.to_owned(), |r| r.spending_conditions())
+                },
+                |when| format!("The moved coins open to your heirs {when}."),
+            )],
+            sentence: false,
+            tick: Some("I have reviewed when my heirs can spend the moved coins.".to_owned()),
+        }),
         AckKind::Open => {
             let bracket = hv_above(i.blocks)
                 .map(|hv| format!(", while in {vs} they open at {}", w(hv)))
@@ -964,5 +995,31 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
             sentence: true,
             tick: Some(CANNOT_TELL_TICK.to_owned()),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// rw#238 s1 I-2: `Kind::Open` is mr's exact verdict (the lock time is under the tip's median
+    /// time past), so on the lock's own UTC day the wallet must not downgrade it to a review.
+    #[test]
+    fn ack_kind_counts_the_locks_own_day_as_reached() {
+        let label = "member (0, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from 2026-12-04; shape 0 (id 01020304)";
+        let i = AckInput {
+            kind: Some(Kind::Open),
+            m_label: label,
+            v_label: label,
+            blocks: 300_000,
+            mediantime: 1_796_385_600, // 2026-12-04 12:00 UTC
+            coins: &[],
+        };
+        assert_eq!(ack_kind(&i), AckKind::Open);
+        let day_before = AckInput {
+            mediantime: 1_796_385_600 - 86_400,
+            ..i
+        };
+        assert_eq!(ack_kind(&day_before), AckKind::ReviewLocks);
     }
 }

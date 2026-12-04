@@ -247,6 +247,16 @@ pub fn output_mark(name: &str) -> String {
 /// Step 2, "Save for signing".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step2View {
+    /// Wallet providing the inputs.
+    pub source: String,
+    /// Destination shown in the transaction review.
+    pub destination: String,
+    /// Formatted sum of the built transaction's inputs.
+    pub inputs_total: String,
+    /// Formatted sum of the built transaction's outputs.
+    pub output_total: String,
+    /// Formatted fee for the built transaction.
+    pub network_fee: String,
     /// Canvas Q11 (board D6): the lead under the title.
     pub lead: &'static str,
     /// The line under the buttons, before and after a save.
@@ -399,6 +409,8 @@ impl ActionModel {
             at: (k, e),
             opened: self.opened,
             held_kind: f.kind,
+            held_immediate: crate::wallet::read_label(&f.label)
+                .is_some_and(|r| r.independent_path_open(f.blocks, f.mediantime)),
             held_target,
             from,
             refuge,
@@ -443,6 +455,7 @@ impl ActionModel {
             m_label: &f.m_label,
             v_label: &f.v_label,
             blocks: f.blocks,
+            mediantime: f.mediantime,
             coins: &f.v_coins,
         });
         let mut held_set: Vec<(String, u64)> = Vec::new();
@@ -479,6 +492,7 @@ impl ActionModel {
             at: (k, e),
             opened: self.opened,
             held_kind: kind,
+            held_immediate: false,
             held_target: Some(e),
             from: f.from.clone(),
             refuge,
@@ -718,7 +732,17 @@ impl ActionModel {
             ),
             None => (Vec::new(), BACK_TO_STEP1.to_owned()),
         };
+        let epoch = crate::dashboard::format::epoch_title(self.wallet.1);
+        let source = match self.kind {
+            ActionKind::MoveIn { slot } => format!("{epoch} · variant {slot}"),
+            _ => epoch,
+        };
         Step2View {
+            source,
+            destination: s.name.clone(),
+            inputs_total: sbtc(s.built.inputs_sum),
+            output_total: sbtc(paid),
+            network_fee: sbtc(s.built.fee),
             lead: STEP2_LEAD,
             footer: BOX_LINE_MOVES,
             cancel_label: CANCEL_LABEL,
@@ -815,12 +839,28 @@ impl ActionModel {
                     sbtc(confirmed),
                     gloss(t)
                 );
-                // Canvas Q11 (board D5): the heirs sentence, for coins the heirs can spend now.
-                if f.kind == Some(Kind::Open) {
-                    l.push_str(&format!(
-                        " Your heirs can spend these coins now; after the move, not before {} opens.",
-                        crate::dashboard::format::epoch_title(t)
-                    ));
+                if let Some(r) = crate::wallet::read_label(&f.label) {
+                    let open_path = r.independent_path_open(f.blocks, f.mediantime);
+                    let spendable: u64 = f
+                        .coins
+                        .iter()
+                        .filter(|c| c.confirmations > 0)
+                        .filter(|c| {
+                            let mined = f.blocks.saturating_add(1).saturating_sub(c.confirmations);
+                            open_path
+                                || r.opening_at_tip(mined, f.mediantime)
+                                    .is_some_and(|h| h <= f.blocks)
+                        })
+                        .map(|c| c.sats)
+                        .sum();
+                    if confirmed > 0 && spendable == confirmed {
+                        l.push_str(" Your heirs can spend these coins now.");
+                    } else if spendable > 0 {
+                        l.push_str(&format!(
+                            " Your heirs can already spend {} of these coins.",
+                            sbtc(spendable)
+                        ));
+                    }
                 }
                 l
             }
@@ -926,6 +966,7 @@ impl ActionModel {
             m_label: &f.m_label,
             v_label: &f.v_label,
             blocks: f.blocks,
+            mediantime: f.mediantime,
             coins: &f.v_coins,
         };
         let hs = vm::heights(&ai);
@@ -951,28 +992,28 @@ impl ActionModel {
             blocks: f.blocks,
             mediantime: f.mediantime,
         });
+        let sentence = if ack == vm::AckKind::Open {
+            SENTENCE
+        } else {
+            vm::TIMING_SENTENCE
+        };
+        let matches = crate::send::fallback::matches_sentence(&self.sentence, sentence);
         let block_view = mblock.as_ref().map(|b| BlockView {
             heading: Some(b.heading.clone()),
             lines: b.body.clone(),
             move_button: None,
             sentence: b.sentence.then(|| SentenceView {
                 label: vm::SENTENCE_LABEL,
-                sentence: SENTENCE,
+                sentence,
                 text: self.sentence.clone(),
-                hint: if sentence_matches(&self.sentence) {
-                    HINT_MATCH
-                } else {
-                    HINT_NO_MATCH
-                },
+                hint: if matches { HINT_MATCH } else { HINT_NO_MATCH },
             }),
             tick: b.tick.clone().map(|label| TickView {
                 label,
                 ticked: self.ticked,
             }),
         });
-        let sentence_ok = mblock
-            .as_ref()
-            .is_none_or(|b| !b.sentence || sentence_matches(&self.sentence));
+        let sentence_ok = mblock.as_ref().is_none_or(|b| !b.sentence || matches);
         let tick_ok = mblock
             .as_ref()
             .is_none_or(|b| b.tick.is_none() || self.ticked);
@@ -1004,7 +1045,13 @@ impl ActionModel {
             && let Some(p) = picture.as_mut()
         {
             p.after = picture::calendar_tile(e, false);
-            p.after_caption = vm::CANNOT_TELL_AFTER.to_owned();
+            p.after_caption = mr
+                .as_ref()
+                .filter(|r| matches!(r.floor, crate::wallet::label::Floor::Calendar(_)))
+                .map_or_else(
+                    || vm::CANNOT_TELL_AFTER.to_owned(),
+                    |r| r.spending_conditions(),
+                );
         }
         // T-VM-30 and T-VM-31, only when all four conditions hold.
         if !f.other_variant_coins

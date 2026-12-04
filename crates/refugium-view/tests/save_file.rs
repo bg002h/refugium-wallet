@@ -10985,3 +10985,35 @@ fn fh_rr_remove_target_failed_save_leaves_focus() {
     let (_s2, c2, _r2) = open_asked(&svc, &path);
     assert_eq!(fh_ids(&c2).len(), 1);
 }
+
+#[test]
+fn foreign_restore_draft_is_explained_after_decryption() {
+    let dir = scratch("foreign-network-restore");
+    let svc = std_p1b(&dir);
+    let path = dir.join("practice.refugium");
+    let mut records = r_model().to_draft();
+    records.push(Record {
+        kind: refugium_view::saveload::format::KIND_NETWORK,
+        tier: 1,
+        data: b"testnet4".to_vec(),
+    });
+    drop(OpenFile::create(&svc, &path, pw("practice"), 2, records).unwrap());
+    let mut restore = RestoreModel::new();
+    let mut session = SaveSession::new();
+    let mut create = CreateModel::new();
+    for password in ["wrong", "practice"] {
+        let (dialog, opened) = open_both(
+            &svc,
+            &mut session,
+            &mut create,
+            &mut restore,
+            &path,
+            password,
+        );
+        assert!(!opened && !restore.has_input() && !session.is_open());
+        assert_eq!(
+            dialog.message().unwrap().contains("Testnet4"),
+            password == "practice"
+        );
+    }
+}

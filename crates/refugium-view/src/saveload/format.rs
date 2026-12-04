@@ -73,6 +73,8 @@ pub const KIND_MINT_REPLAY: u16 = 0x000A;
 /// JSON), C9-20 item 6. 0x000B is the saved-PSBT note's and 0x000C is held for the Restore
 /// roles record.
 pub const KIND_STEP_RECORD: u16 = 0x000D;
+/// Exact Core chain (absent in legacy Signet records).
+pub const KIND_NETWORK: u16 = 0x000E;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.
@@ -336,6 +338,29 @@ pub struct Record {
     pub tier: u8,
     /// The bytes.
     pub data: Vec<u8>,
+}
+
+/// The exact Core chain for a Restore draft or setup. The original file format
+/// was Signet-only. Reject ambiguous markers before loading any saved fields.
+pub(crate) fn record_chain(records: &[Record]) -> Option<&str> {
+    let mut markers = records.iter().filter(|r| r.kind == KIND_NETWORK);
+    let chain = match markers.next() {
+        Some(r) => std::str::from_utf8(&r.data).ok()?,
+        None => "signet",
+    };
+    markers.next().is_none().then_some(chain)
+}
+
+/// Tag newly saved work while keeping the legacy Signet layout readable by older versions.
+pub(crate) fn tag_network(records: &mut Vec<Record>, tier: u8) {
+    let network = refugium_node::node::Network::session();
+    if network != refugium_node::node::Network::signet() {
+        records.push(Record {
+            kind: KIND_NETWORK,
+            tier,
+            data: network.chain().as_bytes().to_vec(),
+        });
+    }
 }
 
 impl core::fmt::Debug for Record {

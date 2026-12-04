@@ -21,8 +21,7 @@ pub const NOT_USED: &str = "Not used until you press Connect.";
 /// §12.3 Fee rate's form; `design/agent-reports/gui-d23-2-stops-decided.md`).
 pub const PORT_REFUSAL: &str = "Port: from 1 to 65535.";
 
-/// The one network value (PMD-1): Signet in the binary; Regtest only behind
-/// the `test-regtest` feature, for the regtest rows.
+/// The exact Bitcoin Core chain a wallet session uses for every job.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Network {
     chain: &'static str,
@@ -30,7 +29,44 @@ pub struct Network {
     genesis: &'static str,
 }
 
+/// A GUI process owns one wallet network for its lifetime, including its worker threads.
+static SESSION_NETWORK: std::sync::OnceLock<Network> = std::sync::OnceLock::new();
+
+impl Default for Network {
+    fn default() -> Self {
+        Self::signet()
+    }
+}
+
 impl Network {
+    /// The network chosen when this wallet process started.
+    pub fn session() -> Self {
+        SESSION_NETWORK.get().copied().unwrap_or_default()
+    }
+
+    /// Set by the UI child before any wallet models or workers are created.
+    pub fn bind_session(self) -> bool {
+        *SESSION_NETWORK.get_or_init(|| self) == self
+    }
+
+    /// Testnet4's RPC defaults and BIP94 genesis block.
+    pub const fn testnet4() -> Self {
+        Self {
+            chain: "testnet4",
+            default_port: 48332,
+            genesis: "00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043",
+        }
+    }
+
+    /// Network name used in window titles and profile selection.
+    pub fn label(self) -> &'static str {
+        match self.chain {
+            "testnet4" => "Testnet4",
+            "regtest" => "Regtest",
+            _ => "Signet",
+        }
+    }
+
     /// Signet.
     pub const fn signet() -> Self {
         Network {
@@ -121,11 +157,15 @@ pub enum NodeState {
     TooOld {
         /// `getnetworkinfo`'s `version`.
         version: u64,
+        /// Required Core version for the selected network.
+        minimum: u64,
     },
     /// Check 5.
     WrongNetwork {
         /// `getblockchaininfo`'s `chain`.
         chain: String,
+        /// Network the caller selected before connecting.
+        expected: Network,
     },
     /// Check 6.
     Syncing {
@@ -171,14 +211,12 @@ impl NodeState {
         match self {
             NodeState::NotConnected | NodeState::Synced => None,
             NodeState::NotReachable(r) => Some(r.text()),
-            NodeState::TooOld { version } => Some(format!(
-                "Your node is Core {}.{}. Refugium Wallet needs Core 26.0 or newer.",
+            NodeState::TooOld { version, minimum } => Some(format!(
+                "Your node is Core {}.{}. Refugium Wallet needs Core {}.0 or newer.",
                 version / 10_000,
-                (version / 100) % 100
+                (version / 100) % 100, minimum / 10_000
             )),
-            NodeState::WrongNetwork { chain } => Some(format!(
-                "This node is on {chain}, not signet. Start it with -signet, then press Retry."
-            )),
+            NodeState::WrongNetwork { chain, expected } => Some(checks::wrong_network_text(chain, *expected, "Retry")),
             NodeState::Syncing { blocks, headers } => Some(format!(
                 "Your node is still syncing (block {blocks} of {headers}). Press Retry when it has caught up."
             )),
@@ -373,7 +411,7 @@ impl Node {
     /// start and the start-up try gave Node not reachable with reason U1;
     /// it goes when the next Connect starts.
     pub fn first_run_line(&self) -> Option<&'static str> {
-        self.first_run.then_some(FIRST_RUN_LINE)
+        self.first_run.then_some(if self.network == Network::testnet4() { "Start Bitcoin Core on Testnet4 on this computer, then enter its RPC port and cookie file." } else { FIRST_RUN_LINE })
     }
 
     /// Moves each time the node's side clears Restore's steps 5 and 6
@@ -468,9 +506,10 @@ impl Node {
         let version = latest.version?;
         let blocks = latest.tip?.blocks;
         Some(format!(
-            "Connected to Bitcoin Core {}.{} on signet, synced to block {}.",
+            "Connected to Bitcoin Core {}.{} on {}, synced to block {}.",
             version / 10_000,
             (version / 100) % 100,
+            self.network.chain(),
             group_thousands(blocks)
         ))
     }
