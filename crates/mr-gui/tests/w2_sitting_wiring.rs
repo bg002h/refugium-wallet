@@ -265,6 +265,48 @@ fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     (a, b, c)
 }
 
+#[test]
+fn public_plates_follow_executor_custody() {
+    let r = rig_with_example(Platform::Other);
+    r.create.with_model(&r.app, |m| {
+        let heir = m.people()[2];
+        let helper = person(m, "Dana", &[Role::Helper]);
+        m.set_person_heir_card(
+            heir,
+            refugium_view::create::HeirCard::Executor(Some(helper)),
+        );
+        let kits = m.sitting_public_kits();
+        assert!(!kits.iter().any(|(name, _)| name == "Carol"));
+        assert!(kits.contains(&("Dana".into(), vec![0, 1, 2])));
+    });
+}
+
+#[test]
+fn public_kits_title_a_two_role_person_by_role() {
+    let r = rig_with_example(Platform::Other);
+    r.create.with_model(&r.app, |m| {
+        // Bob is a Co-signer and an Heir: two kits, told apart by the role in the title.
+        let bob = m.people()[1];
+        m.tick_role(bob, Role::Heir, true);
+        let v = m.refuges()[0];
+        add_path(m, v, &[bob], PathKind::PrimaryHeir);
+        let names: Vec<String> = m
+            .sitting_public_kits()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Alice".to_owned(),
+                format!("Bob ({})", Role::Cosigner.label()),
+                format!("Bob ({})", Role::Heir.label()),
+                "Carol".to_owned(),
+            ]
+        );
+    });
+}
+
 fn rig_with_example(platform: Platform) -> Rig {
     let r = rig();
     r.create.with_model(&r.app, |m| {
@@ -341,6 +383,12 @@ fn w2_wire_export_picker_cancel() {
     );
     assert!(!b.get_sitting_exported(), "cancelling exports nothing");
     assert_eq!(texts(b.get_sitting_start()), []);
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a cancelled export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
 }
 
 #[test]
@@ -350,6 +398,9 @@ fn w2_wire_export_not_linux() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_sitting_command().is_empty());
+    b.invoke_continue_sitting();
     assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_05.to_owned(), false)]);
     let cmd = b.get_sitting_command().to_string();
@@ -399,6 +450,7 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(b.get_sitting_exported());
     assert!(
@@ -418,6 +470,34 @@ fn w2_wire_export_spawns() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert_eq!(
+        strs(b.get_sitting_kit_lines()),
+        [
+            "Alice · MR1 wallet policy · MK1 public keys @1, @2",
+            "Bob · MR1 wallet policy · MK1 public keys @0, @2",
+            "Carol · MR1 wallet policy · MK1 public keys @0, @1",
+        ]
+    );
+    assert!(b.get_sitting_guide_open());
+    assert!(!stubs.0.join("sit.argv").exists());
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    common::by_label(&r.app, "View as text").invoke_accessible_default_action();
+    assert!(
+        b.get_sitting_guide_paths()
+            .iter()
+            .any(|row| row.holder.contains("Alice")
+                && row.source.contains("Root 1")
+                && row.plate.contains("ROOT 1")
+                && row.destination.contains("path 1"))
+    );
+    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert!(!stubs.0.join("sit.argv").exists());
+    b.invoke_export_plan();
+    common::by_label(&r.app, "Continue to mr-sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -427,6 +507,42 @@ fn w2_wire_export_spawns() {
         "mr-sitting got the plan path: {argv}"
     );
     assert!(b.get_sitting_exported());
+}
+
+#[test]
+fn w2_wire_guide_keeps_plan_bytes_and_launch() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    let plan = d.0.join("refugium-plan-2290d2c2.txt");
+    let model_plan = || {
+        r.create
+            .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec())
+    };
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let at_guide = std::fs::read(&plan).unwrap();
+    assert_eq!(at_guide, model_plan(), "the guide shows the exported bytes");
+    // Back leaves the exported plan on disk, untouched, and launches nothing.
+    b.set_sitting_guide_open(false);
+    settle(&r.app);
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert!(!stubs.0.join("sit.argv").exists());
+    // An unchanged re-export passes through the guide with the same bytes.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert_eq!(model_plan(), at_guide);
+    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    assert!(argv.contains(&plan.display().to_string()), "{argv}");
 }
 
 #[test]
@@ -441,7 +557,53 @@ fn w2_wire_export_refused() {
     assert_eq!(shown.len(), 1, "{shown:?}");
     assert!(shown[0].contains(&gone.display().to_string()), "{shown:?}");
     assert!(!b.get_sitting_exported());
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a refused export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
     assert_eq!(plan_files(&d.0), Vec::<String>::new());
+}
+
+#[test]
+fn w2_wire_refused_re_export_keeps_guide_closed() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    let gone = d.0.join("no such folder");
+    r.picker
+        .folders
+        .borrow_mut()
+        .extend([Some(d.0.clone()), Some(gone.clone())]);
+    let b = r.app.global::<CreateBridge>();
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    assert!(!b.get_sitting_guide_open());
+    assert!(b.get_sitting_exported(), "the first plan stays exported");
+    // The folder is now one that does not exist: the next export is refused, and the
+    // earlier plan must not be launched by a guide that never opened.
+    b.invoke_choose_sitting_folder();
+    b.invoke_export_plan();
+    let shown = strs(b.get_sitting_refusal());
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(shown[0].contains(&gone.display().to_string()), "{shown:?}");
+    assert!(
+        !b.get_sitting_guide_open(),
+        "a refused export opens no guide"
+    );
+    b.invoke_continue_sitting();
+    settle(&r.app);
+    assert!(
+        !stubs.0.join("sit.argv").exists(),
+        "Continue launched a stale plan"
+    );
 }
 
 /// Export the example to a fresh folder (platform not Linux: no spawn).
@@ -450,6 +612,7 @@ fn exported() -> (Rig, TempDir) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
+    r.app.global::<CreateBridge>().invoke_continue_sitting();
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     (r, d)
 }
@@ -693,6 +856,15 @@ fn w2_wire_brought_letter_read() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    assert!(
+        b.get_sitting_guide_paths()
+            .iter()
+            .any(|r| r.holder.contains("Carol")
+                && r.source.contains("Bring")
+                && r.plate.contains("existing backup")
+                && r.destination.contains("path 2"))
+    );
+    b.invoke_continue_sitting();
     assert!(b.get_sitting_exported());
     let plan = std::fs::read_dir(&d.0)
         .unwrap()
@@ -741,6 +913,7 @@ fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     settle(&r.app);
     std::fs::write(
         d.0.join("refugium-handback-2290d2c2.txt"),
@@ -1357,6 +1530,7 @@ fn scp_create_finish_bmo_keys_survive_export_step10() {
     r.picker.folders.borrow_mut().push(Some(other.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     assert!(b.get_minted(), "the card stays shown after the new export");
     assert!(!seats_filled(&b), "the new export emptied the key fields");
     common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
@@ -1546,6 +1720,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
+    r.app.global::<CreateBridge>().invoke_continue_sitting();
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     let (bytes, path) = r.create.with_model(&r.app, |m| {
         (
@@ -1866,6 +2041,34 @@ fn w2_wire_autoread_reads_when_appears() {
 }
 
 #[test]
+fn w2_wire_autoread_waits_while_guide_open() {
+    // An export armed the watch (Continue), then an unchanged re-export opens the guide
+    // again: no hand-back may be read before the helper is launched.
+    let (r, d) = exported();
+    on_create(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    assert!(
+        !run_until(&r.app, 3, read_shown),
+        "no read while the guide is open"
+    );
+    assert!(b.get_sitting_guide_open());
+    // Continue arms the watch again, and the file already there is read.
+    b.invoke_continue_sitting();
+    assert!(
+        run_until(&r.app, 8, read_shown),
+        "read after Continue arms the watch"
+    );
+    settle(&r.app);
+    assert_eq!(
+        texts(b.get_handback_notice()),
+        [(W2_HB_05.to_owned(), false)]
+    );
+}
+
+#[test]
 fn w2_wire_autoread_bad_file_once() {
     let (r, d) = exported();
     on_create(&r);
@@ -1923,6 +2126,7 @@ fn w2_wire_autoread_new_export_new_path() {
     r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
+    b.invoke_continue_sitting();
     assert!(b.get_sitting_exported());
     std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
     assert!(

@@ -43,6 +43,7 @@ use crate::{diag, worker};
 mod late;
 mod phone;
 mod sitting;
+mod sitting_map;
 
 /// What the bridge last showed of each panel, so a refresh redraws a panel
 /// only when it changed.

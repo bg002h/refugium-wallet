@@ -9,7 +9,7 @@ import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
-import { CloseQuestion, CreateBridge, CreateScreen } from "round/create.slint";
+import { CloseQuestion, CreateBridge, CreateScreen, SittingGuide } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceBridge, BalanceScreen } from "round/balance.slint";
 import { ReceivePicker } from "round/receive_picker.slint";
@@ -396,7 +396,7 @@ export component AppWindow inherits Window {
     // A question or dialog over the screen closing leaves the keyboard focus
     // on a control that is gone (Slint 1.18.1 then drops it at the next
     // key): the screen's PageKeys takes it back (H-13).
-    property <bool> modal-open: CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
+    property <bool> modal-open: CreateBridge.sitting-guide-open || CreateBridge.close-asking || SaveLoadBridge.save-open || SaveLoadBridge.open-open
         || SaveLoadBridge.list-open || SaveLoadBridge.delete-question != "" || SaveLoadBridge.mint-question != ""
         || OverviewBridge.minted-open || OverviewBridge.add-open || OverviewBridge.delete-question != "" || SaveLoadBridge.open-question != "" || BalanceBridge.picker-open;
     changed modal-open => {
@@ -689,6 +689,7 @@ export component AppWindow inherits Window {
         }
     }
     // The close question (§8.3 Minted), over every screen (whole-diff r1 I-2).
+    if CreateBridge.sitting-guide-open: SittingGuide { }
     if CreateBridge.close-asking: CloseQuestion { }
     // Save and load (P1c): the dialogs, over every screen.
     if SaveLoadBridge.save-open: SlSaveDialog { }

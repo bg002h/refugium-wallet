@@ -1394,6 +1394,66 @@ impl CreateModel {
         })
     }
 
+    /// Planned first-card kit copies, in typed seat order before Mint. Each listed
+    /// kit receives the MR1 card and MK1 plates for seats its own seeds cannot fill.
+    /// An executor-mode heir receives neither. Extra storage outside kits is separate.
+    pub fn sitting_public_kits(&self) -> Vec<(String, Vec<usize>)> {
+        let seats = self.seat_seeds();
+        let seeds = self.build_seeds();
+        let mut kits = Vec::new();
+        for id in self.people.ids() {
+            let mine: Vec<_> = seeds.iter().copied().filter(|s| s.person == id).collect();
+            let roles = self.people.roles(id);
+            for &role in &roles {
+                if role == super::Role::Heir
+                    && matches!(self.person_heir_card(id), super::HeirCard::Executor(_))
+                {
+                    continue;
+                }
+                let held = menu::derive::listed_seeds(&mine, role);
+                let keys = seats
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(j, seed)| (!held.contains(seed)).then_some(j))
+                    .collect();
+                let mut title = self.person_title(id);
+                if roles.len() > 1 {
+                    title.push_str(&format!(" ({})", role.label()));
+                }
+                kits.push((title, keys));
+            }
+        }
+        kits
+    }
+
+    /// Refuge names and the distinct public key seats used across their paths.
+    pub fn sitting_refuge_seats(&self) -> Vec<(String, Vec<usize>)> {
+        let seats = menu::derive::seats(&self.people, &self.plane);
+        let mut paths = seats.paths.into_iter();
+        self.plane
+            .ordered()
+            .into_iter()
+            .map(|refuge| {
+                let mut used: Vec<_> = paths.by_ref().take(refuge.paths.len()).flatten().collect();
+                used.sort_unstable();
+                used.dedup();
+                (self.plane.name(refuge.id), used)
+            })
+            .collect()
+    }
+
+    /// The display name belonging to an exported person's stable token.
+    pub fn sitting_holder(&self, token: &str) -> String {
+        self.people
+            .ids()
+            .into_iter()
+            .find(|&id| {
+                menu::derive::token(&self.people, id).as_deref()
+                    == Some(token.trim_end_matches("-emergency"))
+            })
+            .map_or_else(|| token.to_owned(), |id| self.person_title(id))
+    }
+
     /// The brought seed a plan's `key ?` block is now: the seed with its `person` and
     /// `role`, while that seed is still brought (`None` after a change since the export).
     fn brought_seed_of(&self, pk: &plan::Key) -> Option<SeedId> {

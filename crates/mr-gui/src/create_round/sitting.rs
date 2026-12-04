@@ -169,6 +169,18 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_continue_sitting(move || {
+        if let Some(app) = w.upgrade() {
+            let bridge = app.global::<CreateBridge>();
+            if bridge.get_sitting_guide_open() {
+                bridge.set_sitting_guide_open(false);
+                start_sitting(&app, &c);
+                arm_watch(&app, &c);
+                redraw(&w, &c);
+            }
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_sitting_launched(move || {
         {
             let mut guard = c.borrow_mut();
@@ -361,16 +373,160 @@ fn export(app: &AppWindow, c: &Shared) {
     after_export(app, c, out);
 }
 
-/// What follows an export's run: the sitting starts when the plan was written.
+/// Show the guide only once the plan is ready for the helper.
 fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
     if matches!(
         out,
         Some(ExportOutcome::Written(_) | ExportOutcome::Unchanged(_))
     ) {
-        start_sitting(app, c);
-        arm_watch(app, c);
+        let mut ctl = c.borrow_mut();
+        ctl.sit.watch_timer.stop();
+        ctl.sit.watch = None;
+        let kits = ctl.model.sitting_public_kits();
+        let (paths, image) = ctl
+            .model
+            .exported_plan()
+            .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
+            .map(|plan| {
+                let svg = super::sitting_map::draw(&ctl.model, &plan, &kits);
+                let image = slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default();
+                (
+                    ctl.node
+                        .with_ref(|node| guide_paths(&ctl.model, node, plan)),
+                    image,
+                )
+            })
+            .unwrap_or_default();
+        let bridge = app.global::<CreateBridge>();
+        let kit_lines = kits
+            .into_iter()
+            .map(|(name, seats)| {
+                let keys = seats
+                    .iter()
+                    .map(|j| format!("@{j}"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if keys.is_empty() {
+                    format!("{name} · MR1 wallet policy")
+                } else {
+                    format!("{name} · MR1 wallet policy · MK1 public keys {keys}")
+                }
+            })
+            .collect();
+        bridge.set_sitting_kit_lines(super::strings_of(kit_lines));
+        bridge.set_sitting_map(image);
+        bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
+        bridge.set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
+}
+
+fn guide_paths(
+    model: &CreateModel,
+    node: &refugium_node::node::Node,
+    plan: mr_codec::sitting::plan::Plan,
+) -> Vec<crate::ui::GuidePath> {
+    use crate::ui::GuidePath;
+    use mr_codec::sitting::plan::{HotParent, Make};
+    let blocks = model.seat_blocks(node);
+    let usage = |seat: usize| {
+        let dest = blocks
+            .get(seat)
+            .and_then(|b| b.spends.as_deref())
+            .unwrap_or("Wallet seat");
+        format!("Public key @{seat} · {dest}")
+    };
+    let mut rows = Vec::new();
+    for key in plan.keys {
+        let holder = model.sitting_holder(&key.person);
+        let seed = key
+            .letter
+            .map_or_else(|| "Existing seed".to_string(), |l| format!("Seed {l}"));
+        let (source, plate) = match key.make {
+            Make::GrownRoot(n) => {
+                let owner = plan
+                    .roots
+                    .iter()
+                    .find(|r| r.number == n)
+                    .map(|r| model.sitting_holder(&r.person))
+                    .unwrap_or_default();
+                let plate = if key.role == "creator" {
+                    format!(
+                        "ROOT {n} backs up this child. Keep its derivation settings and any passphrase."
+                    )
+                } else {
+                    format!(
+                        "Private seed plate for {holder}. The child also derives from ROOT {n}."
+                    )
+                };
+                (format!("Root {n} · {owner}’s BIP-85 root"), plate)
+            }
+            Make::Existing => (
+                "Bring the independent seed and any passphrase.".into(),
+                "Keep its existing backup or make a new private seed plate.".into(),
+            ),
+            Make::Draws => (
+                "Make a new independent seed.".into(),
+                "Back up this seed on its own private plate.".into(),
+            ),
+        };
+        rows.push(GuidePath {
+            holder: format!("{holder} · {}", key.role).into(),
+            source: source.into(),
+            key: seed.into(),
+            plate: plate.into(),
+            destination: key
+                .seats
+                .iter()
+                .map(|s| usage(s.seat as usize))
+                .collect::<Vec<_>>()
+                .join("\n")
+                .into(),
+        });
+    }
+    // The current exporter omits externally made seeds from the helper's job.
+    // Their seats still participate in the wallet. Use only the record's presence.
+    for (j, seed) in model.seat_seeds().into_iter().enumerate() {
+        if model.seed_make(seed) == Some(create::menu::seeds::Make::Record) {
+            let status = if model.key_field(j).record().is_some() {
+                "Public record supplied"
+            } else {
+                "Public record needed"
+            };
+            rows.push(GuidePath {
+                holder: model.person_title(seed.person).into(),
+                source: "Seed managed outside this sitting.".into(),
+                key: status.into(),
+                plate: "No private plate made here.".into(),
+                destination: usage(j).into(),
+            });
+        }
+    }
+    if let Some(hot) = plan.hot {
+        let source = match hot.parent {
+            HotParent::Letter { letter, .. } => format!("Derive from seed {letter}."),
+            HotParent::Brought { person, .. } => format!(
+                "Derive from {}’s brought seed.",
+                model.sitting_holder(&person)
+            ),
+        };
+        rows.push(GuidePath {
+            holder: model.sitting_holder(&hot.holder).into(),
+            source: source.into(),
+            key: "Phone-wallet seed".into(),
+            plate: if hot.plate {
+                "Private phone-wallet plate requested."
+            } else {
+                "No phone-wallet plate requested."
+            }
+            .into(),
+            destination: hot
+                .seat
+                .map_or_else(|| "Phone wallet".to_string(), |s| usage(s.seat as usize))
+                .into(),
+        });
+    }
+    rows
 }
 
 /// H-12: after an export, look for the hand-back file about once a second (replacing any
