@@ -2927,3 +2927,37 @@ fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_0() {
 fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_1() {
     combined_step9_walk(1);
 }
+
+// ---- rw#241 s1 I1 ruling (architect-rw241-i1-1204, option B): one checked wallet per card ------
+
+/// Steps 8 and 9 serve one wallet of the card (STOP-4; C9-7 item 2). Once that wallet's
+/// change check ran in memory and its tick is ticked, every hand-out on the card is released,
+/// the card's other refuges included: they were neither registered at step 8 nor checked at
+/// step 9, and each of their hand-outs runs Receive's own Core-against-mr comparison.
+#[test]
+fn rw241_i1_one_checked_wallet_releases_the_whole_card() {
+    let wait = Some("Finish First address first.".to_owned());
+    let (mut m, mut node, sc) = combined_step9(1);
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let card = m.finish_source().unwrap().card;
+    // Refuge 1 is the wallet steps 8 and 9 serve; refuge 0 can no longer be chosen.
+    assert_eq!(m.step_record().unwrap().k, 1);
+    assert!(!m.choose_refuge(0), "live: the refuge radios are disabled");
+    assert_eq!(m.receive_wait_for(&card), wait, "before step 9");
+    let (receive, change) = (refuge_address(&m, 1, false), refuge_address(&m, 1, true));
+    assert_ne!(
+        receive,
+        refuge_address(&m, 0, false),
+        "refuge 0 is another wallet"
+    );
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(
+        m.receive_wait_for(&card),
+        None,
+        "refuge 1's check releases every hand-out on the card, refuge 0's included"
+    );
+}
