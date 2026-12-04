@@ -65,6 +65,17 @@ struct Hit {
     px: u32,
 }
 
+/// A scanned file's path as the allowlists spell it: `/` separators on every OS.
+fn slash(rel: &str) -> String {
+    rel.replace('\\', "/")
+}
+
+#[test]
+fn nightly_windows_rel_path_uses_forward_slashes() {
+    assert_eq!(slash("dashboard\\grid.slint"), "dashboard/grid.slint");
+    assert_eq!(slash("round/create.slint"), "round/create.slint");
+}
+
 /// Every whole-operand integer `Npx` literal in the value of `props`, in every
 /// `.slint` file but `theme.slint`, whose value is in `flag`.
 fn scan(props: &[&str], flag: &[u32]) -> Vec<Hit> {
@@ -76,6 +87,7 @@ fn scan(props: &[&str], flag: &[u32]) -> Vec<Hit> {
             continue;
         }
         let rel = f.strip_prefix(ui_dir()).unwrap().display().to_string();
+        let rel = slash(&rel);
         let src = strip_comments(&fs::read_to_string(&f).unwrap());
         let chars: Vec<char> = src.chars().collect();
         let mut i = 0;
