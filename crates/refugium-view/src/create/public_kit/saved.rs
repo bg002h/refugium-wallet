@@ -55,9 +55,7 @@ fn recipe(line: &str) -> Option<(usize, String)> {
     };
     let (path, stubs) = rest.split_once("\" ")?;
     let mut flags = stubs.split_whitespace();
-    if flags.clone().next().is_none() {
-        return None;
-    }
+    flags.clone().next()?;
     while let Some(flag) = flags.next() {
         let stub = flags.next()?;
         if flag != "--policy-id-stub"

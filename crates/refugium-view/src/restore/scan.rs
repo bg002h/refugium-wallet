@@ -153,15 +153,14 @@ impl Kit {
             if arg.former {
                 return Err("Former-format seat check. Re-export the original mint notes.");
             }
-            if let Some(id) = arg.set_id.as_deref() {
-                if self
+            if let Some(id) = arg.set_id.as_deref()
+                && self
                     .checks
                     .values()
                     .filter_map(|c| c.set_id.as_deref())
                     .any(|other| !compatible_ids(other, id))
-                {
-                    return Err("Seat checks name different Refugium sets.");
-                }
+            {
+                return Err("Seat checks name different Refugium sets.");
             }
             self.last_label = format!("Mint-issued check · seat @{}", arg.seat);
             if let Some(old) = self.checks.get_mut(&arg.seat) {
