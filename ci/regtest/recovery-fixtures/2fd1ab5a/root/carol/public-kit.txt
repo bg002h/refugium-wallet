@@ -1,0 +1,22 @@
+# Refugium public kit v1
+# heir1's kit
+# Refugium card digest
+card digest: 5b719f7997e2fab0
+# Refugium card · part 1 of 1
+mr1qwqyqgyqzzgcg8ptpatmxgqyzpqqxpxsseg8zjw9gue3ynsqqqqqxp0nrj7rtf422cvccnq079665cxqukdexdlfuy
+# Key B · seat @0 · part 1 of 2
+@0=mk1qp7sn8pqqsquva0xxlj7rtf4lcpue0vssqygrqyqsqygpqyqsqyqgdv8e78tdj49a24xdngm3dquzh250gdz5pry67l0s9hqdkxy5tztg872
+# Key B · seat @0 · part 2 of 2
+@0=mk1qp7sn8ppe35dmckuusg42v8t5qw207gz99h788pwrlcumx85t3m9ejl98mp8rp5899kpkshxs0463yul3h20gfnlyvxxpxeuf5lju6qvu
+# Key C · seat @1 · part 1 of 2
+@1=mk1qp2u2lpqqsquva0xxa9vxvvflcpue0vssqygrqyqsqygrqyqsqyqgdv8euraxsune35ldc7q3tzk2y47sgl4rdhj2xtruyed4txtyh9ch6qe
+# Key C · seat @1 · part 2 of 2
+@1=mk1qp2u2lpp9h80nps2uezz87pxfad4d9qzjd6hss4nk83rtjexaxr8meqkqhfs7emu8jmvd5r27c9g5ufx3vp4w90urs0xp9qcy5flz4r50
+# Public seat key @2
+seat key: seat @2 (letter D): origin path m/270028'/1'/2', xpub tpubDCVsVMM9yW57CLfnfAuf1VQeY6K1PNbxQ2VVeh4G8vMMazPBPYGN7aX8Py37EhuypYrDWNoyG8ZEHMqiyKL772pZtkxNGwFNoFxFRE44JSR, fingerprint 07f8bad5
+# Mint-issued seat check @0
+--seat-check b89ded5486ae0e2f:@0=sc:5d85-a9f2-af2c-6940-898f-3611-3d33-3252
+# Mint-issued seat check @1
+--seat-check b89ded5486ae0e2f:@1=sc:2596-25a4-ae41-9fef-ea40-482c-6710-8060
+# Mint-issued seat check @2
+--seat-check b89ded5486ae0e2f:@2=sc:1d86-9767-aa84-8c9d-4e9d-1adf-3b35-34df

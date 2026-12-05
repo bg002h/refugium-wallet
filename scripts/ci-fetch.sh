@@ -60,10 +60,13 @@ CARGO_NET_OFFLINE=false cargo fetch --locked
 # Keep the credential confined to fetching sources. The nightly build runs offline.
 if [[ ${1:-} == --recovery-helper ]]; then
   dest=${2:?new helper checkout directory required}
-  helper_rev=e35c6acff7abcb52bb5c23d90d30978ebfd9fd2d
+  helper_rev=$(<ci/regtest/recovery-helper.rev)
+  [[ $helper_rev =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid recovery helper revision" >&2; exit 1; }
   mkdir -- "$dest"
   git -C "$dest" init -q
-  git -C "$dest" fetch --depth=1 "$repo" "$helper_rev"
+  # Record master's exact tree for the drift check. Only the reviewed pin is built.
+  git -C "$dest" fetch --no-tags --depth=1 "$repo" "$helper_rev" \
+    refs/heads/master:refs/remotes/upstream/master
   git -C "$dest" checkout -q --detach "$helper_rev"
   CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path "$dest/Cargo.toml"
 fi

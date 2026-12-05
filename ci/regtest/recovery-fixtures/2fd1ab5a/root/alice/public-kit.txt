@@ -1,0 +1,18 @@
+# Refugium public kit v1
+# creator's kit
+# Refugium card digest
+card digest: 5b719f7997e2fab0
+# Refugium card · part 1 of 1
+mr1qwqyqgyqzzgcg8ptpatmxgqyzpqqxpxsseg8zjw9gue3ynsqqqqqxp0nrj7rtf422cvccnq079665cxqukdexdlfuy
+# Key C · seat @1 · part 1 of 2
+@1=mk1qp2u2lpqqsquva0xxa9vxvvflcpue0vssqygrqyqsqygrqyqsqyqgdv8euraxsune35ldc7q3tzk2y47sgl4rdhj2xtruyed4txtyh9ch6qe
+# Key C · seat @1 · part 2 of 2
+@1=mk1qp2u2lpp9h80nps2uezz87pxfad4d9qzjd6hss4nk83rtjexaxr8meqkqhfs7emu8jmvd5r27c9g5ufx3vp4w90urs0xp9qcy5flz4r50
+# Key D · seat @2 · part 1 of 2
+@2=mk1qphandpqqsquva0xxurl3wk4lcpue0vssqygrqyqsqyg9qyqsqyqgdv8eaq8zmhrfhkrca0694zfvdms2t44cq376dxuuhauu68srl7z2cr6
+# Key D · seat @2 · part 2 of 2
+@2=mk1qphandpplphylg747zh4v34j4fst7eqrv7u9jrf5pshvy9ft5dlgs4jkz6ls7ft5ktjngepyqngngskqhytm7ekcmclqnvpheuus733em
+# Mint-issued seat check @1
+--seat-check b89ded5486ae0e2f:@1=sc:2596-25a4-ae41-9fef-ea40-482c-6710-8060
+# Mint-issued seat check @2
+--seat-check b89ded5486ae0e2f:@2=sc:1d86-9767-aa84-8c9d-4e9d-1adf-3b35-34df

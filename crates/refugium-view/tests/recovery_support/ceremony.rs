@@ -33,15 +33,19 @@ struct TempDir(PathBuf);
 impl TempDir {
     fn under(parent: &std::path::Path) -> TempDir {
         use std::os::unix::fs::DirBuilderExt;
-        use std::sync::atomic::{AtomicU64, Ordering};
-        static N: AtomicU64 = AtomicU64::new(0);
-        let p = parent.join(format!(
-            "w2-xrepo-test-{}-{}",
-            std::process::id(),
-            N.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::DirBuilder::new().mode(0o700).create(&p).unwrap();
-        TempDir(p)
+        // Both GUI and model tests use this fixture. An exclusive random name also
+        // works if a killed process left a private /dev/shm directory behind.
+        let mut random = std::fs::File::open("/dev/urandom").unwrap();
+        loop {
+            let mut nonce = [0u8; 16];
+            random.read_exact(&mut nonce).unwrap();
+            let p = parent.join(format!("w2-xrepo-test-{:032x}", u128::from_le_bytes(nonce)));
+            match std::fs::DirBuilder::new().mode(0o700).create(&p) {
+                Ok(()) => return TempDir(p),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("create private practice folder: {e}"),
+            }
+        }
     }
 }
 
@@ -190,6 +194,49 @@ impl Sitting {
         self.stdin.flush().unwrap();
     }
 
+    fn transcribe_plate(&self, title: &str) -> String {
+        let marker = format!("make plate \"{title}\" now");
+        let transcript = self.wait_for(&marker);
+        let before = transcript.split_once(&marker).unwrap().0;
+        let lines: Vec<_> = before.lines().collect();
+        let start = lines
+            .iter()
+            .rposition(|l| l.split_whitespace().next() == Some("1"))
+            .expect("numbered words on the practice plate");
+        let mut words = Vec::new();
+        for line in &lines[start..start + 6] {
+            let fields: Vec<_> = line.split_whitespace().collect();
+            assert_eq!(fields.len(), 8, "four numbered words in each row");
+            for pair in fields.chunks_exact(2) {
+                assert_eq!(pair[0].parse::<usize>().unwrap(), words.len() + 1);
+                words.push(pair[1]);
+            }
+        }
+        words.join(" ")
+    }
+
+    // Read the public copy displayed by Q, including its final newline.
+    fn displayed_record(&self, prefix: &str) -> String {
+        let end = Instant::now() + Duration::from_secs(60);
+        loop {
+            if let Some(line) = self
+                .err
+                .lock()
+                .unwrap()
+                .split_inclusive('\n')
+                .filter(|l| l.ends_with('\n'))
+                .find(|l| l.starts_with(prefix))
+            {
+                return line.trim_end().rsplit_once(": ").unwrap().1.to_owned();
+            }
+            assert!(
+                Instant::now() < end,
+                "missing public practice display {prefix}"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
     /// Wait until stderr holds `needle` (60 s); the stderr so far.
     fn wait_for(&self, needle: &str) -> String {
         let end = Instant::now() + Duration::from_secs(60);
@@ -200,7 +247,7 @@ impl Sitting {
             }
             assert!(
                 Instant::now() < end,
-                "waiting for {needle:?}; stderr so far:\n{s}"
+                "waiting for practice prompt {needle:?}"
             );
             std::thread::sleep(Duration::from_millis(50));
         }
@@ -308,23 +355,47 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
     if !rooted {
         lines.extend(["3", &d_coins, "", "", ""]);
     }
-    // The plates password, then each plate: root, B, C, D, the phone wallet seed's.
-    let b_words = parent.words_text();
-    if rooted {
-        lines.extend(["", "y", &root_words, "", "", "", ""]);
-    } else {
-        lines.extend(["", "y", &b_words, "", ""]);
-    }
-    lines.extend(["", "y", &c_words, "", ""]);
-    lines.extend(["", "y", &d_words, ""]);
-    if !rooted {
-        lines.push("");
-    }
-    lines.extend(["", "y", &child_words, ""]);
     let runtime = TempDir::under(std::path::Path::new("/dev/shm"));
     let mut s = Sitting::start(&bin, &cmd.args(), &runtime.0);
     for l in &lines {
         s.send(l);
+    }
+    // Read the physical copies from the actual numbered word displays. The
+    // fixture mnemonics check the transcription; they never supply a backup.
+    let b_words = parent.words_text();
+    let first_title = if rooted {
+        "KEEP; DO NOT LOAD"
+    } else {
+        "SEED B"
+    };
+    let hot_title = format!("HOT SEED {}", mr_codec::header::letter_char(child.letter()));
+    let mut copies = std::collections::BTreeMap::new();
+    for (title, expected, blanks) in [
+        (
+            first_title,
+            if rooted {
+                root_words.as_str()
+            } else {
+                &b_words
+            },
+            if rooted { 4 } else { 2 },
+        ),
+        ("SEED C", c_words.as_str(), 2),
+        ("SEED D", d_words.as_str(), if rooted { 1 } else { 2 }),
+        (hot_title.as_str(), child_words.as_str(), 1),
+    ] {
+        let words = s.transcribe_plate(title);
+        assert!(
+            words == expected,
+            "wrong words under the practice label {title}"
+        );
+        s.send("");
+        s.send("y");
+        s.send(&words);
+        for _ in 0..blanks {
+            s.send("");
+        }
+        assert!(copies.insert(title.to_owned(), words).is_none());
     }
     // The hand-back is written, and the sitting asks for the closing file.
     s.wait_for("wallet check, before any deposit");
@@ -380,18 +451,20 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
         s.wait_for("Type paper, steel, or both");
         s.send("paper");
         s.send("n"); // independently read each finished test copy
-        let b_words = parent.words_text();
-        for (_, _, value) in &items {
-            s.send("");
-            let seed = match value.as_str() {
-                "root 1" => Some(root_words.as_str()),
-                "seed B" => Some(b_words.as_str()),
-                "seed C" => Some(c_words.as_str()),
-                "seed D" => Some(d_words.as_str()),
-                name if name.starts_with("hot ") => Some(child_words.as_str()),
-                _ => None,
-            };
-            s.send(seed.unwrap_or(value));
+        if let Some(layout) = layout {
+            drill::copy_and_check(&m, layout, &mut s, &items, &copies, &hot_title);
+        } else {
+            for (_, _, value) in &items {
+                s.send("");
+                let title = match value.as_str() {
+                    "root 1" => "KEEP; DO NOT LOAD",
+                    "seed C" => "SEED C",
+                    "seed D" => "SEED D",
+                    slot if slot.starts_with("hot ") => &hot_title,
+                    _ => "",
+                };
+                s.send(copies.get(title).map_or(value.as_str(), String::as_str));
+            }
         }
         s.wait_for("SUCCESS!");
         assert!(m.read_backup_progress());
@@ -400,14 +473,7 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
         assert!(!m.open_step(10));
     }
     if let Some(layout) = layout {
-        drill::handoff(
-            &m,
-            layout,
-            &hb,
-            [&b_words, &c_words, &d_words],
-            &root_words,
-            &child_words,
-        );
+        drill::issuer_receipts(&m, layout, &hb);
     }
     // The end.
     s.send("");

@@ -17,6 +17,10 @@ fn issue_root_kit() {
     ceremony::walk(true, Some(Layout::Root));
 }
 
+#[path = "recovery_support/gui.rs"]
+mod gui;
+#[path = "recovery_support/holders.rs"]
+mod holders;
 #[path = "recovery_support/recover.rs"]
 mod recover;
 mod regtest_support;
