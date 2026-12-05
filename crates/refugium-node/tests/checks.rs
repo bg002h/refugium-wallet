@@ -219,13 +219,16 @@ fn check_3_wrong_credentials() {
     let cookie = support::cookie("check-3", "__cookie__:aaaa");
     let mut n = support::node_at(s.port(), &cookie);
     support::connect(&mut n, &FakeClock::new());
-    assert!(matches!(n.state(), NodeState::NotReachable(Reason::U5 { path }) if path == &cookie));
+    assert!(
+        matches!(n.state(), NodeState::NotReachable(Reason::U5 { path, .. }) if path == &cookie)
+    );
     assert_eq!(
         n.state().text().unwrap(),
-        not_reachable(&format!(
-            "Bitcoin Core refused the sign-in from the cookie file {}",
+        format!(
+            "Bitcoin Core at 127.0.0.1:{} refused the sign-in from the cookie file {}: check that the port belongs to the node that wrote this cookie file, then press Connect.",
+            s.port(),
             cookie.display()
-        ))
+        )
     );
 }
 

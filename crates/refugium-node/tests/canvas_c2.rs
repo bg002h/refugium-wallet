@@ -21,7 +21,7 @@ fn canvas_q27_node_texts_have_no_backticks() {
         Reason::U4 {
             message: "m".into(),
         },
-        Reason::U5 { path },
+        Reason::U5 { path, port: 38332 },
         Reason::U6,
         Reason::U7,
     ];

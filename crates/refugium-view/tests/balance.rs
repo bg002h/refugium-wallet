@@ -907,6 +907,7 @@ fn balance_node_not_reachable() {
             Method::GetBlockchainInfo,
             Failure::Http { status: 401 },
             Reason::U5 {
+                port: 38332,
                 path: cookie.clone(),
             },
         ),
