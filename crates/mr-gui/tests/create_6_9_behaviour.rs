@@ -1170,3 +1170,49 @@ fn readback_hides_an_already_open_screen_qr() {
         "an open screen QR stays on screen during the readback"
     );
 }
+
+#[test]
+fn s2_red_kit_qr_encodes_the_record_text() {
+    use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let rows = b.get_public_kit_rows();
+    assert!(rows.row_count() > 0);
+    for r in rows.iter() {
+        let v = r.value.as_str();
+        let img = b.invoke_kit_qr(r.value.clone());
+        let mut scratch = vec![0u8; Version::MAX.buffer_len()];
+        scratch[..v.len()].copy_from_slice(v.as_bytes());
+        let mut out = vec![0u8; scratch.len()];
+        let code = QrCode::encode_binary(
+            &mut scratch,
+            v.len(),
+            &mut out,
+            QrCodeEcc::Medium,
+            Version::MIN,
+            Version::MAX,
+            None,
+            true,
+        )
+        .unwrap();
+        let w = (code.size() + 8) as u32;
+        assert_eq!(img.size().width, w, "QR size for {v}");
+        let px = img.to_rgb8().unwrap();
+        for (i, p) in px.as_slice().iter().enumerate() {
+            let x = (i as u32 % w) as i32 - 4;
+            let y = (i as u32 / w) as i32 - 4;
+            let want = if code.get_module(x, y) { 0 } else { 255 };
+            assert_eq!(p.r, want, "QR module ({x},{y}) of {v}");
+        }
+        assert_eq!(r.value.as_str(), v);
+    }
+    // the shown text file holds the same records
+    let text = b.get_public_kit_text();
+    for r in rows.iter() {
+        assert!(text.contains(r.value.as_str()), "{}", r.value);
+    }
+}
