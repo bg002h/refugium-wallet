@@ -4300,7 +4300,22 @@ fn codex_rw_handback_consistency_resume_checks() {
 #[test]
 fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     let mut ex = example_at(EXPORT_T);
-    let (_dir, _hb) = read_example(&mut ex);
+    // The root and key C plates were not checked in the sitting: each carries a W2-V-01 warning
+    // until its seed copy is verified.
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.plate_warnings()
+            .iter()
+            .map(|w| w.plate)
+            .collect::<Vec<_>>(),
+        [Plate::Root, Plate::Key('C')]
+    );
     let (mut node, sc) = synced_pair();
     mint_ready(&mut ex.m);
     big(|| {
@@ -4346,6 +4361,96 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     put(&hash, "paper", &paper, false);
     assert!(ex.m.read_backup_progress());
     assert!(!ex.m.backups_complete());
+    put(&hash, "paper", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    // Codex s2 I-3: what the desktop tells the holder for each kit and medium. The inventory's
+    // first rows are the seed plates C and D and root 1; row 3 is the first kit's card.
+    let progress = |ex: &mut Ex, mode: &str, rows: &[(bool, bool)], cleared: bool| {
+        put(&hash, mode, rows, cleared);
+        assert!(ex.m.read_backup_progress(), "{mode}: the report is read");
+        ex.m.backup_progress()
+    };
+    let with = |base: (bool, bool), at: &[(usize, (bool, bool))]| {
+        let mut rows = vec![base; items.len()];
+        for (i, v) in at {
+            rows[*i] = *v;
+        }
+        rows
+    };
+    let lines = progress(
+        &mut ex,
+        "paper",
+        &with((true, false), &[(3, (false, false))]),
+        true,
+    );
+    assert_eq!(lines[0], "Selected backups \u{b7} paper");
+    assert_eq!(lines.len(), items.len() + 1, "{lines:?}");
+    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel not requested"));
+    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel not requested"));
+    assert!(lines[4].starts_with("Alice's kit \u{b7} Alice's kit, the card"));
+    let lines = progress(
+        &mut ex,
+        "steel",
+        &with((false, true), &[(3, (false, false))]),
+        true,
+    );
+    assert_eq!(lines[0], "Selected backups \u{b7} steel");
+    assert!(lines[1].ends_with(" \u{2014} Paper not requested \u{b7} Steel verified"));
+    assert!(lines[4].ends_with(" \u{2014} Paper not requested \u{b7} Steel pending"));
+    let both = with(
+        (true, true),
+        &[(3, (false, false)), (4, (true, false)), (5, (false, true))],
+    );
+    let lines = progress(&mut ex, "both", &both, true);
+    assert_eq!(lines[0], "Selected backups \u{b7} both");
+    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel verified"));
+    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel pending"));
+    assert!(lines[5].ends_with(" \u{2014} Paper verified \u{b7} Steel pending"));
+    assert!(lines[6].ends_with(" \u{2014} Paper pending \u{b7} Steel verified"));
+    assert!(
+        !lines.iter().any(|l| l.contains("SeedHammer payload")),
+        "a cleared device shows no payload line"
+    );
+    let lines = progress(&mut ex, "both", &both, false);
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("SeedHammer payload still needs attention.")
+    );
+    // A seed plate's warning ends only when the copy of each requested medium is verified.
+    let seeds = [0usize, 2]; // "seed C" and "root 1"
+    let warned = |ex: &Ex| {
+        ex.m.plate_warnings()
+            .iter()
+            .map(|w| w.plate)
+            .collect::<Vec<_>>()
+    };
+    let both_warned = [Plate::Root, Plate::Key('C')];
+    for (mode, rows, left) in [
+        ("both", (true, false), true),
+        ("both", (false, true), true),
+        ("both", (true, true), false),
+        ("paper", (true, false), false),
+        ("paper", (false, true), true),
+        ("steel", (false, true), false),
+        ("steel", (true, false), true),
+    ] {
+        let mut checks = vec![(true, true); items.len()];
+        for i in seeds {
+            checks[i] = rows;
+        }
+        put(&hash, mode, &checks, true);
+        assert!(ex.m.read_backup_progress());
+        assert_eq!(
+            warned(&ex),
+            if left {
+                both_warned.to_vec()
+            } else {
+                Vec::new()
+            },
+            "{mode} {rows:?}"
+        );
+    }
     put(&hash, "paper", &paper, true);
     assert!(ex.m.read_backup_progress());
     assert!(ex.m.backups_complete());
