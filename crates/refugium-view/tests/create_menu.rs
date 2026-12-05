@@ -8119,6 +8119,48 @@ fn u10_export_reconstructs_each_recipient_from_saved_mint_notes() {
 }
 
 #[test]
+fn s2_red_saved_notes_of_another_wallet_rebuild_nothing() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    assert!(!PublicKit::from_saved(&notes, &held).is_empty(), "control");
+    let set: Vec<_> = notes
+        .lines()
+        .filter(|l| l.trim().starts_with("set id "))
+        .collect();
+    let bad_set = notes.replace(set[0].trim(), "set id 0000000000000000");
+    assert!(
+        PublicKit::from_saved(&bad_set, &held).is_empty(),
+        "notes naming another set id accepted"
+    );
+}
+#[test]
+fn s2_red_saved_notes_with_another_card_digest_rebuild_nothing() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    let bad = notes.replace(
+        &format!("card digest {}:", held.digest),
+        "card digest 0000000000000000:",
+    );
+    assert_ne!(bad, notes, "fixture has a digest line");
+    assert!(
+        PublicKit::from_saved(&bad, &held).is_empty(),
+        "notes naming another card digest accepted"
+    );
+}
+
+#[test]
 fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
     use refugium_view::restore::RestoreModel;
     // Another wallet: the four-recipient Vault of `m15d`, a different policy from the
