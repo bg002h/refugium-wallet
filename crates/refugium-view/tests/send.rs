@@ -2003,8 +2003,10 @@ const RATE_OR_D: &str = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405
 const RATE_OR_I: &str = "wsh(or_i(multi(2,038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a,03700c4c1d8eb7bb4d654787155e15ecd3cc248c35bb0fa350fb41877047803185),and_v(v:pkh(0372dd611f40b3e4b7686e155d7010011dc8faba51a0898e841a6bc237664d54c3),older(26280))))#565tstrk";
 const RATE_OR_D_PKH: &str = "wsh(or_d(pk(038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a),pkh(03700c4c1d8eb7bb4d654787155e15ecd3cc248c35bb0fa350fb41877047803185)))";
 
-/// A Build of member (0, 0) whose one output carries `desc` and whose `decodepsbt` carries
-/// `weight`; the Review's fee line.
+/// A Build of member (0, 0) whose one output carries `desc` and whose `decodepsbt` reports
+/// `weight` as `tx.weight`; the Review's fee line. The Review reads the weight from the PSBT
+/// bytes, not `weight` (cx1205 rwb-3b); the fixture bytes (1 input, a P2WPKH Pay to and a P2WSH
+/// change) weigh 500 WU.
 fn rate_fee_line(
     paths: &str,
     desc: Option<&str>,
@@ -2081,8 +2083,8 @@ fn rate_fee_line(
 #[test]
 fn review_fee_line_paid_rate_above_typed() {
     assert_eq!(
-        rate_fee_line("@0 any time", Some(RATE_OR_D), Some(548), "0.00000364", "2"),
-        "Fee: 0.00000364 sBTC (2.091 sat/vB)"
+        rate_fee_line("@0 any time", Some(RATE_OR_D), Some(500), "0.00000340", "2"),
+        "Fee: 0.00000340 sBTC (2.098 sat/vB)"
     );
 }
 
@@ -2090,14 +2092,8 @@ fn review_fee_line_paid_rate_above_typed() {
 #[test]
 fn review_fee_line_rate_is_typed_when_any_time_is_largest() {
     assert_eq!(
-        rate_fee_line(
-            "@0 any time",
-            Some(RATE_OR_I),
-            Some(376),
-            "0.00000237",
-            "1.5"
-        ),
-        "Fee: 0.00000237 sBTC (1.500 sat/vB)"
+        rate_fee_line("@0 any time", Some(RATE_OR_I), Some(500), "0.00000378", "2"),
+        "Fee: 0.00000378 sBTC (2.000 sat/vB)"
     );
 }
 
@@ -2108,28 +2104,24 @@ fn review_fee_line_range_two_any_time_parts() {
         rate_fee_line(
             "@0 any time; @1 any time",
             Some(RATE_OR_D_PKH),
-            Some(376),
-            "0.00000276",
+            Some(500),
+            "0.00000338",
             "2"
         ),
-        "Fee: 0.00000276 sBTC (2.000 to 2.139 sat/vB, by the path that signs)"
+        "Fee: 0.00000338 sBTC (2.000 to 2.112 sat/vB, by the path that signs)"
     );
 }
 
-/// R6 (review s2): an input without a readable `desc`, a missing `tx.weight`, or a desc with no
-/// any-time path: no rate is shown, though the other inputs of the fixture are complete.
+/// R6 (review s2): an input without a readable `desc`, or a desc with no any-time path: no rate
+/// is shown, though the other inputs of the fixture are complete. (A missing `tx.weight` no
+/// longer counts: the weight comes from the PSBT bytes, cx1205 rwb-3b.)
 #[test]
 fn review_fee_line_omits_rate_when_not_computable() {
     let no_rate = "Fee: 0.00000364 sBTC";
     assert_eq!(
-        rate_fee_line("@0 any time", None, Some(548), "0.00000364", "2"),
+        rate_fee_line("@0 any time", None, Some(500), "0.00000364", "2"),
         no_rate,
         "no desc"
-    );
-    assert_eq!(
-        rate_fee_line("@0 any time", Some(RATE_OR_D), None, "0.00000364", "2"),
-        no_rate,
-        "no weight"
     );
     assert_eq!(
         rate_fee_line(
@@ -2137,7 +2129,7 @@ fn review_fee_line_omits_rate_when_not_computable() {
             Some(
                 "wsh(and_v(v:pk(038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a),after(1260000)))"
             ),
-            Some(548),
+            Some(500),
             "0.00000364",
             "2"
         ),
@@ -3120,4 +3112,147 @@ fn mode600(p: &std::path::Path) {
         "{}",
         p.display()
     );
+}
+
+/// cx1205 rwb-2: the review checks the requested spend semantics against the PSBT bytes.
+/// Each mutated byte string is consistent with decodepsbt for amounts and outputs, and must be
+/// refused (the honest control is kept).
+#[test]
+fn cx1205_rwb2_psbt_semantics_checked() {
+    let change = addr(1, 0);
+    let honest_out: Vec<(&str, &str)> = vec![(PAY, "0.00150000"), (&change, "0.00049859")];
+    let honest_in = ["0.00150000", "0.00050000"];
+    let vin = fixture_vin(2);
+    let base = psbt_bytes(
+        &vin,
+        &[150_000, 50_000],
+        &[(PAY, 150_000), (&change, 49_859)],
+        &[],
+    );
+    let edit = |f: &dyn Fn(&mut bitcoin::Psbt)| {
+        let mut p = bitcoin::Psbt::deserialize(&base).unwrap();
+        f(&mut p);
+        p.serialize()
+    };
+    let other_script = bitcoin::ScriptBuf::new_p2wsh(
+        &<bitcoin::WScriptHash as bitcoin::hashes::Hash>::from_byte_array([9u8; 32]),
+    );
+    let coin_hex = coin_script().to_hex_string();
+    // listunspent entries say which script each coin pays to (the fixture's coin script).
+    let with_spk: Vec<String> = outputs_confirmed();
+    assert!(
+        with_spk
+            .iter()
+            .all(|o| o.contains(&format!("\"scriptPubKey\": \"{coin_hex}\"")))
+    );
+    // The same entries without it.
+    let no_spk: Vec<String> = with_spk
+        .iter()
+        .map(|o| o.replace(&format!("\"scriptPubKey\": \"{coin_hex}\", "), ""))
+        .collect();
+    let check = refugium_view::variants::PSBT_CHECK_FAILED;
+    let unreadable = "Bitcoin Core answered listunspent with an error: HTTP 200.";
+    // (case, listunspent entries, PSBT bytes, the result line; None: the Review shows).
+    type Case<'a> = (&'a str, Vec<String>, Vec<u8>, Option<&'a str>);
+    let cases: Vec<Case> = vec![
+        ("control", with_spk.clone(), base.clone(), None),
+        (
+            "explicit zero sighash on P2WSH",
+            with_spk.clone(),
+            edit(&|p| p.inputs[0].sighash_type = Some(bitcoin::psbt::PsbtSighashType::from_u32(0))),
+            Some(check),
+        ),
+        (
+            "locktime not the requested 0",
+            with_spk.clone(),
+            edit(&|p| {
+                p.unsigned_tx.lock_time = bitcoin::absolute::LockTime::from_height(500_000).unwrap()
+            }),
+            Some(check),
+        ),
+        (
+            "sequence final, not the requested replaceable",
+            with_spk.clone(),
+            edit(&|p| p.unsigned_tx.input[0].sequence = bitcoin::Sequence::MAX),
+            Some(check),
+        ),
+        (
+            "sequence 1 on the second input (older(1) satisfiable)",
+            with_spk.clone(),
+            edit(&|p| p.unsigned_tx.input[1].sequence = bitcoin::Sequence::from_height(1)),
+            Some(check),
+        ),
+        (
+            "witness_utxo script not the selected coin's",
+            with_spk.clone(),
+            edit(&|p| {
+                p.inputs[0].witness_utxo.as_mut().unwrap().script_pubkey = other_script.clone()
+            }),
+            Some(check),
+        ),
+        (
+            "listunspent entry without scriptPubKey",
+            no_spk.clone(),
+            base.clone(),
+            Some(unreadable),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (case, listed, bytes, want) in cases {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &listed);
+        script_funded_psbt(&sc, "0.00000141", 1, &bytes);
+        script_decode_vin(&sc, &vin, &honest_out, &honest_in, "0.00000141", None);
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        let got = (v.review.is_some(), v.result.clone());
+        let expected = (
+            want.is_none(),
+            want.map(|w| vec![w.to_owned()]).unwrap_or_default(),
+        );
+        if got != expected {
+            wrong.push(format!(
+                "{case}: (review shown, result) = {got:?}, want {expected:?}"
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// cx1205 rwb-3b: the Review's paid rate comes from the PSBT the wallet holds, not from the
+/// `weight` RPC reports: a `decodepsbt` that misreports `tx.weight` must not change the line.
+#[test]
+fn cx1205_rwb3_review_rate_from_local_psbt() {
+    let change = "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu";
+    let outputs = [(PAY, "0.00150000"), (change, "0.00049636")];
+    let local = bitcoin::Psbt::deserialize(&fixture_psbt(&outputs, &["0.00200000"]))
+        .unwrap()
+        .unsigned_tx
+        .weight()
+        .to_wu();
+    let honest = rate_fee_line(
+        "@0 any time",
+        Some(RATE_OR_D),
+        Some(local),
+        "0.00000364",
+        "2",
+    );
+    let lying = rate_fee_line(
+        "@0 any time",
+        Some(RATE_OR_D),
+        Some(local + 4000),
+        "0.00000364",
+        "2",
+    );
+    let silent = rate_fee_line("@0 any time", Some(RATE_OR_D), None, "0.00000364", "2");
+    assert_eq!(
+        honest, "Fee: 0.00000364 sBTC (2.246 sat/vB)",
+        "local weight {local}"
+    );
+    assert_eq!(lying, honest, "a tx.weight 4000 WU above the bytes'");
+    assert_eq!(silent, honest, "no tx.weight");
 }

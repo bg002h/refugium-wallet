@@ -6282,12 +6282,26 @@ gives the state **Not built**: "Bitcoin Core refused: " and its error message ve
 the transaction target. Please allow other inputs to be automatically selected or
 include more coins manually").
 
+**The bytes check.** Before the Review shows, the result's `psbt` bytes (what is kept, saved and handed to the
+signer) must be the transaction Build asked for and `decodepsbt` described; Refugium does not read them only through
+the node's account. The bytes parse as a BIP 174 PSBT whose unsigned transaction has `locktime` 0 and spends
+`decodepsbt`'s `tx.vin` in order; every input's sequence is 0xfffffffd (`replaceable` true with no locktime); every
+input carries a `witness_utxo` whose amount is `decodepsbt`'s and `listunspent`'s for that output and whose script is
+`listunspent`'s `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the transaction it
+spends, whose output at the input's `vout` is exactly the `witness_utxo`; an input's sighash type, when given, is
+SIGHASH_ALL (1), or SIGHASH_DEFAULT (0) only when its `witness_utxo` script is taproot (P2TR); and the outputs are
+`decodepsbt`'s, in order, by script and exact satoshis. When any of these fails, Build stops, no PSBT is kept, and
+the screen shows T-VM-35 (`SPEC_variants_move_in.md` VM-11). A `listunspent` entry with no `scriptPubKey`, or whose
+`scriptPubKey` is not hex, makes `listunspent`'s result unreadable (the Balance read's text: "Bitcoin Core answered
+listunspent with an error: HTTP 200."). (Codex audit 2026-12-05 rwb-2.)
+
 **Review.** From the result and `decodepsbt`: each output's address and amount, the
 change output (at `changepos`; none when it is -1) marked "Change, back to this
 setup", the fee (the result's `fee`) and the fee rate it pays: the fee divided by the virtual size of the transaction signed
 by its smallest path that spends at any time (each input's `listunspent` `desc`, planned by the miniscript library
 with every key and no timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
-up, the weight being `decodepsbt`'s `tx.weight` + 2 + each input's witness), in thousandths of a sat/vB rounded
+up, the weight being the unsigned transaction's weight read from the result's `psbt` bytes (not `decodepsbt`'s
+`tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
 down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`
 and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
 When an input has no `desc` or no such path can be planned: "Fee: <fee> sBTC". (Brian 2026-11-20, "show actual fee

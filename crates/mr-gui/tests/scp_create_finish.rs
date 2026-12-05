@@ -548,7 +548,7 @@ fn script_read(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
         &format!(
             "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": 0.00150000, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}]",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}]",
             1,
             json!(d0)
         ),

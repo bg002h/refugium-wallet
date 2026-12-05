@@ -247,9 +247,10 @@ this order, stopping at the first refusal or error:
    `changeAddress`, no `changePosition` (the built `fund` with `subtract_fee` true and no change,
    `crates/refugium-view/src/send/build.rs@df590a4a:L504-575`). `getaddressinfo` and its own-address warning are not
    run (the target is this Refugium's, as SP-11).
-6. `decodepsbt`, then two checks before step 2 shows: the decoded transaction's inputs are exactly the move set's
-   outpoints, and it has exactly one output, paying the target address. When either fails, Build stops, no PSBT is
-   kept, and step 1 shows T-VM-35 under the buttons.
+6. `decodepsbt`, then three checks before step 2 shows: the decoded transaction's inputs are exactly the move set's
+   outpoints, it has exactly one output, paying the target address, and the PSBT bytes pass the bytes check of
+   `SPEC_ui_refugium_wallet.md` §12.3. When any fails, Build stops, no PSBT is kept, and step 1 shows T-VM-35 under
+   the buttons.
 
 A Bitcoin Core refusal of `walletcreatefundedpsbt` (for example a fee above the amount, or an amount left that is too
 small to send) is row R9: the built "Bitcoin Core refused: " and Core's message verbatim under the buttons, step 1
