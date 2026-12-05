@@ -793,6 +793,7 @@ fn synth(app: &AppWindow, rows: &[&[Syn]]) {
                 ]));
                 c.first = j == 0;
                 c.last = i + 1 == rows.len();
+                c.warn = false;
                 c.variants = s.3;
                 c.chip = if s.3 > 99 {
                     "99+".into()
@@ -3610,6 +3611,11 @@ fn narrow_order_controls_clear_the_first_epoch_heading() {
     let app = dashboard_at(600.);
     three(&app);
     resize(&app, 600.);
+    // Tall enough to show the open order list under the edge indicators (Brian 2026-12-04),
+    // which sit above the order control when a warned epoch is on another page.
+    app.window()
+        .set_size(slint::LogicalSize::new(600.0, 1600.0));
+    pump_until(&app, "the taller window", |_| true);
     for mode in ["Cards", "Guided"] {
         app.global::<mr_gui::ui::Theme>()
             .invoke_choose_view(mode.into());
@@ -3724,4 +3730,366 @@ fn paper_map_refresh_replaces_a_missing_station_and_clears_an_ended_read() {
     assert_eq!(grid.get_map_selection().k, 0);
     mr_gui::grid_round::show(&app, None);
     assert!(!grid.get_map_has_selection());
+}
+
+// ---- Edge indicators (Brian 2026-12-04, e): epochs stay in time order, and a warned epoch that
+// lies off screen on a page, a scroll or a clip gets an amber indicator on its side.
+
+/// The edge indicators on screen: the amber buttons that name a warned epoch with an arrow.
+fn edge_buttons(app: &AppWindow) -> Vec<common::Node> {
+    for _ in 0..3 {
+        let _ = common::dump(app);
+    }
+    common::dump(app)
+        .into_iter()
+        .filter(|n| {
+            n.role == AccessibleRole::Button
+                && n.label.contains(" your heirs can spend ")
+                && (n.label.starts_with('\u{2190}') || n.label.contains(" \u{2192} "))
+        })
+        .collect()
+}
+
+/// A change handler runs when the window next updates (the test backend draws nothing).
+fn after_press(app: &AppWindow) {
+    ms(1);
+    for _ in 0..3 {
+        pump_until(app, "the focus", |_| true);
+    }
+}
+
+/// Page the presentation to epoch column `col` (the footer index of its first epoch).
+fn page_to(app: &AppWindow, col: i32) {
+    bridge(app).set_register_column(col);
+    pump_until(app, "the page", |_| true);
+}
+
+fn show_view(app: &AppWindow, view: &str) {
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_view(view.into());
+    pump_until(app, "the view", |_| true);
+}
+
+#[test]
+fn edge_indicator_pages_show_only_when_the_warned_epoch_is_off_screen() {
+    // `three`: Alpha's Epoch I and Gamma's Origin are open to the heirs. At 600 wide Cards show
+    // one epoch a page, Register and Guided two.
+    let app = dashboard_at(600.0);
+    three(&app);
+    resize(&app, 600.0);
+    show_view(&app, "Cards");
+    page_to(&app, 0);
+    // Origin shows; Epoch I (warned) is on the next page, to the right.
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "Epoch I of Alpha \u{2192} your heirs can spend now"
+    );
+    // Epoch I shows; Origin (warned) is to the left and nothing warned lies to the right.
+    page_to(&app, 1);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "\u{2190} Origin of Gamma: your heirs can spend now"
+    );
+    // Epoch II shows: both are to the left, the soonest named (a tie keeps the earlier epoch).
+    page_to(&app, 2);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "\u{2190} Origin of Gamma: your heirs can spend now (and 1 more)"
+    );
+    // Register shows two epochs: nothing warned is hidden at the start.
+    show_view(&app, "Register");
+    page_to(&app, 0);
+    assert!(edge_buttons(&app).is_empty(), "{:#?}", edge_buttons(&app));
+    // A window wide enough for every epoch has no hidden epoch, so no indicator.
+    resize(&app, 1440.0);
+    show_view(&app, "Cards");
+    page_to(&app, 0);
+    assert!(edge_buttons(&app).is_empty(), "{:#?}", edge_buttons(&app));
+}
+
+#[test]
+fn edge_indicator_pages_press_brings_the_epoch_into_view_with_focus() {
+    let app = dashboard_at(600.0);
+    three(&app);
+    resize(&app, 600.0);
+    for view in ["Cards", "Register"] {
+        show_view(&app, view);
+        // Cards page one epoch, Register two: Origin is hidden on the left of the last page.
+        page_to(&app, 2);
+        let e = edge_buttons(&app);
+        assert_eq!(e.len(), 1, "{view}: {e:#?}");
+        assert!(e[0].label.starts_with("\u{2190} Origin of Gamma"), "{view}");
+        common::by_label(&app, &e[0].label).invoke_accessible_default_action();
+        pump_until(&app, "the page", |_| true);
+        assert_eq!(
+            bridge(&app).get_register_column(),
+            0,
+            "{view}: paged to Origin"
+        );
+        let gamma_origin = bridge(&app)
+            .get_rows()
+            .iter()
+            .find(|r| r.name == "Gamma")
+            .and_then(|r| r.cells.iter().find(|c| c.e == 0))
+            .unwrap()
+            .name;
+        assert_eq!(
+            focused(&app).as_deref(),
+            Some(gamma_origin.as_str()),
+            "{view}: the epoch's cell has the focus"
+        );
+    }
+}
+
+#[test]
+fn edge_indicator_pages_keyboard_activation_pages_and_focuses() {
+    let app = dashboard_at(600.0);
+    three(&app);
+    resize(&app, 600.0);
+    show_view(&app, "Cards");
+    page_to(&app, 0);
+    let label = edge_buttons(&app).remove(0).label;
+    tab_to(&app, &label);
+    common::enter(app.window());
+    pump_until(&app, "the page", |_| true);
+    assert_eq!(bridge(&app).get_register_column(), 1, "paged to Epoch I");
+    let alpha_one = bridge(&app)
+        .get_rows()
+        .iter()
+        .find(|r| r.name == "Alpha")
+        .and_then(|r| r.cells.iter().find(|c| c.e == 1))
+        .unwrap()
+        .name;
+    assert_eq!(focused(&app).as_deref(), Some(alpha_one.as_str()));
+}
+
+/// Mark cell (k, e) as warned for the edge indicators, as the read would.
+fn warn_cell(app: &AppWindow, k: i32, e: i32, left: i32, title: &str) {
+    edit_cell(app, k, e, |c| {
+        c.warn = true;
+        c.warn_left = left;
+        c.warn_title = title.into();
+        c.warn_text = format!("your heirs can spend in {left} blocks").into();
+    });
+}
+
+#[test]
+fn edge_indicator_grid_scrolls_to_the_warned_cell_and_sits_on_its_side() {
+    let app = dashboard_at(960.0);
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 900.0, 190.0, 0),
+            Syn("R, C", 1100.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1300.0);
+    warn_cell(&app, 0, 0, 10, "Epoch A of R");
+    warn_cell(&app, 0, 1, 300, "Epoch B of R");
+    warn_cell(&app, 0, 2, 50, "Epoch C of R");
+    g.set_any_warn(true);
+    pump_until(&app, "the warnings", |_| true);
+    // B and C are scrolled out on the right: the soonest (C) is named and B is counted.
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "Epoch C of R \u{2192} your heirs can spend in 50 blocks (and 1 more)"
+    );
+    // Press it: the grid scrolls to C and C has the focus.
+    common::by_label(&app, &e[0].label).invoke_accessible_default_action();
+    after_press(&app);
+    assert!(scroll_x(&app) > 0.0, "the grid scrolled");
+    assert_eq!(focused(&app).as_deref(), Some("R, C"));
+    // A is now out of view on the left, and its indicator sits on the left.
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "\u{2190} Epoch A of R: your heirs can spend in 10 blocks"
+    );
+    // Press it: back to the start, A focused, and the right indicator returns.
+    common::by_label(&app, &e[0].label).invoke_accessible_default_action();
+    after_press(&app);
+    assert_eq!(scroll_x(&app), 0.0);
+    assert_eq!(focused(&app).as_deref(), Some("R, A"));
+    assert!(
+        edge_buttons(&app)[0]
+            .label
+            .starts_with("Epoch C of R \u{2192}")
+    );
+    // The same cells with no warning (a fresh read replaces the rows): no indicator.
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 900.0, 190.0, 0),
+            Syn("R, C", 1100.0, 190.0, 0),
+        ]],
+    );
+    assert!(edge_buttons(&app).is_empty(), "{:#?}", edge_buttons(&app));
+}
+
+#[test]
+fn edge_indicator_grid_left_is_left_of_right_when_both_show() {
+    let app = dashboard_at(1440.0);
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 700.0, 190.0, 0),
+            Syn("R, C", 1500.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1700.0);
+    warn_cell(&app, 0, 0, 10, "Epoch A of R");
+    warn_cell(&app, 0, 2, 50, "Epoch C of R");
+    g.set_any_warn(true);
+    g.set_scroll_x(700.0);
+    after_press(&app);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 2, "{e:#?}");
+    let (l, r) = if e[0].label.starts_with('\u{2190}') {
+        (&e[0], &e[1])
+    } else {
+        (&e[1], &e[0])
+    };
+    assert!(l.label.starts_with("\u{2190} Epoch A"), "{l:?}");
+    assert!(r.label.starts_with("Epoch C"), "{r:?}");
+    assert!(l.x + l.w <= r.x + 1.0, "left {l:?} is left of right {r:?}");
+}
+
+#[test]
+fn edge_indicator_station_map_scrolls_to_the_warned_station() {
+    let app = dashboard_at(960.0);
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 900.0, 190.0, 0),
+            Syn("R, C", 1100.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_map_start(0.0);
+    g.set_map_span(1200.0);
+    warn_cell(&app, 0, 1, 300, "Epoch B of R");
+    warn_cell(&app, 0, 2, 50, "Epoch C of R");
+    g.set_any_warn(true);
+    pump_until(&app, "the map", |_| true);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "Epoch C of R \u{2192} your heirs can spend in 50 blocks (and 1 more)"
+    );
+    common::by_label(&app, &e[0].label).invoke_accessible_default_action();
+    after_press(&app);
+    assert_eq!(focused(&app).as_deref(), Some("R, C"));
+    // Nothing warned is hidden on the right now; nothing warned lies to the left.
+    assert!(
+        edge_buttons(&app)
+            .iter()
+            .all(|b| !b.label.contains(" \u{2192} ")),
+        "{:#?}",
+        edge_buttons(&app)
+    );
+}
+
+/// A warned station on the Paper map shows its tag, as the grid's pill does (deep-l2).
+#[test]
+fn paper_map_station_shows_its_heir_warning() {
+    let app = dashboard_at(1200.);
+    let mut read = multi_read(&["Alpha", "Beta"], &[(1, 0, 200_000)]);
+    for w in read.wallets.iter_mut() {
+        w.label = format!(
+            "member ({}, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from {}; shape {} (id 0102030{})",
+            w.e,
+            ["2029-06-01", "2030-01-20", "2031-01-01"][w.e as usize],
+            w.k,
+            w.k
+        );
+    }
+    read.epochs.time_axis = vec![Some((1_893_456_000, 31_536_000)); 2];
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    mr_gui::grid_round::show(&app, Some(&read));
+    pump_until(&app, "station map", |_| true);
+    assert!(app.global::<mr_gui::ui::Theme>().get_station_map());
+    let row = bridge(&app).get_rows().row_data(1).unwrap();
+    let cell = row.cells.iter().find(|c| c.e == 0).unwrap();
+    assert_eq!(cell.tag_kind, 2);
+    assert!(
+        text_items(app.window())
+            .iter()
+            .any(|t| t.rect.2 > 0. && t.text.contains(cell.tag.as_str())),
+        "the open-to-heir station shows no warning"
+    );
+}
+
+#[test]
+fn edge_indicator_pages_name_an_epoch_by_its_soonest_warned_cell() {
+    // Review s2 I1: Epoch I holds two warned cells, Alpha's (the first row) with the later
+    // deadline and Beta's with the sooner: the indicator names Beta's.
+    let app = dashboard_at(600.0);
+    three(&app);
+    resize(&app, 600.0);
+    show_view(&app, "Cards");
+    warn_cell(&app, 0, 1, 500, "Epoch I of Alpha");
+    warn_cell(&app, 1, 1, 20, "Epoch I of Beta");
+    // The pages re-read the cells when they move.
+    page_to(&app, 2);
+    page_to(&app, 0);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "Epoch I of Beta \u{2192} your heirs can spend in 20 blocks"
+    );
+}
+
+#[test]
+fn edge_indicators_stack_in_a_narrow_grid() {
+    // Review s2 I3: under 560 px the bar's two buttons sit one above the other, each as wide as
+    // the bar; side by side they would be too narrow for their text.
+    let app = dashboard_at(600.0);
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 700.0, 190.0, 0),
+            Syn("R, C", 1500.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1700.0);
+    warn_cell(&app, 0, 0, 10, "Epoch A of R");
+    warn_cell(&app, 0, 2, 50, "Epoch C of R");
+    g.set_any_warn(true);
+    g.set_scroll_x(700.0);
+    after_press(&app);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 2, "{e:#?}");
+    let (l, r) = if e[0].label.starts_with('\u{2190}') {
+        (&e[0], &e[1])
+    } else {
+        (&e[1], &e[0])
+    };
+    assert!(l.y + l.h <= r.y + 1.0, "stacked: {l:?} above {r:?}");
+    assert!(
+        (l.x - r.x).abs() < 1.5 && (l.w - r.w).abs() < 1.5,
+        "{l:?} {r:?}"
+    );
+    assert!(l.w > 450.0, "each as wide as the bar: {l:?}");
 }

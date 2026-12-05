@@ -47,6 +47,26 @@ export struct GridCellItem {
     // The variant wallets holding coins in the epoch (GR-17.3) and the chip's text.
     variants: int,
     chip: string,
+    // An edge indicator's warning (Brian 2026-12-04): the cell is tagged Open to heir, Move soon
+    // or Refresh soon; blocks to its earliest heir deadline (at most 0 once past due), the
+    // words, and the title the indicator names it by.
+    warn: bool,
+    warn-left: int,
+    warn-text: string,
+    warn-title: string,
+}
+
+// The edge indicators of a presentation that pages or scrolls its epochs: the soonest warned
+// cell hidden on each side, its words and place; empty text for none.
+export struct GridEdgeInfo {
+    left-text: string,
+    left-k: int,
+    left-e: int,
+    left-i: int,
+    right-text: string,
+    right-k: int,
+    right-e: int,
+    right-i: int,
 }
 
 // A row (GR-4).
@@ -272,6 +292,12 @@ export global GridBridge {
     // A key on a focused cell: k, e and 0 Left, 1 Right, 2 Up, 3 Down (GR-10.2).
     callback cell-key(int, int, int);
     callback marker-pressed(int);
+    // The edge indicators (Brian 2026-12-04): for cells placed by x, those outside from..=to;
+    // for epoch pages, those outside the footer indexes first..=last.
+    pure callback x-edges([GridRowItem], length, length) -> GridEdgeInfo;
+    pure callback page-edges([GridRowItem], [GridFooterItem], int, int) -> GridEdgeInfo;
+    // Some cell carries a warning, so a presentation that hides epochs keeps room for the indicators.
+    in property <bool> any-warn;
     // Tab (or Shift+Tab) on a cell whose neighbour in the row is hidden: true when the glue took it.
     callback cell-tab(int, int, bool) -> bool;
     // The cell that takes the focus next (k, e; -1 none): cells watch these.

@@ -337,3 +337,393 @@ fn switching_profiles_starts_on_the_new_profiles_first_setup() {
     // The unit follows the profile.
     assert_eq!(b.get_unit(), "sBTC");
 }
+
+#[test]
+fn epoch_columns_show_their_own_lock_and_the_earlier_deadline_on_its_own_line() {
+    // Brian 2026-12-04, option 1: a column's block and date are the epoch's own
+    // absolute lock; Heir 1's earlier relative deadline (block 270,000) is a
+    // separate line in Epoch III's column, whose tag, banner and order stay.
+    let app = app();
+    open(&app, SIGNET);
+    let all = labels(&app);
+    assert!(has_label(&app, "block 415,200"), "{all:#?}");
+    assert!(
+        all.iter().any(|l| l
+            .starts_with("Heir 1 alone can spend from block 270,000, estimated between ")
+            && !l.contains(": ")),
+        "{all:#?}"
+    );
+    // No column shows block 270,000 as its own date.
+    assert!(!has_label(&app, "block 270,000"), "{all:#?}");
+    // The column's spoken label: Refresh soon (the earliest deadline), own lock first.
+    let col = all
+        .iter()
+        .find(|l| l.starts_with("Epoch 3, Refresh soon"))
+        .unwrap_or_else(|| panic!("{all:#?}"));
+    assert!(
+        col.contains(", opens block 415,200, estimated between "),
+        "{col}"
+    );
+    // The banner keeps the earliest deadline.
+    assert!(
+        all.iter()
+            .any(|l| l
+                .starts_with("Heir 1 can spend 0.30000000 sBTC in Epoch III from block 270,000")),
+        "{all:#?}"
+    );
+    // The columns stay in epoch order.
+    let cols: Vec<String> = common::dump(&app)
+        .into_iter()
+        .filter(|n| {
+            n.role == AccessibleRole::ListItem
+                && (n.label.starts_with("Epoch ") || n.label.starts_with("Origin epoch"))
+        })
+        .map(|n| n.label)
+        .collect();
+    let want = ["Origin epoch", "Epoch 1", "Epoch 2", "Epoch 3", "Epoch 4"];
+    assert_eq!(cols.len(), want.len(), "{cols:#?}");
+    for (c, w) in cols.iter().zip(want) {
+        assert!(c.starts_with(w), "{c} vs {w}");
+    }
+}
+
+/// Lay the screen out until its conditional parts exist (a pass makes the row, the next its buttons).
+fn settle(app: &AppWindow) {
+    for _ in 0..4 {
+        let _ = common::dump(app);
+    }
+}
+
+/// The edge indicators, as (side arrow, label): every button naming an epoch with an arrow.
+fn edge_buttons(app: &AppWindow) -> Vec<common::Node> {
+    common::dump(app)
+        .into_iter()
+        .filter(|n| {
+            n.role == AccessibleRole::Button
+                && (n.label.starts_with("\u{2190} Epoch") || n.label.contains(" \u{2192} "))
+        })
+        .collect()
+}
+
+/// A column on screen (a column clipped out of the strip is not in the dump).
+fn column_on_screen(app: &AppWindow, title: &str) -> Option<common::Node> {
+    common::dump(app)
+        .into_iter()
+        .find(|n| n.role == AccessibleRole::ListItem && n.label.starts_with(title))
+}
+
+fn column(app: &AppWindow, title: &str) -> common::Node {
+    column_on_screen(app, title).unwrap_or_else(|| panic!("no column {title}"))
+}
+
+#[test]
+fn overview_edge_indicator_shows_only_when_the_warned_epoch_is_off_screen() {
+    // Brian 2026-12-04 (e): mainnet's Family vault has Epoch I (Move soon) and Epoch VIII
+    // (Refresh soon, Heir 1 alone) warned. At 1800 wide every column shows: no indicator.
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(1800.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    assert_eq!(edge_buttons(&app).len(), 0, "{:#?}", labels(&app));
+    // At 700 wide the strip scrolls: Origin to Epoch 4 show, Epoch VIII is off screen on the
+    // right and Epoch I (inside the range) is not flagged.
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
+    settle(&app);
+    let edges = edge_buttons(&app);
+    assert_eq!(edges.len(), 1, "{edges:#?}");
+    assert_eq!(
+        edges[0].label,
+        "Epoch VIII \u{2192} Heir 1 alone can spend in 23,655 blocks (147 to 181 days)"
+    );
+}
+
+#[test]
+fn overview_edge_indicator_is_on_the_side_of_the_off_screen_epoch() {
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    // The right indicator sits right of centre.
+    let right = edge_buttons(&app).remove(0);
+    assert!(right.x + right.w / 2.0 > 700.0 / 2.0, "{right:?}");
+    // Bring Epoch VIII into view: Epoch I is now off screen on the left, and its indicator
+    // is on the left.
+    by_label(&app, &right.label).invoke_accessible_default_action();
+    settle(&app);
+    let edges = edge_buttons(&app);
+    assert_eq!(edges.len(), 1, "{edges:#?}");
+    assert!(
+        edges[0]
+            .label
+            .starts_with("\u{2190} Epoch I: Heir 2 alone can spend in 22,655 blocks")
+    );
+    assert!(
+        edges[0].x + edges[0].w / 2.0 < 700.0 / 2.0,
+        "{:?}",
+        edges[0]
+    );
+}
+
+#[test]
+fn overview_edge_indicator_pressed_brings_the_epoch_into_view() {
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    // Epoch VIII is outside the window before the press...
+    assert!(
+        column_on_screen(&app, "Epoch 8").is_none_or(|c| c.x + c.w > 700.0),
+        "Epoch 8 starts off screen"
+    );
+    let label = edge_buttons(&app).remove(0).label;
+    by_label(&app, &label).invoke_accessible_default_action();
+    settle(&app);
+    // ... and wholly inside it after, selected.
+    let after = column(&app, "Epoch 8");
+    assert!(after.x >= 0.0 && after.x + after.w <= 700.0, "{after:?}");
+    assert_eq!(app.global::<DashboardBridge>().get_selected_epoch(), 8);
+    // The edge back to Epoch I returns the strip to the start.
+    let back = edge_buttons(&app).remove(0).label;
+    by_label(&app, &back).invoke_accessible_default_action();
+    settle(&app);
+    let first = column(&app, "Epoch 1");
+    assert!(first.x >= 0.0 && first.x + first.w <= 700.0, "{first:?}");
+    assert_eq!(app.global::<DashboardBridge>().get_selected_epoch(), 1);
+}
+
+#[test]
+fn overview_edge_indicator_keyboard_activation_returns_focus_to_the_epoch() {
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(700.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    let btn = edge_buttons(&app).remove(0);
+    let on = |r: &(f32, f32, f32, f32), n: &common::Node| {
+        (r.0 - (n.x - 4.0)).abs() < 1.5 && (r.1 - (n.y - 4.0)).abs() < 1.5
+    };
+    let mut focused = false;
+    for _ in 0..80 {
+        common::tab(app.window());
+        settle(&app);
+        if common::focus_rings(&app).iter().any(|r| on(r, &btn)) {
+            focused = true;
+            break;
+        }
+    }
+    assert!(focused, "Tab never reached the edge indicator");
+    common::enter(app.window());
+    settle(&app);
+    // Focus is on Epoch VIII's column (its ring is drawn on it), which is in view.
+    let col = column(&app, "Epoch 8");
+    assert!(col.x >= 0.0 && col.x + col.w <= 700.0, "{col:?}");
+    assert!(
+        common::focus_rings(&app).iter().any(|r| on(r, &col)),
+        "{:?} vs {col:?}",
+        common::focus_rings(&app)
+    );
+}
+
+#[test]
+fn overview_edge_indicator_shows_for_a_warned_epoch_clipped_to_a_sliver() {
+    // Review s1 I-1: Epoch VIII is a sliver at the strip's right edge, its heir deadline cut off
+    // (at 1600 wide, columns at their 126 px minimum; at 1480 with 116 px columns, s1's probe).
+    // A column that is not whole counts as hidden, so the indicator shows.
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(1600.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    let edges = edge_buttons(&app);
+    assert_eq!(edges.len(), 1, "{edges:#?}");
+    assert_eq!(
+        edges[0].label,
+        "Epoch VIII \u{2192} Heir 1 alone can spend in 23,655 blocks (147 to 181 days)"
+    );
+    let strip_right = 1600.0 - 74.0;
+    let col = column_on_screen(&app, "Epoch 8").expect("the sliver is on screen");
+    assert!(
+        col.x + col.w > strip_right,
+        "{col:?} vs strip right {strip_right}"
+    );
+}
+
+/// How the strip's viewport sits in window coordinates: its left edge (the first column starts one
+/// pad, 8 px, inside it at scroll 0) and its right edge (the page's 74 px margin).
+fn strip_viewport(app: &AppWindow, width: f32) -> (f32, f32) {
+    (column(app, "Origin epoch").x - 8.0, width - 74.0)
+}
+
+/// Whether a column is whole inside the viewport; None within 1 px of the edge, where the 0.5 px
+/// slack of the rule makes either answer right.
+fn whole_in(col: Option<common::Node>, left: f32, right: f32) -> Option<bool> {
+    let Some(c) = col else { return Some(false) };
+    if (c.x - left).abs() < 1.0 || (c.x + c.w - right).abs() < 1.0 {
+        return None;
+    }
+    Some(c.x > left && c.x + c.w < right)
+}
+
+#[test]
+fn overview_edge_indicator_right_side_follows_whole_columns_at_every_width() {
+    // Review s2 I2: the rule for "shown" is a column's whole width, at each boundary: Epoch VIII
+    // the first column fully past the edge (1530..1540 wide), a sliver (1541..1665), whole (1667 up).
+    let (mut shown, mut hidden, mut past) = (0, 0, 0);
+    let app = app();
+    open(&app, MAINNET);
+    for w in (1526..=1544).chain(1656..=1676) {
+        let w = w as f32;
+        app.window().set_size(slint::LogicalSize::new(w, 3200.0));
+        settle(&app);
+        let (left, right) = strip_viewport(&app, w);
+        let col = column_on_screen(&app, "Epoch 8");
+        past += usize::from(col.is_none());
+        let Some(whole) = whole_in(col, left, right) else {
+            continue;
+        };
+        let edges = edge_buttons(&app);
+        assert_eq!(
+            edges.len(),
+            usize::from(!whole),
+            "width {w}: Epoch 8 whole={whole}: {edges:#?}"
+        );
+        if whole {
+            shown += 1;
+        } else {
+            hidden += 1;
+        }
+    }
+    assert!(
+        shown > 5 && hidden > 10 && past > 3,
+        "{shown} whole, {hidden} not, {past} fully past the edge"
+    );
+}
+
+/// MAINNET's Overview at this width, scrolled to Epoch VIII by its indicator: is Epoch I whole,
+/// is any of it on screen, and how many indicators name it on the left. (One app per process: each case is its own test.)
+fn left_edge_after_scrolling_to_the_end(w: f32) -> (bool, bool, usize) {
+    let app = app();
+    app.window().set_size(slint::LogicalSize::new(w, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    let (left, right) = strip_viewport(&app, w);
+    let to_right: Vec<_> = edge_buttons(&app)
+        .into_iter()
+        .filter(|n| n.label.contains(" \u{2192} "))
+        .collect();
+    assert_eq!(to_right.len(), 1, "width {w}: {to_right:#?}");
+    by_label(&app, &to_right[0].label).invoke_accessible_default_action();
+    settle(&app);
+    let col = column_on_screen(&app, "Epoch 1");
+    let on_screen = col.is_some();
+    let whole = whole_in(col, left, right)
+        .unwrap_or_else(|| panic!("width {w}: Epoch 1 is on the edge's tolerance"));
+    let lefts = edge_buttons(&app)
+        .into_iter()
+        .filter(|n| n.label.starts_with("\u{2190} Epoch I:"))
+        .count();
+    (whole, on_screen, lefts)
+}
+
+#[test]
+fn overview_edge_indicator_left_names_an_epoch_fully_past_the_edge() {
+    // Review s2 I2: after the scroll to Epoch VIII at 1400 wide, Epoch I is the first column
+    // fully past the left edge (not a sliver): its indicator shows.
+    assert_eq!(
+        left_edge_after_scrolling_to_the_end(1400.0),
+        (false, false, 1)
+    );
+}
+
+#[test]
+fn overview_edge_indicator_left_names_an_epoch_clipped_to_a_sliver() {
+    // Review s2 I2: at 1480 wide the same scroll leaves Epoch I clipped on the left: it shows.
+    assert_eq!(
+        left_edge_after_scrolling_to_the_end(1480.0),
+        (false, true, 1)
+    );
+}
+
+#[test]
+fn overview_edge_indicator_left_is_silent_once_the_epoch_is_whole() {
+    // Review s2 I2: at 1560 wide the same scroll leaves Epoch I whole: no indicator.
+    assert_eq!(
+        left_edge_after_scrolling_to_the_end(1560.0),
+        (true, true, 0)
+    );
+}
+
+/// The width of `text` set in `face` at `size` px: the sum of its glyphs' advances.
+fn set_width(face: &common::Face, text: &str, size: f32) -> f32 {
+    use skrifa::instance::{LocationRef, Size};
+    use skrifa::{FontRef, MetadataProvider};
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("ui/fonts")
+        .join(&face.file);
+    let data = std::fs::read(path).unwrap();
+    let font = FontRef::new(&data).unwrap();
+    let metrics = font.glyph_metrics(Size::new(size), LocationRef::default());
+    text.chars()
+        .map(|c| {
+            let g = font
+                .charmap()
+                .map(c)
+                .unwrap_or_else(|| panic!("no glyph {c:?}"));
+            metrics.advance_width(g).unwrap()
+        })
+        .sum()
+}
+
+#[test]
+fn overview_column_shows_a_seven_digit_lock_whole_at_the_minimum_width() {
+    // Review s1 I-2: at the strip's minimum column width (1480 wide: the strip scrolls) a column's
+    // own lock "block 1,051,800" set in IBM Plex Mono 12 px is 108 px; it must not be wider than
+    // the Text's own box, or the last digit is cut off ("block 1,051,80").
+    let app = app();
+    app.window()
+        .set_size(slint::LogicalSize::new(1480.0, 3200.0));
+    open(&app, MAINNET);
+    settle(&app);
+    let faces = common::faces();
+    let locks: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.text.starts_with("block ") && t.text.len() == "block 1,051,800".len())
+        .collect();
+    assert!(locks.len() >= 5, "the 7-digit locks: {locks:#?}");
+    for t in locks {
+        let face = common::face_for(
+            &faces,
+            t.family.as_deref().unwrap(),
+            t.weight.unwrap_or(400),
+        )
+        .expect("the face");
+        let want = set_width(face, &t.text, t.size.unwrap());
+        assert!(
+            want <= t.rect.2,
+            "{:?} is {want} px set, its box is {} px wide",
+            t.text,
+            t.rect.2
+        );
+    }
+}
+
+#[test]
+fn overview_edge_indicators_fill_the_strip_when_it_is_narrow() {
+    // Review s2 I3: under 560 px the two buttons stack, each the strip's width; side by side each
+    // would be under 56 px wide at the narrowest and clip the deadline. At 600 wide the strip is
+    // about 530 px and the right indicator spans it; at 700 (about 600 px) it is half of it.
+    let app = app();
+    open(&app, MAINNET);
+    for (w, stacked) in [(600.0_f32, true), (700.0, false)] {
+        app.window().set_size(slint::LogicalSize::new(w, 3200.0));
+        settle(&app);
+        let edges = edge_buttons(&app);
+        assert_eq!(edges.len(), 1, "width {w}: {edges:#?}");
+        let b = &edges[0];
+        assert_eq!(b.w > 450.0, stacked, "width {w}: {b:?}");
+    }
+}

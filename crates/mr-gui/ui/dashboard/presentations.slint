@@ -3,10 +3,11 @@ import { WalletEntry } from "wallet-entry.slint";
 import { EpochRegister } from "epoch-register.slint";
 import { RefugeLabel } from "refuge-label.slint";
 import { StationMap } from "station-map.slint";
+import { EdgeBar } from "edge-bar.slint";
 // Alternate presentations consume the grid's read model. All wallet actions go
 // through the same shell callback as the timeline.
 import { Theme } from "../theme.slint";
-import { GridPanel, GridBridge } from "grid.slint";
+import { GridPanel, GridBridge, GridEdgeInfo } from "grid.slint";
 import { ShellBridge } from "../bridge.slint";
 import { IceButton, CalendarIcon, StopwatchIcon, Heading } from "../widgets.slint";
 
@@ -49,6 +50,20 @@ component EpochMatrix inherits VerticalLayout {
     property <length> col-width: (root.available - root.label-width) / max(1, root.count);
     spacing: root.tiles ? Theme.sp-12 : Theme.sp-4;
     property <bool> reordering;
+    // Brian 2026-12-04: a warned epoch on another page gets an edge indicator on its side.
+    property <GridEdgeInfo> edges: GridBridge.page-edges(GridBridge.rows, GridBridge.footer, root.first-column, root.first-column + root.count - 1);
+    // Bring footer epoch `i` (cell k, e) into the page and give its cell the focus.
+    function bring(i: int, k: int, e: int) {
+        root.requested = i < root.first-column ? i : i - root.capacity + 1;
+        GridBridge.focus-k = k;
+        GridBridge.focus-e = e;
+    }
+    EdgeBar {
+        info: root.edges;
+        active: GridBridge.any-warn && GridBridge.footer.length > root.capacity;
+        go-left => { root.bring(root.edges.left-i, root.edges.left-k, root.edges.left-e); }
+        go-right => { root.bring(root.edges.right-i, root.edges.right-k, root.edges.right-e); }
+    }
     if !GridBridge.single && root.available < 700px: OrderMenu { expanded <=> root.reordering; }
     HorizontalLayout {
         VerticalLayout {
@@ -217,5 +232,16 @@ export component DashboardPresentation inherits VerticalLayout {
         }
         Rectangle { row: 0; col: 2; horizontal-stretch: 1; }
     }
-    if Theme.map && !Theme.station-map: GridPanel { }
+    if Theme.map && !Theme.station-map: VerticalLayout {
+        spacing: Theme.sp-8;
+        // Brian 2026-12-04: a warned epoch scrolled out of the track gets an edge indicator on its side.
+        property <GridEdgeInfo> edges: GridBridge.x-edges(GridBridge.rows, GridBridge.scroll-x, GridBridge.scroll-x + GridBridge.track-w - 228px);
+        EdgeBar {
+            info: parent.edges;
+            active: GridBridge.any-warn && GridBridge.scroll-width > GridBridge.track-w - 104px;
+            go-left => { GridBridge.focus-k = parent.edges.left-k; GridBridge.focus-e = parent.edges.left-e; }
+            go-right => { GridBridge.focus-k = parent.edges.right-k; GridBridge.focus-e = parent.edges.right-e; }
+        }
+        GridPanel { }
+    }
 }
