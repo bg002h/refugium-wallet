@@ -641,24 +641,46 @@ pub(crate) fn walk_via(paper: bool, layout: Option<drill::Layout>, gui: Option<&
     assert!(status, "the helper did not exit successfully");
 }
 
-fn check_public_file(path: &std::path::Path, canaries: &[&str]) {
-    let data = std::fs::read(path).unwrap();
-    let compact: Vec<u8> = data
+fn normalized_canary(bytes: &[u8]) -> Vec<u8> {
+    bytes
         .iter()
-        .copied()
         .filter(|b| !b.is_ascii_whitespace())
-        .collect();
-    for canary in canaries {
-        let expected: Vec<u8> = canary
-            .bytes()
-            .filter(|b| !b.is_ascii_whitespace())
-            .collect();
-        assert!(expected.len() >= 32);
-        assert!(
-            !compact.windows(expected.len()).any(|w| w == expected),
-            "secret in public exchange artifact"
-        );
-    }
+        .map(u8::to_ascii_lowercase)
+        .collect()
+}
+
+fn public_contains_canary(bytes: &[u8], canaries: &[&str]) -> bool {
+    let public = normalized_canary(bytes);
+    canaries.iter().any(|canary| {
+        let secret = normalized_canary(canary.as_bytes());
+        assert!(secret.len() >= 32);
+        public.windows(secret.len()).any(|w| w == secret)
+    })
+}
+
+#[test]
+fn public_canary_detects_case_and_layout_changes() {
+    let phrase = "canyon magenta mailbox orbit fuchsia marigold";
+    let flips = "HTHTTHTTHHTHTHHTHTTHTTHHHHTHTHHTHTT";
+    assert!(public_contains_canary(
+        b"plate CANYON MAGENTA\nMAILBOX ORBIT FUCHSIA MARIGOLD",
+        &[phrase, flips]
+    ));
+    assert!(public_contains_canary(
+        flips.to_ascii_lowercase().as_bytes(),
+        &[phrase, flips]
+    ));
+    assert!(!public_contains_canary(
+        b"public helper receipt",
+        &[phrase, flips]
+    ));
+}
+
+fn check_public_file(path: &std::path::Path, canaries: &[&str]) {
+    assert!(
+        !public_contains_canary(&std::fs::read(path).unwrap(), canaries),
+        "secret in public exchange artifact"
+    );
 }
 
 fn check_public_files(dir: &std::path::Path, canaries: &[&str]) {

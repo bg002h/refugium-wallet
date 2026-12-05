@@ -175,4 +175,36 @@ fn fresh_profile_reads_public_plates() {
     settle(&r.app);
     assert!(b.get_watch_enabled());
     assert_eq!(b.get_set_id().as_str(), id);
+    // Derive the verification receipt solely from the checked Restore model.
+    // The issuer's address oracle is read only by the external test driver.
+    let request = r.restore.with_model(|m| {
+        m.export_request(refugium_node::node::Tip {
+            blocks: 324700,
+            mediantime: 1790985000,
+        })
+        .unwrap()
+    });
+    let exported = mr_codec::api::export(
+        request,
+        mr_codec::api::Network::Signet,
+        &mut mr_codec::api::ScriptedIo::new(""),
+    )
+    .result
+    .unwrap()
+    .1;
+    let live: Vec<_> = exported.iter().filter(|entry| !entry.discovery).collect();
+    assert_eq!(live.len(), 2);
+    assert!(!live[0].change && live[1].change);
+    let recovered: Vec<_> = live
+        .into_iter()
+        .map(|entry| {
+            mr_codec::export::addresses(&entry.descriptor, [0, 1], mr_codec::api::Network::Regtest)
+                .unwrap()
+        })
+        .collect();
+    std::fs::write(
+        source.join("observed.json"),
+        serde_json::to_vec(&recovered).unwrap(),
+    )
+    .unwrap();
 }
