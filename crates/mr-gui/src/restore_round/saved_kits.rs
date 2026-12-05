@@ -37,12 +37,12 @@ impl SavedKits {
         // The Create controller may itself be refreshing Restore. Close after
         // that redraw, and only if the old saved viewer is still displayed.
         if b.get_saved_view_open() {
-            let weak = app.as_weak();
-            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-                if let Some(a) = weak.upgrade()
-                    && a.global::<RestoreBridge>().get_saved_view_open()
-                {
-                    a.global::<CreateBridge>().invoke_close_public_kit();
+            b.set_saved_view_open(false);
+            app.global::<CreateBridge>().set_public_kit_open(false);
+            let _ = app.as_weak().upgrade_in_event_loop(|app| {
+                let create = app.global::<CreateBridge>();
+                if !create.get_public_kit_open() {
+                    create.invoke_close_public_kit();
                 }
             });
         }

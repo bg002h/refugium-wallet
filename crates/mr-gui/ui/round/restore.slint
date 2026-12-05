@@ -633,7 +633,7 @@ export component RestoreScreen inherits Rectangle {
                     key: root.step;
                     padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
-                    VerticalLayout { visible: root.viewing-kit; @children }
+                    @children
                     if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
                         NodeForm {
