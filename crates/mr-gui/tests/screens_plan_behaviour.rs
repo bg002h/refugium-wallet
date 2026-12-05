@@ -565,7 +565,7 @@ fn script_read_conf(sc: &ScriptedCore, trusted: &str, untrusted: &str, conf: u64
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": {conf}, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
@@ -1972,7 +1972,7 @@ fn script_read_two(sc: &ScriptedCore) {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
@@ -2574,7 +2574,7 @@ fn script_send_build(sc: &ScriptedCore) {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
@@ -3326,7 +3326,7 @@ fn scpp_walk_refresh() {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
@@ -3481,7 +3481,7 @@ fn scpp_walk_move_forward() {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
@@ -4754,7 +4754,7 @@ fn arc218_m2_stepper_one_label_per_step() {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };

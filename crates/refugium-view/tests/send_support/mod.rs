@@ -196,7 +196,7 @@ pub fn out_desc(
     format!(
         "{{\"txid\": \"{}\", \"vout\": {vout}, \"address\": \"tb1qx\", \"amount\": {amount}, \
          \"confirmations\": {confirmations}, \"spendable\": false, \"solvable\": true, {desc}\
-         \"parent_descs\": [{}], \"safe\": true}}",
+         \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
         txid(n),
         parents.join(", ")
     )

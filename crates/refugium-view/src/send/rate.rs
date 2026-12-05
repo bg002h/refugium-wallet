@@ -113,6 +113,7 @@ pub(crate) fn estimate_fee(rate_milli: u64, vsize: u64) -> Option<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bitcoin::hashes::Hash;
 
     const G: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
     const G2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
@@ -143,7 +144,7 @@ mod tests {
         let v: Vec<u64> = (1..=4)
             .map(|n| estimate_vsize(n, &desc()).unwrap())
             .collect();
-        assert_eq!(v, [132, 211, 289, 368]);
+        assert_eq!(v, [133, 211, 290, 369]);
     }
 
     /// Step 1's estimate is not below the size Core funds at (its largest satisfaction).
@@ -159,6 +160,45 @@ mod tests {
             let core = (fixed + (41 * 4 + max) * n as u64).div_ceil(4);
             let est = estimate_vsize(n, &c).unwrap();
             assert!(est >= core, "n={n}: {est} < {core}");
+        }
+    }
+
+    /// cx1205 rwb-3a: the estimate is not below the virtual size of a real serialized
+    /// transaction whose inputs carry the worst-case witness of this descriptor.
+    #[test]
+    fn cx1205_rwb3_estimate_not_below_serialized() {
+        use bitcoin::{Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Witness};
+        let c = desc();
+        let d = Descriptor::<DefiniteDescriptorKey>::from_str(&c).unwrap();
+        let ws = d.explicit_script().unwrap();
+        let spk = d.script_pubkey();
+        let mut wit = Witness::new();
+        wit.push([1u8; 72]); // the second branch's signature (71 DER + sighash)
+        wit.push([]); // the first branch's dissatisfaction
+        wit.push(ws.as_bytes());
+        for n in 1..=4usize {
+            let tx = Transaction {
+                version: bitcoin::transaction::Version::TWO,
+                lock_time: bitcoin::absolute::LockTime::ZERO,
+                input: (0..n)
+                    .map(|i| TxIn {
+                        previous_output: OutPoint::new(
+                            bitcoin::Txid::from_byte_array([i as u8; 32]),
+                            0,
+                        ),
+                        script_sig: ScriptBuf::new(),
+                        sequence: Sequence::ENABLE_RBF_NO_LOCKTIME,
+                        witness: wit.clone(),
+                    })
+                    .collect(),
+                output: vec![TxOut {
+                    value: Amount::from_sat(1),
+                    script_pubkey: spk.clone(),
+                }],
+            };
+            let real = tx.vsize() as u64;
+            let est = estimate_vsize(n, &c).unwrap();
+            assert!(est >= real, "n={n}: estimate {est} < serialized {real}");
         }
     }
 }

@@ -211,7 +211,7 @@ fn script_read(sc: &ScriptedCore) {
         format!(
             "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
              \"confirmations\": 2, \"spendable\": false, \"solvable\": true, \
-             \"parent_descs\": [{}], \"safe\": true}}",
+             \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
             json!(parent)
         )
     };
