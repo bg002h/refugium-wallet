@@ -430,6 +430,8 @@ fn write_direct(path: &Path, bytes: &[u8]) -> io::Result<()> {
 /// (45, SMB and some FUSE volumes), a plain `fsync(2)` whose result stands (architect-me41-s1-i1;
 /// mnemonic-io-lib 0.1.5 `sync_temp`).
 fn sync_export(f: &File) -> io::Result<()> {
+    #[cfg(test)]
+    tests::EVENTS.with(|e| e.borrow_mut().push("sync"));
     full_sync_or_plain(cfg!(target_vendor = "apple"), f.sync_all(), || {
         plain_fsync(f)
     })
@@ -476,6 +478,8 @@ impl FileOps for StdOps {
         )))
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        #[cfg(test)]
+        tests::EVENTS.with(|e| e.borrow_mut().push("rename"));
         fs::rename(from, to)
     }
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
@@ -1247,6 +1251,12 @@ pub const KNOWN_KINDS: &[u16] = &[
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// Test seam (rw#254 s2 I1): the order of `sync_export` and `StdOps::rename` calls on this thread.
+        pub(super) static EVENTS: std::cell::RefCell<Vec<&'static str>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
     #[cfg(unix)]
     fn mode_of(p: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
@@ -1270,6 +1280,18 @@ mod tests {
         write_private(&old, b"xy").unwrap();
         assert_eq!(fs::read(&old).unwrap(), b"xy", "replaced whole");
         assert_eq!(mode_of(&old), 0o600, "an existing file is tightened");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rwa1_export_temp_is_synced_before_the_replace() {
+        let dir = std::env::temp_dir().join(format!("wps-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        EVENTS.with(|e| e.borrow_mut().clear());
+        write_private(&dir.join("x.txt"), b"abc").unwrap();
+        let seen = EVENTS.with(|e| e.borrow().clone());
+        assert_eq!(seen, ["sync", "rename"], "sync the temp file, then replace");
         let _ = fs::remove_dir_all(&dir);
     }
 
