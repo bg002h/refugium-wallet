@@ -873,3 +873,44 @@ fn stop_3_result_missing_field_is_http_200() {
         );
     }
 }
+
+/// A Connect on `network` over a fake Core of `version` on `chain`, no challenge field.
+fn connect_pre_29(network: refugium_node::node::Network, version: u64, chain: &str) -> Node {
+    let server = FakeHttp::start();
+    server.push(Answer::result(networkinfo(version)));
+    let mut bci = bci_with(json!({"chain": chain}));
+    bci.as_object_mut().unwrap().remove("signet_challenge");
+    server.push(Answer::result(bci));
+    server.push(Answer::result(json!([])));
+    let mut node = Node::new(network, support::cookie(chain, "__cookie__:aaaa"));
+    node.edit_port(&server.port().to_string());
+    support::connect(&mut node, &FakeClock::new());
+    node
+}
+
+#[test]
+fn pre_29_testnet4_shows_no_challenge_line() {
+    let node = connect_pre_29(
+        refugium_node::node::Network::testnet4(),
+        280_000,
+        "testnet4",
+    );
+    assert_eq!(node.state(), &NodeState::Synced);
+    assert_eq!(node.challenge_line(), None);
+}
+
+#[cfg(feature = "test-regtest")]
+#[test]
+fn pre_29_regtest_shows_challenge_not_shown_line() {
+    let node = connect_pre_29(refugium_node::node::Network::regtest(), 260_000, "regtest");
+    assert_eq!(
+        node.state(),
+        &NodeState::Synced,
+        "{:?}",
+        node.state().text()
+    );
+    assert_eq!(
+        node.challenge_line(),
+        Some(refugium_node::checks::CHALLENGE_NOT_SHOWN)
+    );
+}
