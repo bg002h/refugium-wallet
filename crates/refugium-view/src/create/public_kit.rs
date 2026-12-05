@@ -8,6 +8,8 @@ use std::collections::BTreeSet;
 pub struct PublicKit {
     /// Public recipient or role name printed above the kit.
     pub title: String,
+    /// The title line the exported file carries: role tokens, never a name (STOP-5 (a)).
+    pub file_title: String,
     /// Display and export order.
     pub records: Vec<PublicKitRecord>,
 }
@@ -49,7 +51,7 @@ impl PublicKit {
                 out.push('\n');
             }
         };
-        comment(&self.title, &mut out);
+        comment(&self.file_title, &mut out);
         for row in &self.records {
             comment(&row.label, &mut out);
             if let Some(seat) = row.seat {
@@ -113,6 +115,7 @@ impl CreateModel {
         append_seat_records(&mut records, &kit.notes, &mint.set_id, &mut seats, &[])?;
         Some(PublicKit {
             title: kit.title.clone(),
+            file_title: kit.file_title(),
             records,
         })
     }

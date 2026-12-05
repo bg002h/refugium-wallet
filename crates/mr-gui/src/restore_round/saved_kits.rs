@@ -106,6 +106,7 @@ fn fallback(source: &SavedPublicReference) -> Option<PublicKit> {
     }
     (!records.is_empty()).then(|| PublicKit {
         title: "Saved wallet records (all available seats)".into(),
+        file_title: "Saved wallet records (all available seats)".into(),
         records,
     })
 }

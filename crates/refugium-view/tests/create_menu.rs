@@ -8190,3 +8190,33 @@ fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
     assert!(e.contains("different wallet policy"), "{e}");
     assert!(m.plates().is_empty());
 }
+
+#[test]
+fn walk1205_p1_public_kit_file_holds_the_role_title_never_the_name() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    let saved = PublicKit::from_saved(&notes, &held);
+    for (i, card) in cards.iter().enumerate() {
+        let live = model.public_kit(i).unwrap();
+        // on screen the title stays the holder's name
+        assert_eq!(live.title, card.title, "recipient {i}");
+        for kit in [&live, &saved[i]] {
+            let text = kit.text();
+            let line2 = text.lines().nth(1).unwrap();
+            let want = format!("# {}'s kit", card.token);
+            assert!(line2.starts_with(&want), "recipient {i}: {line2}");
+            for name in ["Alice", "Bob", "Carol", "Dave"] {
+                assert!(
+                    !text.contains(name),
+                    "recipient {i} file holds {name}: {text}"
+                );
+            }
+        }
+    }
+}
