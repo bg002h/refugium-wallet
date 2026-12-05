@@ -1888,9 +1888,12 @@ fn w2_wire_phone_closing_and_watch() {
         v.lines
     );
     // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
+    assert!(!b.get_closing_pass(), "no pass glyph before the result");
     write_i9(&r, true);
     press(&r, "Read the closing result");
     assert!(shows_line(&r.app, W2_C_05));
+    // walk1205_p5: the passed check wears the pass glyph, not the warning triangle.
+    assert!(b.get_closing_pass());
     assert!(!has_label(&r.app, "Read the closing result"));
     assert!(shows_line(&r.app, W2_W_01));
     let spend = common::by_label(&r.app, "Spend from this computer");
@@ -1920,6 +1923,7 @@ fn w2_wire_phone_closing_and_watch() {
     // Step 6 shows the result too, not the choice.
     assert!(b.invoke_open_step(6));
     assert!(shows_line(&r.app, W2_C_05));
+    assert!(b.get_closing_pass(), "step 6 shows the pass glyph too");
     drop(d);
 }
 

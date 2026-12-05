@@ -535,6 +535,7 @@ export global CreateBridge {
     // W2-12's closing check (steps 5 and 6): its lines, and its action (empty: none).
     in property <[string]> closing-lines;
     in property <string> closing-action;
+    in property <bool> closing-pass;
     callback closing-do();
     // W2-13: spend or watch. `sw-shown` after W2-C-05; `sw-accounts` empty before Watch only;
     // `sw-none-chosen` after "None of these". choose-account: the position in the four, -1 none.
@@ -2393,7 +2394,12 @@ component PhoneBlock inherits VerticalLayout {
 // the closing file again" while one is offered.
 component ClosingBlock inherits VerticalLayout {
     spacing: Theme.sp-8;
-    for l in CreateBridge.closing-lines: SelectableNotice { text: l; }
+    for l in CreateBridge.closing-lines: SelectableNotice {
+        text: l;
+        icon: CreateBridge.closing-pass ? WizIcons.check : "M12 3 L22 20 H2 Z M12 9.5 V14 M12 16.8 V17.2";
+        icon-color: CreateBridge.closing-pass ? Theme.ice : Theme.amber;
+        color: CreateBridge.closing-pass ? Theme.text : Theme.amber;
+    }
     if CreateBridge.closing-action != "": HorizontalLayout {
         alignment: start;
         IceButton {

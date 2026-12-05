@@ -193,6 +193,7 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
     b.set_closing_lines(strings_of(
         v.as_ref().map_or(Vec::new(), |v| v.lines.clone()),
     ));
+    b.set_closing_pass(v.as_ref().is_some_and(|v| v.pass));
     b.set_closing_action(
         v.and_then(|v| v.actions.first().copied())
             .unwrap_or("")
