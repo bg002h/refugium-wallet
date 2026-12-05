@@ -27,6 +27,8 @@ pub mod check;
 mod draft;
 pub mod lock_diag;
 pub mod run;
+mod scan;
+pub use scan::MAX_SCAN_BYTES;
 pub mod scan_record;
 pub mod texts;
 mod watch;
@@ -181,6 +183,8 @@ pub struct RestoreModel {
     /// The kit notes of the finished setup that filled the inputs: where the
     /// title line gets a refuge's name. Dropped with any change of the card.
     kit_notes: Option<String>,
+    /// Immutable reference at open. Scanner imports never become physical-check expectations.
+    saved_reference: Option<std::sync::Arc<SavedPublicReference>>,
     /// Whether the card's later one-key paths are known to be heirs': a
     /// finished setup made from a preset (D24-E38). Dropped with the card.
     roles_known: bool,
@@ -212,6 +216,15 @@ pub struct HeldInputs {
     pub plates: Vec<String>,
     /// One value per seat check.
     pub seat_checks: Vec<String>,
+}
+
+/// Immutable original public material of a saved finished wallet.
+#[derive(Debug)]
+pub struct SavedPublicReference {
+    /// Original mint notes with recipient allocations.
+    pub notes: String,
+    /// Card and Restore entries recorded when the file was opened.
+    pub inputs: HeldInputs,
 }
 
 fn call_panel(call: Call, c: &check::Called) -> CallPanel {
@@ -315,6 +328,15 @@ fn seat_check_check(raw: &str) -> SeatCheckCheck {
 }
 
 impl RestoreModel {
+    /// Public source for the open setup while its card and digest still match.
+    pub fn saved_public_reference(&self) -> Option<&std::sync::Arc<SavedPublicReference>> {
+        self.saved_reference.as_ref().filter(|r| {
+            !self.held()
+                && self.card_values() == r.inputs.card
+                && self.digest_value().as_deref().unwrap_or_default() == r.inputs.digest
+        })
+    }
+
     /// A new Restore: step 1, no input, no result.
     pub fn new() -> Self {
         RestoreModel {

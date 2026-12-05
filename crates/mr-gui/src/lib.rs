@@ -17,6 +17,7 @@ mod designs;
 pub mod diagnostics;
 pub mod grid_round;
 pub mod help;
+mod kit_readback;
 pub mod launcher;
 pub mod libcheck;
 pub mod message_child;

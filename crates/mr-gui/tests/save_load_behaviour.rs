@@ -35,7 +35,8 @@ use refugium_view::saveload::file::{
     lock_path,
 };
 use refugium_view::saveload::format::{
-    Item, KIND_CREATE_DRAFT, KIND_NAME, KdfParams, Password, Record,
+    Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_NAME, KIND_PLATE,
+    KIND_SEAT_CHECK, KdfParams, Password, Record,
 };
 use refugium_view::saveload::texts;
 use serde_json::json;
@@ -2326,6 +2327,16 @@ fn sl5_gui_reopen_question() {
     settle(&app);
     assert_eq!(route(&app), Route::Restore);
     assert_eq!(app.global::<RestoreBridge>().get_step(), 3);
+    // An older setup without saved plates can reconstruct the public data
+    // from its original kit notes. Opening it never checks a physical copy.
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let restore = app.global::<RestoreBridge>();
+    assert!(slint::Model::row_count(&restore.get_saved_kit_titles()) > 0);
+    restore.invoke_view_saved_kit(0);
+    assert!(app.global::<CreateBridge>().get_public_kit_open());
+    assert!(!app.global::<mr_gui::ui::KitReadbackBridge>().get_active());
+    press(&app, "Close public kit");
     request_close(&app);
     assert!(!app.window().is_visible());
     drop(app);
@@ -4316,4 +4327,176 @@ fn c3e_g5_7_open_saved_work_row_layout() {
         one.y,
         one.y + one.h
     );
+}
+
+// ---- rw#248 review s2 I4, I5: the saved public kits follow the open wallet ----
+
+/// The restore set of mnemonic-refugium `design/SPEC_mr_codec_api.md` section 8.3, as an older
+/// setup file holds it (no notes of its mint).
+const OLDER_CARD: &str =
+    "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const OLDER_DIGEST: &str = "688c769b7ed82cee";
+const OLDER_PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
+const OLDER_PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
+const OLDER_SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
+const OLDER_SC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+
+/// A window whose Restore holds the wallet minted in Create and saved to a file: the
+/// notes of its mint are in the file, so its public kits are rebuilt per recipient.
+fn saved_wallet_in_restore(name: &str) -> AppWindow {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    drop(app);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press_id(&app, "SlReopenQuestion::reopen-restore");
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    app
+}
+
+#[test]
+fn s2_red_saved_kits_and_their_viewer_go_when_the_saved_wallet_changes() {
+    let app = saved_wallet_in_restore("s2_kits_change");
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let restore = app.global::<RestoreBridge>();
+    let create = app.global::<CreateBridge>();
+    assert!(slint::Model::row_count(&restore.get_saved_kit_titles()) > 0);
+    restore.invoke_view_saved_kit(0);
+    assert!(create.get_public_kit_open());
+    assert!(restore.get_saved_view_open());
+    // The saved reference no longer holds (the digest differs from the file's).
+    restore.invoke_edit_digest("0000000000000000".into());
+    settle(&app);
+    assert_eq!(slint::Model::row_count(&restore.get_saved_kit_titles()), 0);
+    assert!(!restore.get_saved_view_open(), "saved viewer stayed open");
+    assert!(!create.get_public_kit_open(), "kit viewer stayed open");
+    // The old wallet's kits cannot be opened from a stale list either.
+    restore.invoke_view_saved_kit(0);
+    settle(&app);
+    assert!(
+        !create.get_public_kit_open(),
+        "a kit of the old wallet opened"
+    );
+}
+
+#[test]
+fn s2_red_a_saved_kits_result_for_a_wallet_no_longer_open_is_dropped() {
+    let app = saved_wallet_in_restore("s2_kits_stale");
+    let restore = app.global::<RestoreBridge>();
+    press(&app, "Get public records from this wallet");
+    // The reference changes before the worker's result is delivered.
+    restore.invoke_edit_digest("0000000000000000".into());
+    settle(&app);
+    assert_eq!(
+        slint::Model::row_count(&restore.get_saved_kit_titles()),
+        0,
+        "kits of the old wallet were accepted"
+    );
+    assert!(!restore.get_saved_kits_busy());
+}
+
+const FALLBACK_TITLE: &str = "Saved wallet records (all available seats)";
+
+#[test]
+fn s2_red_saved_kits_show_the_all_seats_fallback_only_without_mint_notes() {
+    // With the mint's notes in the file, every kit is one recipient's: no all-seats kit.
+    let app = saved_wallet_in_restore("s2_fallback_with_notes");
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let restore = app.global::<RestoreBridge>();
+    let titles = restore.get_saved_kit_titles();
+    assert!(slint::Model::row_count(&titles) > 1);
+    assert!(
+        slint::Model::iter(&titles).all(|t| t != FALLBACK_TITLE),
+        "the all-seats kit is shown beside the recipients' kits"
+    );
+    drop(app);
+
+    // An older setup: the card, digest, plates and seat checks, but no notes of its mint.
+    let dir = root("s2_fallback_no_notes");
+    let knobs = Arc::new(Knobs::default());
+    let path = dir.join("home").join("older.dat");
+    let plate = |text: &str| Record {
+        kind: KIND_PLATE,
+        tier: 1,
+        data: text.as_bytes().to_vec(),
+    };
+    let record = |kind, text: &str| Record {
+        kind,
+        tier: 2,
+        data: text.as_bytes().to_vec(),
+    };
+    let records = vec![
+        record(KIND_CARD_TEXT, OLDER_CARD),
+        record(KIND_CARD_DIGEST, OLDER_DIGEST),
+        record(KIND_NAME, "Older wallet"),
+        plate(&format!("@0={OLDER_PLATE0}")),
+        plate(&format!("@1={OLDER_PLATE1}")),
+        Record {
+            kind: KIND_SEAT_CHECK,
+            tier: 1,
+            data: OLDER_SC0.as_bytes().to_vec(),
+        },
+        Record {
+            kind: KIND_SEAT_CHECK,
+            tier: 1,
+            data: OLDER_SC1.as_bytes().to_vec(),
+        },
+    ];
+    drop(
+        OpenFile::create(
+            &services(&dir, &knobs, true),
+            &path,
+            Password::new(PW),
+            3,
+            records,
+        )
+        .unwrap(),
+    );
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    assert_eq!(route(&app), Route::Restore);
+    let restore = app.global::<RestoreBridge>();
+    // The setup opens on its result (step 6); the picker is on steps 2 to 5.
+    assert!(restore.invoke_open_step(5));
+    settle(&app);
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let titles: Vec<_> = slint::Model::iter(&restore.get_saved_kit_titles()).collect();
+    assert_eq!(titles, [FALLBACK_TITLE]);
+    restore.invoke_view_saved_kit(0);
+    settle(&app);
+    let create = app.global::<CreateBridge>();
+    assert!(create.get_public_kit_open());
+    // Every record is one of the saved inputs (the two parts of each plate apart).
+    let mut want: Vec<String> = vec![
+        OLDER_CARD.to_owned(),
+        format!("card digest: {OLDER_DIGEST}"),
+        format!("--seat-check {OLDER_SC0}"),
+        format!("--seat-check {OLDER_SC1}"),
+    ];
+    want.extend(
+        OLDER_PLATE0
+            .split_whitespace()
+            .chain(OLDER_PLATE1.split_whitespace())
+            .map(str::to_owned),
+    );
+    let mut got: Vec<String> = slint::Model::iter(&create.get_public_kit_rows())
+        .map(|r| r.value.to_string())
+        .collect();
+    want.sort();
+    got.sort();
+    assert_eq!(got, want);
 }

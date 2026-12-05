@@ -8056,3 +8056,137 @@ fn rw241_s2_i6_a_combined_draft_load_refuses_a_forged_sitting_block() {
         v["sitting"]["exported_to"] = json!("/somewhere/plan.txt");
     }));
 }
+
+#[test]
+fn u10_export_reconstructs_each_recipient_from_saved_mint_notes() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    let saved = PublicKit::from_saved(&notes, &held);
+    assert_eq!(saved.len(), cards.len());
+    let dir = s6_scratch("public-kits");
+    for (i, kit) in saved.iter().enumerate() {
+        let live = model.public_kit(i).unwrap();
+        let values = |kit: &PublicKit| {
+            kit.records
+                .iter()
+                .map(|r| r.value.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(values(kit), values(&live), "recipient {i}");
+        for row in &kit.records {
+            assert!(
+                ["mr1", "mk1", "card digest: ", "--seat-check ", "seat key: "]
+                    .iter()
+                    .any(|t| row.value.starts_with(t))
+            );
+        }
+        assert!(!kit.text().contains("mk encode"));
+        let mut restore = refugium_view::restore::RestoreModel::new();
+        restore
+            .scan_public_records(&Node::new(Network::signet(), resolve()), &kit.text())
+            .unwrap_or_else(|e| panic!("recipient {i} could not scan its public export: {e}"));
+        assert_eq!(
+            restore.card_values().len(),
+            kit.records
+                .iter()
+                .filter(|r| r.value.starts_with("mr1"))
+                .count()
+        );
+        assert_eq!(
+            restore.seat_check_values().len(),
+            kit.records
+                .iter()
+                .filter(|r| r.value.starts_with("--seat-check "))
+                .count()
+        );
+        let path = dir.join(format!("recipient-{i}.txt"));
+        kit.save_new(&path).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), kit.text());
+        assert_eq!(
+            kit.save_new(&path).unwrap_err().kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+    }
+    held.digest = "0000000000000000".into();
+    assert!(PublicKit::from_saved(&notes, &held).is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn s2_red_saved_notes_of_another_wallet_rebuild_nothing() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    assert!(!PublicKit::from_saved(&notes, &held).is_empty(), "control");
+    let set: Vec<_> = notes
+        .lines()
+        .filter(|l| l.trim().starts_with("set id "))
+        .collect();
+    let bad_set = notes.replace(set[0].trim(), "set id 0000000000000000");
+    assert!(
+        PublicKit::from_saved(&bad_set, &held).is_empty(),
+        "notes naming another set id accepted"
+    );
+}
+#[test]
+fn s2_red_saved_notes_with_another_card_digest_rebuild_nothing() {
+    use refugium_view::create::{finish, public_kit::PublicKit};
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let src = model.finish_source().unwrap();
+    let mut held = finish::held_inputs(&src).unwrap();
+    held.plates.clear();
+    held.seat_checks.clear();
+    let notes = model.save_text().unwrap();
+    let bad = notes.replace(
+        &format!("card digest {}:", held.digest),
+        "card digest 0000000000000000:",
+    );
+    assert_ne!(bad, notes, "fixture has a digest line");
+    assert!(
+        PublicKit::from_saved(&bad, &held).is_empty(),
+        "notes naming another card digest accepted"
+    );
+}
+
+#[test]
+fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
+    use refugium_view::restore::RestoreModel;
+    // Another wallet: the four-recipient Vault of `m15d`, a different policy from the
+    // restore set's card.
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let kit = model.public_kit(0).unwrap();
+    let first = kit
+        .records
+        .iter()
+        .find(|r| r.value.starts_with("mk1"))
+        .expect("Alice's kit holds a key plate");
+    // All parts of that one plate, joined as a plate is typed.
+    let plate = kit
+        .records
+        .iter()
+        .filter(|r| r.value.starts_with("mk1") && r.seat == first.seat)
+        .map(|r| r.value.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let n = Node::new(Network::signet(), resolve());
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, support::CARD).unwrap();
+    let e = m
+        .scan_public_records(&n, &format!("@0={plate}"))
+        .unwrap_err();
+    assert!(e.contains("different wallet policy"), "{e}");
+    assert!(m.plates().is_empty());
+}

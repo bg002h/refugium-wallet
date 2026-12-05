@@ -42,6 +42,7 @@ use crate::{diag, worker};
 
 mod late;
 mod phone;
+mod public_kit;
 pub(crate) mod sitting;
 mod sitting_map;
 
@@ -106,6 +107,9 @@ pub(crate) struct Ctl {
     drawn: Shownd,
     /// W2 phase A: "The sitting" section's controller state.
     sit: sitting::SittingUi,
+    kit_reader: crate::kit_readback::ReadbackHandle,
+    public_kit_id: Option<String>,
+    public_kit: Option<create::public_kit::PublicKit>,
 }
 
 pub(crate) type Shared = Rc<RefCell<Ctl>>;
@@ -196,8 +200,22 @@ impl CreateHandle {
         r
     }
 
+    /// Show a recipient kit reconstructed from the open wallet's original Mint notes.
+    pub fn open_saved_public_kit(&self, app: &AppWindow, kit: &create::public_kit::PublicKit) {
+        let mut ctl = self.ctl.borrow_mut();
+        let token: String = kit
+            .title
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let file = format!("public-kit-{token}.txt");
+        public_kit::show(app, &mut ctl, kit.clone(), file, None);
+    }
     /// The route changed: the header's save line reads the new screen's work.
     pub fn route_changed(&self, app: &AppWindow) {
+        if app.global::<CreateBridge>().get_public_kit_open() {
+            public_kit::close(app, &mut self.ctl.borrow_mut());
+        }
         crate::save_load::after_refresh(app, &self.ctl);
     }
 }
@@ -248,8 +266,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
         sit: sitting::SittingUi::new(),
+        kit_reader: crate::kit_readback::install(app),
+        public_kit_id: None,
+        public_kit: None,
     }));
     let b = app.global::<CreateBridge>();
+    public_kit::install(app, &ctl);
     b.set_extra_choices(ModelRc::from(extra_choices));
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
@@ -2283,6 +2305,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     let holds = ctl.save.restore_handle().is_some_and(|r| r.finish_held());
     ctl.model.set_finish_holds(holds);
     let b = app.global::<CreateBridge>();
+    public_kit::close_stale(app, ctl);
     let m = &ctl.model;
     let drawn = &mut ctl.drawn;
     let sit = &ctl.sit;

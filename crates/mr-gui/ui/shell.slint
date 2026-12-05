@@ -9,7 +9,7 @@ import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
 import { CreateWizardScreen } from "wizard/create.slint";
 import { NodeBridge, NodeScreen } from "round/node.slint";
-import { CloseQuestion, CreateBridge, CreateScreen, SittingGuide } from "round/create.slint";
+import { CloseQuestion, CreateBridge, CreateScreen, SittingGuide, PublicKitViewer } from "round/create.slint";
 import { RestoreBridge, RestoreScreen } from "round/restore.slint";
 import { BalanceBridge, BalanceScreen } from "round/balance.slint";
 import { ReceivePicker } from "round/receive_picker.slint";
@@ -496,6 +496,8 @@ export component AppWindow inherits Window {
                     close => { SaveLoadBridge.header-close(); }
                 }
                 restore-screen := RestoreScreen {
+                    viewing-kit: CreateBridge.public-kit-open;
+                    if restore-screen.viewing-kit: PublicKitViewer {}
                     vertical-stretch: 1;
                     step-opened(s) => { if (s != 1) { restore-keys.focus(); } }
                 }

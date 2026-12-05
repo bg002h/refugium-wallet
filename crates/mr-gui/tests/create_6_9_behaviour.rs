@@ -1064,3 +1064,200 @@ fn c69p_e_settings_file_io() {
     assert!(!s::definitions(), "the choice applies for the session");
     assert!(!blocker.join("inside").exists());
 }
+
+/// A keyboard scanner must work without selecting a second field between records.
+#[test]
+fn u10_physical_scanner_keeps_focus_and_counts_only_readback() {
+    use mr_gui::ui::KitReadbackBridge;
+    use slint::platform::{Key, WindowEvent};
+
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let reference = read.get_kit_records();
+    let row = reference
+        .iter()
+        .find(|r| r.value.starts_with("mk1"))
+        .unwrap();
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(read.get_summary().starts_with("0 of "));
+    let send = |text: slint::SharedString| {
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+    };
+    let scan = |text: &str| {
+        for c in text.chars() {
+            send(c.to_string().into());
+        }
+        send(Key::Return.into());
+    };
+    scan("different-public-code");
+    assert!(!read.get_ok());
+    assert!(read.get_notice().contains("No match"));
+    scan(&format!("{}é", row.value));
+    assert!(!read.get_ok(), "a trailing non-ASCII character was ignored");
+    scan(row.value.as_str());
+    assert!(
+        read.get_notice().contains(row.label.as_str()),
+        "{}",
+        read.get_notice()
+    );
+    assert!(read.get_summary().starts_with("1 of "));
+    scan(row.value.as_str());
+    assert!(read.get_notice().starts_with("Already scanned"));
+    send(Key::Return.into());
+    assert!(read.get_summary().starts_with("1 of "));
+    b.invoke_close_public_kit();
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    assert!(!read.get_active());
+    assert!(read.get_summary().starts_with("0 of "));
+}
+
+/// While a physical readback runs, no record's QR can be on the screen, so the scanner
+/// cannot be pointed at the wallet's own screen to satisfy the readback.
+#[test]
+fn readback_hides_screen_qr() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let first = read.get_kit_records().iter().next().unwrap().label;
+    let qr = format!("Show QR · {first}");
+    assert!(has_label(&app, &qr), "QR button present before readback");
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(
+        !has_label(&app, &qr),
+        "a screen QR can be scanned into the physical readback"
+    );
+}
+
+/// A QR opened before the readback starts is taken off the screen when it starts.
+#[test]
+fn readback_hides_an_already_open_screen_qr() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let first = read.get_kit_records().iter().next().unwrap().label;
+    by_label(&app, &format!("Show QR · {first}")).invoke_accessible_default_action();
+    settle(&app);
+    let image = format!("{first} QR code");
+    assert!(has_label(&app, &image), "QR image shown before readback");
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(
+        !has_label(&app, &image),
+        "an open screen QR stays on screen during the readback"
+    );
+}
+
+#[test]
+fn s2_red_kit_qr_encodes_the_record_text() {
+    use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let rows = b.get_public_kit_rows();
+    assert!(rows.row_count() > 0);
+    for r in rows.iter() {
+        let v = r.value.as_str();
+        let img = b.invoke_kit_qr(r.value.clone());
+        let mut scratch = vec![0u8; Version::MAX.buffer_len()];
+        scratch[..v.len()].copy_from_slice(v.as_bytes());
+        let mut out = vec![0u8; scratch.len()];
+        let code = QrCode::encode_binary(
+            &mut scratch,
+            v.len(),
+            &mut out,
+            QrCodeEcc::Medium,
+            Version::MIN,
+            Version::MAX,
+            None,
+            true,
+        )
+        .unwrap();
+        let w = (code.size() + 8) as u32;
+        assert_eq!(img.size().width, w, "QR size for {v}");
+        let px = img.to_rgb8().unwrap();
+        for (i, p) in px.as_slice().iter().enumerate() {
+            let x = (i as u32 % w) as i32 - 4;
+            let y = (i as u32 / w) as i32 - 4;
+            let want = if code.get_module(x, y) { 0 } else { 255 };
+            assert_eq!(p.r, want, "QR module ({x},{y}) of {v}");
+        }
+        assert_eq!(r.value.as_str(), v);
+    }
+    // the shown text file holds the same records
+    let text = b.get_public_kit_text();
+    for r in rows.iter() {
+        assert!(text.contains(r.value.as_str()), "{}", r.value);
+    }
+}
+
+#[test]
+fn s2_red_leaving_create_closes_the_open_kit_and_its_readback() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    assert!(b.get_public_kit_open());
+    assert!(read.get_kit_records().row_count() > 0);
+    app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    settle(&app);
+    assert!(
+        !b.get_public_kit_open(),
+        "kit stayed open after leaving Create"
+    );
+    assert_eq!(
+        read.get_kit_records().row_count(),
+        0,
+        "readback rows survive"
+    );
+    assert_eq!(b.get_public_kit_text().as_str(), "");
+}
+
+#[test]
+fn s2_red_editing_the_wallet_closes_the_open_kit() {
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    assert!(b.get_public_kit_open());
+    let a = Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_set_name(a, "Renamed".into());
+    settle(&app);
+    assert!(
+        !b.get_public_kit_open(),
+        "kit of the old mint stayed open after an edit"
+    );
+    assert_eq!(b.get_public_kit_text().as_str(), "");
+}

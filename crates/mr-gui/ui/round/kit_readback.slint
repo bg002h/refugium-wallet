@@ -1,0 +1,105 @@
+// Physical readback has its own input and checklist. Loading public records as
+// reference data gives the operator a fresh, empty checklist.
+import { Theme } from "../theme.slint";
+import { IceButton, Paging } from "../widgets.slint";
+
+export struct KrRecord { label: string, value: string }
+
+export global KitReadbackBridge {
+    in property <[KrRecord]> kit-records;
+    in property <int> generation;
+    callback begin-readback([KrRecord]);
+    in property <string> summary;
+    in property <[string]> missing;
+    in property <string> notice;
+    in property <bool> ok;
+    in property <bool> active;
+    callback fragment(string) -> bool;
+    callback submit() -> bool;
+    callback cancel-line();
+    callback reset();
+}
+
+export component PublicKitReadback inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    private property <int> generation: -1;
+    private property <bool> running: KitReadbackBridge.active && root.generation == KitReadbackBridge.generation;
+    if KitReadbackBridge.kit-records.length > 0 && !root.running: HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: "Check physical copies";
+            clicked => {
+                KitReadbackBridge.begin-readback(KitReadbackBridge.kit-records);
+                root.generation = KitReadbackBridge.generation;
+            }
+        }
+    }
+    if root.running: VerticalLayout {
+        spacing: Theme.sp-8;
+        Text {
+            text: "Check physical copies";
+            font-family: Theme.body; font-weight: 600;
+            font-size: Theme.body-size; color: Theme.text; wrap: word-wrap;
+        }
+        Text {
+            text: "Scan the public records from paper or steel in any order. End each scan with Enter. Check seed backups in the offline sitting.";
+            font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap;
+        }
+        scanner-frame := Rectangle {
+            min-height: Theme.min-target;
+            border-width: scanner.has-focus ? 2px : 1px;
+            border-color: scanner.has-focus ? Theme.ice : Theme.control-edge;
+            border-radius: Theme.r-10;
+            background: Theme.panel-deep;
+            Text {
+                x: 12px; width: parent.width - 24px;
+                text: scanner.has-focus ? "Ready to scan" : "Select to resume scanning";
+                vertical-alignment: center; font-family: Theme.body;
+                font-size: Theme.body-size; color: Theme.text;
+            }
+            scanner := FocusScope {
+                accessible-role: button;
+                accessible-label: "Public plate scanner";
+                accessible-action-default => { self.focus(); }
+                init => { self.focus(); }
+                focus-gained => { Paging.typing = true; }
+                focus-lost => { Paging.typing = false; KitReadbackBridge.cancel-line(); }
+                key-pressed(e) => {
+                    // Read keystrokes directly. Clipboard pastes, file imports
+                    // and viewing the expected records cannot mark physical copies.
+                    if (e.modifiers.control || e.modifiers.meta || e.modifiers.alt) {
+                        KitReadbackBridge.cancel-line(); return reject;
+                    }
+                    if (e.text == Key.Return) {
+                        let used = KitReadbackBridge.submit(); return accept;
+                    }
+                    if (e.text == Key.Tab) {
+                        if (KitReadbackBridge.submit()) { return accept; }
+                        return reject;
+                    }
+                    if (e.text == Key.Backspace) { KitReadbackBridge.cancel-line(); return accept; }
+                    if (KitReadbackBridge.fragment(e.text)) { return accept; }
+                    return reject;
+                }
+            }
+            TouchArea { clicked => { scanner.focus(); } }
+        }
+        if KitReadbackBridge.notice != "": Text {
+            text: KitReadbackBridge.notice;
+            color: KitReadbackBridge.ok ? Theme.ice : Theme.amber;
+            font-family: Theme.body; font-weight: 600; font-size: Theme.body-size; wrap: word-wrap;
+        }
+        Text {
+            text: KitReadbackBridge.summary;
+            font-family: Theme.body; font-size: Theme.body-size; color: Theme.text; wrap: word-wrap;
+        }
+        for name in KitReadbackBridge.missing: Text {
+            text: "Still needed · " + name;
+            font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton { label: "End readback"; clicked => { KitReadbackBridge.reset(); } }
+        }
+    }
+}

@@ -1,0 +1,121 @@
+//! Handheld scanners, multiline clipboard input, and public kit files share one ingest path.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+use super::{Shared, refresh};
+use crate::clipboard::{Clipboard, SystemClipboard};
+use crate::ui::{AppWindow, RestoreBridge, Route, ShellBridge};
+use slint::ComponentHandle;
+use std::io::Read;
+use std::path::Path;
+use std::sync::mpsc;
+use zeroize::Zeroizing;
+
+fn feedback(app: &AppWindow, result: Result<String, String>) {
+    let b = app.global::<RestoreBridge>();
+    b.set_scan_error(result.is_err());
+    b.set_scan_feedback(result.unwrap_or_else(|error| error).into());
+}
+
+pub(super) fn ingest(app: &AppWindow, c: &Shared, text: &str) -> String {
+    let result = {
+        let mut state = c.borrow_mut();
+        let ctl = &mut *state;
+        ctl.node
+            .with_ref(|n| ctl.model.scan_public_records(n, text))
+    };
+    refresh(app, c);
+    let message = match &result {
+        Ok(s) | Err(s) => s.clone(),
+    };
+    feedback(app, result);
+    message
+}
+
+fn read_kit(path: &Path) -> Result<Zeroizing<String>, String> {
+    let limit = refugium_view::restore::MAX_SCAN_BYTES;
+    let meta = path
+        .metadata()
+        .map_err(|_| "Could not open the selected file.")?;
+    if !meta.is_file() || meta.len() > limit as u64 {
+        return Err(format!(
+            "Choose a public kit text file of at most {limit} bytes."
+        ));
+    }
+    let mut text = Zeroizing::new(String::new());
+    let file = std::fs::File::open(path).map_err(|_| "Could not open the selected file.")?;
+    file.take(limit as u64 + 1)
+        .read_to_string(&mut text)
+        .map_err(|_| "Could not read the file as UTF-8 public kit text.")?;
+    if text.len() > limit {
+        return Err("The kit exceeds the import limit.".into());
+    }
+    Ok(text)
+}
+
+pub(super) fn install(app: &AppWindow, ctl: &Shared) {
+    let b = app.global::<RestoreBridge>();
+    let (w, c) = (app.as_weak(), ctl.clone());
+    b.on_scan_public_records(move |text| {
+        if let Some(app) = w.upgrade() {
+            ingest(&app, &c, text.as_str());
+        }
+    });
+
+    let (w, c) = (app.as_weak(), ctl.clone());
+    let clipboard = SystemClipboard::default();
+    b.on_paste_public_kit(move || {
+        let Some(app) = w.upgrade() else { return };
+        match clipboard.text().map(Zeroizing::new) {
+            Some(text) => {
+                ingest(&app, &c, &text);
+            }
+            None => feedback(&app, Err("The clipboard contains no text.".into())),
+        }
+    });
+
+    let (tx, rx) = mpsc::channel();
+    let w = app.as_weak();
+    b.on_import_public_kit(move || {
+        let Some(app) = w.upgrade() else { return };
+        let b = app.global::<RestoreBridge>();
+        let epoch = b.get_scan_epoch().wrapping_add(1);
+        b.set_scan_epoch(epoch);
+        let reply = w.clone();
+        let tx = tx.clone();
+        let started = std::thread::Builder::new()
+            .name("public-kit-import".into())
+            .spawn(move || {
+                let Some(path) = rfd::FileDialog::new()
+                    .set_title("Import a public recovery kit")
+                    .pick_file()
+                else {
+                    return;
+                };
+                if tx.send((epoch, read_kit(&path))).is_ok() {
+                    let _ = reply.upgrade_in_event_loop(|app| {
+                        app.global::<RestoreBridge>().invoke_kit_file_ready()
+                    });
+                }
+            });
+        if started.is_err() {
+            feedback(&app, Err("Could not open the file chooser.".into()));
+        }
+    });
+    let (w, c) = (app.as_weak(), ctl.clone());
+    b.on_kit_file_ready(move || {
+        let Some(app) = w.upgrade() else { return };
+        let b = app.global::<RestoreBridge>();
+        for (epoch, result) in rx.try_iter() {
+            if epoch != b.get_scan_epoch()
+                || app.global::<ShellBridge>().get_route() != Route::Restore
+            {
+                continue;
+            }
+            match result {
+                Ok(text) => {
+                    ingest(&app, &c, &text);
+                }
+                Err(reason) => feedback(&app, Err(reason)),
+            }
+        }
+    });
+}
