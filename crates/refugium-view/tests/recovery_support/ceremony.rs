@@ -137,9 +137,10 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 
 /// A running `mr-sitting` (in `unshare -rnm`, as mr's own rows run it) with its stderr
 /// collected as it comes.
-struct Sitting {
-    child: std::process::Child,
-    stdin: std::process::ChildStdin,
+pub(crate) struct Sitting {
+    child: Option<std::process::Child>,
+    terminal_status: Option<PathBuf>,
+    stdin: Box<dyn Write>,
     err: Arc<Mutex<String>>,
 }
 
@@ -162,8 +163,30 @@ impl Sitting {
         .stderr(Stdio::piped());
         let mut child = cmd.spawn().expect("spawn mr-sitting under unshare");
         let stdin = child.stdin.take().unwrap();
-        let mut err = child.stderr.take().unwrap();
-        let mut out = child.stdout.take().unwrap();
+        let err = child.stderr.take().unwrap();
+        let out = child.stdout.take().unwrap();
+        Self::observe(Some(child), None, Box::new(stdin), err, out)
+    }
+
+    /// A headless terminal forwards the command produced by the GUI unchanged.
+    #[allow(dead_code)]
+    pub(crate) fn from_gui(stream: std::os::unix::net::UnixStream, status: PathBuf) -> Sitting {
+        Self::observe(
+            None,
+            Some(status),
+            Box::new(stream.try_clone().unwrap()),
+            stream,
+            std::io::empty(),
+        )
+    }
+
+    fn observe(
+        child: Option<std::process::Child>,
+        terminal_status: Option<PathBuf>,
+        stdin: Box<dyn Write>,
+        mut err: impl Read + Send + 'static,
+        mut out: impl Read + Send + 'static,
+    ) -> Sitting {
         let seen = Arc::new(Mutex::new(String::new()));
         let sink = seen.clone();
         std::thread::spawn(move || {
@@ -183,6 +206,7 @@ impl Sitting {
         });
         Sitting {
             child,
+            terminal_status,
             stdin,
             err: seen,
         }
@@ -256,8 +280,10 @@ impl Sitting {
 
 impl Drop for Sitting {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if let Some(child) = &mut self.child {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
     }
 }
 
@@ -265,6 +291,37 @@ impl Drop for Sitting {
 pub(crate) mod drill;
 
 pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
+    walk_via(paper, layout, None)
+}
+
+/// GUI tests supply the real window's export, hand-back, mint and closing actions.
+pub(crate) trait GuiIssuer {
+    fn launch(&self, model: &mut CreateModel, folder: &std::path::Path) -> Sitting;
+    fn cancel_after_draws(&self) -> bool;
+    fn check_cancelled(&self);
+    fn read_and_mint(&self, model: &mut CreateModel);
+    fn read_closing(&self, model: &mut CreateModel);
+}
+
+pub(crate) fn configure_model(m: &mut CreateModel, layout: Option<drill::Layout>) {
+    assert!(m.choose_build_my_own());
+    m.set_now(1_790_985_704);
+    let a = m.people()[0];
+    m.set_person_name(a, "Alice");
+    let b = person(m, "Bob", &[Role::Cosigner]);
+    let c = person(m, "Carol", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    if let Some(layout) = layout {
+        drill::configure(m, v, [a, b, c], layout);
+    } else {
+        add_path(m, v, &[a, b], PathKind::Multisig);
+        add_path(m, v, &[c], PathKind::PrimaryHeir);
+    }
+    m.set_platform(Platform::Linux);
+    assert!(m.set_phone_wallet(true));
+}
+
+pub(crate) fn walk_via(paper: bool, layout: Option<drill::Layout>, gui: Option<&dyn GuiIssuer>) {
     use mr_codec::header::ChildLength;
     use mr_codec::history::search_above;
     use mr_codec::seeds::{Seed, SeedLanguage};
@@ -273,33 +330,26 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
 
     // mr-gui: the example plan (Alice, Bob, Carol), a phone wallet for Alice's seed B.
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    m.set_now(1_790_985_704);
-    let a = m.people()[0];
-    m.set_person_name(a, "Alice");
-    let b = person(&mut m, "Bob", &[Role::Cosigner]);
-    let c = person(&mut m, "Carol", &[Role::Heir]);
-    let v = m.add_refuge(Band::Vault).unwrap();
-    if let Some(layout) = layout {
-        drill::configure(&mut m, v, [a, b, c], layout);
-    } else {
-        add_path(&mut m, v, &[a, b], PathKind::Multisig);
-        add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    if gui.is_none() {
+        configure_model(&mut m, layout);
     }
-    m.set_platform(Platform::Linux);
-    assert!(m.set_phone_wallet(true));
     let dir = TempDir::under(&std::env::temp_dir());
-    m.choose_sitting_folder(dir.0.clone());
-    let node = Node::new(
-        Network::signet(),
-        PathBuf::from("/nonexistent/signet/.cookie"),
-    );
-    let out = if layout.is_some() {
-        big(|| m.export_plan(&node, &refugium_view::create::RealApi))
+    let launched = if let Some(gui) = gui {
+        Some(gui.launch(&mut m, &dir.0))
     } else {
-        m.export_plan(&node, &PathApi)
+        m.choose_sitting_folder(dir.0.clone());
+        let node = Node::new(
+            Network::signet(),
+            PathBuf::from("/nonexistent/signet/.cookie"),
+        );
+        let out = if layout.is_some() {
+            big(|| m.export_plan(&node, &refugium_view::create::RealApi))
+        } else {
+            m.export_plan(&node, &PathApi)
+        };
+        assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+        None
     };
-    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
     let plan = String::from_utf8(m.exported_plan().unwrap().to_vec()).unwrap();
     let rooted = layout != Some(drill::Layout::Independent);
     assert_eq!(plan.contains("make grown root 1"), rooted, "{plan}");
@@ -310,7 +360,60 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
 
     // The dialogue mr's own rows use for this plan (root 1 grown for B and D, C drawn), then
     // the phone wallet seed's plate: seed B's first free BIP-85 child at 24 words.
-    let root_words = unbroken(ROOT_WORDS);
+    let fresh_coins = |len: usize| {
+        let mut bytes = vec![0u8; len.div_ceil(8)];
+        std::fs::File::open("/dev/urandom")
+            .unwrap()
+            .read_exact(&mut bytes)
+            .unwrap();
+        (0..len)
+            .map(|i| {
+                if bytes[i / 8] & (128 >> (i % 8)) == 0 {
+                    'T'
+                } else {
+                    'H'
+                }
+            })
+            .collect::<String>()
+    };
+    let (root_coins, root_words, c_coins, c_words) = if gui.is_some() {
+        // The root plate starts with A (four bits) and its public letter mask
+        // (fifteen bits). The independent C-plate reserves four letter bits.
+        let mut entropy = [0u8; 32];
+        std::fs::File::open("/dev/urandom")
+            .unwrap()
+            .read_exact(&mut entropy)
+            .unwrap();
+        entropy[0] = (entropy[0] & 15) | 0x20;
+        let c = Seed::from_entropy(SeedLanguage::English, &entropy, "").unwrap();
+        let flips = (4..256)
+            .map(|i| {
+                if entropy[i / 8] & (128 >> (i % 8)) == 0 {
+                    'T'
+                } else {
+                    'H'
+                }
+            })
+            .collect();
+        let coins = fresh_coins(237);
+        let mask = mr_codec::app::root::mask_of_letters(&["B".to_owned(), "D".to_owned()]);
+        let root =
+            mr_codec::root::draws_entropy(mr_codec::root::Source::Coins, &coins, mask).unwrap();
+        let expected = Seed::from_entropy(SeedLanguage::English, root.as_slice(), "").unwrap();
+        (
+            coins,
+            expected.words_text().to_string(),
+            flips,
+            c.words_text().to_string(),
+        )
+    } else {
+        (
+            unbroken(ROOT_COINS),
+            unbroken(ROOT_WORDS),
+            unbroken(C_COINS),
+            unbroken(C_WORDS),
+        )
+    };
     let root_entropy: [u8; 32] = mr_codec::root::words_entropy(&root_words)
         .expect("the root words")
         .to_vec()
@@ -340,8 +443,6 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
     } else {
         drawn_d.words_text().to_string()
     };
-    let (root_coins, c_coins, c_words) =
-        (unbroken(ROOT_COINS), unbroken(C_COINS), unbroken(C_WORDS));
     let child_words = child.words_text().to_string();
     let mut lines: Vec<&str> = Vec::new();
     // Start; root 1's coins and passphrase; B and D; C's coins.
@@ -356,7 +457,7 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
         lines.extend(["3", &d_coins, "", "", ""]);
     }
     let runtime = TempDir::under(std::path::Path::new("/dev/shm"));
-    let mut s = Sitting::start(&bin, &cmd.args(), &runtime.0);
+    let mut s = launched.unwrap_or_else(|| Sitting::start(&bin, &cmd.args(), &runtime.0));
     for l in &lines {
         s.send(l);
     }
@@ -369,6 +470,27 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
         "SEED B"
     };
     let hot_title = format!("HOT SEED {}", mr_codec::header::letter_char(child.letter()));
+    if gui.is_some_and(GuiIssuer::cancel_after_draws) {
+        s.transcribe_plate(first_title);
+        let rt = PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap());
+        std::fs::write(rt.join("interrupt"), b"").unwrap();
+        let end = Instant::now() + Duration::from_secs(15);
+        while !s.terminal_status.as_ref().unwrap().is_file() {
+            assert!(Instant::now() < end, "interrupted helper did not exit");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_ne!(
+            std::fs::read_to_string(s.terminal_status.as_ref().unwrap())
+                .unwrap()
+                .trim(),
+            "0"
+        );
+        assert!(!cmd.hand_back.exists() && !closing_in.exists() && !closing_out.exists());
+        gui.unwrap().check_cancelled();
+        check_public_files(&dir.0, &[&root_coins, &root_words, &c_coins, &c_words]);
+        std::fs::remove_file(rt.join("interrupt")).unwrap();
+        return;
+    }
     let mut copies = std::collections::BTreeMap::new();
     for (title, expected, blanks) in [
         (
@@ -404,22 +526,26 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
     assert!(hb.hot.is_some(), "the real sitting made a phone wallet");
 
     // mr-gui reads it, Mints with the real create, and writes I8.
-    assert_eq!(m.read_handback(None), ReadOutcome::Read);
-    m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
+    if let Some(gui) = gui {
+        gui.read_and_mint(&mut m);
+    } else {
+        assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        m.set_sibling_tick(true);
+        for c in m.first_word_checks() {
+            m.set_first_word_tick(c.letter, true);
+        }
+        let (mut node, sc) = synced_pair();
+        let mut core = sc.clone();
+        big(|| {
+            m.mint(
+                &mut node,
+                &mut core,
+                &FixedClock(1_790_986_000),
+                &refugium_view::create::RealApi,
+            )
+        })
+        .unwrap();
     }
-    let (mut node, sc) = synced_pair();
-    let mut core = sc.clone();
-    big(|| {
-        m.mint(
-            &mut node,
-            &mut core,
-            &FixedClock(1_790_986_000),
-            &refugium_view::create::RealApi,
-        )
-    })
-    .unwrap();
     let why: Vec<String> = m
         .mint_shown()
         .map(|s| s.panel().lines().iter().map(|l| l.text.clone()).collect())
@@ -431,10 +557,14 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
     // The sitting accepts it: it verifies and writes I9 (pass).
     s.send("");
     let seen = s.wait_for("wallet check passed");
-    assert!(seen.contains("verify: passed for hot child"), "{seen}");
+    assert!(seen.contains("verify: passed for hot child"));
     s.wait_for("closing result written");
     assert!(closing_out.is_file());
-    assert_eq!(m.read_closing_result(), ClosingRead::Pass);
+    if let Some(gui) = gui {
+        gui.read_closing(&mut m);
+    } else {
+        assert_eq!(m.read_closing_result(), ClosingRead::Pass);
+    }
     assert!(m.spend_or_watch().is_some(), "W2-W-01 shows");
     if !paper {
         // The library-pinned helper asks for its engraving password after I9.
@@ -475,12 +605,32 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
     if let Some(layout) = layout {
         drill::issuer_receipts(&m, layout, &hb);
     }
+    if gui.is_some() {
+        let secrets: &[&str] = &[
+            &root_coins,
+            &root_words,
+            &c_coins,
+            &c_words,
+            &b_words,
+            &d_words,
+            &child_words,
+        ];
+        check_public_files(&dir.0, secrets);
+        let kit = drill::Layout::Root.dir();
+        for who in ["alice", "bob", "carol"] {
+            check_public_file(&kit.join(who).join("public-kit.txt"), secrets);
+        }
+    }
     // The end.
     s.send("");
     let until = Instant::now() + Duration::from_secs(15);
     let status = loop {
-        if let Some(status) = s.child.try_wait().unwrap() {
-            break status;
+        if let Some(child) = &mut s.child {
+            if let Some(status) = child.try_wait().unwrap() {
+                break status.success();
+            }
+        } else if let Ok(code) = std::fs::read_to_string(s.terminal_status.as_ref().unwrap()) {
+            break code.trim() == "0";
         }
         assert!(
             Instant::now() < until,
@@ -488,5 +638,33 @@ pub(crate) fn walk(paper: bool, layout: Option<drill::Layout>) {
         );
         std::thread::sleep(Duration::from_millis(25));
     };
-    assert!(status.success(), "{status:?}\n{}", s.err.lock().unwrap());
+    assert!(status, "the helper did not exit successfully");
+}
+
+fn check_public_file(path: &std::path::Path, canaries: &[&str]) {
+    let data = std::fs::read(path).unwrap();
+    let compact: Vec<u8> = data
+        .iter()
+        .copied()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
+    for canary in canaries {
+        let expected: Vec<u8> = canary
+            .bytes()
+            .filter(|b| !b.is_ascii_whitespace())
+            .collect();
+        assert!(expected.len() >= 32);
+        assert!(
+            !compact.windows(expected.len()).any(|w| w == expected),
+            "secret in public exchange artifact"
+        );
+    }
+}
+
+fn check_public_files(dir: &std::path::Path, canaries: &[&str]) {
+    for item in std::fs::read_dir(dir).unwrap() {
+        let entry = item.unwrap();
+        assert!(entry.file_type().unwrap().is_file());
+        check_public_file(&entry.path(), canaries);
+    }
 }
