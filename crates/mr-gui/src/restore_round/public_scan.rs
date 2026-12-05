@@ -1,11 +1,12 @@
 //! Handheld scanners, multiline clipboard input, and public kit files share one ingest path.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 use super::{Shared, refresh};
-use crate::clipboard::{Clipboard, SystemClipboard};
+use crate::clipboard::Clipboard;
 use crate::ui::{AppWindow, RestoreBridge, Route, ShellBridge};
 use slint::ComponentHandle;
 use std::io::Read;
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::mpsc;
 use zeroize::Zeroizing;
 
@@ -51,7 +52,7 @@ fn read_kit(path: &Path) -> Result<Zeroizing<String>, String> {
     Ok(text)
 }
 
-pub(super) fn install(app: &AppWindow, ctl: &Shared) {
+pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard>) {
     let b = app.global::<RestoreBridge>();
     let (w, c) = (app.as_weak(), ctl.clone());
     b.on_scan_public_records(move |text| {
@@ -61,12 +62,20 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared) {
     });
 
     let (w, c) = (app.as_weak(), ctl.clone());
-    let clipboard = SystemClipboard::default();
     b.on_paste_public_kit(move || {
         let Some(app) = w.upgrade() else { return };
         match clipboard.text().map(Zeroizing::new) {
             Some(text) => {
+                let seed = refugium_view::field_guard::check(&text).is_err();
                 ingest(&app, &c, &text);
+                if seed
+                    && clipboard
+                        .text()
+                        .map(Zeroizing::new)
+                        .is_some_and(|now| *now == *text)
+                {
+                    clipboard.clear();
+                }
             }
             None => feedback(&app, Err("The clipboard contains no text.".into())),
         }
