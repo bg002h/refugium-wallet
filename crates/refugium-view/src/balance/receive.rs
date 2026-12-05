@@ -181,11 +181,11 @@ pub fn receive_wait(body: &crate::saveload::format::Body, card: &[String]) -> Op
             // E6-9: name the first step that is not done ("Engrave" for a re-saved old record).
             // No record at all (a legacy item) keeps C9-8 item 6's "First address".
             let mut m = crate::create::CreateModel::new();
-            let title = match &record {
-                Some(r) if m.from_draft(&draft.data) => m.late_step_title(r.first_undone()),
-                _ => "First address",
+            let reason = match &record {
+                Some(r) if m.from_draft(&draft.data) => m.late_receive_wait(r.first_undone()),
+                _ => crate::create::first_address::receive_wait_reason("First address"),
             };
-            return Some(crate::create::first_address::receive_wait_reason(title));
+            return Some(reason);
         }
     }
     None

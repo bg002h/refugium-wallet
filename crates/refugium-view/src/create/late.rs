@@ -581,6 +581,16 @@ pub fn card_check_note(line: &str) -> &'static str {
     }
 }
 
+/// Keep the original verification command, set id and role checks intact.
+pub(super) fn paper_checklist_line(line: &str) -> String {
+    line.replace(
+        "this set is unrecoverable until this card is engraved and ",
+        "Check the card from your paper kit. Confirm that ",
+    )
+    .replace("before engraving:", "before distributing the kits:")
+    .replace("engrave nothing, record nothing", "stop preparing the kits")
+}
+
 /// A typed text as the checks read it: spaces removed, lower-cased.
 pub fn normalise(typed: &str) -> String {
     typed
@@ -1250,6 +1260,8 @@ use std::sync::Arc;
 /// One row of step 7's Part 2.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClosingRow {
+    /// Medium-specific text shown to the holder. The original line remains the saved tick key.
+    pub display: String,
     /// mr's line, verbatim, without its `  - ` prefix.
     pub line: String,
     /// Ticked.
@@ -1519,7 +1531,7 @@ impl CreateModel {
         let Some(m) = self.minted.as_ref() else {
             return Vec::new();
         };
-        let Some(step5) = self.step5() else {
+        let Some(step5) = self.kit_step(false) else {
             return Vec::new();
         };
         let sitting_made = |letter: &str| {
@@ -1635,7 +1647,7 @@ impl CreateModel {
             return Some(c.clone());
         }
         let src = self.finish_source()?;
-        let built = self.step5().ok_or_else(String::new).and_then(|s| {
+        let built = self.kit_step(false).ok_or_else(String::new).and_then(|s| {
             let roots = if self.entry == super::Entry::BuildMyOwn && self.sitting.label {
                 label_roots(&m.stdout)
             } else {
@@ -1769,18 +1781,31 @@ impl CreateModel {
         if self.backups_complete() {
             lines.retain(|l| !l.starts_with("`verify --keys` is part of minting for every card"));
         }
+        let paper = self.paper_backups();
         let rows = lines
             .into_iter()
-            .map(|line| ClosingRow {
-                ticked: m.late.closing.contains(&line),
-                tick_name: format!("{line}, {}", texts::CLOSING_DONE),
-                role_table: if is_card_check(&line) {
-                    role_table(&m.stdout)
+            .map(|line| {
+                let display = if paper {
+                    paper_checklist_line(&line)
                 } else {
-                    Vec::new()
-                },
-                note: card_check_note(&line),
-                line,
+                    line.clone()
+                };
+                ClosingRow {
+                    ticked: m.late.closing.contains(&line),
+                    tick_name: format!("{display}, {}", texts::CLOSING_DONE),
+                    display,
+                    role_table: if is_card_check(&line) {
+                        role_table(&m.stdout)
+                    } else {
+                        Vec::new()
+                    },
+                    note: if paper && is_card_check(&line) {
+                        super::texts::PAPER_CARD_CHECK_NOTE
+                    } else {
+                        card_check_note(&line)
+                    },
+                    line,
+                }
             })
             .collect();
         (rows, left_out)

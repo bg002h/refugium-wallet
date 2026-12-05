@@ -321,6 +321,7 @@ export struct CrPayload {
 // One row of step 7's mr checklist (C9-5 item 3); on mr's card-check row, mr's role table (its
 // lines joined by newlines) and T-CE-53, both empty on every other row.
 export struct CrClosingRow {
+    display: string,
     line: string,
     ticked: bool,
     tick-name: string,
@@ -3628,7 +3629,7 @@ component ClosingStep inherits VerticalLayout {
         SectionTitle { text: CreateBridge.closing-list-heading; }
         for c in CreateBridge.closing-rows: VerticalLayout {
             spacing: Theme.sp-6;
-            SelectableNotice { text: c.line; }
+            SelectableNotice { text: c.display; }
             if c.role-table != "": SelectableNotice { text: c.role-table; }
             if c.note != "": Muted { text: c.note; }
             TickBox {

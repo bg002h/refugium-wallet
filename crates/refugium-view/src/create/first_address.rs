@@ -567,11 +567,19 @@ impl CreateModel {
         let first = (self.first_late_step()..=self.first_late_step() + 3)
             .find(|n| !self.step_done(*n))
             .unwrap_or(self.first_late_step() + 3);
-        Some(receive_wait_reason(self.step_title(first)))
+        Some(self.late_receive_wait(usize::from(first - self.first_late_step())))
     }
 
     /// The title of the late step (0 to 3 for steps 6 to 9) a saved record's index names.
     pub fn late_step_title(&self, index: usize) -> &'static str {
         self.step_title(self.first_late_step() + u8::try_from(index).unwrap_or(3).min(3))
+    }
+
+    /// What the holder can do when a creation step is holding Receive.
+    pub fn late_receive_wait(&self, index: usize) -> String {
+        if index == 0 && self.entry == Entry::BuildMyOwn {
+            return "Open Backup kits in the creation workflow to review the sitting’s paper or steel backup checks.".into();
+        }
+        receive_wait_reason(self.late_step_title(index))
     }
 }

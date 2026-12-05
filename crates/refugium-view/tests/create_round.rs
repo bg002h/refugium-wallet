@@ -4843,11 +4843,61 @@ fn step5_kit_cards_example() {
     );
     assert!(
         ben.notes
-            .last()
-            .unwrap()
-            .starts_with("kit mk1 plate for seat @0: "),
-        "{:?}",
-        ben.notes.last()
+            .iter()
+            .any(|line| line.starts_with("kit mk1 plate for seat @0: "))
+    );
+    let own_check = "881b843e8775d317:@1=sc:8d6b-b835-09b9-3411-13e5-e3be-dcd7-a193";
+    assert_eq!(
+        ben.notes.last().unwrap(),
+        &format!("Wallet recovery, seat @1: `--seat-check {own_check}`")
+    );
+    assert!(
+        ann.notes.iter().any(|line| line.contains(own_check)),
+        "same original mint-issued check"
+    );
+
+    let key = ben
+        .notes
+        .iter()
+        .find(|l| l.trim_start().starts_with("seat key:"))
+        .unwrap();
+    let mut restore = refugium_view::restore::RestoreModel::new();
+    let i = restore.add_plate();
+    restore.edit_plate(i, key);
+    assert_eq!(restore.plate_refusal(i), None);
+    assert!(restore.plate_values()[0].starts_with("@1=["));
+    assert!(
+        restore.seat_check_values().is_empty(),
+        "a public key alone supplies no seat proof"
+    );
+    // Run both codec calls, including the descriptor export that requires mk1 inputs.
+    let source = m.finish_source().unwrap();
+    let held = create::finish::held_inputs(&source).unwrap();
+    restore.edit_card(&held.card.join("\n"));
+    restore.edit_digest(&held.digest);
+    let i = restore.add_plate();
+    restore.edit_plate(i, &held.plates[0]);
+    for check in create::finish::seat_checks(&ben.notes, &source.set_id) {
+        let i = restore.add_seat_check();
+        restore.edit_seat_check(i, &check);
+    }
+    let (mut node, mut core) = connected(TIP_HEIGHT.into());
+    core.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP_HEIGHT.into(), TIP_TIME.into()),
+    );
+    big(|| {
+        restore.check(
+            &mut node,
+            &mut core,
+            &CLOCK,
+            &refugium_view::restore::RealApi,
+        )
+    })
+    .unwrap();
+    assert_eq!(
+        restore.step5(&node).state,
+        refugium_view::restore::Step5State::Checked
     );
     assert_eq!(
         ben.spoken,

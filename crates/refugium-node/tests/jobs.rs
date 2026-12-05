@@ -479,6 +479,7 @@ fn session_tip_latest_job() {
     // pass checks 5 to 7: neither changes the session tip.
     assert!(read_tip(&mut n, JobKind::BalanceRead, 103));
     assert_eq!(n.session_tip(), Some(tip(102)), "a Balance read's");
+    assert_eq!(n.block_line().as_deref(), Some("Block 103"));
     let sc = ScriptedCore::new();
     sc.reply(
         Method::GetBlockchainInfo,
@@ -491,6 +492,7 @@ fn session_tip_latest_job() {
     let end = run.end();
     n.finish_job(t, end);
     assert_eq!(n.session_tip(), Some(tip(102)), "a failed tip read's");
+    // A failed read never supplies a new balance height.
     assert!(read_tip(&mut n, JobKind::ReceiveRead, 106));
     assert_eq!(n.session_tip(), Some(tip(106)), "a Receive read's");
 }

@@ -139,6 +139,11 @@ impl CreateModel {
         self.current_backup_report().is_some()
     }
 
+    /// Whether the sitting selected paper without steel for this exact inventory.
+    pub(super) fn paper_backups(&self) -> bool {
+        self.current_backup_report().is_some_and(|r| r.1 == "paper")
+    }
+
     /// Every requested copy passed its check and the device was cleared.
     pub fn backups_complete(&self) -> bool {
         self.current_backup_report()

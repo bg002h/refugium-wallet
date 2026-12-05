@@ -1439,7 +1439,7 @@ fn s6_kit_page_on_screen() {
     );
     assert_eq!(
         menu::KITS_CLOSING_LINE,
-        "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
+        "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
     );
     let (t_close, t_saved) = (top(&app, menu::KITS_CLOSING_LINE), top(&app, &saved_whole));
     assert!(t_close < t_saved, "{t_close} {t_saved}");

@@ -6383,7 +6383,7 @@ fn s6_sealing_follows_heir() {
     assert!(!panel_lines(&m).iter().any(|l| l.contains(SEALED_BAG)));
 }
 
-const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
+const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Prepare and check each person’s selected paper or steel copies in the offline sitting before handing over the kit.";
 
 #[test]
 fn s6_page_title_intro() {
@@ -6845,7 +6845,7 @@ fn minted_with<F: Fn(&mut Vec<String>) + Send + Sync>(
 }
 
 /// T-CE-42 (C9-16 row 7), in place of Q-7.
-const S6_T8: &str = "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+const S6_T8: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
 
 #[test]
 fn s6_closing_line() {

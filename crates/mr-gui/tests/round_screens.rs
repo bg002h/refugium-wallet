@@ -6018,7 +6018,7 @@ fn create_page_heads_on_screen() {
                         "Enter the mr1 strings together, in the order shown on your Refugium plate.",
                     ),
                     3 => Some(
-                        "Use one entry per physical key plate. Keep all mk1 strings from that plate together.",
+                        "Enter each key plate separately, keeping its mk1 strings together. For your own seat, you can paste the complete “seat key:” line from your kit notes.",
                     ),
                     4 => Some(refugium_view::restore::SEAT_CHECK_INTRO),
                     6 => Some(refugium_view::restore::STEP6_INTRO),

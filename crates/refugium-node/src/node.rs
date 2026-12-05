@@ -335,6 +335,8 @@ pub struct Node {
     state: NodeState,
     latest: Option<Latest>,
     session_tip: Option<Tip>,
+    /// Most recent validated observation, including a read-only balance refresh.
+    display_tip: Option<Tip>,
     lock: JobLock,
     results_epoch: u64,
     /// The Run holds the lock while it waits at §12.1 item 3's screen.
@@ -359,6 +361,7 @@ impl Node {
             state: NodeState::NotConnected,
             latest: None,
             session_tip: None,
+            display_tip: None,
             lock: JobLock::default(),
             results_epoch: 0,
             run_waits: false,
@@ -518,7 +521,7 @@ impl Node {
     pub fn block_line(&self) -> Option<String> {
         let latest = self.latest.as_ref()?;
         let tip = if self.state == NodeState::Synced {
-            self.session_tip.or(latest.tip)?
+            self.display_tip.or(latest.tip)?
         } else {
             latest.tip?
         };
@@ -622,6 +625,7 @@ impl Node {
         let synced = out.state == NodeState::Synced;
         if synced {
             self.session_tip = out.tip;
+            self.display_tip = out.tip;
             // Its path moves to the top of the list (D24-E17).
             crate::remembered::remember(&mut self.remembered, &ticket.values.cookie_file);
         }
@@ -689,7 +693,10 @@ impl Node {
             self.results_epoch += 1;
         }
         if let Some(tip) = end.tip {
-            self.session_tip = Some(tip);
+            self.display_tip = Some(tip);
+            if ticket.kind().sets_session_tip() {
+                self.session_tip = Some(tip);
+            }
         }
         self.run_waits = false;
         self.lock.release(ticket.token);

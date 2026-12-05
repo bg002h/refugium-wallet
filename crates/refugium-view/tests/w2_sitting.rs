@@ -4349,6 +4349,27 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     put(&hash, "paper", &paper, true);
     assert!(ex.m.read_backup_progress());
     assert!(ex.m.backups_complete());
+    let (rows, _) = ex.m.closing_checklist();
+    let card = rows
+        .iter()
+        .find(|r| r.line.contains("until this card is engraved"))
+        .unwrap();
+    assert!(
+        card.display
+            .starts_with("Check the card from your paper kit.")
+    );
+    assert!(
+        card.display
+            .ends_with(card.line.split_once("is engraved and ").unwrap().1)
+    );
+    assert!(!card.tick_name.contains("until this card is engraved"));
+    ex.m.set_closing_tick(&card.line, true);
+    assert!(
+        ex.m.closing_checklist()
+            .0
+            .iter()
+            .any(|r| r.line == card.line && r.ticked)
+    );
     assert!(ex.m.spot_rows().is_empty());
     assert!(
         !ex.m.open_step(10),

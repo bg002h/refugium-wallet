@@ -126,6 +126,7 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
     b.set_closing_rows(model(
         rows.into_iter()
             .map(|r| CrClosingRow {
+                display: r.display.into(),
                 line: r.line.into(),
                 ticked: r.ticked,
                 tick_name: r.tick_name.into(),
