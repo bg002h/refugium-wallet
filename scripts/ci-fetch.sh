@@ -14,7 +14,7 @@
 #      in THIS process only and rewriting only that repository's URL.
 # If neither can read the repository, the script says so and fails.
 #
-# usage: scripts/ci-fetch.sh [--nix [flake-attr ...]]
+# usage: scripts/ci-fetch.sh [--nix [flake-attr ...] | --recovery-helper <new-directory>]
 #        (--nix with no attrs: linux-portable windows linux-nix-native)
 set -euo pipefail
 
@@ -55,6 +55,18 @@ EOF
 fi
 
 CARGO_NET_OFFLINE=false cargo fetch --locked
+
+# Pin the helper separately: paper backups landed after the wallet library pin.
+# Keep the credential confined to fetching sources. The nightly build runs offline.
+if [[ ${1:-} == --recovery-helper ]]; then
+  dest=${2:?new helper checkout directory required}
+  helper_rev=e35c6acff7abcb52bb5c23d90d30978ebfd9fd2d
+  mkdir -- "$dest"
+  git -C "$dest" init -q
+  git -C "$dest" fetch --depth=1 "$repo" "$helper_rev"
+  git -C "$dest" checkout -q --detach "$helper_rev"
+  CARGO_NET_OFFLINE=false cargo fetch --locked --manifest-path "$dest/Cargo.toml"
+fi
 
 if [ "${1:-}" = --nix ]; then
   shift
