@@ -80,11 +80,7 @@ impl CreateModel {
             .kit_step(false)
             .ok_or_else(|| io::Error::other("Missing minted kits"))?
             .cards;
-        let hot_owner = self
-            .seed_rows()
-            .into_iter()
-            .find(|r| r.name.starts_with("hot "))
-            .and_then(|r| r.owner);
+        let seeds = self.seed_rows();
         let mut kits = Vec::new();
         for (i, card) in cards.iter().enumerate() {
             let role = match card.role.as_str() {
@@ -103,7 +99,12 @@ impl CreateModel {
                     None => r.value,
                 })
                 .collect();
-            kits.push((&card.token, role, values, hot_owner == Some(i)));
+            let assigned: Vec<_> = seeds
+                .iter()
+                .filter(|r| r.owner == Some(i))
+                .map(|r| &r.name)
+                .collect();
+            kits.push((&card.token, role, values, assigned));
         }
         let mut holder_file =
             tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;

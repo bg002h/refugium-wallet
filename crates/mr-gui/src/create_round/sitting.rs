@@ -899,7 +899,7 @@ fn plate_rows(m: &CreateModel, sit: &SittingUi) -> Vec<CrPlate> {
         if *evidence == "sheet" {
             rows.push(CrPlate {
                 done: true,
-                done_text: format!("{block} · verified from the creator’s recovery photo").into(),
+                done_text: format!("{block} · verified from the creator’s recovery sheet").into(),
                 ..CrPlate::default()
             });
         }

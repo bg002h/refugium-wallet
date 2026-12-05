@@ -4320,18 +4320,20 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
     .unwrap();
     let input = closing_in_path(&ex);
     let binding = sha_hex(&std::fs::read(&input).unwrap());
-    let (map_hash, groups): (String, Vec<(String, String, Vec<String>, bool)>) =
+    let (map_hash, groups): (String, Vec<(String, String, Vec<String>, Vec<String>)>) =
         serde_json::from_slice(&std::fs::read(input.with_extension("holder-kits.json")).unwrap())
             .unwrap();
     assert_eq!(map_hash, binding);
     let cards = ex.m.step5().unwrap().cards;
     assert_eq!(cards.len(), groups.len());
-    for (n, (person, role, values, hot)) in groups.iter().enumerate() {
+    for (n, (person, role, values, assigned)) in groups.iter().enumerate() {
         assert_eq!(
-            *hot,
+            *assigned,
             ex.m.seed_rows()
-                .iter()
-                .any(|r| r.name.starts_with("hot ") && r.owner == Some(n))
+                .into_iter()
+                .filter(|r| r.owner == Some(n))
+                .map(|r| r.name)
+                .collect::<Vec<_>>()
         );
         assert_eq!(*person, cards[n].token);
         assert_eq!(
