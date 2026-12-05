@@ -64,6 +64,16 @@ pub(super) fn close_stale(app: &AppWindow, ctl: &mut Ctl) {
     }
 }
 
+/// `public-kit-<set>-<token>.txt`, with `-<role>` added only when it differs from the token
+/// (two kits can share a token, told apart by role).
+fn file_name(set_id: &str, token: &str, role: &str) -> String {
+    if token == role {
+        format!("public-kit-{set_id}-{token}.txt")
+    } else {
+        format!("public-kit-{set_id}-{token}-{role}.txt")
+    }
+}
+
 pub(super) fn show(
     app: &AppWindow,
     ctl: &mut Ctl,
@@ -131,10 +141,7 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared) {
             b.set_public_kit_open(true);
             return;
         };
-        let filename = format!(
-            "public-kit-{}-{}-{}.txt",
-            mint.set_id, card.token, card.role
-        );
+        let filename = file_name(&mint.set_id, &card.token, &card.role);
         let digest = mint.digest.clone();
         show(&app, &mut ctl, kit, filename, Some(digest));
     });

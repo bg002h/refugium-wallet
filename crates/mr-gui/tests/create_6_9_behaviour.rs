@@ -1280,3 +1280,26 @@ fn s2_red_editing_the_wallet_closes_the_open_kit() {
     );
     assert_eq!(b.get_public_kit_text().as_str(), "");
 }
+
+#[test]
+fn walk1205_p2_kit_file_name_drops_the_repeated_token() {
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let path = b.get_public_kit_file();
+    let name = std::path::Path::new(path.as_str())
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap();
+    let rest = name
+        .strip_prefix("public-kit-")
+        .and_then(|r| r.strip_suffix(".txt"))
+        .unwrap_or_else(|| panic!("unexpected file name {name}"));
+    let (set, tail) = rest.split_once('-').unwrap();
+    assert_eq!(set.len(), 16, "{name}");
+    assert_eq!(tail, "creator", "{name}");
+}
