@@ -4320,7 +4320,8 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
     .unwrap();
     let input = closing_in_path(&ex);
     let binding = sha_hex(&std::fs::read(&input).unwrap());
-    let (map_hash, groups): (String, Vec<(String, String, Vec<String>, Vec<String>)>) =
+    type HolderKit = (String, String, Vec<String>, Vec<String>);
+    let (map_hash, groups): (String, Vec<HolderKit>) =
         serde_json::from_slice(&std::fs::read(input.with_extension("holder-kits.json")).unwrap())
             .unwrap();
     assert_eq!(map_hash, binding);
