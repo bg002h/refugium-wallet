@@ -228,11 +228,22 @@ export component DashButton inherits Rectangle {
         padding-left: Theme.sp-18;
         padding-right: Theme.sp-18;
         alignment: center;
-        Text {
+        // The one-line label is left exactly as it was (the screenshot goldens pin its sub-pixel
+        // position); a wrapped label (an edge indicator's) is a Text of its own.
+        if !root.wrap: Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber : root.primary ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+        if root.wrap: Text {
             text: root.label;
             vertical-alignment: center;
             horizontal-alignment: center;
-            wrap: root.wrap ? word-wrap : no-wrap;
+            wrap: word-wrap;
             font-family: Theme.body;
             font-size: Theme.body-size;
             font-weight: root.primary || root.amber ? 600 : 500;
