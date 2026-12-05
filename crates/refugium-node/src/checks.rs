@@ -244,7 +244,7 @@ pub fn connect(
     let Some(info) = info else {
         return done(out, other_failure(Failure::Http { status: 200 }, port));
     };
-    if info.chain == "signet" && info.chain == network.chain() {
+    if info.chain != "testnet4" && info.chain == network.chain() {
         // The challenge line, from this reply, once check 5 passed.
         out.challenge = if version >= CHALLENGE_VERSION {
             info.signet_challenge
