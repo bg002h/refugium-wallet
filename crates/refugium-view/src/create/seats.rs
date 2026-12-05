@@ -6,9 +6,9 @@
 use crate::dashboard::format::{self, Dating};
 
 /// The heir's deadline at Origin (`after(1260000)` in `TEMPLATE_PRESETS`).
-const DEADLINE: i64 = 1_260_000;
+pub(super) const DEADLINE: i64 = 1_260_000;
 /// Heir 1's relative wait on `3of5-2heirs` (`older(65535)`).
-const HEIR1_WAIT: u32 = 65_535;
+pub(super) const HEIR1_WAIT: u32 = 65_535;
 
 const OWNER_HEIR: [&str; 2] = ["Owner", "Heir"];
 const TWO_OF_THREE: [&str; 4] = ["Key 1 of 3", "Key 2 of 3", "Key 3 of 3", "Heir"];

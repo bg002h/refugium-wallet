@@ -1,6 +1,6 @@
 //! Named presets in one card. Share corresponding quorum keys and heirs with
 //! the same lock. Allocate card seats in first-use order, as the codec requires.
-use super::{CreateModel, Entry, SlotTable, cards, preset_entry, seats};
+use super::{CreateModel, Entry, Role, SlotTable, cards, menu, preset_entry, seats};
 use crate::dashboard::format::Dating;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,16 +105,7 @@ impl Layout {
                 format!("preset {name}")
             } else {
                 let (_, template, _) = preset_entry(name)?;
-                let mut parts = template.split('@');
-                let mut out = parts.next().unwrap_or_default().to_owned();
-                for part in parts {
-                    let end = part
-                        .find(|c: char| !c.is_ascii_digit())
-                        .unwrap_or(part.len());
-                    let local = part[..end].parse::<usize>().ok()?;
-                    out.push_str(&format!("@{}{}", mapping.get(local)?, &part[end..]));
-                }
-                format!("template {out}")
+                format!("template {}", remap_template(template, mapping)?)
             };
             blocks.push(format!(
                 "{line}\nslots {}\ndelta-blocks 52560\nname {name}",
@@ -237,5 +228,251 @@ impl CreateModel {
                 })
             })
             .collect()
+    }
+}
+
+/// Rewrite complete @ tokens, including multi-digit seats.
+pub(super) fn remap_template(template: &str, seats: &[usize]) -> Option<String> {
+    use std::fmt::Write;
+    let mut parts = template.split('@');
+    let mut out = parts.next()?.to_owned();
+    for part in parts {
+        let end = part.bytes().take_while(u8::is_ascii_digit).count();
+        let seat = seats.get(part[..end].parse::<usize>().ok()?)?;
+        write!(out, "@{seat}{}", &part[end..]).ok()?;
+    }
+    Some(out)
+}
+
+impl CreateModel {
+    /// Old drafts keep their manual seed and key assignments when editing their policy.
+    pub fn is_manual_preset(&self) -> bool {
+        self.entry == Entry::Preset && self.preset.is_some() && !self.sitting_preset
+    }
+
+    /// The named policy a shared setup started with, while it is still on the card.
+    pub(super) fn shared_starting_policy(&self) -> Option<&'static str> {
+        (self.entry == Entry::BuildMyOwn && self.sitting_preset)
+            .then(|| self.plane.refuges.first()?.catalog)
+            .flatten()
+    }
+
+    /// A new selection in the live wizard. Historical preset drafts keep their
+    /// original, manual seat assignments when simply reopened.
+    pub fn select_preset_for_sitting(&mut self, name: &str) -> bool {
+        if name == menu::BMO_CARD {
+            return self.choose_build_my_own();
+        }
+        if self.shared_starting_policy() == Some(name)
+            || self.preset == Some(name) && self.entry == Entry::Preset
+        {
+            return true;
+        }
+        if self.choose_preset(name) {
+            self.sitting_preset = true;
+            self.current = 1;
+            return true;
+        }
+        false
+    }
+
+    /// Keep the catalog's spending policy and its first-use seat numbering.
+    /// People, key choices, export and verification then use the shared wizard.
+    pub(super) fn materialize_preset(&mut self) -> Option<()> {
+        self.preset?;
+        let layout = self.layout();
+        let mut people = menu::people::People::new();
+        let mut plane = menu::plane::Plane::default();
+        let mut creator = false;
+        for (j, signer) in layout.signers.iter().enumerate() {
+            let id = if j == 0 {
+                *people.ids().first()?
+            } else {
+                people.add()
+            };
+            let role = match signer {
+                Signer::Owner(_) | Signer::SoloOwner if !creator => {
+                    creator = true;
+                    Role::Creator
+                }
+                Signer::Owner(_) | Signer::SoloOwner => Role::Cosigner,
+                Signer::DeadlineHeir | Signer::RelativeHeir => Role::Heir,
+            };
+            people.tick(id, role, true);
+        }
+        let ids = people.ids();
+        for (name, mapping) in layout.shapes {
+            let r = plane.add_named(menu::Band::Middle, name)?;
+            for (kind, local, keys) in super::overview::preset_paths(name)? {
+                let participants = local
+                    .iter()
+                    .map(|i| ids.get(*mapping.get(*i as usize)?).copied())
+                    .collect::<Option<Vec<_>>>()?;
+                let p = plane.add_path(r, kind, participants, None)?;
+                plane.path_mut(p)?.set_catalog_terms(name, keys);
+            }
+            plane.refuges.last_mut()?.catalog = Some(name);
+            plane.set_classic(r, self.slot == SlotTable::Classic);
+        }
+        let cleared = !self.clear_all_keys().is_empty();
+        self.entry = Entry::BuildMyOwn;
+        self.preset = None;
+        self.extra_presets.clear();
+        self.people = people;
+        self.plane = plane;
+        self.letters = Default::default();
+        self.makes = Default::default();
+        self.sitting = super::sitting::State {
+            platform: self.sitting.platform,
+            kept_card: std::mem::take(&mut self.sitting.kept_card),
+            ..Default::default()
+        };
+        self.letter_moved = None;
+        self.refusal_tip = None;
+        self.named.fill(false);
+        self.latest_names_consent = false;
+        self.plane_notices.clear();
+        self.brought_known.clear();
+        self.first_words.clear();
+        self.sibling = false;
+        self.picker = None;
+        self.editor = None;
+        self.key_ids.clear();
+        self.preset_kept = None;
+        self.bmo_first_words = None;
+        self.consents.fill(false);
+        self.sync_seeds();
+        for s in self.build_seeds() {
+            self.makes.set(s, menu::seeds::Make::Grown);
+        }
+        self.changed(true);
+        if cleared {
+            self.cleared = Some(super::ClearedNotice::Step1);
+        }
+        Some(())
+    }
+}
+
+#[cfg(test)]
+mod shared_sitting_tests {
+    use super::*;
+    use crate::create::{Level, menu::seeds::Make};
+    use refugium_node::node::Tip;
+    use serde_json::Value;
+
+    const TIP: Tip = Tip {
+        blocks: 900_000,
+        mediantime: 1_700_000_000,
+    };
+
+    #[test]
+    fn preset_sitting_matches_codec_and_defaults_for_all_six_cards() {
+        for (name, template, _) in mr_codec::app::create::TEMPLATE_PRESETS {
+            let mut m = CreateModel::new();
+            m.set_level(Level::Advanced);
+            assert!(m.select_preset_for_sitting(name));
+            assert!(m.open_step(2));
+            let refuge = m.refuges()[0];
+            assert_eq!(m.template_text(refuge, TIP), *template);
+            assert_eq!(
+                m.shapes_text(TIP),
+                format!("preset {name}\nslots none\ndelta-blocks 52560\nname {name}\n")
+            );
+            assert_eq!(m.entry, Entry::BuildMyOwn);
+            assert!(
+                m.people_gate().enabled && m.refuges_gate().enabled,
+                "{name}: {:?}",
+                m.refuges_gate()
+            );
+            let seeds = m.build_seeds();
+            assert_eq!(seeds.len(), signers(name).len());
+            for (i, s) in seeds.iter().enumerate() {
+                assert_eq!(m.seed_make(*s), Some(Make::Grown));
+                assert_eq!(m.seed_letter(*s), Some(char::from(b'B' + i as u8)));
+            }
+            let heir = m.paths(refuge).last().copied().unwrap();
+            assert_eq!(
+                m.plane.path(heir).unwrap().after_value(TIP.blocks, 0),
+                Some(1_260_000)
+            );
+            assert_eq!(
+                m.plane.path(heir).unwrap().after_value(900_900, 0),
+                Some(1_260_000)
+            );
+            if name.starts_with("3of5") {
+                let first_heir = m.plane.path(m.paths(refuge)[1]).unwrap();
+                assert_eq!(
+                    first_heir.older_value(menu::path::Field::Wait, 0),
+                    Some(65535)
+                );
+            }
+            m.set_person_name(seeds[0].person, "Owner one");
+            m.tick_role(seeds[1].person, Role::Helper, true);
+            assert!(m.set_seed_make(seeds[1], Make::Draws));
+            assert!(m.set_seed_letter(seeds[1], 'P'));
+            let mut saved = CreateModel::new();
+            assert!(saved.from_draft(&m.to_draft()));
+            assert_eq!(saved.person_name(seeds[0].person), "Owner one");
+            assert!(saved.person_roles(seeds[1].person).contains(&Role::Helper));
+            assert_eq!(saved.seed_make(seeds[1]), Some(Make::Draws));
+            assert_eq!(saved.seed_letter(seeds[1]), Some('P'));
+            assert_eq!(saved.shapes_text(TIP), m.shapes_text(TIP));
+            assert_eq!(saved.template_text(refuge, TIP), *template);
+            assert!(saved.select_preset_for_sitting(name));
+            assert_eq!(saved.seed_letter(seeds[1]), Some('P'));
+            saved.remove_person(seeds[0].person);
+            assert!(saved.people().contains(&seeds[0].person));
+            let path = saved.paths(refuge)[0];
+            saved.remove_path(path);
+            assert_eq!(saved.paths(refuge)[0], path);
+            assert!(saved.open_step(3));
+        }
+    }
+
+    #[test]
+    fn preset_sitting_combined_policy_preserves_signer_order_and_draft() {
+        let mut m = CreateModel::new();
+        m.set_level(Level::Advanced);
+        assert!(m.select_preset_for_sitting("2of3-heir-tr"));
+        for second in ["owner-heir", "3of5-2heirs", "2of3-heir"] {
+            assert!(m.toggle_extra_preset(second));
+        }
+        let expected = m.layout().file(SlotTable::None).unwrap();
+        let layout = m.layout();
+        let mut reopened = CreateModel::new();
+        assert!(reopened.from_draft(&m.to_draft()));
+        assert!(!reopened.open_step(3));
+        assert!(reopened.open_step(2));
+        assert_eq!(reopened.shapes_text(TIP), expected);
+        assert!(
+            reopened.refuges_gate().enabled,
+            "{:?}",
+            reopened.refuges_gate()
+        );
+        let ids = reopened.people();
+        for (r, (_, map)) in reopened.refuges().iter().zip(&layout.shapes) {
+            let assigned: Vec<_> = reopened
+                .paths(*r)
+                .into_iter()
+                .flat_map(|p| reopened.path_people(p))
+                .collect();
+            assert_eq!(assigned, map.iter().map(|i| ids[*i]).collect::<Vec<_>>());
+        }
+        let before = reopened.refuges()[0];
+        let mut altered: Value = serde_json::from_slice(&reopened.to_draft()).unwrap();
+        altered["plane"]["refuges"][0]["paths"][0]["keys"] = serde_json::json!(1);
+        assert!(!reopened.from_draft(&serde_json::to_vec(&altered).unwrap()));
+        assert_eq!(reopened.refuges()[0], before);
+    }
+
+    #[test]
+    fn preset_sitting_preserves_legacy_manual_draft_on_reopen() {
+        let mut legacy = CreateModel::new();
+        assert!(legacy.choose_preset("owner-heir"));
+        let original = legacy.to_draft();
+        let mut m = CreateModel::new();
+        assert!(m.from_draft(&original));
+        assert!(m.open_step(2));
+        assert_eq!(m.entry, Entry::Preset);
     }
 }

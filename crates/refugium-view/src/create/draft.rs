@@ -19,6 +19,7 @@ use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_e
 /// Schema for single-preset and Build my own drafts.
 pub(super) const SCHEMA: u64 = 2;
 const PRESET_SET_SCHEMA: u64 = 3;
+const SHARED_PRESET_SCHEMA: u64 = 4;
 
 // ---- writing ---------------------------------------------------------------
 
@@ -190,6 +191,7 @@ fn path_value(p: &Path) -> Value {
         nb_on,
         nb_mode,
         nb,
+        catalog_deadline: _,
     } = p;
     json!({
         "id": id.0,
@@ -214,14 +216,19 @@ fn refuge_value(r: &Refuge) -> Value {
         name,
         paths,
         classic,
+        catalog,
     } = r;
-    json!({
+    let mut v = json!({
         "id": id.0,
         "band": band_word(*band),
         "name": name,
         "paths": paths.iter().map(path_value).collect::<Vec<_>>(),
         "classic": classic,
-    })
+    });
+    if let Some(name) = catalog {
+        v["catalog"] = json!(name);
+    }
+    v
 }
 
 fn plane_value(p: &Plane) -> Value {
@@ -273,6 +280,7 @@ impl CreateModel {
             level,
             preset,
             extra_presets,
+            sitting_preset,
             slot,
             rows,
             next_id,
@@ -338,6 +346,13 @@ impl CreateModel {
             v["schema"] = json!(PRESET_SET_SCHEMA);
             v["extra_presets"] = json!(extra_presets);
         }
+        if *sitting_preset || self.plane.refuges.iter().any(|r| r.catalog.is_some()) {
+            v["schema"] = json!(SHARED_PRESET_SCHEMA);
+            v["sitting_preset"] = json!(sitting_preset);
+            if *sitting_preset && self.entry == Entry::Preset {
+                v["extra_presets"] = json!(extra_presets);
+            }
+        }
         v.to_string().into_bytes()
     }
 
@@ -364,7 +379,7 @@ impl CreateModel {
         let v: Value = serde_json::from_str(text).ok()?;
         let top = v.as_object()?;
         let schema = top.get("schema")?.as_u64()?;
-        if !(1..=PRESET_SET_SCHEMA).contains(&schema)
+        if !(1..=SHARED_PRESET_SCHEMA).contains(&schema)
             || top.get("network")?.as_str()? != refugium_node::node::Network::session().chain()
         {
             return None;
@@ -396,12 +411,24 @@ impl CreateModel {
                 Some(preset_entry(x.as_str()?)?.0)
             };
         }
-        if schema == PRESET_SET_SCHEMA {
+        if schema == SHARED_PRESET_SCHEMA {
+            m.sitting_preset = top.get("sitting_preset")?.as_bool()?;
+        } else if top.contains_key("sitting_preset") {
+            return None;
+        }
+        let pending = m.sitting_preset && m.entry == Entry::Preset;
+        if pending && top.get("step")?.as_u64()? != 1 {
+            return None;
+        }
+        if schema == PRESET_SET_SCHEMA
+            || pending
+            || (schema == SHARED_PRESET_SCHEMA && top.contains_key("extra_presets"))
+        {
             if m.entry != Entry::Preset || !m.offered_presets().contains(&m.preset?) {
                 return None;
             }
             let extras = top.get("extra_presets")?.as_array()?;
-            if extras.is_empty() {
+            if extras.is_empty() && !pending {
                 return None;
             }
             for x in extras {
@@ -447,6 +474,23 @@ impl CreateModel {
         if let Some(x) = top.get("plane") {
             m.plane = read_plane(x)?;
         }
+        let has_catalog = m.plane.refuges.iter().any(|r| r.catalog.is_some());
+        if (schema == SHARED_PRESET_SCHEMA) != (has_catalog || m.sitting_preset) {
+            return None;
+        }
+        if has_catalog {
+            let people = m.people.ids();
+            if m.plane
+                .refuges
+                .iter()
+                .filter(|r| r.catalog.is_some())
+                .flat_map(|r| &r.paths)
+                .flat_map(Path::people)
+                .any(|id| !people.contains(id))
+            {
+                return None;
+            }
+        }
         if let Some(x) = top.get("letters") {
             m.letters = Letters {
                 held: field(x, "held")?
@@ -486,7 +530,7 @@ impl CreateModel {
                 })
                 .collect::<Option<_>>()?;
         }
-        if schema == PRESET_SET_SCHEMA
+        if (schema == PRESET_SET_SCHEMA || pending)
             && (m.seats.len() != m.seat_count() || m.keys.len() != m.seat_count())
         {
             return None;
@@ -711,6 +755,7 @@ fn read_path(v: &Value) -> Option<Path> {
         nb_on: field(v, "nb_on")?.as_bool()?,
         nb_mode,
         nb: field(v, "nb")?.as_str()?.to_owned(),
+        catalog_deadline: false,
     })
 }
 
@@ -721,15 +766,45 @@ fn read_refuge(v: &Value) -> Option<Refuge> {
         "vault" => Band::Vault,
         _ => return None,
     };
+    let catalog = match v.get("catalog") {
+        Some(value) => Some(preset_entry(value.as_str()?)?.0),
+        None => None,
+    };
+    let mut paths: Vec<Path> = field(v, "paths")?
+        .as_array()?
+        .iter()
+        .map(read_path)
+        .collect::<Option<_>>()?;
+    if let Some(name) = catalog {
+        let spec = super::overview::preset_paths(name)?;
+        if paths.len() != spec.len() {
+            return None;
+        }
+        let mut used = Vec::new();
+        for (path, (kind, seats, keys)) in paths.iter_mut().zip(spec) {
+            if path.people.len() != seats.len()
+                || path.people.iter().any(|id| {
+                    let duplicate = used.contains(id);
+                    used.push(*id);
+                    duplicate
+                })
+            {
+                return None;
+            }
+            let mut expected = Path::new(path.id, kind, path.people.clone(), None);
+            expected.set_catalog_terms(name, keys);
+            if path_value(path) != path_value(&expected) {
+                return None;
+            }
+            *path = expected;
+        }
+    }
     Some(Refuge {
+        catalog,
         id: RefugeId(u32_of(field(v, "id")?)?),
         band,
         name: field(v, "name")?.as_str()?.to_owned(),
-        paths: field(v, "paths")?
-            .as_array()?
-            .iter()
-            .map(read_path)
-            .collect::<Option<_>>()?,
+        paths,
         classic: field(v, "classic")?.as_bool()?,
     })
 }

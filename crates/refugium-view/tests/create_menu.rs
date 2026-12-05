@@ -8220,3 +8220,31 @@ fn walk1205_p1_public_kit_file_holds_the_role_title_never_the_name() {
         }
     }
 }
+
+#[test]
+fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.select_preset_for_sitting("owner-heir-tr"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert!(m.open_step(2));
+    let seats = m.seat_seeds();
+    // Use the known public test records from fill_keys, in their canonical seats.
+    for (i, letter) in [(4, 'N'), (3, 'M'), (2, 'G'), (1, 'F')] {
+        assert!(m.set_seed_letter(seats[i], letter));
+    }
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let minted = m.minted().unwrap_or_else(|| {
+        panic!(
+            "refused: {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let printed = minted.panel.copy_all();
+    assert!(printed.contains("refuge 0 \"owner-heir-tr\""), "{printed}");
+    assert!(printed.contains("refuge 1 \"2of3-heir\""), "{printed}");
+    assert_eq!(m.register_view().unwrap().seats.len(), 2);
+    assert!(m.choose_refuge(1));
+    assert_eq!(m.register_view().unwrap().seats.len(), 4);
+}

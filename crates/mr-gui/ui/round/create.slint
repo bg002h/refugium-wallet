@@ -185,6 +185,7 @@ export struct CrRow {
 
 // One person row of Build my own's step 2 (S4-3).
 export struct CrPerson {
+    remove-reason: string,
     id: int,
     title: string,
     remove-spoken: string,
@@ -447,6 +448,7 @@ export struct CrPicker {
 }
 
 export struct CrRefuge {
+    catalog-policy: bool,
     id: int,
     index: int,
     name: string,
@@ -941,6 +943,8 @@ export global CreateBridge {
     in property <string> primary-preset;
     in property <[CrChoice]> extra-choices;
     callback toggle-extra-preset(string);
+    in property <bool> manual-preset;
+    callback start-preset(string);
     callback choose-preset(string);
     callback choose-slot(string);
     callback add-participant() -> int;
@@ -1292,7 +1296,13 @@ component Step1 inherits VerticalLayout {
                             card: p;
                             enabled: CreateBridge.inputs-enabled;
                             reason: CreateBridge.inputs-reason;
-                            picked => { CreateBridge.choose-preset(p.name); }
+                            picked => {
+                                if CreateBridge.manual-preset {
+                                    CreateBridge.choose-preset(p.name);
+                                } else {
+                                    CreateBridge.start-preset(p.name);
+                                }
+                            }
                         }
                     }
                 }
@@ -1633,8 +1643,8 @@ component MenuPersonCard inherits SectionSurface {
             QuietButton {
                 label: "Remove";
                 spoken: root.person.remove-spoken;
-                enabled: CreateBridge.inputs-enabled;
-                reason: CreateBridge.inputs-reason;
+                enabled: CreateBridge.inputs-enabled && root.person.remove-reason == "";
+                reason: root.person.remove-reason != "" ? root.person.remove-reason : CreateBridge.inputs-reason;
                 clicked => { CreateBridge.remove-person(root.person.id); }
             }
         }
@@ -1989,13 +1999,13 @@ component MenuRefuge inherits Rectangle {
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                QuietButton {
+                if !root.refuge.catalog-policy: QuietButton {
                     label: "Edit";
                     spoken: p.edit-spoken;
                     enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.open-path-editor(root.refuge.index, pi + 1); }
                 }
-                QuietButton {
+                if !root.refuge.catalog-policy: QuietButton {
                     label: "Remove";
                     spoken: p.remove-spoken;
                     enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
@@ -2013,7 +2023,7 @@ component MenuRefuge inherits Rectangle {
             }
         }
         for w in root.refuge.warnings: SelectableNotice { text: w; }
-        if !root.refuge.picker.open: HorizontalLayout {
+        if !root.refuge.catalog-policy && !root.refuge.picker.open: HorizontalLayout {
             alignment: start;
             IceButton {
                 label: root.refuge.add-path-label;

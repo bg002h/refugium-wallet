@@ -89,7 +89,7 @@ pub enum StartFrom {
 type PresetPath = (PathKind, Vec<u32>, Option<u32>);
 
 /// The paths of preset `name` as the plane would hold them.
-fn preset_paths(name: &str) -> Option<Vec<PresetPath>> {
+pub(super) fn preset_paths(name: &str) -> Option<Vec<PresetPath>> {
     let base = name.strip_suffix("-tr").unwrap_or(name);
     Some(match base {
         "owner-heir" => vec![

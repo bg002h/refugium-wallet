@@ -148,6 +148,12 @@ pub fn is_sorted(p: &Path, n: usize, height: u64, now: u64) -> bool {
 /// A refuge's template (S4-8 "A refuge's template"); `first` is the index of
 /// its first path in [`Seats::paths`].
 pub fn template(r: &Refuge, st: &Seats, first: usize, height: u64, now: u64) -> String {
+    if let Some(name) = r.catalog {
+        let mapping = st.paths[first..first + r.paths.len()].concat();
+        return crate::create::preset_entry(name)
+            .and_then(|(_, src, _)| crate::create::preset_set::remap_template(src, &mapping))
+            .unwrap_or_default();
+    }
     if let [p] = r.paths.as_slice()
         && is_sorted(p, st.paths[first].len(), height, now)
     {
@@ -205,7 +211,20 @@ pub fn refuge_blocks(
     for r in plane.ordered() {
         let n = r.paths.len();
         if n > 0 {
-            let mut b = vec![format!("template {}", template(r, &st, first, height, now))];
+            let declaration = match r.catalog {
+                Some(name)
+                    if st.paths[first..first + n]
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .enumerate()
+                        .all(|(i, seat)| i == seat) =>
+                {
+                    format!("preset {name}")
+                }
+                _ => format!("template {}", template(r, &st, first, height, now)),
+            };
+            let mut b = vec![declaration];
             b.push(format!(
                 "slots {}",
                 if advanced && r.classic {

@@ -221,6 +221,16 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         v.push(item(1, "Add a refuge first.".to_owned(), None, None));
     }
     for r in &refuges {
+        if r.catalog.is_some() {
+            for p in &r.paths {
+                if let Some(who) = p.people().iter().find(|id| {
+                    let roles = people.roles(**id);
+                    roles.is_empty() || roles == [Role::Helper]
+                }) {
+                    v.push(item(5, format!("{} needs a signing role for {}. Edit their role at step 2, or remove this refuge.", r.name, people.title(*who)), Some(r.id), Some(p.id)));
+                }
+            }
+        }
         if let Some(t) = plane.name_refusal(r.id) {
             v.push(item(2, t, Some(r.id), None));
         }

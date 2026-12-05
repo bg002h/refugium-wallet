@@ -737,6 +737,8 @@ pub struct CreateModel {
     level: Level,
     preset: Option<&'static str>,
     extra_presets: Vec<&'static str>,
+    /// The named-preset card selected for the shared sitting workflow.
+    sitting_preset: bool,
     slot: SlotTable,
     rows: Vec<Row>,
     next_id: u32,
@@ -880,6 +882,7 @@ impl CreateModel {
             level: Level::Guided,
             preset: None,
             extra_presets: Vec::new(),
+            sitting_preset: false,
             slot: SlotTable::None,
             rows: vec![{
                 let mut r = Row::new(RowId(0));
@@ -1249,6 +1252,7 @@ impl CreateModel {
     /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
     /// own and every key field is cleared. `true` always.
     pub fn choose_build_my_own(&mut self) -> bool {
+        self.sitting_preset = false;
         if self.entry != Entry::BuildMyOwn {
             // Every key field goes with the switch; the notice is the step 1
             // one when a field held text.
@@ -1281,7 +1285,9 @@ impl CreateModel {
                 selected,
             })
             .collect();
-        v.push(cards::build_my_own_card(self.entry == Entry::BuildMyOwn));
+        v.push(cards::build_my_own_card(
+            self.entry == Entry::BuildMyOwn && self.shared_starting_policy().is_none(),
+        ));
         v
     }
 
@@ -1338,8 +1344,20 @@ impl CreateModel {
         id
     }
 
+    /// A named policy keeps the people assigned to its signing seats.
+    pub fn remove_person_reason(&self, id: RowId) -> Option<String> {
+        self.plane
+            .ordered()
+            .into_iter()
+            .find(|r| r.catalog.is_some() && r.paths.iter().any(|p| p.people().contains(&id)))
+            .map(|r| format!("Remove the refuge {} before removing this signer.", r.name))
+    }
+
     /// Remove a person (S4-3).
     pub fn remove_person(&mut self, id: RowId) {
+        if self.remove_person_reason(id).is_some() {
+            return;
+        }
         let title = self.people.title(id);
         if self.people.remove(id) {
             let held = self.clear_all_keys();
@@ -1507,7 +1525,7 @@ impl CreateModel {
     /// picker in another refuge is cancelled first; reopening where it is open
     /// changes nothing.
     pub fn open_picker(&mut self, refuge: menu::RefugeId) {
-        if self.plane.ids().contains(&refuge) {
+        if self.plane.ids().contains(&refuge) && !self.refuge_is_preset(refuge) {
             if self.picker_refuge() == Some(refuge) {
                 return;
             }
@@ -1668,6 +1686,11 @@ impl CreateModel {
         self.plane.paths(refuge)
     }
 
+    /// Whether the refuge uses a named policy with fixed spending terms.
+    pub fn refuge_is_preset(&self, refuge: menu::RefugeId) -> bool {
+        self.plane.get(refuge).is_some_and(|r| r.catalog.is_some())
+    }
+
     /// A path's type.
     pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
         self.plane.path(p).map(|x| x.kind)
@@ -1759,7 +1782,11 @@ impl CreateModel {
 
     /// "Edit": open a path's editor, closing any other.
     pub fn open_editor(&mut self, p: menu::path::PathId) {
-        if self.plane.path(p).is_some() {
+        if self
+            .plane
+            .refuge_of(p)
+            .is_some_and(|r| !self.refuge_is_preset(r))
+        {
             self.editor = Some(p);
         }
     }
@@ -3671,6 +3698,9 @@ impl CreateModel {
     /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; each of steps 6
     /// to 9 once the step before it is done (C9-3 item 2).
     pub fn step_open(&self, n: u8) -> bool {
+        if self.entry == Entry::Preset && self.sitting_preset && n > 2 {
+            return false;
+        }
         if self.entry == Entry::BuildMyOwn {
             // The pages after step 2 arrive with their groups (S4-3 on).
             return match n {
@@ -3745,6 +3775,13 @@ impl CreateModel {
 
     /// Open step `n`, when it can be opened.
     pub fn open_step(&mut self, n: u8) -> bool {
+        if n == 2
+            && self.entry == Entry::Preset
+            && self.sitting_preset
+            && self.materialize_preset().is_none()
+        {
+            return false;
+        }
         if self.step_open(n) {
             if n != self.seat_step() {
                 self.sitting.advance_after_read = false;
@@ -4055,8 +4092,13 @@ impl CreateModel {
         self.offered_presets()
             .into_iter()
             .filter_map(|p| {
-                cards::preset_card(p, dating)
-                    .map(|c| (c, self.entry == Entry::Preset && self.preset == Some(p)))
+                cards::preset_card(p, dating).map(|c| {
+                    (
+                        c,
+                        (self.entry == Entry::Preset && self.preset == Some(p))
+                            || self.shared_starting_policy() == Some(p),
+                    )
+                })
             })
             .collect()
     }

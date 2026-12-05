@@ -311,6 +311,12 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_start_preset(move |p| {
+        act(&w, &c, |model| {
+            model.select_preset_for_sitting(&p);
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_toggle_extra_preset(move |p| {
         if editable(&c) {
             c.borrow_mut().model.toggle_extra_preset(&p);
@@ -1630,6 +1636,7 @@ fn bands(
                         })
                         .collect();
                     CrRefuge {
+                        catalog_policy: model.refuge_is_preset(r),
                         id: id_i32(r.0),
                         index: id_i32(
                             u32::try_from(order.iter().position(|x| *x == r).map_or(0, |i| i + 1))
@@ -1872,6 +1879,7 @@ fn people_rows(model: &CreateModel) -> Vec<CrPerson> {
                 HeirCard::Executor(_) => String::new(),
             };
             CrPerson {
+                remove_reason: model.remove_person_reason(id).unwrap_or_default().into(),
                 id: i32::try_from(id.0).unwrap_or(i32::MAX),
                 remove_spoken: fill(create::REMOVE_SPOKEN, &[("<row title>", &title)]).into(),
                 title: title.into(),
@@ -2413,6 +2421,7 @@ fn draw(app: &AppWindow, c: &Shared) {
                 selected: c.selected,
             })
             .collect();
+        b.set_manual_preset(m.is_manual_preset());
         b.set_primary_preset(m.preset().unwrap_or_default().into());
         sync(
             &ctl.extra_choices,

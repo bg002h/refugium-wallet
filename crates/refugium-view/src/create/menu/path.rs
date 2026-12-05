@@ -267,6 +267,8 @@ pub struct Path {
     pub(crate) nb_on: bool,
     pub(crate) nb_mode: NbMode,
     pub(crate) nb: String,
+    // Reconstructed from the immutable catalog policy when reading a draft.
+    pub(in crate::create) catalog_deadline: bool,
 }
 
 impl Path {
@@ -287,6 +289,7 @@ impl Path {
             nb_on: false,
             nb_mode: NbMode::Blocks,
             nb: String::new(),
+            catalog_deadline: false,
         };
         match kind {
             PathKind::PrimaryHeir => {
@@ -316,6 +319,29 @@ impl Path {
             }
         }
         p
+    }
+
+    /// Set the precise catalog threshold and heir lock on an immutable named path.
+    pub(in crate::create) fn set_catalog_terms(&mut self, name: &str, keys: Option<u32>) {
+        if let Some(keys) = keys {
+            self.set_keys(keys);
+        }
+        if matches!(self.kind, PathKind::PrimaryHeir | PathKind::SecondaryHeir) {
+            let relative = name.starts_with("3of5-2heirs") && self.kind == PathKind::PrimaryHeir;
+            self.catalog_deadline = !relative;
+            self.wait_on = relative;
+            self.wait = if relative {
+                super::super::seats::HEIR1_WAIT.to_string()
+            } else {
+                String::new()
+            };
+            self.nb_on = !relative;
+            self.nb = if relative {
+                String::new()
+            } else {
+                super::super::seats::DEADLINE.to_string()
+            };
+        }
     }
 
     /// The first stepper's range, when the editor has one.
@@ -476,6 +502,9 @@ impl Path {
     }
 
     fn nb_refusal(&self, now: u64) -> Option<String> {
+        if self.catalog_deadline {
+            return None;
+        }
         let secondary = self.kind == PathKind::SecondaryHeir;
         let today = i64::try_from(now / 86_400).unwrap_or(i64::MAX);
         match self.nb_mode {
@@ -570,6 +599,9 @@ impl Path {
     /// The Not before as an `after(...)` value at a Mint whose tip is at
     /// `height`; `None` when it is off or refused.
     pub fn after_value(&self, height: u64, now: u64) -> Option<u64> {
+        if self.catalog_deadline {
+            return Some(super::super::seats::DEADLINE as u64);
+        }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
         }
@@ -631,6 +663,12 @@ impl Path {
     }
 
     fn nb_phrase(&self, now: u64) -> Option<String> {
+        if self.catalog_deadline {
+            return Some(format!(
+                "block {} at Origin",
+                commas(super::super::seats::DEADLINE as u64)
+            ));
+        }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
         }
