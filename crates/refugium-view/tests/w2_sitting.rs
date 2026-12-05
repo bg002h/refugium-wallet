@@ -18,7 +18,7 @@ use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
-use refugium_view::create::{CreateApi, PathLine};
+use refugium_view::create::{CreateApi, PathLine, RailStatus};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
 
@@ -4349,6 +4349,20 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
         .unwrap();
     };
     let paper = vec![(true, false); items.len()];
+    // Before any copy report: step 6 speaks of engraving plates, and the card check heading too.
+    let before = ex.m.step5().unwrap();
+    assert!(
+        before
+            .total
+            .as_deref()
+            .is_some_and(|t| t.starts_with("Plates to engrave:")),
+        "{:?}",
+        before.total
+    );
+    assert_eq!(
+        before.card_check.as_ref().unwrap().heading,
+        "Check the card before engraving"
+    );
     put(&hash, "paper", &paper, true);
     assert!(!ex.m.read_backup_progress());
     write_i9(&ex, true, None);
@@ -4454,6 +4468,25 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     put(&hash, "paper", &paper, true);
     assert!(ex.m.read_backup_progress());
     assert!(ex.m.backups_complete());
+    // Codex s2 I-4: a paper-only kit speaks of backup items and its paper card, not engraving.
+    let s5 = ex.m.step5().unwrap();
+    assert!(
+        s5.total
+            .as_deref()
+            .is_some_and(|t| t.starts_with("Backup items in the kits:")),
+        "{:?}",
+        s5.total
+    );
+    assert_eq!(
+        s5.card_check.as_ref().unwrap().heading,
+        "Check the paper card"
+    );
+    assert!(
+        s5.checklist[1].contains("Check the card from your paper kit."),
+        "{:?}",
+        s5.checklist[1]
+    );
+    assert!(!s5.checklist.iter().any(|l| l.contains("is engraved and ")));
     let (rows, _) = ex.m.closing_checklist();
     let card = rows
         .iter()
@@ -4480,6 +4513,31 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
         !ex.m.open_step(10),
         "paper readbacks cannot certify the first address"
     );
+    // Codex s2 I-4: with every paper copy verified the engrave step ("Backup status") is done
+    // once the card check is ticked, and the closing step once every closing row is ticked.
+    let step = |ex: &Ex, title: &str| {
+        ex.m.rail()
+            .into_iter()
+            .find(|r| r.title == title)
+            .unwrap_or_else(|| panic!("no step {title}"))
+            .status
+    };
+    assert_ne!(
+        step(&ex, "Backup status"),
+        RailStatus::Done,
+        "card not checked"
+    );
+    ex.m.set_card_checked(true);
+    assert_eq!(step(&ex, "Backup status"), RailStatus::Done);
+    assert_ne!(
+        step(&ex, "Closing sitting"),
+        RailStatus::Done,
+        "rows unticked"
+    );
+    for row in ex.m.closing_checklist().0 {
+        ex.m.set_closing_tick(&row.line, true);
+    }
+    assert_eq!(step(&ex, "Closing sitting"), RailStatus::Done);
     write_i9(&ex, false, None);
     assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
     assert!(!ex.m.backups_complete());
