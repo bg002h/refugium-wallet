@@ -1228,3 +1228,95 @@ fn bulk_public_kit_reaches_verified_wallet() {
     assert!(b.get_watch_enabled(), "{}", b.get_s5_text());
     assert_eq!(b.get_set_id(), SET_ID);
 }
+
+/// cx1205 rwa-4: a test clipboard; `after_read` replaces the text right after a read
+/// (another program copying between the paste and the clear).
+#[derive(Clone, Default)]
+struct HeldClip {
+    text: Rc<std::cell::RefCell<Option<String>>>,
+    after_read: Rc<std::cell::RefCell<Option<String>>>,
+    clears: Rc<std::cell::Cell<u32>>,
+}
+
+impl mr_gui::clipboard::Clipboard for HeldClip {
+    fn text(&self) -> Option<String> {
+        let now = self.text.borrow().clone();
+        if let Some(next) = self.after_read.borrow_mut().take() {
+            *self.text.borrow_mut() = Some(next);
+        }
+        now
+    }
+    fn set_text(&self, text: &str) {
+        *self.text.borrow_mut() = Some(text.to_owned());
+    }
+    fn set_text_excluded(&self, text: &str) {
+        self.set_text(text);
+    }
+    fn clear(&self) {
+        *self.text.borrow_mut() = None;
+        self.clears.set(self.clears.get() + 1);
+    }
+}
+
+const CX1205_SEED: &str =
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+
+fn cx1205_paste_app(sc: &ScriptedCore, clip: &HeldClip) -> (AppWindow, shell::Installed) {
+    let (app, installed) = app_installed(sc);
+    mr_gui::restore_round::install(
+        &app,
+        installed.node.clone(),
+        Rc::new(InstantClock::new()),
+        Rc::new(clip.clone()),
+    );
+    (app, installed)
+}
+
+#[test]
+fn cx1205_rwa4_public_paste_seed_clears_clipboard() {
+    let sc = script();
+    let clip = HeldClip::default();
+    let (app, _installed) = cx1205_paste_app(&sc, &clip);
+    let b = app.global::<RestoreBridge>();
+    *clip.text.borrow_mut() = Some(CX1205_SEED.to_owned());
+    b.invoke_paste_public_kit();
+    assert!(b.get_scan_error());
+    assert_eq!(
+        b.get_scan_feedback().as_str(),
+        "Private seed input refused. Use the offline sitting for seeds."
+    );
+    assert_eq!(
+        *clip.text.borrow(),
+        None,
+        "the refused seed stays on the clipboard"
+    );
+    // The seed is decided before ingest, so a paste refused earlier (too large) still clears.
+    *clip.text.borrow_mut() = Some(format!("{CX1205_SEED}\n{}", "# x\n".repeat(70_000)));
+    b.invoke_paste_public_kit();
+    assert_eq!(b.get_scan_feedback().as_str(), "Public kit is too large.");
+    assert!(
+        clip.text.borrow().is_none(),
+        "a seed refused for size stays on the clipboard"
+    );
+}
+
+#[test]
+fn cx1205_rwa4_public_paste_keeps_other_clipboard() {
+    let sc = script();
+    let clip = HeldClip::default();
+    let (app, _installed) = cx1205_paste_app(&sc, &clip);
+    let b = app.global::<RestoreBridge>();
+    *clip.text.borrow_mut() = Some("card digest: 0000000000000000".to_owned());
+    b.invoke_paste_public_kit();
+    assert_eq!(
+        clip.text.borrow().as_deref(),
+        Some("card digest: 0000000000000000")
+    );
+    assert_eq!(clip.clears.get(), 0);
+    *clip.text.borrow_mut() = Some(CX1205_SEED.to_owned());
+    *clip.after_read.borrow_mut() = Some("copied later".to_owned());
+    b.invoke_paste_public_kit();
+    assert!(b.get_scan_error());
+    assert_eq!(clip.text.borrow().as_deref(), Some("copied later"));
+    assert_eq!(clip.clears.get(), 0);
+}

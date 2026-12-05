@@ -238,7 +238,12 @@ fn api_in_use() -> Arc<dyn RestoreApi> {
 
 /// Install the round's Restore on the window, over the session's node; the
 /// elapsed-time display reads `clock`. Makes no call.
-pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>) -> RestoreHandle {
+pub fn install(
+    app: &AppWindow,
+    node: NodeHandle,
+    clock: Rc<dyn MonotonicClock>,
+    clipboard: Rc<dyn crate::clipboard::Clipboard>,
+) -> RestoreHandle {
     let (tx, rx) = channel();
     let (run_tx, run_rx) = channel();
     let plates = Rc::new(VecModel::default());
@@ -265,7 +270,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
     b.set_plates(ModelRc::from(plates));
     b.set_seat_checks(ModelRc::from(seat_checks));
     set_texts(&b);
-    public_scan::install(app, &ctl);
+    public_scan::install(app, &ctl, clipboard);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_opened(move || {

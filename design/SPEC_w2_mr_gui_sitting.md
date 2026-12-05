@@ -291,7 +291,10 @@ another machine). After the sitting starts, the GUI also watches the plan folder
 showing its text and keeping nothing:
 
 1. the file cannot be read: W2-HB-01 (a missing file at the default path names the sitting
-   as not finished);
+   as not finished). Before any parse: a path that is not a regular file (a folder, a FIFO, a
+   device) is W2-HB-01 with `<os error>` = `not a regular file`, checked before the file is
+   opened; the read then takes at most 1,048,576 bytes, and a file longer than that is W2-HB-01
+   with `<os error>` = `file is larger than 1,048,576 bytes`;
 2. it does not parse: W2-HB-02 with W1's `FileError` line and reason (K22);
 3. its `plan-id`, `plan-sha256` or `network` is not the exported plan's (note §2.12 last
    bullet, Q8; W1 §5): W2-HB-03 naming the first that differs, in that order;
@@ -822,6 +825,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_not_linux_text | §W2-6 | the model's platform set to not-Linux; then a plan with a `hot` block | W2-SI-05 and the command `mr-sitting sit --plan ./refugium-plan-<id>.txt --hand-back ./refugium-handback-<id>.txt`; then the same command followed by `--closing-in ./refugium-closing-in-<id>.txt --closing-out ./refugium-closing-out-<id>.txt` |
 | w2_handback_reads | §W2-7 | fixture `handback-example.txt` (answers `plan-example.txt`) | W2-HB-05; every seat's key field read-only with its `record` value after `@<j>=` |
 | w2_handback_refusals | §W2-7 | (1) missing file; (2) a line `bogus x`; (3) plan-sha256 changed; (4) key C's `role heir` | (1) W2-HB-01; (2) W2-HB-02 `line <n>: <W1 reason>`; (3) W2-HB-03 `plan-sha256`; (4) W2-HB-04 with `key C's role differs`; nothing kept in each |
+| cx1205_rwa3_handback_cap_edge | §W2-7 | (1) a hand-back of 1,048,577 bytes (the example's hand-back, then newlines); (2) the same at 1,048,576 bytes (two empty lines in a row, which the parser refuses); (3) a folder chosen with "Read a hand-back from another file…"; (4) on Unix, a FIFO made with `mkfifo`, chosen the same way | (1) W2-HB-01 with `file is larger than 1,048,576 bytes`, nothing kept; (2) W2-HB-02 with the parser's line and reason (the read passed every byte on), nothing kept; (3) and (4) W2-HB-01 with `not a regular file`, nothing kept (the FIFO is never opened) |
 | w2_handback_hot_parent_differs | §W2-7 | plan `hot B 12`, hand-backs `hot C 12` and `hot D 12`; a `hot ?` plan whose `hot-parent` is Bob (brought as K), hand-back `hot B 24`; the same with Bob and Carol both brought, hand-back `hot L`; plan `hot B 12`, hand-back `hot B 24` | W2-HB-04 with `the phone wallet's parent differs`, nothing kept, in each of the first four; the last is read (ST-HOT-02) |
 | w2_brought_letter_read | §W2-7 | Carol brought; hand-back whose Carol key is `key K` | Carol's block shows W2-S-07 `Letter: K, read from the seed in the sitting.`; seat map and role values use K |
 | w2_brought_letter_record_clash | §W2-7 | Bob's seed W2-S-00 with letter K and his typed record; Carol brought; a hand-back whose Carol key is `key K`; then the same with a phone wallet (Alice, her seed) | W2-HB-05 then W2-HB-07 naming Bob's seed and Carol's; Bob's seed has no letter, his seat's key field is empty with the cleared-keys notice; the hand-back stays current and Mint waits on Bob's key field only; with the phone wallet: the plan is stale (W2-HB-06), Carol's block still shows W2-S-07 with K, and Bob's K pill is disabled with S5-4's reason naming Carol's seed |
@@ -894,7 +898,8 @@ w2_brought_letter_refused. §W2-3: w2_root_section,
 w2_no_root_when_none_grown. §W2-4: w2_plate_count. §W2-5: w2_plan_bytes,
 w2_plan_person_tokens, w2_export_refusals. §W2-6: w2_spawn_argv, w2_spawn_holds, w2_spawn_early_exit, w2_spawn_fallback,
 w2_not_linux_text, w2_export_twice. §W2-7: w2_handback_reads, w2_handback_refusals, w2_brought_letter_read,
-w2_brought_letter_record_clash, w2_networked_warns, w2_handback_hot_parent_differs. §W2-8: w2_handback_reads, w2_mint_records_only. §W2-9: w2_stale_on_change,
+w2_brought_letter_record_clash, w2_networked_warns, w2_handback_hot_parent_differs,
+cx1205_rwa3_handback_cap_edge. §W2-8: w2_handback_reads, w2_mint_records_only. §W2-9: w2_stale_on_change,
 w2_mint_request, w2_mint_real, w2_mint_records_only. §W2-10: w2_verified_no_warning,
 w2_verify_code, w2_holder_word, w2_check_plate_spawns, w2_check_plate_other_file, w2_receive_warns. §W2-11:
 w2_label_offer. §W2-12: w2_hot_plan_block, w2_hot_offer_list, w2_hot_request,
