@@ -42,39 +42,35 @@ fn after_mint(w: &slint::Weak<AppWindow>, c: &Shared, f: impl FnOnce(&mut Create
 pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     let (app_ref, ctl_ref) = (app.as_weak(), std::rc::Rc::downgrade(ctl));
     let mut last = None;
-    ctl.borrow().sit.backup_timer.start(
-        slint::TimerMode::Repeated,
-        std::time::Duration::from_secs(1),
-        move || {
-            let Some(c) = ctl_ref.upgrade() else { return };
-            let Some(output) = c.try_borrow().ok().and_then(|c| {
-                c.model.minted()?;
-                c.model.sit_command()?.closing.map(|(_, out)| out)
-            }) else {
-                last = None;
-                return;
-            };
-            let stamp = |p: &std::path::Path| {
-                std::fs::metadata(p)
-                    .ok()
-                    .filter(|m| m.is_file())
-                    .and_then(|m| Some((m.len(), m.modified().ok()?)))
-            };
-            let signature = (
-                output.clone(),
-                stamp(&output),
-                stamp(&output.with_extension("backups.json")),
-            );
-            if signature.1.is_none() || last.as_ref() == Some(&signature) {
-                return;
-            }
-            last = Some(signature);
-            after_mint(&app_ref, &c, |m| {
-                m.read_closing_result();
-                m.read_backup_progress();
-            });
-        },
-    );
+    ctl.borrow().sit.backup_watch.start(move || {
+        let Some(c) = ctl_ref.upgrade() else { return };
+        let Some(output) = c.try_borrow().ok().and_then(|c| {
+            c.model.minted()?;
+            c.model.sit_command()?.closing.map(|(_, out)| out)
+        }) else {
+            last = None;
+            return;
+        };
+        let stamp = |p: &std::path::Path| {
+            std::fs::metadata(p)
+                .ok()
+                .filter(|m| m.is_file())
+                .and_then(|m| Some((m.len(), m.modified().ok()?)))
+        };
+        let signature = (
+            output.clone(),
+            stamp(&output),
+            stamp(&output.with_extension("backups.json")),
+        );
+        if signature.1.is_none() || last.as_ref() == Some(&signature) {
+            return;
+        }
+        last = Some(signature);
+        after_mint(&app_ref, &c, |m| {
+            m.read_closing_result();
+            m.read_backup_progress();
+        });
+    });
     let b = app.global::<CreateBridge>();
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_set_phone_on(move |on| {

@@ -57,6 +57,7 @@ fn init() {
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     init();
+    mr_gui::grid_round::set_settings_dir(None);
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
