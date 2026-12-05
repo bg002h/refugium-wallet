@@ -8117,3 +8117,34 @@ fn u10_export_reconstructs_each_recipient_from_saved_mint_notes() {
     assert!(PublicKit::from_saved(&notes, &held).is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn s2_i1_key_plate_of_another_wallet_policy_refused_at_intake() {
+    use refugium_view::restore::RestoreModel;
+    // Another wallet: the four-recipient Vault of `m15d`, a different policy from the
+    // restore set's card.
+    let (original, ..) = m15d();
+    let (model, _cards) = minted_cards(original);
+    let kit = model.public_kit(0).unwrap();
+    let first = kit
+        .records
+        .iter()
+        .find(|r| r.value.starts_with("mk1"))
+        .expect("Alice's kit holds a key plate");
+    // All parts of that one plate, joined as a plate is typed.
+    let plate = kit
+        .records
+        .iter()
+        .filter(|r| r.value.starts_with("mk1") && r.seat == first.seat)
+        .map(|r| r.value.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let n = Node::new(Network::signet(), resolve());
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, support::CARD).unwrap();
+    let e = m
+        .scan_public_records(&n, &format!("@0={plate}"))
+        .unwrap_err();
+    assert!(e.contains("different wallet policy"), "{e}");
+    assert!(m.plates().is_empty());
+}

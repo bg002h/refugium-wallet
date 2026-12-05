@@ -148,3 +148,187 @@ fn scan_refuses_held_fields_and_busy_node() {
     assert!(m.scan_public_records(&n, CARD).is_err());
     assert!(m.card_values().is_empty());
 }
+
+// Refusals found untested by the rw#248 s2 review (each fails with its guard disabled).
+fn flip(s: &str) -> String {
+    let mut b = s.as_bytes().to_vec();
+    let i = b.len() - 3;
+    b[i] = if b[i] == b'q' { b'p' } else { b'q' };
+    String::from_utf8(b).unwrap()
+}
+
+#[test]
+fn red_damaged_key_part_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let first = PLATE0.split_whitespace().next().unwrap();
+    assert!(
+        m.scan_public_records(&n, &flip(first)).is_err(),
+        "damaged mk1 part accepted"
+    );
+    assert!(m.plates().is_empty());
+}
+#[test]
+fn red_two_set_ids_in_checks_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let other = SC1.replace("2137a84b584e5429", "881b843e8775d317");
+    assert!(
+        m.scan_public_records(&n, &format!("{SC0}\n{other}"))
+            .is_err()
+    );
+    assert!(m.seat_check_values().is_empty());
+}
+#[test]
+fn red_check_of_other_set_refused_with_card() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, CARD).unwrap();
+    let other = SC1.replace("2137a84b584e5429", "881b843e8775d317");
+    assert!(m.scan_public_records(&n, &other).is_err());
+    assert!(m.seat_check_values().is_empty());
+}
+#[test]
+fn red_check_for_absent_seat_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, CARD).unwrap();
+    let absent = SC1.replace("@1", "@9");
+    assert!(m.scan_public_records(&n, &absent).is_err());
+}
+#[test]
+fn red_two_digests_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, "card digest: 688c769b7ed82cee")
+        .unwrap();
+    assert!(
+        m.scan_public_records(&n, "card digest: 688c769b7ed82cef")
+            .is_err()
+    );
+}
+#[test]
+fn red_key_plate_two_seat_labels_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, &format!("@0={PLATE0}")).unwrap();
+    assert!(m.scan_public_records(&n, &format!("@1={PLATE0}")).is_err());
+}
+#[test]
+fn red_two_different_seat_lines_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let a = format!(
+        "seat key: seat @0 (letter A): origin path m/270028'/1'/0', xpub {}, fingerprint 9a6a2580",
+        support::REC0.split_once(']').unwrap().1
+    );
+    let b = format!(
+        "seat key: seat @0 (letter A): origin path m/270028'/1'/0', xpub {}, fingerprint 9a6a2580",
+        support::REC1.split_once(']').unwrap().1
+    );
+    m.scan_public_records(&n, &a).unwrap();
+    assert!(m.scan_public_records(&n, &b).is_err());
+}
+
+/// The signet card of UI spec 8.3's example (preset `none`): another wallet's card over the
+/// same two keys, so its set id differs from `CARD`'s.
+const OTHER_CARD: &str =
+    "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s";
+
+fn chunks_of(card: &str, count: usize) -> Vec<String> {
+    let card = mr_codec::card::decode_string(card, mr_codec::Network::Signet).unwrap();
+    mr_codec::chunked::encode_card_chunked(
+        &card.header,
+        card.descriptor(),
+        mr_codec::Network::Signet,
+        Some(count),
+    )
+    .unwrap()
+}
+
+#[test]
+fn red_key_plate_that_fits_no_seat_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, CARD).unwrap();
+    // Seat @0's own plate, labelled as seat @1's: the wallet's policy, but no seat it fits.
+    let e = m
+        .scan_public_records(&n, &format!("@1={PLATE0}"))
+        .unwrap_err();
+    assert!(e.contains("fits no seat"), "{e}");
+    assert!(m.plates().is_empty());
+}
+
+#[test]
+fn red_seat_key_line_that_does_not_fit_the_card_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, CARD).unwrap();
+    // Seat @0's key and fingerprint written as seat @1's line (the path names seat @1).
+    let line = format!(
+        "seat key: seat @1 (letter B): origin path m/270028'/1'/1', xpub {}, fingerprint 9a6a2580",
+        support::REC0.split_once(']').unwrap().1
+    );
+    let e = m.scan_public_records(&n, &line).unwrap_err();
+    assert!(e.contains("does not fit this card's seat @1"), "{e}");
+    assert!(m.plates().is_empty());
+}
+
+#[test]
+fn red_former_format_seat_check_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    // Five groups of four digits: the form of kit notes printed before the current check.
+    let former = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec";
+    let e = m.scan_public_records(&n, former).unwrap_err();
+    assert!(e.contains("Former-format"), "{e}");
+    assert!(m.seat_check_values().is_empty());
+}
+
+#[test]
+fn red_key_parts_with_two_part_counts_refused() {
+    use mk_codec::string_layer::{
+        StringLayerHeader, decode, decode_string, encode_with_chunk_set_id,
+    };
+    let n = node();
+    let mut m = RestoreModel::new();
+    let original = PLATE0.split_whitespace().next().unwrap();
+    let header = StringLayerHeader::from_5bit_symbols(decode_string(original).unwrap().data())
+        .unwrap()
+        .0;
+    let StringLayerHeader::Chunked {
+        chunk_set_id,
+        total_chunks,
+        ..
+    } = header
+    else {
+        panic!("fixture must have two parts")
+    };
+    // The same key group id, carrying more policy stubs, so framed in more parts.
+    let mut longer = decode(&PLATE0.split_whitespace().collect::<Vec<_>>()).unwrap();
+    longer
+        .policy_id_stubs
+        .extend((1..=8u8).map(|b| [b, b, b, b]));
+    let longer = encode_with_chunk_set_id(&longer, chunk_set_id).unwrap();
+    assert_ne!(
+        longer.len(),
+        usize::from(total_chunks),
+        "fixture needs another part count"
+    );
+    m.scan_public_records(&n, original).unwrap();
+    let e = m.scan_public_records(&n, &longer[0]).unwrap_err();
+    assert!(e.contains("Conflicting part counts"), "{e}");
+    assert_eq!(m.plate_values(), [original]);
+}
+
+#[test]
+fn red_card_parts_of_another_wallet_refused() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let mine = chunks_of(CARD, 2);
+    let other = chunks_of(OTHER_CARD, 2);
+    m.scan_public_records(&n, &mine[0]).unwrap();
+    let e = m.scan_public_records(&n, &other[1]).unwrap_err();
+    assert!(e.contains("different group"), "{e}");
+    assert_eq!(m.card_values(), [mine[0].clone()]);
+}
