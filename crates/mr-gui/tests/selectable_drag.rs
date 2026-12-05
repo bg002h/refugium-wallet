@@ -363,10 +363,7 @@ fn only_wallet_reordering_changes_mouse_drag_pan() {
     assert!(std::fs::read_to_string(&page).unwrap().contains(
         "mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);"
     ));
-    assert_eq!(
-        sources_holding("mouse-drag-pan-enabled"),
-        vec![page]
-    );
+    assert_eq!(sources_holding("mouse-drag-pan-enabled"), vec![page]);
 }
 
 /// One key press and release, with `held` modifier keys down around it.
