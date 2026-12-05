@@ -2767,3 +2767,42 @@ fn rw207_date_passed_is_the_time_deadline_below_the_mtp() {
     assert!(v.date_passed(1, 1));
     assert!(!v.date_passed(1, u64::MAX));
 }
+
+#[test]
+fn grid_cell_warn_words_the_earliest_heir_deadline_of_a_warned_cell() {
+    // Brian 2026-12-04 (e): a Refresh soon wait cell, a Move soon date cell and an Open to
+    // heir cell carry a warning; a Funded or Empty cell does not.
+    let wait = |l: i64| {
+        let mut fx = Fx::new();
+        fx.set_o(2, Epoch(0)).set_d(2, Epoch(1));
+        fx.paths(2, 0, 0, &paths_of("wait_plain"));
+        fx.coin(2, 0, 0, (TIP as i64 + l - 52_560) as u64, 10);
+        fx.grid()
+    };
+    let g = wait(8_760);
+    let w = g.cell_warn(2, 0).expect("Refresh soon is warned");
+    assert_eq!(w.left, 8_760);
+    assert_eq!(
+        w.text,
+        format!("your heirs can spend in {}", wait_text(8_760))
+    );
+    assert!(w.text.starts_with("your heirs can spend in 8,760 blocks ("));
+    assert_eq!(g.cell_edge_title(2, 0), "Origin of Rainy-day refuge");
+    assert_eq!(wait(30_000).cell_warn(2, 0), None, "Funded is not warned");
+    let due = wait(0).cell_warn(2, 0).expect("Open to heir is warned");
+    assert_eq!(
+        (due.left, due.text.as_str()),
+        (0, "your heirs can spend now")
+    );
+    // A date cell inside the lead is Move soon.
+    let mut fx = Fx::new();
+    fx.set_o(0, Epoch(1)).set_d(0, Epoch(2));
+    fx.coin(0, 1, 0, TIP - 5, 10);
+    let g = fx.grid();
+    let m = g.cell_warn(0, 1).expect("Move soon is warned");
+    assert!(
+        m.left > 0 && m.text.starts_with("your heirs can spend in "),
+        "{m:?}"
+    );
+    assert_eq!(g.cell_warn(0, 3), None, "an Empty cell is not warned");
+}

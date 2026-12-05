@@ -37,6 +37,13 @@ export struct EpochItem {
     amount: string,
     date: string,
     height: string,
+    // Earlier spend paths of the coins, one line each (Brian 2026-12-04).
+    earlier: [string],
+    // The warning an edge indicator names while this column is off screen (Brian
+    // 2026-12-04): `warn-left` is the blocks to the earliest heir deadline (at most 0 once past due).
+    warn: bool,
+    warn-left: int,
+    warn-text: string,
     bar: float,
     paths: [string],
     plan-move: bool,
@@ -61,6 +68,10 @@ export struct SetupItem {
     note: string,
     lead: string,
     epochs: [EpochItem],
+    // The most earlier-deadline lines any column has: the horizon grows to hold them.
+    earlier-lines: int,
+    // Some column carries a warning, so the strip keeps a row for edge indicators when it scrolls.
+    has-warn: bool,
     initial-epoch: int,
     plates: [PlateItem],
     signers: [SignerItem],
@@ -94,6 +105,9 @@ export struct DashTexts {
     spending-send: string,
 }
 
+// The edge indicators of the epoch columns outside the visible range: -1 for none.
+export struct EdgeInfo { left-text: string, left-index: int, right-text: string, right-index: int }
+
 export global DashboardBridge {
     // The open profile's unit.
     in property <string> unit: "BTC";
@@ -122,6 +136,10 @@ export global DashboardBridge {
     // The profile the model was last built for (Rust's bookkeeping, so a new
     // profile starts on its first setup).
     in-out property <string> profile-key: "none";
+
+    // Edge indicators (Brian 2026-12-04): which warned epoch columns lie off screen, from the
+    // columns and the visible range `first..=last`; Rust decides the words.
+    pure callback horizon-edges([EpochItem], int, int) -> EdgeInfo;
 
     // Actions; Rust decides what each does.
     callback banner-action(int);
@@ -153,6 +171,8 @@ export component DashButton inherits Rectangle {
     in property <string> a11y: root.label;
     in property <bool> primary: false;
     in property <bool> amber: false;
+    // Long labels (an edge indicator's) wrap onto further lines.
+    in property <bool> wrap: false;
     callback clicked;
     property <bool> is-column: false;
     min-height: Theme.min-target;
@@ -208,9 +228,22 @@ export component DashButton inherits Rectangle {
         padding-left: Theme.sp-18;
         padding-right: Theme.sp-18;
         alignment: center;
-        Text {
+        // The one-line label is left exactly as it was (the screenshot goldens pin its sub-pixel
+        // position); a wrapped label (an edge indicator's) is a Text of its own.
+        if !root.wrap: Text {
             text: root.label;
             vertical-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.body-size;
+            font-weight: root.primary || root.amber ? 600 : 500;
+            color: root.amber ? Theme.on-amber : root.primary ? Theme.on-frost : Theme.text;
+            accessible-role: none;
+        }
+        if root.wrap: Text {
+            text: root.label;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            wrap: word-wrap;
             font-family: Theme.body;
             font-size: Theme.body-size;
             font-weight: root.primary || root.amber ? 600 : 500;
@@ -293,11 +326,19 @@ component OriginGlyph inherits Rectangle {
 export component EpochColumn inherits Rectangle {
     in property <EpochItem> epoch;
     in property <bool> selected;
+    // An edge indicator pulls the focus to its epoch (Brian 2026-12-04): the strip counts
+    // `pull-serial` up and names the column in `pull-index`.
+    in property <int> index;
+    in property <int> pull-serial;
+    in property <int> pull-index: -1;
+    changed pull-serial => {
+        if (root.index == root.pull-index) { focus.focus(); }
+    }
     callback picked;
     property <bool> is-column: true;
     property <bool> amber: root.epoch.tag == EpochTag.refresh-soon || root.epoch.tag == EpochTag.move-soon || root.epoch.tag == EpochTag.open;
     min-height: Theme.min-target;
-    min-width: 116px;
+    min-width: 126px;
     border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
@@ -414,6 +455,16 @@ export component EpochColumn inherits Rectangle {
             font-family: Theme.mono;
             font-size: Theme.tag-min;
             color: Theme.text-muted;
+        }
+        // An earlier relative-lock deadline of the coins, on its own line under the
+        // epoch's own lock (Brian 2026-12-04: the column never shows it as its date).
+        for line in root.epoch.earlier: Text {
+            text: line;
+            horizontal-alignment: center;
+            font-family: Theme.body;
+            font-size: Theme.tag-min;
+            color: root.amber ? Theme.amber-pale : Theme.text-muted;
+            wrap: word-wrap;
         }
         if root.epoch.tag != EpochTag.unknown: HorizontalLayout {
             alignment: center;
@@ -604,9 +655,41 @@ component SignersPanel inherits Panel {
 // with the focused column kept in view.
 // 360 px: a narrow column's band of dates wraps to three lines (five with
 // "(estimated, no node)"), and its status tag stays inside the card.
+// An earlier-deadline line wraps to about 4 lines in a wide column and 8 in a narrow one:
+// the strip grows by 84 px or 148 px for each, so the tag stays inside the card.
 component HorizonStrip inherits Rectangle {
     in property <[EpochItem]> epochs;
-    height: 360px;
+    in property <int> earlier-lines;
+    in property <bool> has-warn;
+    // The columns are equal; the visible range follows the scroll (Brian 2026-12-04).
+    property <int> n: max(1, epochs.length);
+    property <length> pad: Theme.sp-4;
+    property <length> gap: Theme.sp-10;
+    property <length> col-w: (horizon.content-width - 2 * pad - (n - 1) * gap) / n;
+    property <length> stride: col-w + gap;
+    property <bool> overflow: horizon.content-width > horizon.width + 1px;
+    property <bool> edge-row: has-warn && overflow;
+    // One row, or two stacked when narrow, kept whether or not an indicator shows so the strip does not jump while it scrolls.
+    property <length> edge-h: (self.width < 560px ? 120px : 56px) + Theme.sp-8;
+    // A column counts as shown only when it is whole (0.5 px of slack for the layout's rounding): a sliver at the edge hides its deadline.
+    property <int> first-vis: max(0, ceil((-horizon.content-x - pad - 0.5px) / stride));
+    property <int> last-vis: min(n - 1, floor((-horizon.content-x + horizon.width - pad - col-w + 0.5px) / stride));
+    property <EdgeInfo> edges: DashboardBridge.horizon-edges(root.epochs, root.first-vis, root.last-vis);
+    property <int> pull-serial: 0;
+    property <int> pull-index: -1;
+    function bring(i: int) {
+        // Select it and take the focus there; the scroll is ours too, so the column shows whole.
+        DashboardBridge.selected-epoch = i;
+        let left = pad + i * stride;
+        if (left < -horizon.content-x) {
+            horizon.content-x = min(0px, -left + pad);
+        } else if (left + col-w > -horizon.content-x + horizon.width) {
+            horizon.content-x = max(horizon.width - horizon.content-width, horizon.width - left - col-w - pad);
+        }
+        root.pull-index = i;
+        root.pull-serial += 1;
+    }
+    height: 360px + earlier-lines * (self.width / max(1, epochs.length) < 170px ? 148px : 84px) + (edge-row ? edge-h : 0px);
     property <int> focus-serial: DashFocus.serial;
     changed focus-serial => {
         if (DashFocus.column) {
@@ -619,21 +702,54 @@ component HorizonStrip inherits Rectangle {
             }
         }
     }
-    horizon := Flickable {
-        content-width: max(self.width, columns.min-width);
-        content-height: self.height;
-        columns := HorizontalLayout {
-            width: horizon.content-width;
-            height: horizon.height;
-            spacing: Theme.sp-10;
-            padding: Theme.sp-4;
-            for ep[i] in root.epochs: EpochColumn {
-                epoch: ep;
-                // Equal columns: all start from the same preferred width.
-                preferred-width: 1px;
-                horizontal-stretch: 1;
-                selected: i == DashboardBridge.selected-epoch;
-                picked => { DashboardBridge.selected-epoch = i; }
+    VerticalLayout {
+        spacing: 0px;
+        if root.edge-row: Rectangle {
+            // Two lines of text at most beside each other; stacked in a narrow strip.
+            height: root.edge-h;
+            property <bool> stacked: root.width < 560px;
+            property <length> half: stacked ? self.width : (self.width - Theme.sp-8) / 2;
+            if root.edges.left-index >= 0: DashButton {
+                x: 0px; y: 0px;
+                width: parent.half;
+                height: 56px;
+                amber: true;
+                wrap: true;
+                label: root.edges.left-text;
+                a11y: root.edges.left-text;
+                clicked => { root.bring(root.edges.left-index); }
+            }
+            if root.edges.right-index >= 0: DashButton {
+                x: parent.stacked ? 0px : parent.half + Theme.sp-8;
+                y: parent.stacked ? 56px + Theme.sp-8 : 0px;
+                width: parent.half;
+                height: 56px;
+                amber: true;
+                wrap: true;
+                label: root.edges.right-text;
+                a11y: root.edges.right-text;
+                clicked => { root.bring(root.edges.right-index); }
+            }
+        }
+        horizon := Flickable {
+            content-width: max(self.width, columns.min-width);
+            content-height: self.height;
+            columns := HorizontalLayout {
+                width: horizon.content-width;
+                height: horizon.height;
+                spacing: root.gap;
+                padding: root.pad;
+                for ep[i] in root.epochs: EpochColumn {
+                    epoch: ep;
+                    index: i;
+                    pull-serial: root.pull-serial;
+                    pull-index: root.pull-index;
+                    // Equal columns: all start from the same preferred width.
+                    preferred-width: 1px;
+                    horizontal-stretch: 1;
+                    selected: i == DashboardBridge.selected-epoch;
+                    picked => { DashboardBridge.selected-epoch = i; }
+                }
             }
         }
     }
@@ -811,7 +927,7 @@ PageKeys {
                             color: Theme.text-muted;
                             wrap: word-wrap;
                         }
-                        HorizonStrip { epochs: root.setup.epochs; }
+                        HorizonStrip { epochs: root.setup.epochs; earlier-lines: root.setup.earlier-lines; has-warn: root.setup.has-warn; }
                         // The selected column: each path in words (UI §7 D-3).
                         Rectangle {
                             border-radius: Theme.r-12;

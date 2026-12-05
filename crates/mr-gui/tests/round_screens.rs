@@ -1481,7 +1481,7 @@ fn round_entry_points() {
 /// PROVISIONAL): the start screen's label.
 const OPENER: &str = "Connect to your node";
 const CHECK_AGAIN_TEXT: &str =
-    "Connect to a synced node to check this wallet and read its balance.";
+    "Press Check and open wallet to check this wallet again and read its balance.";
 
 fn has_button(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label).is_some()
@@ -1650,6 +1650,12 @@ fn stop_1_retry_beside_node_text() {
             node_data_text(&app),
             [CHECK_AGAIN_TEXT],
             "{case}: after Retry"
+        );
+        assert!(
+            !node_data_text(&app)
+                .iter()
+                .any(|t| t.contains("Connect to a synced node")),
+            "{case}: a Synced node is not told to connect to a synced node"
         );
         assert!(!has_button(&app, "Retry"), "{case}: Retry while Synced");
     }
@@ -3919,7 +3925,7 @@ fn round_no_call_on_mock_time() {
             a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
             assert!(common::shows_line(
                 a,
-                "Connect to a synced node to check this wallet and read its balance."
+                "Press Check and open wallet to check this wallet again and read its balance."
             ));
         }),
         &mut failures,

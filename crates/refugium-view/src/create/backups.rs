@@ -4,7 +4,24 @@ use sha2::{Digest, Sha256};
 use std::{io, path::Path};
 
 type Item = (String, String, String);
-pub(super) type Receipt = (String, String, Vec<(bool, bool)>, bool);
+/// backups.json: the inventory's hash, the medium, each item's (paper, steel) check, whether
+/// the SeedHammer was cleared, and each item's holder's word (a record seed's copy the holder
+/// confirmed instead of reading it in the sitting; never a check).
+pub(super) type Receipt = (String, String, Vec<(bool, bool)>, bool, Vec<bool>);
+
+/// A Receipt from backups.json or a draft: five elements, or the four an older mr-sitting
+/// (or a sitting with no holder's word) writes, read with no holder's word.
+pub(super) fn parse_receipt(v: serde_json::Value) -> Option<Receipt> {
+    if let Ok(r) = serde_json::from_value::<Receipt>(v.clone()) {
+        return Some(r);
+    }
+    serde_json::from_value::<(String, String, Vec<(bool, bool)>, bool)>(v)
+        .ok()
+        .map(|(hash, mode, checks, clear)| {
+            let n = checks.len();
+            (hash, mode, checks, clear, vec![false; n])
+        })
+}
 
 impl CreateModel {
     pub(super) fn backup_inventory(&self) -> Option<Vec<Item>> {
@@ -70,7 +87,7 @@ impl CreateModel {
         let Ok(bytes) = std::fs::read(path) else {
             return false;
         };
-        let Ok(report) = serde_json::from_slice::<Receipt>(&bytes) else {
+        let Some(report) = serde_json::from_slice(&bytes).ok().and_then(parse_receipt) else {
             return false;
         };
         if self.sitting.hot.backups.as_ref() == Some(&report) {
@@ -102,6 +119,33 @@ impl CreateModel {
             && m.inventory_id
                 .get()
                 .is_some_and(|(id, len)| id == &report.0 && *len == report.2.len())
+            && report.4.len() == report.2.len()
+            && self.holder_word_rows_ok(&report.4)
+    }
+
+    /// The holder's word stands only on a record seed's own row (`seed <L>` of a seed made
+    /// elsewhere); on any other row the report is refused.
+    fn holder_word_rows_ok(&self, attested: &[bool]) -> bool {
+        if !attested.iter().any(|a| *a) {
+            return true;
+        }
+        let Some(items) = self.backup_inventory() else {
+            return false;
+        };
+        let record_slots: Vec<String> = if self.entry == super::Entry::BuildMyOwn {
+            self.build_seeds()
+                .into_iter()
+                .filter(|s| self.makes.get(*s) == Some(super::menu::seeds::Make::Record))
+                .filter_map(|s| self.seed_letter(s))
+                .map(|l| format!("seed {l}"))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        items
+            .iter()
+            .zip(attested)
+            .all(|((_, _, slot), a)| !*a || record_slots.contains(slot))
     }
 
     fn current_backup_report(&self) -> Option<&Receipt> {
@@ -111,7 +155,8 @@ impl CreateModel {
     }
 
     pub(super) fn verified_seed_copy(&self, plate: super::sitting::Plate) -> bool {
-        let Some((_, mode, checks, _)) = self.current_backup_report() else {
+        // Checks only: a holder's word never counts as a verified copy.
+        let Some((_, mode, checks, _, _)) = self.current_backup_report() else {
             return false;
         };
         let Some(items) = self.backup_inventory() else {
@@ -144,10 +189,10 @@ impl CreateModel {
         self.current_backup_report().is_some_and(|r| r.1 == "paper")
     }
 
-    /// Every requested copy passed its check and the device was cleared.
+    /// Every requested copy passed its check and the device was cleared (checks only).
     pub fn backups_complete(&self) -> bool {
         self.current_backup_report()
-            .is_some_and(|(_, mode, checks, clear)| {
+            .is_some_and(|(_, mode, checks, clear, _)| {
                 *clear
                     && checks.iter().all(|(paper, steel)| {
                         (mode == "steel" || *paper) && (mode == "paper" || *steel)
@@ -155,23 +200,38 @@ impl CreateModel {
             })
     }
 
+    /// Every requested copy passed its check, or is a record seed's copy its holder
+    /// confirmed, and the device was cleared: step 6 (Backup status) is done.
+    pub fn copies_settled(&self) -> bool {
+        self.current_backup_report()
+            .is_some_and(|(_, mode, checks, clear, attested)| {
+                *clear
+                    && checks.iter().zip(attested).all(|((paper, steel), a)| {
+                        *a || ((mode == "steel" || *paper) && (mode == "paper" || *steel))
+                    })
+            })
+    }
+
     /// Display the outstanding and completed copies in each holder's kit.
     pub fn backup_progress(&self) -> Vec<String> {
-        let Some((_, mode, checks, clear)) = self.current_backup_report() else {
+        let Some((_, mode, checks, clear, attested)) = self.current_backup_report() else {
             return Vec::new();
         };
         let mut lines = vec![format!("Selected backups · {mode}")];
-        for ((kit, label, _), (paper, steel)) in self
+        for (((kit, label, _), (paper, steel)), word) in self
             .backup_inventory()
             .unwrap_or_default()
             .into_iter()
             .zip(checks)
+            .zip(attested)
         {
             let status = |medium: &str, done: bool| {
                 if mode != medium && mode != "both" {
                     "not requested"
                 } else if done {
                     "verified"
+                } else if *word {
+                    "confirmed by its holder, not checked"
                 } else {
                     "pending"
                 }

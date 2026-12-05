@@ -214,6 +214,8 @@ enum Fake {
 struct Recorder {
     calls: Mutex<Vec<Call>>,
     fakes: Mutex<VecDeque<Fake>>,
+    /// Ask mr for a card made with `--no-fingerprints` (its seat-key lines print without one).
+    no_fingerprints: bool,
 }
 
 impl Recorder {
@@ -232,6 +234,20 @@ impl CreateApi for Recorder {
         network: MrNetwork,
         io: &mut dyn Io,
     ) -> Outcome<Option<MintedCard>> {
+        let mut req = req;
+        if self.no_fingerprints {
+            // A card made with `--no-fingerprints` takes the fingerprint 00000000 for a key.
+            req.no_fingerprints = true;
+            req.accept_typed_letter = vec!["@0".to_owned(), "@1".to_owned()];
+            for key in &mut req.keys.keys {
+                if let Some((at, rest)) = key.split_once('[').and_then(|(h, r)| {
+                    r.split_once('/')
+                        .map(|(_, tail)| (h.to_owned(), tail.to_owned()))
+                }) {
+                    *key = format!("{at}[00000000/{rest}");
+                }
+            }
+        }
         self.calls.lock().unwrap().push(Call {
             network,
             template_preset: req.template_preset.clone(),
@@ -4922,6 +4938,188 @@ fn step5_kit_cards_example() {
     assert_eq!(s.mk_note, create::MK_ENCODE_NOTE);
     // C9-16 row 8: no end note (C9-3 item 7).
     assert!(!format!("{s:?}").contains("Create ends here"));
+}
+
+/// Ben's printed `seat key:` line of a minted model, and the Restore inputs of that wallet.
+struct SeatKeyKit {
+    line: String,
+    card: Vec<String>,
+    digest: String,
+    plate: String,
+    checks: Vec<String>,
+}
+
+fn seat_key_kit(m: &CreateModel) -> SeatKeyKit {
+    let s = m.step5().expect("step 5");
+    let ben = &s.cards[1];
+    let line = ben
+        .notes
+        .iter()
+        .find(|l| l.trim_start().starts_with("seat key:"))
+        .expect("Ben's seat key line")
+        .clone();
+    let source = m.finish_source().unwrap();
+    let held = create::finish::held_inputs(&source).unwrap();
+    SeatKeyKit {
+        line,
+        card: held.card.clone(),
+        digest: held.digest.clone(),
+        plate: held.plates[0].clone(),
+        checks: create::finish::seat_checks(&ben.notes, &source.set_id),
+    }
+}
+
+/// Feed `restore` the kit's card, digest, its seat-@0 plate and checks, with `key` as the
+/// seat-@1 entry; run Check; return the entry's refusal and the step 5 state.
+fn run_seat_key_check(
+    kit: &SeatKeyKit,
+    card: &[String],
+    key: &str,
+) -> (Option<String>, refugium_view::restore::Step5State) {
+    let mut restore = refugium_view::restore::RestoreModel::new();
+    restore.edit_card(&card.join("\n"));
+    restore.edit_digest(&kit.digest);
+    let i = restore.add_plate();
+    restore.edit_plate(i, &kit.plate);
+    let k = restore.add_plate();
+    restore.edit_plate(k, key);
+    let refusal = restore.plate_refusal(k);
+    for check in &kit.checks {
+        let i = restore.add_seat_check();
+        restore.edit_seat_check(i, check);
+    }
+    let (mut node, mut core) = connected(TIP_HEIGHT.into());
+    core.reply(
+        Method::GetBlockchainInfo,
+        tip_reply(TIP_HEIGHT.into(), TIP_TIME.into()),
+    );
+    let _ = big(|| {
+        restore.check(
+            &mut node,
+            &mut core,
+            &CLOCK,
+            &refugium_view::restore::RealApi,
+        )
+    });
+    (refusal, restore.step5(&node).state)
+}
+
+fn minted_no_fp() -> CreateModel {
+    let (mut node, sc) = connected(100);
+    let api = Recorder {
+        no_fingerprints: true,
+        ..Recorder::default()
+    };
+    let mut m = example();
+    mint(&mut m, &mut node, &sc, &api);
+    m
+}
+
+/// Codex s2 I-2: a printed `seat key:` line without its fingerprint is completed only from the
+/// card it belongs to. A card made with `--no-fingerprints` prints such lines; a card that
+/// carries fingerprints does not key this seat, so there the cut line is refused.
+#[test]
+fn seat_key_line_without_fingerprint_is_completed_from_its_own_card() {
+    use refugium_view::restore::Step5State;
+    let plain = seat_key_kit(&minted_example().0);
+    let no_fp = seat_key_kit(&minted_no_fp());
+    assert!(
+        !no_fp.line.contains("fingerprint"),
+        "a `--no-fingerprints` card prints the line without one: {}",
+        no_fp.line
+    );
+    assert_eq!(
+        run_seat_key_check(&no_fp, &no_fp.card, &no_fp.line),
+        (None, Step5State::Checked),
+        "the line is completed from its own card"
+    );
+    let cut = plain.line.split(", fingerprint").next().unwrap();
+    let (refusal, state) = run_seat_key_check(&plain, &plain.card, cut);
+    assert_eq!(refusal, None, "the entry itself reads");
+    assert!(
+        matches!(state, Step5State::VerifyRefused(_)),
+        "a cut line is not completed on a card that carries fingerprints: {state:?}"
+    );
+}
+
+/// Codex s2 I-2: a well formed seat key line that is another wallet's key at the seat, a line
+/// for a seat the card lacks, or a line written for another network does not check as this
+/// wallet's (the minted example has no second wallet with other keys, so "another wallet" is
+/// a key the card does not hold).
+#[test]
+fn seat_key_line_of_another_wallet_seat_or_network_does_not_check() {
+    use refugium_view::restore::Step5State;
+    let own = seat_key_kit(&minted_example().0);
+    assert_eq!(
+        run_seat_key_check(&own, &own.card, &own.line),
+        (None, Step5State::Checked),
+        "its own line checks"
+    );
+    // Another wallet's key at this seat: the line is well formed, its key is not the card's.
+    let other_key = REC0.split(']').nth(1).unwrap();
+    let own_key = own
+        .line
+        .split("xpub ")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap();
+    assert_ne!(other_key, own_key);
+    let (refusal, state) =
+        run_seat_key_check(&own, &own.card, &own.line.replace(own_key, other_key));
+    assert_eq!(refusal, None, "the entry itself reads");
+    assert_ne!(state, Step5State::Checked, "another wallet's key");
+    // The line for seat @2, which this card lacks, with its path moved to match.
+    let seat2 = own
+        .line
+        .replace("seat @1", "seat @2")
+        .replace("/1'/1'", "/1'/2'");
+    let (_, state) = run_seat_key_check(&own, &own.card, &seat2);
+    assert_ne!(state, Step5State::Checked, "a seat the card lacks");
+    // The same key written for the main network.
+    let xpub = own
+        .line
+        .split("xpub ")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap();
+    let mut key: bitcoin::bip32::Xpub = xpub.parse().unwrap();
+    key.network = bitcoin::NetworkKind::Main;
+    let main = own.line.replace(xpub, &key.to_string());
+    assert!(main.contains("xpub xpub"), "{main}");
+    let (_, state) = run_seat_key_check(&own, &own.card, &main);
+    assert_ne!(state, Step5State::Checked, "another network");
+}
+
+/// Codex s2 I-2: a seat key line that does not read is refused at entry (and so no Check runs),
+/// whatever the fault: a changed xpub, a cut line, a seat that does not match its path.
+#[test]
+fn seat_key_line_that_does_not_read_is_refused() {
+    use refugium_view::restore::Step5State;
+    let own = seat_key_kit(&minted_example().0);
+    let xpub = own
+        .line
+        .split("xpub ")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap();
+    let bad_xpub = own.line.replace(&xpub[xpub.len() - 3..], "abc");
+    let cut_off = own.line.split(", xpub").next().unwrap().to_owned();
+    let wrong_seat = own.line.replace("seat @1", "seat @2");
+    for (what, line) in [
+        ("a changed xpub", bad_xpub),
+        ("a line cut before its xpub", cut_off),
+        ("a seat that does not match its path", wrong_seat),
+    ] {
+        let (refusal, state) = run_seat_key_check(&own, &own.card, &line);
+        assert!(refusal.is_some(), "{what} is refused at entry");
+        assert_eq!(state, Step5State::WaitsForCheck, "{what}: no Check ran");
+    }
 }
 
 #[test]

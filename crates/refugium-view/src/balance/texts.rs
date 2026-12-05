@@ -13,7 +13,7 @@ pub const UNCONFIRMED_LABEL: &str = "Unconfirmed";
 
 /// Item 2: the check-again text.
 pub const CHECK_AGAIN_TEXT: &str =
-    "Connect to a synced node to check this wallet and read its balance.";
+    "Press Check and open wallet to check this wallet again and read its balance.";
 /// Item 4, after the run's line.
 pub const AMOUNTS_SHOW_TEXT: &str = "Amounts show when it ends.";
 /// Item 5, after the state's text.

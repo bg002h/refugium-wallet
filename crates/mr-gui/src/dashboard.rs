@@ -16,16 +16,16 @@
 use refugium_view::app::AppView;
 use refugium_view::dashboard::{
     BalanceCard, BannerAction, BannerItem, DashboardView, EpochStatus, EpochView, PlateView,
-    SetupView, SignerView, TagIcon, Tone, fixtures, texts,
+    SetupView, SignerView, TagIcon, Tone, edge, fixtures, texts,
 };
 use refugium_view::route::Route;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::screenshot::{NARROW, Shot, WIDE};
 use crate::shell::{self, SharedView};
 use crate::ui::{
-    AppWindow, BalanceItem, BannerLine, DashIcon, DashTexts, DashTone, DashboardBridge, EpochItem,
-    EpochTag, PlateItem, ReceiveItem, SetupItem, SignerItem, SpendingItem,
+    AppWindow, BalanceItem, BannerLine, DashIcon, DashTexts, DashTone, DashboardBridge, EdgeInfo,
+    EpochItem, EpochTag, PlateItem, ReceiveItem, SetupItem, SignerItem, SpendingItem,
 };
 
 /// The open profile's dashboard, worded.
@@ -45,6 +45,37 @@ fn set_notice(app: &AppWindow, text: &str) {
 /// Wire the dashboard's callbacks.
 pub fn install(app: &AppWindow, view: &SharedView) {
     let bridge = app.global::<DashboardBridge>();
+
+    // Edge indicators (Brian 2026-12-04): the model's columns and the visible range in,
+    // refugium-view's words out; nothing is held here.
+    bridge.on_horizon_edges(|epochs, first, last| {
+        let cols: Vec<edge::Column> = epochs
+            .iter()
+            .map(|e| edge::Column {
+                title: e.title.to_string(),
+                warn: e.warn.then(|| edge::Warn {
+                    left: i64::from(e.warn_left),
+                    text: e.warn_text.to_string(),
+                }),
+            })
+            .collect();
+        let index = |e: &Option<edge::Edge>| {
+            e.as_ref()
+                .map_or(-1, |e| i32::try_from(e.index).unwrap_or(-1))
+        };
+        let text = |e: &Option<edge::Edge>| e.as_ref().map_or(String::new(), |e| e.text.clone());
+        let (l, r) = edge::edges(
+            &cols,
+            usize::try_from(first).unwrap_or(0),
+            usize::try_from(last).unwrap_or(0),
+        );
+        EdgeInfo {
+            left_text: text(&l).into(),
+            left_index: index(&l),
+            right_text: text(&r).into(),
+            right_index: index(&r),
+        }
+    });
 
     let (v, w) = (view.clone(), app.as_weak());
     bridge.on_plan_move(move |_setup| {
@@ -265,6 +296,13 @@ fn epoch_item(e: &EpochView) -> EpochItem {
         amount: e.amount.as_str().into(),
         date: e.date.as_str().into(),
         height: e.height.as_str().into(),
+        earlier: strings(e.earlier.iter()),
+        warn: e.warn.is_some(),
+        warn_left: e
+            .warn
+            .as_ref()
+            .map_or(0, |w| i32::try_from(w.left).unwrap_or(i32::MAX)),
+        warn_text: e.warn.as_ref().map_or("", |w| w.text.as_str()).into(),
         bar: e.bar,
         paths: strings(e.paths.iter()),
         plan_move: e.plan_move,
@@ -294,6 +332,9 @@ fn setup_item(s: &SetupView) -> SetupItem {
         note: s.note.as_str().into(),
         lead: s.lead.as_str().into(),
         epochs: model(s.epochs.iter().map(epoch_item)),
+        earlier_lines: i32::try_from(s.epochs.iter().map(|e| e.earlier.len()).max().unwrap_or(0))
+            .unwrap_or(0),
+        has_warn: s.epochs.iter().any(|e| e.warn.is_some()),
         initial_epoch: i32::try_from(s.initial_epoch).unwrap_or(0),
         plates: model(s.plates.iter().map(plate_item)),
         signers: model(s.signers.iter().map(signer_item)),
@@ -331,6 +372,12 @@ pub const SHOTS: &[Shot] = &[
     Shot {
         name: "dashboard-overview-mainnet-full",
         size: (1440, 2600),
+        set: |v, a| open(v, a, 0),
+    },
+    // Brian 2026-12-04 (e): Epoch VIII is warned and scrolled out of a narrow strip; its edge indicator.
+    Shot {
+        name: "dashboard-overview-mainnet-full-narrow",
+        size: (720, 3400),
         set: |v, a| open(v, a, 0),
     },
     Shot {

@@ -1,0 +1,88 @@
+// The edge indicators of a presentation that pages or scrolls its epochs (Brian 2026-12-04):
+// epochs stay in time order, so an epoch whose coins carry an earlier heir deadline in the
+// warning window can lie off screen. An amber button on that side names the soonest one and
+// counts the rest; pressing it, by mouse or keyboard, brings that epoch into view.
+// Rust words the buttons (refugium-view's `edge`); this only places them.
+import { Motion, Theme } from "../theme.slint";
+import { FocusRing } from "../widgets.slint";
+import { GridEdgeInfo } from "grid.slint";
+
+// An amber button whose label wraps over several lines (IceButton's is one line, and its look is
+// pinned by the screenshot goldens of every screen that uses it, so this has its own).
+component EdgeButton inherits Rectangle {
+    in property <string> label;
+    callback clicked;
+    border-radius: Theme.r-10;
+    property <float> hovered: touch.has-hover ? 1 : 0;
+    property <float> pressed: touch.pressed ? 1 : 0;
+    animate hovered { duration: Motion.hover; easing: Motion.soft; enabled: Motion.enabled; }
+    animate pressed { duration: touch.pressed ? Motion.press : Motion.release; easing: Motion.strong; enabled: Motion.enabled; }
+    background: Theme.amber-pressed.mix(Theme.amber-hover.mix(Theme.amber, root.hovered), root.pressed);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: focus;
+    focus := FocusScope {
+        x: -12px; y: -12px; width: parent.width + 24px; height: parent.height + 24px;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.clicked();
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { Motion.pointer-input = true; } }
+        clicked => { focus.focus(); root.clicked(); }
+        mouse-cursor: pointer;
+    }
+    Text {
+        x: Theme.sp-18;
+        width: parent.width - 2 * Theme.sp-18;
+        height: parent.height;
+        text: root.label;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        font-family: Theme.body;
+        font-size: Theme.body-size;
+        font-weight: 600;
+        color: Theme.on-amber;
+        accessible-role: none;
+    }
+    if focus.has-focus: FocusRing {
+        x: -4px; y: -4px; width: root.width + 8px; height: root.height + 8px;
+        radius: 10px;
+        inner-ground: false;
+    }
+}
+
+export component EdgeBar inherits Rectangle {
+    in property <GridEdgeInfo> info;
+    // The presentation hides epochs now and some epoch is warned: the row is kept whether or
+    // not a button shows, so the page does not jump as it moves.
+    in property <bool> active;
+    callback go-left();
+    callback go-right();
+    // Side by side, or one above the other when narrow (two lines of text each at most).
+    property <bool> stacked: root.width < 560px;
+    property <length> half: root.stacked ? root.width : (root.width - Theme.sp-8) / 2;
+    height: root.active ? (root.stacked ? 120px : 56px) + Theme.sp-8 : 0px;
+    if root.active && root.info.left-text != "": EdgeButton {
+        x: 0px;
+        y: 0px;
+        width: root.half;
+        height: 56px;
+        label: root.info.left-text;
+        clicked => { root.go-left(); }
+    }
+    if root.active && root.info.right-text != "": EdgeButton {
+        x: root.stacked ? 0px : root.half + Theme.sp-8;
+        y: root.stacked ? 56px + Theme.sp-8 : 0px;
+        width: root.half;
+        height: 56px;
+        label: root.info.right-text;
+        clicked => { root.go-right(); }
+    }
+}

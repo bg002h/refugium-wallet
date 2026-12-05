@@ -4,7 +4,8 @@ import { Theme } from "../theme.slint";
 import { IceButton } from "../widgets.slint";
 import { SaveLoadBridge } from "../round/save_dialog.slint";
 import { ShellBridge } from "../bridge.slint";
-import { GridBridge } from "grid.slint";
+import { GridBridge, GridEdgeInfo } from "grid.slint";
+import { EdgeBar } from "edge-bar.slint";
 import { RefugeLabel } from "refuge-label.slint";
 import { WalletEntry } from "wallet-entry.slint";
 
@@ -29,6 +30,13 @@ export component EpochRegister inherits GridLayout {
     property <int> first: clamp(GridBridge.register-column,0,max(0,GridBridge.footer.length - capacity));
     property <length> col-w: (inner - names-w)/max(1,count);
     property <bool> reordering;
+    // Brian 2026-12-04: a warned epoch on another page gets an edge indicator on its side.
+    property <GridEdgeInfo> edges: GridBridge.page-edges(GridBridge.rows, GridBridge.footer, root.first, root.first + root.count - 1);
+    function bring(i: int, k: int, e: int) {
+        GridBridge.register-column = i < root.first ? i : i - root.capacity + 1;
+        GridBridge.focus-k = k;
+        GridBridge.focus-e = e;
+    }
     property <string> open-label: "Open " + GridBridge.map-selection.refuge + " · " + (GridBridge.map-selection.origin ? "Origin" : GridBridge.map-selection.numeral);
     Rectangle {
         row: 0; col: 0; width: root.index-w;
@@ -59,6 +67,12 @@ export component EpochRegister inherits GridLayout {
         Serif { text: "Epoch register"; font-size: 48px; }
         Print { text: "Compare each refuge at the same point in time."; color: Theme.text-muted; }
         Rectangle { height: root.stacked ? Theme.sp-16 : 46px; }
+        EdgeBar {
+            info: root.edges;
+            active: GridBridge.any-warn && GridBridge.footer.length > root.capacity;
+            go-left => { root.bring(root.edges.left-i, root.edges.left-k, root.edges.left-e); }
+            go-right => { root.bring(root.edges.right-i, root.edges.right-k, root.edges.right-e); }
+        }
         HorizontalLayout {
             min-height: 85px;
             Rectangle { width: root.names-w; }
