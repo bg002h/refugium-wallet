@@ -1,4 +1,5 @@
 //! Recipient-specific public kit inspection, QR and file export.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 use super::*;
 use crate::ui::CrPublicRecord;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
