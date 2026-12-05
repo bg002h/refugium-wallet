@@ -1146,6 +1146,25 @@ fn readback_hides_screen_qr() {
     );
 }
 
+/// The readback screen tells the holder what to point the scanner at (Brian 2026-12-05).
+#[test]
+fn readback_shows_hint_line() {
+    use mr_gui::ui::KitReadbackBridge;
+    let hint = "Scan the paper or steel copy, not this screen.";
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    assert!(!has_label(&app, hint), "hint shown before the readback");
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(has_label(&app, hint), "hint missing during the readback");
+}
+
 /// A QR opened before the readback starts is taken off the screen when it starts.
 #[test]
 fn readback_hides_an_already_open_screen_qr() {
