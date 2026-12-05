@@ -280,7 +280,7 @@ fn slint_files(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 /// The `.slint` files under `ui/` that hold `needle`.
-fn sources_holding(needle: &str) -> Vec<String> {
+fn sources_holding(needle: &str) -> Vec<PathBuf> {
     let mut files = Vec::new();
     slint_files(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"),
@@ -289,7 +289,6 @@ fn sources_holding(needle: &str) -> Vec<String> {
     files
         .into_iter()
         .filter(|f| std::fs::read_to_string(f).unwrap().contains(needle))
-        .map(|f| f.display().to_string())
         .collect()
 }
 
@@ -336,7 +335,7 @@ fn selectable_text_shift_arrow_selects() {
     );
     assert_eq!(
         sources_holding("text-cursor-width"),
-        Vec::<String>::new(),
+        Vec::<PathBuf>::new(),
         "nothing hides the cursor"
     );
 }
@@ -366,7 +365,7 @@ fn only_wallet_reordering_changes_mouse_drag_pan() {
     ));
     assert_eq!(
         sources_holding("mouse-drag-pan-enabled"),
-        vec![page.display().to_string()]
+        vec![page]
     );
 }
 
