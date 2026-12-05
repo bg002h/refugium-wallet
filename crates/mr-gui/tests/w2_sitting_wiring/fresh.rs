@@ -128,14 +128,12 @@ fn fresh_root_wallets_same_window() {
         r.clip.0.borrow().is_empty(),
         "the GUI wrote to its clipboard during issuance"
     );
-    for branch in 0..2 {
-        for index in 0..2 {
-            assert_ne!(
-                addresses[0][branch][index], addresses[1][branch][index],
-                "second wallet reused first wallet's address"
-            );
-        }
-    }
+    let distinct: std::collections::BTreeSet<_> = addresses.iter().flatten().flatten().collect();
+    assert_eq!(
+        distinct.len(),
+        8,
+        "wallets A and B must issue eight distinct addresses"
+    );
 }
 
 #[test]
