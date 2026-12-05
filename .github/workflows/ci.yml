@@ -60,7 +60,7 @@ name: CI
 on:
   schedule:
     # Nightly, 06:00 UTC = 23:00 Phoenix (MST, no DST; Brian 2026-11-24): runs
-    # the Windows job and the regtest job (Brian 2026-11-24). A red nightly
+    # the Windows, regtest and recovery jobs. A red nightly
     # run gates nothing.
     - cron: '0 6 * * *'
   push:
@@ -125,7 +125,7 @@ on:
         options: [self-hosted, github, land]
         default: self-hosted
       full:
-        description: "also run the Windows job and regtest (nightly-only otherwise)"
+        description: "also run Windows, regtest and recovery (nightly-only otherwise)"
         type: boolean
         default: false
 
@@ -515,10 +515,7 @@ jobs:
       - name: Fetch dependencies (the only step with the read token)
         env:
           MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
-        run: |
-          helper_dir=$(mktemp -d "$RUNNER_TEMP/recovery-helper.XXXXXXXX")
-          echo "RECOVERY_HELPER=$helper_dir" >> "$GITHUB_ENV"
-          nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh --recovery-helper "$helper_dir/source"
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
       - name: Fetch Bitcoin Core 31.1 and 26.0 (pinned SHA-256)
@@ -534,7 +531,55 @@ jobs:
         env:
           CARGO_TERM_COLOR: never
 
-      - name: Recover from paper backups and exercise holder thresholds (Core 31.1)
+  recovery:
+    name: wallet recovery drill (nightly)
+    needs: decide
+    if: ${{ !cancelled() && needs.decide.outputs.run != 'false' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full == true)) }}
+    runs-on: ${{ fromJSON(inputs.runners == 'github' && '"ubuntu-latest"' || inputs.runners == 'land' && '["self-hosted", "Linux", "land"]' || '["self-hosted", "Linux", "pool"]') }}
+    steps:
+      - name: Remove read-only G-13 stores left by a stopped run
+        if: inputs.runners != 'github'
         run: |
-          nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo build --offline --locked --manifest-path "$RECOVERY_HELPER/source/Cargo.toml" --target-dir "$RECOVERY_HELPER/build" -p mr-sitting
-          nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/recovery-drill.sh "$CORE31" "$RECOVERY_HELPER/build/debug/mr-sitting"
+          if [ -d target/g13 ]; then
+            chmod -R u+w target/g13
+            rm -rf target/g13
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # The scheduled pool runner already supports namespaces. Some disposable
+      # Ubuntu-hosted images restrict them. Relax that image's restriction only
+      # if the drill's actual namespace probe fails; restore it on job exit.
+      - name: Prepare recovery namespaces on the hosted runner
+        if: inputs.runners == 'github'
+        run: |
+          if ! unshare -rnm sh -c 'mount -t sysfs sysfs /sys' &&
+             [[ $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || true) == 1 ]]; then
+            echo "RECOVERY_PREVIOUS_USERNS=1" >> "$GITHUB_ENV"
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Check offline-helper prerequisites
+        run: scripts/recovery-drill.sh --preflight
+      - uses: cachix/install-nix-action@13d8dd58da0234aa297dedd986986ccb8e7f3e24 # v31.11.1
+        if: inputs.runners == 'github'
+      - name: Fetch wallet and pinned helper dependencies
+        env:
+          MR_READ_TOKEN: ${{ secrets.MR_READ_TOKEN }}
+        run: |
+          helper_dir=$(mktemp -d "$RUNNER_TEMP/recovery-helper.XXXXXXXX")
+          echo "RECOVERY_HELPER=$helper_dir" >> "$GITHUB_ENV"
+          nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/ci-fetch.sh --recovery-helper "$helper_dir/source"
+          helper_rev=$(git -C "$helper_dir/source" rev-parse HEAD)
+          echo "RW_DRILL_HELPER_REV=$helper_rev" >> "$GITHUB_ENV"
+          echo "Wallet $(git rev-parse HEAD), helper $helper_rev, Bitcoin Core 31.1" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the pinned helper offline
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo build --offline --locked --manifest-path "$RECOVERY_HELPER/source/Cargo.toml" --target-dir "$RECOVERY_HELPER/build" -p mr-sitting
+      - name: Recover current and archived practice kits on Core 31.1
+        run: |
+          core31=$(ci/regtest/get-core.sh 31.1)
+          nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/recovery-drill.sh "$core31" "$RECOVERY_HELPER/build/debug/mr-sitting"
+      - name: Check the tested helper pin against upstream
+        run: ci/regtest/check-recovery-helper.sh "$RECOVERY_HELPER/source"
+      - name: Restore hosted user namespace settings
+        if: ${{ always() && inputs.runners == 'github' && env.RECOVERY_PREVIOUS_USERNS != '' }}
+        run: sudo sysctl -w "kernel.apparmor_restrict_unprivileged_userns=$RECOVERY_PREVIOUS_USERNS"

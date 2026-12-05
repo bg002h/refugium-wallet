@@ -3,7 +3,7 @@ use super::*;
 use mr_codec::api::{self, ExportRequest, KeyRequest, ScriptedIo};
 use mr_codec::seeds::{Seed, SeedLanguage};
 use refugium_view::create::menu::{path::Field, seeds::Make};
-use serde_json::json;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Layout {
@@ -56,25 +56,170 @@ pub(super) fn drawn(letter: u8) -> (String, Seed) {
     )
 }
 
-pub(super) fn handoff(
+impl Layout {
+    fn dir(self) -> PathBuf {
+        PathBuf::from(
+            std::env::var_os("RW_DRILL_DIR").expect("recovery-drill.sh scratch directory"),
+        )
+        .join(match self {
+            Self::Root => "root",
+            Self::Independent => "independent",
+        })
+    }
+}
+
+enum ExpectedCopy {
+    Seed {
+        slot: String,
+        title: String,
+        filename: String,
+    },
+    Public {
+        record_label: String,
+        prefix: &'static str,
+    },
+}
+
+pub(super) fn copy_and_check(
+    m: &CreateModel,
+    layout: Layout,
+    sitting: &mut Sitting,
+    items: &[(String, String, String)],
+    words: &BTreeMap<String, String>,
+    hot_title: &str,
+) {
+    let dir = layout.dir();
+    std::fs::create_dir(&dir).unwrap();
+    let mut expected = BTreeMap::new();
+    let mut public = BTreeMap::new();
+    // This independent distribution contract comes from the three fixture roles.
+    // No expected recipient, seed or seat is inferred from the produced inventory.
+    for (i, (owner, letter)) in [("Alice", 'B'), ("Bob", 'C'), ("Carol", 'D')]
+        .into_iter()
+        .enumerate()
+    {
+        let kit = format!("{owner}'s kit");
+        let folder = dir.join(owner.to_ascii_lowercase());
+        std::fs::create_dir(&folder).unwrap();
+        let export = m.public_kit(i).expect("recipient's public kit");
+        assert_eq!(export.title, kit);
+        export.save_new(&folder.join("public-kit.txt")).unwrap();
+        public.insert(kit.clone(), (folder, export));
+        let (label, slot, title, filename) = if i == 0 && layout == Layout::Root {
+            (
+                format!("Root 1 plate, {kit}"),
+                "root 1".into(),
+                "KEEP; DO NOT LOAD".into(),
+                "root.txt".into(),
+            )
+        } else {
+            (
+                format!("Seed {letter} plate, {kit}"),
+                format!("seed {letter}"),
+                format!("SEED {letter}"),
+                format!("{letter}.txt"),
+            )
+        };
+        expected.insert(
+            (kit.clone(), label),
+            ExpectedCopy::Seed {
+                slot,
+                title,
+                filename,
+            },
+        );
+        expected.insert(
+            (kit.clone(), format!("{kit}, the card · part 1 of 1")),
+            ExpectedCopy::Public {
+                record_label: "Refugium card · part 1 of 1".into(),
+                prefix: "mr1",
+            },
+        );
+        for (seat, other) in ['B', 'C', 'D']
+            .into_iter()
+            .enumerate()
+            .filter(|(_, c)| *c != letter)
+        {
+            for part in 1..=2 {
+                expected.insert(
+                    (
+                        kit.clone(),
+                        format!("{kit}, key {other} · part {part} of 2"),
+                    ),
+                    ExpectedCopy::Public {
+                        record_label: format!("Key {other} · seat @{seat} · part {part} of 2"),
+                        prefix: "mk1",
+                    },
+                );
+            }
+        }
+    }
+    let hot = hot_title.strip_prefix("HOT SEED ").unwrap();
+    expected.insert(
+        (
+            "Alice's kit".into(),
+            format!("Phone wallet seed plate ({hot_title})"),
+        ),
+        ExpectedCopy::Seed {
+            slot: format!("hot {hot}"),
+            title: hot_title.into(),
+            filename: "phone.txt".into(),
+        },
+    );
+    assert_eq!(
+        items.len(),
+        expected.len(),
+        "missing or extra physical copy in the inventory"
+    );
+    for (kit, label, value) in items {
+        let copy = expected
+            .remove(&(kit.clone(), label.clone()))
+            .unwrap_or_else(|| panic!("unexpected or duplicate copy: {kit} / {label}"));
+        let (folder, export) = &public[kit];
+        let prompt = format!("{kit} · {label} · paper: ");
+        sitting.wait_for(&format!("{prompt}Press Q"));
+        let transcribed = match copy {
+            ExpectedCopy::Seed {
+                slot,
+                title,
+                filename,
+            } => {
+                assert_eq!(value, &slot, "wrong seed slot under {label}");
+                let copy = &words[&title];
+                std::fs::write(folder.join(filename), copy).unwrap();
+                copy.clone()
+            }
+            ExpectedCopy::Public {
+                record_label,
+                prefix,
+            } => {
+                sitting.send("q");
+                let record = sitting.displayed_record(&format!("{prompt}{prefix}"));
+                let exported = export
+                    .records
+                    .iter()
+                    .find(|r| r.label == record_label)
+                    .expect("correctly labelled physical part in the recipient's public kit");
+                assert_eq!(
+                    record, exported.value,
+                    "physical and exported copies differ for {kit} / {label}"
+                );
+                sitting.send(""); // dismiss the displayed record, return to its check prompt
+                record
+            }
+        };
+        sitting.send("");
+        sitting.send(&transcribed);
+    }
+    assert!(expected.is_empty());
+}
+
+pub(super) fn issuer_receipts(
     m: &CreateModel,
     layout: Layout,
     hb: &mr_codec::sitting::handback::HandBack,
-    words: [&str; 3],
-    root: &str,
-    phone: &str,
 ) {
-    let dir = PathBuf::from(
-        std::env::var_os("RW_DRILL_DIR").expect("private scratch directory from recovery-drill.sh"),
-    )
-    .join(if layout == Layout::Root {
-        "root"
-    } else {
-        "independent"
-    });
-    std::fs::create_dir(&dir).unwrap();
-    let public = m.public_kit(0).expect("creator's public recovery kit");
-    public.save_new(&dir.join("creator-kit.txt")).unwrap();
+    let dir = layout.dir();
     // Keep the creator's actual issued addresses with the test funder, outside the kit.
     let src = m.finish_source().unwrap();
     let issued = big(|| {
@@ -102,22 +247,16 @@ pub(super) fn handoff(
             })
             .collect::<Vec<_>>()
     });
-    let write = |name: &str, value: serde_json::Value| {
-        std::fs::write(dir.join(name), serde_json::to_vec(&value).unwrap()).unwrap()
-    };
-    write("issued.json", json!(issued));
-    // The root scenario gets no B or D child plate. Bob always keeps his own C.
-    write(
-        "plates.json",
-        if layout == Layout::Root {
-            json!({"root":root, "C":words[1]})
-        } else {
-            json!({"B":words[0], "C":words[1], "D":words[2]})
-        },
-    );
-    let hot = hb.hot.as_ref().unwrap();
-    write(
-        "phone.json",
-        json!({"plate":phone,"parent":hot.letter,"words":hot.words,"index":hot.index,"keys":hot.keys}),
-    );
+    std::fs::write(
+        dir.join("issued.json"),
+        serde_json::to_vec(&issued).unwrap(),
+    )
+    .unwrap();
+    // Independent of both recovery routes. No parent or index travels with the holder.
+    let keys = &hb.hot.as_ref().unwrap().keys;
+    std::fs::write(
+        dir.join("phone-accounts.json"),
+        serde_json::to_vec(keys).unwrap(),
+    )
+    .unwrap();
 }

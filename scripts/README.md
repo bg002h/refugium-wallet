@@ -33,18 +33,8 @@ Full catalog of the constellation's scripts: https://github.com/bg002h/mnemonic-
 
 ### Periodic recovery and spending drill
 
-Run `scripts/recovery-drill.sh <bitcoin-core-31.1-bin-directory> <mr-sitting-executable>`
-on Linux with cargo-nextest, writable tmpfs at /dev/shm and unprivileged user, mount
-and network namespaces. The nightly regtest job builds the compatible helper pinned
-in ci-fetch.sh. A manual full CI run exercises the same drill.
+Run `scripts/recovery-drill.sh <bitcoin-core-31.1-bin-directory> <mr-sitting-executable>` on Linux with cargo-nextest and the wallet's pinned Rust toolchain. Use `scripts/recovery-drill.sh --preflight` to check /dev/shm and namespace support before building.
 
-The creator uses public practice coin flips, the GUI models and the real offline
-helper to mint and check a paper kit. A fresh process starts a private regtest node,
-funds an issued address, then restores from the creator's public kit and practice
-plates. It checks two receive and two change addresses, recovers phone account keys
-from both the child plate and the parent, and confirms a payment and a change spend.
-It tries every holder combination for a 3-of-3 vault that falls to 2-of-3 after six
-blocks, once with independent seeds and once with a common root for two seats.
-Core judges the same signed transactions on both sides of the boundary.
-This covers the GUI model and simulated transcription. Reading physical plates,
-camera capture, screen presentation and other wallet policies need separate drills.
+The dedicated **wallet recovery drill (nightly)** job runs at 06:00 UTC and on a manual full CI run. It reports the exact wallet and helper revisions, runs current and archived kits, and compares the tested helper revision to the upstream master tree. When the helper's source or build inputs change, the wallet maintainer reviews the new helper and updates `ci/regtest/recovery-helper.rev` in the wallet change supporting that revision. CI still exercises the pinned pair before reporting drift. For a local candidate run, supply the candidate helper binary as the second argument.
+
+The drill uses public practice coin flips, the GUI models, the offline helper and a private regtest node. It exercises a 3-of-3 vault falling to 2-of-3 at six blocks, for independent seats and for a root shared across two seats. A fresh process restores per-recipient kits and checks the phone accounts. Receive first refuses the untied seat, then accepts the public seat check obtained by offline verification against Alice’s seed. The GUI builds an unsigned payment. Core tests the holder combinations and relative lock on both funded receive and change outputs. Historical fixtures under `ci/regtest/recovery-fixtures` exercise today's reader against previous issuers. Reading real plates, camera capture and screen presentation require separate device tests.
