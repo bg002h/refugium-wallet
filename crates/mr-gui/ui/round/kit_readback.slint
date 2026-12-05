@@ -45,6 +45,10 @@ export component PublicKitReadback inherits VerticalLayout {
             text: "Scan the public records from paper or steel in any order. End each scan with Enter. Check seed backups in the offline sitting.";
             font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap;
         }
+        Text {
+            text: "Scan the paper or steel copy, not this screen.";
+            font-family: Theme.body; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap;
+        }
         scanner-frame := Rectangle {
             min-height: Theme.min-target;
             border-width: scanner.has-focus ? 2px : 1px;
