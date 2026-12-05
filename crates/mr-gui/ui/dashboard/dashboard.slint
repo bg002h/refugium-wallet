@@ -338,7 +338,7 @@ export component EpochColumn inherits Rectangle {
     property <bool> is-column: true;
     property <bool> amber: root.epoch.tag == EpochTag.refresh-soon || root.epoch.tag == EpochTag.move-soon || root.epoch.tag == EpochTag.open;
     min-height: Theme.min-target;
-    min-width: 116px;
+    min-width: 126px;
     border-radius: Theme.r-14;
     background: root.selected ? Theme.panel-raised : Theme.card;
     border-width: 1px;
@@ -671,8 +671,9 @@ component HorizonStrip inherits Rectangle {
     property <bool> edge-row: has-warn && overflow;
     // One row, or two stacked when narrow, kept whether or not an indicator shows so the strip does not jump while it scrolls.
     property <length> edge-h: (self.width < 560px ? 120px : 56px) + Theme.sp-8;
-    property <int> first-vis: max(0, floor((-horizon.content-x - pad - col-w) / stride) + 1);
-    property <int> last-vis: min(n - 1, ceil((-horizon.content-x + horizon.width - pad) / stride) - 1);
+    // A column counts as shown only when it is whole (0.5 px of slack for the layout's rounding): a sliver at the edge hides its deadline.
+    property <int> first-vis: max(0, ceil((-horizon.content-x - pad - 0.5px) / stride));
+    property <int> last-vis: min(n - 1, floor((-horizon.content-x + horizon.width - pad - col-w + 0.5px) / stride));
     property <EdgeInfo> edges: DashboardBridge.horizon-edges(root.epochs, root.first-vis, root.last-vis);
     property <int> pull-serial: 0;
     property <int> pull-index: -1;
