@@ -8,11 +8,14 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 export MR_SITTING_TEST_CREATOR_PNG="$work/creator.png"
 export MR_SITTING_TEST_CREATOR_BATCH="$work/scans.txt"
+export MR_SITTING_TEST_HOLDER_BATCH="$work/holder.txt"
+export MR_SITTING_TEST_HOLDER_PNG="$work/holder.png"
 export MR_CREATOR_TEST_PUBLIC_KIT="$work/public.txt"
 (
     cd "$helper"
     if [[ -n ${MR_HELPER_TARGET:-} ]]; then export CARGO_TARGET_DIR="$MR_HELPER_TARGET"; fi
     cargo test --locked -p mr-sitting --bin mr-sitting creator_photo_rebuilds
+    cargo test --locked -p mr-sitting --bin mr-sitting holder_scan_and_photo
 )
 test -s "$MR_SITTING_TEST_CREATOR_PNG"
 if [[ -z ${MR_SITTING:-} ]]; then
@@ -78,6 +81,31 @@ p.expect("Creator recovery sheet verified")
 p.expect(pexpect.EOF)
 p.close()
 assert p.exitstatus == 0 and scanned.read_bytes() == original
+
+# Holder kits have their own recovery path and ask for that holder's password.
+holder_kits=[]
+for source in ("photo","scan"):
+    output = public.with_name("holder-kit-" + source)
+    args = ["restore-sheet","--holder","--network","signet","--public-out",str(output)]
+    args += ["--photo", os.environ["MR_SITTING_TEST_HOLDER_PNG"]] if source=="photo" else ["--scan"]
+    p = pexpect.spawn(os.environ["MR_SITTING"],args,encoding="utf-8",timeout=120)
+    while True:
+        i=p.expect(["press Enter to go on","Ctrl-D checks the batch","Passphrase for key C","Holder packet read",pexpect.EOF])
+        if i==0:
+            p.sendline()
+        elif i==1:
+            p.send(Path(os.environ["MR_SITTING_TEST_HOLDER_BATCH"]).read_text() + "\r\x04")
+        elif i==2:
+            p.sendline("public test independent passphrase")
+        elif i==3:
+            break
+        else:
+            raise RuntimeError(f"Holder recovery failed: {p.before}")
+    p.expect(pexpect.EOF)
+    p.close()
+    assert p.exitstatus == 0
+    holder_kits.append(output.read_bytes())
+assert holder_kits[0] == holder_kits[1] and holder_kits[0] != original
 PY
 cd "$wallet"
 cargo test --locked -p refugium-view --test restore_check restore_creator_photo_public_kit -- --ignored --exact
