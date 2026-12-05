@@ -66,7 +66,16 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
         let Some(app) = w.upgrade() else { return };
         match clipboard.text().map(Zeroizing::new) {
             Some(text) => {
+                let seed = refugium_view::field_guard::check(&text).is_err();
                 ingest(&app, &c, &text);
+                if seed
+                    && clipboard
+                        .text()
+                        .map(Zeroizing::new)
+                        .is_some_and(|now| *now == *text)
+                {
+                    clipboard.clear();
+                }
             }
             None => feedback(&app, Err("The clipboard contains no text.".into())),
         }

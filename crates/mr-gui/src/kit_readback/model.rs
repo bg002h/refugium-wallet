@@ -17,7 +17,12 @@ pub(super) struct Checklist {
     // (record index, next byte position). The input itself is never buffered.
     candidates: Vec<(usize, usize)>,
     started: bool,
+    // Letter cases seen on this line; no byte of the input is kept.
+    upper_seen: bool,
+    lower_seen: bool,
 }
+
+const MIXED_CASE: &str = "This record mixes capital and small letters, and Restore refuses it. A record must be all capitals or all small letters, on the copy and in the scan.";
 
 impl Checklist {
     pub fn new<'a>(rows: impl Iterator<Item = (&'a str, &'a str)>) -> Self {
@@ -75,6 +80,8 @@ impl Checklist {
     pub fn push(&mut self, b: u8) {
         if !self.started {
             self.started = true;
+            self.upper_seen = false;
+            self.lower_seen = false;
             self.candidates
                 .extend((0..self.records.len()).map(|i| (i, 0)));
             // Handheld scanners may supply the original bare digest or seat
@@ -87,6 +94,8 @@ impl Checklist {
                 }
             }
         }
+        self.upper_seen |= b.is_ascii_uppercase();
+        self.lower_seen |= b.is_ascii_lowercase();
         self.candidates.retain_mut(|(i, pos)| {
             let record = &self.records[*i];
             if record.encoded && b == b' ' {
@@ -128,6 +137,9 @@ impl Checklist {
                 "This bare value fits multiple records. Scan the labelled record to identify it."
                     .into(),
             ));
+        }
+        if self.records[i].encoded && self.upper_seen && self.lower_seen {
+            return Some((false, MIXED_CASE.into()));
         }
         let record = &mut self.records[i];
         let previous = std::mem::replace(&mut record.matched, true);
