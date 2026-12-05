@@ -2182,6 +2182,26 @@ fn slp1_draft_no_results() {
     assert_eq!(btext, String::from_utf8(bmo_full().to_draft()).unwrap());
 }
 
+/// A draft written on another network is refused for every kind of draft, not only the
+/// single preset the schema test uses: a single preset, a combined preset set, Build my own.
+#[test]
+fn slp1_draft_network_refused_for_every_draft_kind() {
+    let mut combined = CreateModel::new();
+    assert!(combined.choose_preset("owner-heir"));
+    assert!(combined.toggle_extra_preset("2of3-heir"));
+    for (kind, m) in [
+        ("single preset", owner_heir()),
+        ("combined preset set", combined),
+        ("build my own", bmo_full()),
+    ] {
+        let mut good = json_of(&m.to_draft());
+        assert!(CreateModel::new().from_draft(good.to_string().as_bytes()), "{kind}");
+        good["network"] = json!("mainnet");
+        let mut target = CreateModel::new();
+        assert!(!target.from_draft(good.to_string().as_bytes()), "{kind}");
+    }
+}
+
 #[test]
 fn slp1_draft_schema_refusals() {
     let base = example();

@@ -841,6 +841,14 @@ fn c69_first_address_handout() {
             .iter()
             .any(|l| l.contains("derived different addresses"))
     );
+    // The line is on the screen, not only in the bridge (a restyle must not hide it).
+    let shown_line = b2
+        .get_first_lines()
+        .iter()
+        .find(|l| l.contains("derived different addresses"))
+        .unwrap()
+        .to_string();
+    assert!(crate::common::shows_line(&app2, &shown_line), "{shown_line}");
     let _ = installed2;
 }
 
