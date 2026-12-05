@@ -895,6 +895,15 @@ fn plate_rows(m: &CreateModel, sit: &SittingUi) -> Vec<CrPlate> {
         })
         .collect();
     let states = m.plate_states();
+    for (block, evidence) in &states {
+        if *evidence == "sheet" {
+            rows.push(CrPlate {
+                done: true,
+                done_text: format!("{block} · verified from the creator’s recovery photo").into(),
+                ..CrPlate::default()
+            });
+        }
+    }
     for (id, ui) in &sit.plates {
         let (Some(done), Some(plate)) = (&ui.done, plate_of(id)) else {
             continue;

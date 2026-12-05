@@ -719,6 +719,7 @@ impl CreateModel {
             let state = match w.as_str()? {
                 "code" => "code",
                 "word" => "word",
+                "sheet" => "sheet",
                 _ => return None,
             };
             self.sitting.plates.states.insert(k.clone(), state);
@@ -756,9 +757,66 @@ impl CreateModel {
             .collect()
     }
 
-    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word`.
+    /// Public evidence for the draft: a verify code, a holder’s word, or a verified creator photo.
     pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
         self.sitting.plates.states.clone()
+    }
+
+    /// Apply the helper's public receipt only to the same plan and completed mint.
+    /// A creator photo can establish recovery without attesting to a holder or a steel copy.
+    pub fn read_creator_check(&mut self) -> bool {
+        use std::io::Read;
+        let Some((_, output)) = self.sit_command().and_then(|c| c.closing) else {
+            return false;
+        };
+        if self.sitting.hot.closing != Some(super::phone::Closing::Pass) {
+            return false;
+        }
+        let Some(binding) = &self.sitting.hot.backup_binding else {
+            return false;
+        };
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW);
+        }
+        let Ok(file) = options.open(output.with_extension("creator-check.json")) else {
+            return false;
+        };
+        if !file
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= 8192)
+        {
+            return false;
+        }
+        let mut bytes = Vec::new();
+        if file.take(8193).read_to_end(&mut bytes).is_err() || bytes.len() > 8192 {
+            return false;
+        }
+        let Ok((got, codes)) =
+            serde_json::from_slice::<(String, std::collections::BTreeMap<String, String>)>(&bytes)
+        else {
+            return false;
+        };
+        let Some(export) = &self.sitting.exported else {
+            return false;
+        };
+        let plan_hash = format!("{:x}", Sha256::digest(&export.bytes));
+        let infos = self.plate_infos();
+        if *binding != got
+            || !infos.iter().all(|i| {
+                codes.get(&i.block)
+                    == Some(&mr_codec::sitting::verify_code(&plan_hash, &i.block, &i.fp))
+            })
+        {
+            return false;
+        }
+        for i in infos {
+            self.sitting.plates.states.entry(i.block).or_insert("sheet");
+        }
+        true
     }
 
     /// Type a verify code (§W2-10 action 2): spaces removed and ASCII upper-cased, it must

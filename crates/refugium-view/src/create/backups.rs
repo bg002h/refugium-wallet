@@ -68,6 +68,48 @@ impl CreateModel {
         use io::Write;
         tmp.write_all(&bytes)?;
         tmp.as_file().sync_all()?;
+        // A helper making a holder sheet needs the public records assigned to the
+        // specific role, including its mint-issued seat checks. Names can coincide.
+        let binding = self
+            .sitting
+            .hot
+            .backup_binding
+            .as_ref()
+            .ok_or_else(|| io::Error::other("Missing mint binding"))?;
+        let cards = self
+            .kit_step(false)
+            .ok_or_else(|| io::Error::other("Missing minted kits"))?
+            .cards;
+        let hot_owner = self
+            .seed_rows()
+            .into_iter()
+            .find(|r| r.name.starts_with("hot "))
+            .and_then(|r| r.owner);
+        let mut kits = Vec::new();
+        for (i, card) in cards.iter().enumerate() {
+            let role = match card.role.as_str() {
+                "co-signer" => "cosigner",
+                "helper" => "executor",
+                r => r,
+            };
+            let public = self
+                .public_kit(i)
+                .ok_or_else(|| io::Error::other("Missing holder's public kit"))?;
+            let values: Vec<_> = public
+                .records
+                .into_iter()
+                .map(|r| match r.seat {
+                    Some(seat) => format!("@{seat}={}", r.value),
+                    None => r.value,
+                })
+                .collect();
+            kits.push((&card.token, role, values, hot_owner == Some(i)));
+        }
+        let mut holder_file =
+            tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;
+        serde_json::to_writer(&mut holder_file, &(binding, kits))?;
+        holder_file.as_file().sync_all()?;
+        holder_file.persist(closing.with_extension("holder-kits.json"))?;
         tmp.persist(closing.with_extension("kits.json"))?;
         Ok(())
     }

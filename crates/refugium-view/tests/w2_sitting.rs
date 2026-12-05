@@ -4298,6 +4298,103 @@ fn codex_rw_handback_consistency_resume_checks() {
 }
 
 #[test]
+fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, plan, hb) = exported(&mut ex);
+    let pending = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, &pending).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let input = closing_in_path(&ex);
+    let binding = sha_hex(&std::fs::read(&input).unwrap());
+    let (map_hash, groups): (String, Vec<(String, String, Vec<String>, bool)>) =
+        serde_json::from_slice(&std::fs::read(input.with_extension("holder-kits.json")).unwrap())
+            .unwrap();
+    assert_eq!(map_hash, binding);
+    let cards = ex.m.step5().unwrap().cards;
+    assert_eq!(cards.len(), groups.len());
+    for (n, (person, role, values, hot)) in groups.iter().enumerate() {
+        assert_eq!(
+            *hot,
+            ex.m.seed_rows()
+                .iter()
+                .any(|r| r.name.starts_with("hot ") && r.owner == Some(n))
+        );
+        assert_eq!(*person, cards[n].token);
+        assert_eq!(
+            role,
+            match cards[n].role.as_str() {
+                "helper" => "executor",
+                "co-signer" => "cosigner",
+                r => r,
+            }
+        );
+        let public = ex.m.public_kit(n).unwrap();
+        assert_eq!(
+            *values,
+            public
+                .records
+                .into_iter()
+                .map(|r| match r.seat {
+                    Some(j) => format!("@{j}={}", r.value),
+                    None => r.value,
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+    let handback = handback::parse(pending.as_bytes()).unwrap();
+    let plan_hash = sha_hex(&plan);
+    let root_fps = handback.roots[0]
+        .children
+        .iter()
+        .map(|c| c.fingerprint.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let check = |block: &str, fp: &str| mr_codec::sitting::verify_code(&plan_hash, block, fp);
+    let root = check("root 1", &root_fps);
+    let key = check("key C", &handback.keys[1].fingerprint);
+    let output = closing_out_path(&ex).with_extension("creator-check.json");
+    let write = |binding: &str, c: &str| {
+        std::fs::write(
+            &output,
+            serde_json::to_vec(&(
+                binding,
+                std::collections::BTreeMap::from([("root 1", &root[..]), ("key C", c)]),
+            ))
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    write(&binding, &key);
+    assert!(!ex.m.read_creator_check());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    write("a different wallet", &key);
+    assert!(!ex.m.read_creator_check());
+    write(&binding, "wrong code");
+    assert!(!ex.m.read_creator_check());
+    assert_eq!(ex.m.plate_warnings().len(), 2);
+    write(&binding, &key);
+    assert!(ex.m.read_creator_check());
+    assert!(ex.m.plate_warnings().is_empty());
+    assert_eq!(ex.m.plate_states().get("key C"), Some(&"sheet"));
+    assert!(!ex.m.backups_complete());
+}
+
+#[test]
 fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     let mut ex = example_at(EXPORT_T);
     // The root and key C plates were not checked in the sitting: each carries a W2-V-01 warning
