@@ -156,6 +156,8 @@ pub struct ClosingView {
     pub lines: Vec<String>,
     /// The actions offered.
     pub actions: Vec<&'static str>,
+    /// The check passed (W2-C-05): the line shows the pass glyph, not the warning triangle.
+    pub pass: bool,
 }
 
 /// What shows when the plan has a phone wallet and the hand-back has none (§W2-12).
@@ -656,12 +658,14 @@ impl CreateModel {
                 return Some(ClosingView {
                     lines: vec![W2_C_05.to_owned()],
                     actions: Vec::new(),
+                    pass: true,
                 });
             }
             Some(Closing::Fail) => {
                 return Some(ClosingView {
                     lines: vec![W2_C_06.to_owned()],
                     actions: Vec::new(),
+                    pass: false,
                 });
             }
             None => {}
@@ -689,7 +693,11 @@ impl CreateModel {
             ClosingFile::NoSpan => lines.push(W2_C_08.to_owned()),
         }
         lines.extend(self.sitting.closing.note.clone());
-        Some(ClosingView { lines, actions })
+        Some(ClosingView {
+            lines,
+            actions,
+            pass: false,
+        })
     }
 
     /// Read the closing result at the closing-out path (§W2-12).

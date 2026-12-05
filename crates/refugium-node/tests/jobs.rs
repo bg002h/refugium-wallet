@@ -365,6 +365,7 @@ fn node_states_table() {
         (
             "R1",
             Reason::U5 {
+                port: 38332,
                 path: PathBuf::from("c"),
             },
         ),

@@ -1888,9 +1888,12 @@ fn w2_wire_phone_closing_and_watch() {
         v.lines
     );
     // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
+    assert!(!b.get_closing_pass(), "no pass glyph before the result");
     write_i9(&r, true);
     press(&r, "Read the closing result");
     assert!(shows_line(&r.app, W2_C_05));
+    // walk1205_p5: the passed check wears the pass glyph, not the warning triangle.
+    assert!(b.get_closing_pass());
     assert!(!has_label(&r.app, "Read the closing result"));
     assert!(shows_line(&r.app, W2_W_01));
     let spend = common::by_label(&r.app, "Spend from this computer");
@@ -1920,6 +1923,7 @@ fn w2_wire_phone_closing_and_watch() {
     // Step 6 shows the result too, not the choice.
     assert!(b.invoke_open_step(6));
     assert!(shows_line(&r.app, W2_C_05));
+    assert!(b.get_closing_pass(), "step 6 shows the pass glyph too");
     drop(d);
 }
 
@@ -2555,4 +2559,25 @@ fn real_mint(r: &Rig, spy: &Arc<Spy>) {
             m.mint_shown().map(|s| s.panel().copy_all())
         );
     });
+}
+
+#[test]
+fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(
+        b.get_sitting_legend(),
+        "In the sitting, people are named by role: creator is Alice, cosigner1 is Bob, heir1 is Carol."
+    );
+    let plan = std::fs::read_to_string(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+    for name in ["Alice", "Bob", "Carol"] {
+        assert!(!plan.contains(name), "the plan file holds {name}");
+    }
 }

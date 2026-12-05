@@ -382,6 +382,26 @@ struct Env<'a> {
     helper_reads: Option<&'a [String]>,
 }
 
+impl KitCard {
+    /// The title the exported public kit file carries: the kit's role token in place of
+    /// the holder's name (STOP-5 (a), Q1 ruling 2026-12-05); a plain card keeps "Kit".
+    pub fn file_title(&self) -> String {
+        if self.plain {
+            self.title.clone()
+        } else if self.multi {
+            fill(
+                KIT_TITLE_WITH_ROLE,
+                &[
+                    ("<row title>", &self.token),
+                    ("<role>", role_label(&self.role)),
+                ],
+            )
+        } else {
+            fill(KIT_TITLE, &[("<row title>", &self.token)])
+        }
+    }
+}
+
 /// One kit's card, or its plain "Kit" card when it does not read so.
 fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env) -> KitCard {
     let (ctx, title_of) = (env.ctx, env.title_of);

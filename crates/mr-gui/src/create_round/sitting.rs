@@ -385,17 +385,19 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         ctl.sit.watch_timer.stop();
         ctl.sit.watch = None;
         let kits = ctl.model.sitting_public_kits();
-        let (paths, image) = ctl
+        let (paths, image, legend) = ctl
             .model
             .exported_plan()
             .and_then(|bytes| mr_codec::sitting::plan::parse(bytes).ok())
             .map(|plan| {
                 let svg = super::sitting_map::draw(&ctl.model, &plan, &kits);
                 let image = slint::Image::load_from_svg_data(svg.as_bytes()).unwrap_or_default();
+                let legend = guide_legend(&ctl.model, &plan);
                 (
                     ctl.node
                         .with_ref(|node| guide_paths(&ctl.model, node, plan)),
                     image,
+                    legend,
                 )
             })
             .unwrap_or_default();
@@ -416,11 +418,42 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
             })
             .collect();
         bridge.set_sitting_kit_lines(super::strings_of(kit_lines));
+        bridge.set_sitting_legend(legend.into());
         bridge.set_sitting_map(image);
         bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
         bridge.set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
+}
+
+/// The on-screen legend of the sitting guide (walk 12-05 F8, STOP-5 (a)): the plan, the
+/// sitting and the print sheet name people by role token, so the guide says who each token
+/// is. Screen only; it is in no file. Empty when the plan names no person.
+fn guide_legend(model: &CreateModel, plan: &mr_codec::sitting::plan::Plan) -> String {
+    let mut tokens: Vec<&str> = Vec::new();
+    for person in plan
+        .keys
+        .iter()
+        .map(|k| k.person.as_str())
+        .chain(plan.roots.iter().map(|r| r.person.as_str()))
+    {
+        let token = person.trim_end_matches("-emergency");
+        if !tokens.contains(&token) {
+            tokens.push(token);
+        }
+    }
+    let pairs: Vec<String> = tokens
+        .into_iter()
+        .map(|t| format!("{t} is {}", model.sitting_holder(t)))
+        .collect();
+    if pairs.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "In the sitting, people are named by role: {}.",
+            pairs.join(", ")
+        )
+    }
 }
 
 fn guide_paths(

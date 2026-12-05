@@ -315,7 +315,9 @@ fn state_cases(cookie: &str) -> Vec<(&'static str, &'static str, String, Scripte
         (
             "U5",
             "Node not reachable",
-            nr(&format!("Bitcoin Core refused the sign-in from the cookie file {cookie}")),
+            format!(
+                "Bitcoin Core at 127.0.0.1:38332 refused the sign-in from the cookie file {cookie}: check that the port belongs to the node that wrote this cookie file, then press Connect."
+            ),
             failing(Method::GetNetworkInfo, Failure::Http { status: 401 }),
         ),
         (

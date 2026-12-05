@@ -145,15 +145,17 @@ fn reply_r1_http_401() {
     assert_eq!(
         *reason(r),
         Reason::U5 {
-            path: h.cookie.clone()
+            path: h.cookie.clone(),
+            port: h.node.port_field().parse().unwrap()
         }
     );
     assert_eq!(
         r.text().unwrap(),
-        not_reachable(&format!(
-            "Bitcoin Core refused the sign-in from the cookie file {}",
+        format!(
+            "Bitcoin Core at 127.0.0.1:{} refused the sign-in from the cookie file {}: check that the port belongs to the node that wrote this cookie file, then press Connect.",
+            h.node.port_field(),
             h.cookie.display()
-        ))
+        )
     );
     assert_eq!(ran.ended(), Some(r));
     assert_eq!(ran.sent, 2, "the job ends at the 401");

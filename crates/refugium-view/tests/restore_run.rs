@@ -854,7 +854,10 @@ fn reply_rows() -> [(&'static str, Failure, Reason); 6] {
         (
             "R1",
             Failure::Http { status: 401 },
-            Reason::U5 { path: resolve() },
+            Reason::U5 {
+                path: resolve(),
+                port: 38332,
+            },
         ),
         (
             "R2",

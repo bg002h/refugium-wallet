@@ -43,6 +43,8 @@ pub enum Reason {
     U5 {
         /// The cookie file's path.
         path: PathBuf,
+        /// The port the call went to: a node on another port is the likely cause.
+        port: u16,
     },
     /// JSON-RPC error -18 (row R3).
     U6,
@@ -113,10 +115,13 @@ impl Reason {
             )),
             Reason::U3 => wrap("Bitcoin Core is shutting down".to_owned()),
             Reason::U4 { message } => wrap(format!("Bitcoin Core is starting: {message}")),
-            Reason::U5 { path } => wrap(format!(
-                "Bitcoin Core refused the sign-in from the cookie file {}",
+            // Not wrapped: "Press Retry" cannot help when Core runs on another port, so this
+            // says the port tried and sends the holder to the fields (walk 12-05 F9).
+            Reason::U5 { path, port } => format!(
+                "Bitcoin Core at 127.0.0.1:{port} refused the sign-in from the cookie file {}: \
+                 check that the port belongs to the node that wrote this cookie file, then press Connect.",
                 path.display()
-            )),
+            ),
             Reason::U6 => wrap(
                 "Bitcoin Core has not loaded this Refugium's wallet: it has restarted".to_owned(),
             ),
@@ -262,6 +267,7 @@ pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -
         Err(Failure::CookieChanged) => unreachable(Reason::U7),
         Err(Failure::Http { status: 401 }) => unreachable(Reason::U5 {
             path: ctx.cookie_file.to_path_buf(),
+            port: ctx.port,
         }),
         Err(Failure::Rpc { code: -28, message }) => unreachable(Reason::U4 {
             message: message.clone(),

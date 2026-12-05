@@ -220,7 +220,7 @@ pub fn connect(
         }
         Err(Failure::Http { status: 401 }) => {
             let path = values.cookie_file.clone();
-            return done(out, NodeState::NotReachable(Reason::U5 { path }));
+            return done(out, NodeState::NotReachable(Reason::U5 { path, port }));
         }
         Err(f) => return done(out, other_failure(f, port)),
     };

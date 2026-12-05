@@ -156,6 +156,7 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
     allocated
         .into_iter()
         .map(|kit| {
+            let file_title = kit.file_title();
             let mut records = Vec::new();
             let mut seats = BTreeSet::new();
             if kit.tiles.iter().any(|t| t.kind == kits::TileKind::Card) {
@@ -177,6 +178,7 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
             }
             append_seat_records(&mut records, &kit.notes, &set, &mut seats, &all_checks)?;
             Some(PublicKit {
+                file_title,
                 title: kit.title,
                 records,
             })
