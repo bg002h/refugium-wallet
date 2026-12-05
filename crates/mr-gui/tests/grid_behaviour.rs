@@ -4006,3 +4006,90 @@ fn edge_indicator_station_map_scrolls_to_the_warned_station() {
         edge_buttons(&app)
     );
 }
+
+/// A warned station on the Paper map shows its tag, as the grid's pill does (deep-l2).
+#[test]
+fn paper_map_station_shows_its_heir_warning() {
+    let app = dashboard_at(1200.);
+    let mut read = multi_read(&["Alpha", "Beta"], &[(1, 0, 200_000)]);
+    for w in read.wallets.iter_mut() {
+        w.label = format!(
+            "member ({}, 0) [card 0011aabb]: chain 0, change chain 1; @0 any time; @1 from {}; shape {} (id 0102030{})",
+            w.e,
+            ["2029-06-01", "2030-01-20", "2031-01-01"][w.e as usize],
+            w.k,
+            w.k
+        );
+    }
+    read.epochs.time_axis = vec![Some((1_893_456_000, 31_536_000)); 2];
+    app.global::<mr_gui::ui::Theme>()
+        .invoke_choose_palette("Paper".into());
+    mr_gui::grid_round::show(&app, Some(&read));
+    pump_until(&app, "station map", |_| true);
+    assert!(app.global::<mr_gui::ui::Theme>().get_station_map());
+    let row = bridge(&app).get_rows().row_data(1).unwrap();
+    let cell = row.cells.iter().find(|c| c.e == 0).unwrap();
+    assert_eq!(cell.tag_kind, 2);
+    assert!(
+        text_items(app.window())
+            .iter()
+            .any(|t| t.rect.2 > 0. && t.text.contains(cell.tag.as_str())),
+        "the open-to-heir station shows no warning"
+    );
+}
+
+#[test]
+fn edge_indicator_pages_name_an_epoch_by_its_soonest_warned_cell() {
+    // Review s2 I1: Epoch I holds two warned cells, Alpha's (the first row) with the later
+    // deadline and Beta's with the sooner: the indicator names Beta's.
+    let app = dashboard_at(600.0);
+    three(&app);
+    resize(&app, 600.0);
+    show_view(&app, "Cards");
+    warn_cell(&app, 0, 1, 500, "Epoch I of Alpha");
+    warn_cell(&app, 1, 1, 20, "Epoch I of Beta");
+    // The pages re-read the cells when they move.
+    page_to(&app, 2);
+    page_to(&app, 0);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 1, "{e:#?}");
+    assert_eq!(
+        e[0].label,
+        "Epoch I of Beta \u{2192} your heirs can spend in 20 blocks"
+    );
+}
+
+#[test]
+fn edge_indicators_stack_in_a_narrow_grid() {
+    // Review s2 I3: under 560 px the bar's two buttons sit one above the other, each as wide as
+    // the bar; side by side they would be too narrow for their text.
+    let app = dashboard_at(600.0);
+    synth(
+        &app,
+        &[&[
+            Syn("R, A", 0.0, 190.0, 0),
+            Syn("R, B", 700.0, 190.0, 0),
+            Syn("R, C", 1500.0, 190.0, 0),
+        ]],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1700.0);
+    warn_cell(&app, 0, 0, 10, "Epoch A of R");
+    warn_cell(&app, 0, 2, 50, "Epoch C of R");
+    g.set_any_warn(true);
+    g.set_scroll_x(700.0);
+    after_press(&app);
+    let e = edge_buttons(&app);
+    assert_eq!(e.len(), 2, "{e:#?}");
+    let (l, r) = if e[0].label.starts_with('\u{2190}') {
+        (&e[0], &e[1])
+    } else {
+        (&e[1], &e[0])
+    };
+    assert!(l.y + l.h <= r.y + 1.0, "stacked: {l:?} above {r:?}");
+    assert!(
+        (l.x - r.x).abs() < 1.5 && (l.w - r.w).abs() < 1.5,
+        "{l:?} {r:?}"
+    );
+    assert!(l.w > 450.0, "each as wide as the bar: {l:?}");
+}
