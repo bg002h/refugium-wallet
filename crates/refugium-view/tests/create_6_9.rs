@@ -2969,10 +2969,19 @@ fn cx1205_rwb1_failed_retry_disables_copy() {
     let (mut m, mut node, sc) = preset_step9();
     let tip = m.mint_replay().unwrap().tip;
     let address = c69::expected_address(&m);
-    c69::run_first_address(&mut m, &mut node, &sc, &address, (tip.blocks, tip.mediantime));
+    c69::run_first_address(
+        &mut m,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
     m.set_first_address_tick(true);
     let v = m.first_address_view(&node).unwrap();
-    assert!(v.copy_enabled && v.address.is_some(), "setup: copy is enabled");
+    assert!(
+        v.copy_enabled && v.address.is_some(),
+        "setup: copy is enabled"
+    );
     // Retry: the node answers nothing (an RPC failure).
     let call = m.begin_first_address(&mut node).expect("the retry starts");
     let api = m.epoch_api();

@@ -2602,7 +2602,11 @@ fn rwa3_handback_read_is_bounded() {
     b.invoke_read_handback_other();
     settle(&r.app);
     let grew = peak_rss_kib().saturating_sub(before);
-    assert!(grew < 64 * 1024, "reading a 1 GiB file grew peak RSS by {} MiB", grew / 1024);
+    assert!(
+        grew < 64 * 1024,
+        "reading a 1 GiB file grew peak RSS by {} MiB",
+        grew / 1024
+    );
     assert_eq!(texts(b.get_handback_notice()), []);
     let refusal = b.get_handback_refusal().to_string();
     assert!(

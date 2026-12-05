@@ -4763,7 +4763,10 @@ fn cx1205_rwa3_handback_cap_edge() {
     #[cfg(unix)]
     {
         let fifo = dir.0.join("a-fifo");
-        let made = std::process::Command::new("mkfifo").arg(&fifo).status().unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap();
         assert!(made.success(), "mkfifo");
         assert_eq!(
             ex.m.read_handback(Some(&fifo)),
