@@ -848,7 +848,10 @@ fn c69_first_address_handout() {
         .find(|l| l.contains("derived different addresses"))
         .unwrap()
         .to_string();
-    assert!(crate::common::shows_line(&app2, &shown_line), "{shown_line}");
+    assert!(
+        crate::common::shows_line(&app2, &shown_line),
+        "{shown_line}"
+    );
     let _ = installed2;
 }
 

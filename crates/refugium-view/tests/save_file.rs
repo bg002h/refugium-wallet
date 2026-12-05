@@ -2195,7 +2195,10 @@ fn slp1_draft_network_refused_for_every_draft_kind() {
         ("build my own", bmo_full()),
     ] {
         let mut good = json_of(&m.to_draft());
-        assert!(CreateModel::new().from_draft(good.to_string().as_bytes()), "{kind}");
+        assert!(
+            CreateModel::new().from_draft(good.to_string().as_bytes()),
+            "{kind}"
+        );
         good["network"] = json!("mainnet");
         let mut target = CreateModel::new();
         assert!(!target.from_draft(good.to_string().as_bytes()), "{kind}");
