@@ -3153,7 +3153,8 @@ fn cx1205_rwb2_psbt_semantics_checked() {
     let check = refugium_view::variants::PSBT_CHECK_FAILED;
     let unreadable = "Bitcoin Core answered listunspent with an error: HTTP 200.";
     // (case, listunspent entries, PSBT bytes, the result line; None: the Review shows).
-    let cases: Vec<(&str, Vec<String>, Vec<u8>, Option<&str>)> = vec![
+    type Case<'a> = (&'a str, Vec<String>, Vec<u8>, Option<&'a str>);
+    let cases: Vec<Case> = vec![
         ("control", with_spk.clone(), base.clone(), None),
         (
             "explicit zero sighash on P2WSH",
