@@ -890,7 +890,11 @@ fn connect_pre_29(network: refugium_node::node::Network, version: u64, chain: &s
 
 #[test]
 fn pre_29_testnet4_shows_no_challenge_line() {
-    let node = connect_pre_29(refugium_node::node::Network::testnet4(), 280_000, "testnet4");
+    let node = connect_pre_29(
+        refugium_node::node::Network::testnet4(),
+        280_000,
+        "testnet4",
+    );
     assert_eq!(node.state(), &NodeState::Synced);
     assert_eq!(node.challenge_line(), None);
 }
@@ -899,7 +903,12 @@ fn pre_29_testnet4_shows_no_challenge_line() {
 #[test]
 fn pre_29_regtest_shows_challenge_not_shown_line() {
     let node = connect_pre_29(refugium_node::node::Network::regtest(), 260_000, "regtest");
-    assert_eq!(node.state(), &NodeState::Synced, "{:?}", node.state().text());
+    assert_eq!(
+        node.state(),
+        &NodeState::Synced,
+        "{:?}",
+        node.state().text()
+    );
     assert_eq!(
         node.challenge_line(),
         Some(refugium_node::checks::CHALLENGE_NOT_SHOWN)
