@@ -2326,6 +2326,16 @@ fn sl5_gui_reopen_question() {
     settle(&app);
     assert_eq!(route(&app), Route::Restore);
     assert_eq!(app.global::<RestoreBridge>().get_step(), 3);
+    // An older setup without saved plates can reconstruct the public data
+    // from its original kit notes. Opening it never checks a physical copy.
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let restore = app.global::<RestoreBridge>();
+    assert!(slint::Model::row_count(&restore.get_saved_kit_titles()) > 0);
+    restore.invoke_view_saved_kit(0);
+    assert!(app.global::<CreateBridge>().get_public_kit_open());
+    assert!(!app.global::<mr_gui::ui::KitReadbackBridge>().get_active());
+    press(&app, "Close public kit");
     request_close(&app);
     assert!(!app.window().is_visible());
     drop(app);

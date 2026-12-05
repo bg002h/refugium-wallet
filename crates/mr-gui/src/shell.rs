@@ -90,6 +90,7 @@ pub fn install_round(
     let create = create_round::install(app, node.clone());
     let restore = restore_round::install(app, node.clone(), clock.clone());
     create.attach_restore(app, &restore);
+    restore.install_saved_kits(app, create.clone());
     let held = create.clone();
     balance_round::install(
         app,

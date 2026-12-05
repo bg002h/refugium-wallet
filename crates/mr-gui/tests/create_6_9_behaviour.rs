@@ -1053,3 +1053,60 @@ fn c69p_e_settings_file_io() {
     assert!(!s::definitions(), "the choice applies for the session");
     assert!(!blocker.join("inside").exists());
 }
+
+/// A keyboard scanner must work without selecting a second field between records.
+#[test]
+fn u10_physical_scanner_keeps_focus_and_counts_only_readback() {
+    use mr_gui::ui::KitReadbackBridge;
+    use slint::platform::{Key, WindowEvent};
+
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let reference = read.get_kit_records();
+    let row = reference
+        .iter()
+        .find(|r| r.value.starts_with("mk1"))
+        .unwrap();
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(read.get_summary().starts_with("0 of "));
+    let send = |text: slint::SharedString| {
+        app.window()
+            .dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        app.window()
+            .dispatch_event(WindowEvent::KeyReleased { text });
+    };
+    let scan = |text: &str| {
+        for c in text.chars() {
+            send(c.to_string().into());
+        }
+        send(Key::Return.into());
+    };
+    scan("different-public-code");
+    assert!(!read.get_ok());
+    assert!(read.get_notice().contains("No match"));
+    scan(&format!("{}é", row.value));
+    assert!(!read.get_ok(), "a trailing non-ASCII character was ignored");
+    scan(row.value.as_str());
+    assert!(
+        read.get_notice().contains(row.label.as_str()),
+        "{}",
+        read.get_notice()
+    );
+    assert!(read.get_summary().starts_with("1 of "));
+    scan(row.value.as_str());
+    assert!(read.get_notice().starts_with("Already scanned"));
+    send(Key::Return.into());
+    assert!(read.get_summary().starts_with("1 of "));
+    b.invoke_close_public_kit();
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    assert!(!read.get_active());
+    assert!(read.get_summary().starts_with("0 of "));
+}

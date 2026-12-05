@@ -1,3 +1,4 @@
+import { PublicKitReadback } from "kit_readback.slint";
 // The round's Create (plan lane D23, D23-3; UI §8.3): steps 1 to 5 on the
 // real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
@@ -265,6 +266,8 @@ export struct CrKit {
     save-reason: string,
     saved-to: string,
 }
+
+export struct CrPublicRecord { label: string, value: string }
 
 export struct CrConsent {
     label: string,
@@ -958,6 +961,16 @@ export global CreateBridge {
     callback toggle-consent(string);
     callback toggle-first-word(string);
     callback open-save();
+    in property <bool> public-kit-open;
+    in property <string> public-kit-title;
+    in property <[CrPublicRecord]> public-kit-rows;
+    in property <string> public-kit-text;
+    in property <string> public-kit-file;
+    in property <string> public-kit-message;
+    callback open-public-kit(int);
+    callback close-public-kit();
+    callback save-public-kit(string);
+    callback kit-qr(string) -> image;
     callback open-kit-save(int);
     callback toggle-kit-notes(int);
     callback save();
@@ -3048,6 +3061,11 @@ component KitCardView inherits SectionSurface {
         if root.kit.no-card-line != "": Muted { text: root.kit.no-card-line; accessible-role: none; }
         if !root.kit.plain: Muted { text: root.kit.count-line; accessible-role: none; }
         if root.kit.emergency-line != "": Muted { text: root.kit.emergency-line; accessible-role: none; }
+        if !root.kit.plain: IceButton {
+            label: "View public kit";
+            enabled: root.kit.save-enabled;
+            clicked => { CreateBridge.open-public-kit(root.index); }
+        }
         // The notes row: "Show this kit's notes" and the per-kit Save (a plain
         // card has no "Show"; its Save stands under its block).
         if !root.kit.plain: HorizontalLayout {
@@ -3221,6 +3239,76 @@ component FinishBlock inherits VerticalLayout {
     }
 }
 
+// Full-width detail shared by Create and the open wallet's Plates page.
+export component PublicKitViewer inherits VerticalLayout {
+    spacing: Theme.sp-12;
+    private property <int> selected: -1;
+    private property <string> qr-value;
+    private property <bool> saving;
+    private property <string> destination;
+    private property <image> qr;
+    private property <string> shown-title: CreateBridge.public-kit-title;
+    changed shown-title => {
+        root.selected = -1;
+        root.saving = false;
+    }
+    HorizontalLayout {
+        spacing: Theme.sp-8;
+        SectionTitle { text: CreateBridge.public-kit-title; horizontal-stretch: 1; }
+        IceButton { label: "Close public kit"; clicked => { CreateBridge.close-public-kit(); } }
+    }
+    if CreateBridge.public-kit-rows.length > 0: VerticalLayout {
+        spacing: Theme.sp-10;
+        Muted { text: "Restore uses the Refugium card, public keys and mint-issued seat checks shown here. Optional MD1 descriptors and offline seed backups are handled separately."; }
+        HorizontalLayout {
+            spacing: Theme.sp-8;
+            alignment: start;
+            IceButton { label: "Copy whole kit"; clicked => { RoundBridge.copy-excluded(CreateBridge.public-kit-text); } }
+            IceButton { label: "Export kit file"; clicked => { root.destination = CreateBridge.public-kit-file; root.saving = true; } }
+        }
+        if root.saving: VerticalLayout {
+            spacing: Theme.sp-8;
+            GuardedField { label: "New public kit file"; text <=> root.destination; }
+            if CreateBridge.public-kit-message != "": SelectableNotice { text: CreateBridge.public-kit-message; }
+            HorizontalLayout {
+                spacing: Theme.sp-8;
+                alignment: start;
+                IceButton { label: "Save file"; clicked => { CreateBridge.save-public-kit(root.destination); } }
+                IceButton { label: "Done"; clicked => { root.saving = false; } }
+            }
+        }
+        PublicKitReadback {}
+        for row[i] in CreateBridge.public-kit-rows: VerticalLayout {
+            spacing: Theme.sp-4;
+            RowTitle { text: row.label; }
+            SelectableText { text: row.value; }
+            HorizontalLayout {
+                spacing: Theme.sp-8;
+                alignment: start;
+                IceButton { label: "Copy"; accessible-label: "Copy " + row.label; clicked => { RoundBridge.copy-excluded(row.value); } }
+                IceButton {
+                    label: root.selected == i && root.qr-value == row.value ? "Hide QR" : "Show QR";
+                    accessible-label: self.label + " · " + row.label;
+                    clicked => {
+                        if root.selected == i && root.qr-value == row.value { root.selected = -1; }
+                        else { root.qr-value = row.value; root.qr = CreateBridge.kit-qr(row.value); root.selected = i; }
+                    }
+                }
+            }
+            if root.selected == i && root.qr-value == row.value && root.qr.width > 0: Image {
+                source: root.qr;
+                height: min(264px, root.width);
+                image-fit: contain;
+                image-rendering: pixelated;
+                accessible-role: image;
+                accessible-label: row.label + " QR code";
+            }
+            if root.selected == i && root.qr-value == row.value && root.qr.width == 0: Muted { text: "This record is too long for one QR code. Use Copy."; }
+        }
+    }
+    if !root.saving && CreateBridge.public-kit-message != "": SelectableNotice { text: CreateBridge.public-kit-message; }
+}
+
 component Step5 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -3239,9 +3327,10 @@ component Step5 inherits VerticalLayout {
             font-family: Theme.body;
             font-size: Theme.body-size;
         }
+        if CreateBridge.public-kit-open: PublicKitViewer {}
         // The kit cards: (the width + 16 px) / 266 px a row, rounded down,
         // 1 to 3; each row's cards equally wide, 16 px apart; rows 16 px apart.
-        Rectangle {
+        if !CreateBridge.public-kit-open: Rectangle {
             min-height: kit-rows.preferred-height;
             kit-rows := VerticalLayout {
                 property <int> per-row: max(1, min(Theme.guided ? 1 : Theme.dashboard-view == "Cards" ? 2 : 3, floor((self.width + 16px) / 266px)));
@@ -3267,7 +3356,7 @@ component Step5 inherits VerticalLayout {
                 }
             }
         }
-        Muted { text: CreateBridge.mk-note; }
+        if !CreateBridge.public-kit-open: Muted { text: CreateBridge.mk-note; }
         if CreateBridge.card-check-shown: VerticalLayout {
             spacing: Theme.sp-6;
             SectionTitle { text: CreateBridge.card-check-heading; }

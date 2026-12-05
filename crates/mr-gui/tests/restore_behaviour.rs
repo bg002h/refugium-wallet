@@ -1198,3 +1198,33 @@ fn c3d_item1_g5_n9_restore_rail_compact() {
         assert!(*h < 60.0, "rail item {h} px tall is stretched");
     }
 }
+
+/// A mixed, out-of-order kit enters through the scanner bridge and reaches
+/// the same real mr Verify and Export as the manual fields.
+#[test]
+fn bulk_public_kit_reaches_verified_wallet() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    press(&app, "Scan or import public kit");
+    assert!(has_label(&app, "Scan a public record, then Enter"));
+    let parts: Vec<_> = PLATE0.split_whitespace().collect();
+    b.invoke_scan_public_records(parts[1].into());
+    assert!(!b.get_scan_error(), "{}", b.get_scan_feedback());
+    b.invoke_scan_public_records(parts[1].into());
+    assert!(b.get_scan_feedback().contains("already entered"));
+    b.invoke_scan_public_records(format!(
+        "# Refugium public kit v1\n--seat-check {SC1}\n{CARD}\n{PLATE1}\n{}\ncard digest: {DIGEST}\n--seat-check {SC0}",
+        parts[0]
+    ).into());
+    assert!(!b.get_scan_error(), "{}", b.get_scan_feedback());
+    let before = b.get_card_text();
+    b.invoke_scan_public_records("card digest: 0000000000000000".into());
+    assert!(b.get_scan_error());
+    assert_eq!(b.get_card_text(), before);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Check");
+    settle(&app);
+    assert!(b.get_watch_enabled(), "{}", b.get_s5_text());
+    assert_eq!(b.get_set_id(), SET_ID);
+}

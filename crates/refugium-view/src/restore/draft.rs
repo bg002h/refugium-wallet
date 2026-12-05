@@ -97,6 +97,7 @@ impl RestoreModel {
         (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
     ) {
         // A new input replaces what Create's finish held (SP-4 item 3).
+        self.saved_reference = None;
         self.parked = None;
         self.finish_note = None;
         self.card = card;
@@ -158,6 +159,19 @@ impl RestoreModel {
             .iter()
             .find(|r| r.kind == KIND_KIT_NOTES)
             .and_then(|r| String::from_utf8(r.data.clone()).ok());
+        self.saved_reference = Some(std::sync::Arc::new(super::SavedPublicReference {
+            notes: self.kit_notes.clone().unwrap_or_default(),
+            inputs: super::HeldInputs {
+                card: self.card_values(),
+                digest: self.digest_value().unwrap_or_default(),
+                plates: self.plates().iter().map(|v| v.text().to_owned()).collect(),
+                seat_checks: self
+                    .seat_checks()
+                    .iter()
+                    .map(|v| v.text().to_owned())
+                    .collect(),
+            },
+        }));
         self.roles_known = preset_made(records);
         true
     }

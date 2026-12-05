@@ -23,6 +23,8 @@ tempfile = "3"
 # (`tip::height_time`, `tip::format_date`, `hot::days_text`); the same pinned
 # mr-codec mr-gui already links, so no new crate in the graph.
 mr-codec = { workspace = true }
+# Read each scanned mk1 header before all parts of the key are available.
+mk-codec = "0.5.0"
 # Plan lane D23: the node client the round's models run their sequences over.
 refugium-node = { workspace = true }
 # send-actual-fee-rate (Brian 2026-11-20): Review's paid fee rate comes from the miniscript
@@ -85,7 +87,6 @@ refugium-view = { path = ".", features = ["test-kdf"] }
 # mk1 plates from mk-codec, and the heir spends are signed with the seeds' private keys.
 # Both crates are already in Cargo.lock through mr-codec (same versions): no crate new to the graph.
 bitcoin = "0.32.102"
-mk-codec = "0.5.0"
 
 [features]
 # Save/load v0: `KdfParams::TEST` and the KDF/wrap/zeroize counting seam.

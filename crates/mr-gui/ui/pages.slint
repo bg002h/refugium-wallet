@@ -2,8 +2,8 @@ import { Theme } from "theme.slint";
 import { Heading, IceButton, Panel } from "widgets.slint";
 import { Route, ShellBridge } from "bridge.slint";
 import { RoundPage, SelectableText, RowTitle, PageIntro } from "round/parts.slint";
-import { RestoreBridge } from "round/restore.slint";
-import { CreateBridge } from "round/create.slint";
+import { RestoreBridge, SavedKitPicker } from "round/restore.slint";
+import { CreateBridge, PublicKitViewer } from "round/create.slint";
 import { HelpBridge } from "help.slint";
 
 component ReferenceRow inherits VerticalLayout {
@@ -46,6 +46,8 @@ component PlatesOverview inherits VerticalLayout {
             if root.show-identifiers && RestoreBridge.card-digest != "": ReferenceRow { title: RestoreBridge.card-digest-label; detail: RestoreBridge.card-digest; }
         }
     }
+    if RestoreBridge.has-saved-reference && !root.same-set: SavedKitPicker { }
+    if CreateBridge.public-kit-open: PublicKitViewer { }
     if root.same-set && CreateBridge.kit-cards.length > 0: VerticalLayout {
         spacing: Theme.sp-8;
         RowTitle { text: "Plate kits"; }
@@ -63,6 +65,11 @@ component PlatesOverview inherits VerticalLayout {
                         spoken: self.label + ", " + kit.title;
                         expandable: true; expanded: root.expanded-kit == i;
                         clicked => { root.expanded-kit = root.expanded-kit == i ? -1 : i; }
+                    }
+                    IceButton {
+                        label: "View public kit";
+                        spoken: self.label + ", " + kit.title;
+                        clicked => { CreateBridge.open-public-kit(i); }
                     }
                 }
                 if root.expanded-kit == i: VerticalLayout {

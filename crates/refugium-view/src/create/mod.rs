@@ -36,6 +36,7 @@ pub mod minted;
 mod overview;
 pub mod phone;
 mod preset_set;
+pub mod public_kit;
 pub mod refusal;
 pub mod register;
 pub mod replay;

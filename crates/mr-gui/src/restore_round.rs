@@ -32,6 +32,9 @@ use crate::round_timers::ElapsedRedraw;
 use crate::ui::{AppWindow, CrRail, PanelView, RestoreBridge, RsAction, RsCall, RsEntry};
 use crate::{diag, worker};
 
+mod public_scan;
+mod saved_kits;
+
 /// Where Create's finish is (SP-4 item 3): its Check runs, then step 6's run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Finish {
@@ -53,6 +56,7 @@ type Begin = fn(&mut RestoreModel, &mut Node) -> Result<RunCall, Gate>;
 
 struct Ctl {
     model: RestoreModel,
+    saved_kits: saved_kits::SavedKits,
     node: NodeHandle,
     api: Arc<dyn RestoreApi>,
     tx: Sender<CheckDone>,
@@ -241,6 +245,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
     let seat_checks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
         model: RestoreModel::new(),
+        saved_kits: Default::default(),
         node: node.clone(),
         api: api_in_use(),
         tx,
@@ -260,6 +265,7 @@ pub fn install(app: &AppWindow, node: NodeHandle, clock: Rc<dyn MonotonicClock>)
     b.set_plates(ModelRc::from(plates));
     b.set_seat_checks(ModelRc::from(seat_checks));
     set_texts(&b);
+    public_scan::install(app, &ctl);
 
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_opened(move || {
@@ -740,6 +746,7 @@ fn draw(app: &AppWindow, c: &Shared) {
     let ctl = &mut *guard;
     let b = app.global::<RestoreBridge>();
     let m = &ctl.model;
+    ctl.saved_kits.sync(app, m.saved_public_reference());
     let (drawn, drawn_interrupted) = (&mut ctl.drawn, &mut ctl.drawn_interrupted);
     let (plates, seat_checks) = (&ctl.plates, &ctl.seat_checks);
     ctl.node.with_ref(|node: &Node| {

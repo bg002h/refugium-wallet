@@ -123,6 +123,22 @@ export global RestoreBridge {
     callback add-seat-check() -> int;
     callback edit-seat-check(int, string);
     callback check();
+    in property <bool> has-saved-reference;
+    in-out property <bool> saved-view-open;
+    in-out property <bool> saved-kits-busy;
+    in-out property <string> saved-kit-status;
+    in property <[string]> saved-kit-titles;
+    callback prepare-saved-kits();
+    callback saved-kits-ready();
+    callback view-saved-kit(int);
+    callback load-saved-kit(int);
+    callback scan-public-records(string);
+    callback paste-public-kit();
+    callback import-public-kit();
+    callback kit-file-ready();
+    in-out property <int> scan-epoch;
+    in-out property <string> scan-feedback;
+    in-out property <bool> scan-error;
     callback watch();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
@@ -160,6 +176,101 @@ component Continue inherits HorizontalLayout {
     }
 }
 
+export component SavedKitPicker inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    if RestoreBridge.has-saved-reference: VerticalLayout {
+        spacing: Theme.sp-8;
+        if RestoreBridge.saved-kit-titles.length == 0: HorizontalLayout {
+            alignment: start;
+            IceButton {
+                label: "Get public records from this wallet";
+                enabled: !RestoreBridge.saved-kits-busy;
+                clicked => { RestoreBridge.prepare-saved-kits(); }
+            }
+        }
+        if RestoreBridge.saved-kit-status != "": Muted { text: RestoreBridge.saved-kit-status; }
+        if RestoreBridge.saved-kit-titles.length > 1 && RestoreBridge.inputs-enabled && ShellBridge.route == Route.restore: HorizontalLayout {
+            alignment: start;
+            IceButton { label: "Use all saved kits in Verify"; clicked => { RestoreBridge.load-saved-kit(-1); } }
+        }
+        for title[i] in RestoreBridge.saved-kit-titles: VerticalLayout {
+            spacing: Theme.sp-4;
+            Muted { text: title; }
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.sp-8;
+                IceButton {
+                    label: "View records";
+                    spoken: "View records for " + title;
+                    clicked => { RestoreBridge.view-saved-kit(i); }
+                }
+                if RestoreBridge.inputs-enabled && ShellBridge.route == Route.restore: IceButton {
+                    label: "Use in Verify";
+                    spoken: "Use " + title + " in Verify";
+                    clicked => { RestoreBridge.load-saved-kit(i); }
+                }
+            }
+        }
+    }
+}
+
+component ScanPanel inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    private property <bool> expanded: false;
+    init => {
+        RestoreBridge.scan-epoch += 1;
+        RestoreBridge.scan-feedback = "";
+    }
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: root.expanded ? "Close scanner" : "Scan or import public kit";
+            expanded: root.expanded;
+            expandable: true;
+            clicked => {
+                root.expanded = !root.expanded;
+                RestoreBridge.scan-epoch += 1;
+            }
+        }
+    }
+    if root.expanded: VerticalLayout {
+        spacing: Theme.sp-8;
+        scan := GuardedField {
+            label: "Scan a public record, then Enter";
+            init => { self.focus(); }
+            accepted => {
+                if (self.text != "") {
+                    RestoreBridge.scan-public-records(self.text);
+                    self.text = "";
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.sp-8;
+            IceButton {
+                label: "Paste whole kit";
+                clicked => { RestoreBridge.paste-public-kit(); scan.focus(); }
+            }
+            IceButton {
+                label: "Import kit file…";
+                clicked => { RestoreBridge.import-public-kit(); scan.focus(); }
+            }
+        }
+        if RestoreBridge.scan-feedback != "" && RestoreBridge.scan-error: SelectableNotice {
+            text: RestoreBridge.scan-feedback;
+        }
+        if RestoreBridge.scan-feedback != "" && !RestoreBridge.scan-error: Muted { text: RestoreBridge.scan-feedback; }
+        if RestoreBridge.step != 5 && RestoreBridge.check-enabled: HorizontalLayout {
+            alignment: start;
+            IceButton { label: "Review and check"; clicked => { let ok = RestoreBridge.open-step(5); } }
+        }
+        if RestoreBridge.scan-feedback == "": Muted {
+            text: "Scan plates in any order. Paste accepts multiple lines. Run Check to verify the collected records.";
+        }
+    }
+}
+
 component Step2 inherits VerticalLayout {
     StepHead {
         kicker: RestoreBridge.kicker;
@@ -169,6 +280,8 @@ component Step2 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: Theme.sp-18;
+        if RestoreBridge.has-saved-reference: SavedKitPicker { }
+        if RestoreBridge.inputs-enabled: ScanPanel { }
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         GuardedField {
             label: RestoreBridge.card-label;
@@ -200,6 +313,8 @@ component Step3 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: Theme.sp-18;
+        if RestoreBridge.has-saved-reference: SavedKitPicker { }
+        if RestoreBridge.inputs-enabled: ScanPanel { }
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.plates: VerticalLayout {
             spacing: Theme.sp-4;
@@ -239,6 +354,8 @@ component Step4 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: Theme.sp-18;
+        if RestoreBridge.has-saved-reference: SavedKitPicker { }
+        if RestoreBridge.inputs-enabled: ScanPanel { }
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         for e[i] in RestoreBridge.seat-checks: VerticalLayout {
             spacing: Theme.sp-4;
@@ -273,6 +390,8 @@ component Step5 inherits VerticalLayout {
     }
     VerticalLayout {
         spacing: Theme.sp-18;
+        if RestoreBridge.has-saved-reference: SavedKitPicker { }
+        if RestoreBridge.inputs-enabled: ScanPanel { }
         HorizontalLayout {
             spacing: Theme.sp-16;
             alignment: start;
@@ -453,6 +572,7 @@ component RestoreRail inherits VerticalLayout {
 // opens with its first line at the page's top, the stacked rail just above
 // it (walk1 N-1).
 export component RestoreScreen inherits Rectangle {
+    in property <bool> viewing-kit;
     property <bool> narrow: Theme.guided || root.width < Theme.narrow-below;
     property <int> step: RestoreBridge.step;
     // The step's first line at the page's top: on a step change, on first
@@ -513,7 +633,8 @@ export component RestoreScreen inherits Rectangle {
                     key: root.step;
                     padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
-                    if RestoreBridge.step == 1: VerticalLayout {
+                    VerticalLayout { visible: root.viewing-kit; @children }
+                    if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
                         NodeForm {
                             kicker: RestoreBridge.kicker;
@@ -521,11 +642,11 @@ export component RestoreScreen inherits Rectangle {
                         }
                         Continue { to: 2; back: false; }
                     }
-                    if RestoreBridge.step == 2: Step2 { }
-                    if RestoreBridge.step == 3: Step3 { }
-                    if RestoreBridge.step == 4: Step4 { }
-                    if RestoreBridge.step == 5: Step5 { }
-                    if RestoreBridge.step == 6: Step6 { }
+                    if !root.viewing-kit && RestoreBridge.step == 2: Step2 { }
+                    if !root.viewing-kit && RestoreBridge.step == 3: Step3 { }
+                    if !root.viewing-kit && RestoreBridge.step == 4: Step4 { }
+                    if !root.viewing-kit && RestoreBridge.step == 5: Step5 { }
+                    if !root.viewing-kit && RestoreBridge.step == 6: Step6 { }
                 }
             }
         }

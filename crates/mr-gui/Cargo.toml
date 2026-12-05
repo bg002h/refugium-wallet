@@ -50,6 +50,7 @@ mr-codec = { workspace = true }
 # Slint's winit backend already links (3.6.1 in Cargo.lock), no default
 # features, so nothing new is built or enabled.
 arboard = { version = "3.6.1", default-features = false }
+qrcodegen-no-heap = "=1.8.1"
 # Plan lane D23 (D23-6, UI §12.2): the read line's local <hh:mm>, through the
 # chrono 0.4.45 Slint's core already links with its `clock` feature (in
 # Cargo.lock), so nothing new is built or enabled.
