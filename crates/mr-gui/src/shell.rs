@@ -85,10 +85,11 @@ pub fn install_round(
     crate::help::install(app);
     dashboard::install(app, &view);
     wizard::install(app, &view);
-    round_fields::install(app, Rc::new(SystemClipboard::default()));
+    let clipboard: Rc<dyn crate::clipboard::Clipboard> = Rc::new(SystemClipboard::default());
+    round_fields::install(app, clipboard.clone());
     let node = node_screen::install(app, &view, node);
     let create = create_round::install(app, node.clone());
-    let restore = restore_round::install(app, node.clone(), clock.clone());
+    let restore = restore_round::install(app, node.clone(), clock.clone(), clipboard);
     create.attach_restore(app, &restore);
     restore.install_saved_kits(app, create.clone());
     let held = create.clone();
