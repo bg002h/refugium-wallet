@@ -4,6 +4,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::balance::sbtc;
+use refugium_view::dashboard::edge;
 use refugium_view::dashboard::format::{Dating, Tip, epoch_numeral};
 use refugium_view::dashboard::grid::banner::{banners, dismiss, prune};
 use refugium_view::dashboard::grid::layout::{CELL_W, Layout, MarkKind};
@@ -18,7 +19,8 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::{Cell as StdCell, RefCell};
 
 use crate::ui::{
-    AppWindow, GridBridge, GridCard, GridCellItem, GridFooterItem, GridRowItem, GridTickItem,
+    AppWindow, GridBridge, GridCard, GridCellItem, GridEdgeInfo, GridFooterItem, GridRowItem,
+    GridTickItem,
 };
 
 /// A cell's least height (GR-5.1): a two-line reading and its tag end inside the cell (G-S1); each reading line
@@ -199,6 +201,8 @@ pub fn returning(app: &AppWindow, k: usize, e: u64) {
 /// Wire the panel's callbacks (the earlier button, scroll, keys, the marker).
 fn wire(app: &AppWindow) {
     let b = app.global::<GridBridge>();
+    b.on_x_edges(|rows, from, to| x_edges(&rows, from, to));
+    b.on_page_edges(|rows, footer, first, last| page_edges(&rows, &footer, first, last));
     let w = app.as_weak();
     b.on_choose_order(move |i| {
         if let (Some(app), Some(o)) = (w.upgrade(), order_of(i)) {
@@ -457,6 +461,133 @@ fn cell_tab(app: &AppWindow, k: i32, e: i32, back: bool) -> bool {
     hidden
 }
 
+/// One warned cell as an edge indicator sees it, with the place that brings it into view.
+struct Warned {
+    col: edge::Column,
+    k: i32,
+    e: i32,
+}
+
+fn warned(c: &GridCellItem) -> edge::Column {
+    edge::Column {
+        title: c.warn_title.to_string(),
+        warn: c.warn.then(|| edge::Warn {
+            left: i64::from(c.warn_left),
+            text: c.warn_text.to_string(),
+        }),
+    }
+}
+
+fn edge_info(
+    cols: &[Warned],
+    hidden: impl Fn(usize) -> Option<edge::Side>,
+    page: impl Fn(usize) -> i32,
+) -> GridEdgeInfo {
+    let plain: Vec<edge::Column> = cols.iter().map(|w| w.col.clone()).collect();
+    let (l, r) = edge::edges_where(&plain, hidden);
+    let side = |e: Option<edge::Edge>| match e {
+        Some(e) => {
+            let w = &cols[e.index];
+            (e.text, w.k, w.e, page(e.index))
+        }
+        None => (String::new(), -1, -1, -1),
+    };
+    let (lt, lk, le, li) = side(l);
+    let (rt, rk, re, ri) = side(r);
+    GridEdgeInfo {
+        left_text: lt.into(),
+        left_k: lk,
+        left_e: le,
+        left_i: li,
+        right_text: rt.into(),
+        right_k: rk,
+        right_e: re,
+        right_i: ri,
+    }
+}
+
+/// The edge indicators of cells placed by x (the Grid and the Map): a warned cell whose x lies
+/// before `from` is hidden on the left, after `to` on the right. Cells are in track order.
+fn x_edges(rows: &ModelRc<GridRowItem>, from: f32, to: f32) -> GridEdgeInfo {
+    let mut cells: Vec<(f32, Warned)> = rows
+        .iter()
+        .flat_map(|r| r.cells.iter().collect::<Vec<_>>())
+        .filter(|c| c.warn)
+        .map(|c| {
+            (
+                c.x,
+                Warned {
+                    col: warned(&c),
+                    k: c.k,
+                    e: c.e,
+                },
+            )
+        })
+        .collect();
+    cells.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.k.cmp(&b.1.k)));
+    let xs: Vec<f32> = cells.iter().map(|c| c.0).collect();
+    let cols: Vec<Warned> = cells.into_iter().map(|c| c.1).collect();
+    edge_info(
+        &cols,
+        |i| match xs.get(i) {
+            Some(x) if *x < from => Some(edge::Side::Left),
+            Some(x) if *x > to => Some(edge::Side::Right),
+            _ => None,
+        },
+        |_| -1,
+    )
+}
+
+/// The edge indicators of epoch pages (Register, Cards, Guided): the footer's epochs outside the
+/// indexes `first..=last` are hidden; an epoch is named by its soonest warned cell.
+fn page_edges(
+    rows: &ModelRc<GridRowItem>,
+    footer: &ModelRc<GridFooterItem>,
+    first: i32,
+    last: i32,
+) -> GridEdgeInfo {
+    let cells: Vec<GridCellItem> = rows
+        .iter()
+        .flat_map(|r| r.cells.iter().collect::<Vec<_>>())
+        .filter(|c| c.warn)
+        .collect();
+    let cols: Vec<Warned> = footer
+        .iter()
+        .map(|f| {
+            // The soonest warned cell of this epoch; the first row wins a tie.
+            let best = cells
+                .iter()
+                .filter(|c| c.e == f.epoch)
+                .min_by_key(|c| c.warn_left);
+            Warned {
+                col: best.map_or(
+                    edge::Column {
+                        title: String::new(),
+                        warn: None,
+                    },
+                    warned,
+                ),
+                k: best.map_or(-1, |c| c.k),
+                e: f.epoch,
+            }
+        })
+        .collect();
+    edge_info(
+        &cols,
+        |i| {
+            let i = i32::try_from(i).unwrap_or(i32::MAX);
+            if i < first {
+                Some(edge::Side::Left)
+            } else if i > last {
+                Some(edge::Side::Right)
+            } else {
+                None
+            }
+        },
+        |i| i32::try_from(i).unwrap_or(-1),
+    )
+}
+
 /// GR-3.7: the marker scrolls its most urgent hidden cell into view and focuses it.
 fn marker_pressed(app: &AppWindow, k: i32) {
     let b = app.global::<GridBridge>();
@@ -620,6 +751,7 @@ pub(crate) fn render(app: &AppWindow) {
         .unwrap_or(0);
     let mut rows = vec![];
     let mut attention_count = 0;
+    let mut any_warn = false;
     let mut y = 0.0_f32;
     // The Map station uses a horizontal bar. Alternative views size their own entries.
     let base_height = CELL_H - BAR_WELL + 12.0;
@@ -671,6 +803,7 @@ pub(crate) fn render(app: &AppWindow) {
                     ),
                 };
                 let top = px(l.x + CELL_W / 2.0);
+                let warn = grid.cell_warn(c.k, c.e);
                 GridCellItem {
                     k: i32::try_from(c.k).unwrap_or(0),
                     e: i32::try_from(c.e).unwrap_or(0),
@@ -746,6 +879,16 @@ pub(crate) fn render(app: &AppWindow) {
                     .into(),
                     mark_kind,
                     mark_x,
+                    warn: warn.is_some(),
+                    warn_left: warn
+                        .as_ref()
+                        .map_or(0, |w| i32::try_from(w.left).unwrap_or(i32::MAX)),
+                    warn_text: warn.as_ref().map_or("", |w| w.text.as_str()).into(),
+                    warn_title: if warn.is_some() {
+                        grid.cell_edge_title(c.k, c.e).into()
+                    } else {
+                        "".into()
+                    },
                     leader: l.leader,
                     leader_path: if l.leader {
                         format!("M {mark_x} 2 L {top} 20").into()
@@ -756,6 +899,7 @@ pub(crate) fn render(app: &AppWindow) {
             })
             .collect();
         attention_count += cells.iter().filter(|c| matches!(c.tag_kind, 2..=4)).count();
+        any_warn |= cells.iter().any(|c| c.warn);
         let wait = row.wait_refuge;
         rows.push(GridRowItem {
             k: i32::try_from(row.k).unwrap_or(0),
@@ -797,6 +941,7 @@ pub(crate) fn render(app: &AppWindow) {
         y += h;
     }
     b.set_attention_count(i32::try_from(attention_count).unwrap_or(i32::MAX));
+    b.set_any_warn(any_warn);
     {
         use refugium_view::dashboard::grid::texts::{fill, t};
         let main = shown_banners.main.as_ref();

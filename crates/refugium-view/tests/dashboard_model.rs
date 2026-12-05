@@ -59,9 +59,9 @@ fn fixture_tags_agree_with_the_specs_definitions() {
                         assert!(coins && opens <= tip.height, "{ctx}");
                     }
                 }
-                // The column's date is the earliest non-quorum opening.
-                let earliest = [rel, abs].into_iter().flatten().min();
-                assert_eq!(earliest, Some(opens), "{ctx}");
+                // The column's date is the epoch's own absolute lock, whatever its
+                // coins' relative deadlines (Brian 2026-12-04).
+                assert_eq!(abs, Some(opens), "{ctx}");
             }
         }
     }
@@ -370,4 +370,212 @@ fn a_setups_state_drives_its_receive_whatever_receive_says() {
     d.setups[0].receive = ready;
     let r = &DashboardView::build(&d).setups[0].receive;
     assert!(r.ready && !r.lines.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Epoch columns show the epoch's own lock (Brian 2026-12-04, option 1): the
+// column's block and date are the epoch's own absolute lock, funded or not; an
+// earlier relative-lock deadline is a separate line; the tag, the banner and
+// the order do not change.
+
+#[test]
+fn epoch_column_shows_its_own_lock_and_the_earlier_deadline_on_its_own_line() {
+    let v = DashboardView::build(&data(shell::signet_profile()));
+    let e = &v.setups[0].epochs;
+    // Epoch III: own lock block 415,200, the relative heir deadline block 270,000.
+    assert_eq!(e[3].height, "block 415,200");
+    assert!(e[3].date.starts_with("estimated between "), "{}", e[3].date);
+    assert_eq!(
+        e[3].earlier,
+        ["Heir 1 alone can spend from block 270,000, estimated between 2025-10-18 and 2025-11-01"]
+    );
+    // The spoken label has the own lock, then the earlier deadline.
+    assert!(
+        e[3].a11y
+            .contains(", opens block 415,200, estimated between "),
+        "{}",
+        e[3].a11y
+    );
+    assert!(
+        e[3].a11y
+            .ends_with(", Heir 1 alone can spend from block 270,000, estimated between 2025-10-18 and 2025-11-01"),
+        "{}",
+        e[3].a11y
+    );
+    // Epoch I is funded with a relative deadline (block 300,000) after its own
+    // lock (block 298,400): no earlier line. Empty epochs have none.
+    assert_eq!(e[1].height, "block 298,400");
+    assert!(e[1].earlier.is_empty());
+    assert!(e[2].earlier.is_empty() && e[4].earlier.is_empty());
+    // Mainnet: Epoch II is funded; its own lock is block 993,400 and Heir 1's
+    // relative deadline, block 970,535, is the line.
+    let m = DashboardView::build(&data(shell::mainnet_profile()));
+    let e = &m.setups[0].epochs;
+    assert_eq!(e[2].height, "block 993,400");
+    assert!(
+        e[2].earlier[0]
+            .starts_with("Heir 1 alone can spend from block 970,535, estimated between ")
+    );
+    // Epoch I's own lock (block 935,000) is the earliest: no earlier line.
+    assert_eq!(e[1].height, "block 935,000");
+    assert!(e[1].earlier.is_empty());
+}
+
+#[test]
+fn epoch_status_banner_and_calendar_keep_the_earliest_deadline() {
+    let d = data(shell::signet_profile());
+    let v = DashboardView::build(&d);
+    let s = &v.setups[0];
+    // The tag and "Plan the move" are the earliest deadline's (Refresh soon).
+    assert_eq!(s.epochs[3].status, Some(EpochStatus::RefreshSoon));
+    assert!(s.epochs[3].plan_move);
+    // The banner words the earlier deadline, block 270,000.
+    assert!(
+        v.banner[0].text.contains("from block 270,000"),
+        "{}",
+        v.banner[0].text
+    );
+    assert!(
+        v.banner[0]
+            .text
+            .ends_with("refresh these coins before then.")
+    );
+    // The data's next action (the .ics and the printable line read it) is untouched.
+    assert!(d.actions.iter().any(|a| matches!(
+        a,
+        refugium_view::dashboard::NextAction::Epoch {
+            epoch: 3,
+            height: 270_000,
+            ..
+        }
+    )));
+}
+
+#[test]
+fn epochs_stay_in_epoch_order_whatever_their_deadlines() {
+    for p in shell::profiles() {
+        let d = data(p.clone());
+        let v = DashboardView::build(&d);
+        for (s, sv) in d.setups.iter().zip(&v.setups) {
+            let numbers: Vec<u64> = s.epochs.iter().map(|e| e.epoch).collect();
+            assert!(numbers.windows(2).all(|w| w[0] < w[1]), "{numbers:?}");
+            let titles: Vec<&str> = sv.epochs.iter().map(|e| e.title.as_str()).collect();
+            let want: Vec<String> = numbers
+                .iter()
+                .map(|n| refugium_view::dashboard::format::epoch_title(*n))
+                .collect();
+            assert_eq!(titles, want, "{} {}", p.name(), s.name);
+            // The own locks climb with the epoch number: the dates read in order.
+            let locks: Vec<i64> = s.epochs.iter().filter_map(|e| e.opens).collect();
+            assert!(locks.windows(2).all(|w| w[0] < w[1]), "{locks:?}");
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Edge indicators (Brian 2026-12-04): epochs stay in time order, so a warned epoch
+// off screen gets an indicator on its side.
+
+use refugium_view::dashboard::edge::{self, Column, Side, Warn};
+
+fn col(title: &str, left: Option<i64>) -> Column {
+    Column {
+        title: title.to_owned(),
+        warn: left.map(|l| Warn {
+            left: l,
+            text: format!("Heir 1 alone can spend in {l} blocks"),
+        }),
+    }
+}
+
+#[test]
+fn edge_indicator_only_for_a_warned_epoch_off_screen() {
+    let cols = [
+        col("Origin", None),
+        col("Epoch I", Some(900)),
+        col("Epoch II", None),
+        col("Epoch III", Some(500)),
+        col("Epoch IV", None),
+    ];
+    // All visible: none. A warned epoch inside the range gives nothing.
+    assert_eq!(edge::edges(&cols, 0, 4), (None, None));
+    assert_eq!(edge::edges(&cols, 1, 3), (None, None));
+    // Epoch III hidden to the right; nothing warned hidden on the left.
+    let (l, r) = edge::edges(&cols, 0, 2);
+    assert_eq!(l, None);
+    let r = r.unwrap();
+    assert_eq!((r.side, r.index, r.count), (Side::Right, 3, 1));
+    assert_eq!(
+        r.text,
+        "Epoch III \u{2192} Heir 1 alone can spend in 500 blocks"
+    );
+    // Epoch I hidden to the left only.
+    let (l, r) = edge::edges(&cols, 2, 4);
+    assert_eq!(r, None);
+    let l = l.unwrap();
+    assert_eq!((l.side, l.index, l.count), (Side::Left, 1, 1));
+    assert_eq!(
+        l.text,
+        "\u{2190} Epoch I: Heir 1 alone can spend in 900 blocks"
+    );
+    // A hidden epoch that is not warned shows nothing.
+    assert_eq!(edge::edges(&cols, 0, 3), (None, None));
+}
+
+#[test]
+fn edge_indicator_names_the_soonest_and_counts_the_rest() {
+    let cols = [
+        col("Epoch I", Some(700)),
+        col("Epoch II", Some(300)),
+        col("Epoch III", None),
+        col("Epoch IV", Some(-5)),
+        col("Epoch V", Some(40)),
+        col("Epoch VI", Some(40)),
+    ];
+    let (l, r) = edge::edges(&cols, 2, 2);
+    let l = l.unwrap();
+    assert_eq!((l.index, l.count), (1, 2), "the soonest of Epoch I and II");
+    assert_eq!(
+        l.text,
+        "\u{2190} Epoch II: Heir 1 alone can spend in 300 blocks (and 1 more)"
+    );
+    let r = r.unwrap();
+    // Past due (-5) is the soonest; a tie keeps the earlier epoch.
+    assert_eq!((r.index, r.count), (3, 3));
+    assert!(r.text.ends_with("(and 2 more)"), "{}", r.text);
+    let (_, r) = edge::edges(&cols, 0, 3);
+    assert_eq!(r.unwrap().index, 4, "a tie keeps the earlier epoch");
+}
+
+#[test]
+fn the_overview_horizon_flags_a_warned_far_future_epoch_off_screen() {
+    // Mainnet's Family vault: Epoch VIII is funded, Refresh soon (Heir 1's relative
+    // deadline), and far to the right of a window that shows Origin to Epoch III.
+    let m = DashboardView::build(&data(shell::mainnet_profile()));
+    let s = &m.setups[0];
+    assert_eq!(s.epochs[8].title, "Epoch VIII");
+    assert_eq!(s.epochs[8].height, "block 1,343,800");
+    let w = s.epochs[8].warn.as_ref().expect("the warning");
+    assert_eq!(w.left, 936_000 - 912_345);
+    assert_eq!(
+        w.text,
+        "Heir 1 alone can spend in 23,655 blocks (147 to 181 days)"
+    );
+    let (l, r) = s.edges(0, 3);
+    assert_eq!(l, None);
+    let r = r.expect("the right indicator");
+    assert_eq!((r.side, r.index, r.count), (Side::Right, 8, 1));
+    assert!(
+        r.text
+            .starts_with("Epoch VIII \u{2192} Heir 1 alone can spend in 23,655 blocks"),
+        "{}",
+        r.text
+    );
+    // With Epoch VIII in view there is no indicator; Epoch I (Move soon) is hidden left
+    // of a window that starts at Epoch II, and it is the soonest on that side.
+    assert_eq!(s.edges(1, 8), (None, None));
+    let (l, _) = s.edges(2, 8);
+    let l = l.unwrap();
+    assert_eq!((l.index, l.count), (1, 1));
+    assert!(l.text.starts_with("\u{2190} Epoch I: "), "{}", l.text);
 }

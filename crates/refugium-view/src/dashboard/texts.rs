@@ -25,6 +25,37 @@ pub const LOST_OR_COMPROMISED: &str = "This computer was lost or compromised";
 /// UI §7 "The waypoint is watched": D-1's line for a waypoint.
 pub const WAYPOINT_NOTE: &str = "Waypoint: heirs cannot find this";
 
+/// UI §7 D-3 (Brian 2026-12-04, option 1): an epoch column's own line for a path
+/// that can spend its coins before the epoch's own lock; `when` is a height with
+/// mr's date band.
+pub fn earlier_deadline(who: &str, when: &str) -> String {
+    format!("{who} can spend from {when}")
+}
+
+/// What an edge indicator says of a warned epoch's earliest heir path: who, and how long is
+/// left in mr's own wait words (no conversion of ours), or "now" once it is open.
+pub fn warned_deadline(who: &str, left: i64) -> String {
+    match u32::try_from(left) {
+        Ok(n) if n > 0 => format!("{who} can spend in {}", super::format::wait_text(n)),
+        _ => format!("{who} can spend now"),
+    }
+}
+
+/// An edge indicator's words (Brian 2026-12-04): the soonest hidden warned epoch, an arrow
+/// toward it, what its coins' earliest heir path says, and how many more are hidden.
+/// "Epoch XII \u{2192} Heir 1 alone can spend in ..." on the right, "\u{2190} Epoch II: Heir 1
+/// alone can spend ..." on the left; " (and 2 more)" when others are hidden on that side.
+pub fn edge_text(side: super::edge::Side, title: &str, warn: &str, more: usize) -> String {
+    let tail = match more {
+        0 => String::new(),
+        n => format!(" (and {n} more)"),
+    };
+    match side {
+        super::edge::Side::Right => format!("{title} \u{2192} {warn}{tail}"),
+        super::edge::Side::Left => format!("\u{2190} {title}: {warn}{tail}"),
+    }
+}
+
 /// UI §7 "Move coins": the action that opens the move procedure.
 pub const PLAN_THE_MOVE: &str = "Plan the move";
 

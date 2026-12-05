@@ -123,7 +123,8 @@ fn lock(first: i64, n: u64) -> i64 {
     first + YEAR_BLOCKS * n as i64
 }
 
-/// An epoch with no coins: its date is its absolute lock.
+/// An epoch with no coins: its date is its absolute lock (as is a funded epoch's:
+/// an earlier relative deadline is a path's `earliest`, shown on its own line).
 fn empty_epoch(n: u64, abs: i64, paths: Vec<PathData>) -> EpochData {
     EpochData {
         epoch: n,
@@ -161,7 +162,7 @@ fn family_vault() -> SetupData {
             epoch: n,
             sats: Some(sats),
             status: Some(status),
-            opens: Some(abs.min(rel)),
+            opens: Some(abs),
             paths: three_of_five_paths(abs, Some(rel)),
         }
     };
@@ -188,10 +189,16 @@ fn family_vault() -> SetupData {
             // 912,345: inside the 180-day lead, so Move soon.
             funded(1, 42 * BTC / 100, 880_000, EpochStatus::MoveSoon),
             funded(2, 180 * BTC / 100, 905_000, EpochStatus::Funded),
-            funded(3, 75 * BTC / 100, 910_000, EpochStatus::Funded),
+            funded(3, 67 * BTC / 100, 910_000, EpochStatus::Funded),
             empty(4),
             empty(5),
             empty(6),
+            empty(7),
+            // A far-future epoch (own lock block 1,343,800) whose coins, paid in long ago,
+            // carry Heir 1's relative deadline (block 936,000, 23,655 blocks past the tip)
+            // inside the lead: Refresh soon, and off screen on a narrow window or in this
+            // wide one, where the horizon scrolls (Brian 2026-12-04, edge indicators).
+            funded(8, 8 * BTC / 100, 870_465, EpochStatus::RefreshSoon),
         ],
         plates: vec![
             plate("mr1 card", PlateKind::Mr1, None, verified("2025-08-20")),
@@ -371,7 +378,7 @@ fn signet(height: i64) -> DashboardData {
         epoch: n,
         sats: Some(sats),
         status: Some(status),
-        opens: Some(abs(n).min(earliest)),
+        opens: Some(abs(n)),
         paths: two_of_three_paths(abs(n), Some(earliest)),
     };
     let empty = |n: u64| empty_epoch(n, abs(n), two_of_three_paths(abs(n), None));
