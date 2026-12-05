@@ -587,6 +587,7 @@ export global CreateBridge {
     in property <[GuidePath]> sitting-guide-paths;
     in property <image> sitting-map;
     in property <[string]> sitting-kit-lines;
+    in property <string> sitting-legend;
     callback continue-sitting();
     callback read-handback();
     callback read-handback-other();
@@ -4127,6 +4128,7 @@ export component SittingGuide inherits Modal {
             }
         }
     }
+    if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
     HorizontalLayout {
         spacing: Theme.sp-12;
         IceButton { label: "Back to setup"; clicked => { root.cancel(); } }

@@ -2556,3 +2556,24 @@ fn real_mint(r: &Rig, spy: &Arc<Spy>) {
         );
     });
 }
+
+#[test]
+fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(
+        b.get_sitting_legend(),
+        "In the sitting, people are named by role: creator is Alice, cosigner1 is Bob, heir1 is Carol."
+    );
+    let plan = std::fs::read_to_string(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+    for name in ["Alice", "Bob", "Carol"] {
+        assert!(!plan.contains(name), "the plan file holds {name}");
+    }
+}
