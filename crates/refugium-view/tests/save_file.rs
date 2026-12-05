@@ -11040,3 +11040,25 @@ fn foreign_restore_draft_is_explained_after_decryption() {
         );
     }
 }
+
+// FIX_cx1205_rw_saveload rwa-2 (SL-E41): a save over a slot 0 wrap other than the one this window
+// read or wrote is T20 (`Changed`), writes nothing, and the file stops being open.
+#[test]
+fn rwa2_save_refuses_a_damaged_wrap() {
+    let dir = scratch("rwa2");
+    let path = dir.join("work.dat");
+    let svc = std_services();
+    let f = create_file(&svc, &path, "pw", vec![draft(1, 10)]);
+    drop(f);
+    let mut f = OpenFile::open(&svc, &path, pw("pw")).unwrap();
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[SLOT0_OFFSET + 50] ^= 1; // inside slot 0's wrap; salt and body nonce unchanged
+    fs::write(&path, &bytes).unwrap();
+    let r = f.add_item(1, &[draft(2, 10)]);
+    assert!(
+        matches!(r, Err(SaveError::Changed)),
+        "a changed wrap is T20, got {r:?}"
+    );
+    assert!(!f.is_open(), "the file stops being the open file");
+    assert_eq!(fs::read(&path).unwrap(), bytes, "nothing is written");
+}

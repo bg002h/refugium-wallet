@@ -1189,6 +1189,29 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn rwa1_enotsup_from_the_full_sync_falls_back_to_fsync_on_apple_only() {
+        let enotsup = || Err(io::Error::from_raw_os_error(45));
+        assert!(full_sync_or_plain(true, enotsup(), || Ok(())).is_ok());
+        assert_eq!(
+            full_sync_or_plain(true, enotsup(), || Err(io::Error::from_raw_os_error(5)))
+                .map_err(|e| e.raw_os_error()),
+            Err(Some(5)),
+            "the plain fsync's result stands"
+        );
+        assert_eq!(
+            full_sync_or_plain(false, enotsup(), || Ok(())).map_err(|e| e.raw_os_error()),
+            Err(Some(45)),
+            "off Apple there is no fallback"
+        );
+        assert_eq!(
+            full_sync_or_plain(true, Err(io::Error::from_raw_os_error(5)), || Ok(()))
+                .map_err(|e| e.raw_os_error()),
+            Err(Some(5)),
+            "only ENOTSUP falls back"
+        );
+    }
+
     // SL-2 "Atomic writes": the folder flushed after the rename is the path's
     // folder, or the current folder for a bare name.
     #[test]
