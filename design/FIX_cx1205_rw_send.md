@@ -46,12 +46,15 @@ Nothing new is worded. DECIDED (reason: the refusals already exist and say the t
   "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was
   saved."); no Review, no Save, no PSBT kept. Refresh the wait, Move forward and the move-in (`sweeps_to`, same
   `fund`) show their existing T-VM-35 too (`action/job.rs:203-204, 304-305@a7ed491b`).
-- A `listunspent` entry without a readable `scriptPubKey` (hex that does not parse as a script, or no field) makes
+- A `listunspent` entry without a readable `scriptPubKey` (no field, or text that is not hex) makes
   `listunspent`'s result unreadable, as a missing `amount` does today (`build.rs:361-379@a7ed491b`): Send shows the
   existing unreadable text "Bitcoin Core answered listunspent with an error: HTTP 200."
   (`balance/read.rs:129-135@a7ed491b`). DECIDED: required, not optional (reason: the field is now an input to a funds
   check, like `amount`; `desc` stays optional only because it is display-only. Core 31.1's `listunspent` always returns
-  it, and the 25 Core 31.1 regtest rows pass with it required, section 8).
+  it, and the 25 Core 31.1 regtest rows pass with it required, section 8. Core 26.0 (the floor) also always returns it
+  (`src/wallet/rpc/coins.cpp:705@v26.0`), and its `walletcreatefundedpsbt` keeps the requested locktime and gives every
+  input 0xfffffffd (`src/wallet/spend.cpp:1322-1388@v26.0`). The five Build rows of section 8 pass on Core 26.0 too (run by
+  the FIX review, `/scratch/cache/rvfix-rw-send/logs/regtest26-send.log`).
 - The Review's fee line: unchanged on an honest node (Core's `tx.weight` is the bytes' weight). Only a node that
   misreports `tx.weight` sees a different (now correct) rate.
 - The move-in, Refresh and Move forward "about <FEE>" estimate: up to 1 vB per input larger, rounded up (at most
@@ -87,8 +90,8 @@ specified today only in the code comment `build.rs:426-436@a7ed491b`. New:
 > spends, whose output at the input's `vout` is exactly the `witness_utxo`; an input's sighash type, when given, is
 > SIGHASH_ALL (1), or SIGHASH_DEFAULT (0) only when its `witness_utxo` script is taproot (P2TR); and the outputs are
 > `decodepsbt`'s, in order, by script and exact satoshis. When any of these fails, Build stops, no PSBT is kept, and
-> the screen shows T-VM-35 (`SPEC_variants_move_in.md` VM-11). A `listunspent` entry without a `scriptPubKey` that
-> parses as a script makes `listunspent`'s result unreadable (the Balance read's text: "Bitcoin Core answered
+> the screen shows T-VM-35 (`SPEC_variants_move_in.md` VM-11). A `listunspent` entry with no `scriptPubKey`, or whose
+> `scriptPubKey` is not hex, makes `listunspent`'s result unreadable (the Balance read's text: "Bitcoin Core answered
 > listunspent with an error: HTTP 200."). (Codex audit 2026-12-05 rwb-2.)
 
 ### 3.3 `design/SPEC_variants_move_in.md` VM-7 step 6 (lines 250-252@a7ed491b)
@@ -132,19 +135,19 @@ the witness's item count included".
 
 | Row | File | What it pins |
 |---|---|---|
-| cx1205_rwb2_psbt_semantics_checked | `crates/refugium-view/tests/send.rs` | honest bytes keep the Review; explicit sighash 0 on P2WSH, locktime 500,000, sequence 0xffffffff, a `witness_utxo` script that is not the coin's each give `[PSBT_CHECK_FAILED]` and no Review; a `listunspent` without `scriptPubKey` gives `["Bitcoin Core answered listunspent with an error: HTTP 200."]` and no Review |
+| cx1205_rwb2_psbt_semantics_checked | `crates/refugium-view/tests/send.rs` | honest bytes keep the Review; explicit sighash 0 on P2WSH, locktime 500,000, sequence 0xffffffff, sequence 1 (a relative lock of 1 block) on the second input, a `witness_utxo` script that is not the coin's each give `[PSBT_CHECK_FAILED]` and no Review; a `listunspent` without `scriptPubKey` gives `["Bitcoin Core answered listunspent with an error: HTTP 200."]` and no Review |
 | cx1205_rwb3_estimate_not_below_serialized | `crates/refugium-view/src/send/rate.rs` (`#[cfg(test)] mod tests`: `estimate_vsize` is private) | for 1 to 4 inputs the estimate is at least the vsize of a serialized transaction whose inputs carry the descriptor's worst-case witness |
 | cx1205_rwb3_review_rate_from_local_psbt | `crates/refugium-view/tests/send.rs` | the fee line is "Fee: 0.00000364 sBTC (2.246 sat/vB)" (fixture bytes weigh 500 WU) whether `decodepsbt` reports 500, 4500, or no `tx.weight` |
 
 The tests as they ran are in the scratch diff (section 4).
 
-## 6. Tests that change (measured: section 8's run with the fix and the fixture change fails exactly these five)
+## 6. Tests that change (measured: section 7's run with the fix and the fixture change fails exactly these five)
 
 - `send::rate::tests::confirm_fee_estimate_vsize_exact` (`rate.rs:142-147@a7ed491b`): re-pinned `[132, 211, 289,
   368]` -> `[133, 211, 290, 369]` (the grading's numbers; measured).
-- `rate_fee_line` (`tests/send.rs:2006-2077@a7ed491b`): doc comment says `weight` is what `decodepsbt` reports as
-  `tx.weight`, which the Review no longer reads; the fixture bytes (`fixture_psbt`: 1 input, a P2WPKH Pay to and a
-  P2WSH change) weigh 500 WU.
+- `rate_fee_line` (`tests/send.rs:2006-2077@a7ed491b`): doc comment becomes `/// A Build of member (0, 0) whose one output carries \`desc\` and whose
+  \`decodepsbt\` reports \`weight\` as \`tx.weight\`; the Review's fee line. The Review reads the weight from the PSBT bytes,
+  not \`weight\` (cx1205 rwb-3b); the fixture bytes (1 input, a P2WPKH Pay to and a P2WSH change) weigh 500 WU.`
 - The four `review_fee_line_*` rows get fixtures whose bytes carry the weight: each passes `Some(500)` (the bytes'
   weight, an honest node) and a fee that is Core's fee at the typed rate for the largest satisfaction at 500 WU, so
   each row keeps its meaning. Sizes measured by the code's own `vsize` and `max_weight_to_satisfy` (scratch print,
@@ -193,6 +196,7 @@ Output (`/scratch/cache/cx1205-rw-send/red-final.log`), each fails for the state
       "explicit zero sighash on P2WSH: (review shown, result) = (true, []), want (false, [\"Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.\"])",
       "locktime not the requested 0: (review shown, result) = (true, []), want (false, [<the same text>])",
       "sequence final, not the requested replaceable: (review shown, result) = (true, []), want (false, [<the same text>])",
+      "sequence 1 on the second input (older(1) satisfiable): (review shown, result) = (true, []), want (false, [<the same text>])",
       "witness_utxo script not the selected coin's: (review shown, result) = (true, []), want (false, [<the same text>])",
       "listunspent entry without scriptPubKey: (review shown, result) = (true, []), want (false, [\"Bitcoin Core answered listunspent with an error: HTTP 200.\"])",
     Summary 3 tests run: 0 passed, 3 failed, 1434 skipped
@@ -230,7 +234,7 @@ same script).
 | Ruling / sentence | Row |
 |---|---|
 | §12.3 bytes check: locktime 0 | cx1205_rwb2_psbt_semantics_checked "locktime not the requested 0" |
-| §12.3 bytes check: every sequence 0xfffffffd | cx1205_rwb2_psbt_semantics_checked "sequence final, not the requested replaceable" |
+| §12.3 bytes check: every sequence 0xfffffffd | cx1205_rwb2_psbt_semantics_checked "sequence final, not the requested replaceable", "sequence 1 on the second input (older(1) satisfiable)" |
 | §12.3 bytes check: `witness_utxo` script is `listunspent`'s `scriptPubKey` | cx1205_rwb2_psbt_semantics_checked "witness_utxo script not the selected coin's" |
 | §12.3: a `listunspent` entry without `scriptPubKey` is unreadable | cx1205_rwb2_psbt_semantics_checked "listunspent entry without scriptPubKey" |
 | §12.3 bytes check: sighash 0 only for taproot | cx1205_rwb2_psbt_semantics_checked "explicit zero sighash on P2WSH" |
