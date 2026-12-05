@@ -2961,3 +2961,54 @@ fn rw241_i1_one_checked_wallet_releases_the_whole_card() {
         "refuge 1's check releases every hand-out on the card, refuge 0's included"
     );
 }
+
+/// cx1205 rwb-1: after a shown, ticked first address, a retry whose RPC fails must not leave
+/// the old address copyable.
+#[test]
+fn cx1205_rwb1_failed_retry_disables_copy() {
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let address = c69::expected_address(&m);
+    c69::run_first_address(
+        &mut m,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    m.set_first_address_tick(true);
+    let v = m.first_address_view(&node).unwrap();
+    assert!(
+        v.copy_enabled && v.address.is_some(),
+        "setup: copy is enabled"
+    );
+    // Retry: the node answers nothing (an RPC failure).
+    let call = m.begin_first_address(&mut node).expect("the retry starts");
+    let api = m.epoch_api();
+    let mut core = sc.clone();
+    let done = c69::big(|| {
+        refugium_view::create::first_address::run_first_address(
+            call,
+            &mut core,
+            &c69::CLOCK,
+            &*api,
+            &refugium_view::restore::check::RealApi,
+        )
+    });
+    m.finish_first_address(&mut node, done);
+    let v = m.first_address_view(&node).unwrap();
+    assert!(
+        !v.copy_enabled,
+        "after a failed retry Copy must be off; address still shown: {:?}",
+        v.address
+    );
+    assert_eq!(v.address, None, "after a failed retry no address shows");
+    assert!(!v.tick_shown, "after a failed retry the tick is not shown");
+    assert!(m.first_address_ticked(), "a failed retry keeps the tick");
+    let card = m.finish_source().unwrap().card;
+    assert_eq!(
+        m.receive_wait_for(&card),
+        Some("Finish First address first.".to_owned()),
+        "after a failed retry the Receive hand-outs wait again"
+    );
+}

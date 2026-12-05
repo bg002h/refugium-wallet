@@ -114,7 +114,7 @@ pub fn utxo(amount: &str, confirmations: u64, parents: &[&str]) -> String {
     format!(
         "{{\"txid\": \"{:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \
          \"confirmations\": {confirmations}, \"spendable\": false, \"solvable\": true, \
-         \"parent_descs\": [{}], \"safe\": true}}",
+         \"scriptPubKey\": \"00200707070707070707070707070707070707070707070707070707070707070707\", \"parent_descs\": [{}], \"safe\": true}}",
         confirmations + 7,
         parents.join(", ")
     )

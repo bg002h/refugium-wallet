@@ -4708,3 +4708,74 @@ fn record_seed_holder_word_survives_a_draft() {
         "an old draft's report still loads"
     );
 }
+
+/// cx1205 rwa-3: the hand-back read takes at most 1,048,576 bytes. A file of exactly that size
+/// reaches the parser; one byte more, a folder or a FIFO is refused with W2-HB-01, nothing kept.
+#[test]
+fn cx1205_rwa3_handback_cap_edge() {
+    const CAP: usize = 1_048_576;
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let shown = hb.display().to_string();
+    // (1) One byte over the cap.
+    let mut over = HANDBACK_FIXTURE.as_bytes().to_vec();
+    over.resize(CAP + 1, b'\n');
+    std::fs::write(&hb, &over).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_01
+                .replace("<path>", &shown)
+                .replace("<os error>", "file is larger than 1,048,576 bytes")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (2) Exactly the cap: the read passes all the bytes to the parser, whose refusal shows.
+    let mut at = HANDBACK_FIXTURE.as_bytes().to_vec();
+    at.resize(CAP, b'\n');
+    let e = handback::parse(&at).unwrap_err();
+    std::fs::write(&hb, &at).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(
+            W2_HB_02
+                .replace("<path>", &shown)
+                .replace("<n>", &e.line.to_string())
+                .replace("<reason>", &e.reason)
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (3) A chosen path that is not a regular file (a folder).
+    let mut ex = example_at(EXPORT_T);
+    let (dir, _bytes, _hb) = exported(&mut ex);
+    let folder = dir.0.join("a-folder");
+    std::fs::create_dir(&folder).unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&folder)),
+        ReadOutcome::Refused(
+            W2_HB_01
+                .replace("<path>", &folder.display().to_string())
+                .replace("<os error>", "not a regular file")
+        )
+    );
+    assert_nothing_kept(&ex.m);
+    // (4) On Unix, a FIFO: refused before any open, so the read does not wait for a writer.
+    #[cfg(unix)]
+    {
+        let fifo = dir.0.join("a-fifo");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&fifo)
+            .status()
+            .unwrap();
+        assert!(made.success(), "mkfifo");
+        assert_eq!(
+            ex.m.read_handback(Some(&fifo)),
+            ReadOutcome::Refused(
+                W2_HB_01
+                    .replace("<path>", &fifo.display().to_string())
+                    .replace("<os error>", "not a regular file")
+            )
+        );
+        assert_nothing_kept(&ex.m);
+    }
+}

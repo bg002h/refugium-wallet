@@ -17,7 +17,12 @@ pub(super) struct Checklist {
     // (record index, next byte position). The input itself is never buffered.
     candidates: Vec<(usize, usize)>,
     started: bool,
+    // Letter cases seen on this line; no byte of the input is kept.
+    upper_seen: bool,
+    lower_seen: bool,
 }
+
+const MIXED_CASE: &str = "This record mixes capital and small letters, and Restore refuses it. A record must be all capitals or all small letters, on the copy and in the scan.";
 
 impl Checklist {
     pub fn new<'a>(rows: impl Iterator<Item = (&'a str, &'a str)>) -> Self {
@@ -75,6 +80,8 @@ impl Checklist {
     pub fn push(&mut self, b: u8) {
         if !self.started {
             self.started = true;
+            self.upper_seen = false;
+            self.lower_seen = false;
             self.candidates
                 .extend((0..self.records.len()).map(|i| (i, 0)));
             // Handheld scanners may supply the original bare digest or seat
@@ -87,6 +94,8 @@ impl Checklist {
                 }
             }
         }
+        self.upper_seen |= b.is_ascii_uppercase();
+        self.lower_seen |= b.is_ascii_lowercase();
         self.candidates.retain_mut(|(i, pos)| {
             let record = &self.records[*i];
             if record.encoded && b == b' ' {
@@ -128,6 +137,9 @@ impl Checklist {
                 "This bare value fits multiple records. Scan the labelled record to identify it."
                     .into(),
             ));
+        }
+        if self.records[i].encoded && self.upper_seen && self.lower_seen {
+            return Some((false, MIXED_CASE.into()));
         }
         let record = &mut self.records[i];
         let previous = std::mem::replace(&mut record.matched, true);
@@ -210,5 +222,71 @@ mod tests {
             Some((true, _))
         ));
         assert_eq!(check.remaining().count(), 0);
+    }
+
+    const MIXED_CASE_TEXT: &str = "This record mixes capital and small letters, and Restore refuses it. A record must be all capitals or all small letters, on the copy and in the scan.";
+
+    fn alternate(s: &str) -> String {
+        s.chars()
+            .enumerate()
+            .map(|(i, c)| {
+                if i % 2 == 0 {
+                    c.to_ascii_uppercase()
+                } else {
+                    c
+                }
+            })
+            .collect()
+    }
+
+    /// cx1205 rwb-4: Restore refuses a mixed-case mr1 (restore/scan.rs:74), so the
+    /// physical readback must not mark it matched.
+    #[test]
+    fn cx1205_rwb4_mixed_case_mr1_not_matched() {
+        const MR1: &str =
+            "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+        let mixed = alternate(MR1);
+        assert!(
+            mr_codec::codex32::unwrap(MR1).is_ok(),
+            "control: the card is valid"
+        );
+        assert!(
+            mr_codec::codex32::unwrap(&mixed).is_err(),
+            "Restore refuses mixed case"
+        );
+        let mut check = Checklist::new([("Card", MR1)].into_iter());
+        assert_eq!(
+            read(&mut check, &mixed),
+            Some((false, MIXED_CASE_TEXT.into()))
+        );
+        assert_eq!(check.remaining().count(), 1);
+        for ok in [MR1.to_ascii_uppercase(), MR1.to_owned()] {
+            let mut c = Checklist::new([("Card", MR1)].into_iter());
+            assert_eq!(
+                read(&mut c, &ok),
+                Some((true, "Matched · Card".into())),
+                "{ok}"
+            );
+        }
+    }
+
+    /// cx1205 rwb-4: the same for an mk1 key part (Restore's decode_string refuses mixed case).
+    #[test]
+    fn cx1205_rwb4_mixed_case_mk1_not_matched() {
+        const MK1: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx";
+        let mut check = Checklist::new([("Key", MK1)].into_iter());
+        assert_eq!(
+            read(&mut check, &alternate(MK1)),
+            Some((false, MIXED_CASE_TEXT.into()))
+        );
+        assert_eq!(
+            read(&mut check, &format!("Mk1 {}", &MK1[3..])),
+            Some((false, MIXED_CASE_TEXT.into()))
+        );
+        assert_eq!(check.remaining().count(), 1);
+        assert_eq!(
+            read(&mut check, &MK1.to_ascii_uppercase()),
+            Some((true, "Matched · Key".into()))
+        );
     }
 }

@@ -356,6 +356,8 @@ pub(crate) struct Unspent {
     pub(crate) parents: Vec<String>,
     /// The output's definite descriptor (display only: the paid fee rate).
     pub(crate) desc: Option<String>,
+    /// `listunspent`'s `scriptPubKey`: the bytes check compares each input's `witness_utxo` script with it.
+    pub(crate) spk: ScriptBuf,
 }
 
 fn unspent(raw: &RawValue) -> Option<Vec<Unspent>> {
@@ -367,6 +369,7 @@ fn unspent(raw: &RawValue) -> Option<Vec<Unspent>> {
                 txid: text(e, "txid")?,
                 vout: val(e, "vout")?.as_u64()?,
                 sats: sats(e.get("amount")?.get())?,
+                spk: ScriptBuf::from_hex(&text(e, "scriptPubKey")?).ok()?,
                 confirmations: val(e, "confirmations")?.as_u64()?,
                 parents: match e.get("parent_descs") {
                     Some(p) => serde_json::from_str::<Vec<String>>(p.get()).ok()?,
@@ -426,13 +429,16 @@ fn same_address(a: &str, b: &str) -> bool {
 /// Bug hunt 2026-11-25 fix review r3 F1: whether `psbt`, the bytes Core's
 /// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
 /// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
-/// node's account of them. The bytes must parse as a PSBT whose unsigned transaction spends
-/// `decodepsbt`'s `tx.vin` in order; each input carries `witness_utxo` of exactly
-/// `decodepsbt`'s amount for it, which is `listunspent`'s for that output among `mine`; an
-/// input that carries `non_witness_utxo` has it be the transaction it spends (its txid), whose
-/// output at the input's vout is exactly `witness_utxo` (so a signer that prefers it signs for
-/// the same amount); no input asks for a sighash type other than DEFAULT or ALL; and the
-/// outputs are `outputs`, in order, by script and exact satoshis.
+/// node's account of them. The bytes must parse as a PSBT whose unsigned transaction has
+/// `locktime` 0 and spends `decodepsbt`'s `tx.vin` in order; every input's sequence is
+/// 0xfffffffd (`replaceable` true with no locktime, so no `older()` or `after()` path is
+/// satisfiable); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
+/// which is `listunspent`'s for that output among `mine`, and whose script is `listunspent`'s
+/// `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the
+/// transaction it spends (its txid), whose output at the input's vout is exactly `witness_utxo`
+/// (so a signer that prefers it signs for the same amount); an input's sighash type, when
+/// given, is ALL, or DEFAULT only when its `witness_utxo` script is taproot; and the outputs
+/// are `outputs`, in order, by script and exact satoshis.
 fn bytes_agree(psbt: &[u8], raw: &RawValue, outputs: &[ReviewOutput], mine: &[&Unspent]) -> bool {
     bytes_agree_at(psbt, raw, outputs, mine).is_some()
 }
@@ -445,6 +451,7 @@ fn bytes_agree_at(
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
+    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::ZERO).then_some(())?;
     let vin = decoded_vin(raw)?;
     let amounts = decoded_amounts(raw)?;
     let n = vin.len();
@@ -455,14 +462,20 @@ fn bytes_agree_at(
         let at = txin.previous_output;
         (at.txid.to_string() == *txid && u64::from(at.vout) == *vout).then_some(())?;
         let utxo = input.witness_utxo.as_ref()?;
-        // Only SIGHASH_DEFAULT (0) or SIGHASH_ALL (1), if any: a signature under another type
-        // (NONE, SINGLE, ANYONECANPAY) would let whoever holds it change what it pays.
-        (input
-            .sighash_type
-            .is_none_or(|t| matches!(t.to_u32(), 0 | 1)))
+        // Only SIGHASH_ALL (1), or SIGHASH_DEFAULT (0) on a taproot input, if any: a signature
+        // under another type (NONE, SINGLE, ANYONECANPAY) would let whoever holds it change what
+        // it pays. 0 exists only for taproot (BIP 341 SIGHASH_DEFAULT), so on any other input it
+        // is not a type Core would sign under.
+        (input.sighash_type.is_none_or(|t| match t.to_u32() {
+            0 => utxo.script_pubkey.is_p2tr(),
+            1 => true,
+            _ => false,
+        }))
         .then_some(())?;
         let coin = mine.iter().find(|o| o.txid == *txid && o.vout == *vout)?;
         (utxo.value.to_sat() == *amount && *amount == coin.sats).then_some(())?;
+        (utxo.script_pubkey == coin.spk).then_some(())?;
+        (txin.sequence == miniscript::bitcoin::Sequence::ENABLE_RBF_NO_LOCKTIME).then_some(())?;
         if let Some(prev) = &input.non_witness_utxo {
             (prev.compute_txid() == at.txid).then_some(())?;
             (prev.output.get(usize::try_from(at.vout).ok()?) == Some(utxo)).then_some(())?;
@@ -484,13 +497,6 @@ fn decoded_vin(raw: &RawValue) -> Option<Vec<(String, u64)>> {
         .iter()
         .map(|i| Some((text(i, "txid")?, val(i, "vout")?.as_u64()?)))
         .collect()
-}
-
-/// `decodepsbt`'s `tx.weight` (the unsigned transaction's weight).
-fn tx_weight(raw: &RawValue) -> Option<u64> {
-    let top = object(raw)?;
-    let tx = object(top.get("tx")?)?;
-    val(&tx, "weight")?.as_u64()
 }
 
 /// SP-10 Change: d(k) read at `min_lead` 180 with Build's tip, then the change address of
@@ -767,7 +773,10 @@ fn fund(
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
         .ok_or(unreadable(Method::ListUnspent))?;
     let descs: Vec<Option<&str>> = mine.iter().map(|o| o.desc.as_deref()).collect();
-    let vsize = tx_weight(&raw).and_then(|w| super::rate::vsize(w, &descs));
+    let local_weight = Psbt::deserialize(&psbt)
+        .ok()
+        .map(|p| p.unsigned_tx.weight().to_wu());
+    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs));
     let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine);
     Ok(Built {
         psbt,
