@@ -4327,3 +4327,71 @@ fn c3e_g5_7_open_saved_work_row_layout() {
         one.y + one.h
     );
 }
+
+// ---- rw#248 review s2 I4, I5: the saved public kits follow the open wallet ----
+
+/// A window whose Restore holds the wallet minted in Create and saved to a file: the
+/// notes of its mint are in the file, so its public kits are rebuilt per recipient.
+fn saved_wallet_in_restore(name: &str) -> AppWindow {
+    let dir = root(name);
+    let knobs = Arc::new(Knobs::default());
+    let app = open_create(&script(), services(&dir, &knobs, true));
+    minted(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    drop(app);
+    let app = start_window(&dir, &knobs);
+    open_saved_work(&app, &path);
+    press_id(&app, "SlReopenQuestion::reopen-restore");
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    app
+}
+
+#[test]
+fn s2_red_saved_kits_and_their_viewer_go_when_the_saved_wallet_changes() {
+    let app = saved_wallet_in_restore("s2_kits_change");
+    press(&app, "Get public records from this wallet");
+    settle(&app);
+    let restore = app.global::<RestoreBridge>();
+    let create = app.global::<CreateBridge>();
+    assert!(slint::Model::row_count(&restore.get_saved_kit_titles()) > 0);
+    restore.invoke_view_saved_kit(0);
+    assert!(create.get_public_kit_open());
+    assert!(restore.get_saved_view_open());
+    // The saved reference no longer holds (the digest differs from the file's).
+    restore.invoke_edit_digest("0000000000000000".into());
+    settle(&app);
+    assert_eq!(slint::Model::row_count(&restore.get_saved_kit_titles()), 0);
+    assert!(!restore.get_saved_view_open(), "saved viewer stayed open");
+    assert!(!create.get_public_kit_open(), "kit viewer stayed open");
+    // The old wallet's kits cannot be opened from a stale list either.
+    restore.invoke_view_saved_kit(0);
+    settle(&app);
+    assert!(
+        !create.get_public_kit_open(),
+        "a kit of the old wallet opened"
+    );
+}
+
+#[test]
+fn s2_red_a_saved_kits_result_for_a_wallet_no_longer_open_is_dropped() {
+    let app = saved_wallet_in_restore("s2_kits_stale");
+    let restore = app.global::<RestoreBridge>();
+    press(&app, "Get public records from this wallet");
+    // The reference changes before the worker's result is delivered.
+    restore.invoke_edit_digest("0000000000000000".into());
+    settle(&app);
+    assert_eq!(
+        slint::Model::row_count(&restore.get_saved_kit_titles()),
+        0,
+        "kits of the old wallet were accepted"
+    );
+    assert!(!restore.get_saved_kits_busy());
+}

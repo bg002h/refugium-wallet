@@ -1216,3 +1216,48 @@ fn s2_red_kit_qr_encodes_the_record_text() {
         assert!(text.contains(r.value.as_str()), "{}", r.value);
     }
 }
+
+#[test]
+fn s2_red_leaving_create_closes_the_open_kit_and_its_readback() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    assert!(b.get_public_kit_open());
+    assert!(read.get_kit_records().row_count() > 0);
+    app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    settle(&app);
+    assert!(
+        !b.get_public_kit_open(),
+        "kit stayed open after leaving Create"
+    );
+    assert_eq!(
+        read.get_kit_records().row_count(),
+        0,
+        "readback rows survive"
+    );
+    assert_eq!(b.get_public_kit_text().as_str(), "");
+}
+
+#[test]
+fn s2_red_editing_the_wallet_closes_the_open_kit() {
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    assert!(b.get_public_kit_open());
+    let a = Model::row_data(&b.get_rows(), 0).unwrap().id;
+    b.invoke_set_name(a, "Renamed".into());
+    settle(&app);
+    assert!(
+        !b.get_public_kit_open(),
+        "kit of the old mint stayed open after an edit"
+    );
+    assert_eq!(b.get_public_kit_text().as_str(), "");
+}
