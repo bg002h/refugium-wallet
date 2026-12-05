@@ -232,6 +232,16 @@ impl Drop for Sitting {
 #[test]
 #[ignore = "needs the real mr-sitting at mr 7fc61f6a in MR_SITTING_BIN (see this file's header for the command)"]
 fn w2_cross_repo_mr_sitting() {
+    walk(false);
+}
+
+#[test]
+#[ignore = "requires MR_SITTING_BIN built with physical backup support"]
+fn offline_paper_kit_round_trip() {
+    walk(true);
+}
+
+fn walk(paper: bool) {
     use mr_codec::header::ChildLength;
     use mr_codec::history::search_above;
     use mr_codec::seeds::{Seed, SeedLanguage};
@@ -297,7 +307,9 @@ fn w2_cross_repo_mr_sitting() {
     lines.extend(["", ""]);
     lines.extend(["3", &c_coins, "", "", ""]);
     // The plates password, then each plate: root, B, C, D, the phone wallet seed's.
-    lines.extend(["", "3", PW_FLIPS, "", "", PW_CHECK]);
+    if !paper {
+        lines.extend(["", "3", PW_FLIPS, "", "", PW_CHECK]);
+    }
     lines.extend(["", "y", &root_words, "", "", ""]);
     lines.extend([""]);
     lines.extend(["", "y", &c_words, "", ""]);
@@ -352,6 +364,32 @@ fn w2_cross_repo_mr_sitting() {
     assert!(closing_out.is_file());
     assert_eq!(m.read_closing_result(), ClosingRead::Pass);
     assert!(m.spend_or_watch().is_some(), "W2-W-01 shows");
+    if paper {
+        let inventory = std::fs::read(closing_in.with_extension("kits.json")).unwrap();
+        let (_, items, _): (String, Vec<(String, String, String)>, Vec<String>) =
+            serde_json::from_slice(&inventory).unwrap();
+        s.wait_for("Type paper, steel, or both");
+        s.send("paper");
+        s.send("n"); // independently read each finished test copy
+        let b_words = parent.words_text();
+        for (_, _, value) in &items {
+            s.send("");
+            let seed = match value.as_str() {
+                "root 1" => Some(root_words.as_str()),
+                "seed B" => Some(b_words.as_str()),
+                "seed C" => Some(c_words.as_str()),
+                "seed D" => Some(d_words.as_str()),
+                name if name.starts_with("hot ") => Some(child_words.as_str()),
+                _ => None,
+            };
+            s.send(seed.unwrap_or(value));
+        }
+        s.wait_for("SUCCESS!");
+        assert!(m.read_backup_progress());
+        assert!(m.backups_complete());
+        assert!(m.spot_rows().is_empty());
+        assert!(!m.open_step(10));
+    }
     // The end.
     s.send("");
     let status = s.child.wait().unwrap();

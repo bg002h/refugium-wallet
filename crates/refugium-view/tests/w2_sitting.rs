@@ -4296,3 +4296,65 @@ fn codex_rw_handback_consistency_resume_checks() {
         h.roots.push(second);
     })));
 }
+
+#[test]
+fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _hb) = read_example(&mut ex);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(
+        ex.m.minted().is_some(),
+        "real wallet mint {:?}",
+        ex.m.mint_shown().map(|s| s.panel().lines())
+    );
+    let manifest = std::fs::read(closing_in_path(&ex).with_extension("kits.json")).unwrap();
+    let (_, items, plans): (String, Vec<(String, String, String)>, Vec<String>) =
+        serde_json::from_slice(&manifest).unwrap();
+    assert!(!plans.is_empty());
+    assert!(items.iter().any(|(_, _, value)| value.starts_with("mr1")));
+    assert!(items.iter().any(|(_, _, value)| value.starts_with("mk1")));
+    assert!(items.iter().all(|(_, _, value)| !value.starts_with("ms1")));
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let hash = sha_hex(&manifest);
+    let put = |binding: &str, mode: &str, checks: &[(bool, bool)], cleared: bool| {
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&(binding, mode, checks, cleared)).unwrap(),
+        )
+        .unwrap();
+    };
+    let paper = vec![(true, false); items.len()];
+    put(&hash, "paper", &paper, true);
+    assert!(!ex.m.read_backup_progress());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    put("wrong wallet", "paper", &paper, true);
+    assert!(!ex.m.read_backup_progress());
+    put(&hash, "both", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(!ex.m.backups_complete());
+    put(&hash, "paper", &paper, false);
+    assert!(ex.m.read_backup_progress());
+    assert!(!ex.m.backups_complete());
+    put(&hash, "paper", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    assert!(ex.m.spot_rows().is_empty());
+    assert!(
+        !ex.m.open_step(10),
+        "paper readbacks cannot certify the first address"
+    );
+    write_i9(&ex, false, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
+    assert!(!ex.m.backups_complete());
+}

@@ -678,6 +678,8 @@ export global CreateBridge {
     in property <bool> bar-save-enabled;
     // Step 6 (C9-4): the list, mr's refusal in its place, T-CE-04, T-CE-03.
     in property <[CrEngraveGroup]> engrave-groups;
+    in property <[string]> backup-progress;
+    in property <bool> backups-complete;
     in property <string> engrave-refusal;
     in property <string> label-optional;
     // Step 6's Parts 1 to 4 (S4, E6-4): headings, the seed rows, the payloads, the resume line
@@ -3228,6 +3230,7 @@ component Step5 inherits VerticalLayout {
     VerticalLayout {
         spacing: Theme.sp-14;
         if CreateBridge.closing-lines.length > 0: ClosingBlock { }
+        for line in CreateBridge.backup-progress: Body { text: line; }
         if CreateBridge.bmo: PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
@@ -3357,7 +3360,9 @@ component EngraveStep inherits VerticalLayout {
         title: CreateBridge.page-title;
         intro: CreateBridge.page-intro;
     }
-    VerticalLayout {
+    if CreateBridge.backups-complete: SectionTitle { text: "All selected copies verified"; }
+    for line in CreateBridge.backup-progress: Body { text: line; }
+    if CreateBridge.backup-progress.length == 0: VerticalLayout {
         spacing: Theme.sp-14;
         // Part 1, Seed plates (E6-4 item 2).
         VerticalLayout {
@@ -3368,7 +3373,7 @@ component EngraveStep inherits VerticalLayout {
                 spacing: Theme.sp-12;
                 alignment: start;
                 TickBox {
-                    label: "Engraved";
+                    label: "Holder reports engraved";
                     spoken: r.tick-name;
                     checked: r.ticked;
                     toggled => { CreateBridge.toggle-seed(r.kit, r.name, !r.ticked); }
@@ -3432,7 +3437,7 @@ component EngraveStep inherits VerticalLayout {
                             if r.label: Muted { text: CreateBridge.label-optional; }
                             if r.handshake != "": Muted { text: r.handshake; }
                             TickBox {
-                                label: "Engraved";
+                                label: "Holder reports engraved";
                                 spoken: r.tick-name;
                                 checked: r.ticked;
                                 toggled => { CreateBridge.toggle-engraved(r.kit, r.string, !r.ticked); }
@@ -3634,8 +3639,8 @@ component ClosingStep inherits VerticalLayout {
             }
         }
         if CreateBridge.closing-signer-note != "": Muted { text: CreateBridge.closing-signer-note; }
-        SectionTitle { text: CreateBridge.spot-heading; }
-        Muted { text: CreateBridge.spot-lead; }
+        if CreateBridge.spot-rows.length > 0: SectionTitle { text: CreateBridge.spot-heading; }
+        if CreateBridge.spot-rows.length > 0: Muted { text: CreateBridge.spot-lead; }
         plates := PlatePager { count: CreateBridge.spot-rows.length; noun: "plate"; }
         for s[j] in CreateBridge.spot-rows: VerticalLayout {
             if plates.all || plates.current == j: VerticalLayout {

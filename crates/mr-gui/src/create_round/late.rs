@@ -38,6 +38,8 @@ pub(super) fn set_texts(b: &CreateBridge) {
 
 /// Draw step 6's list and step 7's rows and blocks.
 pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
+    b.set_backup_progress(super::strings_of(m.backup_progress()));
+    b.set_backups_complete(m.backups_complete());
     let (groups, refusal) = match m.engrave_list() {
         Some(Ok(g)) => (g, String::new()),
         Some(Err(e)) => (Vec::new(), e),

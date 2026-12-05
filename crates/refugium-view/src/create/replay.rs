@@ -187,6 +187,9 @@ impl CreateModel {
         let label = m.sitting.label;
         let hot = m.sitting.hot.clone();
         m.take_result(called, done.consents, done.creator_letters, replay.now);
+        if m.sitting.hot.backup_binding == hot.backup_binding {
+            m.sitting.hot.backups = hot.backups;
+        }
         m.sitting.hot.closing = hot.closing;
         m.sitting.hot.watch = hot.watch;
         m.sitting.hot.account = hot.account;

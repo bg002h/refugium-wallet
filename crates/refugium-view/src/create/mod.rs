@@ -23,6 +23,7 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+mod backups;
 pub mod cards;
 mod draft;
 pub mod finish;
@@ -702,6 +703,7 @@ struct Minted {
     /// Step 6's list, built once per card (cleared when the card's plate lines or the plate
     /// source change).
     rows: std::cell::RefCell<Option<Result<Vec<late::EngraveGroup>, String>>>,
+    inventory_id: std::cell::OnceCell<(String, usize)>,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -3783,6 +3785,9 @@ impl CreateModel {
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
+        if n == self.first_late() && self.has_copy_checks() {
+            return "Backup status";
+        }
         match self.entry {
             Entry::Preset => STEP_TITLES[usize::from(n - 1)],
             Entry::BuildMyOwn => menu::BMO_STEP_TITLES[usize::from(n - 1)],
@@ -3876,7 +3881,13 @@ impl CreateModel {
     pub fn page_intro(&self, n: u8) -> &'static str {
         if n >= self.first_late() && n <= self.last_step() {
             return match n - self.first_late() {
+                0 if self.has_copy_checks() => {
+                    "The offline sitting checks each physical copy. Its results appear here as you work."
+                }
                 0 => ENGRAVE_INTRO,
+                1 if self.has_copy_checks() => {
+                    "Finish the remaining custody and wallet checks before the first deposit."
+                }
                 1 => CLOSING_INTRO,
                 2 => REGISTER_INTRO,
                 3 => FIRST_ADDRESS_INTRO,
@@ -4534,6 +4545,7 @@ impl CreateModel {
                     now,
                     late: late::Late::default(),
                     rows: std::cell::RefCell::new(None),
+                    inventory_id: Default::default(),
                 });
                 self.shown = None;
                 self.refused = None;

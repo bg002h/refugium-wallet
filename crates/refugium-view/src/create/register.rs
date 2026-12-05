@@ -278,6 +278,7 @@ impl CreateModel {
         }
         m.late = late;
         m.rows = std::cell::RefCell::new(None);
+        m.inventory_id.take();
     }
 
     fn refuge_count(&self) -> usize {

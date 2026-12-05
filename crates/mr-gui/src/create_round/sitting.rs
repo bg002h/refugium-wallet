@@ -84,6 +84,7 @@ pub(super) struct SittingUi {
     /// H-12: the hand-back file watched for, from an export until it is read.
     watch: Option<Watch>,
     watch_timer: Timer,
+    pub(super) backup_timer: Timer,
     /// H-4: an OS chooser is open (on its own thread); no second one opens meanwhile.
     chooser_open: bool,
     /// The chooser's generation: an answer of an older one is dropped (the holder left its
@@ -125,6 +126,7 @@ impl SittingUi {
             anchor_running: false,
             watch: None,
             watch_timer: Timer::default(),
+            backup_timer: Timer::default(),
             chooser_open: false,
             chooser_gen: 0,
             pick_tx,

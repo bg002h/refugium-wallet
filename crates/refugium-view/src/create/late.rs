@@ -1602,13 +1602,24 @@ impl CreateModel {
         }
         m.late.md1 = on;
         m.rows.replace(None);
+        m.inventory_id.take();
+        if self.sitting.hot.backup_binding.is_some()
+            && let Some((path, _)) = self.sit_command().and_then(|c| c.closing)
+        {
+            self.sitting.hot.backups = None;
+            if let Err(e) = self.write_inventory(&path) {
+                self.sitting.closing.note =
+                    Some(format!("Could not update the kit inventory ({e})."));
+            }
+        }
     }
 
     /// Give step 6 another plate source (tests: a source that refuses).
     pub fn set_plate_source(&mut self, source: Arc<dyn PlateSource>) {
         self.plate_source = source;
-        if let Some(m) = &self.minted {
+        if let Some(m) = &mut self.minted {
             m.rows.replace(None);
+            m.inventory_id.take();
         }
     }
 
@@ -1733,6 +1744,9 @@ impl CreateModel {
     /// Step 6 is done: its list is built, every counted row of Parts 1 and 3 is ticked and
     /// Part 4 has a choice (E6-4 item 7).
     pub(super) fn engrave_done(&self) -> bool {
+        if self.has_copy_checks() {
+            return self.backups_complete();
+        }
         let Some(m) = self.minted.as_ref() else {
             return false;
         };
@@ -1751,7 +1765,10 @@ impl CreateModel {
         let Some(m) = self.minted.as_ref() else {
             return (Vec::new(), false);
         };
-        let (lines, left_out) = closing_rows(&m.stdout);
+        let (mut lines, left_out) = closing_rows(&m.stdout);
+        if self.backups_complete() {
+            lines.retain(|l| !l.starts_with("`verify --keys` is part of minting for every card"));
+        }
         let rows = lines
             .into_iter()
             .map(|line| ClosingRow {
@@ -1806,6 +1823,9 @@ impl CreateModel {
 
     /// Step 7's Part 3 blocks, one per row of step 6's list but the label plate's.
     pub fn spot_rows(&self) -> Vec<SpotRowView> {
+        if self.has_copy_checks() {
+            return Vec::new();
+        }
         let Some(m) = self.minted.as_ref() else {
             return Vec::new();
         };
@@ -1952,7 +1972,8 @@ impl CreateModel {
         let rows_list = self.engrave_rows().into_iter().filter(|r| !r.label).count();
         closing_is_done(
             rows.iter().all(|r| r.ticked),
-            spots.len() == rows_list && spots.iter().all(|s| s.matched),
+            self.backups_complete()
+                || (spots.len() == rows_list && spots.iter().all(|s| s.matched)),
             self.entry != super::Entry::BuildMyOwn || self.exchange_complete(),
         )
     }

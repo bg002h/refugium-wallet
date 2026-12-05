@@ -742,7 +742,10 @@ impl CreateModel {
     pub fn plate_warnings(&self) -> Vec<PlateWarning> {
         self.plate_infos()
             .into_iter()
-            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .filter(|i| {
+                !self.sitting.plates.states.contains_key(&i.block)
+                    && !self.verified_seed_copy(i.plate)
+            })
             .map(|i| PlateWarning {
                 plate: i.plate,
                 text: fill(
@@ -1802,6 +1805,7 @@ impl CreateModel {
             m.stdout = called.stdout;
             // Step 6's list reads the kits again (the label plate joins it).
             m.rows.replace(None);
+            m.inventory_id.take();
         }
         self.sitting.label = true;
         LabelOutcome::Added
@@ -1823,7 +1827,10 @@ impl CreateModel {
         let mut out: Vec<String> = self
             .plate_infos()
             .into_iter()
-            .filter(|i| !self.sitting.plates.states.contains_key(&i.block))
+            .filter(|i| {
+                !self.sitting.plates.states.contains_key(&i.block)
+                    && !self.verified_seed_copy(i.plate)
+            })
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
             .collect();
         // §W2-10 "Receive": a card made with a phone wallet whose closing check is not passed.

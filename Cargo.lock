@@ -4119,6 +4119,7 @@ dependencies = [
  "refugium-view",
  "serde_json",
  "sha2",
+ "tempfile",
  "unicode-normalization",
  "windows-sys 0.52.0",
  "zeroize",

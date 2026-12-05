@@ -18,6 +18,7 @@ expect_used = "deny"
 missing_docs = "warn"
 
 [dependencies]
+tempfile = "3"
 # Plan U2 (dashboard): §5.4's dates and durations come from the library
 # (`tip::height_time`, `tip::format_date`, `hot::days_text`); the same pinned
 # mr-codec mr-gui already links, so no new crate in the graph.
