@@ -30,3 +30,21 @@ Full catalog of the constellation's scripts: https://github.com/bg002h/mnemonic-
 | `xvfb-tests.sh` | `scripts/xvfb-tests.sh` | Runs the real-window tests (crates/mr-gui/tests/xvfb.rs, the ignored ones) under Xvfb: launcher with real UI and children, provoked crash and start failure read back off the framebuffer, clean session. | `nix develop .#xvfb -c scripts/xvfb-tests.sh [nextest args]` |
 | `PLAN-R15-revid-vectors.py` | `design/agent-reports/PLAN-R15-revid-vectors.py` | Reference implementation of plan section 3b's board revision id and its test vectors (used by H0 until A7 lands). | `python3 -B design/agent-reports/PLAN-R15-revid-vectors.py` |
 | `ui-spec-create-restore-cite-check.py` | `design/agent-reports/ui-spec-create-restore-cite-check.py` | Draft 23 cite check: every crates/...:L citation in the UI spec's draft-23 sections resolves at mnemonic-refugium 94757414 (needs that clone beside this repo), prints each cited line, and checks Core RPC names at v31.1. | `python3 design/agent-reports/ui-spec-create-restore-cite-check.py` |
+
+### Periodic recovery and spending drill
+
+Run `scripts/recovery-drill.sh <bitcoin-core-31.1-bin-directory> <mr-sitting-executable>`
+on Linux with cargo-nextest, writable tmpfs at /dev/shm and unprivileged user, mount
+and network namespaces. The nightly regtest job builds the compatible helper pinned
+in ci-fetch.sh. A manual full CI run exercises the same drill.
+
+The creator uses public practice coin flips, the GUI models and the real offline
+helper to mint and check a paper kit. A fresh process starts a private regtest node,
+funds an issued address, then restores from the creator's public kit and practice
+plates. It checks two receive and two change addresses, recovers phone account keys
+from both the child plate and the parent, and confirms a payment and a change spend.
+It tries every holder combination for a 3-of-3 vault that falls to 2-of-3 after six
+blocks, once with independent seeds and once with a common root for two seats.
+Core judges the same signed transactions on both sides of the boundary.
+This covers the GUI model and simulated transcription. Reading physical plates,
+camera capture, screen presentation and other wallet policies need separate drills.
