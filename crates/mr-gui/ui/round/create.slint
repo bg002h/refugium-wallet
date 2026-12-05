@@ -1,4 +1,4 @@
-import { PublicKitReadback } from "kit_readback.slint";
+import { KitReadbackBridge, PublicKitReadback } from "kit_readback.slint";
 // The round's Create (plan lane D23, D23-3; UI §8.3): steps 1 to 5 on the
 // real `api::create`, steps 6 to 9 shown disabled. Every rule and text is
 // refugium-view's `create` model (src/create_round.rs sets CreateBridge);
@@ -3286,7 +3286,7 @@ export component PublicKitViewer inherits VerticalLayout {
                 spacing: Theme.sp-8;
                 alignment: start;
                 IceButton { label: "Copy"; accessible-label: "Copy " + row.label; clicked => { RoundBridge.copy-excluded(row.value); } }
-                IceButton {
+                if !KitReadbackBridge.active: IceButton {
                     label: root.selected == i && root.qr-value == row.value ? "Hide QR" : "Show QR";
                     accessible-label: self.label + " · " + row.label;
                     clicked => {
@@ -3295,7 +3295,7 @@ export component PublicKitViewer inherits VerticalLayout {
                     }
                 }
             }
-            if root.selected == i && root.qr-value == row.value && root.qr.width > 0: Image {
+            if !KitReadbackBridge.active && root.selected == i && root.qr-value == row.value && root.qr.width > 0: Image {
                 source: root.qr;
                 height: min(264px, root.width);
                 image-fit: contain;

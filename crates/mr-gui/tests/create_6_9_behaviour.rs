@@ -1121,3 +1121,52 @@ fn u10_physical_scanner_keeps_focus_and_counts_only_readback() {
     assert!(!read.get_active());
     assert!(read.get_summary().starts_with("0 of "));
 }
+
+/// While a physical readback runs, no record's QR can be on the screen, so the scanner
+/// cannot be pointed at the wallet's own screen to satisfy the readback.
+#[test]
+fn readback_hides_screen_qr() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let first = read.get_kit_records().iter().next().unwrap().label;
+    let qr = format!("Show QR · {first}");
+    assert!(has_label(&app, &qr), "QR button present before readback");
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(
+        !has_label(&app, &qr),
+        "a screen QR can be scanned into the physical readback"
+    );
+}
+
+/// A QR opened before the readback starts is taken off the screen when it starts.
+#[test]
+fn readback_hides_an_already_open_screen_qr() {
+    use mr_gui::ui::KitReadbackBridge;
+    let sc = script();
+    let (app, _installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    b.invoke_open_public_kit(0);
+    settle(&app);
+    let read = app.global::<KitReadbackBridge>();
+    let first = read.get_kit_records().iter().next().unwrap().label;
+    by_label(&app, &format!("Show QR · {first}")).invoke_accessible_default_action();
+    settle(&app);
+    let image = format!("{first} QR code");
+    assert!(has_label(&app, &image), "QR image shown before readback");
+    by_label(&app, "Check physical copies").invoke_accessible_default_action();
+    settle(&app);
+    assert!(read.get_active());
+    assert!(
+        !has_label(&app, &image),
+        "an open screen QR stays on screen during the readback"
+    );
+}
