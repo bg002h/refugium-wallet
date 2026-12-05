@@ -80,7 +80,7 @@ pub(crate) fn shown(
 /// derived at index 0) into one output of the same script kind, each input sized at its
 /// largest satisfaction, as Core funds it (it must also have a path that spends at any time):
 /// version, locktime, the two counts, the output, the marker and flag, and per input 41
-/// non-witness bytes plus its witness. Step 1's fee estimate; `None` when `desc` does not parse
+/// non-witness bytes plus its witness, the witness's item count included. Step 1's fee estimate; `None` when `desc` does not parse
 /// or no path spends at any time.
 pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
@@ -96,7 +96,7 @@ pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
         .max_weight_to_satisfy()
         .ok()?
         .to_wu()
-        .checked_add(41 * 4)?;
+        .checked_add(41 * 4 + 1)?;
     let fixed = (4 + 4 + varint(inputs) + 1 + 8 + varint(usize::try_from(spk).ok()?) + spk)
         .checked_mul(4)?
         .checked_add(2)?;
