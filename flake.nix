@@ -46,6 +46,10 @@
           (craneLib.fileset.commonCargoSources ./.)
           ./.cargo/config.toml
           ./crates/mr-gui/ui
+          # The .slint files load these with @image-url (widgets.slint,
+          # dashboard/lock-symbol.slint); the slint build fails without them.
+          ./design/assets/map-stations
+          ./design/assets/small-marks
         ];
       };
       cargoVendorDir = craneLib.vendorCargoDeps { inherit src; };
