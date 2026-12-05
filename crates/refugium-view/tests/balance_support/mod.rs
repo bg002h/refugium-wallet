@@ -24,7 +24,8 @@ use crate::watch_support::*;
 
 // ---- texts, verbatim from UI spec §12.2 ---------------------------------------------
 
-pub const CHECK_AGAIN: &str = "Connect to a synced node to check this wallet and read its balance.";
+pub const CHECK_AGAIN: &str =
+    "Press Check and open wallet to check this wallet again and read its balance.";
 pub const AMOUNTS_SHOW: &str = "Amounts show when it ends.";
 pub const OPEN_STEP6: &str = "Open step 6 to go on.";
 pub const PRESS_REFRESH: &str = "Press Recheck balance to read this Refugium's amounts.";
