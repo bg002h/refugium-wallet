@@ -1010,7 +1010,7 @@ impl CreateModel {
         };
         let path = from.map_or(cmd.hand_back, Path::to_path_buf);
         let shown = path.display().to_string();
-        let bytes = match std::fs::read(&path) {
+        let bytes = match read_capped(&path) {
             Ok(b) => b,
             Err(err) => {
                 return ReadOutcome::Refused(fill(
@@ -1871,6 +1871,25 @@ impl CreateModel {
             Vec::new()
         }
     }
+}
+
+/// The most bytes a hand-back read takes (§W2-7 item 1).
+const HANDBACK_MAX_BYTES: u64 = 1_048_576;
+
+/// Read a hand-back: a regular file (checked before the open, so a FIFO never blocks the open)
+/// of at most `HANDBACK_MAX_BYTES` bytes.
+fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(std::io::Error::other("not a regular file"));
+    }
+    let f = std::fs::File::open(path)?;
+    let mut v = Vec::new();
+    f.take(HANDBACK_MAX_BYTES + 1).read_to_end(&mut v)?;
+    if v.len() as u64 > HANDBACK_MAX_BYTES {
+        return Err(std::io::Error::other("file is larger than 1,048,576 bytes"));
+    }
+    Ok(v)
 }
 
 #[cfg(test)]

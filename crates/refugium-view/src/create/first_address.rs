@@ -389,13 +389,14 @@ impl CreateModel {
         if wallet != (m.late.k as usize, m.late.e.unwrap_or(u64::MAX)) {
             return;
         }
+        // A run that ended with no reply drops the last run's result and keeps the tick: with
+        // no result in memory step 9 shows no address and no Copy, and `receive_wait_for`
+        // holds the Receive hand-outs until a run in memory has both branches agree (rw#240).
         if outcome == FirstOutcome::Ended {
+            m.late.first = None;
             return;
         }
-        // A run that ends on anything but both branches agreeing un-ticks step 9. A run that
-        // ended with no reply returns above and leaves a saved tick; that tick alone holds
-        // back neither step 9's address (an in-memory Ready shows it) nor, through
-        // `receive_wait_for`, the Receive hand-outs.
+        // A run that ends on anything but both branches agreeing un-ticks step 9.
         if !matches!(outcome, FirstOutcome::Ready { .. }) {
             m.late.first_address = false;
         }
