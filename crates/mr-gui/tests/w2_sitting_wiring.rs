@@ -2581,3 +2581,32 @@ fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
         assert!(!plan.contains(name), "the plan file holds {name}");
     }
 }
+
+fn peak_rss_kib() -> u64 {
+    let s = std::fs::read_to_string("/proc/self/status").unwrap();
+    let l = s.lines().find(|l| l.starts_with("VmHWM:")).unwrap();
+    l.split_whitespace().nth(1).unwrap().parse().unwrap()
+}
+
+#[test]
+fn rwa3_handback_read_is_bounded() {
+    let (r, _d) = exported();
+    let other = TempDir::new();
+    let f = other.0.join("huge.txt");
+    let h = std::fs::File::create(&f).unwrap();
+    h.set_len(1 << 30).unwrap(); // 1 GiB sparse file of zeros
+    drop(h);
+    r.picker.files.borrow_mut().extend([Some(f)]);
+    let b = r.app.global::<CreateBridge>();
+    let before = peak_rss_kib();
+    b.invoke_read_handback_other();
+    settle(&r.app);
+    let grew = peak_rss_kib().saturating_sub(before);
+    assert!(grew < 64 * 1024, "reading a 1 GiB file grew peak RSS by {} MiB", grew / 1024);
+    assert_eq!(texts(b.get_handback_notice()), []);
+    let refusal = b.get_handback_refusal().to_string();
+    assert!(
+        refusal.contains("(file is larger than 1,048,576 bytes)"),
+        "W2-HB-01 names the size: {refusal}"
+    );
+}
