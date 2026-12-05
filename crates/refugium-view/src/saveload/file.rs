@@ -121,8 +121,8 @@ pub trait FileOps: Send + Sync {
         }
         let file = match hold_sys::open_probe(path) {
             Ok(f) => f,
-            // Every export writes with `std::fs::write`, which needs the same write access: it
-            // fails on its own as today and cannot overwrite the file.
+            // Every export opens its file for writing (`write_private`), which needs the same write
+            // access: it fails on its own as today and cannot overwrite the file.
             Err(e) if hold_sys::probe_unwritable(&e) => return Ok(false),
             Err(e) => return Err(e),
         };
@@ -371,10 +371,52 @@ pub(crate) fn private(options: &mut OpenOptions) -> &mut OpenOptions {
     options
 }
 
-/// Write `bytes` to `path` for an export: truncating in place as `std::fs::write` does, a new file
-/// created with mode 0600 and an existing file tightened to 0600 (file-output convention R4; the
-/// mask can only narrow the created mode). Windows keeps its default.
+/// Write `bytes` to `path` for an export (file-output convention R2, R4): a regular file or no
+/// file at `path` (a symbolic link resolved first) is replaced whole by a renamed temporary file,
+/// or not at all; anything else is written directly, as before.
 pub fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let ops = StdOps;
+    let fin = match fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => match ops.resolve(path) {
+            Ok(p) => p,
+            Err(_) => return write_direct(path, bytes),
+        },
+        _ => path.to_path_buf(),
+    };
+    match fs::metadata(&fin) {
+        Ok(m) if m.is_file() => {
+            let f = OpenOptions::new().write(true).open(&fin)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                f.set_permissions(fs::Permissions::from_mode(0o600))?;
+            }
+            drop(f);
+        }
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        _ => return write_direct(path, bytes),
+    }
+    let dir = folder(&fin);
+    let pid = std::process::id();
+    let mut n = 0u32;
+    let (tmp, mut w) = loop {
+        let t = dir.join(format!(".refugium-wallet.{pid}.{n}.tmp"));
+        match private(OpenOptions::new().write(true).create_new(true)).open(&t) {
+            Ok(w) => break (t, w),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 99 => n += 1,
+            Err(e) => return Err(e),
+        }
+    };
+    let written = w.write_all(bytes).and_then(|()| sync_export(&w));
+    drop(w);
+    if let Err(e) = written {
+        let _ = ops.remove(&tmp);
+        return Err(e);
+    }
+    finish_rename(&ops, &tmp, &fin)
+}
+
+fn write_direct(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut f = private(OpenOptions::new().write(true).create(true).truncate(true)).open(path)?;
     #[cfg(unix)]
     {
@@ -382,6 +424,45 @@ pub fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
         f.set_permissions(fs::Permissions::from_mode(0o600))?;
     }
     f.write_all(bytes)
+}
+
+/// The temporary export's sync: `sync_all`, and on Apple targets, when `F_FULLFSYNC` gives ENOTSUP
+/// (45, SMB and some FUSE volumes), a plain `fsync(2)` whose result stands (architect-me41-s1-i1;
+/// mnemonic-io-lib 0.1.5 `sync_temp`).
+fn sync_export(f: &File) -> io::Result<()> {
+    #[cfg(test)]
+    tests::EVENTS.with(|e| e.borrow_mut().push("sync"));
+    full_sync_or_plain(cfg!(target_vendor = "apple"), f.sync_all(), || {
+        plain_fsync(f)
+    })
+}
+
+/// `sync_export`'s rule, apart so every platform tests it: only ENOTSUP on Apple falls back.
+fn full_sync_or_plain(
+    apple: bool,
+    full: io::Result<()>,
+    plain: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    match full {
+        Err(e) if apple && e.raw_os_error() == Some(45) => plain(),
+        r => r,
+    }
+}
+
+#[cfg(unix)]
+fn plain_fsync(f: &File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: `f`'s descriptor is open for the whole call.
+    if unsafe { libc::fsync(f.as_raw_fd()) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+#[cfg(not(unix))]
+fn plain_fsync(f: &File) -> io::Result<()> {
+    f.sync_all()
 }
 
 impl FileOps for StdOps {
@@ -397,6 +478,8 @@ impl FileOps for StdOps {
         )))
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        #[cfg(test)]
+        tests::EVENTS.with(|e| e.borrow_mut().push("rename"));
         fs::rename(from, to)
     }
     fn sync_dir(&self, dir: &Path) -> io::Result<()> {
@@ -530,8 +613,8 @@ pub enum CreateError {
 /// `save` failed.
 #[derive(Debug)]
 pub enum SaveError {
-    /// The file is missing, of another size, with another salt or another slot
-    /// 0 body nonce, or the item to save is not in the body this window holds
+    /// The file is missing, of another size, with another salt, another slot
+    /// 0 body nonce or another slot 0 wrap, or the item to save is not in the body this window holds
     /// (a caller's stale id) (T20); the file is no longer open.
     Changed,
     /// The records do not fit (T21); nothing was written.
@@ -556,6 +639,8 @@ pub struct OpenFile {
     k1: Option<SecretBytes>,
     salt: [u8; SALT_LEN],
     body_nonce: [u8; NONCE_LEN],
+    /// Slot 0's wrap as this window last read or wrote it (SL-E41).
+    wrap: [u8; WRAP_LEN],
     body: Body,
 }
 
@@ -712,12 +797,12 @@ pub(super) fn write_tmp(
 
 /// Rename the temporary file over `path`, removing it on failure, then flush
 /// the folder (best effort, as the scan record does).
-pub(super) fn finish_rename(svc: &SaveServices, tmp: &Path, path: &Path) -> io::Result<()> {
-    if let Err(e) = svc.ops.rename(tmp, path) {
-        let _ = svc.ops.remove(tmp);
+pub(super) fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
+    if let Err(e) = ops.rename(tmp, path) {
+        let _ = ops.remove(tmp);
         return Err(e);
     }
-    let _ = svc.ops.sync_dir(folder(path));
+    let _ = ops.sync_dir(folder(path));
     Ok(())
 }
 
@@ -791,6 +876,8 @@ impl OpenFile {
         file[BODY0_OFFSET..SLOT0_OFFSET + SLOT0_LEN].copy_from_slice(&body_block);
         let mut body_nonce = [0u8; NONCE_LEN];
         body_nonce.copy_from_slice(&body_block[..NONCE_LEN]);
+        let mut wrap_kept = [0u8; WRAP_LEN];
+        wrap_kept.copy_from_slice(&file[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN]);
 
         let tmp = tmp_path(path);
         write_tmp(svc, &tmp, &file, false).map_err(|e| match e {
@@ -817,7 +904,7 @@ impl OpenFile {
                 return Err(CreateError::LockFailed(held_io(e)));
             }
         };
-        finish_rename(svc, &tmp, path).map_err(CreateError::Write)?;
+        finish_rename(&*svc.ops, &tmp, path).map_err(CreateError::Write)?;
         Ok(OpenFile {
             svc: svc.clone(),
             path: path.to_path_buf(),
@@ -827,6 +914,7 @@ impl OpenFile {
             k1: Some(k1),
             salt,
             body_nonce,
+            wrap: wrap_kept,
             body,
         })
     }
@@ -885,6 +973,8 @@ impl OpenFile {
         let body = Body::parse(plain.as_slice()).map_err(|_| OpenError::Unreadable)?;
         let mut body_nonce = [0u8; NONCE_LEN];
         body_nonce.copy_from_slice(&block[..NONCE_LEN]);
+        let mut wrap_kept = [0u8; WRAP_LEN];
+        wrap_kept.copy_from_slice(&bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN]);
         Ok(OpenFile {
             svc: svc.clone(),
             path: path.to_path_buf(),
@@ -894,6 +984,7 @@ impl OpenFile {
             k1: Some(k1),
             salt,
             body_nonce,
+            wrap: wrap_kept,
             body,
         })
     }
@@ -1020,7 +1111,8 @@ impl OpenFile {
         };
         let same = bytes.len() == FILE_SIZE
             && bytes[..SALT_LEN] == self.salt
-            && bytes[BODY0_OFFSET..BODY0_OFFSET + NONCE_LEN] == self.body_nonce;
+            && bytes[BODY0_OFFSET..BODY0_OFFSET + NONCE_LEN] == self.body_nonce
+            && bytes[SLOT0_OFFSET..SLOT0_OFFSET + WRAP_LEN] == self.wrap;
         if !same {
             return Err(self.changed());
         }
@@ -1055,7 +1147,7 @@ impl OpenFile {
         // The old file's hold goes before the rename (a Windows file system may not replace a
         // file another handle holds open); the new file is held already.
         self.hold = None;
-        if let Err(e) = finish_rename(&self.svc, &tmp, &self.path) {
+        if let Err(e) = finish_rename(&*self.svc.ops, &tmp, &self.path) {
             self.hold = self.svc.ops.hold(&self.path).ok();
             return Err(SaveError::Write(e));
         }
@@ -1159,6 +1251,12 @@ pub const KNOWN_KINDS: &[u16] = &[
 mod tests {
     use super::*;
 
+    thread_local! {
+        /// Test seam (rw#254 s2 I1): the order of `sync_export` and `StdOps::rename` calls on this thread.
+        pub(super) static EVENTS: std::cell::RefCell<Vec<&'static str>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
     #[cfg(unix)]
     fn mode_of(p: &Path) -> u32 {
         use std::os::unix::fs::PermissionsExt;
@@ -1180,13 +1278,44 @@ mod tests {
         fs::write(&old, b"older than the new bytes").unwrap();
         fs::set_permissions(&old, fs::Permissions::from_mode(0o644)).unwrap();
         write_private(&old, b"xy").unwrap();
-        assert_eq!(
-            fs::read(&old).unwrap(),
-            b"xy",
-            "replaced in place, truncated"
-        );
+        assert_eq!(fs::read(&old).unwrap(), b"xy", "replaced whole");
         assert_eq!(mode_of(&old), 0o600, "an existing file is tightened");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rwa1_export_temp_is_synced_before_the_replace() {
+        let dir = std::env::temp_dir().join(format!("wps-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        EVENTS.with(|e| e.borrow_mut().clear());
+        write_private(&dir.join("x.txt"), b"abc").unwrap();
+        let seen = EVENTS.with(|e| e.borrow().clone());
+        assert_eq!(seen, ["sync", "rename"], "sync the temp file, then replace");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rwa1_enotsup_from_the_full_sync_falls_back_to_fsync_on_apple_only() {
+        let enotsup = || Err(io::Error::from_raw_os_error(45));
+        assert!(full_sync_or_plain(true, enotsup(), || Ok(())).is_ok());
+        assert_eq!(
+            full_sync_or_plain(true, enotsup(), || Err(io::Error::from_raw_os_error(5)))
+                .map_err(|e| e.raw_os_error()),
+            Err(Some(5)),
+            "the plain fsync's result stands"
+        );
+        assert_eq!(
+            full_sync_or_plain(false, enotsup(), || Ok(())).map_err(|e| e.raw_os_error()),
+            Err(Some(45)),
+            "off Apple there is no fallback"
+        );
+        assert_eq!(
+            full_sync_or_plain(true, Err(io::Error::from_raw_os_error(5)), || Ok(()))
+                .map_err(|e| e.raw_os_error()),
+            Err(Some(5)),
+            "only ENOTSUP falls back"
+        );
     }
 
     // SL-2 "Atomic writes": the folder flushed after the rename is the path's
