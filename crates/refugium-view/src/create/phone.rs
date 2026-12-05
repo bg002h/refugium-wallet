@@ -950,7 +950,7 @@ impl CreateModel {
                 .map(str::to_owned);
             h.backups = o
                 .get("backups")
-                .and_then(|v| serde_json::from_value(v.clone()).ok());
+                .and_then(|v| super::backups::parse_receipt(v.clone()));
             h.on = o.get("on")?.as_bool()?;
             h.holder = match o.get("holder")? {
                 Value::Null => None,

@@ -1757,7 +1757,7 @@ impl CreateModel {
     /// Part 4 has a choice (E6-4 item 7).
     pub(super) fn engrave_done(&self) -> bool {
         if self.has_copy_checks() {
-            return self.backups_complete();
+            return self.copies_settled();
         }
         let Some(m) = self.minted.as_ref() else {
             return false;
@@ -1997,8 +1997,7 @@ impl CreateModel {
         let rows_list = self.engrave_rows().into_iter().filter(|r| !r.label).count();
         closing_is_done(
             rows.iter().all(|r| r.ticked),
-            self.backups_complete()
-                || (spots.len() == rows_list && spots.iter().all(|s| s.matched)),
+            self.copies_settled() || (spots.len() == rows_list && spots.iter().all(|s| s.matched)),
             self.entry != super::Entry::BuildMyOwn || self.exchange_complete(),
         )
     }

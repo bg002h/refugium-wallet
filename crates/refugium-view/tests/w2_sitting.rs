@@ -4379,3 +4379,169 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
     assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
     assert!(!ex.m.backups_complete());
 }
+
+/// architect-record-seed-backups-1204: a Build-my-own wallet whose seat @1 (Bob's) is filled
+/// from a key record (`Make::Record`), minted for real with the sitting's closing files.
+/// Returns the example, the folder, the inventory items, the manifest hash and Bob's letter.
+/// What `record_seat_minted` returns: the example, its folder, kits.json items, the card and
+/// Bob's letter.
+type RecordSeat = (Ex, TempDir, Vec<(String, String, String)>, String, char);
+
+fn record_seat_minted() -> RecordSeat {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let (dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let seat = ex.m.seat_seeds().iter().position(|s| *s == bob).unwrap();
+    let rec = fixture_records()
+        .into_iter()
+        .find(|r| r.starts_with(&format!("@{seat}=")))
+        .unwrap();
+    assert!(
+        !ex.m.edit_key(seat, &rec),
+        "Bob's key record is not refused"
+    );
+    assert_eq!(ex.m.key_field(seat).record().as_deref(), Some(rec.as_str()));
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(
+        ex.m.minted().is_some(),
+        "real wallet mint {:?}",
+        ex.m.mint_shown().map(|s| s.panel().lines())
+    );
+    let letter = ex.m.seed_letter(bob).expect("Bob's letter");
+    let manifest = std::fs::read(closing_in_path(&ex).with_extension("kits.json")).unwrap();
+    let (_, items, _): (String, Vec<(String, String, String)>, Vec<String>) =
+        serde_json::from_slice(&manifest).unwrap();
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    (ex, dir, items, sha_hex(&manifest), letter)
+}
+
+/// architect-record-seed-backups-1204 (s1 I-3): a record seed's copy is settled either by a
+/// read in the sitting (a check) or by its holder's word (shown as such, never as a check).
+#[test]
+fn record_seed_copy_settles_by_read_or_holder_word() {
+    let (mut ex, _dir, items, hash, letter) = record_seat_minted();
+    ex.m.set_card_checked(true);
+    let slot = format!("seed {letter}");
+    let r = items
+        .iter()
+        .position(|(_, _, v)| *v == slot)
+        .expect("the record seed's slot is in the inventory");
+    let card = items
+        .iter()
+        .position(|(_, _, v)| v.starts_with("mr1"))
+        .unwrap();
+    let strings = ex.m.minted().unwrap().strings.clone();
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let put =
+        |v: serde_json::Value| std::fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+    let mut checks = vec![(true, false); items.len()];
+    // I-3: the sitting could only leave the record seed's copy pending: step 7 holds.
+    checks[r] = (false, false);
+    put(serde_json::json!([hash, "paper", checks, true]));
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.has_copy_checks());
+    assert!(!ex.m.backups_complete());
+    assert!(!ex.m.open_step(8), "a pending copy holds step 7");
+    assert_eq!(
+        ex.m.receive_wait_for(&strings),
+        Some(ex.m.late_receive_wait(0))
+    );
+    // Route B: the holder's word settles that copy, shown as the holder's word.
+    let mut attested = vec![false; items.len()];
+    attested[r] = true;
+    put(serde_json::json!([hash, "paper", checks, true, attested]));
+    assert!(
+        ex.m.read_backup_progress(),
+        "a report with the holder's word is read"
+    );
+    assert!(!ex.m.backups_complete(), "the holder's word is not a check");
+    assert!(ex.m.open_step(8), "step 7 completes on the holder's word");
+    assert_eq!(
+        ex.m.receive_wait_for(&strings),
+        Some(ex.m.late_receive_wait(1))
+    );
+    let progress = ex.m.backup_progress();
+    assert!(
+        progress.contains(&format!(
+            "Bob's kit · Seed {letter} plate, Bob's kit — Paper confirmed by its holder, not checked · Steel not requested"
+        )),
+        "{progress:#?}"
+    );
+    let (rows, _) = ex.m.closing_checklist();
+    assert!(
+        rows.iter().any(|row| row
+            .line
+            .starts_with("`verify --keys` is part of minting for every card")),
+        "the record seed's plate was not checked against the card"
+    );
+    // The holder's word on a copy that is not a record seed's: the report is refused.
+    let mut wrong = attested.clone();
+    wrong[card] = true;
+    put(serde_json::json!([hash, "paper", checks, true, wrong]));
+    assert!(!ex.m.read_backup_progress());
+    // Route A: the sitting read the record seed's copy: a check like the others.
+    checks[r] = (true, false);
+    put(serde_json::json!([hash, "paper", checks, true]));
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    assert!(ex.m.open_step(8));
+    assert!(ex.m.backup_progress().contains(&format!(
+        "Bob's kit · Seed {letter} plate, Bob's kit — Paper verified · Steel not requested"
+    )));
+}
+
+/// architect-record-seed-backups-1204: a draft keeps the holder's word, and a draft saved
+/// before it (a four-element report) still loads its checks.
+#[test]
+fn record_seed_holder_word_survives_a_draft() {
+    let (mut ex, _dir, items, hash, letter) = record_seat_minted();
+    ex.m.set_card_checked(true);
+    let r = items
+        .iter()
+        .position(|(_, _, v)| *v == format!("seed {letter}"))
+        .unwrap();
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let mut checks = vec![(true, false); items.len()];
+    checks[r] = (false, false);
+    let mut attested = vec![false; items.len()];
+    attested[r] = true;
+    std::fs::write(
+        &file,
+        serde_json::to_vec(&serde_json::json!([hash, "paper", checks, true, attested])).unwrap(),
+    )
+    .unwrap();
+    assert!(ex.m.read_backup_progress());
+    let draft = ex.m.to_draft();
+    let mut v: serde_json::Value = serde_json::from_slice(&draft).unwrap();
+    assert_eq!(
+        v["sitting"]["hot"]["backups"],
+        serde_json::json!([hash, "paper", checks, true, attested]),
+        "the draft keeps the holder's word"
+    );
+    // A draft from before: four elements. It loads, and keeps its checks with no holder's word.
+    let mut old = checks.clone();
+    old[r] = (true, false);
+    v["sitting"]["hot"]["backups"] = serde_json::json!([hash, "paper", old, true]);
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(&serde_json::to_vec(&v).unwrap()));
+    let again: serde_json::Value = serde_json::from_slice(&m3.to_draft()).unwrap();
+    assert_eq!(
+        again["sitting"]["hot"]["backups"],
+        serde_json::json!([hash, "paper", old, true, vec![false; items.len()]]),
+        "an old draft's report still loads"
+    );
+}
