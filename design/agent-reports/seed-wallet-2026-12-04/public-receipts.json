@@ -1,0 +1,58 @@
+{
+  "network": "Disconnected private Signet",
+  "set_id": "7a5a7fc5163ead3b",
+  "alice_and_restored_bob": {
+    "height": 108,
+    "block": "00000338edf3f2ad14e598b74ae56373ded65887c5db79da4899fddc470aff9a",
+    "confirmed_sats": 899382,
+    "transactions": [
+      {
+        "txid": "c5d01abd7015f27545ece71c58b85a34192059cf5b88e22881337aab8efa2490",
+        "height": 106,
+        "outputs_sats": [
+          1000000,
+          4998999670
+        ],
+        "fee_sats": null
+      },
+      {
+        "txid": "27910a3ef6219120405387974628ff1aa7f17de2bc1ba83a6fa2f5aab74ef7eb",
+        "height": 107,
+        "outputs_sats": [
+          100000,
+          899660
+        ],
+        "fee_sats": 340
+      },
+      {
+        "txid": "aa4394be3929f603e92e9d968e26e697c8d08a788cf1e5671dc266368e755f4a",
+        "height": 108,
+        "outputs_sats": [
+          899382
+        ],
+        "fee_sats": 278
+      }
+    ]
+  },
+  "independent_heir_spend_on_regtest": {
+    "network": "regtest",
+    "scriptPubKey": "002061f8fd3ee98036688a5cd0c98b3aa6dae68278237b8968aa376a31d21c71746d",
+    "funding": "09bb5d7cd846312bcdf289c2188d7e2b6f8fec6a24fd91e6ebc992bf4d94290e",
+    "spend": "4e7d09474e60402521f0b29b699a0465b50407764afe64b04f24026a84529137",
+    "at_tip_26380": "non-BIP68-final",
+    "at_tip_26381": "accepted",
+    "epoch": 0,
+    "confirmed_height": 26382
+  },
+  "restored_receive": {
+    "address": "tb1q0emdeuqkdfw0hjpca4dzgguds8yr8km0s2exm28wungm6qenlanq6fnnm7",
+    "receive_index": 2,
+    "matched_seats": 2
+  },
+  "binaries": {
+    "mr-sitting-codex": "dac6d3f4f4b239bc080b13146837d0361262e74e532a820c5d62bcf8e0177099",
+    "mr-gui-codex-mint": "e96cd4279e4ff8f60071176ba312777914564eccea832f5ef156a8964f029fb8",
+    "mr-gui-codex-paper-and-payment": "95aa67bd602a0d36dc6db08aa4c089d97d29985006e34ab4411bfc889e8c8aeb",
+    "mr-gui-codex-restored-bob": "e58c8fe7a1d2a6fe89c22fdfbb30e01a01227d918d212033b066ef7c571d3b58"
+  }
+}

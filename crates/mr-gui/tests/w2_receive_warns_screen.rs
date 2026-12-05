@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use common::has_label;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, ShellBridge};
+use mr_gui::ui::{AppWindow, NodeBridge, RoundBridge, Route, ShellBridge};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
@@ -345,30 +345,7 @@ fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindo
 }
 
 fn to_receive(app: &AppWindow, a0: &str) {
-    assert_eq!(
-        app.global::<ShellBridge>().get_route(),
-        Route::Dashboard,
-        "the setup item lands on the dashboard (SP-4 item 2)"
-    );
-    press(app, refugium_view::balance::ENTER_RESTORE_LABEL);
-    pump_until(app, "T-EN-02", idle);
-    assert_eq!(
-        app.global::<ShellBridge>().get_route(),
-        Route::Restore,
-        "T-EN-02 opens Restore"
-    );
-    let b = app.global::<RestoreBridge>();
-    assert!(b.invoke_open_step(5));
-    press(app, "Check");
-    pump_until(app, "the Check", |a| {
-        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
-    });
-    press(app, "Watch this Refugium");
-    pump_until(app, "Watching", |a| idle(a) && has_label(a, "Watching"));
-    press(app, "Open your Refugium");
-    pump_until(app, "Balance's read", |a| {
-        idle(a) && has_label(a, "Confirmed")
-    });
+    to_receive_waiting(app);
     press(app, "Receive");
     let want = a0.to_owned();
     pump_until(app, "Receive's read", move |a| {
@@ -437,19 +414,9 @@ fn c69_receive_waits_legacy() {
 
 /// The route to Watching (as `to_receive` goes) up to the dashboard, with no Receive read.
 fn to_receive_waiting(app: &AppWindow) {
-    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Dashboard);
-    press(app, refugium_view::balance::ENTER_RESTORE_LABEL);
-    pump_until(app, "T-EN-02", idle);
-    let b = app.global::<RestoreBridge>();
-    assert!(b.invoke_open_step(5));
-    press(app, "Check");
-    pump_until(app, "the Check", |a| {
-        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
-    });
-    press(app, "Watch this Refugium");
-    pump_until(app, "Watching", |a| idle(a) && has_label(a, "Watching"));
-    press(app, "Open your Refugium");
     pump_until(app, "Balance's read", |a| {
-        idle(a) && has_label(a, "Confirmed")
+        idle(a)
+            && a.global::<ShellBridge>().get_route() == Route::Dashboard
+            && has_label(a, "Confirmed")
     });
 }

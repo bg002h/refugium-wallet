@@ -4807,7 +4807,7 @@ names no `mr` command for making a record.
 step 3's "Show details" (mr's line, before D24-E20), step 3 shows the title "Other
 Refugium cards" (section title role), the text
 (hint role; PROVISIONAL owed-to-brian, P-11) "Every Refugium card puts each seat's key at
-the same path in its seed (the paths above), so mr asks whether you already have another
+the same path in its seed, so mr asks whether you already have another
 mr1 or md1 card on these paths, from any seeds. A second card on keys that are already
 backed up can be lost: whoever holds the plates may recover one card's funds and never
 learn of the other. This version cannot take a list of your other cards, so it can mint

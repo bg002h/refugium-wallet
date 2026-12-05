@@ -334,6 +334,78 @@ fn r_descriptors() -> Vec<serde_json::Value> {
 
 // ---- the rows ---------------------------------------------------------------------------
 
+/// The first edit shows the save status without moving the next click target.
+#[test]
+fn restore_digest_stays_put_after_first_card_entry() {
+    let dir = root("restore_digest_geometry");
+    let app = open_restore(&dir, &Arc::new(Knobs::default()));
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1000.0));
+    let restore = app.global::<RestoreBridge>();
+    assert!(restore.invoke_open_step(2));
+    settle(&app);
+    let digest = restore.get_digest_label();
+    let before = field(&app, digest.as_str()).absolute_position();
+    field(&app, restore.get_card_label().as_str()).set_accessible_value(RCARD);
+    settle(&app);
+    assert_eq!(restore.get_card_text().as_str(), RCARD);
+    assert_eq!(before, field(&app, digest.as_str()).absolute_position());
+}
+
+/// Opening a saved finished setup online revalidates it: when its Check does not come out
+/// Checked (here: no seat check ties the seats), the holder stays on Restore step 5 and no
+/// watch starts (fold of codex s2 I-1).
+#[test]
+fn scpp_open_saved_work_refuses_failed_revalidation() {
+    use refugium_view::balance::CHECK_AGAIN_TEXT;
+    let dir = root("a1q1_revalidation_refused");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    press(&app, "Open a Refugium from its plates");
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_edit_card(RCARD.into());
+    let i = rb.invoke_add_plate();
+    rb.invoke_edit_plate(i, format!("@0={RPLATE0}").into());
+    let j = rb.invoke_add_plate();
+    rb.invoke_edit_plate(j, format!("@1={RPLATE1}").into());
+    // No seat checks: the Check is "not every seat tied", which can still be watched.
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert!(rb.invoke_open_step(5));
+    sc.reply(Method::ListWallets, json!([RN]));
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(Method::GetWalletInfo, r_usable());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
+    );
+    press(&app, "Check");
+    settle(&app);
+    press(&app, "Watch this Refugium");
+    settle(&app);
+    assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
+    drop(rb);
+    request_close(&app);
+    drop(app);
+    // Reopen it online: the Check does not tie every seat, so it is refused.
+    let sc = script();
+    let app = app_with(&sc, Some(services(&dir, &knobs, true)));
+    shell::start_up_connect(&app);
+    settle(&app);
+    open_saved_work(&app, &path);
+    assert_eq!(route(&app), Route::Restore, "a failed Check holds Restore");
+    let rb = app.global::<RestoreBridge>();
+    assert_eq!(rb.get_step(), 5, "Restore stands at the Check step");
+    assert!(!has_label(&app, "Confirmed"), "no dashboard on screen");
+    assert!(!has_label(&app, CHECK_AGAIN_TEXT), "not a dashboard note");
+    drop(rb);
+    request_close(&app);
+    drop(app);
+}
+
 /// SP-4 item 2: a finished setup Restore made lands on the dashboard; a draft keeps its step.
 #[test]
 fn scpp_open_saved_work_lands_on_dashboard() {
@@ -375,7 +447,8 @@ fn scpp_open_saved_work_lands_on_dashboard() {
     assert!(!app.window().is_visible(), "the window closes");
     drop(app);
     // Open saved work: the finished setup lands on the dashboard, Restore holding its inputs.
-    let app = start_window(&dir, &knobs);
+    // Offline, the file still opens and retains all the inputs for a later check.
+    let app = app_with(&script(), Some(services(&dir, &knobs, true)));
     open_saved_work(&app, &path);
     assert_eq!(
         route(&app),

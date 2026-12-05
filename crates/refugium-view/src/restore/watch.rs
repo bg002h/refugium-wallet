@@ -405,7 +405,7 @@ impl RestoreModel {
         if !again {
             // Row E5: step 5's results become the kept results, with the
             // inputs they were checked with.
-            let Some(inputs) = self.inputs() else {
+            let Some(inputs) = self.results(node).map(|r| r.inputs.clone()) else {
                 node.abandon(ticket);
                 return Err(self.watch_gate(node));
             };

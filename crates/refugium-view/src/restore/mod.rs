@@ -134,6 +134,7 @@ pub struct Step5 {
 /// A Check's result, as step 5 keeps it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Results {
+    inputs: check::Inputs,
     verify: check::Called,
     export: Option<check::Called>,
     /// The node's [`Node::results_epoch`] when they were taken.
@@ -261,6 +262,14 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
     let body = after_seat_label(&v).unwrap_or(&v);
     if begins_mk1(body) {
         PlateCheck::Plate(v)
+    } else if v.starts_with(mr_codec::seatkey::PREFIX) {
+        match mr_codec::seatkey::as_record(&v, None, false, None) {
+            Ok(record) => PlateCheck::Plate(record),
+            // Only the card can distinguish an intentionally omitted fingerprint
+            // from a cut line. Resolve it alongside the card on the mr worker.
+            Err(mr_codec::seatkey::FAULT_CUT) => PlateCheck::Plate(v),
+            Err(reason) => PlateCheck::Refused(format!("Key entry {n}: {reason}")),
+        }
     } else if body.starts_with('[') {
         PlateCheck::Refused(record_refusal(n))
     } else {
@@ -773,6 +782,7 @@ impl RestoreModel {
                 self.interrupted = None;
                 self.serial += 1;
                 self.results = Some(Results {
+                    inputs: done.inputs,
                     verify: done.verify,
                     export: done.export,
                     epoch: node.results_epoch(),

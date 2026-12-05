@@ -126,6 +126,8 @@ pub const SPOT_MANY_CHARS: &str = "<N> characters differ from the plate Refugium
 pub const SIGNER_LINE_NOTE: &str = "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it.";
 /// T-CE-53: beside mr's card check (mr's errata E101 line), at step 5 and at the closing step,
 /// off `--root`.
+pub const PAPER_CARD_CHECK_NOTE: &str = "For a replacement card, read the card from the paper backup and compare it with the digest from the original kit. For a new wallet, compare the role table with your plan.";
+/// Guidance for checking a steel card.
 pub const CARD_CHECK_NOTE: &str = "Do this check on the offline computer before you engrave any plate, and again at the closing step once every plate is engraved: if you made this card again because one was lost, run the `mr verify` command above there, with MR1_CARD this Mint's card (now, as this screen or the saved file shows it; at the closing step, from the steel) and KIT_DIGEST from the kit sheet of the lost card, made before this Mint, never the digest this Mint printed; otherwise, read mr's role table above against your plan.";
 /// T-CE-54: step 5's card-check heading.
 pub const CARD_CHECK_HEADING: &str = "Check the card before engraving";
@@ -246,7 +248,7 @@ pub const SIBLING_TICK: &str = "No other mr1 or md1 card of mine is on these pat
 pub const OTHER_CARDS_TITLE: &str = "Other Refugium cards";
 /// §8.3 "Other Refugium cards": the text (hint role; P-11).
 pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at the same path in \
-its seed (the paths above), so mr asks whether you already have another mr1 or md1 card on these \
+its seed, so mr asks whether you already have another mr1 or md1 card on these \
 paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
 holds the plates may recover one card's funds and never learn of the other. This version cannot \
 take a list of your other cards, so it can mint this card only when you have none.";
@@ -918,7 +920,7 @@ pub const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does 
 /// W2-SI-01 (body).
 pub const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
 /// W2-SI-02 (body).
-pub const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+pub const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
 /// W2-SI-03 (warning).
 pub const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
@@ -944,7 +946,7 @@ pub const W2_HB_03: &str = "The hand-back <path> is not for the plan exported la
 /// W2-HB-04 (warning).
 pub const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
 /// W2-HB-05 (body).
-pub const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+pub const W2_HB_05: &str = "Public keys received from the sitting.";
 /// W2-HB-06 (warning).
 pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 /// W2-HB-W1 (warning).

@@ -86,6 +86,34 @@ impl Inputs {
         }
     }
 
+    /// Resolve the public lines from the kit once on the Check worker. Verify,
+    /// the watch export and subsequent address reads must use the same plates.
+    fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
+        if !self
+            .keys
+            .iter()
+            .any(|key| key.starts_with(mr_codec::seatkey::PREFIX) || key.contains("=["))
+        {
+            return Ok(());
+        }
+        if self
+            .keys
+            .iter()
+            .any(|key| key.starts_with(mr_codec::seatkey::PREFIX))
+        {
+            let card = mr_codec::app::common::read_card(&self.card, network)?;
+            let fps = mr_codec::app::seat::card_fingerprints(&card);
+            for key in &mut self.keys {
+                if key.starts_with(mr_codec::seatkey::PREFIX) {
+                    *key = mr_codec::seatkey::as_record(key, None, false, Some(&fps))
+                        .map_err(api::Failure::invalid)?;
+                }
+            }
+        }
+        self.keys = api::record_plates(self.card.clone(), self.keys.clone(), network)?;
+        Ok(())
+    }
+
     pub(crate) fn seat_checks(&self) -> SeatCheckRequest {
         SeatCheckRequest {
             seat_check: self.seat_checks.clone(),
@@ -162,6 +190,7 @@ impl CheckCall {
 /// A Check job, ended, for [`crate::restore::RestoreModel::finish_check`].
 #[derive(Debug)]
 pub struct CheckDone {
+    pub(crate) inputs: Inputs,
     pub(crate) ticket: Ticket,
     pub(crate) end: JobEnd,
     pub(crate) verify: Called,
@@ -182,12 +211,18 @@ pub fn run_check(
 ) -> CheckDone {
     let CheckCall {
         ticket,
-        inputs,
+        mut inputs,
         generation,
     } = c;
     let network = mr_network(ticket.network());
     let mut io = ScriptedIo::new("");
-    let o = api.verify(inputs.verify_request(), network, &mut io);
+    let o = match inputs.prepare_plates(network) {
+        Ok(()) => api.verify(inputs.verify_request(), network, &mut io),
+        Err(failure) => Outcome {
+            report: Default::default(),
+            result: Err(failure),
+        },
+    };
     let verify = called(&o, &io, Vec::new());
     drop(o);
     let (end, export) = if verify.code == 0 {
@@ -211,6 +246,7 @@ pub fn run_check(
         (JobEnd::default(), None)
     };
     CheckDone {
+        inputs,
         ticket,
         end,
         verify,

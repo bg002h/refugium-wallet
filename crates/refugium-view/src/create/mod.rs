@@ -23,6 +23,7 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+mod backups;
 pub mod cards;
 mod draft;
 pub mod finish;
@@ -702,6 +703,7 @@ struct Minted {
     /// Step 6's list, built once per card (cleared when the card's plate lines or the plate
     /// source change).
     rows: std::cell::RefCell<Option<Result<Vec<late::EngraveGroup>, String>>>,
+    inventory_id: std::cell::OnceCell<(String, usize)>,
 }
 
 /// The round's Create, this session (nothing is stored).
@@ -2502,8 +2504,12 @@ impl CreateModel {
         }
         let l = self.letters.get(s)?;
         Some(menu::seedpage::SeedWords {
-            title: format!("Show letter {l}'s 128 words"),
-            flip: menu::seedpage::FLIP,
+            title: format!("{}’s backup label: Seed {l}", self.person_title(s.person)),
+            flip: if self.seed_make(s) == Some(menu::seeds::Make::Record) {
+                menu::seedpage::FLIP
+            } else {
+                ""
+            },
             lines: menu::seedpage::words_lines(l),
         })
     }
@@ -3739,6 +3745,9 @@ impl CreateModel {
     /// Open step `n`, when it can be opened.
     pub fn open_step(&mut self, n: u8) -> bool {
         if self.step_open(n) {
+            if n != self.seat_step() {
+                self.sitting.advance_after_read = false;
+            }
             self.current = n;
             if n == self.first_late() + 1 {
                 // C9-5 item 4: the ranges are chosen when step 7 first opens for the card.
@@ -3776,6 +3785,9 @@ impl CreateModel {
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
+        if n == self.first_late() && self.has_copy_checks() {
+            return "Backup status";
+        }
         match self.entry {
             Entry::Preset => STEP_TITLES[usize::from(n - 1)],
             Entry::BuildMyOwn => menu::BMO_STEP_TITLES[usize::from(n - 1)],
@@ -3811,7 +3823,11 @@ impl CreateModel {
                 4 if self.step_open(4) => {
                     if self.keys.iter().any(|k| k.cleared_text().is_some()) {
                         RailStatus::Attention
-                    } else if self.all_records() && self.sibling {
+                    } else if self.all_records()
+                        && (self.sibling
+                            || self.sitting.read.is_some()
+                                && self.phone_notice().is_none_or(|n| n.action.is_none()))
+                    {
                         RailStatus::Done
                     } else {
                         RailStatus::None
@@ -3865,7 +3881,13 @@ impl CreateModel {
     pub fn page_intro(&self, n: u8) -> &'static str {
         if n >= self.first_late() && n <= self.last_step() {
             return match n - self.first_late() {
+                0 if self.has_copy_checks() => {
+                    "The offline sitting checks each physical copy. Its results appear here as you work."
+                }
                 0 => ENGRAVE_INTRO,
+                1 if self.has_copy_checks() => {
+                    "Finish the remaining custody and wallet checks before the first deposit."
+                }
                 1 => CLOSING_INTRO,
                 2 => REGISTER_INTRO,
                 3 => FIRST_ADDRESS_INTRO,
@@ -3971,7 +3993,16 @@ impl CreateModel {
                     gate.reason
                 } else if self.minted.is_some() && !self.card_check_done() {
                     // Save's own reason first: the bar has one reason line.
-                    gate.reason.or_else(|| Some(CARD_CHECK_FIRST.to_owned()))
+                    gate.reason.or_else(|| {
+                        Some(
+                            if self.paper_backups() {
+                                "Complete the card check above before continuing."
+                            } else {
+                                CARD_CHECK_FIRST
+                            }
+                            .to_owned(),
+                        )
+                    })
                 } else {
                     Some(MINT_FIRST.to_owned())
                 };
@@ -4523,6 +4554,7 @@ impl CreateModel {
                     now,
                     late: late::Late::default(),
                     rows: std::cell::RefCell::new(None),
+                    inventory_id: Default::default(),
                 });
                 self.shown = None;
                 self.refused = None;
@@ -5175,6 +5207,12 @@ impl CreateModel {
 
     /// What step 5 shows, once Minted.
     pub fn step5(&self) -> Option<Step5> {
+        self.kit_step(self.paper_backups())
+    }
+
+    // The backup inventory also reads these cards, before it can validate the
+    // receipt that selects medium-specific wording for the screen.
+    fn kit_step(&self, paper: bool) -> Option<Step5> {
         let m = self.minted.as_ref()?;
         let out = &m.stdout;
         let start = out.iter().position(|l| l.starts_with("kit "));
@@ -5208,6 +5246,32 @@ impl CreateModel {
         } else {
             kits::read(plate_lines, &ctx)
         };
+        // A holder already receives the xpub for each of these seats. Pair it with
+        // its original mint-issued check, so a watch-only restore can use the kit alone.
+        let checks = finish::seat_checks(out, &m.view.set_id);
+        for card in &mut k.cards {
+            let existing = finish::seat_checks(&card.notes, &m.view.set_id);
+            let seats = card
+                .notes
+                .iter()
+                .filter(|line| line.trim_start().starts_with(mr_codec::seatkey::PREFIX))
+                .filter_map(|line| mr_codec::seatkey::parse(line).ok())
+                .flatten()
+                .map(|line| u32::from(line.seat))
+                .collect::<std::collections::BTreeSet<_>>();
+            for check in &checks {
+                if !existing.contains(check)
+                    && let Ok(arg) = mr_codec::seatcheck::parse(check)
+                    && seats.contains(&arg.seat)
+                    && !arg.former
+                {
+                    card.notes.push(format!(
+                        "Wallet recovery, seat @{}: `--seat-check {check}`",
+                        arg.seat
+                    ));
+                }
+            }
+        }
         // S6-4: the Creator's kit card, when its `ms1 plates:` line lists both letters.
         if let Some((Some(main), Some(emergency))) = m.creator_letters
             && let Some(card) = k
@@ -5229,23 +5293,57 @@ impl CreateModel {
                 card.emergency_line = Some(line);
             }
         }
+        let checklist = if paper {
+            checklist
+                .into_iter()
+                .map(|line| late::paper_checklist_line(&line))
+                .collect()
+        } else {
+            checklist
+        };
         Some(Step5 {
             checklist,
-            total: k.total,
+            total: k.total.map(|line| {
+                if paper {
+                    line.replacen("Plates to engrave:", "Backup items in the kits:", 1)
+                } else {
+                    line
+                }
+            }),
             cards: k.cards,
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
-            card_check: self.card_check_line().map(|line| CardCheck {
-                heading: CARD_CHECK_HEADING,
-                role_table: late::role_table(out),
-                note: late::card_check_note(&line),
-                ticked: m.late.card_checked || m.late.live,
-                enabled: !m.late.live,
-                reason: m.late.live.then_some(LIVE_NOTE),
-                tick_label: CARD_CHECK_TICK,
-                tick_name: format!("{line}, {CARD_CHECK_TICK}"),
-                line,
+            card_check: self.card_check_line().map(|original| {
+                let line = if paper {
+                    late::paper_checklist_line(&original)
+                } else {
+                    original
+                };
+                let tick = if paper {
+                    "I checked the paper card against my plan or original kit digest"
+                } else {
+                    CARD_CHECK_TICK
+                };
+                CardCheck {
+                    heading: if paper {
+                        "Check the paper card"
+                    } else {
+                        CARD_CHECK_HEADING
+                    },
+                    role_table: late::role_table(out),
+                    note: if paper {
+                        PAPER_CARD_CHECK_NOTE
+                    } else {
+                        late::card_check_note(&line)
+                    },
+                    ticked: m.late.card_checked || m.late.live,
+                    enabled: !m.late.live,
+                    reason: m.late.live.then_some(LIVE_NOTE),
+                    tick_label: tick,
+                    tick_name: format!("{line}, {tick}"),
+                    line,
+                }
             }),
         })
     }

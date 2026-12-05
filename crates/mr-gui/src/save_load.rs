@@ -810,13 +810,19 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
     c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
-    let to_dashboard = dashboard && {
+    let ready_setup = {
         let ctl = c.borrow();
         let restore = ctl.save.restore.clone();
         ctl.save.session.item_is_setup_on_restore()
             && with_restore(&restore, |r| r.current_step()) == 5
     };
-    if to_dashboard {
+    if ready_setup {
+        let restore = c.borrow().save.restore_handle();
+        if restore.is_some_and(|h| h.open_saved_wallet(app)) {
+            return;
+        }
+    }
+    if ready_setup && dashboard {
         app.global::<ShellBridge>()
             .invoke_navigate(Route::Dashboard);
         redraw_restore(app, c);
@@ -826,6 +832,7 @@ fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
     } else {
         app.global::<ShellBridge>()
             .invoke_navigate(Route::CreateSetup);
+        crate::create_round::sitting::arm_watch(app, c);
         crate::create_round::start_due_path_call(app, c);
     }
 }

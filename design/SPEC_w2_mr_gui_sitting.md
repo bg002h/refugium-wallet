@@ -286,7 +286,7 @@ plan and hand-back files are left where they are (they are public, note I2).
 
 After an export, "The sitting" shows **"Read the hand-back"** (primary) and **"Read a
 hand-back from another file…"** (file picker, for a hand-back the holder brought from
-another machine). Reading never happens on its own. mr-gui reads the file once,
+another machine). After the sitting starts, the GUI also watches the plan folder while Seeds and keys is open. Reopening an exported draft resumes the watch. A matching hand-back advances the wizard to Check and mint after the path check, provided all seats have public records and the phone wallet needs no decision. The holder chooses when to mint. For either import route mr-gui uses
 `mr_codec::sitting::handback::parse` (K21), and checks, in this order, the first failure
 showing its text and keeping nothing:
 
@@ -656,7 +656,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-X-04 | warning | `Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.` (`<os error>`, or `<file name> holds another file` when a file of that name has other bytes) |
 | W2-X-05 | warning | `Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.` |
 | W2-SI-01 | body | `Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.` |
-| W2-SI-02 | body | `The sitting started in a terminal window. When it says the hand-back is written, come back and read it.` |
+| W2-SI-02 | body | `The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.` |
 | W2-SI-03 | warning | `The terminal could not be started (<os error>). Run this command in a terminal:` |
 | W2-SI-04 | body | `Run this command in a terminal on this computer (x-terminal-emulator was not found):` |
 | W2-SI-05 | body | `mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:` |
@@ -667,7 +667,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-HB-02 | warning | `The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.` |
 | W2-HB-03 | warning | `The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.` |
 | W2-HB-04 | warning | `The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.` (`<what differs>`: the first of §W2-7 item 4, in this order: root 1, the number of keys, then each key in the plan's order by person, role and letter, then each key's seats, then the phone wallet: `it has no root 1`, `it has a root 1, and the plan has none`, `root 1's letters differ`, `its number of keys is <n>, and the plan's is <m>`, `key <L>'s person differs`, `key <L>'s role differs`, `key <L>'s letter differs`, `two keys have letter <L>`, `key <L>'s seats or their paths differ` , `it has a phone wallet, and the plan has none` or `the phone wallet's parent differs`; `<L>`: the plan key's letter, or for a brought key (`key ?`) the hand-back's) |
-| W2-HB-05 | body | `Hand-back read: every seat's key is filled in below.` |
+| W2-HB-05 | body | `Public keys received from the sitting.` |
 | W2-HB-06 | warning | `The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.` |
 | W2-HB-W1 | warning | `The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.` |
 | W2-HB-07 | warning | `<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.` |

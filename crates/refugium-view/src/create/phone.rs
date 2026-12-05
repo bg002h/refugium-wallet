@@ -185,6 +185,8 @@ pub(super) struct Hot {
     pub(super) words: u8,
     pub(super) plate: bool,
     pub(super) declined: bool,
+    pub(super) backup_binding: Option<String>,
+    pub(super) backups: Option<super::backups::Receipt>,
     pub(super) closing: Option<Closing>,
     pub(super) watch: bool,
     pub(super) account: Option<u16>,
@@ -199,6 +201,8 @@ impl Default for Hot {
             words: 24,
             plate: true,
             declined: false,
+            backup_binding: None,
+            backups: None,
             closing: None,
             watch: false,
             account: None,
@@ -715,8 +719,10 @@ impl CreateModel {
                     let sha = hex(&e.bytes);
                     // s1 I-1: the result names the I8 it checked; this card's is the one
                     // written last (none for W2-C-08: no I8, so no result is this card's).
-                    let this_card = !self.sitting.closing.bytes.is_empty()
-                        && i9.closing_in_sha256 == hex(&self.sitting.closing.bytes);
+                    let this_card = self.sitting.hot.backup_binding.as_deref()
+                        == Some(&i9.closing_in_sha256)
+                        || (!self.sitting.closing.bytes.is_empty()
+                            && i9.closing_in_sha256 == hex(&self.sitting.closing.bytes));
                     let network = plan::parse(&e.bytes).map(|p| p.network).unwrap_or_default();
                     let differs = if i9.plan_id != e.plan_id {
                         Some("plan-id")
@@ -770,6 +776,8 @@ impl CreateModel {
     /// After a Mint that gave a card (§W2-12, W1T §T19.3 items 2 and 3): the closing file
     /// I8 at the closing-in path, for every plan with a hand-back read.
     pub(super) fn write_closing(&mut self) {
+        self.sitting.hot.backups = None;
+        self.sitting.hot.backup_binding = None;
         self.sitting.closing = ClosingState::default();
         self.sitting.hot.closing = None;
         self.sitting.hot.watch = false;
@@ -815,6 +823,7 @@ impl CreateModel {
             args,
         };
         self.sitting.closing.bytes = closing::write_i8(&i8);
+        self.sitting.hot.backup_binding = Some(sha(&self.sitting.closing.bytes));
         self.put_closing();
     }
 
@@ -826,6 +835,13 @@ impl CreateModel {
         let mut tmp = path.clone().into_os_string();
         tmp.push(".tmp");
         let tmp = std::path::PathBuf::from(tmp);
+        if self.backup_inventory().is_some()
+            && let Err(e) = self.write_inventory(&path)
+        {
+            self.sitting.closing.note = Some(format!(
+                "Physical kit inventory unavailable ({e}). Use the manual backup checks."
+            ));
+        }
         let made = crate::saveload::file::private(
             std::fs::OpenOptions::new()
                 .write(true)
@@ -897,7 +913,7 @@ impl CreateModel {
             Some((p, s)) => (Some(p), Some(s)),
             None => (h.holder, h.parent),
         };
-        json!({
+        let mut value = json!({
             "on": h.on,
             "holder": holder.map_or(Value::Null, |p| json!(p.0)),
             "parent": parent.map_or(Value::Null, seed_value),
@@ -911,7 +927,14 @@ impl CreateModel {
             },
             "use": if h.watch { json!("watch") } else { Value::Null },
             "account": h.account.map_or(Value::Null, |a| json!(a)),
-        })
+        });
+        if let Some(binding) = &h.backup_binding {
+            value["backup_binding"] = json!(binding);
+        }
+        if let Some(report) = &h.backups {
+            value["backups"] = json!(report);
+        }
+        value
     }
 
     /// Restore the draft's `hot` object; a draft with none loads the defaults (STOP-P1 (b)).
@@ -921,6 +944,13 @@ impl CreateModel {
         let mut h = Hot::default();
         if let Some(v) = v {
             let o = v.as_object()?;
+            h.backup_binding = o
+                .get("backup_binding")
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            h.backups = o
+                .get("backups")
+                .and_then(|v| super::backups::parse_receipt(v.clone()));
             h.on = o.get("on")?.as_bool()?;
             h.holder = match o.get("holder")? {
                 Value::Null => None,

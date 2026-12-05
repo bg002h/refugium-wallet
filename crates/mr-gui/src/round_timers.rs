@@ -43,6 +43,19 @@ impl ElapsedRedraw {
     }
 }
 
+/// Watch the local files the offline sitting returns after minting.
+#[derive(Default)]
+pub(crate) struct BackupResultWatch {
+    timer: Timer,
+}
+
+impl BackupResultWatch {
+    pub(crate) fn start(&self, check_files: impl FnMut() + 'static) {
+        self.timer
+            .start(TimerMode::Repeated, Duration::from_secs(1), check_files);
+    }
+}
+
 /// A copied address is cleared after this long (§8 step 9).
 pub const CLIPBOARD_CLEAR: Duration = Duration::from_secs(60);
 

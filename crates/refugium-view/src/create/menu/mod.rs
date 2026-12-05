@@ -81,7 +81,7 @@ pub const BMO_CLEARED_SEATS: &str = "A change cleared the key record of <the sea
 current preset's names, in seat order, joined by ', '> at step 4: paste each again there.";
 /// Mint's gate reason while the other-cards tick is unticked (S4-7 "Inherited texts").
 pub const BMO_MINT_WAITS_OTHER_CARDS: &str =
-    "Mint waits for your answer about other cards (step 4).";
+    "Answer the question about other Refugium cards before minting.";
 
 /// The Creator's kit card's emergency plate line (S6-4), with `<E>` and `<M>` put in.
 pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
@@ -92,9 +92,9 @@ pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
 /// A kit card's save button once its notes are saved (S6-T7).
 pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
 /// Build my own step 6's closing line (T-CE-42, in place of S6-T8).
-pub const KITS_CLOSING_LINE: &str = "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+pub const KITS_CLOSING_LINE: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
 /// Step 6's intro (S6-T2, walk K1).
-pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Engrave these plates, then give each person their kit. Refugium Wallet does not engrave in this version.";
+pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Prepare and check each person’s selected paper or steel copies in the offline sitting before handing over the kit.";
 
 /// The kicker (S4-2): "STEP <n> OF 10".
 pub const BMO_KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 10";

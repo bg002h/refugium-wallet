@@ -280,7 +280,7 @@ impl<'a> JobRun<'a> {
         let r = reply::classify(&ctx, &result, self.clock);
         match (r, result) {
             (Reply::Used, Ok(raw)) => {
-                if first && method == Method::GetBlockchainInfo && kind.sets_session_tip() {
+                if first && method == Method::GetBlockchainInfo && kind.reads_tip() {
                     self.tip = checks::chain_info(&raw).and_then(|i| {
                         checks::tip_checks(&i, self.ticket.network(), self.clock).ok()
                     });

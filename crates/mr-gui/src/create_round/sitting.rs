@@ -84,6 +84,7 @@ pub(super) struct SittingUi {
     /// H-12: the hand-back file watched for, from an export until it is read.
     watch: Option<Watch>,
     watch_timer: Timer,
+    pub(super) backup_watch: crate::round_timers::BackupResultWatch,
     /// H-4: an OS chooser is open (on its own thread); no second one opens meanwhile.
     chooser_open: bool,
     /// The chooser's generation: an answer of an older one is dropped (the holder left its
@@ -125,6 +126,7 @@ impl SittingUi {
             anchor_running: false,
             watch: None,
             watch_timer: Timer::default(),
+            backup_watch: Default::default(),
             chooser_open: false,
             chooser_gen: 0,
             pick_tx,
@@ -531,9 +533,12 @@ fn guide_paths(
 
 /// H-12: after an export, look for the hand-back file about once a second (replacing any
 /// earlier watch: a new export watches its own path only).
-fn arm_watch(app: &AppWindow, c: &Shared) {
+pub(crate) fn arm_watch(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
+    if ctl.model.handback_bytes().is_some() || ctl.model.minted().is_some() {
+        return;
+    }
     let Some(cmd) = ctl.model.sit_command() else {
         return;
     };
@@ -575,6 +580,9 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
         }
         // Away from Create the watch waits; it looks again on return.
         if app.global::<ShellBridge>().get_route() != Route::CreateSetup
+            || ctl.model.current_step() != ctl.model.seat_step()
+            || ctl.save.overview_up()
+            || ctl.sit.chooser_open
             || !app.global::<CreateBridge>().get_sitting_exported()
         {
             return;

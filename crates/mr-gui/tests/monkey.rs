@@ -313,7 +313,7 @@ impl Pick {
         Some(Pick {
             role: rest.first()?.to_string(),
             nth: rest.get(1)?.parse().ok()?,
-            name: unesc(rest.get(2)?)?,
+            name: replay_name(unesc(rest.get(2)?)?),
         })
     }
 }
@@ -1028,6 +1028,21 @@ fn idle(a: &AppWindow) -> bool {
         && !workers_alive()
 }
 
+// A balance read can finish in different wall-clock minutes on two seeded walks.
+// Keep the block height and every other part of the accessible label in the replay.
+fn replay_name(mut name: String) -> String {
+    const PREFIX: &str = "Read from Bitcoin Core at ";
+    if let Some((time, _)) = name.strip_prefix(PREFIX).and_then(|s| s.split_once(", "))
+        && matches!(
+            time.as_bytes(),
+            [b'0'..=b'2', b'0'..=b'9', b':', b'0'..=b'5', b'0'..=b'9']
+        )
+    {
+        name.replace_range(PREFIX.len()..PREFIX.len() + time.len(), "HH:MM");
+    }
+    name
+}
+
 fn name_of(e: &ElementHandle) -> String {
     let label = e.accessible_label().unwrap_or_default().to_string();
     let name = if label.is_empty() {
@@ -1047,7 +1062,7 @@ fn name_of(e: &ElementHandle) -> String {
         Ok(s) if !s.is_empty() => name.replace(&s, "$SANDBOX"),
         _ => name,
     };
-    name.chars().take(120).collect()
+    replay_name(name).chars().take(120).collect()
 }
 
 fn is_text_like(e: &ElementHandle, role: AccessibleRole) -> bool {

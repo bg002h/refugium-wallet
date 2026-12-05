@@ -35,9 +35,9 @@ const EXPORT_T: u64 = 1_790_985_704;
 const HANDBACK_FIXTURE: &str =
     include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
 const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
-const W2_SI_02: &str = "The sitting started in a terminal window. When it says the hand-back is written, come back and read it.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
-const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+const W2_HB_05: &str = "Public keys received from the sitting.";
 
 struct FixedClock(u64);
 
@@ -2021,6 +2021,7 @@ fn on_create(r: &Rig) {
     r.app
         .global::<ShellBridge>()
         .invoke_navigate(Route::CreateSetup);
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
 }
 
 #[test]
@@ -2028,7 +2029,9 @@ fn w2_wire_autoread_reads_when_appears() {
     let (r, d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
     assert!(!run_until(&r.app, 2, read_shown), "nothing to read yet");
+    assert_eq!(b.get_step(), 4);
     std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
     assert!(run_until(&r.app, 8, read_shown), "read on its own");
     settle(&r.app);
@@ -2038,6 +2041,12 @@ fn w2_wire_autoread_reads_when_appears() {
     );
     assert_eq!(b.get_handback_refusal(), "");
     assert!(b.get_seats().iter().all(|s| s.key_readonly));
+    assert_eq!(b.get_step(), 5);
+    assert!(!b.get_minted());
+    assert!(common::has_label(&r.app, b.get_sibling_label().as_str()));
+    assert!(b.invoke_open_step(4));
+    settle(&r.app);
+    assert_eq!(b.get_step(), 4, "Back stays on the seed page");
 }
 
 #[test]
@@ -2073,6 +2082,7 @@ fn w2_wire_autoread_bad_file_once() {
     let (r, d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
     std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
     assert!(
         run_until(&r.app, 8, |a| !a
@@ -2082,6 +2092,7 @@ fn w2_wire_autoread_bad_file_once() {
         "the failure text shows"
     );
     let shown = b.get_handback_refusal().to_string();
+    assert_eq!(b.get_step(), 4);
     assert!(
         shown.starts_with(&format!("The hand-back {}", hb_path(&d).display())),
         "{shown}"
@@ -2109,6 +2120,7 @@ fn w2_wire_autoread_button_first() {
     settle(&r.app);
     assert!(read_shown(&r.app));
     // A second read of a now-bad file would refuse and show text: it does not happen.
+    assert!(b.invoke_open_step(4));
     std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
     assert!(!run_until(&r.app, 3, |a| !a
         .global::<CreateBridge>()

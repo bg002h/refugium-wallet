@@ -199,9 +199,13 @@ pub fn install(
         }
     };
     let w = app.as_weak();
+    let saved_wallet = restore.clone();
     b.on_enter_restore(move || {
         // T-EN-02: Restore at step 5 with the item's inputs (SP-4).
         if let Some(app) = w.upgrade() {
+            if saved_wallet.open_saved_wallet(&app) {
+                return;
+            }
             app.global::<crate::ui::RestoreBridge>().invoke_open_step(5);
             app.global::<crate::ui::ShellBridge>()
                 .invoke_navigate(crate::ui::Route::Restore);

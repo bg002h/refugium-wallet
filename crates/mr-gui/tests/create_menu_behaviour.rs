@@ -456,8 +456,11 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
     let seeds = m.build_seeds();
     let titles: Vec<String> = seeds.iter().map(|s| m.seed_title(*s)).collect();
     all_shown(app, &titles);
-    assert_eq!(count(app, "Letter"), seeds.len());
-    assert_eq!(count(app, m.seed_letter_help()), seeds.len());
+    for s in &seeds {
+        if let Some(words) = m.seed_words(*s) {
+            assert!(has_label(app, &words.title));
+        }
+    }
     let tops: Vec<f32> = titles.iter().map(|t| top(app, t)).collect();
     assert!(
         tops.windows(2).all(|w| w[0] < w[1]),
@@ -688,7 +691,7 @@ fn s5p_seed_block_on_screen() {
         assert_eq!(count(&app, &words[i]), 1);
         let w = m.seed_words(*s).unwrap();
         // Closed at first: the flip text and the lines are not drawn.
-        assert!(!has_label(&app, w.flip), "open at first");
+        assert!(!has_label(&app, m.seed_letter_help()), "open at first");
         assert!(!has_label(&app, &w.lines[0]));
         assert!(top(&app, &titles[i]) < top(&app, &words[i]));
     }
@@ -697,17 +700,24 @@ fn s5p_seed_block_on_screen() {
     assert!(top(&app, &words[0]) < top(&app, "Show the letter table"));
     assert!(top(&app, "Show the letter table") < top(&app, &titles[1]));
     // Open: the flip text and 128 lines; a letter change redraws it, still open.
-    click(&app, &words[0], 0);
+    click(&app, &format!("How seed labels work — {}", words[0]), 0);
     let w = m.seed_words(seeds[0]).unwrap();
-    assert!(has_label(&app, w.flip));
+    assert!(has_label(&app, m.seed_letter_help()));
     assert_eq!(w.lines.len(), 128);
     all_shown(&app, &w.lines);
     by_role(&app, "D", AccessibleRole::Tab)[0].invoke_accessible_default_action();
     assert!(m.set_seed_letter(seeds[0], 'D'));
     let w = m.seed_words(seeds[0]).unwrap();
-    assert_eq!(w.title, "Show letter D's 128 words");
-    assert!(has_label(&app, w.flip));
+    assert_eq!(
+        w.title,
+        format!("{}’s backup label: Seed D", m.person_title(seeds[0].person))
+    );
+    assert!(has_label(&app, &w.title));
+    assert!(has_label(&app, m.seed_letter_help()));
     all_shown(&app, &w.lines);
+    click(&app, &format!("How seed labels work — {}", w.title), 0);
+    assert!(!has_label(&app, m.seed_letter_help()));
+    assert!(!has_label(&app, &w.lines[0]));
     seeds_drawn(&app, &m, &node);
     // W2-2 to W2-4: each block's four radios, the root and the plates (the new
     // sections), and a radio pressed makes the seed another way.
@@ -1429,7 +1439,7 @@ fn s6_kit_page_on_screen() {
     );
     assert_eq!(
         menu::KITS_CLOSING_LINE,
-        "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
+        "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
     );
     let (t_close, t_saved) = (top(&app, menu::KITS_CLOSING_LINE), top(&app, &saved_whole));
     assert!(t_close < t_saved, "{t_close} {t_saved}");

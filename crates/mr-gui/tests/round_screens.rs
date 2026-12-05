@@ -1480,7 +1480,8 @@ fn round_entry_points() {
 /// The Node screen's opener on the screens that need the node (STOP 1 (a),
 /// PROVISIONAL): the start screen's label.
 const OPENER: &str = "Connect to your node";
-const CHECK_AGAIN_TEXT: &str = "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'.";
+const CHECK_AGAIN_TEXT: &str =
+    "Press Check and open wallet to check this wallet again and read its balance.";
 
 fn has_button(app: &AppWindow, label: &str) -> bool {
     by_role(app, AccessibleRole::Button, label).is_some()
@@ -1649,6 +1650,12 @@ fn stop_1_retry_beside_node_text() {
             node_data_text(&app),
             [CHECK_AGAIN_TEXT],
             "{case}: after Retry"
+        );
+        assert!(
+            !node_data_text(&app)
+                .iter()
+                .any(|t| t.contains("Connect to a synced node")),
+            "{case}: a Synced node is not told to connect to a synced node"
         );
         assert!(!has_button(&app, "Retry"), "{case}: Retry while Synced");
     }
@@ -3918,7 +3925,7 @@ fn round_no_call_on_mock_time() {
             a.global::<ShellBridge>().invoke_navigate(Route::Dashboard);
             assert!(common::shows_line(
                 a,
-                "Refugium Wallet needs this Refugium checked and watched again: press Check (Restore, step 5), then 'Watch this Refugium'."
+                "Press Check and open wallet to check this wallet again and read its balance."
             ));
         }),
         &mut failures,
@@ -6017,7 +6024,7 @@ fn create_page_heads_on_screen() {
                         "Enter the mr1 strings together, in the order shown on your Refugium plate.",
                     ),
                     3 => Some(
-                        "Use one entry per physical key plate. Keep all mk1 strings from that plate together.",
+                        "Enter each key plate separately, keeping its mk1 strings together. For your own seat, you can paste the complete “seat key:” line from your kit notes.",
                     ),
                     4 => Some(refugium_view::restore::SEAT_CHECK_INTRO),
                     6 => Some(refugium_view::restore::STEP6_INTRO),

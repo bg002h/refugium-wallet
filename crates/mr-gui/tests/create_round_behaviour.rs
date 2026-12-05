@@ -57,6 +57,7 @@ fn init() {
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     init();
+    mr_gui::grid_round::set_settings_dir(None);
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -2603,6 +2604,9 @@ fn create_step4_summary_on_screen() {
     use refugium_view::dashboard::format::{Dating, Tip};
     let sc = script();
     let app = example_at_step4(&sc);
+    // The typeface and radius asserted below belong to the Map design.
+    app.global::<mr_gui::ui::Theme>()
+        .set_dashboard_view("Map".into());
     let clip = Recording::default();
     mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
     let b = app.global::<CreateBridge>();

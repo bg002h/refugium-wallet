@@ -18,7 +18,7 @@ use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
-use refugium_view::create::{CreateApi, PathLine};
+use refugium_view::create::{CreateApi, PathLine, RailStatus};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
 
@@ -414,11 +414,11 @@ fn w2p_show_words() {
     // Grown (Alice, B) and record (Bob, C) show the words; brought (Carol) none.
     assert_eq!(
         ex.m.seed_words(alice).map(|w| w.title).as_deref(),
-        Some("Show letter B's 128 words")
+        Some("Alice’s backup label: Seed B")
     );
     assert_eq!(
         ex.m.seed_words(bob).map(|w| w.title).as_deref(),
-        Some("Show letter C's 128 words")
+        Some("Bob’s backup label: Seed C")
     );
     assert!(ex.m.seed_words(carol).is_none());
     assert!(ex.m.set_seed_make(carol, Make::Draws));
@@ -1494,7 +1494,7 @@ const W2_HB_02: &str =
     "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
 const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
 const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
-const W2_HB_05: &str = "Hand-back read: every seat's key is filled in below.";
+const W2_HB_05: &str = "Public keys received from the sitting.";
 const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
 const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
 const W2_K_01: &str = "Filled in from the sitting's hand-back.";
@@ -4295,4 +4295,416 @@ fn codex_rw_handback_consistency_resume_checks() {
         second.number = 2;
         h.roots.push(second);
     })));
+}
+
+#[test]
+fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
+    let mut ex = example_at(EXPORT_T);
+    // The root and key C plates were not checked in the sitting: each carries a W2-V-01 warning
+    // until its seed copy is verified.
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    let text = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, text).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.plate_warnings()
+            .iter()
+            .map(|w| w.plate)
+            .collect::<Vec<_>>(),
+        [Plate::Root, Plate::Key('C')]
+    );
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(
+        ex.m.minted().is_some(),
+        "real wallet mint {:?}",
+        ex.m.mint_shown().map(|s| s.panel().lines())
+    );
+    let manifest = std::fs::read(closing_in_path(&ex).with_extension("kits.json")).unwrap();
+    let (_, items, plans): (String, Vec<(String, String, String)>, Vec<String>) =
+        serde_json::from_slice(&manifest).unwrap();
+    assert!(!plans.is_empty());
+    assert!(items.iter().any(|(_, _, value)| value.starts_with("mr1")));
+    assert!(items.iter().any(|(_, _, value)| value.starts_with("mk1")));
+    assert!(items.iter().all(|(_, _, value)| !value.starts_with("ms1")));
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let hash = sha_hex(&manifest);
+    let put = |binding: &str, mode: &str, checks: &[(bool, bool)], cleared: bool| {
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&(binding, mode, checks, cleared)).unwrap(),
+        )
+        .unwrap();
+    };
+    let paper = vec![(true, false); items.len()];
+    // Before any copy report: step 6 speaks of engraving plates, and the card check heading too.
+    let before = ex.m.step5().unwrap();
+    assert!(
+        before
+            .total
+            .as_deref()
+            .is_some_and(|t| t.starts_with("Plates to engrave:")),
+        "{:?}",
+        before.total
+    );
+    assert_eq!(
+        before.card_check.as_ref().unwrap().heading,
+        "Check the card before engraving"
+    );
+    put(&hash, "paper", &paper, true);
+    assert!(!ex.m.read_backup_progress());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    put("wrong wallet", "paper", &paper, true);
+    assert!(!ex.m.read_backup_progress());
+    put(&hash, "both", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(!ex.m.backups_complete());
+    put(&hash, "paper", &paper, false);
+    assert!(ex.m.read_backup_progress());
+    assert!(!ex.m.backups_complete());
+    put(&hash, "paper", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    // Codex s2 I-3: what the desktop tells the holder for each kit and medium. The inventory's
+    // first rows are the seed plates C and D and root 1; row 3 is the first kit's card.
+    let progress = |ex: &mut Ex, mode: &str, rows: &[(bool, bool)], cleared: bool| {
+        put(&hash, mode, rows, cleared);
+        assert!(ex.m.read_backup_progress(), "{mode}: the report is read");
+        ex.m.backup_progress()
+    };
+    let with = |base: (bool, bool), at: &[(usize, (bool, bool))]| {
+        let mut rows = vec![base; items.len()];
+        for (i, v) in at {
+            rows[*i] = *v;
+        }
+        rows
+    };
+    let lines = progress(
+        &mut ex,
+        "paper",
+        &with((true, false), &[(3, (false, false))]),
+        true,
+    );
+    assert_eq!(lines[0], "Selected backups \u{b7} paper");
+    assert_eq!(lines.len(), items.len() + 1, "{lines:?}");
+    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel not requested"));
+    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel not requested"));
+    assert!(lines[4].starts_with("Alice's kit \u{b7} Alice's kit, the card"));
+    let lines = progress(
+        &mut ex,
+        "steel",
+        &with((false, true), &[(3, (false, false))]),
+        true,
+    );
+    assert_eq!(lines[0], "Selected backups \u{b7} steel");
+    assert!(lines[1].ends_with(" \u{2014} Paper not requested \u{b7} Steel verified"));
+    assert!(lines[4].ends_with(" \u{2014} Paper not requested \u{b7} Steel pending"));
+    let both = with(
+        (true, true),
+        &[(3, (false, false)), (4, (true, false)), (5, (false, true))],
+    );
+    let lines = progress(&mut ex, "both", &both, true);
+    assert_eq!(lines[0], "Selected backups \u{b7} both");
+    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel verified"));
+    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel pending"));
+    assert!(lines[5].ends_with(" \u{2014} Paper verified \u{b7} Steel pending"));
+    assert!(lines[6].ends_with(" \u{2014} Paper pending \u{b7} Steel verified"));
+    assert!(
+        !lines.iter().any(|l| l.contains("SeedHammer payload")),
+        "a cleared device shows no payload line"
+    );
+    let lines = progress(&mut ex, "both", &both, false);
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("SeedHammer payload still needs attention.")
+    );
+    // A seed plate's warning ends only when the copy of each requested medium is verified.
+    let seeds = [0usize, 2]; // "seed C" and "root 1"
+    let warned = |ex: &Ex| {
+        ex.m.plate_warnings()
+            .iter()
+            .map(|w| w.plate)
+            .collect::<Vec<_>>()
+    };
+    let both_warned = [Plate::Root, Plate::Key('C')];
+    for (mode, rows, left) in [
+        ("both", (true, false), true),
+        ("both", (false, true), true),
+        ("both", (true, true), false),
+        ("paper", (true, false), false),
+        ("paper", (false, true), true),
+        ("steel", (false, true), false),
+        ("steel", (true, false), true),
+    ] {
+        let mut checks = vec![(true, true); items.len()];
+        for i in seeds {
+            checks[i] = rows;
+        }
+        put(&hash, mode, &checks, true);
+        assert!(ex.m.read_backup_progress());
+        assert_eq!(
+            warned(&ex),
+            if left {
+                both_warned.to_vec()
+            } else {
+                Vec::new()
+            },
+            "{mode} {rows:?}"
+        );
+    }
+    put(&hash, "paper", &paper, true);
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    // Codex s2 I-4: a paper-only kit speaks of backup items and its paper card, not engraving.
+    let s5 = ex.m.step5().unwrap();
+    assert!(
+        s5.total
+            .as_deref()
+            .is_some_and(|t| t.starts_with("Backup items in the kits:")),
+        "{:?}",
+        s5.total
+    );
+    assert_eq!(
+        s5.card_check.as_ref().unwrap().heading,
+        "Check the paper card"
+    );
+    assert!(
+        s5.checklist[1].contains("Check the card from your paper kit."),
+        "{:?}",
+        s5.checklist[1]
+    );
+    assert!(!s5.checklist.iter().any(|l| l.contains("is engraved and ")));
+    let (rows, _) = ex.m.closing_checklist();
+    let card = rows
+        .iter()
+        .find(|r| r.line.contains("until this card is engraved"))
+        .unwrap();
+    assert!(
+        card.display
+            .starts_with("Check the card from your paper kit.")
+    );
+    assert!(
+        card.display
+            .ends_with(card.line.split_once("is engraved and ").unwrap().1)
+    );
+    assert!(!card.tick_name.contains("until this card is engraved"));
+    ex.m.set_closing_tick(&card.line, true);
+    assert!(
+        ex.m.closing_checklist()
+            .0
+            .iter()
+            .any(|r| r.line == card.line && r.ticked)
+    );
+    assert!(ex.m.spot_rows().is_empty());
+    assert!(
+        !ex.m.open_step(10),
+        "paper readbacks cannot certify the first address"
+    );
+    // Codex s2 I-4: with every paper copy verified the engrave step ("Backup status") is done
+    // once the card check is ticked, and the closing step once every closing row is ticked.
+    let step = |ex: &Ex, title: &str| {
+        ex.m.rail()
+            .into_iter()
+            .find(|r| r.title == title)
+            .unwrap_or_else(|| panic!("no step {title}"))
+            .status
+    };
+    assert_ne!(
+        step(&ex, "Backup status"),
+        RailStatus::Done,
+        "card not checked"
+    );
+    ex.m.set_card_checked(true);
+    assert_eq!(step(&ex, "Backup status"), RailStatus::Done);
+    assert_ne!(
+        step(&ex, "Closing sitting"),
+        RailStatus::Done,
+        "rows unticked"
+    );
+    for row in ex.m.closing_checklist().0 {
+        ex.m.set_closing_tick(&row.line, true);
+    }
+    assert_eq!(step(&ex, "Closing sitting"), RailStatus::Done);
+    write_i9(&ex, false, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
+    assert!(!ex.m.backups_complete());
+}
+
+/// architect-record-seed-backups-1204: a Build-my-own wallet whose seat @1 (Bob's) is filled
+/// from a key record (`Make::Record`), minted for real with the sitting's closing files.
+/// Returns the example, the folder, the inventory items, the manifest hash and Bob's letter.
+/// What `record_seat_minted` returns: the example, its folder, kits.json items, the card and
+/// Bob's letter.
+type RecordSeat = (Ex, TempDir, Vec<(String, String, String)>, String, char);
+
+fn record_seat_minted() -> RecordSeat {
+    let mut ex = example_at(EXPORT_T);
+    let bob = seed(ex.b, SeedKind::Cosigner);
+    assert!(ex.m.set_seed_make(bob, Make::Record));
+    let (dir, bytes, hb) = exported(&mut ex);
+    std::fs::write(&hb, handback_for(&bytes, &[], false)).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let seat = ex.m.seat_seeds().iter().position(|s| *s == bob).unwrap();
+    let rec = fixture_records()
+        .into_iter()
+        .find(|r| r.starts_with(&format!("@{seat}=")))
+        .unwrap();
+    assert!(
+        !ex.m.edit_key(seat, &rec),
+        "Bob's key record is not refused"
+    );
+    assert_eq!(ex.m.key_field(seat).record().as_deref(), Some(rec.as_str()));
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(
+        ex.m.minted().is_some(),
+        "real wallet mint {:?}",
+        ex.m.mint_shown().map(|s| s.panel().lines())
+    );
+    let letter = ex.m.seed_letter(bob).expect("Bob's letter");
+    let manifest = std::fs::read(closing_in_path(&ex).with_extension("kits.json")).unwrap();
+    let (_, items, _): (String, Vec<(String, String, String)>, Vec<String>) =
+        serde_json::from_slice(&manifest).unwrap();
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    (ex, dir, items, sha_hex(&manifest), letter)
+}
+
+/// architect-record-seed-backups-1204 (s1 I-3): a record seed's copy is settled either by a
+/// read in the sitting (a check) or by its holder's word (shown as such, never as a check).
+#[test]
+fn record_seed_copy_settles_by_read_or_holder_word() {
+    let (mut ex, _dir, items, hash, letter) = record_seat_minted();
+    ex.m.set_card_checked(true);
+    let slot = format!("seed {letter}");
+    let r = items
+        .iter()
+        .position(|(_, _, v)| *v == slot)
+        .expect("the record seed's slot is in the inventory");
+    let card = items
+        .iter()
+        .position(|(_, _, v)| v.starts_with("mr1"))
+        .unwrap();
+    let strings = ex.m.minted().unwrap().strings.clone();
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let put =
+        |v: serde_json::Value| std::fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+    let mut checks = vec![(true, false); items.len()];
+    // I-3: the sitting could only leave the record seed's copy pending: step 7 holds.
+    checks[r] = (false, false);
+    put(serde_json::json!([hash, "paper", checks, true]));
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.has_copy_checks());
+    assert!(!ex.m.backups_complete());
+    assert!(!ex.m.open_step(8), "a pending copy holds step 7");
+    assert_eq!(
+        ex.m.receive_wait_for(&strings),
+        Some(ex.m.late_receive_wait(0))
+    );
+    // Route B: the holder's word settles that copy, shown as the holder's word.
+    let mut attested = vec![false; items.len()];
+    attested[r] = true;
+    put(serde_json::json!([hash, "paper", checks, true, attested]));
+    assert!(
+        ex.m.read_backup_progress(),
+        "a report with the holder's word is read"
+    );
+    assert!(!ex.m.backups_complete(), "the holder's word is not a check");
+    assert!(ex.m.open_step(8), "step 7 completes on the holder's word");
+    assert_eq!(
+        ex.m.receive_wait_for(&strings),
+        Some(ex.m.late_receive_wait(1))
+    );
+    let progress = ex.m.backup_progress();
+    assert!(
+        progress.contains(&format!(
+            "Bob's kit · Seed {letter} plate, Bob's kit — Paper confirmed by its holder, not checked · Steel not requested"
+        )),
+        "{progress:#?}"
+    );
+    let (rows, _) = ex.m.closing_checklist();
+    assert!(
+        rows.iter().any(|row| row
+            .line
+            .starts_with("`verify --keys` is part of minting for every card")),
+        "the record seed's plate was not checked against the card"
+    );
+    // The holder's word on a copy that is not a record seed's: the report is refused.
+    let mut wrong = attested.clone();
+    wrong[card] = true;
+    put(serde_json::json!([hash, "paper", checks, true, wrong]));
+    assert!(!ex.m.read_backup_progress());
+    // Route A: the sitting read the record seed's copy: a check like the others.
+    checks[r] = (true, false);
+    put(serde_json::json!([hash, "paper", checks, true]));
+    assert!(ex.m.read_backup_progress());
+    assert!(ex.m.backups_complete());
+    assert!(ex.m.open_step(8));
+    assert!(ex.m.backup_progress().contains(&format!(
+        "Bob's kit · Seed {letter} plate, Bob's kit — Paper verified · Steel not requested"
+    )));
+}
+
+/// architect-record-seed-backups-1204: a draft keeps the holder's word, and a draft saved
+/// before it (a four-element report) still loads its checks.
+#[test]
+fn record_seed_holder_word_survives_a_draft() {
+    let (mut ex, _dir, items, hash, letter) = record_seat_minted();
+    ex.m.set_card_checked(true);
+    let r = items
+        .iter()
+        .position(|(_, _, v)| *v == format!("seed {letter}"))
+        .unwrap();
+    let file = closing_out_path(&ex).with_extension("backups.json");
+    let mut checks = vec![(true, false); items.len()];
+    checks[r] = (false, false);
+    let mut attested = vec![false; items.len()];
+    attested[r] = true;
+    std::fs::write(
+        &file,
+        serde_json::to_vec(&serde_json::json!([hash, "paper", checks, true, attested])).unwrap(),
+    )
+    .unwrap();
+    assert!(ex.m.read_backup_progress());
+    let draft = ex.m.to_draft();
+    let mut v: serde_json::Value = serde_json::from_slice(&draft).unwrap();
+    assert_eq!(
+        v["sitting"]["hot"]["backups"],
+        serde_json::json!([hash, "paper", checks, true, attested]),
+        "the draft keeps the holder's word"
+    );
+    // A draft from before: four elements. It loads, and keeps its checks with no holder's word.
+    let mut old = checks.clone();
+    old[r] = (true, false);
+    v["sitting"]["hot"]["backups"] = serde_json::json!([hash, "paper", old, true]);
+    let mut m3 = CreateModel::new();
+    assert!(m3.from_draft(&serde_json::to_vec(&v).unwrap()));
+    let again: serde_json::Value = serde_json::from_slice(&m3.to_draft()).unwrap();
+    assert_eq!(
+        again["sitting"]["hot"]["backups"],
+        serde_json::json!([hash, "paper", old, true, vec![false; items.len()]]),
+        "an old draft's report still loads"
+    );
 }

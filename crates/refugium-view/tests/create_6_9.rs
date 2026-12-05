@@ -245,7 +245,7 @@ fn c69p_a_end_note_text_gone() {
     const Q5: &str = "Create ends here in this version";
     const Q6: &str = "Engraving, the closing sitting, signer registration";
     const Q7: &str = "Next, on the offline computer: engrave each plate";
-    const T42: &str = "Next: engrave each plate, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+    const T42: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
     const T43: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
     let preset = preset_minted();
     let bmo = bmo_minted();
