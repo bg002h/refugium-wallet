@@ -3741,6 +3741,31 @@ fn w2_closing_record_seat() {
 }
 
 #[test]
+fn handback_retry_preserves_verified_wallet() {
+    let (mut ex, dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.exchange_complete());
+
+    let before = draft_json(&ex.m);
+    let accepted = ex.m.handback_bytes().unwrap().to_vec();
+    let retry = dir.path().join("retry.txt");
+    std::fs::write(&retry, &accepted[..accepted.len() / 2]).unwrap();
+    assert!(matches!(
+        ex.m.read_handback(Some(&retry)),
+        ReadOutcome::Refused(_)
+    ));
+    assert_eq!(draft_json(&ex.m), before);
+    std::fs::write(&retry, accepted).unwrap();
+    assert_eq!(ex.m.read_handback(Some(&retry)), ReadOutcome::Read);
+    assert_eq!(draft_json(&ex.m), before);
+    assert!(ex.m.exchange_complete());
+}
+
+#[test]
 fn w2_closing_reset_on_remint() {
     // A second card is not the checked one: W2-C-05, the watch choice and the account go.
     let (mut ex, _dir) = hot_example();

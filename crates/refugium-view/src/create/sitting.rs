@@ -1121,6 +1121,10 @@ impl CreateModel {
                 &[("<path>", &shown), ("<what differs>", &what)],
             ));
         }
+        // Re-delivery of the accepted file must preserve the wallet and its checks.
+        if self.handback_bytes() == Some(bytes.as_slice()) {
+            return ReadOutcome::Read;
+        }
         self.sitting.advance_after_read =
             self.current_step() == self.seat_step() && self.minted().is_none();
         self.keep_handback(&plan, &hb, bytes);
