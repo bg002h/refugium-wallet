@@ -311,6 +311,8 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         slot = "root 1" if match[1] == "A" else f"key {match[1]}"
         return PASSWORD if slot in yes else ""
 
+    external_checks = {}
+
     def verify_photo(wrong, source=photo):
         keys("f")
         wait("JPEG or PNG")
@@ -327,6 +329,14 @@ def run(work, binaries, layout, cleanup, public_demo=None):
                 return False
             if "CREATOR SHEET VERIFIED" in state:
                 return True
+            check = re.search(
+                r"Scan the independently confirmed seat check for @(\d+)", state
+            )
+            if check and last != check[0]:
+                last = check[0]
+                paste(external_checks[int(check[1])])
+                keys("Enter")
+                continue
             prompts = slot_prompt.findall(state)
             if prompts and prompts[-1] != last:
                 last = prompts[-1]
@@ -345,24 +355,43 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         raise RuntimeError("Photo readback did not finish")
 
     native = work / "native-plates.png"
-    if layout != "external":
-        keys("n")
-        wait("Native plates")
-        wait("QR codes are in this frame")
-        time.sleep(0.35)
-        command(["import", "-silent", "-window", wid, str(native)], env=xenv)
-        # Confirm the screenshot physically contains only the native records.
-        xml = command(["zbarimg", "--quiet", "--xml", str(native)], stderr=sp.DEVNULL)
-        decoded = [x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")]
-        assert decoded and all(s.startswith(("ms1", "mr1", "@")) for s in decoded)
-        assert any(s.startswith("mr1") for s in decoded)
-        assert verify_photo(False, native)
+    if layout == "external":
+        assert verify_photo(False)
         keys("Enter")
-        wait("Native plates")
-        keys("n")
-        wait("Recovery data")
-        if public_demo:
-            shutil.copyfile(native, public_demo / "08-native-plates.png")
+        wait(title)
+        # Oracle for this drill only: take the previously verified checks from the
+        # full backup. Never compute the expected answer from the loose MK1 plate.
+        xml = command(["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL)
+        parts = sorted(
+            x.text.split("\n", 1)
+            for x in ET.fromstring(xml).iter()
+            if x.tag.endswith("}data") and x.text.startswith("refugium-sheet-v1 ")
+        )
+        records = json.loads("".join(body for _, body in parts))["public_records"]
+        external_checks = {
+            1: next(
+                line
+                for line in records
+                if line.startswith("--seat-check ") and ":@1=" in line
+            )
+        }
+    keys("n")
+    wait("Native plates")
+    wait("QR codes are in this frame")
+    time.sleep(0.35)
+    command(["import", "-silent", "-window", wid, str(native)], env=xenv)
+    # Confirm the screenshot physically contains only the native records.
+    xml = command(["zbarimg", "--quiet", "--xml", str(native)], stderr=sp.DEVNULL)
+    decoded = [x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")]
+    assert decoded and all(s.startswith(("ms1", "mr1", "@")) for s in decoded)
+    assert any(s.startswith("mr1") for s in decoded)
+    assert verify_photo(False, native)
+    keys("Enter")
+    wait("Native plates")
+    keys("n")
+    wait("Recovery data")
+    if public_demo:
+        shutil.copyfile(native, public_demo / "08-native-plates.png")
 
     def capture(name):
         time.sleep(0.35)
@@ -546,40 +575,43 @@ def run(work, binaries, layout, cleanup, public_demo=None):
     assert identity[1] == recovered_identity
     assert photo_sha == hashlib.sha256(photo.read_bytes()).digest()
     assert child.exitstatus == 0 and (work / "restored-public.txt").stat().st_size > 0
-    if layout != "external":
-        native_kit = work / "native-public.txt"
-        child = pexpect.spawn(
-            str(helper),
+    native_kit = work / "native-public.txt"
+    child = pexpect.spawn(
+        str(helper),
+        [
+            "restore-sheet",
+            "--network",
+            "signet",
+            "--photo",
+            str(native),
+            "--public-out",
+            str(native_kit),
+        ],
+        env=dict(env, XDG_RUNTIME_DIR=str(work)),
+        encoding="utf-8",
+        timeout=40,
+    )
+    while True:
+        idx = child.expect(
             [
-                "restore-sheet",
-                "--network",
-                "signet",
-                "--photo",
-                str(native),
-                "--public-out",
-                str(native_kit),
-            ],
-            env=dict(env, XDG_RUNTIME_DIR=str(work)),
-            encoding="utf-8",
-            timeout=40,
+                "press Enter to go on",
+                r"Passphrase for (scanned MS1 \d+ \(letter [A-P]\)|root-grown key [A-P])",
+                r"Independent seat check for @(\d+) of set",
+                pexpect.EOF,
+            ]
         )
-        while True:
-            idx = child.expect(
-                [
-                    "press Enter to go on",
-                    r"Passphrase for (scanned MS1 \d+ \(letter [A-P]\)|root-grown key [A-P])",
-                    pexpect.EOF,
-                ]
-            )
-            if idx == 2:
-                break
-            child.sendline(native_password(child.match[1]) if idx == 1 else "")
-        child.close()
-        assert child.exitstatus == 0
-        assert native_kit.read_bytes() == (work / "restored-public.txt").read_bytes()
-        print(
-            "Native-only screenshot reproduced the manifest-backed public kit byte for byte."
-        )
+        if idx == 3:
+            break
+        if idx == 2:
+            child.sendline(external_checks[int(child.match[1])])
+            continue
+        child.sendline(native_password(child.match[1]) if idx == 1 else "")
+    child.close()
+    assert child.exitstatus == 0
+    assert native_kit.read_bytes() == (work / "restored-public.txt").read_bytes()
+    print(
+        "Native-only screenshot reproduced the manifest-backed public kit byte for byte."
+    )
     if public_demo:
         missing_network = work / "implicit-network.txt"
         no_net = pexpect.spawn(
@@ -595,11 +627,23 @@ def run(work, binaries, layout, cleanup, public_demo=None):
             encoding="utf-8",
             timeout=40,
         )
-        while (
-            no_net.expect(["press Enter to go on", "require an explicit --network"])
-            == 0
-        ):
-            no_net.sendline()
+        # The legacy default is main for manifest restores. An online host may
+        # refuse at preflight before the native reader checks the absent network.
+        while True:
+            gate = no_net.expect(
+                [
+                    "press Enter to go on",
+                    "require an explicit --network",
+                    "type the sentence above exactly",
+                    "type this phrase: ACCEPT MEMORY RISK",
+                ]
+            )
+            if gate == 0:
+                no_net.sendline()
+                continue
+            if gate != 1:
+                no_net.sendline("stop")
+            break
         no_net.expect(pexpect.EOF)
         no_net.close()
         assert no_net.exitstatus != 0 and not missing_network.exists()
