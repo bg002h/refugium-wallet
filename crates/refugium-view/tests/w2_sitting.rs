@@ -5001,6 +5001,16 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
     assert_eq!(a["names"]["creator"], "Alice");
     assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let mut duplicate = handback::parse(h.as_bytes()).unwrap();
+    duplicate.keys[1].records[0].xpub = duplicate.keys[0].records[0].xpub.clone();
+    let duplicate = String::from_utf8(handback::write(&duplicate)).unwrap();
+    assert!(
+        CreateModel::offline_request(&a, Some(&duplicate))
+            .unwrap_err()
+            .to_lowercase()
+            .contains("same signing public key")
+    );
+    assert!(ex.m.minted().is_none());
     let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
     assert!(ex.m.import_offline_result(&packet).is_err());
     ex.m.compare_offline_result(&format!(
@@ -5044,7 +5054,7 @@ fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -
     let epoch = mr_codec::api::first_receivable_epoch(
         FirstReceivableEpochRequest {
             card: cards.clone(),
-            tip: tip.clone(),
+            tip,
             ..Default::default()
         },
         MrNetwork::Signet,
@@ -5063,7 +5073,7 @@ fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -
                     keys: keys.clone(),
                     ..Default::default()
                 },
-                tip: tip.clone(),
+                tip,
                 epoch,
                 index,
                 change,
