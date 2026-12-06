@@ -129,10 +129,7 @@ impl CreateModel {
             return false;
         };
         let path = path.with_extension("backups.json");
-        if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 131_072) {
-            return false;
-        }
-        let Ok(bytes) = std::fs::read(path) else {
+        let Ok(bytes) = super::sitting::read_regular_bounded(&path, 131_072) else {
             return false;
         };
         let Some(report) = serde_json::from_slice(&bytes).ok().and_then(parse_receipt) else {

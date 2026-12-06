@@ -5106,9 +5106,25 @@ fn offline_sitting_journey() {
     let draft = dir.join("desktop.json");
     if draft.exists() {
         let mut m = CreateModel::new();
-        assert!(m.from_draft(&std::fs::read(draft).unwrap()));
+        assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         assert!(m.minted().is_none());
         let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
+        if std::env::var("REFUGIUM_JOURNEY_LAYOUT").as_deref() == Ok("draws") {
+            // Interrupt local publication, then reopen the saved approval and retry.
+            let (input, _) = m.sit_command().unwrap().closing.unwrap();
+            let inventory = input.with_extension("holder-kits.json");
+            let retained = dir.join("original-holders.json");
+            std::fs::rename(&inventory, &retained).unwrap();
+            std::fs::create_dir(&inventory).unwrap();
+            m.compare_offline_result(&comparison);
+            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
+            assert!(m.minted().is_none());
+            assert!(m.plate_states().is_empty());
+            std::fs::remove_dir(&inventory).unwrap();
+            std::fs::rename(retained, inventory).unwrap();
+            m = CreateModel::new();
+            assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
+        }
         m.compare_offline_result(&comparison);
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         let result: serde_json::Value =
@@ -5119,6 +5135,11 @@ fn offline_sitting_journey() {
             result["digest"].as_str().unwrap()
         );
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        assert_eq!(m.read_closing_result(), ClosingRead::Pass);
+        assert!(m.read_creator_check());
+        assert!(m.plate_states().values().any(|v| *v == "sheet"));
+        assert!(m.plate_warnings().is_empty());
+        assert!(!m.backups_complete());
         let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
         let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
         let public = std::fs::read_to_string(dir.join("restored-public.txt")).unwrap();
@@ -5197,5 +5218,10 @@ fn offline_sitting_journey() {
     };
     let v = m.preview_offline_sitting(tip).unwrap();
     m.accept_offline_preview(&v).unwrap();
+    std::fs::write(
+        dir.join("helper-args.json"),
+        serde_json::to_vec(&m.sit_command().unwrap().args()).unwrap(),
+    )
+    .unwrap();
     std::fs::write(draft, m.to_draft()).unwrap();
 }

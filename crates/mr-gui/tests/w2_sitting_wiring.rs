@@ -2679,11 +2679,24 @@ mod fresh;
 #[test]
 fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_off_the_desktop() {
     let r = rig_with_example(Platform::Other);
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1280.0, 720.0));
+    let visible_action = |label: &str| {
+        settle(&r.app);
+        let button = common::by_label(&r.app, label);
+        let top = button.absolute_position().y;
+        assert!(
+            top >= 0.0 && top + button.size().height <= 720.0,
+            "{label} at {top}"
+        );
+    };
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
+    visible_action("Review offline wallet");
     b.invoke_set_sibling(true);
     b.invoke_review_offline("200000".into(), "1790985400".into());
     assert!(
@@ -2691,6 +2704,7 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         "{}",
         b.get_offline_message()
     );
+    visible_action("Approve and start sitting");
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)

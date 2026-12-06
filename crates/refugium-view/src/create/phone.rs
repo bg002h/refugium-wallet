@@ -713,7 +713,7 @@ impl CreateModel {
         let unread = |why: String| {
             ClosingRead::Refused(fill(W2_C_03, &[("<path>", &shown), ("<os error>", &why)]))
         };
-        let refused = match std::fs::read(&out) {
+        let refused = match super::sitting::read_regular_bounded(&out, 1_048_576) {
             Err(err) => unread(err.to_string()),
             Ok(bytes) => match closing::parse_i9(&bytes) {
                 Err(err) => unread(err.to_string()),

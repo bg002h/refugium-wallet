@@ -146,6 +146,8 @@ def run(work, binaries, layout, cleanup):
         LIBGL_ALWAYS_SOFTWARE="1",
     )
     xenv.pop("WAYLAND_DISPLAY", None)
+    gui_args = json.loads((work / "helper-args.json").read_text())
+    assert gui_args[gui_args.index("--plan") + 1] == str(approval)
     args = [
         "env",
         "-u",
@@ -155,15 +157,7 @@ def run(work, binaries, layout, cleanup):
         f"XDG_STATE_HOME={work}/state",
         "LANG=C.UTF-8",
         str(helper),
-        "sit",
-        "--plan",
-        str(approval),
-        "--hand-back",
-        str(work / "public-keys.txt"),
-        "--closing-in",
-        str(work / "in.txt"),
-        "--closing-out",
-        str(work / "out.txt"),
+        *gui_args,
     ]
     command(
         tm
@@ -342,7 +336,7 @@ def run(work, binaries, layout, cleanup):
         holder = wait(f"Holder kit: {name}")
         assert other not in holder
     # Block the final public transfer after preparation, then retry with the same wallet.
-    collision = work / "out.txt"
+    collision = Path(gui_args[gui_args.index("--closing-out") + 1])
     if layout == "draws":
         collision.mkdir()
     keys("Enter")

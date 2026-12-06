@@ -4123,56 +4123,52 @@ export component SittingGuide inherits Modal {
             clicked => { root.show-plan = !root.show-plan; }
         }
     }
-    if !root.show-plan && CreateBridge.offline-review == "": ScrollView {
-        height: max(120px, root.height - 180px);
-        content-width: max(self.visible-width, 730px);
-        content-height: drawing.height;
-        drawing := Image {
-            width: parent.content-width;
-            height: self.width * CreateBridge.sitting-map.height / max(1,CreateBridge.sitting-map.width);
-            source: CreateBridge.sitting-map;
-            accessible-role: image;
-            accessible-label: "Seed family tree and public key connections for your plan. Choose View as text for the full relationships.";
-        }
-    }
-    if root.show-plan && CreateBridge.offline-review == "": ScrollView {
-        height: max(120px, root.height - 180px);
+    ScrollView {
+        height: max(120px, root.height - 190px);
         content-width: self.visible-width;
-        content-height: sheet.height;
-        sheet := VerticalLayout {
+        content-height: guide.height;
+        guide := VerticalLayout {
+            min-width: 0px;
             width: parent.width;
             height: self.preferred-height;
             padding-right: Theme.sp-16;
             spacing: Theme.sp-12;
-            RowTitle { text: "Your seeds, keys and refuges"; }
-            if CreateBridge.sitting-guide-paths.length == 0: Body { text: "The diagram is unavailable for this export."; }
-            for path in CreateBridge.sitting-guide-paths: VerticalLayout {
-                Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
+            if !root.show-plan && CreateBridge.offline-review == "": Image {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                height: self.width * CreateBridge.sitting-map.height / max(1, CreateBridge.sitting-map.width);
+                source: CreateBridge.sitting-map;
+                accessible-role: image;
+                accessible-label: "Seed family tree and public key connections for your plan. Choose View as text for the full relationships.";
             }
-            RowTitle { text: "Planned public plates by kit"; }
-            for line in CreateBridge.sitting-kit-lines: Body { text: line; }
-            if CreateBridge.sitting-guide-paths.length > 0: Body {
-                text: "The hand-back returns public key records to the wallet. Private seed words stay in the sitting. The public kit uses MR1 for wallet policy and MK1 for public keys.";
+            if root.show-plan && CreateBridge.offline-review == "": VerticalLayout {
+                RowTitle { text: "Your seeds, keys and refuges"; }
+                if CreateBridge.sitting-guide-paths.length == 0: Body { text: "The diagram is unavailable for this export."; }
+                for path in CreateBridge.sitting-guide-paths: VerticalLayout {
+                    Body { text: path.holder + " · " + path.source + "\n" + path.key + " · " + path.plate + "\n" + path.destination; }
+                }
+                RowTitle { text: "Planned public plates by kit"; }
+                for line in CreateBridge.sitting-kit-lines: Body { text: line; }
+                if CreateBridge.sitting-guide-paths.length > 0: Body {
+                    text: "The hand-back returns public key records to the wallet. Private seed words stay in the sitting. The public kit uses MR1 for wallet policy and MK1 for public keys.";
+                }
             }
+            if CreateBridge.offline-review != "": Body { text: CreateBridge.offline-review; }
+            if CreateBridge.offline-review == "": VerticalLayout {
+                Body { text: "Offline wallet finalization uses this network’s block height and median block time. Enter a trusted reference if the node is disconnected."; }
+                HorizontalLayout {
+                    GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
+                    GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
+                }
+                TickBox { label: CreateBridge.sibling-label; checked: CreateBridge.sibling; toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); } }
+                for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
+            }
+            if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft and compare the public result fingerprint from the offline display."; }
+            if CreateBridge.offline-message != "": Body { text: CreateBridge.offline-message; }
+            if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
         }
     }
-    if CreateBridge.offline-review != "": ScrollView {
-        content-width: self.visible-width;
-        content-height: reviewed.preferred-height;
-        reviewed := Body { width: parent.width; text: CreateBridge.offline-review; }
-    }
-    if CreateBridge.offline-review == "": VerticalLayout {
-        Body { text: "Offline wallet finalization uses this network’s block height and median block time. Enter a trusted reference if the node is disconnected."; }
-        HorizontalLayout {
-            GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
-            GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
-        }
-        TickBox { label: CreateBridge.sibling-label; checked: CreateBridge.sibling; toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); } }
-        for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
-    }
-    if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft and compare the public result fingerprint from the offline display."; }
-    if CreateBridge.offline-message != "": Body { text: CreateBridge.offline-message; }
-    if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
     HorizontalLayout {
         spacing: Theme.sp-12;
         IceButton { label: "Back to setup"; clicked => { root.cancel(); } }

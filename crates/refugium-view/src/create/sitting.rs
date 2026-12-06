@@ -977,7 +977,7 @@ impl CreateModel {
             return Ok(cmd);
         }
         for (path, bytes) in [(&cmd.plan, &e.bytes), (&cmd.hand_back, &r.bytes)] {
-            match std::fs::read(path) {
+            match read_capped(path) {
                 Ok(have) if &have == bytes => {}
                 Ok(_) => {
                     let name = path
@@ -2023,6 +2023,11 @@ const HANDBACK_MAX_BYTES: u64 = 1_048_576;
 
 /// Read a bounded regular file. On Unix, reject symlinks and open nonblocking so a FIFO cannot stall the GUI.
 fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_regular_bounded(path, HANDBACK_MAX_BYTES)
+}
+
+/// Refuse non-file input without blocking the GUI. Enforce the byte limit on the opened file.
+pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
@@ -2036,9 +2041,13 @@ fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
         return Err(std::io::Error::other("not a regular file"));
     }
     let mut v = Vec::new();
-    f.take(HANDBACK_MAX_BYTES + 1).read_to_end(&mut v)?;
-    if v.len() as u64 > HANDBACK_MAX_BYTES {
-        return Err(std::io::Error::other("file is larger than 1,048,576 bytes"));
+    f.take(limit + 1).read_to_end(&mut v)?;
+    if v.len() as u64 > limit {
+        return Err(std::io::Error::other(if limit == HANDBACK_MAX_BYTES {
+            "file is larger than 1,048,576 bytes".to_owned()
+        } else {
+            format!("file is larger than {limit} bytes")
+        }));
     }
     Ok(v)
 }
