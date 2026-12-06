@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise a fresh signet sitting, one real terminal screenshot, and a new desktop importer.
 
-Usage: offline-sitting-journey.py /path/to/paired/linux/bin [draws|root|external]
+Usage: offline-sitting-journey.py /path/to/paired/linux/bin [draws|root|external|brian-liz]
 Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, Alacritty, ImageMagick and pexpect.
 Only disposable test secrets are used. The private image exists only in a private tmpfs directory.
 """
@@ -35,9 +35,11 @@ def executable(name, store_glob):
     return str(found)
 
 
-def run(work, binaries, layout, cleanup, public_demo=None):
+def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
     # Only the isolated public drill can export screenshots. The regular drill
     # keeps its independently generated test secrets inside the temporary directory.
+    preset = layout == "brian-liz"
+    heir = "Liz" if preset else "Robin"
     choose_roll = secrets.choice
     if public_demo:
         public_demo.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -65,10 +67,6 @@ def run(work, binaries, layout, cleanup, public_demo=None):
     def desktop():
         sp.run(driver, cwd=REPO, env=env, check=True)
 
-    desktop()
-    (approval,) = work.glob("refugium-approval-*.json")
-    assert json.loads(approval.read_text())["network"] == "signet"
-    assert not list(work.glob("*closing*")) and not list(work.glob("*result*"))
     helper = binaries / "mr-sitting"
     socket = str(work / "tmux")
     tm = ["tmux", "-S", socket]
@@ -154,8 +152,19 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         LIBGL_ALWAYS_SOFTWARE="1",
     )
     xenv.pop("WAYLAND_DISPLAY", None)
+    window = None
+    if gui:
+        from offline_sitting_gui import Desktop
+
+        window = Desktop(work, binaries, xenv, xdotool, cleanup)
+        window.begin()
+    else:
+        desktop()
+    (approval,) = work.glob("refugium-approval-*.json")
+    assert json.loads(approval.read_text())["network"] == "signet"
+    assert not list(work.glob("*closing*")) and not list(work.glob("*result*"))
     gui_args = json.loads((work / "helper-args.json").read_text())
-    assert gui_args[gui_args.index("--plan") + 1] == str(approval)
+    assert Path(gui_args[gui_args.index("--plan") + 1]).samefile(approval)
     args = [
         "env",
         "-u",
@@ -167,22 +176,23 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         str(helper),
         *gui_args,
     ]
-    command(
-        tm
-        + [
-            "-f",
-            "/dev/null",
-            "new-session",
-            "-d",
-            "-x",
-            "330",
-            "-y",
-            "98",
-            "-s",
-            "walk",
-            shlex.join(args),
-        ]
-    )
+    if not gui:
+        command(
+            tm
+            + [
+                "-f",
+                "/dev/null",
+                "new-session",
+                "-d",
+                "-x",
+                "330",
+                "-y",
+                "98",
+                "-s",
+                "walk",
+                shlex.join(args),
+            ]
+        )
     cleanup.callback(
         lambda: sp.run(
             tm + ["kill-server"], check=False, stdout=sp.DEVNULL, stderr=sp.DEVNULL
@@ -215,14 +225,20 @@ def run(work, binaries, layout, cleanup, public_demo=None):
 
     yes = set()
     roll_count = 0
-    chose = False
+    password_choices = 0
+    saw_brian = False
+    saw_liz = False
     last_step = None
     for _ in range(85):
         state = screen()
+        if preset:
+            saw_brian |= bool(re.search(r"seed b.{0,40}brian", state, re.IGNORECASE))
+            saw_liz |= bool(re.search(r"seed c.{0,40}liz", state, re.IGNORECASE))
         marker = next(
             (
                 m
                 for m in (
+                    "Create your backups",
                     "Enter to continue to mint",
                     "Confirm seed passphrase",
                     "Enter seed passphrase",
@@ -247,7 +263,10 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         if marker != last_step:
             print("Sitting step:", marker, flush=True)
             last_step = marker
-        if "Enter to continue to mint" in state:
+        if (
+            "create your backups" in state.lower()
+            or "Enter to continue to mint" in state
+        ):
             break
         if "Roll one die" in state:
             paste("".join(choose_roll("123456") for _ in range(230)))
@@ -258,19 +277,21 @@ def run(work, binaries, layout, cleanup, public_demo=None):
             continue
         if "Choose seed passphrase" in state:
             # Equip the first drawn key or the root with a password.
-            if not chose:
+            if not preset and password_choices == 0:
                 keys("y")
                 yes.add("root 1" if layout == "root" else "key B")
-                chose = True
             else:
                 keys("n")
+            password_choices += 1
             continue
         if "Enter seed passphrase" in state or "Confirm seed passphrase" in state:
             paste(PASSWORD)
         keys("Enter")
     else:
         raise RuntimeError("Seed creation did not reach the creator sheet")
-    assert chose and roll_count
+    assert password_choices and roll_count
+    if preset:
+        assert saw_brian and saw_liz and password_choices == 2 and not yes
     keys("Enter")
     title = "EXTERNAL SIGNING KEYS" if layout == "external" else "ALL HOLDERS"
     for _ in range(80):
@@ -285,7 +306,7 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         else:
             time.sleep(0.15)
     s = wait(title)
-    for name in ("Brian", "Robin") if layout != "external" else ("Brian",):
+    for name in ("Brian", heir) if layout != "external" else ("Brian",):
         assert name in s
     photo = work / "creator.png"
     wid = (
@@ -313,7 +334,7 @@ def run(work, binaries, layout, cleanup, public_demo=None):
 
     external_checks = {}
 
-    def verify_photo(wrong, source=photo):
+    def verify_photo(wrong=False, source=photo, holder=False):
         keys("f")
         wait("JPEG or PNG")
         paste(str(source))
@@ -325,9 +346,11 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         last = None
         while time.monotonic() < deadline:
             state = screen()
-            if "CREATOR SHEET NOT VERIFIED" in state:
+            if (
+                "HOLDER KIT NOT VERIFIED" if holder else "CREATOR SHEET NOT VERIFIED"
+            ) in state:
                 return False
-            if "CREATOR SHEET VERIFIED" in state:
+            if ("HOLDER KIT VERIFIED" if holder else "CREATOR SHEET VERIFIED") in state:
                 return True
             check = re.search(
                 r"Scan the independently confirmed seat check for @(\d+)", state
@@ -342,17 +365,60 @@ def run(work, binaries, layout, cleanup, public_demo=None):
                 last = prompts[-1]
                 password = (
                     native_password(last)
-                    if source != photo
+                    if source != photo and not holder
                     else PASSWORD
                     if last in yes
                     else ""
                 )
-                if password:
+                # An empty-password wallet still needs to reject an unrelated password.
+                if wrong or password:
                     paste("incorrect public test value" if wrong else password)
                 keys("Enter")
             else:
                 time.sleep(0.1)
         raise RuntimeError("Photo readback did not finish")
+
+    if preset:
+        # Decode exactly what the physical creator backup contains. Deliberately
+        # omit one seed and damage another; verification must keep the good input.
+        xml = command(["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL)
+        codes = [x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")]
+        seeds = sorted(code for code in codes if code.startswith("ms1"))
+        assert len(seeds) == 3
+        damaged = seeds[0][:22] + seeds[0][26:]
+        batch = [code for code in reversed(codes) if code not in seeds[:2]]
+        batch.extend([damaged, seeds[2]])
+        keys("s")
+        wait("Enter ends a record")
+        paste("\n".join(batch) + "\n")
+        keys("Enter")
+        wait("CORRECTION NEEDED")
+        assert not list(work.glob("refugium-result-*.json"))
+        paste(seeds[0] + "\n")
+        keys("Enter")
+        wait("Still needed")
+        assert not list(work.glob("refugium-result-*.json"))
+        paste(seeds[1] + "\n")
+        keys("Enter")
+        last_prompt = None
+        for _ in range(120):
+            state = screen()
+            if "CREATOR SHEET VERIFIED" in state:
+                break
+            prompts = re.findall(r"Type the passphrase for (root 1|key [BC])", state)
+            if prompts and last_prompt != prompts[-1]:
+                last_prompt = prompts[-1]
+                keys("Enter")
+            else:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("Complete reread failed to verify the creator backup")
+        keys("Enter")
+        wait(title)
+        print(
+            "Unordered duplicate scans retained. Correction required a clean reread; missing seed remained pending.",
+            flush=True,
+        )
 
     native = work / "native-plates.png"
     if layout == "external":
@@ -435,12 +501,14 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         damaged = seeds[0][:22] + seeds[0][26:]
         paste("\n".join([*metadata, *public, damaged, damaged]) + "\n")
         keys("C-d")
+        wait("CORRECTION NEEDED")
+        paste(seeds[0] + "\n")
+        keys("C-d")
         wait("Still needed:")
         capture("02-missing")
         paste(seeds[1] + "\n")
         keys("C-d")
         answer_scanned_sheet()
-        wait("Repaired 1")
         capture("03-repaired")
         keys("Enter")
         wait(title)
@@ -510,7 +578,7 @@ def run(work, binaries, layout, cleanup, public_demo=None):
     (work / "offline-comparison.txt").write_text(identity[1])
     keys("Enter")
     wait(title)
-    for name, other in [("Brian", "Robin"), ("Robin", "Brian")]:
+    for name, other in [("Brian", heir), (heir, "Brian")]:
         print("Opening kit for", name, flush=True)
         keys("h")
         wait("Type show")
@@ -520,13 +588,60 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         assert other not in holder
         if public_demo:
             capture("07-kit-" + name.lower())
+        if preset:
+            holder_photo = work / f"{name}-kit.png"
+            wait("QR codes are in this frame")
+            time.sleep(0.35)
+            command(["import", "-silent", "-window", wid, str(holder_photo)], env=xenv)
+            if name == heir:
+                assert not verify_photo(source=work / "Brian-kit.png", holder=True), (
+                    "Brian's kit passed as Liz's"
+                )
+                keys("Enter")
+                wait(f"Holder kit: {name}")
+            assert verify_photo(source=holder_photo, holder=True), (
+                f"{name}'s kit failed in the sitting"
+            )
+            keys("Enter")
+            wait(f"Holder kit: {name}")
+            check = pexpect.spawn(
+                str(helper),
+                [
+                    "restore-sheet",
+                    "--holder",
+                    "--network",
+                    "signet",
+                    "--photo",
+                    str(holder_photo),
+                ],
+                env=dict(env, XDG_RUNTIME_DIR=str(work)),
+                encoding="utf-8",
+                timeout=45,
+            )
+            verified = False
+            while True:
+                gate = check.expect(
+                    [
+                        "press Enter to go on",
+                        "Passphrase for ",
+                        "all included signing-key records reproduced",
+                        pexpect.EOF,
+                    ]
+                )
+                if gate == 3:
+                    break
+                if gate == 2:
+                    verified = True
+                else:
+                    check.sendline()
+            check.close()
+            assert verified and check.exitstatus == 0, (
+                f"{name}'s individual backup did not verify"
+            )
     # Block the final public transfer after preparation, then retry with the same wallet.
     collision = Path(gui_args[gui_args.index("--closing-out") + 1])
     if layout == "draws":
         collision.mkdir()
-    keys("Enter")
-    wait("type finish")
-    paste("finish")
     keys("Enter")
     if layout == "draws":
         wait("Public transfer pending")
@@ -707,28 +822,48 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         print(
             "Public-only scanner required independent checks and refused a mismatched seat without writing a kit."
         )
+    if window:
+        window.accept()
     desktop()
     if public_demo:
         assert not list(work.rglob("*.html")), (
             "Terminal journey unexpectedly created a recovery HTML file"
         )
-    print(
-        f"{layout}: one screenshot verified in both processes; desktop import matched two receive and two change addresses."
-    )
+    if window:
+        assert (work / "reopen-wallet").is_file(), (
+            "The desktop test binary did not reopen the saved GUI wallet"
+        )
+        print(
+            f"{layout}: reloaded the saved GUI wallet and matched the minted card and digest; independent cold restore matched."
+        )
+    else:
+        print(
+            f"{layout}: one screenshot verified in both processes; desktop import matched two receive and two change addresses."
+        )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binaries", type=Path)
     parser.add_argument(
-        "layout", nargs="?", choices=["draws", "root", "external"], default="draws"
+        "layout",
+        nargs="?",
+        choices=["draws", "root", "external", "brian-liz"],
+        default="draws",
     )
     parser.add_argument(
         "--public-demo-dir",
         type=Path,
         help="Export this disposable, reproducible two-holder signet example to a new directory.",
     )
+    parser.add_argument(
+        "--gui",
+        action="store_true",
+        help="Run the Brian/Liz journey through the production GUI on a private X11 display (Linux, AT-SPI and Zenity).",
+    )
     args = parser.parse_args()
+    if args.gui and args.layout != "brian-liz":
+        parser.error("--gui exercises the Brian/Liz owner-and-heir preset")
     if args.public_demo_dir and args.layout != "draws":
         parser.error("The public example uses draws.")
     with (
@@ -741,4 +876,5 @@ if __name__ == "__main__":
             args.layout,
             cleanup,
             args.public_demo_dir.resolve() if args.public_demo_dir else None,
+            args.gui,
         )

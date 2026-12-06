@@ -5104,12 +5104,57 @@ fn offline_sitting_journey() {
     use refugium_view::create::RealApi;
     let dir = PathBuf::from(std::env::var_os("REFUGIUM_OFFLINE_JOURNEY").unwrap());
     let draft = dir.join("desktop.json");
+    let layout = std::env::var("REFUGIUM_JOURNEY_LAYOUT").unwrap();
+    if dir.join("gui-wallet").is_file() {
+        // The actual window still has its save locked. Reopen a copy of each
+        // atomic generation until the asynchronous save contains the minted item.
+        use refugium_view::saveload::file::{OpenFile, SaveServices};
+        use refugium_view::saveload::format::{KIND_CARD_DIGEST, KIND_CARD_TEXT, Password};
+        let svc = SaveServices::production();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(25);
+        let copy = dir.join("reopen-wallet");
+        let result_path = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("refugium-result-")
+            })
+            .unwrap();
+        let result: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(result_path).unwrap()).unwrap();
+        loop {
+            std::fs::copy(dir.join("gui-wallet"), &copy).unwrap();
+            let reopened = OpenFile::open(&svc, &copy, Password::new("")).unwrap();
+            if let Some(setup) = reopened.body().items.iter().find(|i| i.kind == 3) {
+                let record = |kind| {
+                    std::str::from_utf8(
+                        &setup.records.iter().find(|r| r.kind == kind).unwrap().data,
+                    )
+                    .unwrap()
+                };
+                assert_eq!(record(KIND_CARD_DIGEST), result["digest"].as_str().unwrap());
+                let cards = record(KIND_CARD_TEXT).lines().collect::<Vec<_>>();
+                assert_eq!(serde_json::json!(cards), result["card"]);
+                let mut restore = refugium_view::restore::RestoreModel::new();
+                assert!(restore.from_setup(&setup.records));
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "GUI save still contains only an unminted draft"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
     if draft.exists() {
         let mut m = CreateModel::new();
         assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         assert!(m.minted().is_none());
         let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
-        if std::env::var("REFUGIUM_JOURNEY_LAYOUT").as_deref() == Ok("draws") {
+        if layout == "draws" {
             // Interrupt local publication, then reopen the saved approval and retry.
             let (input, _) = m.sit_command().unwrap().closing.unwrap();
             let inventory = input.with_extension("holder-kits.json");
@@ -5126,6 +5171,12 @@ fn offline_sitting_journey() {
             assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         }
         m.compare_offline_result(&comparison);
+        if layout == "brian-liz" {
+            assert!(!m.sibling_tick());
+            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
+            assert!(m.minted().is_none());
+            m.set_sibling_tick(true);
+        }
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         let result: serde_json::Value =
             serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
@@ -5175,17 +5226,44 @@ fn offline_sitting_journey() {
         return;
     }
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(NOW);
-    let creator = m.people()[0];
-    m.set_person_name(creator, "Brian");
-    let heir = person(&mut m, "Robin", &[Role::Heir]);
-    let vault = m.add_refuge(Band::Vault).unwrap();
-    add_path(&mut m, vault, &[creator], PathKind::Multisig);
-    add_path(&mut m, vault, &[heir], PathKind::PrimaryHeir);
-    match std::env::var("REFUGIUM_JOURNEY_LAYOUT").as_deref() {
-        Ok("root") => all_to(&mut m, Make::Grown),
-        Ok("external") => {
+    let heir = if layout == "brian-liz" {
+        assert!(m.select_preset_for_sitting("owner-heir"));
+        assert!(m.open_step(2));
+        let [brian, liz] = m.people()[..] else {
+            panic!("expected two preset people")
+        };
+        m.set_person_name(brian, "Brian");
+        m.set_person_name(liz, "Liz");
+        assert!(m.open_step(3));
+        let [middle] = m.refuges()[..] else {
+            panic!("expected one configured refuge")
+        };
+        assert_eq!(m.refuge_band(middle), Some(Band::Middle));
+        assert_eq!(m.refuge_name(middle), "owner-heir");
+        assert_eq!(m.paths(middle).len(), 2);
+        let seeds = m.build_seeds();
+        assert_eq!(seeds.len(), 2);
+        for (s, person, letter) in [(seeds[0], brian, 'B'), (seeds[1], liz, 'C')] {
+            assert_eq!(s.person, person);
+            assert_eq!(m.seed_letter(s), Some(letter));
+            assert_eq!(m.seed_make(s), Some(Make::Grown));
+        }
+        liz
+    } else {
+        assert!(m.choose_build_my_own());
+        let creator = m.people()[0];
+        m.set_person_name(creator, "Brian");
+        let heir = person(&mut m, "Robin", &[Role::Heir]);
+        let vault = m.add_refuge(Band::Vault).unwrap();
+        add_path(&mut m, vault, &[creator], PathKind::Multisig);
+        add_path(&mut m, vault, &[heir], PathKind::PrimaryHeir);
+        heir
+    };
+    match layout.as_str() {
+        "brian-liz" => {}
+        "root" => all_to(&mut m, Make::Grown),
+        "external" => {
             all_to(&mut m, Make::Draws);
             m.set_seed_make(seed(heir, SeedKind::Heir), Make::Record);
             let external = mr_codec::seeds::Seed::from_entropy(
@@ -5206,7 +5284,11 @@ fn offline_sitting_journey() {
         _ => all_to(&mut m, Make::Draws),
     }
     assert!(m.open_step(4));
-    m.set_sibling_tick(true);
+    if layout == "brian-liz" {
+        assert!(!m.sibling_tick());
+    } else {
+        m.set_sibling_tick(true);
+    }
     m.choose_sitting_folder(dir.clone());
     assert!(matches!(
         m.export_plan(&idle_node(), &RealApi),
@@ -5217,6 +5299,10 @@ fn offline_sitting_journey() {
         mediantime: NOW - 600,
     };
     let v = m.preview_offline_sitting(tip).unwrap();
+    if layout == "brian-liz" {
+        assert_eq!(v["names"]["creator"], "Brian");
+        assert_eq!(v["names"]["heir1"], "Liz");
+    }
     m.accept_offline_preview(&v).unwrap();
     std::fs::write(
         dir.join("helper-args.json"),
