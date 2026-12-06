@@ -377,13 +377,19 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    common::by_label(&r.app, "Seed-only sitting").invoke_accessible_default_action();
+    b.invoke_review_offline("200000".into(), "1790985400".into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
     let exported = plan_files(&d.0)
         .into_iter()
-        .find(|p| p.starts_with("refugium-plan-"))
+        .find(|p| p.starts_with("refugium-approval-"))
         .unwrap();
     assert!(
         argv.lines()
@@ -541,6 +547,7 @@ fn w2_wire_export_spawns() {
     r.app
         .window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
+    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     common::by_label(&r.app, "View as text").invoke_accessible_default_action();
     assert!(
         b.get_sitting_guide_paths()
@@ -555,11 +562,22 @@ fn w2_wire_export_spawns() {
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    common::by_label(&r.app, "Seed-only sitting").invoke_accessible_default_action();
+    b.invoke_review_offline("200000".into(), "1790985400".into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    let want = d.0.join("refugium-plan-2290d2c2.txt");
+    let want = d.0.join(
+        plan_files(&d.0)
+            .into_iter()
+            .find(|p| p.starts_with("refugium-approval-"))
+            .unwrap(),
+    );
     assert!(
         argv.contains(&want.display().to_string()),
         "mr-sitting got the plan path: {argv}"
@@ -2696,8 +2714,8 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    visible_action("Review offline wallet");
-    b.invoke_set_sibling(true);
+    visible_action("Next");
+    assert!(!b.get_sibling());
     b.invoke_review_offline("200000".into(), "1790985400".into());
     assert!(
         !b.get_offline_review().is_empty(),

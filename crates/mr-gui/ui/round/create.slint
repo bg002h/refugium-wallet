@@ -413,6 +413,8 @@ export struct CrEdPart {
 }
 
 export struct CrPathRow {
+    catalog-label: string,
+    catalog-value: string,
     id: int,
     row: string,
     edit-spoken: string,
@@ -492,6 +494,7 @@ export global CreateBridge {
     callback set-person-name(int, string);
     callback set-person-heir-card(int, string);
     callback press-offer(int);
+    callback catalog-apply(int,string) -> string;
     callback open-path-editor(int, int);
     // `set-seed-letter`: the seed k (from 1, S4-7's order) takes a letter.
     callback set-seed-letter(int, string);
@@ -599,6 +602,8 @@ export global CreateBridge {
     callback approve-offline();
     callback continue-sitting();
     in property <bool> offline-return;
+    in property <bool> wallet-sitting;
+    in property <bool> result-present;
     callback offline-comparison(string);
     callback read-handback();
     callback read-handback-other();
@@ -2007,7 +2012,7 @@ component MenuRefuge inherits Rectangle {
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                if !root.refuge.catalog-policy: QuietButton {
+                QuietButton {
                     label: "Edit";
                     spoken: p.edit-spoken;
                     enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
@@ -2022,9 +2027,16 @@ component MenuRefuge inherits Rectangle {
             }
             if p.editing: VerticalLayout {
                 spacing: Theme.sp-10;
+                if root.refuge.catalog-policy: VerticalLayout {
+                    property <string> pending: p.catalog-value;
+                    property <string> feedback;
+                    cat := GuardedField { enabled: CreateBridge.inputs-enabled && root.refuge.lock == ""; label: p.catalog-label; text: parent.pending; edited(value) => { parent.pending = value; } }
+                    IceButton { enabled: CreateBridge.inputs-enabled && root.refuge.lock == ""; label: "Apply and close"; clicked => { parent.feedback = CreateBridge.catalog-apply(p.id, parent.pending); if parent.feedback == "" { CreateBridge.close-editor(); } } }
+                    if self.feedback != "": SelectableNotice { text: parent.feedback; }
+                }
                 for part in p.parts: MenuEdPart { part: part; path: p.id; }
                 IceButton {
-                    label: "Done";
+                    label: root.refuge.catalog-policy ? "Cancel" : "Done";
                     enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.close-editor(); }
                 }
@@ -2471,6 +2483,70 @@ component SpendWatchBlock inherits VerticalLayout {
     }
 }
 
+component SittingControls inherits VerticalLayout {
+        VerticalLayout {
+            spacing: Theme.sp-8;
+            Body { text: CreateBridge.sitting-body; }
+            if CreateBridge.sitting-warning != "": SelectableNotice { text: CreateBridge.sitting-warning; }
+            for l in CreateBridge.sitting-refusal: SelectableNotice { text: l; }
+            if CreateBridge.sitting-stale != "": SelectableNotice { text: CreateBridge.sitting-stale; }
+            if !CreateBridge.offline-return: HorizontalLayout {
+                spacing: Theme.sp-12;
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.sitting-choose-label;
+                    enabled: CreateBridge.inputs-enabled && !CreateBridge.chooser-open;
+                    clicked => { CreateBridge.choose-sitting-folder(); }
+                }
+            }
+            for l in CreateBridge.sitting-start: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+            if CreateBridge.sitting-command != "": SitCommandRow {
+                command: CreateBridge.sitting-command;
+                copy => { CreateBridge.copy-sit-command(); }
+            }
+            if CreateBridge.result-present: OtherCards { }
+            if CreateBridge.result-present: VerticalLayout {
+                for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
+            }
+            if CreateBridge.result-present: GuardedField {
+                label: "Result SHA-256 from the verified offline screen or print";
+                edited(value) => { CreateBridge.offline-comparison(value); }
+            }
+            if CreateBridge.sitting-exported: HorizontalLayout {
+                spacing: Theme.sp-12;
+                alignment: start;
+                if !CreateBridge.offline-return || CreateBridge.result-present: IceButton {
+                    label: CreateBridge.sitting-read-label;
+                    primary: true;
+                    clicked => { CreateBridge.read-handback(); }
+                }
+                IceButton {
+                    label: CreateBridge.sitting-read-other-label;
+                    enabled: !CreateBridge.chooser-open;
+                    clicked => { CreateBridge.read-handback-other(); }
+                }
+            }
+            if CreateBridge.handback-refusal != "": SelectableNotice { text: CreateBridge.handback-refusal; }
+            for l in CreateBridge.handback-notice: VerticalLayout {
+                if !l.warning: Body { text: l.text; }
+                if l.warning: SelectableNotice { text: l.text; }
+            }
+            // W2-H-03, -05 or -07: the hand-back has no phone wallet for a plan with one.
+            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action != "": SelectableNotice { text: CreateBridge.phone-notice; }
+            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action == "": Body { text: CreateBridge.phone-notice; }
+            if CreateBridge.phone-notice-action != "": HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: CreateBridge.phone-notice-action;
+                    clicked => { CreateBridge.decline-phone(); }
+                }
+            }
+        }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -2525,76 +2601,14 @@ component Step3 inherits VerticalLayout {
             Body { text: CreateBridge.plates-line; }
             Muted { text: CreateBridge.plates-hint; }
         }
-        if CreateBridge.show-sitting: SectionTitle { text: CreateBridge.h-sitting; }
-        if CreateBridge.show-sitting: VerticalLayout {
-            spacing: Theme.sp-8;
-            Body { text: CreateBridge.sitting-body; }
-            if CreateBridge.sitting-warning != "": SelectableNotice { text: CreateBridge.sitting-warning; }
-            for l in CreateBridge.sitting-refusal: SelectableNotice { text: l; }
-            if CreateBridge.sitting-stale != "": SelectableNotice { text: CreateBridge.sitting-stale; }
-            HorizontalLayout {
-                spacing: Theme.sp-12;
-                alignment: start;
-                IceButton {
-                    label: CreateBridge.sitting-choose-label;
-                    enabled: CreateBridge.inputs-enabled && !CreateBridge.chooser-open;
-                    clicked => { CreateBridge.choose-sitting-folder(); }
-                }
-                IceButton {
-                    label: CreateBridge.sitting-export-label;
-                    primary: true;
-                    enabled: CreateBridge.inputs-enabled && !CreateBridge.chooser-open;
-                    clicked => { CreateBridge.export-plan(); }
-                }
-            }
-            for l in CreateBridge.sitting-start: VerticalLayout {
-                if !l.warning: Body { text: l.text; }
-                if l.warning: SelectableNotice { text: l.text; }
-            }
-            if CreateBridge.sitting-command != "": SitCommandRow {
-                command: CreateBridge.sitting-command;
-                copy => { CreateBridge.copy-sit-command(); }
-            }
-            if CreateBridge.offline-return: GuardedField {
-                label: "Result SHA-256 from the verified offline screen or print";
-                edited(value) => { CreateBridge.offline-comparison(value); }
-            }
-            if CreateBridge.sitting-exported: HorizontalLayout {
-                spacing: Theme.sp-12;
-                alignment: start;
-                IceButton {
-                    label: CreateBridge.sitting-read-label;
-                    primary: true;
-                    clicked => { CreateBridge.read-handback(); }
-                }
-                IceButton {
-                    label: CreateBridge.sitting-read-other-label;
-                    enabled: !CreateBridge.chooser-open;
-                    clicked => { CreateBridge.read-handback-other(); }
-                }
-            }
-            if CreateBridge.handback-refusal != "": SelectableNotice { text: CreateBridge.handback-refusal; }
-            for l in CreateBridge.handback-notice: VerticalLayout {
-                if !l.warning: Body { text: l.text; }
-                if l.warning: SelectableNotice { text: l.text; }
-            }
-            // W2-H-03, -05 or -07: the hand-back has no phone wallet for a plan with one.
-            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action != "": SelectableNotice { text: CreateBridge.phone-notice; }
-            if CreateBridge.phone-notice != "" && CreateBridge.phone-notice-action == "": Body { text: CreateBridge.phone-notice; }
-            if CreateBridge.phone-notice-action != "": HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: CreateBridge.phone-notice-action;
-                    clicked => { CreateBridge.decline-phone(); }
-                }
-            }
-        }
-        if CreateBridge.bmo: PlateBlock { }
-        if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-keys; }
-        if CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
+        if CreateBridge.show-sitting && !CreateBridge.offline-return: SittingControls { }
+        if CreateBridge.bmo && !CreateBridge.wallet-sitting: PlateBlock { }
+        if CreateBridge.bmo && !CreateBridge.wallet-sitting: SectionTitle { text: CreateBridge.h-keys; }
+        if !CreateBridge.wallet-sitting && CreateBridge.signer-line != "": Muted { text: CreateBridge.signer-line; }
         // The key-record text (hint role; P-12).
         if !CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
-        for seat[i] in CreateBridge.seats: KeySeatBlock {
+        for seat[i] in CreateBridge.seats: VerticalLayout {
+          if !CreateBridge.wallet-sitting || !seat.key-readonly: KeySeatBlock {
             line: seat.block-line;
             path: seat.path;
             spends: seat.spends;
@@ -2618,7 +2632,8 @@ component Step3 inherits VerticalLayout {
                 Muted { text: seat.record-remedy; }
             }
         }
-        if CreateBridge.bmo: Muted { text: CreateBridge.key-record-text; }
+        }
+        if CreateBridge.bmo && !CreateBridge.wallet-sitting: Muted { text: CreateBridge.key-record-text; }
         if RoundBridge.mr-running > 0: MrWorking { }
         if CreateBridge.path-state == 0: Muted { text: CreateBridge.path-text; }
         // Another result: its heading and failure lines (step 4's lead is
@@ -2647,7 +2662,7 @@ component Step3 inherits VerticalLayout {
             if CreateBridge.step3-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.path-panel; } }
         }
         if !NodeBridge.synced: NodeOpener { }
-        OtherCards { }
+        if !CreateBridge.wallet-sitting: OtherCards { }
     }
 }
 
@@ -3906,7 +3921,7 @@ component ActionBar inherits Rectangle {
             }
             right := HorizontalLayout {
                 spacing: Theme.sp-16;
-                if CreateBridge.bar-mint-secondary: WizButton {
+                if CreateBridge.bar-mint-secondary && !CreateBridge.wallet-sitting: WizButton {
                     label: CreateBridge.bar-mint-label;
                     enabled: CreateBridge.bar-mint-enabled && !RoundBridge.covered;
                     reason: CreateBridge.bar-reason;
@@ -3926,6 +3941,8 @@ component ActionBar inherits Rectangle {
                     clicked => {
                         if (CreateBridge.bar-primary-to == 0) {
                             CreateBridge.mint();
+                        } else if (CreateBridge.bar-primary-to == -2) {
+                            CreateBridge.export-plan();
                         } else if (CreateBridge.bar-primary-to == -1) {
                             CreateBridge.open-refugium();
                         } else {
@@ -4027,7 +4044,12 @@ export component CreateScreen inherits Rectangle {
                             if CreateBridge.step == 4 && !CreateBridge.bmo: Step4 { }
                             if CreateBridge.step == 4 && CreateBridge.bmo: Step3 { }
                             if CreateBridge.step == 5 && !CreateBridge.bmo: Step5 { }
-                            if CreateBridge.step == 5 && CreateBridge.bmo: Step4 { }
+                            if CreateBridge.step == 5 && CreateBridge.bmo && !CreateBridge.wallet-sitting: Step4 { }
+                            if CreateBridge.step == 5 && CreateBridge.bmo && CreateBridge.wallet-sitting: VerticalLayout {
+                                SectionTitle { text: "Sitting"; }
+                                Body { text: "Create and verify your backups in the sitting. When the verified wallet returns, complete the checks below."; }
+                                SittingControls { }
+                            }
                             if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
                             if CreateBridge.step == 6 && !CreateBridge.bmo: EngraveStep { }
                             if CreateBridge.step == 7 && !CreateBridge.bmo: ClosingStep { }
@@ -4108,7 +4130,7 @@ export component CloseQuestion inherits Rectangle {
 
 // Both views present the relationships captured at export.
 export component SittingGuide inherits Modal {
-    property <bool> show-plan: CreateBridge.sitting-map.width == 0;
+    property <bool> show-plan: true;
     box-width: 1060px;
     cancel => { CreateBridge.sitting-guide-open = false; }
     focus-first => { toggle.focus(); }
@@ -4123,8 +4145,15 @@ export component SittingGuide inherits Modal {
             clicked => { root.show-plan = !root.show-plan; }
         }
     }
+    if CreateBridge.offline-review == "": VerticalLayout {
+        Body { text: "Verify the block height and median time past against a trusted Bitcoin node on this network. These values can affect when funds can be spent. Use chain median time, in Unix seconds."; }
+        HorizontalLayout {
+            GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
+            GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
+        }
+    }
     ScrollView {
-        height: max(120px, root.height - 190px);
+        height: max(75px, min(580px, root.height - (CreateBridge.offline-review == "" ? 375px : 215px)));
         content-width: self.visible-width;
         content-height: guide.height;
         guide := VerticalLayout {
@@ -4155,15 +4184,6 @@ export component SittingGuide inherits Modal {
                 }
             }
             if CreateBridge.offline-review != "": Body { text: CreateBridge.offline-review; }
-            if CreateBridge.offline-review == "": VerticalLayout {
-                Body { text: "Offline wallet finalization uses this network’s block height and median block time. Enter a trusted reference if the node is disconnected."; }
-                HorizontalLayout {
-                    GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
-                    GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
-                }
-                TickBox { label: CreateBridge.sibling-label; checked: CreateBridge.sibling; toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); } }
-                for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
-            }
             if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft and compare the public result fingerprint from the offline display."; }
             if CreateBridge.offline-message != "": Body { text: CreateBridge.offline-message; }
             if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
@@ -4172,10 +4192,9 @@ export component SittingGuide inherits Modal {
     HorizontalLayout {
         spacing: Theme.sp-12;
         IceButton { label: "Back to setup"; clicked => { root.cancel(); } }
-        if CreateBridge.offline-review == "": IceButton { label: "Seed-only sitting"; clicked => { CreateBridge.continue-sitting(); } }
         if CreateBridge.offline-review != "": IceButton { label: "Edit reference"; clicked => { CreateBridge.offline-review = ""; } }
         launch := IceButton {
-            label: CreateBridge.offline-review == "" ? "Review offline wallet" : "Approve and start sitting";
+            label: CreateBridge.offline-review == "" ? "Next" : "Approve and start sitting";
             primary: true;
             clicked => {
                 if CreateBridge.offline-review == "" { CreateBridge.review-offline(CreateBridge.offline-height,CreateBridge.offline-time); }

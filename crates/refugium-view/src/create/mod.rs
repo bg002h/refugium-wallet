@@ -932,6 +932,7 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
+        self.invalidate_pending_approval();
         if self.entry == Entry::BuildMyOwn {
             // A chosen classic whose refuge lost its last lock becomes none
             // (§PM-13 A2), as a disabled type pill stops being chosen.
@@ -1786,13 +1787,45 @@ impl CreateModel {
 
     /// "Edit": open a path's editor, closing any other.
     pub fn open_editor(&mut self, p: menu::path::PathId) {
-        if self
-            .plane
-            .refuge_of(p)
-            .is_some_and(|r| !self.refuge_is_preset(r))
-        {
+        if self.plane.path(p).is_some() {
             self.editor = Some(p);
         }
+    }
+
+    /// Editable policy term of a path in a named catalog template.
+    pub fn catalog_field(&self, p: menu::path::PathId) -> Option<(&'static str, u32)> {
+        self.plane
+            .refuge_of(p)
+            .filter(|r| self.refuge_is_preset(*r))?;
+        Some(self.plane.path(p)?.catalog_field())
+    }
+
+    /// Apply only the selected catalog term, preserving the wrapper and other branches.
+    pub fn set_catalog_field(
+        &mut self,
+        p: menu::path::PathId,
+        text: &str,
+    ) -> Result<(), &'static str> {
+        if self.editor != Some(p) || self.is_live() {
+            return Err("Reopen the path editor.");
+        }
+        let path = self
+            .plane
+            .refuges
+            .iter_mut()
+            .filter(|r| r.catalog.is_some())
+            .flat_map(|r| &mut r.paths)
+            .find(|path| path.id == p)
+            .ok_or("Unknown catalog path.")?;
+        let value = text
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "Enter a whole number.")?;
+        if path.catalog_field().1 != value {
+            path.apply_catalog_value(value)?;
+            self.plane_changed();
+        }
+        Ok(())
     }
 
     /// "Done": close the editor.
@@ -2199,6 +2232,14 @@ impl CreateModel {
                 closing: sp::CLOSING,
             },
         })
+    }
+
+    /// A planned wallet sitting collects private material before returning its wallet.
+    pub fn needs_wallet_sitting(&self) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && self.any_make(menu::seeds::Make::is_sitting)
+            && self.sitting.read.is_none()
+            && self.minted.is_none()
     }
 
     fn any_make(&self, f: impl Fn(menu::seeds::Make) -> bool) -> bool {
@@ -3710,7 +3751,12 @@ impl CreateModel {
             return match n {
                 1 | 2 => true,
                 3 => self.people.gate().enabled,
-                4 | 5 => self.people.gate().enabled && self.refuges_gate().enabled,
+                4 => self.people.gate().enabled && self.refuges_gate().enabled,
+                5 => {
+                    self.step_open(4)
+                        && (!self.needs_wallet_sitting()
+                            || self.retained_offline_approval().is_some())
+                }
                 6 => self.step_open(5) && self.minted.is_some(),
                 _ => n > 6 && n <= 10 && self.step_done(n - 1),
             };
@@ -3827,6 +3873,9 @@ impl CreateModel {
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
+        if n == 5 && self.needs_wallet_sitting() {
+            return "Sitting";
+        }
         if n == self.first_late() && self.has_copy_checks() {
             return "Backup status";
         }
@@ -3978,6 +4027,22 @@ impl CreateModel {
         let first_late = self.first_late();
         let mut save_secondary = None;
         let (primary, mint_secondary, reason) = match q {
+            _ if n == self.seat_step() && self.needs_wallet_sitting() => {
+                if self.retained_offline_approval().is_some() {
+                    (Some(next(5)), None, None)
+                } else {
+                    (
+                        Some(BarButton {
+                            label: sitting::EXPORT_BUTTON.into(),
+                            opens: None,
+                            enabled: self.inputs_gate(node).enabled,
+                        }),
+                        None,
+                        None,
+                    )
+                }
+            }
+            _ if n == 5 && self.needs_wallet_sitting() => (None, None, None),
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
@@ -4924,6 +4989,26 @@ impl CreateModel {
                 }
             })
             .collect()
+    }
+
+    /// Acknowledgments for material supplied by the user, after an approved sitting.
+    pub fn return_seed_checks(&self) -> Vec<FirstWordCheck> {
+        let mut checks = self.first_word_checks();
+        if self.retained_offline_approval().is_some() {
+            for check in &mut checks {
+                check
+                    .label
+                    .push_str(" I have a backup of the external seed and its key derivation path.");
+            }
+            for seed in self.build_seeds() {
+                if self.makes.get(seed) == Some(menu::seeds::Make::Existing)
+                    && let Some(letter) = self.letters.get(seed)
+                {
+                    checks.push(FirstWordCheck { letter, label: format!("I have a backup of the seed I supplied for {letter} and its key derivation path."), ticked: self.first_words.contains(&letter) });
+                }
+            }
+        }
+        checks
     }
 
     /// Build my own: whether `letter` is a seed's that the sitting makes (drawn,

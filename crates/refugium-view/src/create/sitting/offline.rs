@@ -67,6 +67,18 @@ pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String>
 }
 
 impl CreateModel {
+    pub(in crate::create) fn invalidate_pending_approval(&mut self) {
+        if self
+            .sitting
+            .exported
+            .as_ref()
+            .is_some_and(|e| e.approval.is_some() && e.accepted.is_none())
+        {
+            self.sitting.exported = None;
+            self.sitting.comparison = None;
+        }
+    }
+
     fn approval_configuration(&self) -> Result<Value, String> {
         let mut d: Value = serde_json::from_slice(&self.to_draft()).map_err(|_| INVALID)?;
         let sit = &d["sitting"];
@@ -87,15 +99,6 @@ impl CreateModel {
         }
         if let Some(g) = self.step3_gate_off() {
             return Err(g.reason.unwrap_or_else(|| INVALID.into()));
-        }
-        if !self.sibling {
-            return Err("Confirm the other-cards check before approving this wallet.".into());
-        }
-        if self.first_word_checks().iter().any(|c| !c.ticked) {
-            return Err(
-                "Complete each external seed’s first-word check before approving this wallet."
-                    .into(),
-            );
         }
         for (i, k) in self.keys.iter().enumerate() {
             if !self.seat_is_sitting(i) && k.record().is_none() {
@@ -398,9 +401,26 @@ impl CreateModel {
         if self.sitting.comparison.as_deref() != Some(id.as_str()) {
             return Err("Compare the SHA-256 fingerprint from the verified offline screen or creator sheet. Enter it before reading this return.".into());
         }
+        if !self.sibling {
+            return Err(
+                "Confirm the other-cards check before accepting the verified wallet.".into(),
+            );
+        }
+        if self.return_seed_checks().iter().any(|c| !c.ticked) {
+            return Err(
+                "Confirm the backup and derivation path for each supplied seed before accepting the verified wallet."
+                    .into(),
+            );
+        }
+        // Acknowledgments belong to the returning creator. All policy and key fields
+        // still have to match the exact approved draft.
+        let mut configuration = self.approval_configuration()?;
+        for field in ["sibling", "first_words"] {
+            configuration[field] = a["configuration"][field].clone();
+        }
         if self.minted.is_some()
             || self.sitting.read.is_some()
-            || self.approval_configuration()? != a["configuration"]
+            || configuration != a["configuration"]
             || json!(self.consents) != a["consents"]
         {
             return Err("The local wallet settings changed after approval.".into());
@@ -410,6 +430,8 @@ impl CreateModel {
         if expected != *packet {
             return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
         }
+        next.sibling = self.sibling;
+        next.first_words.clone_from(&self.first_words);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),

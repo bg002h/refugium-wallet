@@ -63,6 +63,7 @@ struct PlateUi {
 /// What the sitting section keeps beside the model.
 pub(super) struct SittingUi {
     offline_preview: Option<serde_json::Value>,
+    selected_return: Option<PathBuf>,
     /// T24's warning is open (§W2-11 item 1).
     label_confirming: bool,
     /// The refusal of a label run that W2-L-02 does not cover (A9-3), until the next run.
@@ -113,6 +114,7 @@ impl SittingUi {
         let (pick_tx, pick_rx) = channel();
         SittingUi {
             offline_preview: None,
+            selected_return: None,
             label_confirming: false,
             label_refusal: String::new(),
             plates: std::collections::BTreeMap::new(),
@@ -224,6 +226,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         match outcome {
             Some(Ok(_)) => {
                 b.set_sitting_guide_open(false);
+                c.borrow_mut().model.open_step(5);
                 start_sitting(&app, &c);
                 arm_watch(&app, &c);
                 redraw(&w, &c);
@@ -498,6 +501,7 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         bridge.set_sitting_map(image);
         bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
         ctl.sit.offline_preview = None;
+        ctl.sit.selected_return = None;
         let tip = ctl.node.with_ref(|n| {
             if n.state() == &refugium_node::node::NodeState::Synced {
                 n.session_tip()
@@ -708,7 +712,8 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
         }
         // Away from Create the watch waits; it looks again on return.
         if app.global::<ShellBridge>().get_route() != Route::CreateSetup
-            || ctl.model.current_step() != ctl.model.seat_step()
+            || (ctl.model.current_step() != ctl.model.seat_step()
+                && ctl.model.offline_return_path().is_none())
             || ctl.save.overview_up()
             || ctl.sit.chooser_open
             || !app.global::<CreateBridge>().get_sitting_exported()
@@ -916,6 +921,14 @@ fn read_from(app: &AppWindow, c: &Shared, from: Option<PathBuf>) {
     let mut guard = c.borrow_mut();
     let first_offline =
         guard.model.offline_return_path().is_some() && guard.model.minted().is_none();
+    let from = if first_offline {
+        if let Some(path) = from {
+            guard.sit.selected_return = Some(path);
+        }
+        guard.sit.selected_return.clone()
+    } else {
+        from
+    };
     let model = &mut guard.model;
     let out = std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -1045,7 +1058,14 @@ pub(super) fn draw(
     sit: &SittingUi,
 ) {
     let section = m.sitting_section(node);
-    b.set_sitting_body(section.as_ref().map_or("", |s| s.body).into());
+    b.set_sitting_body(
+        if m.retained_offline_approval().is_some() {
+            "Complete the offline sitting and return its public result to this folder."
+        } else {
+            section.as_ref().map_or("", |s| s.body)
+        }
+        .into(),
+    );
     b.set_sitting_choose_label(CHOOSE_FOLDER.into());
     b.set_sitting_export_label(EXPORT_BUTTON.into());
     b.set_sitting_read_label(READ_LABEL.into());
@@ -1054,7 +1074,7 @@ pub(super) fn draw(
     b.set_sitting_warning(
         section
             .as_ref()
-            .and_then(|s| s.warning.clone())
+            .and_then(|s| s.warning.as_ref().map(|_| "A synced Bitcoin node is unavailable. You will need a trusted block height and chain median time past for this network.".to_string()))
             .unwrap_or_default()
             .into(),
     );
@@ -1077,6 +1097,12 @@ pub(super) fn draw(
     b.set_sitting_command(command.into());
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
     b.set_chooser_open(sit.chooser_open);
+    b.set_wallet_sitting(m.needs_wallet_sitting());
+    b.set_result_present(
+        m.minted().is_none()
+            && m.offline_return_path()
+                .is_some_and(|p| p.is_file() || sit.selected_return.is_some()),
+    );
     b.set_offline_return(m.offline_return_path().is_some() && m.minted().is_none());
     b.set_handback_refusal(sit.refusal.clone().into());
     b.set_plate_check_label(CHECK_LABEL.into());

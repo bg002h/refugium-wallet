@@ -227,6 +227,19 @@ fn refuge_value(r: &Refuge) -> Value {
     });
     if let Some(name) = catalog {
         v["catalog"] = json!(name);
+        let spec = super::overview::preset_paths(name).expect("known catalog");
+        if paths.iter().zip(spec).any(|(path, (kind, _, keys))| {
+            let mut default = Path::new(path.id, kind, path.people.clone(), None);
+            default.set_catalog_terms(name, keys);
+            path.catalog_field().1 != default.catalog_field().1
+        }) {
+            v["catalog_terms"] = json!(
+                paths
+                    .iter()
+                    .map(|p| p.catalog_field().1)
+                    .collect::<Vec<_>>()
+            );
+        }
     }
     v
 }
@@ -781,7 +794,17 @@ fn read_refuge(v: &Value) -> Option<Refuge> {
             return None;
         }
         let mut used = Vec::new();
-        for (path, (kind, seats, keys)) in paths.iter_mut().zip(spec) {
+        let overrides = match v.get("catalog_terms") {
+            None => None,
+            Some(value) => {
+                let terms = value.as_array()?;
+                if terms.len() != paths.len() {
+                    return None;
+                }
+                Some(terms)
+            }
+        };
+        for (index, (path, (kind, seats, keys))) in paths.iter_mut().zip(spec).enumerate() {
             if path.people.len() != seats.len()
                 || path.people.iter().any(|id| {
                     let duplicate = used.contains(id);
@@ -793,6 +816,12 @@ fn read_refuge(v: &Value) -> Option<Refuge> {
             }
             let mut expected = Path::new(path.id, kind, path.people.clone(), None);
             expected.set_catalog_terms(name, keys);
+            if let Some(terms) = overrides {
+                let value = u32_of(&terms[index])?;
+                if value != expected.catalog_field().1 {
+                    expected.apply_catalog_value(value).ok()?;
+                }
+            }
             if path_value(path) != path_value(&expected) {
                 return None;
             }

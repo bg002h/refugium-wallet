@@ -749,7 +749,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             let ticked = c
                 .borrow()
                 .model
-                .first_word_checks()
+                .return_seed_checks()
                 .iter()
                 .any(|f| f.letter == l && f.ticked);
             c.borrow_mut().model.set_first_word_tick(l, !ticked);
@@ -1615,6 +1615,11 @@ fn bands(
                         .map(|(i, p)| CrPathRow {
                             id: id_i32(p.0),
                             row: model.path_row(p).into(),
+                            catalog_label: model.catalog_field(p).map_or("", |x| x.0).into(),
+                            catalog_value: model
+                                .catalog_field(p)
+                                .map_or_else(String::new, |x| x.1.to_string())
+                                .into(),
                             edit_spoken: format!(
                                 "Edit spending path {} of {}",
                                 i + 1,
@@ -1628,11 +1633,13 @@ fn bands(
                             )
                             .into(),
                             editing: editing == Some(p),
-                            parts: ModelRc::new(VecModel::from(if editing == Some(p) {
-                                editor_parts(model, p)
-                            } else {
-                                Vec::new()
-                            })),
+                            parts: ModelRc::new(VecModel::from(
+                                if editing == Some(p) && !model.refuge_is_preset(r) {
+                                    editor_parts(model, p)
+                                } else {
+                                    Vec::new()
+                                },
+                            )),
                         })
                         .collect();
                     CrRefuge {
@@ -1729,6 +1736,31 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_picker_cancel(move || act(&w, &c, CreateModel::picker_cancel));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_catalog_apply(move |id, value| {
+        if !editable(&c) {
+            return "The wallet is locked.".into();
+        }
+        {
+            let ctl = c.borrow();
+            let path = PathId(id as u32);
+            let locked = ctl
+                .model
+                .refuges()
+                .into_iter()
+                .find(|r| ctl.model.paths(*r).contains(&path))
+                .and_then(|r| ctl.save.refuge_lock(&ctl.model, r));
+            if let Some(reason) = locked {
+                return reason.into();
+            }
+        }
+        let result = c
+            .borrow_mut()
+            .model
+            .set_catalog_field(PathId(id as u32), &value);
+        redraw(&w, &c);
+        result.err().unwrap_or("").into()
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_open_path_editor(move |k, j| {
         act(&w, &c, |m| {
@@ -2371,10 +2403,13 @@ fn draw(app: &AppWindow, c: &Shared) {
         // T-EN-01 (the last step's, opens no step) is -1.
         b.set_bar_primary_to(primary.map_or(0, |x| match x.opens {
             Some(n) => i32::from(n),
+            None if x.label == create::sitting::EXPORT_BUTTON => -2,
             None if x.label == create::OPEN_YOUR_REFUGIUM => -1,
             None => 0,
         }));
-        b.set_bar_primary_enabled(primary.is_some_and(|x| x.enabled));
+        b.set_bar_primary_enabled(primary.is_some_and(|x| {
+            x.enabled && (x.label != create::sitting::EXPORT_BUTTON || !b.get_chooser_open())
+        }));
         let save = bar.save_secondary.as_ref();
         b.set_bar_save_secondary(save.is_some());
         b.set_bar_save_label(save.map_or("", |x| x.label.as_str()).into());
@@ -2617,7 +2652,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_consents(ModelRc::new(VecModel::from(consents)));
         let words: Vec<CrFirstWord> = m
-            .first_word_checks()
+            .return_seed_checks()
             .into_iter()
             .map(|f| CrFirstWord {
                 letter: f.letter.to_string().into(),

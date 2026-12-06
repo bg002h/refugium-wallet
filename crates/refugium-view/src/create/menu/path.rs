@@ -344,6 +344,49 @@ impl Path {
         }
     }
 
+    pub(crate) fn catalog_field(&self) -> (&'static str, u32) {
+        if self.catalog_deadline {
+            (
+                "Earliest spending block at Origin",
+                self.nb.parse().unwrap_or_default(),
+            )
+        } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
+            ("Required signatures", self.keys)
+        } else {
+            (
+                "Wait after each deposit (blocks)",
+                self.wait.parse().unwrap_or_default(),
+            )
+        }
+    }
+
+    pub(crate) fn apply_catalog_value(&mut self, value: u32) -> Result<(), &'static str> {
+        if self.catalog_deadline {
+            if !(1..500_000_000).contains(&value) {
+                return Err("Enter an absolute block height from 1 to 499999999.");
+            }
+            self.nb = value.to_string();
+        } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
+            if value == 0 || value as usize > self.people.len() {
+                return Err("Choose a threshold between one and the number of signers.");
+            }
+            self.keys = value;
+        } else {
+            if value > 65_535 || (value == 0 && self.kind != PathKind::Multisig) {
+                return Err(
+                    "Enter a deposit wait of 1 to 65535 blocks (0 is allowed for the owner).",
+                );
+            }
+            self.wait_on = value != 0;
+            self.wait = if self.wait_on {
+                value.to_string()
+            } else {
+                String::new()
+            };
+        }
+        Ok(())
+    }
+
     /// The first stepper's range, when the editor has one.
     pub fn keys_range(&self) -> Option<(u32, u32)> {
         let n = u32::try_from(self.people.len()).unwrap_or(u32::MAX);
@@ -600,7 +643,7 @@ impl Path {
     /// `height`; `None` when it is off or refused.
     pub fn after_value(&self, height: u64, now: u64) -> Option<u64> {
         if self.catalog_deadline {
-            return Some(super::super::seats::DEADLINE as u64);
+            return self.nb.parse().ok();
         }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
@@ -664,10 +707,7 @@ impl Path {
 
     fn nb_phrase(&self, now: u64) -> Option<String> {
         if self.catalog_deadline {
-            return Some(format!(
-                "block {} at Origin",
-                commas(super::super::seats::DEADLINE as u64)
-            ));
+            return Some(format!("block {} at Origin", commas(self.nb.parse().ok()?)));
         }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;

@@ -4680,7 +4680,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     add_path(&mut m, e, &[a], PathKind::Multisig);
     assert!(m.refuges_gate().enabled);
     assert_eq!(status(&m, 3), RailStatus::Done);
-    assert!(m.step_open(4) && m.step_open(5));
+    assert!(m.step_open(4) && !m.step_open(5));
     assert!(!m.step_open(6), "no step 6 before a card is Minted");
     assert!(!m.step_open(7));
     let bar = m.action_bar(&node);
@@ -4702,7 +4702,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let p = bar.primary.unwrap();
     assert_eq!(
         (p.label.as_str(), p.opens),
-        ("Continue to Check and mint", Some(5))
+        ("Export the plan and start the sitting", None)
     );
     assert!(p.enabled);
     assert_eq!(bar.reason, None);
@@ -8247,4 +8247,143 @@ fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
     assert_eq!(m.register_view().unwrap().seats.len(), 2);
     assert!(m.choose_refuge(1));
     assert_eq!(m.register_view().unwrap().seats.len(), 4);
+}
+
+#[test]
+fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
+    for (name, original, _) in mr_codec::app::create::TEMPLATE_PRESETS {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting(name));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let paths = model.paths(refuge);
+        let baseline = model.shapes_text(G4_TIP);
+        assert_eq!(model.template_text(refuge, G4_TIP), original);
+        for &path in &paths {
+            model.open_editor(path);
+            assert_eq!(model.editor_open(), Some(path));
+            model.close_editor();
+            assert_eq!(model.shapes_text(G4_TIP), baseline);
+        }
+
+        let heir = *paths.last().unwrap();
+        assert!(model.set_catalog_field(heir, "1250000").is_err());
+        model.open_editor(heir);
+        for invalid in ["", "-1", "0", "500000000", "2048-02-30"] {
+            assert!(model.set_catalog_field(heir, invalid).is_err());
+            assert_eq!(model.shapes_text(G4_TIP), baseline);
+        }
+        model.set_catalog_field(heir, "1250000").unwrap();
+        let mut expected = original.replace("after(1260000)", "after(1250000)");
+        assert_eq!(model.template_text(refuge, G4_TIP), expected);
+        let later = Tip {
+            blocks: G4_TIP.blocks + 2500,
+            ..G4_TIP
+        };
+        assert_eq!(model.template_text(refuge, later), expected);
+        assert!(
+            model
+                .shapes_text(later)
+                .starts_with(&format!("template {expected}\n"))
+        );
+        model.open_editor(paths[0]);
+        if name.starts_with("owner-heir") {
+            assert!(model.set_catalog_field(paths[0], "65536").is_err());
+            model.set_catalog_field(paths[0], "1234").unwrap();
+            expected = if name.ends_with("-tr") {
+                expected.replacen("{pk(@0),", "{and_v(v:pk(@0),older(1234)),", 1)
+            } else {
+                expected.replacen("or_d(pk(@0),", "or_i(and_v(v:pk(@0),older(1234)),", 1)
+            };
+        } else {
+            assert!(model.set_catalog_field(paths[0], "0").is_err());
+            assert!(model.set_catalog_field(paths[0], "6").is_err());
+            model.set_catalog_field(paths[0], "1").unwrap();
+            expected = expected
+                .replace("thresh(2,", "thresh(1,")
+                .replace("thresh(3,", "thresh(1,");
+            if name.starts_with("3of5") {
+                model.open_editor(paths[1]);
+                assert!(model.set_catalog_field(paths[1], "0").is_err());
+                assert!(model.set_catalog_field(paths[1], "65536").is_err());
+                model.set_catalog_field(paths[1], "65534").unwrap();
+                expected = expected.replace("older(65535)", "older(65534)");
+            }
+        }
+        assert_eq!(model.template_text(refuge, G4_TIP), expected, "{name}");
+        let draft = model.to_draft();
+        let mut saved = CreateModel::new();
+        assert!(saved.from_draft(&draft));
+        assert_eq!(saved.shapes_text(G4_TIP), model.shapes_text(G4_TIP));
+        assert_eq!(saved.template_text(refuge, G4_TIP), expected);
+        let mut invalid: Value = serde_json::from_slice(&draft).unwrap();
+        invalid["plane"]["refuges"][0]["catalog_terms"][0] = json!(100_000);
+        assert!(!saved.from_draft(&serde_json::to_vec(&invalid).unwrap()));
+        assert_eq!(saved.template_text(refuge, G4_TIP), expected);
+        if name.starts_with("owner-heir") {
+            let second = saved.seat_seeds()[1];
+            assert!(saved.set_seed_letter(second, 'F'));
+            ready(&mut saved);
+            mint_now(&mut saved, &RealApi);
+            assert!(
+                saved.minted().is_some(),
+                "{name}: {:?}",
+                saved.mint_shown().map(|s| s.panel().copy_all())
+            );
+        }
+    }
+}
+
+#[test]
+fn walkthrough_catalog_edit_invalidates_previous_offline_approval() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let old = model.preview_offline_sitting(G4_TIP).unwrap();
+    model.accept_offline_preview(&old).unwrap();
+    assert!(model.retained_offline_approval().is_some());
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1250000").unwrap();
+    assert!(
+        model.retained_offline_approval().is_none(),
+        "the old approval still opens Check and mint"
+    );
+    assert!(!model.open_step(5));
+    assert!(model.accept_offline_preview(&old).is_err());
+}
+
+#[test]
+fn walkthrough_catalog_edit_keeps_remapped_seats_in_combined_wallet() {
+    let mut model = CreateModel::new();
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("2of3-heir-tr"));
+    assert!(model.toggle_extra_preset("owner-heir"));
+    assert!(model.open_step(2));
+    let refuges = model.refuges();
+    assert_eq!(refuges.len(), 2);
+    let quorum = model.template_text(refuges[0], G4_TIP);
+    let owner_original = model.template_text(refuges[1], G4_TIP);
+    assert_eq!(
+        owner_original,
+        "wsh(or_d(pk(@4),and_v(v:pkh(@3),after(1260000))))"
+    );
+    let heir = model.paths(refuges[1])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1300100").unwrap();
+    assert_eq!(model.template_text(refuges[0], G4_TIP), quorum);
+    assert_eq!(
+        model.template_text(refuges[1], G4_TIP),
+        owner_original.replace("1260000", "1300100")
+    );
 }

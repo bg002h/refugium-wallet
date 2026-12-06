@@ -487,7 +487,14 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
         }
     }
     let mut want = Vec::new();
-    for blk in m.seat_blocks(node) {
+    for (seed, blk) in m.seat_seeds().into_iter().zip(m.seat_blocks(node)) {
+        if m.needs_wallet_sitting() && m.seed_make(seed) != Some(menu::seeds::Make::Record) {
+            assert!(
+                !has_label(app, &blk.key_spoken),
+                "sitting-owned seat has a desktop key input"
+            );
+            continue;
+        }
         want.push(blk.line);
         want.push(blk.spends.expect("a Build my own seat signs a path"));
         want.push(blk.key_spoken);
@@ -529,12 +536,29 @@ fn parts_drawn(app: &AppWindow, m: &CreateModel) {
         .step4_page()
         .expect("a Build my own card has the S5 parts");
     let mut texts: Vec<String> = vec![page.intro.to_owned()];
-    texts.extend(page.headings.iter().map(|h| (*h).to_owned()));
+    let headings = if m.needs_wallet_sitting() {
+        use menu::seedpage::heading;
+        let mut headings = vec![heading::LETTERS, heading::SEEDS];
+        if m.root_section().is_some() {
+            headings.push(heading::ROOT);
+        }
+        if m.phone_section().is_some() {
+            headings.push(heading::PHONE);
+        }
+        headings.push(heading::PLATES);
+        assert!(!has_label(app, heading::KEYS));
+        assert!(!has_label(app, TICK_LABEL));
+        assert!(has_label(app, "Export the plan and start the sitting"));
+        headings
+    } else {
+        page.headings.clone()
+    };
+    texts.extend(headings.iter().map(|h| (*h).to_owned()));
     texts.extend(page.explanation.paragraphs.iter().map(|p| (*p).to_owned()));
     texts.extend(page.explanation.refuges.iter().cloned());
     texts.push(page.explanation.closing.to_owned());
     all_shown(app, &texts);
-    let tops: Vec<f32> = page.headings.iter().map(|h| top(app, h)).collect();
+    let tops: Vec<f32> = headings.iter().map(|h| top(app, h)).collect();
     assert!(tops.windows(2).all(|w| w[0] < w[1]), "parts out of order");
     // The explanation sits under the first heading, the seed blocks under the second.
     let seeds: Vec<String> = m.build_seeds().iter().map(|s| m.seed_title(*s)).collect();
@@ -737,6 +761,7 @@ fn s5p_seed_block_on_screen() {
     click(&app, menu::seeds::Make::Record.label(), 0);
     assert!(m.set_seed_make(seeds[0], menu::seeds::Make::Record));
     let root = m.root_section().unwrap();
+    seeds_drawn(&app, &m, &node);
     all_shown(&app, &[root.line.clone(), "Make each seed".to_owned()]);
     assert_eq!(
         root.line,
@@ -761,6 +786,15 @@ fn s4p_mint_on_screen() {
     let app = open_bmo(&sc);
     let mut m = one_seed_state(&app);
     let b = app.global::<CreateBridge>();
+    assert!(
+        !b.invoke_open_step(5),
+        "the sitting must come first with a grown seed"
+    );
+    assert!(b.invoke_open_step(4));
+    common::records_everywhere(&app);
+    for seed in m.build_seeds() {
+        m.set_seed_make(seed, menu::seeds::Make::Record);
+    }
     assert!(b.invoke_open_step(5));
     assert!(m.open_step(5));
     let sum = m
@@ -2097,6 +2131,9 @@ fn step4_holder(height: f32) -> AppWindow {
 fn bmo_step4_tick_reachable_normal_window() {
     for h in [900.0f32, 700.0] {
         let app = step4_holder(h);
+        assert!(!has_label(&app, TICK_LABEL), "the sitting has not returned");
+        common::records_everywhere(&app);
+        settle(&app);
         let w = app.window();
         let at = slint::LogicalPosition::new(800.0, h / 2.0);
         let mut found = None;
@@ -2148,6 +2185,9 @@ fn bmo_step4_tick_reachable_normal_window() {
 fn bmo_step4_tick_by_keyboard_normal_window() {
     for h in [900.0f32, 700.0] {
         let app = step4_holder(h);
+        assert!(!has_label(&app, TICK_LABEL), "the sitting has not returned");
+        common::records_everywhere(&app);
+        settle(&app);
         let b = app.global::<CreateBridge>();
         assert!(!b.get_sibling());
         let mut reached = false;
