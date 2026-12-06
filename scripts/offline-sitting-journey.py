@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import re
 import secrets
 import shlex
@@ -17,6 +18,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -33,7 +35,13 @@ def executable(name, store_glob):
     return str(found)
 
 
-def run(work, binaries, layout, cleanup):
+def run(work, binaries, layout, cleanup, public_demo=None):
+    # Only the isolated public drill can export screenshots. The regular drill
+    # keeps its independently generated test secrets inside the temporary directory.
+    choose_roll = secrets.choice
+    if public_demo:
+        public_demo.mkdir(mode=0o700, parents=True, exist_ok=False)
+        choose_roll = random.Random("public Refugium QR gallery 2026-12-06").choice
     env = dict(
         os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT=layout
     )
@@ -189,7 +197,7 @@ def run(work, binaries, layout, cleanup):
             "--config-file",
             "/dev/null",
             "-o",
-            "font.size=9",
+            "font.size=6" if public_demo else "font.size=9",
             "-o",
             "window.dimensions.columns=330",
             "-o",
@@ -242,7 +250,7 @@ def run(work, binaries, layout, cleanup):
         if "Enter to continue to mint" in state:
             break
         if "Roll one die" in state:
-            paste("".join(secrets.choice("123456") for _ in range(230)))
+            paste("".join(choose_roll("123456") for _ in range(230)))
             roll_count += 1
             wait("100%")
             keys("Enter")
@@ -285,6 +293,10 @@ def run(work, binaries, layout, cleanup):
         .splitlines()[-1]
         .decode()
     )
+    if public_demo:
+        command([xdotool, "windowsize", wid, "1920", "1080"], env=xenv)
+        time.sleep(0.6)
+        s = wait("QR codes are in this frame")
     time.sleep(0.35)
     command(["import", "-silent", "-window", wid, str(photo)], env=xenv)
 
@@ -314,10 +326,111 @@ def run(work, binaries, layout, cleanup):
                 time.sleep(0.1)
         raise RuntimeError("Photo readback did not finish")
 
+    def capture(name):
+        time.sleep(0.35)
+        command(
+            ["import", "-silent", "-window", wid, str(public_demo / (name + ".png"))],
+            env=xenv,
+        )
+
+    def answer_scanned_sheet():
+        wait("Type the passphrase for key B")
+        paste(PASSWORD)
+        keys("Enter")
+        wait("Type the passphrase for key C")
+        keys("Enter")
+        wait("CREATOR SHEET VERIFIED")
+
+    if public_demo:
+        geometry = command(
+            [xdotool, "getwindowgeometry", "--shell", wid], env=xenv
+        ).decode()
+        original_width = int(re.search(r"WIDTH=(\d+)", geometry)[1])
+        original_height = int(re.search(r"HEIGHT=(\d+)", geometry)[1])
+        assert "All " in s and "QR codes are in this frame" in s
+        shutil.copyfile(photo, public_demo / "01-creator.png")
+        # Read exactly what the camera sees. No access to the helper's process or seed files.
+        xml = command(["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL)
+        codes = [
+            elem.text
+            for elem in ET.fromstring(xml).iter()
+            if elem.tag.endswith("}data")
+        ]
+        seeds = sorted(v for v in codes if v.startswith("ms1"))
+        metadata = [v for v in codes if v.startswith("refugium-sheet-v1 ")]
+        public = [v for v in codes if v.startswith(("mr1", "@"))]
+        assert len(seeds) == 2 and metadata and any(v.startswith("mr1") for v in public)
+        assert any("=mk1" in v for v in public)
+        assert len(codes) == int(re.search(r"All (\d+) QR codes", s)[1])
+        keys("s")
+        wait("Ctrl-D")
+        # One missing seed, an exact duplicate, and four omitted seed characters.
+        damaged = seeds[0][:22] + seeds[0][26:]
+        paste("\n".join([*metadata, *public, damaged, damaged]) + "\n")
+        keys("C-d")
+        wait("Still needed:")
+        capture("02-missing")
+        paste(seeds[1] + "\n")
+        keys("C-d")
+        answer_scanned_sheet()
+        wait("Repaired 1")
+        capture("03-repaired")
+        keys("Enter")
+        wait(title)
+
+        # Photograph every page at laptop size and submit the first image.
+        command([xdotool, "windowsize", wid, "1220", "775"], env=xenv)
+        pager = wait("Page 1/")
+        pages = int(re.search(r"Page 1/(\d+)", pager)[1])
+        assert 1 < pages <= 40, pages
+        shots = []
+        for index in range(1, pages + 1):
+            wait(f"Page {index}/{pages}")
+            name = f"04-page-{index:02}"
+            capture(name)
+            shots.append(public_demo / (name + ".png"))
+            if index < pages:
+                keys("]")
+        # The scanner retains the first image and accepts additional photographs.
+        keys("f")
+        wait("JPEG or PNG")
+        paste(str(shots[0]))
+        keys("Enter")
+        wait("Scan recovery codes")
+        for shot in shots[1:]:
+            keys("C-o")
+            wait("JPEG or PNG")
+            paste(str(shot))
+            keys("Enter")
+            wait("Photo added")
+        keys("C-d")
+        answer_scanned_sheet()
+        capture("05-pages-verified")
+        keys("Enter")
+        command(
+            [xdotool, "windowsize", wid, str(original_width), str(original_height)],
+            env=xenv,
+        )
+        wait("QR codes are in this frame")
+        (public_demo / "evidence.json").write_text(
+            json.dumps(
+                {
+                    "pages": pages,
+                    "seeds": len(seeds),
+                    "metadata": len(metadata),
+                    "public": len(public),
+                    "total": len(codes),
+                }
+            )
+        )
     assert not verify_photo(True)
+    if public_demo:
+        capture("06-wrong-password")
     keys("Enter")
     wait(title)
     assert verify_photo(False)
+    if public_demo:
+        capture("06-photo-verified")
     # Read the independent comparison from the TUI, never from the returned packet.
     verified = screen()
     identity = re.search(
@@ -335,6 +448,8 @@ def run(work, binaries, layout, cleanup):
         keys("Enter")
         holder = wait(f"Holder kit: {name}")
         assert other not in holder
+        if public_demo:
+            capture("07-kit-" + name.lower())
     # Block the final public transfer after preparation, then retry with the same wallet.
     collision = Path(gui_args[gui_args.index("--closing-out") + 1])
     if layout == "draws":
@@ -391,6 +506,10 @@ def run(work, binaries, layout, cleanup):
     assert photo_sha == hashlib.sha256(photo.read_bytes()).digest()
     assert child.exitstatus == 0 and (work / "restored-public.txt").stat().st_size > 0
     desktop()
+    if public_demo:
+        assert not list(work.rglob("*.html")), (
+            "Terminal journey unexpectedly created a recovery HTML file"
+        )
     print(
         f"{layout}: one screenshot verified in both processes; desktop import matched two receive and two change addresses."
     )
@@ -402,9 +521,22 @@ if __name__ == "__main__":
     parser.add_argument(
         "layout", nargs="?", choices=["draws", "root", "external"], default="draws"
     )
+    parser.add_argument(
+        "--public-demo-dir",
+        type=Path,
+        help="Export this disposable, reproducible two-holder signet example to a new directory.",
+    )
     args = parser.parse_args()
+    if args.public_demo_dir and args.layout != "draws":
+        parser.error("The public example uses draws.")
     with (
         tempfile.TemporaryDirectory(prefix="refugium-offline-", dir="/dev/shm") as tmp,
         ExitStack() as cleanup,
     ):
-        run(Path(tmp), args.binaries.resolve(), args.layout, cleanup)
+        run(
+            Path(tmp),
+            args.binaries.resolve(),
+            args.layout,
+            cleanup,
+            args.public_demo_dir.resolve() if args.public_demo_dir else None,
+        )
