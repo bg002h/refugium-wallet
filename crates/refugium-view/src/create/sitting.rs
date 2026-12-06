@@ -1,6 +1,8 @@
 //! W2 phase A (design/SPEC_w2_mr_gui_sitting.md §W2-5 to §W2-7): the plan file
 //! (I1), Export and the sitting section of step 4's page.
 
+pub mod offline;
+
 use std::path::{Path, PathBuf};
 
 use mr_codec::sitting::{handback, plan};
@@ -204,6 +206,8 @@ pub enum ReadOutcome {
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
+    approval: Option<Value>,
+    accepted: Option<String>,
     pub(super) bytes: Vec<u8>,
     pub(super) plan_id: String,
     pub(super) exported_to: PathBuf,
@@ -405,6 +409,7 @@ pub struct VerifyCommand {
 /// The model's sitting state.
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
+    pub(super) comparison: Option<String>,
     pub(super) platform: Option<Platform>,
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
@@ -662,6 +667,9 @@ impl CreateModel {
             .map(|(k, v)| (k.clone(), Value::String((*v).to_owned())))
             .collect();
         json!({
+            "offline_approval": self.sitting.exported.as_ref().and_then(|e| e.approval.as_ref()),
+            "offline_consents": self.sitting.exported.as_ref().and_then(|e|e.approval.as_ref()).map(|_| self.consents),
+            "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
             "known": known,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
@@ -695,7 +703,21 @@ impl CreateModel {
             (Some(to), Some(plan)) => {
                 let bytes = plan.into_bytes();
                 let plan_id = plan::parse(&bytes).ok()?.plan_id;
+                if let Some(a) = o.get("offline_approval").filter(|a| !a.is_null()) {
+                    if a["plan"].as_str().map(str::as_bytes) != Some(bytes.as_slice()) {
+                        return None;
+                    }
+                    self.consents = serde_json::from_value(
+                        o.get("offline_consents").unwrap_or(&a["consents"]).clone(),
+                    )
+                    .ok()?;
+                }
                 self.sitting.exported = Some(Exported {
+                    approval: o.get("offline_approval").filter(|v| !v.is_null()).cloned(),
+                    accepted: o
+                        .get("offline_result")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     bytes,
                     plan_id,
                     exported_to: PathBuf::from(to),
@@ -949,6 +971,11 @@ impl CreateModel {
         };
         let folder = e.exported_to.display().to_string();
         let refuse = |os: String| fill(W2_X_04, &[("<folder>", &folder), ("<os error>", &os)]);
+        if let Some(a) = &e.approval {
+            offline::publish_identical(&cmd.plan, a.to_string().as_bytes()).map_err(&refuse)?;
+            offline::publish_identical(&cmd.hand_back, &r.bytes).map_err(refuse)?;
+            return Ok(cmd);
+        }
         for (path, bytes) in [(&cmd.plan, &e.bytes), (&cmd.hand_back, &r.bytes)] {
             match std::fs::read(path) {
                 Ok(have) if &have == bytes => {}
@@ -1043,19 +1070,25 @@ impl CreateModel {
     /// The exported plan's `sit` arguments.
     pub fn sit_command(&self) -> Option<SitCommand> {
         let e = self.sitting.exported.as_ref()?;
+        let exchange_id = e
+            .approval
+            .as_ref()
+            .map(offline::digest)
+            .unwrap_or_else(|| e.plan_id.clone());
         Some(SitCommand {
-            plan: e
-                .exported_to
-                .join(format!("refugium-plan-{}.txt", e.plan_id)),
+            plan: e.exported_to.join(match &e.approval {
+                Some(a) => offline::filename(a),
+                None => format!("refugium-plan-{}.txt", e.plan_id),
+            }),
             hand_back: e
                 .exported_to
-                .join(format!("refugium-handback-{}.txt", e.plan_id)),
+                .join(format!("refugium-handback-{exchange_id}.txt")),
             // §W2-6: every plan adds the closing pair.
             closing: Some((
                 e.exported_to
-                    .join(format!("refugium-closing-in-{}.txt", e.plan_id)),
+                    .join(format!("refugium-closing-in-{exchange_id}.txt")),
                 e.exported_to
-                    .join(format!("refugium-closing-out-{}.txt", e.plan_id)),
+                    .join(format!("refugium-closing-out-{exchange_id}.txt")),
             )),
         })
     }
@@ -1095,6 +1128,19 @@ impl CreateModel {
     /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
     /// holder chose. Called by the button, and by mr-gui's watch when the file appears (H-12).
     pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
+        if let Some(result) = self.offline_return_path() {
+            let read = read_capped(from.unwrap_or(&result))
+                .map_err(|e| e.to_string())
+                .and_then(|v| {
+                    serde_json::from_slice(&v)
+                        .map_err(|_| "Expected the complete offline result JSON file.".to_owned())
+                })
+                .and_then(|v| self.import_offline_result(&v));
+            return match read {
+                Ok(()) => ReadOutcome::Read,
+                Err(e) => ReadOutcome::Refused(e),
+            };
+        }
         let Some(e) = self.sitting.exported.clone() else {
             return ReadOutcome::Refused(String::new());
         };
@@ -1744,7 +1790,10 @@ impl CreateModel {
                 .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
             match made {
                 Ok(()) => {
+                    self.sitting.comparison = None;
                     self.sitting.exported = Some(Exported {
+                        approval: None,
+                        accepted: None,
                         bytes,
                         plan_id: id,
                         exported_to: folder,
@@ -1972,14 +2021,20 @@ impl CreateModel {
 /// The most bytes a hand-back read takes (§W2-7 item 1).
 const HANDBACK_MAX_BYTES: u64 = 1_048_576;
 
-/// Read a hand-back: a regular file (checked before the open, so a FIFO never blocks the open)
-/// of at most `HANDBACK_MAX_BYTES` bytes.
+/// Read a bounded regular file. On Unix, reject symlinks and open nonblocking so a FIFO cannot stall the GUI.
 fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
-    if !std::fs::metadata(path)?.is_file() {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let f = options.open(path)?;
+    if !f.metadata()?.is_file() {
         return Err(std::io::Error::other("not a regular file"));
     }
-    let f = std::fs::File::open(path)?;
     let mut v = Vec::new();
     f.take(HANDBACK_MAX_BYTES + 1).read_to_end(&mut v)?;
     if v.len() as u64 > HANDBACK_MAX_BYTES {

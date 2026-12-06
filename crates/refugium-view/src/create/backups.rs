@@ -68,6 +68,17 @@ impl CreateModel {
         use io::Write;
         tmp.write_all(&bytes)?;
         tmp.as_file().sync_all()?;
+        let holder_bytes = self.holder_inventory_bytes()?;
+        let mut holder_file =
+            tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;
+        holder_file.write_all(&holder_bytes)?;
+        holder_file.as_file().sync_all()?;
+        holder_file.persist(closing.with_extension("holder-kits.json"))?;
+        tmp.persist(closing.with_extension("kits.json"))?;
+        Ok(())
+    }
+
+    pub(super) fn holder_inventory_bytes(&self) -> io::Result<Vec<u8>> {
         // A helper making a holder sheet needs the public records assigned to the
         // specific role, including its mint-issued seat checks. Names can coincide.
         let binding = self
@@ -106,13 +117,7 @@ impl CreateModel {
                 .collect();
             kits.push((&card.token, role, values, assigned));
         }
-        let mut holder_file =
-            tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;
-        serde_json::to_writer(&mut holder_file, &(binding, kits))?;
-        holder_file.as_file().sync_all()?;
-        holder_file.persist(closing.with_extension("holder-kits.json"))?;
-        tmp.persist(closing.with_extension("kits.json"))?;
-        Ok(())
+        Ok(serde_json::to_vec(&(binding, kits))?)
     }
 
     /// Import progress only for this passed wallet check and its exact kit inventory.

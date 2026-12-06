@@ -377,7 +377,7 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    common::by_label(&r.app, "Continue to mr-sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Seed-only sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -555,7 +555,7 @@ fn w2_wire_export_spawns() {
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    common::by_label(&r.app, "Continue to mr-sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Seed-only sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -2675,3 +2675,37 @@ fn rwa3_handback_read_is_bounded() {
 
 #[cfg(target_os = "linux")]
 mod fresh;
+
+#[test]
+fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_off_the_desktop() {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    b.invoke_set_sibling(true);
+    b.invoke_review_offline("200000".into(), "1790985400".into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let p = std::fs::read_dir(&d.0)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("refugium-approval-")
+        })
+        .unwrap();
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    assert_eq!(value["height"], 200000);
+    assert_eq!(value["names"]["creator"], "Alice");
+    assert!(b.get_offline_return());
+}

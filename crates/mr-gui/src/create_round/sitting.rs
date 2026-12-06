@@ -62,6 +62,7 @@ struct PlateUi {
 
 /// What the sitting section keeps beside the model.
 pub(super) struct SittingUi {
+    offline_preview: Option<serde_json::Value>,
     /// T24's warning is open (§W2-11 item 1).
     label_confirming: bool,
     /// The refusal of a label run that W2-L-02 does not cover (A9-3), until the next run.
@@ -111,6 +112,7 @@ impl SittingUi {
         let (anchor_tx, anchor_rx) = channel();
         let (pick_tx, pick_rx) = channel();
         SittingUi {
+            offline_preview: None,
             label_confirming: false,
             label_refusal: String::new(),
             plates: std::collections::BTreeMap::new(),
@@ -171,10 +173,80 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_review_offline(move |height, time| {
+        let Some(app) = w.upgrade() else { return };
+        let bridge = app.global::<CreateBridge>();
+        let mut ctl = c.borrow_mut();
+        let preview = height.trim().parse::<u64>().ok()
+            .zip(time.trim().parse::<u64>().ok())
+            .ok_or_else(|| "Enter the Bitcoin block height and median block time for this network.".to_owned())
+            .and_then(|(blocks, mediantime)| ctl.model.preview_offline_sitting(refugium_node::node::Tip { blocks, mediantime }));
+        match preview {
+            Ok(v) => {
+                use sha2::Digest as _;
+                let approval_id = sha2::Sha256::digest(v.to_string().as_bytes());
+                let summary = format!(
+                    "Approval SHA-256: {approval_id:x}\n{} · block {} · median time {} · wallet clock {}\n{}\nPeople {}\n{}\nKits {}\nExternal public key fields {}\nApproved exceptions (same seed, reordered slots, locked slots, no spending window, hot/cold seed): {}",
+                    v["network"], v["height"], v["median_time"], v["clock"],
+                    v["policy"].as_str().unwrap_or(""), v["names"], v["plan"].as_str().unwrap_or(""),
+                    v["kits"], v["configuration"]["keys"], v["consents"]
+                );
+                bridge.set_offline_review(summary.into());
+                bridge.set_offline_message("".into());
+                ctl.sit.offline_preview = Some(v);
+            }
+            Err(e) => {
+                bridge.set_offline_message(e.into());
+                bridge.set_offline_review("".into());
+                ctl.sit.offline_preview = None;
+            }
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_approve_offline(move || {
+        let Some(app) = w.upgrade() else {
+            return;
+        };
+        let b = app.global::<CreateBridge>();
+        let mut guard = c.borrow_mut();
+        let Some(v) = guard.sit.offline_preview.clone() else {
+            return;
+        };
+        let model = &mut guard.model;
+        let outcome = std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(mr_codec::par::STACK_BYTES)
+                .spawn_scoped(s, || model.accept_offline_preview(&v))
+                .ok()
+                .and_then(|h| h.join().ok())
+        });
+        drop(guard);
+        match outcome {
+            Some(Ok(_)) => {
+                b.set_sitting_guide_open(false);
+                start_sitting(&app, &c);
+                arm_watch(&app, &c);
+                redraw(&w, &c);
+                app.global::<crate::ui::SaveLoadBridge>()
+                    .invoke_header_save();
+            }
+            other => b.set_offline_message(
+                other
+                    .and_then(Result::err)
+                    .unwrap_or_else(|| "Could not prepare the approved sitting.".into())
+                    .into(),
+            ),
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_continue_sitting(move || {
         if let Some(app) = w.upgrade() {
             let bridge = app.global::<CreateBridge>();
             if bridge.get_sitting_guide_open() {
+                if c.borrow().model.retained_offline_approval().is_some() {
+                    bridge.set_offline_message("This draft already holds an offline authorization. Review and approve the settings to launch it again.".into());
+                    return;
+                }
                 bridge.set_sitting_guide_open(false);
                 start_sitting(&app, &c);
                 arm_watch(&app, &c);
@@ -257,6 +329,10 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         if let (Some(app), Some(plate)) = (w.upgrade(), plate_of(id.as_str())) {
             check(&app, &c, plate);
         }
+    });
+    let c = ctl.clone();
+    b.on_offline_comparison(move |v| {
+        c.borrow_mut().model.compare_offline_result(&v);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_read_handback(move || {
@@ -421,6 +497,22 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         bridge.set_sitting_legend(legend.into());
         bridge.set_sitting_map(image);
         bridge.set_sitting_guide_paths(ModelRc::new(VecModel::from(paths)));
+        ctl.sit.offline_preview = None;
+        let tip = ctl.node.with_ref(|n| {
+            if n.state() == &refugium_node::node::NodeState::Synced {
+                n.session_tip()
+            } else {
+                None
+            }
+        });
+        bridge.set_offline_height(tip.map(|t| t.blocks.to_string()).unwrap_or_default().into());
+        bridge.set_offline_time(
+            tip.map(|t| t.mediantime.to_string())
+                .unwrap_or_default()
+                .into(),
+        );
+        bridge.set_offline_review("".into());
+        bridge.set_offline_message("".into());
         bridge.set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
@@ -576,7 +668,7 @@ pub(crate) fn arm_watch(app: &AppWindow, c: &Shared) {
         return;
     };
     ctl.sit.watch = Some(Watch {
-        path: cmd.hand_back,
+        path: ctl.model.offline_return_path().unwrap_or(cmd.hand_back),
         failed: None,
     });
     let (weak_app, weak_ctl) = (app.as_weak(), Rc::downgrade(c));
@@ -601,7 +693,10 @@ fn watch_tick(app: &AppWindow, c: &Shared) {
             ctl.sit.watch_timer.stop();
             return;
         };
-        let current = ctl.model.sit_command().map(|s| s.hand_back);
+        let current = ctl
+            .model
+            .offline_return_path()
+            .or_else(|| ctl.model.sit_command().map(|s| s.hand_back));
         // Read already (here or by a button), another plan or file, or Mint has run: done.
         if current.as_ref() != Some(&w.path)
             || !ctl.model.handback_notice().is_empty()
@@ -818,12 +913,29 @@ fn read(app: &AppWindow, c: &Shared, other: bool) {
 
 /// Read the hand-back at `from` (`None`: the one beside the plan).
 fn read_from(app: &AppWindow, c: &Shared, from: Option<PathBuf>) {
-    let out = c.borrow_mut().model.read_handback(from.as_deref());
+    let mut guard = c.borrow_mut();
+    let first_offline =
+        guard.model.offline_return_path().is_some() && guard.model.minted().is_none();
+    let model = &mut guard.model;
+    let out = std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, || model.read_handback(from.as_deref()))
+            .ok()
+            .and_then(|h| h.join().ok())
+    })
+    .unwrap_or_else(|| ReadOutcome::Refused("Could not read the public wallet result.".into()));
+    drop(guard);
     match out {
         ReadOutcome::Refused(t) => c.borrow_mut().sit.refusal = t,
         ReadOutcome::Read => {
             c.borrow_mut().sit.refusal.clear();
-            start_anchor_call(app, c);
+            if first_offline && c.borrow().model.minted().is_some() {
+                app.global::<crate::ui::SaveLoadBridge>()
+                    .invoke_header_save();
+            } else {
+                start_anchor_call(app, c);
+            }
         }
     }
     redraw(&app.as_weak(), c);
@@ -965,6 +1077,7 @@ pub(super) fn draw(
     b.set_sitting_command(command.into());
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());
     b.set_chooser_open(sit.chooser_open);
+    b.set_offline_return(m.offline_return_path().is_some() && m.minted().is_none());
     b.set_handback_refusal(sit.refusal.clone().into());
     b.set_plate_check_label(CHECK_LABEL.into());
     let offer = m.label_offer();

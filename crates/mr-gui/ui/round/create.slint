@@ -591,7 +591,15 @@ export global CreateBridge {
     in property <image> sitting-map;
     in property <[string]> sitting-kit-lines;
     in property <string> sitting-legend;
+    in-out property <string> offline-height;
+    in-out property <string> offline-time;
+    in-out property <string> offline-review;
+    in property <string> offline-message;
+    callback review-offline(string,string);
+    callback approve-offline();
     callback continue-sitting();
+    in property <bool> offline-return;
+    callback offline-comparison(string);
     callback read-handback();
     callback read-handback-other();
     // "Copy the command" (W2-6): puts the command shown on the clipboard.
@@ -2547,6 +2555,10 @@ component Step3 inherits VerticalLayout {
                 command: CreateBridge.sitting-command;
                 copy => { CreateBridge.copy-sit-command(); }
             }
+            if CreateBridge.offline-return: GuardedField {
+                label: "Result SHA-256 from the verified offline screen or print";
+                edited(value) => { CreateBridge.offline-comparison(value); }
+            }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;
                 alignment: start;
@@ -4111,7 +4123,7 @@ export component SittingGuide inherits Modal {
             clicked => { root.show-plan = !root.show-plan; }
         }
     }
-    if !root.show-plan: ScrollView {
+    if !root.show-plan && CreateBridge.offline-review == "": ScrollView {
         height: max(120px, root.height - 180px);
         content-width: max(self.visible-width, 730px);
         content-height: drawing.height;
@@ -4123,7 +4135,7 @@ export component SittingGuide inherits Modal {
             accessible-label: "Seed family tree and public key connections for your plan. Choose View as text for the full relationships.";
         }
     }
-    if root.show-plan: ScrollView {
+    if root.show-plan && CreateBridge.offline-review == "": ScrollView {
         height: max(120px, root.height - 180px);
         content-width: self.visible-width;
         content-height: sheet.height;
@@ -4144,10 +4156,35 @@ export component SittingGuide inherits Modal {
             }
         }
     }
+    if CreateBridge.offline-review != "": ScrollView {
+        content-width: self.visible-width;
+        content-height: reviewed.preferred-height;
+        reviewed := Body { width: parent.width; text: CreateBridge.offline-review; }
+    }
+    if CreateBridge.offline-review == "": VerticalLayout {
+        Body { text: "Offline wallet finalization uses this network’s block height and median block time. Enter a trusted reference if the node is disconnected."; }
+        HorizontalLayout {
+            GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
+            GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
+        }
+        TickBox { label: CreateBridge.sibling-label; checked: CreateBridge.sibling; toggled => { CreateBridge.set-sibling(!CreateBridge.sibling); } }
+        for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
+    }
+    if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft and compare the public result fingerprint from the offline display."; }
+    if CreateBridge.offline-message != "": Body { text: CreateBridge.offline-message; }
     if CreateBridge.sitting-legend != "": Body { text: CreateBridge.sitting-legend; }
     HorizontalLayout {
         spacing: Theme.sp-12;
         IceButton { label: "Back to setup"; clicked => { root.cancel(); } }
-        launch := IceButton { label: "Continue to mr-sitting"; primary: true; clicked => { CreateBridge.continue-sitting(); } }
+        if CreateBridge.offline-review == "": IceButton { label: "Seed-only sitting"; clicked => { CreateBridge.continue-sitting(); } }
+        if CreateBridge.offline-review != "": IceButton { label: "Edit reference"; clicked => { CreateBridge.offline-review = ""; } }
+        launch := IceButton {
+            label: CreateBridge.offline-review == "" ? "Review offline wallet" : "Approve and start sitting";
+            primary: true;
+            clicked => {
+                if CreateBridge.offline-review == "" { CreateBridge.review-offline(CreateBridge.offline-height,CreateBridge.offline-time); }
+                else { CreateBridge.approve-offline(); }
+            }
+        }
     }
 }

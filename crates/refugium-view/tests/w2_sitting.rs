@@ -4978,3 +4978,214 @@ fn cx1205_rwa3_handback_cap_edge() {
         assert_nothing_kept(&ex.m);
     }
 }
+
+#[test]
+fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
+    use refugium_view::create::RealApi;
+    use sha2::Digest;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(a["names"]["creator"], "Alice");
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    assert!(ex.m.import_offline_result(&packet).is_err());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    let mut changed = packet.clone();
+    changed["holders"] = serde_json::json!("[]");
+    assert!(ex.m.import_offline_result(&changed).is_err());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(changed.to_string().as_bytes())
+    ));
+    assert!(ex.m.import_offline_result(&changed).is_err());
+    assert!(ex.m.minted().is_none());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.import_offline_result(&changed).is_err());
+}
+
+/// Derive two receive and two change addresses independently for each restored key set.
+fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -> Vec<String> {
+    use mr_codec::api::{
+        AddressRequest, FirstReceivableEpochRequest, KeyRequest, ScriptedIo, SeatCheckRequest,
+        TipRequest,
+    };
+    let tip = TipRequest {
+        height: 200_000,
+        time: (NOW - 600) as u32,
+        accept_tip: false,
+    };
+    let mut io = ScriptedIo::new("");
+    let epoch = mr_codec::api::first_receivable_epoch(
+        FirstReceivableEpochRequest {
+            card: cards.clone(),
+            tip: tip.clone(),
+            ..Default::default()
+        },
+        MrNetwork::Signet,
+        &mut io,
+    )
+    .result
+    .unwrap()
+    .1
+    .unwrap();
+    let mut addresses = Vec::new();
+    for change in [false, true] {
+        for index in [0, 1] {
+            let req = AddressRequest {
+                card: cards.clone(),
+                keys: KeyRequest {
+                    keys: keys.clone(),
+                    ..Default::default()
+                },
+                tip: tip.clone(),
+                epoch,
+                index,
+                change,
+                seat_checks: SeatCheckRequest {
+                    seat_check: checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..Default::default()
+            };
+            addresses.push(
+                mr_codec::api::address(req, MrNetwork::Signet, &mut io)
+                    .result
+                    .unwrap()
+                    .1
+                    .unwrap(),
+            );
+        }
+    }
+    addresses
+}
+
+/// Driver for the real-terminal offline recovery drill. The second invocation is a fresh desktop model.
+#[test]
+#[ignore = "run with the offline sitting journey"]
+fn offline_sitting_journey() {
+    use refugium_view::create::RealApi;
+    let dir = PathBuf::from(std::env::var_os("REFUGIUM_OFFLINE_JOURNEY").unwrap());
+    let draft = dir.join("desktop.json");
+    if draft.exists() {
+        let mut m = CreateModel::new();
+        assert!(m.from_draft(&std::fs::read(draft).unwrap()));
+        assert!(m.minted().is_none());
+        let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
+        m.compare_offline_result(&comparison);
+        assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        let result: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
+                .unwrap();
+        assert_eq!(
+            m.minted().unwrap().digest,
+            result["digest"].as_str().unwrap()
+        );
+        assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
+        let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
+        let public = std::fs::read_to_string(dir.join("restored-public.txt")).unwrap();
+        let mut by_seat = std::collections::BTreeMap::<&str, Vec<&str>>::new();
+        for line in public.lines().filter(|s| s.starts_with('@')) {
+            let (seat, chunk) = line.split_once('=').unwrap();
+            by_seat.entry(seat).or_default().push(chunk);
+        }
+        let restored = journey_addresses(
+            public
+                .lines()
+                .filter(|s| s.starts_with("mr1"))
+                .map(str::to_owned)
+                .collect(),
+            by_seat
+                .into_iter()
+                .map(|(seat, chunks)| format!("{seat}={}", chunks.join(" ")))
+                .collect(),
+            &public
+                .lines()
+                .filter_map(|s| s.strip_prefix("--seat-check "))
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(expected, restored);
+        assert_eq!(
+            restored
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            4
+        );
+        return;
+    }
+    let mut m = CreateModel::new();
+    assert!(m.choose_build_my_own());
+    m.set_now(NOW);
+    let creator = m.people()[0];
+    m.set_person_name(creator, "Brian");
+    let heir = person(&mut m, "Robin", &[Role::Heir]);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[creator], PathKind::Multisig);
+    add_path(&mut m, vault, &[heir], PathKind::PrimaryHeir);
+    match std::env::var("REFUGIUM_JOURNEY_LAYOUT").as_deref() {
+        Ok("root") => all_to(&mut m, Make::Grown),
+        Ok("external") => {
+            all_to(&mut m, Make::Draws);
+            m.set_seed_make(seed(heir, SeedKind::Heir), Make::Record);
+            let external = mr_codec::seeds::Seed::from_entropy(
+                mr_codec::seeds::SeedLanguage::English,
+                &[0x21; 32],
+                "",
+            )
+            .unwrap();
+            let path = "m/270028h/1h/1h".parse().unwrap();
+            let xpub = external.xpub_at(&path, MrNetwork::Signet).unwrap();
+            assert!(!m.edit_key(
+                1,
+                &format!("@1=[{}/270028h/1h/1h]{xpub}", external.master_fingerprint())
+            ));
+            assert!(m.key_field(1).record().is_some());
+            m.set_first_word_tick('C', true);
+        }
+        _ => all_to(&mut m, Make::Draws),
+    }
+    assert!(m.open_step(4));
+    m.set_sibling_tick(true);
+    m.choose_sitting_folder(dir.clone());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let v = m.preview_offline_sitting(tip).unwrap();
+    m.accept_offline_preview(&v).unwrap();
+    std::fs::write(draft, m.to_draft()).unwrap();
+}

@@ -197,7 +197,7 @@ impl CreateModel {
         if m.minted.is_none() || !m.open_step(step) {
             return None;
         }
-        if m.entry == Entry::BuildMyOwn {
+        if m.entry == Entry::BuildMyOwn && m.offline_return_path().is_none() {
             m.publish_prepared_closing();
         }
         Some(m)
