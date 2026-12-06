@@ -744,8 +744,7 @@ impl CreateModel {
         self.plate_infos()
             .into_iter()
             .filter(|i| {
-                !self.sitting.plates.states.contains_key(&i.block)
-                    && !self.verified_seed_copy(i.plate)
+                self.active_plate_state(&i.block).is_none() && !self.verified_seed_copy(i.plate)
             })
             .map(|i| PlateWarning {
                 plate: i.plate,
@@ -759,7 +758,21 @@ impl CreateModel {
 
     /// Public evidence for the draft: a verify code, a holder’s word, or a verified creator photo.
     pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
-        self.sitting.plates.states.clone()
+        self.sitting
+            .plates
+            .states
+            .keys()
+            .filter_map(|k| self.active_plate_state(k).map(|state| (k.clone(), state)))
+            .collect()
+    }
+
+    fn active_plate_state(&self, block: &str) -> Option<&'static str> {
+        let state = *self.sitting.plates.states.get(block)?;
+        if state == "sheet" && (self.minted.is_none() || self.sitting.hot.backup_binding.is_none())
+        {
+            return None;
+        }
+        Some(state)
     }
 
     /// Apply the helper's public receipt only to the same plan and completed mint.
@@ -1890,8 +1903,7 @@ impl CreateModel {
             .plate_infos()
             .into_iter()
             .filter(|i| {
-                !self.sitting.plates.states.contains_key(&i.block)
-                    && !self.verified_seed_copy(i.plate)
+                self.active_plate_state(&i.block).is_none() && !self.verified_seed_copy(i.plate)
             })
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
             .collect();

@@ -197,7 +197,9 @@ impl CreateModel {
         if m.minted.is_none() || !m.open_step(step) {
             return None;
         }
-        m.publish_prepared_closing();
+        if m.entry == Entry::BuildMyOwn {
+            m.publish_prepared_closing();
+        }
         Some(m)
     }
 }

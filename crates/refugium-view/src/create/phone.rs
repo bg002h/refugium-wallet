@@ -784,6 +784,17 @@ impl CreateModel {
     /// After a Mint that gave a card (§W2-12, W1T §T19.3 items 2 and 3): the closing file
     /// I8 at the closing-in path, for every plan with a hand-back read.
     pub(super) fn prepare_closing(&mut self) {
+        let previous = self.sitting.hot.backup_binding.take();
+        self.prepare_closing_records();
+        if previous.is_none() || previous != self.sitting.hot.backup_binding {
+            self.sitting
+                .plates
+                .states
+                .retain(|_, state| *state != "sheet");
+        }
+    }
+
+    fn prepare_closing_records(&mut self) {
         self.sitting.hot.backups = None;
         self.sitting.hot.backup_binding = None;
         self.sitting.closing = ClosingState::default();

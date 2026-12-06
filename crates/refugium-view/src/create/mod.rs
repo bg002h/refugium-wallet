@@ -1037,6 +1037,10 @@ impl CreateModel {
     fn clear_card(&mut self) {
         if self.minted.is_some() {
             self.mint_cleared = true;
+            self.sitting
+                .plates
+                .states
+                .retain(|_, state| *state != "sheet");
         }
         self.minted = None;
         self.refused = None;
@@ -4440,7 +4444,7 @@ impl CreateModel {
                 self.job_text = None;
                 let has_card = result.code == 0 && result.card.is_some();
                 self.take_result(result, done.consents, done.creator_letters, done.now);
-                if has_card {
+                if has_card && self.entry == Entry::BuildMyOwn {
                     self.publish_prepared_closing();
                 }
             }

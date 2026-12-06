@@ -4455,6 +4455,9 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
     assert!(ex.m.plate_warnings().is_empty());
     assert_eq!(ex.m.plate_states().get("key C"), Some(&"sheet"));
     assert!(!ex.m.backups_complete());
+    mint_other_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.plate_states().contains_key("key C"));
+    assert!(!ex.m.plate_warnings().is_empty());
 }
 
 #[test]
