@@ -197,7 +197,7 @@ def run(work, binaries, layout, cleanup, public_demo=None):
             "--config-file",
             "/dev/null",
             "-o",
-            "font.size=6" if public_demo else "font.size=9",
+            "font.size=6" if public_demo else "font.size=7",
             "-o",
             "window.dimensions.columns=330",
             "-o",
@@ -293,10 +293,13 @@ def run(work, binaries, layout, cleanup, public_demo=None):
         .splitlines()[-1]
         .decode()
     )
-    if public_demo:
-        command([xdotool, "windowsize", wid, "1920", "1080"], env=xenv)
+    if public_demo or "Page 1/" in s:
+        # The cold one-photo drill needs every record in its original image.
+        # Larger root layouts carry an extra seed and recovery metadata.
+        size = ["1920", "1080"] if public_demo else ["2750", "1640"]
+        command([xdotool, "windowsize", wid, *size], env=xenv)
         time.sleep(0.6)
-        s = wait("QR codes are in this frame")
+    s = wait("QR codes are in this frame")
     time.sleep(0.35)
     command(["import", "-silent", "-window", wid, str(photo)], env=xenv)
 
