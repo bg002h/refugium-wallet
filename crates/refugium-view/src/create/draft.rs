@@ -227,12 +227,13 @@ fn refuge_value(r: &Refuge) -> Value {
     });
     if let Some(name) = catalog {
         v["catalog"] = json!(name);
-        let spec = super::overview::preset_paths(name).expect("known catalog");
-        if paths.iter().zip(spec).any(|(path, (kind, _, keys))| {
-            let mut default = Path::new(path.id, kind, path.people.clone(), None);
-            default.set_catalog_terms(name, keys);
-            path.catalog_field().1 != default.catalog_field().1
-        }) {
+        if let Some(spec) = super::overview::preset_paths(name)
+            && paths.iter().zip(spec).any(|(path, (kind, _, keys))| {
+                let mut default = Path::new(path.id, kind, path.people.clone(), None);
+                default.set_catalog_terms(name, keys);
+                path.catalog_field().1 != default.catalog_field().1
+            })
+        {
             v["catalog_terms"] = json!(
                 paths
                     .iter()
