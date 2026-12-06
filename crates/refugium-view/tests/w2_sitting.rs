@@ -1515,15 +1515,31 @@ fn sha_hex(bytes: &[u8]) -> String {
 fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    // A seat the fixture has none for (an emergency key's) gets seat 0's record with the plan's path.
+    // Derive additional test seats at their actual paths from a fixed test seed.
     let rec = |seat: u32, path: &str| {
         let mut r = fx
             .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap_or_else(|| fx.keys[0].records.first().unwrap())
-            .clone();
+            .cloned()
+            .unwrap_or_else(|| {
+                let seed = mr_codec::seeds::Seed::from_entropy(
+                    mr_codec::seeds::SeedLanguage::English,
+                    &[0x45; 32],
+                    "",
+                )
+                .unwrap();
+                handback::Record {
+                    seat,
+                    fingerprint: seed.master_fingerprint().to_string(),
+                    path: path.trim_start_matches("m/").to_owned(),
+                    xpub: seed
+                        .xpub_at(&path.parse().unwrap(), mr_codec::api::Network::Signet)
+                        .unwrap()
+                        .to_string(),
+                }
+            });
         r.seat = seat;
         r.path = path.trim_start_matches("m/").to_owned();
         r
@@ -2790,6 +2806,26 @@ fn probe_s1_read_letter_unique() {
 
 /// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
 /// only `plan-sha256`. A hand-back whose `plan-id` differs (its `plan-sha256` right) is refused.
+#[test]
+fn duplicate_signing_key_under_another_origin_refuses_handback() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _, path) = exported(&mut ex);
+    let mut hb = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let original = hb.keys[0].records[0].clone();
+    let other = &mut hb.keys[1].records[0];
+    assert_ne!(original.seat, other.seat);
+    let expected = format!(
+        "seats @{} and @{} have the same signing public key",
+        original.seat, other.seat
+    );
+    other.xpub = original.xpub;
+    std::fs::write(path, handback::write(&hb)).unwrap();
+    assert!(
+        matches!(ex.m.read_handback(None), ReadOutcome::Refused(reason) if reason.contains(&expected))
+    );
+    assert_nothing_kept(&ex.m);
+}
+
 #[test]
 fn w2_handback_refusals_plan_id() {
     let mut ex = example_at(EXPORT_T);

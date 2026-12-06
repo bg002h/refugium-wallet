@@ -327,6 +327,28 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
             return Some("the phone wallet's parent differs".to_owned());
         }
     }
+    // A second label, fingerprint or derivation path cannot turn one signer into two.
+    let records = hb
+        .keys
+        .iter()
+        .flat_map(|k| &k.records)
+        .map(|r| (r.seat, r.xpub.as_str()));
+    let phone = hb.hot.as_ref().and_then(|h| {
+        let seat = h.seat?;
+        let (_, key) = h.keys.last()?.split_once(']')?;
+        Some((seat, key))
+    });
+    let mut seen = std::collections::BTreeMap::new();
+    for (seat, text) in records.chain(phone) {
+        let Ok(key) = text.parse() else {
+            return Some(format!("seat @{seat} has an invalid extended public key"));
+        };
+        if let Some(first) = seen.insert(mr_codec::render::seat_key(&key).1, seat) {
+            return Some(format!(
+                "seats @{first} and @{seat} have the same signing public key"
+            ));
+        }
+    }
     None
 }
 
