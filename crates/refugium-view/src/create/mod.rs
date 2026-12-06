@@ -4438,7 +4438,11 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
+                let has_card = result.code == 0 && result.card.is_some();
                 self.take_result(result, done.consents, done.creator_letters, done.now);
+                if has_card {
+                    self.publish_prepared_closing();
+                }
             }
             (None, None) => self.job_text = None,
         }
@@ -4606,7 +4610,7 @@ impl CreateModel {
                 self.mints_minted += 1;
                 if bmo {
                     // §W2-12, W1T §T19.3: I8 for the card just minted.
-                    self.write_closing();
+                    self.prepare_closing();
                 }
             }
             _ => {

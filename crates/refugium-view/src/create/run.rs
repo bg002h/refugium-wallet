@@ -320,10 +320,9 @@ pub(crate) fn call(
     }
 }
 
-/// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
-/// refusal text when a working file could not be written (no call is made).
-pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
-    let mut req = inputs.request(Some(tip), true);
+/// Prepare every required policy and root input before invoking the codec.
+fn checked_mint_request(inputs: &Inputs, tip: Tip) -> Result<CreateRequest, String> {
+    let req = inputs.request(Some(tip), true);
     if inputs.root_record.is_some() && req.root_record.is_none() {
         return Err(crate::create::texts::W2_M_02.to_owned());
     }
@@ -333,6 +332,26 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
         }
         return Err(SHAPES_FILE_TEXT.to_owned());
     }
+    Ok(req)
+}
+
+/// Finalize a mint against the caller's selected chain reference without a node call.
+pub(super) fn mint_at_tip(
+    inputs: &Inputs,
+    tip: Tip,
+    api: &dyn CreateApi,
+) -> Result<Called, String> {
+    if let Some(reason) = inputs.secondary_date_refusal(tip) {
+        return Err(reason);
+    }
+    let request = checked_mint_request(inputs, tip)?;
+    Ok(call(api, request, Some(tip), &inputs.stdin()))
+}
+
+/// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
+/// refusal text when a working file could not be written (no call is made).
+pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
+    let mut req = checked_mint_request(inputs, tip)?;
     req.root_label_set_id = true;
     Ok(call(api, req, Some(tip), &inputs.stdin()))
 }
@@ -431,26 +450,13 @@ pub fn run_mint(
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => {
-                refusal = inputs.secondary_date_refusal(tip);
-                if refusal.is_some() {
+            (Ok(_), Some(tip)) => match mint_at_tip(&inputs, tip, api) {
+                Ok(result) => Some(result),
+                Err(reason) => {
+                    refusal = Some(reason);
                     None
-                } else {
-                    let req = inputs.request(Some(tip), true);
-                    if inputs.root_record.is_some() && req.root_record.is_none() {
-                        refusal = Some(crate::create::texts::W2_M_02.to_owned());
-                        None
-                    } else if inputs.needs_shapes() && req.shapes.is_none() {
-                        if let Some(f) = &req.root_record {
-                            let _ = std::fs::remove_file(f);
-                        }
-                        refusal = Some(SHAPES_FILE_TEXT.to_owned());
-                        None
-                    } else {
-                        Some(call(api, req, Some(tip), &inputs.stdin()))
-                    }
                 }
-            }
+            },
             _ => None,
         };
         (run.end(), result)
