@@ -3346,7 +3346,7 @@ const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this 
 fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
     let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
     let cmd = format!(
-        "`mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
+        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
     );
     let mut v = vec!["card:".to_owned()];
     if extra_span {
@@ -3430,7 +3430,7 @@ fn expected_i8(ex: &Ex) -> closing::ClosingIn {
         "--network",
         "signet",
         "--seeds",
-        "SEEDS_YOU_HOLD",
+        "-",
         "--keys",
     ]
     .map(str::to_owned)

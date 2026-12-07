@@ -183,7 +183,7 @@ pub const SIGNER: &str = "Use a signer that can load this wallet's descriptor. F
 pub const RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
 
 /// S5 text `RREM`.
-pub const RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
+pub const RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
 
 /// The words of letter `letter`'s block, each as "<7-bit number> <word>"
 /// (S5-5): the number is the word's index in the block, in binary.
@@ -223,7 +223,7 @@ pub fn seed_pieces(l: char) -> Vec<Piece> {
     vec![
         t(S1),
         command(
-            "cat > seed-<L>.txt",
+            "umask 077; cat > seed-<L>.txt",
             "Copy the command that makes seed-<L>.txt",
             l,
         ),

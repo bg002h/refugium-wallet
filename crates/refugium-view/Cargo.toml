@@ -67,6 +67,11 @@ sha2 = { version = "0.10.9", default-features = false }
 # already in Cargo.lock (mr-gui's), so no crate new to the graph.
 libc = "0.2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+# SL-18 item 8 (architect-secmn-stops-rw-1206 E3): kCFURLIsExcludedFromBackupKey. The
+# core-foundation-sys 0.8.7 already in Cargo.lock, so no crate new to the graph.
+core-foundation-sys = { version = "0.8", features = ["mac_os_10_8_features"] }
+
 [target.'cfg(windows)'.dependencies]
 # Erratum D24-E10: the lock on one byte past the holder line (LockFileEx),
 # GetDriveTypeW, and a holder's start time (OpenProcess, GetProcessTimes).

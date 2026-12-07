@@ -1784,7 +1784,7 @@ fn hot_lines() -> Vec<String> {
         "cheap hot wallet hot child B/12/3: tr(...)".to_owned(),
         format!("  first receive address of account 0: {}", addrs.join(", ")),
         format!(
-            "before the first deposit, check hot child 12-word 3's parentage: `mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B` (MR1_CARD this card)"
+            "before the first deposit, check hot child 12-word 3's parentage: `mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B` (MR1_CARD this card)"
         ),
     ]
 }

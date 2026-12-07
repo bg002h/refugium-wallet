@@ -3098,7 +3098,7 @@ display and an NFC reader [A5-I1].
   touches every setup that names the child (§7).
 - **No other field takes a seed.** Every field except the hot-seed field and the two
   passphrase fields (profile passphrase, RPC password; masked, kept out of history)
-  refuses and clears text holding a run of 6 or more BIP-39 words, or the prefix `ms1`,
+  refuses and clears text holding a run of 6 or more BIP-39 words (words split at spaces, then at `,` `;` `:` `=`, each without the punctuation around it; a list's number at the start of a word, as in `1.`, `2)` or `3:`, is skipped), or the prefix `ms1`,
   whatever the checksum, and clears the clipboard after a paste. Its text says what
   already happened: "This looks like seed words. Refugium never takes cold seeds here.
   If these are the words of one of your cold seeds, treat that seed as exposed: before
@@ -4984,7 +4984,7 @@ kept with the draft for this session (§7's "recorded consents").
      the panel. Directly under the last tip warning line, once, stands §4.1.1's note "The note
      under a tip warning" [D24-E35 (c)] (P-28).
   6. "Keep a copy" (section title role) and the text (body role; a note, not a selectable
-     block): "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
+     block): "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which)." Then two buttons: "Save as
      text file…" (writes the panel's lines, in the panel's order, as UTF-8, to a path the
      holder picks; the save dialog starts at `kit-notes-<set id>.txt` in the home
      directory, for example `kit-notes-c28a084c0fcb06a1.txt`, and asks before replacing a
@@ -5473,7 +5473,7 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
 ### 10.3 Local state [B-C3, B-I12, B2-I8, B2-M11]
 
 - Everything the app stores (draft setups, names, "Kept at", RPC credentials, node,
-  registration and index records) is kept in save files the holder names, each encrypted under a password the holder types (Argon2id, then an AEAD). The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12); v0 marks no save file for backup exclusion (A5b, §SL-18 item 8). Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
+  registration and index records) is kept in save files the holder names, each encrypted under a password the holder types (Argon2id, then an AEAD). The save dialog starts in the application-data folder and the holder may choose another; a folder that looks synced is warned (§SL-12); On macOS each save marks the save file excluded from Time Machine (Apple's `kCFURLIsExcludedFromBackupKey`, set on every save; a failure is ignored). Windows and Linux have no per-file mark: a backup tool there may keep old copies of the save file, which hold only what the password protects. (§SL-18 item 8) Each format version fixes its KDF parameters; a weak password is warned, never refused; the plan sets the auto-lock timeout (A5b).
 - Save files (v0) are specified in design/SPEC_gui_save_load_v0.md.
 - The password screen says (v0's dialog shows T3 of design/SPEC_gui_save_load_v0.md §SL-4): "Forgetting this password loses names, places and
   records here, never funds: your plates restore every setup. Your spending wallet comes
