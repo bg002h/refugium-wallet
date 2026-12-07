@@ -19,6 +19,14 @@ the crates still take version 0.1.0-alpha.1.
   a terminal (or shows the command to copy) and mints from the hand-back it
   writes; the phone wallet (hot card) and the closing check. The separate Sitting
   build of mr-gui is removed.
+- The offline approval keeps its chain reference: the height and median time come
+  from the synced node (shown as a date, with their source) or are typed and
+  checked against it, a typed pair that does not fit the node asks "Is this a typing
+  mistake?", an approval keeps its own tip and locks until the creator sets it aside
+  (with a notice that backups from it cannot then be imported), edits at steps 1 to 3
+  no longer delete it, the creator recovery photo is its own status and marks no
+  plate, and a preset heir's deadline is refused at or before the tip and warned
+  within 144 blocks of it.
 - Save and load: Create and Restore work is kept in password-sealed save files
   (Argon2id, XChaCha20-Poly1305), one Refugium per file, with Save as, an item
   list, Close and Delete, the last file the Open dialog starts with, and warnings
