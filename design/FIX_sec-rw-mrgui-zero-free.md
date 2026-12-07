@@ -605,7 +605,7 @@ binary keeps its own allocator. Seven new rows (section 5).
 - argon2: its memory matrix (`vec![Block::default(); m_cost]`, argon2 0.5.3 lib.rs:230) and every other heap block
   it frees in mr-gui are now zeroed when freed; its stack copies are not. The `zeroize` feature was off when this FIX was
   written; crates/refugium-view/Cargo.toml:46 turns it on now, and no row here measures its effect. So
-  `saveload-argon2-zeroize-off` and `rw163-s1-m2-argon2-matrix` narrow; no row of this FIX measures argon2.
+  `saveload-argon2-zeroize-off` and `rw163-s1-m2-argon2-matrix` narrow; the matrix is measured by `rw163_s1_m2_argon2_matrix` (rw#221); its stack copies are not.
 - The optimization barrier in `wipe`: no row sees a `ZeroFree` that drops it (the info plant PNOBAR passes
   7 of 7), so a wipe that became a dead store would pass every row. The barrier is argued in section 3, not measured
   (`rw191-s1-m4`, `fixdoc-rwzf-barrier-unmeasured`).

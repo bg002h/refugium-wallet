@@ -1595,7 +1595,7 @@ rejection; a run stopped between the write and the node's answer leaving the rec
 the next start finding it and looking the txid up, both when the node has the
 transaction and when it does not. Risk set (funds).
 
-**A5. Local state and secrets.** A5 splits in two. A5a is the save-file container, its KDF, XChaCha20-Poly1305, the weak-password warning, atomic writes, the lock and the parser fuzz target (design/SPEC_gui_save_load_v0.md). A5b is the secret arena, dump controls, auto-lock (§3a), backup-location checks per OS at each start and the hot seed, due when a secret first enters the file; its text follows: secret buffers in a small
+**A5. Local state and secrets.** A5 splits in two. A5a is the save-file container, its KDF, XChaCha20-Poly1305, the weak-password warning, atomic writes, the lock and the parser fuzz target (design/SPEC_gui_save_load_v0.md). A5b is the secret arena, dump controls (`RLIMIT_CORE` 0 is set at the UI child's start since architect-secmn-stops-rw-1206 E7; A5b adds `PR_SET_DUMPABLE` and the per-OS crash-dump controls), auto-lock (§3a), backup-location checks per OS at each start and the hot seed, due when a secret first enters the file; its text follows: secret buffers in a small
 arena locked page by page (`mlock`/`VirtualLock`, `madvise(MADV_DONTDUMP)`,
 `prctl(PR_SET_DUMPABLE, 0)`, which makes the kernel skip the dump, and
 `setrlimit(RLIMIT_CORE, 0)` as defence in depth: the kernel ignores the core limit for a
@@ -1607,7 +1607,7 @@ the hot seed passes only through `hot_public_record`, the online build's one see
 (M0d); clipboard rules per OS (concealed types; Linux says what it cannot do). Depends: A0, M0d (`hot_public_record`), A5a. Done when: unit tests; a test that the arena is locked and that the app starts under the default 8 MiB
 `RLIMIT_MEMLOCK` and under 64 KiB; a test that forces a lock failure and finds the
 stated warning; a test that both dump calls were made; a test per OS of the named
-crash-dump control; a test that the hot-seed path calls no other seed function (the file parser's fuzz target and the KDF benchmark are A5a's). Risk set (hot seed).
+crash-dump control; a check that the portal folder and file choosers still open with `PR_SET_DUMPABLE` 0 (run on GNOME and KDE); a test that the hot-seed path calls no other seed function (the file parser's fuzz target and the KDF benchmark are A5a's). Risk set (hot seed).
 
 **A5c. Hidden save-file tiers.** Hidden save-file tiers (product-goals item 4): a second password opening one of the 48 hidden slots of SPEC_gui_save_load_v0. Depends: A5a, A5b, Brian. Done when: its spec's TRACE rows pass.
 

@@ -3,9 +3,13 @@
 //! each field accepts" (the whitespace rule).
 //!
 //! The seed rule: a field refuses and clears text holding a run of 6 or more
-//! BIP-39 words (the English list, any case, words split on whitespace:
-//! ruling PMD-7r), or a string with the prefix `ms1` (either case, as
-//! BIP-93 writes it), whatever the checksum, and says what already happened
+//! BIP-39 words (the English list, any case), or a word with the prefix
+//! `ms1` (either case, as BIP-93 writes it), whatever the checksum. Words:
+//! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=`,
+//! and each word loses the punctuation around it (`"bacon",` is `bacon`); a
+//! list's number at the start of a piece (`1.`, `2)`, `3`) neither counts nor
+//! breaks a run, and a piece of punctuation alone breaks it
+//! (architect-secmn-stops-rw-1206 E6). A refusal clears the field and says what already happened
 //! ([`SEED_RULE_TEXT`]). It runs on the field's whole text, so a run split
 //! over a multi-line field's lines is refused too. The GUI's field (in
 //! `mr-gui`) also clears the clipboard after a refused paste.
@@ -129,20 +133,40 @@ fn has_ms1_prefix(token: &str) -> bool {
 /// [`SEED_RUN`] or more English list words, or a token beginning `ms1`.
 pub fn check(text: &str) -> Result<(), SeedRefused> {
     let mut run = 0;
-    for token in text.split_whitespace() {
-        if has_ms1_prefix(token) {
-            return Err(SeedRefused);
+    for piece in text.split_whitespace() {
+        if !piece.chars().any(char::is_alphanumeric) {
+            run = 0;
+            continue;
         }
-        if is_list_word(token) {
-            run += 1;
-            if run >= SEED_RUN {
+        for part in after_list_number(piece).split([',', ';', ':', '=']) {
+            let token = part.trim_matches(|c: char| !c.is_alphanumeric());
+            if token.is_empty() {
+                continue;
+            }
+            if has_ms1_prefix(token) {
                 return Err(SeedRefused);
             }
-        } else {
-            run = 0;
+            if is_list_word(token) {
+                run += 1;
+                if run >= SEED_RUN {
+                    return Err(SeedRefused);
+                }
+            } else {
+                run = 0;
+            }
         }
     }
     Ok(())
+}
+
+/// A whitespace piece after a list's number at its start (`1`, `1.`, `1)`, `1.bacon`): the
+/// number neither counts nor breaks a run. Any other piece is returned whole.
+fn after_list_number(piece: &str) -> &str {
+    let rest = piece.trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() == piece.len() || rest.is_empty() {
+        return rest;
+    }
+    rest.strip_prefix(['.', ')']).unwrap_or(piece)
 }
 
 fn is_rule_space(c: char) -> bool {

@@ -516,3 +516,42 @@ fn mr_panel_mono_substitutes() {
     );
     assert_eq!(for_mono("σ_base … § → ≈ · abc"), "σ_base … § → ≈ · abc");
 }
+
+/// rw-seed-guard-layout-gaps + k-seed-guard (architect-secmn-stops-rw-1206 E6): numbers and
+/// punctuation separate words as whitespace does, and a list's numbers neither count nor break
+/// a run; `ms1` begins any run of letters and digits.
+#[test]
+fn seed_rule_list_layouts_refused() {
+    assert!(refused(
+        "1. bacon\n2. flag\n3. gas\n4. slice\n5. summer\n6. they"
+    ));
+    assert!(refused(
+        "1) bacon 2) flag 3) gas 4) slice 5) summer 6) they"
+    ));
+    assert!(refused("bacon, flag, gas, slice, summer, they"));
+    assert!(refused("bacon,flag,gas,slice,summer,they"));
+    assert!(refused("\"ms10qqqqqqqqqqqqqq\""));
+    assert!(refused("codex32:ms10qqqqqqqqqqqqqq"));
+    assert!(refused("1 bacon 2 flag 3 gas 4 slice 5 summer 6 they"));
+    assert!(refused("1.bacon 2.flag 3.gas 4.slice 5.summer 6.they"));
+    // A number inside a piece breaks a run: a public kit's own heading and key line.
+    assert!(!refused(
+        "# Public seat key @3\nseat key: seat @3 (letter G): x"
+    ));
+    assert!(refused("@0=ms10qqqqqqqqqqqqqq"));
+    // A path is one word: `/`, `_`, `-` and `.` inside a word do not split it.
+    assert!(!refused(
+        "/home/ann/other_save_again/home/work-save-again.dat"
+    ));
+    // Honest text with commas and numbers, five list words, and keys: not refused.
+    assert!(!refused(
+        "Safe deposit box 1234, First National Bank, Main Street, second floor"
+    ));
+    assert!(!refused(
+        "1. bacon 2. flag 3. gas 4. slice 5. summer 6. refugium"
+    ));
+    assert!(!refused(
+        "@0=[deadbeef/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ"
+    ));
+    assert!(!refused("mr1qqms1qq"));
+}

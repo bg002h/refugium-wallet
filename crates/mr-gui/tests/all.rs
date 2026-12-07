@@ -8,6 +8,7 @@ mod clipboard_clear;
 mod common;
 // Shared by three modules: loaded once here (a file may be loaded as a module only once).
 mod contrast;
+mod core_dumps;
 mod create_6_9_behaviour;
 mod create_6_9_help;
 mod create_6_engrave_behaviour;

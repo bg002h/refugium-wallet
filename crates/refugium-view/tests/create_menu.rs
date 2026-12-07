@@ -5973,7 +5973,7 @@ const T_S3B: &str = "If it prints any other number, the file is wrong: go back t
 const T_S4: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
 const T_SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
 const T_RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
-const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
+const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
 
 use refugium_view::create::menu::seedpage::{Command, MakeSeed, Piece};
 use refugium_view::create::record_command;
@@ -5991,7 +5991,7 @@ fn seed_pieces(l: char) -> Vec<Piece> {
     vec![
         Piece::Text(f(T_S1)),
         cmd(
-            &f("cat > seed-<L>.txt"),
+            &f("umask 077; cat > seed-<L>.txt"),
             &f("Copy the command that makes seed-<L>.txt"),
         ),
         Piece::Text(f(T_S2A)),
@@ -8219,4 +8219,40 @@ fn walk1205_p1_public_kit_file_holds_the_role_title_never_the_name() {
             }
         }
     }
+}
+
+/// rw-s5-seed-file-umask (Q5, Brian 2026-11-23; architect-secmn-stops-rw-1206 E4): the printed
+/// command that makes a seed's file, run as printed under the usual umask 022, makes it 0600.
+#[cfg(unix)]
+#[test]
+fn s5_seed_file_owner_only() {
+    use refugium_view::create::menu::seedpage::{Piece, seed_pieces};
+    use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("s5-seed-file-owner-only");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let make = match &seed_pieces('B')[1] {
+        Piece::Command(c) => c.text.clone(),
+        other => panic!("not the make command: {other:?}"),
+    };
+    let mut sh = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("umask 022; {make}"))
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    sh.stdin
+        .take()
+        .unwrap()
+        .write_all(b"bacon flag gas\n")
+        .unwrap();
+    assert!(sh.wait().unwrap().success(), "{make}");
+    let mode = std::fs::metadata(dir.join("seed-B.txt"))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o600, "`{make}` made seed-B.txt {mode:o}");
 }

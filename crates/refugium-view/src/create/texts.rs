@@ -626,7 +626,7 @@ pub const TODO_SPOKEN: &str = "To do: ";
 /// "Keep a copy": its title (P-16).
 pub const KEEP_COPY_TITLE: &str = "Keep a copy";
 /// "Keep a copy": its text.
-pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which).";
+pub const KEEP_COPY_TEXT: &str = "The file holds the Refugium, every kit's notes and the public keys: no seed, no passphrase and no names (people appear as creator, heir1 …). A thief who also holds a seed can test passphrase guesses offline against its public keys: use a strong passphrase and never store it with this file. Whoever reads it can see every address and balance of this Refugium, so keep it as carefully as the kits. Each holder needs their own kit's part (step 5 shows which).";
 /// After a save that wrote its file.
 pub const SAVED_TO: &str = "Saved to <path>.";
 /// The placeholder legend's first line (P-15).

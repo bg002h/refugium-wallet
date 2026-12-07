@@ -137,6 +137,31 @@ fn signal_first_frame(crash_after: bool) {
 /// the constellation exit-code spec R12). The launcher reads only success.
 const START_FAILED: u8 = mr_codec::app::exit_codes::IO;
 
+/// Core dumps off for the whole UI child, from its start (UI §10.1; k-core-dumps): it holds the
+/// save password and K1 while a save or an open file is in use. `RLIMIT_CORE` 0, soft and hard:
+/// the kernel writes no core file, and systemd-coredump stores none ("Resource limits disable
+/// core dumping"). `PR_SET_DUMPABLE` and the Windows and macOS crash-report controls are plan
+/// A5b's.
+#[cfg(target_os = "linux")]
+pub fn dumps_off() -> std::io::Result<()> {
+    let zero = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: setrlimit reads `zero`, which lives for the call.
+    if unsafe { libc::setrlimit(libc::RLIMIT_CORE, &zero) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Core dumps off: plan A5b names this system's control; nothing yet.
+#[cfg(not(target_os = "linux"))]
+pub fn dumps_off() -> std::io::Result<()> {
+    Ok(())
+}
+
 /// Run the UI child.
 pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     if diagnostic {
@@ -153,8 +178,11 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     if let Some(code) = provoked(renderer) {
         return code;
     }
-    // TODO(plan A5): core dumps and crash reporting off while a secret is held
-    // (UI §10.1); the shell holds none.
+    // Core dumps off before any password or key can be typed (UI §10.1); plan A5b adds
+    // PR_SET_DUMPABLE and the Windows and macOS crash-report controls.
+    if let Err(e) = dumps_off() {
+        diag!("core dumps not turned off: {e}");
+    }
     if let Err(e) = select_backend(renderer) {
         diag!("backend selection failed: {e}");
         return ExitCode::from(START_FAILED);

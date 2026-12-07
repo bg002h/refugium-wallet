@@ -255,7 +255,7 @@ subsection shows, in order (the command lines in monospace, each with a Copy but
    Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file:
    run this command, type the 23 words, press Enter, then Ctrl-D:"
    ```gui-cmd make-file
-   cat > seed-<L>.txt
+   umask 077; cat > seed-<L>.txt
    ```
 2. "List the 8 words that can end it:"
    ```gui-cmd final-word
@@ -320,7 +320,7 @@ Show details, other-cards tick) stay. Each block adds, under its path line:
    (row S5-C09). A file whose last word fails the checksum prints an error and no record
    and exits 1 (row S5-C07). The page then says: "If it prints nothing, or an error and no record,
    the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run
-   `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D."
+   `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D."
 
 A BitBox02 seat gets no line of its own: BitBox02's multisig is sorted (architect Q-B).
 
