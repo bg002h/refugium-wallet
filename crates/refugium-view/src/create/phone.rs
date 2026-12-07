@@ -713,7 +713,7 @@ impl CreateModel {
         let unread = |why: String| {
             ClosingRead::Refused(fill(W2_C_03, &[("<path>", &shown), ("<os error>", &why)]))
         };
-        let refused = match std::fs::read(&out) {
+        let refused = match super::sitting::read_regular_bounded(&out, 1_048_576) {
             Err(err) => unread(err.to_string()),
             Ok(bytes) => match closing::parse_i9(&bytes) {
                 Err(err) => unread(err.to_string()),
@@ -783,7 +783,15 @@ impl CreateModel {
 
     /// After a Mint that gave a card (§W2-12, W1T §T19.3 items 2 and 3): the closing file
     /// I8 at the closing-in path, for every plan with a hand-back read.
-    pub(super) fn write_closing(&mut self) {
+    pub(super) fn prepare_closing(&mut self) {
+        let previous = self.sitting.hot.backup_binding.take();
+        self.prepare_closing_records();
+        if previous.is_none() || previous != self.sitting.hot.backup_binding {
+            self.drop_creator_photo();
+        }
+    }
+
+    fn prepare_closing_records(&mut self) {
         self.sitting.hot.backups = None;
         self.sitting.hot.backup_binding = None;
         self.sitting.closing = ClosingState::default();
@@ -832,7 +840,13 @@ impl CreateModel {
         };
         self.sitting.closing.bytes = closing::write_i8(&i8);
         self.sitting.hot.backup_binding = Some(sha(&self.sitting.closing.bytes));
-        self.put_closing();
+    }
+
+    /// Publish an accepted mint once its closing and kit records have been prepared.
+    pub(super) fn publish_prepared_closing(&mut self) {
+        if self.sitting.hot.backup_binding.is_some() && !self.sitting.closing.bytes.is_empty() {
+            self.put_closing();
+        }
     }
 
     /// Write I8 atomically (`<path>.tmp`, write, fsync, rename) and keep how it went.

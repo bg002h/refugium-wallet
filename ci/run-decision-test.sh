@@ -46,6 +46,7 @@ cat > "$work/stub/curl" <<'STUB'
 #!/usr/bin/env bash
 url=${!#}
 echo "$*" >> "$RD_TEST_CURL_LOG"
+[[ " $* " == *" @- "* ]] && cat >> "$RD_TEST_CURL_STDIN"
 [ "${RD_TEST_CURL_FAIL:-}" = 1 ] && exit 22
 if [[ $url =~ /actions/runs/([0-9]+)/jobs ]]; then
   [ "${RD_TEST_JOBS_FAIL:-}" = 1 ] && exit 22
@@ -70,7 +71,7 @@ STUB
 chmod +x "$work/stub/curl"
 export PATH="$work/stub:$PATH"
 export WINJOB='windows (nextest; x86_64-pc-windows-gnu)'
-export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log"
+export RD_TEST_RUNS="$work/runs" RD_TEST_CURL_LOG="$work/curl.log" RD_TEST_CURL_STDIN="$work/curl.stdin"
 : > "$RD_TEST_RUNS"
 export RD_API_URL=https://api.example.invalid RD_REPO=o/r RD_WORKFLOW_FILE=ci.yml RD_TOKEN=t
 ran() { echo "$*" >> "$RD_TEST_RUNS"; } # ran SHA CONCLUSION [WINDOWS_CONCLUSION]
@@ -111,7 +112,11 @@ expect false "docs-only synchronize" pull_request synchronize "$PR" "$c1" "$docs
 expect false "docs-only synchronize, one commit" pull_request synchronize "$PR" "$c1" "$docs"
 design_nonmd=$(commit design/data.json)
 expect false "design/** non-md file" pull_request synchronize "$PR" "$docs2" "$design_nonmd"
-grep -qF -- "-H Authorization: Bearer t" "$RD_TEST_CURL_LOG" ||
+grep -qF -- "Bearer" "$RD_TEST_CURL_LOG" &&
+  { failed=$((failed + 1)); echo "FAIL the token is on curl's command line" >&2; } ||
+  { passed=$((passed + 1)); echo "ok   the token is not on curl's command line"; }
+grep -qxF "Authorization: Bearer t" "$RD_TEST_CURL_STDIN" &&
+  { passed=$((passed + 1)); echo "ok   the lookup sends the token as a header on stdin"; } ||
   { failed=$((failed + 1)); echo "FAIL lookup sends no token" >&2; }
 grep -qF "https://api.example.invalid/repos/o/r/actions/workflows/ci.yml/runs?head_sha=$docs2&event=pull_request&per_page=1" "$RD_TEST_CURL_LOG" &&
   { passed=$((passed + 1)); echo "ok   lookup URL names the workflow, before and the pull_request event"; } ||

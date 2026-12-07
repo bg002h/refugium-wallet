@@ -4116,6 +4116,7 @@ dependencies = [
  "bitcoin",
  "chacha20poly1305",
  "chrono",
+ "core-foundation-sys",
  "gethostname",
  "getrandom 0.3.4",
  "libc",

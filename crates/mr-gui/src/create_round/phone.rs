@@ -61,6 +61,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             output.clone(),
             stamp(&output),
             stamp(&output.with_extension("backups.json")),
+            stamp(&output.with_extension("creator-check.json")),
         );
         if signature.1.is_none() || last.as_ref() == Some(&signature) {
             return;
@@ -69,6 +70,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         after_mint(&app_ref, &c, |m| {
             m.read_closing_result();
             m.read_backup_progress();
+            m.read_creator_check();
         });
     });
     let b = app.global::<CreateBridge>();

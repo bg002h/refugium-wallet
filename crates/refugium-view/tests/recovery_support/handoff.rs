@@ -57,7 +57,7 @@ pub(super) fn drawn(letter: u8) -> (String, Seed) {
 }
 
 impl Layout {
-    fn dir(self) -> PathBuf {
+    pub(super) fn dir(self) -> PathBuf {
         PathBuf::from(
             std::env::var_os("RW_DRILL_DIR").expect("recovery-drill.sh scratch directory"),
         )

@@ -776,6 +776,29 @@ fn restore_request_fields_exhaustive() {
 
 // ---- Step 5, Check ---------------------------------------------------------------
 
+/// Run through scripts/creator-sheet-drill.sh, which generates the fixture from
+/// the mr-sitting renderer and passes it through the standalone offline reader.
+#[test]
+#[ignore = "requires the public kit exported by the standalone creator-sheet drill"]
+fn restore_creator_photo_public_kit() {
+    let bytes =
+        std::fs::read_to_string(std::env::var_os("MR_CREATOR_TEST_PUBLIC_KIT").unwrap()).unwrap();
+    assert!(bytes.starts_with("# Refugium public kit v1\n"));
+    assert!(
+        !bytes.contains("ms1")
+            && !bytes.contains("passphrase")
+            && !bytes.contains("refugium-sheet")
+    );
+    let mut m = RestoreModel::new();
+    let (mut node, sc) = connected(100);
+    m.scan_public_records(&node, &bytes).unwrap();
+    assert_eq!(m.plate_values().len(), 2);
+    assert_eq!(m.seat_check_values().len(), 2);
+    check(&mut m, &mut node, &sc, &Recorder::default());
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    assert!(m.watch_gate(&node).enabled);
+}
+
 #[test]
 fn check_s5_1_checked() {
     let (mut node, sc) = connected(100);

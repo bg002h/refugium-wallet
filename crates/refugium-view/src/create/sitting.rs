@@ -1,6 +1,8 @@
 //! W2 phase A (design/SPEC_w2_mr_gui_sitting.md §W2-5 to §W2-7): the plan file
 //! (I1), Export and the sitting section of step 4's page.
 
+pub mod offline;
+
 use std::path::{Path, PathBuf};
 
 use mr_codec::sitting::{handback, plan};
@@ -201,9 +203,23 @@ pub enum ReadOutcome {
     Read,
 }
 
+/// The chain reference an offline approval is made at: the tip the creator is shown and, when
+/// this computer's own node is synced, that node's tip beside it (Brian 2026-12-06).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChainRef {
+    /// The height and median time past the approval will use.
+    pub tip: Tip,
+    /// The synced node's own tip, when there is one.
+    pub node: Option<Tip>,
+    /// The creator was asked whether the typed values are a typing mistake, and said they are not.
+    pub typing_confirmed: bool,
+}
+
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
+    approval: Option<Value>,
+    accepted: Option<String>,
     pub(super) bytes: Vec<u8>,
     pub(super) plan_id: String,
     pub(super) exported_to: PathBuf,
@@ -327,6 +343,28 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
             return Some("the phone wallet's parent differs".to_owned());
         }
     }
+    // A second label, fingerprint or derivation path cannot turn one signer into two.
+    let records = hb
+        .keys
+        .iter()
+        .flat_map(|k| &k.records)
+        .map(|r| (r.seat, r.xpub.as_str()));
+    let phone = hb.hot.as_ref().and_then(|h| {
+        let seat = h.seat?;
+        let (_, key) = h.keys.last()?.split_once(']')?;
+        Some((seat, key))
+    });
+    let mut seen = std::collections::BTreeMap::new();
+    for (seat, text) in records.chain(phone) {
+        let Ok(key) = text.parse() else {
+            return Some(format!("seat @{seat} has an invalid extended public key"));
+        };
+        if let Some(first) = seen.insert(mr_codec::render::seat_key(&key).1, seat) {
+            return Some(format!(
+                "seats @{first} and @{seat} have the same signing public key"
+            ));
+        }
+    }
     None
 }
 
@@ -383,9 +421,16 @@ pub struct VerifyCommand {
 /// The model's sitting state.
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
+    pub(super) comparison: Option<String>,
     pub(super) platform: Option<Platform>,
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
+    /// The backup binding of the card whose creator recovery photo was verified.
+    pub(super) creator_photo: Option<String>,
+    /// The answer to "verify another backup too?": "yes" or "no", once given.
+    pub(super) photo_offer: Option<&'static str>,
+    /// An approval set aside by the creator's explicit action, kept until a new one is accepted.
+    pub(super) superseded: Option<Value>,
     pub(super) anchor: Option<Called>,
     pub(super) read: Option<ReadBack>,
     /// One pending transition while the imported records wait for the path check.
@@ -640,6 +685,12 @@ impl CreateModel {
             .map(|(k, v)| (k.clone(), Value::String((*v).to_owned())))
             .collect();
         json!({
+            "offline_approval": self.sitting.exported.as_ref().and_then(|e| e.approval.as_ref()).or(self.sitting.superseded.as_ref()),
+            "offline_superseded": self.sitting.superseded.is_some(),
+            "creator_photo": self.sitting.creator_photo,
+            "photo_offer": self.sitting.photo_offer,
+            "offline_consents": self.sitting.exported.as_ref().and_then(|e|e.approval.as_ref()).map(|_| self.consents),
+            "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
             "known": known,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
@@ -673,11 +724,37 @@ impl CreateModel {
             (Some(to), Some(plan)) => {
                 let bytes = plan.into_bytes();
                 let plan_id = plan::parse(&bytes).ok()?.plan_id;
+                let set_aside = o.get("offline_superseded").and_then(Value::as_bool) == Some(true);
+                if let Some(a) = o
+                    .get("offline_approval")
+                    .filter(|a| !a.is_null())
+                    .filter(|_| !set_aside)
+                {
+                    if a["plan"].as_str().map(str::as_bytes) != Some(bytes.as_slice()) {
+                        return None;
+                    }
+                    self.consents = serde_json::from_value(
+                        o.get("offline_consents").unwrap_or(&a["consents"]).clone(),
+                    )
+                    .ok()?;
+                }
                 self.sitting.exported = Some(Exported {
+                    approval: o
+                        .get("offline_approval")
+                        .filter(|v| !v.is_null() && !set_aside)
+                        .cloned(),
+                    accepted: o
+                        .get("offline_result")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
                     bytes,
                     plan_id,
                     exported_to: PathBuf::from(to),
                 });
+                self.sitting.superseded = o
+                    .get("offline_approval")
+                    .filter(|v| set_aside && v.is_object())
+                    .cloned();
             }
             (None, None) => {}
             _ => return None,
@@ -719,6 +796,8 @@ impl CreateModel {
             let state = match w.as_str()? {
                 "code" => "code",
                 "word" => "word",
+                // A drafted "sheet" is an earlier build's creator photo: never a plate's state.
+                "sheet" => continue,
                 _ => return None,
             };
             self.sitting.plates.states.insert(k.clone(), state);
@@ -731,10 +810,53 @@ impl CreateModel {
                 m.get("now")?.as_u64()?,
             )),
         };
+        self.sitting.creator_photo = o
+            .get("creator_photo")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        self.sitting.photo_offer = match o.get("photo_offer").and_then(Value::as_str) {
+            Some("yes") => Some("yes"),
+            Some("no") => Some("no"),
+            _ => None,
+        };
         self.sitting.label = o.get("label")?.as_bool()?;
         self.load_hot(o.get("hot"))?;
         self.refresh_handback();
         Some(())
+    }
+
+    /// The creator's recovery photo was verified for the card minted now: proof that one backup
+    /// exists, kept apart from the plates, which it never marks (Brian 2026-12-06).
+    pub fn creator_photo_verified(&self) -> bool {
+        self.minted.is_some()
+            && self.sitting.creator_photo.is_some()
+            && self.sitting.creator_photo == self.sitting.hot.backup_binding
+    }
+
+    /// The one question after a verified photo: whether to verify another backup too. `None`
+    /// before a photo is verified and once it was answered, a no included.
+    pub fn more_backup_check_offer(&self) -> Option<String> {
+        (self.creator_photo_verified() && self.sitting.photo_offer.is_none()).then(|| {
+            "Your creator recovery photo is verified, so one backup of this wallet is known to work. Do you also want to verify another backup, such as the engraved plate set?".to_owned()
+        })
+    }
+
+    /// Whether the creator said yes to the question; a no is remembered and not asked again.
+    pub fn more_backup_check_answer(&self) -> Option<bool> {
+        self.sitting.photo_offer.map(|a| a == "yes")
+    }
+
+    /// The answer to that question.
+    pub fn answer_more_backup_check(&mut self, yes: bool) {
+        if self.creator_photo_verified() {
+            self.sitting.photo_offer = Some(if yes { "yes" } else { "no" });
+        }
+    }
+
+    /// The photo and its question belong to one card: drop both when the card goes.
+    pub(super) fn drop_creator_photo(&mut self) {
+        self.sitting.creator_photo = None;
+        self.sitting.photo_offer = None;
     }
 
     /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
@@ -743,8 +865,7 @@ impl CreateModel {
         self.plate_infos()
             .into_iter()
             .filter(|i| {
-                !self.sitting.plates.states.contains_key(&i.block)
-                    && !self.verified_seed_copy(i.plate)
+                self.active_plate_state(&i.block).is_none() && !self.verified_seed_copy(i.plate)
             })
             .map(|i| PlateWarning {
                 plate: i.plate,
@@ -756,9 +877,77 @@ impl CreateModel {
             .collect()
     }
 
-    /// The states kept for the draft: `root 1` or `key <L>` to `code` or `word`.
+    /// Public evidence for the draft: a verify code, a holder’s word, or a verified creator photo.
     pub fn plate_states(&self) -> std::collections::BTreeMap<String, &'static str> {
-        self.sitting.plates.states.clone()
+        self.sitting
+            .plates
+            .states
+            .keys()
+            .filter_map(|k| self.active_plate_state(k).map(|state| (k.clone(), state)))
+            .collect()
+    }
+
+    fn active_plate_state(&self, block: &str) -> Option<&'static str> {
+        self.sitting.plates.states.get(block).copied()
+    }
+
+    /// Apply the helper's public receipt only to the same plan and completed mint.
+    /// A creator photo can establish recovery without attesting to a holder or a steel copy.
+    pub fn read_creator_check(&mut self) -> bool {
+        use std::io::Read;
+        let Some((_, output)) = self.sit_command().and_then(|c| c.closing) else {
+            return false;
+        };
+        if self.sitting.hot.closing != Some(super::phone::Closing::Pass) {
+            return false;
+        }
+        let Some(binding) = &self.sitting.hot.backup_binding else {
+            return false;
+        };
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW);
+        }
+        let Ok(file) = options.open(output.with_extension("creator-check.json")) else {
+            return false;
+        };
+        if !file
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= 8192)
+        {
+            return false;
+        }
+        let mut bytes = Vec::new();
+        if file.take(8193).read_to_end(&mut bytes).is_err() || bytes.len() > 8192 {
+            return false;
+        }
+        let Ok((got, codes)) =
+            serde_json::from_slice::<(String, std::collections::BTreeMap<String, String>)>(&bytes)
+        else {
+            return false;
+        };
+        let Some(export) = &self.sitting.exported else {
+            return false;
+        };
+        let plan_hash = format!("{:x}", Sha256::digest(&export.bytes));
+        let infos = self.plate_infos();
+        if *binding != got
+            || !infos.iter().all(|i| {
+                codes.get(&i.block)
+                    == Some(&mr_codec::sitting::verify_code(&plan_hash, &i.block, &i.fp))
+            })
+        {
+            return false;
+        }
+        // Its own status: the photo marks no plate (Brian 2026-12-06).
+        if self.sitting.creator_photo.as_ref() != Some(binding) {
+            self.sitting.creator_photo = Some(binding.clone());
+            self.sitting.photo_offer = None;
+        }
+        true
     }
 
     /// Type a verify code (§W2-10 action 2): spaces removed and ASCII upper-cased, it must
@@ -856,8 +1045,13 @@ impl CreateModel {
         };
         let folder = e.exported_to.display().to_string();
         let refuse = |os: String| fill(W2_X_04, &[("<folder>", &folder), ("<os error>", &os)]);
+        if let Some(a) = &e.approval {
+            offline::publish_identical(&cmd.plan, a.to_string().as_bytes()).map_err(&refuse)?;
+            offline::publish_identical(&cmd.hand_back, &r.bytes).map_err(refuse)?;
+            return Ok(cmd);
+        }
         for (path, bytes) in [(&cmd.plan, &e.bytes), (&cmd.hand_back, &r.bytes)] {
-            match std::fs::read(path) {
+            match read_capped(path) {
                 Ok(have) if &have == bytes => {}
                 Ok(_) => {
                     let name = path
@@ -950,19 +1144,25 @@ impl CreateModel {
     /// The exported plan's `sit` arguments.
     pub fn sit_command(&self) -> Option<SitCommand> {
         let e = self.sitting.exported.as_ref()?;
+        let exchange_id = e
+            .approval
+            .as_ref()
+            .map(offline::digest)
+            .unwrap_or_else(|| e.plan_id.clone());
         Some(SitCommand {
-            plan: e
-                .exported_to
-                .join(format!("refugium-plan-{}.txt", e.plan_id)),
+            plan: e.exported_to.join(match &e.approval {
+                Some(a) => offline::filename(a),
+                None => format!("refugium-plan-{}.txt", e.plan_id),
+            }),
             hand_back: e
                 .exported_to
-                .join(format!("refugium-handback-{}.txt", e.plan_id)),
+                .join(format!("refugium-handback-{exchange_id}.txt")),
             // §W2-6: every plan adds the closing pair.
             closing: Some((
                 e.exported_to
-                    .join(format!("refugium-closing-in-{}.txt", e.plan_id)),
+                    .join(format!("refugium-closing-in-{exchange_id}.txt")),
                 e.exported_to
-                    .join(format!("refugium-closing-out-{}.txt", e.plan_id)),
+                    .join(format!("refugium-closing-out-{exchange_id}.txt")),
             )),
         })
     }
@@ -1002,6 +1202,19 @@ impl CreateModel {
     /// Read the hand-back (§W2-7): the file at the default path, or `from`, a file the
     /// holder chose. Called by the button, and by mr-gui's watch when the file appears (H-12).
     pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
+        if let Some(result) = self.offline_return_path() {
+            let read = read_capped(from.unwrap_or(&result))
+                .map_err(|e| e.to_string())
+                .and_then(|v| {
+                    serde_json::from_slice(&v)
+                        .map_err(|_| "Expected the complete offline result JSON file.".to_owned())
+                })
+                .and_then(|v| self.import_offline_result(&v));
+            return match read {
+                Ok(()) => ReadOutcome::Read,
+                Err(e) => ReadOutcome::Refused(e),
+            };
+        }
         let Some(e) = self.sitting.exported.clone() else {
             return ReadOutcome::Refused(String::new());
         };
@@ -1062,6 +1275,10 @@ impl CreateModel {
                 W2_HB_04,
                 &[("<path>", &shown), ("<what differs>", &what)],
             ));
+        }
+        // Re-delivery of the accepted file must preserve the wallet and its checks.
+        if self.handback_bytes() == Some(bytes.as_slice()) {
+            return ReadOutcome::Read;
         }
         self.sitting.advance_after_read =
             self.current_step() == self.seat_step() && self.minted().is_none();
@@ -1631,6 +1848,16 @@ impl CreateModel {
         if let Some(p) = unchanged {
             return ExportOutcome::Unchanged(p);
         }
+        // A launched approval (not yet imported) is never dropped by an export of a changed plan
+        // (Brian 2026-12-06): set it aside first.
+        if self
+            .sitting
+            .exported
+            .as_ref()
+            .is_some_and(|e| e.approval.is_some() && e.accepted.is_none())
+        {
+            return ExportOutcome::Refused(vec![offline::HELD_EXPORT.to_owned()]);
+        }
         // A card whose Mint sent `hot_*` fields: its exchange reads the hand-back this export
         // makes obsolete (§W2-9), so the card goes as at a change at steps 1 to 4.
         let phone_card = self.minted.is_some() && self.hot_request().is_some();
@@ -1647,7 +1874,10 @@ impl CreateModel {
                 .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
             match made {
                 Ok(()) => {
+                    self.sitting.comparison = None;
                     self.sitting.exported = Some(Exported {
+                        approval: None,
+                        accepted: None,
                         bytes,
                         plan_id: id,
                         exported_to: folder,
@@ -1828,8 +2058,7 @@ impl CreateModel {
             .plate_infos()
             .into_iter()
             .filter(|i| {
-                !self.sitting.plates.states.contains_key(&i.block)
-                    && !self.verified_seed_copy(i.plate)
+                self.active_plate_state(&i.block).is_none() && !self.verified_seed_copy(i.plate)
             })
             .map(|i| fill(W2_V_07, &[("<TITLE>", &i.title), ("<holder>", &i.holder)]))
             .collect();
@@ -1876,18 +2105,33 @@ impl CreateModel {
 /// The most bytes a hand-back read takes (§W2-7 item 1).
 const HANDBACK_MAX_BYTES: u64 = 1_048_576;
 
-/// Read a hand-back: a regular file (checked before the open, so a FIFO never blocks the open)
-/// of at most `HANDBACK_MAX_BYTES` bytes.
+/// Read a bounded regular file. On Unix, reject symlinks and open nonblocking so a FIFO cannot stall the GUI.
 fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_regular_bounded(path, HANDBACK_MAX_BYTES)
+}
+
+/// Refuse non-file input without blocking the GUI. Enforce the byte limit on the opened file.
+pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
-    if !std::fs::metadata(path)?.is_file() {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let f = options.open(path)?;
+    if !f.metadata()?.is_file() {
         return Err(std::io::Error::other("not a regular file"));
     }
-    let f = std::fs::File::open(path)?;
     let mut v = Vec::new();
-    f.take(HANDBACK_MAX_BYTES + 1).read_to_end(&mut v)?;
-    if v.len() as u64 > HANDBACK_MAX_BYTES {
-        return Err(std::io::Error::other("file is larger than 1,048,576 bytes"));
+    f.take(limit + 1).read_to_end(&mut v)?;
+    if v.len() as u64 > limit {
+        return Err(std::io::Error::other(if limit == HANDBACK_MAX_BYTES {
+            "file is larger than 1,048,576 bytes".to_owned()
+        } else {
+            format!("file is larger than {limit} bytes")
+        }));
     }
     Ok(v)
 }

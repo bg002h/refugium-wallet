@@ -51,9 +51,21 @@ impl EnvSnapshot {
 
     /// The production constructor: the process environment.
     pub fn from_process() -> EnvSnapshot {
-        EnvSnapshot::from_pairs(
+        let mut snapshot = EnvSnapshot::from_pairs(
             std::env::vars_os().filter_map(|(k, v)| k.into_string().ok().map(|k| (k, v))),
-        )
+        );
+        // Prefer a paired install even if another release is first on the login PATH.
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+            && find(&[dir.to_owned()], "mr-sitting").is_some()
+        {
+            let mut dirs = snapshot.search_dirs();
+            dirs.insert(0, dir.to_owned());
+            if let Ok(path) = std::env::join_paths(dirs) {
+                snapshot.vars.insert("PATH".into(), path);
+            }
+        }
+        snapshot
     }
 
     /// The search path: `PATH` with every empty or relative entry removed.

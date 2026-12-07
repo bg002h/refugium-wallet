@@ -80,8 +80,11 @@ have_api() {
 }
 
 api_get() { # api_get URL: the body on stdout; non-zero on failure
-  curl -fsS --max-time 30 --retry 2 \
-    -H "Authorization: Bearer $RD_TOKEN" -H "Accept: application/vnd.github+json" "$1"
+  # The token reaches curl on stdin (-H @-), never on its command line,
+  # which any user of the runner can read.
+  printf 'Authorization: Bearer %s\n' "$RD_TOKEN" |
+    curl -fsS --max-time 30 --retry 2 \
+      -H @- -H "Accept: application/vnd.github+json" "$1"
 }
 
 # Sets RUN_CONCLUSION from this workflow's newest run on commit $1

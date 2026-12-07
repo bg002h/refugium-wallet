@@ -85,6 +85,12 @@ pub trait FileOps: Send + Sync {
     /// Take the exclusive lock on the lock file `path` (created empty when
     /// missing, never deleted), without waiting.
     fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError>;
+    /// Mark the save file at `path` excluded from backups, after each write's rename (SL-18
+    /// item 8, W5): on macOS Apple's `kCFURLIsExcludedFromBackupKey`, set on every save as
+    /// Apple's documentation asks; elsewhere nothing. Best effort: a failure is ignored.
+    fn exclude_from_backup(&self, path: &Path) {
+        backup::exclude(path);
+    }
     /// Whether a regular file (not a link, not a folder) is at `path` (SL-E20).
     fn is_regular_file(&self, path: &Path) -> io::Result<bool> {
         fs::symlink_metadata(path).map(|m| m.file_type().is_file())
@@ -795,6 +801,58 @@ pub(super) fn write_tmp(
     written.map_err(TmpError::Write)
 }
 
+/// Backup exclusion of a save file (SL-18 item 8).
+#[cfg(target_os = "macos")]
+mod backup {
+    use core_foundation_sys::base::{CFRelease, CFTypeRef, kCFAllocatorDefault};
+    use core_foundation_sys::error::CFErrorRef;
+    use core_foundation_sys::number::kCFBooleanTrue;
+    use core_foundation_sys::url::{
+        CFURLCreateFromFileSystemRepresentation, CFURLSetResourcePropertyForKey,
+        kCFURLIsExcludedFromBackupKey,
+    };
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+
+    /// Set `kCFURLIsExcludedFromBackupKey` to true on `path`; any failure is ignored.
+    pub(super) fn exclude(path: &Path) {
+        let bytes = path.as_os_str().as_bytes();
+        let Ok(len) = isize::try_from(bytes.len()) else {
+            return;
+        };
+        // SAFETY: `bytes` lives for the call; a null URL is checked before use, every object
+        // this function creates is released once, and `err` is released only when set.
+        unsafe {
+            let url = CFURLCreateFromFileSystemRepresentation(
+                kCFAllocatorDefault,
+                bytes.as_ptr(),
+                len,
+                0,
+            );
+            if url.is_null() {
+                return;
+            }
+            let mut err: CFErrorRef = std::ptr::null_mut();
+            let _ = CFURLSetResourcePropertyForKey(
+                url,
+                kCFURLIsExcludedFromBackupKey,
+                kCFBooleanTrue as CFTypeRef,
+                &mut err,
+            );
+            if !err.is_null() {
+                CFRelease(err as CFTypeRef);
+            }
+            CFRelease(url as CFTypeRef);
+        }
+    }
+}
+
+/// Backup exclusion of a save file: Windows and Linux have no per-file mark (SL-18 item 8).
+#[cfg(not(target_os = "macos"))]
+mod backup {
+    pub(super) fn exclude(_: &std::path::Path) {}
+}
+
 /// Rename the temporary file over `path`, removing it on failure, then flush
 /// the folder (best effort, as the scan record does).
 pub(super) fn finish_rename(ops: &dyn FileOps, tmp: &Path, path: &Path) -> io::Result<()> {
@@ -905,6 +963,7 @@ impl OpenFile {
             }
         };
         finish_rename(&*svc.ops, &tmp, path).map_err(CreateError::Write)?;
+        svc.ops.exclude_from_backup(path);
         Ok(OpenFile {
             svc: svc.clone(),
             path: path.to_path_buf(),
@@ -1151,6 +1210,7 @@ impl OpenFile {
             self.hold = self.svc.ops.hold(&self.path).ok();
             return Err(SaveError::Write(e));
         }
+        self.svc.ops.exclude_from_backup(&self.path);
         self.hold = Some(hold);
         self.body = body;
         self.body_nonce.copy_from_slice(&block[..NONCE_LEN]);

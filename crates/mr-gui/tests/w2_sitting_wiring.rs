@@ -334,6 +334,71 @@ fn plan_files(dir: &Path) -> Vec<String> {
 }
 
 #[test]
+fn w2_wire_preset_reaches_sitting_with_root_children() {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    common::by_label(&r.app, "2-of-3 and heir").invoke_accessible_default_action();
+    let b = r.app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    assert_eq!(b.get_people().row_count(), 4);
+    assert!(b.invoke_open_step(3));
+    assert!(b.get_show_sitting());
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    b.invoke_export_plan();
+    assert!(
+        b.get_sitting_guide_open(),
+        "{:?}",
+        strs(b.get_sitting_refusal())
+    );
+    r.create.with_model(&r.app, |m| {
+        let plan = std::str::from_utf8(m.exported_plan().unwrap()).unwrap();
+        assert!(plan.contains("letters B,C,D,E"));
+        assert_eq!(plan.matches("make grown root 1").count(), 4);
+        for (i, role) in ["creator", "cosigner", "cosigner", "heir"]
+            .into_iter()
+            .enumerate()
+        {
+            let letter = char::from(b'B' + i as u8);
+            let key = plan
+                .split(&format!("key {letter}\n"))
+                .nth(1)
+                .unwrap()
+                .split("\n\n")
+                .next()
+                .unwrap();
+            assert!(key.contains(&format!("role {role}\n")));
+            assert!(key.contains(&format!("seat @{i} ")));
+        }
+    });
+    // The guide fills the synced node's tip; typed values that contradict it are asked about.
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    settle(&r.app);
+    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    let exported = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .unwrap();
+    assert!(
+        argv.lines()
+            .any(|line| Path::new(line) == d.0.join(&exported))
+    );
+}
+
+#[test]
 fn w2_wire_section_shown() {
     let r = rig_with_example(Platform::Linux);
     let b = r.app.global::<CreateBridge>();
@@ -484,6 +549,7 @@ fn w2_wire_export_spawns() {
         .window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
     common::by_label(&r.app, "View as text").invoke_accessible_default_action();
+    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert!(
         b.get_sitting_guide_paths()
             .iter()
@@ -497,11 +563,23 @@ fn w2_wire_export_spawns() {
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    common::by_label(&r.app, "Continue to mr-sitting").invoke_accessible_default_action();
+    // The guide fills the synced node's tip; typed values that contradict it are asked about.
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    let want = d.0.join("refugium-plan-2290d2c2.txt");
+    let want = d.0.join(
+        plan_files(&d.0)
+            .into_iter()
+            .find(|p| p.starts_with("refugium-approval-"))
+            .unwrap(),
+    );
     assert!(
         argv.contains(&want.display().to_string()),
         "mr-sitting got the plan path: {argv}"
@@ -1706,7 +1784,7 @@ fn hot_lines() -> Vec<String> {
         "cheap hot wallet hot child B/12/3: tr(...)".to_owned(),
         format!("  first receive address of account 0: {}", addrs.join(", ")),
         format!(
-            "before the first deposit, check hot child 12-word 3's parentage: `mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B` (MR1_CARD this card)"
+            "before the first deposit, check hot child 12-word 3's parentage: `mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B` (MR1_CARD this card)"
         ),
     ]
 }
@@ -2613,4 +2691,257 @@ fn rwa3_handback_read_is_bounded() {
         refusal.contains("(file is larger than 1,048,576 bytes)"),
         "W2-HB-01 names the size: {refusal}"
     );
+}
+
+#[cfg(target_os = "linux")]
+mod fresh;
+
+#[test]
+fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_off_the_desktop() {
+    let r = rig_with_example(Platform::Other);
+    r.app
+        .window()
+        .set_size(slint::LogicalSize::new(1280.0, 720.0));
+    let visible_action = |label: &str| {
+        settle(&r.app);
+        let button = common::by_label(&r.app, label);
+        let top = button.absolute_position().y;
+        assert!(
+            top >= 0.0 && top + button.size().height <= 720.0,
+            "{label} at {top}"
+        );
+    };
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let assert_view = |diagram: bool| {
+        settle(&r.app);
+        assert_eq!(
+            common::has_label(
+                &r.app,
+                "Seed family tree and public key connections for your plan. Choose View as text for the full relationships."
+            ),
+            diagram
+        );
+        assert_eq!(
+            common::has_label(&r.app, "Your seeds, keys and refuges"),
+            !diagram
+        );
+    };
+    assert_view(true);
+    visible_action("Next");
+    assert!(!b.get_sibling());
+    assert!(
+        !b.get_offline_height().is_empty(),
+        "the synced node's tip is filled in"
+    );
+    common::by_label(&r.app, "Next").invoke_accessible_default_action();
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    let check_review = || {
+        let scroll = |delta_y| {
+            r.app
+                .window()
+                .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                    position: slint::LogicalPosition::new(640.0, 360.0),
+                    delta_x: 0.0,
+                    delta_y,
+                });
+            settle(&r.app);
+        };
+        let review = b.get_offline_review();
+        for _ in 0..30 {
+            if common::has_label(&r.app, review.as_str()) {
+                break;
+            }
+            scroll(-100.0);
+        }
+        assert!(
+            common::has_label(&r.app, review.as_str()),
+            "approval details reachable by scrolling"
+        );
+        scroll(10000.0);
+    };
+    visible_action("Approve and start sitting");
+    assert_view(true);
+    common::by_label(&r.app, "View as text").invoke_accessible_default_action();
+    assert_view(false);
+    check_review();
+    common::by_label(&r.app, "Edit reference").invoke_accessible_default_action();
+    assert_view(false);
+    common::by_label(&r.app, "Next").invoke_accessible_default_action();
+    assert_view(false);
+    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
+    assert_view(true);
+    check_review();
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let p = std::fs::read_dir(&d.0)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("refugium-approval-")
+        })
+        .unwrap();
+    let value: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+    // The reviewed chain reference is the synced node's own, and the approval says so.
+    assert_eq!(value["height"], 324700);
+    assert_eq!(value["tip_source"], "node");
+    assert_eq!(value["names"]["creator"], "Alice");
+    assert!(b.get_offline_return());
+}
+
+// ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
+
+fn guide_rig() -> (Rig, TempDir) {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.app.global::<CreateBridge>().invoke_export_plan();
+    assert!(r.app.global::<CreateBridge>().get_sitting_guide_open());
+    (r, d)
+}
+
+#[test]
+fn w2_wire_offline_typing_doubt_asks_and_confirms() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    // The guide fills in the synced node's tip, and that fits.
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    assert!(!h.is_empty() && !t.is_empty());
+    b.invoke_review_offline(h.clone().into(), t.clone().into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    assert!(!b.get_offline_doubt());
+    assert!(
+        b.get_offline_review().contains("synced node"),
+        "{}",
+        b.get_offline_review()
+    );
+    assert!(
+        !b.get_offline_review().contains(&t),
+        "no raw seconds: {}",
+        b.get_offline_review()
+    );
+    // A typed height below the node's is asked about, not believed.
+    let below = (h.parse::<u64>().unwrap() - 1000).to_string();
+    b.set_offline_height(below.clone().into());
+    b.invoke_review_offline(below.clone().into(), t.clone().into());
+    assert!(b.get_offline_doubt());
+    assert!(b.get_offline_review().is_empty());
+    assert!(
+        b.get_offline_message().contains("typing mistake"),
+        "{}",
+        b.get_offline_message()
+    );
+    // "These values are right" makes the approval at the typed values, marked as typed.
+    b.invoke_confirm_offline_typing();
+    assert!(!b.get_offline_doubt());
+    assert!(
+        b.get_offline_review().contains("typed by you"),
+        "{}",
+        b.get_offline_review()
+    );
+    assert!(
+        b.get_offline_review().contains(&below),
+        "{}",
+        b.get_offline_review()
+    );
+    // Changing a value drops the confirmation.
+    let again = (h.parse::<u64>().unwrap() - 2000).to_string();
+    b.invoke_review_offline(again.into(), t.into());
+    assert!(b.get_offline_doubt());
+}
+
+#[test]
+fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    let typed = (h.parse::<u64>().unwrap() - 1000).to_string();
+    b.set_offline_height(typed.clone().into());
+    b.invoke_review_offline(typed.clone().into(), t.clone().into());
+    b.invoke_confirm_offline_typing();
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let approved_at = |r: &Rig| {
+        r.create.with_model(&r.app, |m| {
+            m.retained_offline_approval()
+                .map(|a| a["height"].as_u64().unwrap())
+        })
+    };
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    assert!(
+        b.get_held_reference().contains(&typed),
+        "{}",
+        b.get_held_reference()
+    );
+    assert!(
+        b.get_held_reference().contains("typed by you"),
+        "{}",
+        b.get_held_reference()
+    );
+    // Opened again, the guide fills the approved tip, never the node's newer one.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_offline_height().as_str(), typed);
+    // The node's own tip is refused, naming the approved one: no silent replacement.
+    b.invoke_review_offline(h.clone().into(), t.clone().into());
+    assert!(b.get_offline_review().is_empty());
+    assert!(
+        b.get_offline_message().contains(&typed),
+        "{}",
+        b.get_offline_message()
+    );
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    // The explicit action sets it aside, loudly, and can be taken back.
+    b.invoke_set_aside_offline();
+    assert!(!b.get_sitting_guide_open());
+    assert_eq!(approved_at(&r), None);
+    assert!(b.get_held_superseded());
+    assert!(
+        b.get_held_notice().contains("cannot be imported"),
+        "{}",
+        b.get_held_notice()
+    );
+    b.invoke_keep_earlier_offline();
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    assert!(!b.get_held_superseded());
+    b.invoke_set_aside_offline();
+    // A new approval at the node's tip names what it replaces.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_offline_height().as_str(), h);
+    b.invoke_review_offline(h.clone().into(), t.into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    let notice = b.get_offline_notice().to_string();
+    assert!(
+        notice.contains("cannot be imported") && notice.contains(&typed) && notice.contains(&h),
+        "{notice}"
+    );
+    b.invoke_approve_offline();
+    assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
+    assert!(!b.get_held_superseded());
 }

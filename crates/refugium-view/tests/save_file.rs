@@ -3845,6 +3845,12 @@ impl FileOps for Journal {
     fn lock(&self, path: &Path) -> Result<Box<dyn LockGuard>, LockError> {
         StdOps.lock(path)
     }
+    fn exclude_from_backup(&self, path: &Path) {
+        self.log
+            .lock()
+            .unwrap()
+            .push(format!("exclude {}", name_of(path)));
+    }
 }
 
 /// A first save of the example to `path`, closed again.
@@ -11061,4 +11067,41 @@ fn rwa2_save_refuses_a_damaged_wrap() {
     );
     assert!(!f.is_open(), "the file stops being the open file");
     assert_eq!(fs::read(&path).unwrap(), bytes, "nothing is written");
+}
+
+/// k-saveload-backups (W5; architect-secmn-stops-rw-1206 E3): each write of a save file, the
+/// first save's create and a later save, asks for the file's backup exclusion once, by its own
+/// name, right after its rename; Refugium's settings file is never marked.
+#[test]
+fn slx_save_file_marked_for_backup_exclusion() {
+    let dir = scratch("slx-backup");
+    let journal = Journal::new();
+    let svc = p1b_services(&dir, journal.clone());
+    let a = dir.join("a.dat");
+    let mut session = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut session, example().to_draft(), &a, "pw");
+    assert!(ok, "{:?}", d.message());
+    let mut m2 = owner_heir();
+    m2.set_sibling_tick(false);
+    let job = session.begin_save(m2.to_draft()).expect("a file is open");
+    session.finish_save(job.run());
+    session.close();
+    let log: Vec<String> = journal
+        .log
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|e| e.starts_with("rename ") || e.starts_with("exclude "))
+        .cloned()
+        .collect();
+    assert_eq!(
+        log,
+        [
+            "rename a.dat.tmp a.dat",
+            "exclude a.dat",
+            "rename last-save-path.tmp last-save-path",
+            "rename a.dat.tmp a.dat",
+            "exclude a.dat",
+        ]
+    );
 }

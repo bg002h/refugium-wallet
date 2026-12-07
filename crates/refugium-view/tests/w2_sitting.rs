@@ -1515,15 +1515,31 @@ fn sha_hex(bytes: &[u8]) -> String {
 fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) -> String {
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    // A seat the fixture has none for (an emergency key's) gets seat 0's record with the plan's path.
+    // Derive additional test seats at their actual paths from a fixed test seed.
     let rec = |seat: u32, path: &str| {
         let mut r = fx
             .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap_or_else(|| fx.keys[0].records.first().unwrap())
-            .clone();
+            .cloned()
+            .unwrap_or_else(|| {
+                let seed = mr_codec::seeds::Seed::from_entropy(
+                    mr_codec::seeds::SeedLanguage::English,
+                    &[0x45; 32],
+                    "",
+                )
+                .unwrap();
+                handback::Record {
+                    seat,
+                    fingerprint: seed.master_fingerprint().to_string(),
+                    path: path.trim_start_matches("m/").to_owned(),
+                    xpub: seed
+                        .xpub_at(&path.parse().unwrap(), mr_codec::api::Network::Signet)
+                        .unwrap()
+                        .to_string(),
+                }
+            });
         r.seat = seat;
         r.path = path.trim_start_matches("m/").to_owned();
         r
@@ -2791,6 +2807,26 @@ fn probe_s1_read_letter_unique() {
 /// W2-HB-03 names `plan-id`, `plan-sha256` or `network`; `w2_handback_refusals` row (3) drives
 /// only `plan-sha256`. A hand-back whose `plan-id` differs (its `plan-sha256` right) is refused.
 #[test]
+fn duplicate_signing_key_under_another_origin_refuses_handback() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, _, path) = exported(&mut ex);
+    let mut hb = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
+    let original = hb.keys[0].records[0].clone();
+    let other = &mut hb.keys[1].records[0];
+    assert_ne!(original.seat, other.seat);
+    let expected = format!(
+        "seats @{} and @{} have the same signing public key",
+        original.seat, other.seat
+    );
+    other.xpub = original.xpub;
+    std::fs::write(path, handback::write(&hb)).unwrap();
+    assert!(
+        matches!(ex.m.read_handback(None), ReadOutcome::Refused(reason) if reason.contains(&expected))
+    );
+    assert_nothing_kept(&ex.m);
+}
+
+#[test]
 fn w2_handback_refusals_plan_id() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
@@ -3310,7 +3346,7 @@ const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this 
 fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
     let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
     let cmd = format!(
-        "`mr verify MR1_CARD --network signet --seeds \"SEEDS_YOU_HOLD\" --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
+        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
     );
     let mut v = vec!["card:".to_owned()];
     if extra_span {
@@ -3394,7 +3430,7 @@ fn expected_i8(ex: &Ex) -> closing::ClosingIn {
         "--network",
         "signet",
         "--seeds",
-        "SEEDS_YOU_HOLD",
+        "-",
         "--keys",
     ]
     .map(str::to_owned)
@@ -3738,6 +3774,31 @@ fn w2_closing_record_seat() {
     mint_card(&mut ex, k16_line(false, false));
     let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
     assert_eq!(i8.records, [bob_record]);
+}
+
+#[test]
+fn handback_retry_preserves_verified_wallet() {
+    let (mut ex, dir) = hot_example();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.exchange_complete());
+
+    let before = draft_json(&ex.m);
+    let accepted = ex.m.handback_bytes().unwrap().to_vec();
+    let retry = dir.path().join("retry.txt");
+    std::fs::write(&retry, &accepted[..accepted.len() / 2]).unwrap();
+    assert!(matches!(
+        ex.m.read_handback(Some(&retry)),
+        ReadOutcome::Refused(_)
+    ));
+    assert_eq!(draft_json(&ex.m), before);
+    std::fs::write(&retry, accepted).unwrap();
+    assert_eq!(ex.m.read_handback(Some(&retry)), ReadOutcome::Read);
+    assert_eq!(draft_json(&ex.m), before);
+    assert!(ex.m.exchange_complete());
 }
 
 #[test]
@@ -4104,6 +4165,41 @@ fn w2_export_again_clears_phone_wallet_card() {
     assert!(ex.m.finish_gate(&node).enabled);
 }
 
+#[test]
+fn refused_replay_does_not_publish_kit_files() {
+    let (mut ex, _dir) = hot_example();
+    let node = synced_node();
+    mint_card(&mut ex, k16_with_addresses());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    assert!(ex.m.choose_watch(true));
+    assert!(ex.m.choose_account(Some(84)));
+    assert!(ex.m.finish_gate(&node).enabled);
+    let card = ex.m.minted().unwrap().clone();
+    let draft = ex.m.to_draft();
+    let replay = ex.m.mint_replay().unwrap();
+    let path = closing_in_path(&ex);
+    std::fs::write(&path, b"previous wallet").unwrap();
+    let call = CreateModel::replay_call(&draft, &replay).unwrap();
+    let api = CardApi {
+        lines: k16_with_addresses(),
+    };
+    let done = big(|| refugium_view::create::run_replay(call, &api));
+    assert!(
+        CreateModel::new()
+            .replayed(
+                &draft,
+                &replay,
+                done,
+                &card.strings.join("\n"),
+                &card.digest,
+                "wrong kit notes"
+            )
+            .is_none()
+    );
+    assert_eq!(std::fs::read(path).unwrap(), b"previous wallet");
+}
+
 /// SPEC_w2 §W2-15 keeps `hot.use` and `hot.account`; a reopened item whose exchange was
 /// complete keeps it, so Create's finish stays enabled (SP-4 item 3).
 #[test]
@@ -4295,6 +4391,116 @@ fn codex_rw_handback_consistency_resume_checks() {
         second.number = 2;
         h.roots.push(second);
     })));
+}
+
+#[test]
+fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, plan, hb) = exported(&mut ex);
+    let pending = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, &pending).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let input = closing_in_path(&ex);
+    let binding = sha_hex(&std::fs::read(&input).unwrap());
+    type HolderKit = (String, String, Vec<String>, Vec<String>);
+    let (map_hash, groups): (String, Vec<HolderKit>) =
+        serde_json::from_slice(&std::fs::read(input.with_extension("holder-kits.json")).unwrap())
+            .unwrap();
+    assert_eq!(map_hash, binding);
+    let cards = ex.m.step5().unwrap().cards;
+    assert_eq!(cards.len(), groups.len());
+    for (n, (person, role, values, assigned)) in groups.iter().enumerate() {
+        assert_eq!(
+            *assigned,
+            ex.m.seed_rows()
+                .into_iter()
+                .filter(|r| r.owner == Some(n))
+                .map(|r| r.name)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(*person, cards[n].token);
+        assert_eq!(
+            role,
+            match cards[n].role.as_str() {
+                "helper" => "executor",
+                "co-signer" => "cosigner",
+                r => r,
+            }
+        );
+        let public = ex.m.public_kit(n).unwrap();
+        assert_eq!(
+            *values,
+            public
+                .records
+                .into_iter()
+                .map(|r| match r.seat {
+                    Some(j) => format!("@{j}={}", r.value),
+                    None => r.value,
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+    let handback = handback::parse(pending.as_bytes()).unwrap();
+    let plan_hash = sha_hex(&plan);
+    let root_fps = handback.roots[0]
+        .children
+        .iter()
+        .map(|c| c.fingerprint.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let check = |block: &str, fp: &str| mr_codec::sitting::verify_code(&plan_hash, block, fp);
+    let root = check("root 1", &root_fps);
+    let key = check("key C", &handback.keys[1].fingerprint);
+    let output = closing_out_path(&ex).with_extension("creator-check.json");
+    let write = |binding: &str, c: &str| {
+        std::fs::write(
+            &output,
+            serde_json::to_vec(&(
+                binding,
+                std::collections::BTreeMap::from([("root 1", &root[..]), ("key C", c)]),
+            ))
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    write(&binding, &key);
+    assert!(!ex.m.read_creator_check());
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    write("a different wallet", &key);
+    assert!(!ex.m.read_creator_check());
+    write(&binding, "wrong code");
+    assert!(!ex.m.read_creator_check());
+    assert_eq!(ex.m.plate_warnings().len(), 2);
+    write(&binding, &key);
+    assert!(ex.m.read_creator_check());
+    assert_eq!(
+        ex.m.plate_warnings().len(),
+        2,
+        "a creator photo does not check an engraved plate"
+    );
+    // The photo is its own status: it proves a backup exists, and marks no plate.
+    assert!(ex.m.creator_photo_verified());
+    assert!(!ex.m.plate_states().contains_key("key C"));
+    assert!(!ex.m.backups_complete());
+    mint_other_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.creator_photo_verified());
+    assert!(!ex.m.plate_states().contains_key("key C"));
+    assert!(!ex.m.plate_warnings().is_empty());
 }
 
 #[test]
@@ -4778,4 +4984,912 @@ fn cx1205_rwa3_handback_cap_edge() {
         );
         assert_nothing_kept(&ex.m);
     }
+}
+
+#[test]
+fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
+    use refugium_view::create::RealApi;
+    use sha2::Digest;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(a["names"]["creator"], "Alice");
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let mut duplicate = handback::parse(h.as_bytes()).unwrap();
+    duplicate.keys[1].records[0].xpub = duplicate.keys[0].records[0].xpub.clone();
+    let duplicate = String::from_utf8(handback::write(&duplicate)).unwrap();
+    assert!(
+        CreateModel::offline_request(&a, Some(&duplicate))
+            .unwrap_err()
+            .to_lowercase()
+            .contains("same signing public key")
+    );
+    assert!(ex.m.minted().is_none());
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    assert!(ex.m.import_offline_result(&packet).is_err());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    let mut changed = packet.clone();
+    changed["holders"] = serde_json::json!("[]");
+    assert!(ex.m.import_offline_result(&changed).is_err());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(changed.to_string().as_bytes())
+    ));
+    assert!(ex.m.import_offline_result(&changed).is_err());
+    assert!(ex.m.minted().is_none());
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.import_offline_result(&changed).is_err());
+}
+
+/// Derive two receive and two change addresses independently for each restored key set.
+fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -> Vec<String> {
+    use mr_codec::api::{
+        AddressRequest, FirstReceivableEpochRequest, KeyRequest, ScriptedIo, SeatCheckRequest,
+        TipRequest,
+    };
+    let tip = TipRequest {
+        height: 200_000,
+        time: (NOW - 600) as u32,
+        accept_tip: false,
+    };
+    let mut io = ScriptedIo::new("");
+    let epoch = mr_codec::api::first_receivable_epoch(
+        FirstReceivableEpochRequest {
+            card: cards.clone(),
+            tip,
+            ..Default::default()
+        },
+        MrNetwork::Signet,
+        &mut io,
+    )
+    .result
+    .unwrap()
+    .1
+    .unwrap();
+    let mut addresses = Vec::new();
+    for change in [false, true] {
+        for index in [0, 1] {
+            let req = AddressRequest {
+                card: cards.clone(),
+                keys: KeyRequest {
+                    keys: keys.clone(),
+                    ..Default::default()
+                },
+                tip,
+                epoch,
+                index,
+                change,
+                seat_checks: SeatCheckRequest {
+                    seat_check: checks
+                        .iter()
+                        .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                        .collect(),
+                },
+                ..Default::default()
+            };
+            addresses.push(
+                mr_codec::api::address(req, MrNetwork::Signet, &mut io)
+                    .result
+                    .unwrap()
+                    .1
+                    .unwrap(),
+            );
+        }
+    }
+    addresses
+}
+
+/// Driver for the real-terminal offline recovery drill. The second invocation is a fresh desktop model.
+#[test]
+#[ignore = "run with the offline sitting journey"]
+fn offline_sitting_journey() {
+    use refugium_view::create::RealApi;
+    let dir = PathBuf::from(std::env::var_os("REFUGIUM_OFFLINE_JOURNEY").unwrap());
+    let draft = dir.join("desktop.json");
+    let layout = std::env::var("REFUGIUM_JOURNEY_LAYOUT").unwrap();
+    if dir.join("gui-wallet").is_file() {
+        // The actual window still has its save locked. Reopen a copy of each
+        // atomic generation until the asynchronous save contains the minted item.
+        use refugium_view::saveload::file::{OpenFile, SaveServices};
+        use refugium_view::saveload::format::{KIND_CARD_DIGEST, KIND_CARD_TEXT, Password};
+        let svc = SaveServices::production();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(25);
+        let copy = dir.join("reopen-wallet");
+        let result_path = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| {
+                p.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("refugium-result-")
+            })
+            .unwrap();
+        let result: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(result_path).unwrap()).unwrap();
+        loop {
+            std::fs::copy(dir.join("gui-wallet"), &copy).unwrap();
+            let reopened = OpenFile::open(&svc, &copy, Password::new("")).unwrap();
+            if let Some(setup) = reopened.body().items.iter().find(|i| i.kind == 3) {
+                let record = |kind| {
+                    std::str::from_utf8(
+                        &setup.records.iter().find(|r| r.kind == kind).unwrap().data,
+                    )
+                    .unwrap()
+                };
+                assert_eq!(record(KIND_CARD_DIGEST), result["digest"].as_str().unwrap());
+                let cards = record(KIND_CARD_TEXT).lines().collect::<Vec<_>>();
+                assert_eq!(serde_json::json!(cards), result["card"]);
+                let mut restore = refugium_view::restore::RestoreModel::new();
+                assert!(restore.from_setup(&setup.records));
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < deadline,
+                "GUI save still contains only an unminted draft"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+    }
+    if draft.exists() {
+        let mut m = CreateModel::new();
+        assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
+        assert!(m.minted().is_none());
+        let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
+        if layout == "draws" {
+            // Interrupt local publication, then reopen the saved approval and retry.
+            let (input, _) = m.sit_command().unwrap().closing.unwrap();
+            let inventory = input.with_extension("holder-kits.json");
+            let retained = dir.join("original-holders.json");
+            std::fs::rename(&inventory, &retained).unwrap();
+            std::fs::create_dir(&inventory).unwrap();
+            m.compare_offline_result(&comparison);
+            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
+            assert!(m.minted().is_none());
+            assert!(m.plate_states().is_empty());
+            std::fs::remove_dir(&inventory).unwrap();
+            std::fs::rename(retained, inventory).unwrap();
+            m = CreateModel::new();
+            assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
+        }
+        m.compare_offline_result(&comparison);
+        if layout == "brian-liz" {
+            assert!(!m.sibling_tick());
+            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
+            assert!(m.minted().is_none());
+            m.set_sibling_tick(true);
+        }
+        assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        let result: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
+                .unwrap();
+        assert_eq!(
+            m.minted().unwrap().digest,
+            result["digest"].as_str().unwrap()
+        );
+        assert_eq!(m.read_handback(None), ReadOutcome::Read);
+        assert_eq!(m.read_closing_result(), ClosingRead::Pass);
+        assert!(m.read_creator_check());
+        assert!(m.creator_photo_verified());
+        assert!(m.plate_states().values().all(|v| *v != "sheet"));
+        assert!(!m.backups_complete());
+        let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
+        let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
+        let public = std::fs::read_to_string(dir.join("restored-public.txt")).unwrap();
+        let mut by_seat = std::collections::BTreeMap::<&str, Vec<&str>>::new();
+        for line in public.lines().filter(|s| s.starts_with('@')) {
+            let (seat, chunk) = line.split_once('=').unwrap();
+            by_seat.entry(seat).or_default().push(chunk);
+        }
+        let restored = journey_addresses(
+            public
+                .lines()
+                .filter(|s| s.starts_with("mr1"))
+                .map(str::to_owned)
+                .collect(),
+            by_seat
+                .into_iter()
+                .map(|(seat, chunks)| format!("{seat}={}", chunks.join(" ")))
+                .collect(),
+            &public
+                .lines()
+                .filter_map(|s| s.strip_prefix("--seat-check "))
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+        );
+        assert_eq!(expected, restored);
+        assert_eq!(
+            restored
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            4
+        );
+        return;
+    }
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    let heir = if layout == "brian-liz" {
+        assert!(m.select_preset_for_sitting("owner-heir"));
+        assert!(m.open_step(2));
+        let [brian, liz] = m.people()[..] else {
+            panic!("expected two preset people")
+        };
+        m.set_person_name(brian, "Brian");
+        m.set_person_name(liz, "Liz");
+        assert!(m.open_step(3));
+        let [middle] = m.refuges()[..] else {
+            panic!("expected one configured refuge")
+        };
+        assert_eq!(m.refuge_band(middle), Some(Band::Middle));
+        assert_eq!(m.refuge_name(middle), "owner-heir");
+        assert_eq!(m.paths(middle).len(), 2);
+        let seeds = m.build_seeds();
+        assert_eq!(seeds.len(), 2);
+        for (s, person, letter) in [(seeds[0], brian, 'B'), (seeds[1], liz, 'C')] {
+            assert_eq!(s.person, person);
+            assert_eq!(m.seed_letter(s), Some(letter));
+            assert_eq!(m.seed_make(s), Some(Make::Grown));
+        }
+        liz
+    } else {
+        assert!(m.choose_build_my_own());
+        let creator = m.people()[0];
+        m.set_person_name(creator, "Brian");
+        let heir = person(&mut m, "Robin", &[Role::Heir]);
+        let vault = m.add_refuge(Band::Vault).unwrap();
+        add_path(&mut m, vault, &[creator], PathKind::Multisig);
+        add_path(&mut m, vault, &[heir], PathKind::PrimaryHeir);
+        heir
+    };
+    match layout.as_str() {
+        "brian-liz" => {}
+        "root" => all_to(&mut m, Make::Grown),
+        "external" => {
+            all_to(&mut m, Make::Draws);
+            m.set_seed_make(seed(heir, SeedKind::Heir), Make::Record);
+            let external = mr_codec::seeds::Seed::from_entropy(
+                mr_codec::seeds::SeedLanguage::English,
+                &[0x21; 32],
+                "",
+            )
+            .unwrap();
+            let path = "m/270028h/1h/1h".parse().unwrap();
+            let xpub = external.xpub_at(&path, MrNetwork::Signet).unwrap();
+            assert!(!m.edit_key(
+                1,
+                &format!("@1=[{}/270028h/1h/1h]{xpub}", external.master_fingerprint())
+            ));
+            assert!(m.key_field(1).record().is_some());
+            m.set_first_word_tick('C', true);
+        }
+        _ => all_to(&mut m, Make::Draws),
+    }
+    assert!(m.open_step(4));
+    if layout == "brian-liz" {
+        assert!(!m.sibling_tick());
+    } else {
+        m.set_sibling_tick(true);
+    }
+    m.choose_sitting_folder(dir.clone());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let v = m.preview_offline_sitting(tip).unwrap();
+    if layout == "brian-liz" {
+        assert_eq!(v["names"]["creator"], "Brian");
+        assert_eq!(v["names"]["heir1"], "Liz");
+    }
+    m.accept_offline_preview(&v).unwrap();
+    std::fs::write(
+        dir.join("helper-args.json"),
+        serde_json::to_vec(&m.sit_command().unwrap().args()).unwrap(),
+    )
+    .unwrap();
+    std::fs::write(draft, m.to_draft()).unwrap();
+}
+
+// ---- rw#257 fold (Brian 2026-12-06): approval locks, chain reference, photo, edits ----
+
+/// Brian 12-06 (stale approval): a retained approval keeps its tip and locks; a later tip
+/// typed or pre-filled from the node never silently replaces it.
+#[test]
+fn retained_offline_approval_keeps_its_tip_and_locks() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    assert!(
+        a1["policy"].as_str().unwrap().contains("after("),
+        "an absolute lock"
+    );
+    // Re-opened later: the guide pre-fills the node's newer tip and the creator approves again.
+    let later = Tip {
+        blocks: 200_150,
+        mediantime: NOW + 90_000,
+    };
+    if let Ok(v2) = ex.m.preview_offline_sitting(later) {
+        let _ = ex.m.accept_offline_preview(&v2);
+    }
+    assert_eq!(
+        ex.m.retained_offline_approval(),
+        Some(&a1),
+        "a retained approval's tip and absolute locks changed without an explicit replacement"
+    );
+    // The same reference launches the same sitting again.
+    assert_eq!(ex.m.preview_offline_sitting(first).unwrap(), a1);
+}
+
+/// A rig with a secondary heir (an absolute lock), exported, nothing approved.
+fn offline_rig() -> (Ex, TempDir) {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    (ex, dir)
+}
+
+fn utc(secs: u64) -> String {
+    chrono::DateTime::from_timestamp(i64::try_from(secs).unwrap(), 0)
+        .unwrap()
+        .format("%Y-%m-%d %H:%M UTC")
+        .to_string()
+}
+
+/// Brian 12-06 ruling 1: the user may change an approved tip, but only by an explicit action,
+/// with a LOUD notice naming each lock change and that old backups cannot be imported.
+#[test]
+fn retained_offline_approval_changes_only_by_the_explicit_action() {
+    let (mut ex, _dir) = offline_rig();
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let later = Tip {
+        blocks: 200_150,
+        mediantime: NOW + 90_000,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    // Nothing nudges: the approval's own reference is just the approval.
+    assert!(ex.m.offline_replacement_notice(&a1).is_none());
+    // A different tip is refused and names the approved reference.
+    let err = ex.m.preview_offline_sitting(later).unwrap_err();
+    assert!(err.contains("200000"), "{err}");
+    assert!(err.contains(&utc(NOW - 600)), "{err}");
+    // The explicit action sets the approval aside; nothing is lost until a new one is approved.
+    ex.m.discard_offline_approval().unwrap();
+    assert!(ex.m.retained_offline_approval().is_none());
+    assert!(ex.m.offline_approval_superseded());
+    let v2 = ex.m.preview_offline_sitting(later).unwrap();
+    let notice = ex.m.offline_replacement_notice(&v2).expect("a loud notice");
+    for want in ["305120", "305270", "cannot be imported", "200000", "200150"] {
+        assert!(notice.contains(want), "{want}: {notice}");
+    }
+    ex.m.accept_offline_preview(&v2).unwrap();
+    assert_eq!(ex.m.retained_offline_approval().unwrap()["height"], 200_150);
+    assert!(!ex.m.offline_approval_superseded());
+}
+
+/// The explicit action can be taken back before a new approval exists.
+#[test]
+fn set_aside_offline_approval_can_be_kept() {
+    let (mut ex, _dir) = offline_rig();
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    ex.m.discard_offline_approval().unwrap();
+    // Closing the wallet now does not lose the approval: the draft still holds it.
+    let draft: serde_json::Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["offline_approval"], a1);
+    assert!(ex.m.keep_earlier_offline_approval());
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a1));
+    assert!(!ex.m.offline_approval_superseded());
+    assert!(!ex.m.keep_earlier_offline_approval());
+}
+
+/// An approval that was imported, or none at all, has nothing to set aside.
+#[test]
+fn nothing_to_set_aside_without_a_pending_approval() {
+    let (mut ex, _dir) = offline_rig();
+    assert!(ex.m.discard_offline_approval().is_err());
+}
+
+fn tip_at(blocks: u64, mediantime: u64) -> Tip {
+    Tip { blocks, mediantime }
+}
+
+/// Brian 12-06 (chain-tip ruling, desktop part; mr#278 ruling 2): a typed value that
+/// contradicts a synced node is not believed silently; the date is shown as a date.
+#[test]
+fn typed_height_below_the_node_asks_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    let q = CreateModel::typing_doubt(tip_at(199_990, NOW - 600), node).expect("asks");
+    assert!(q.contains("typing mistake"), "{q}");
+    assert!(q.contains("200000") && q.contains("199990"), "{q}");
+    assert!(q.contains(&utc(NOW - 600)), "{q}");
+    assert!(!q.contains(&(NOW - 600).to_string()), "no raw seconds: {q}");
+}
+
+#[test]
+fn typed_date_before_the_node_asks_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    // Five hours earlier, the same height: the height fits (30 blocks off), the date does not.
+    let q = CreateModel::typing_doubt(tip_at(200_000, NOW - 600 - 18_000), node).expect("asks");
+    assert!(q.contains("typing mistake"), "{q}");
+    assert!(q.contains(&utc(NOW - 600 - 18_000)), "{q}");
+}
+
+#[test]
+fn typed_height_and_date_that_disagree_ask_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    // 5000 blocks later but the same hour.
+    assert!(CreateModel::typing_doubt(tip_at(205_000, NOW - 600), node).is_some());
+    // One day later (about 144 blocks) but 1000 blocks on.
+    assert!(CreateModel::typing_doubt(tip_at(201_000, NOW - 600 + 86_400), node).is_some());
+    // Twenty percent of 1000 expected blocks is 200: 250 off asks, 150 off does not.
+    assert!(CreateModel::typing_doubt(tip_at(201_250, NOW - 600 + 600_000), node).is_some());
+    assert!(CreateModel::typing_doubt(tip_at(201_150, NOW - 600 + 600_000), node).is_none());
+}
+
+#[test]
+fn typed_values_that_fit_the_node_do_not_ask() {
+    let node = tip_at(200_000, NOW - 600);
+    assert!(CreateModel::typing_doubt(node, node).is_none());
+    // A day later and its 144 blocks, a few blocks either way.
+    assert!(CreateModel::typing_doubt(tip_at(200_150, NOW - 600 + 86_400), node).is_none());
+    assert!(CreateModel::typing_doubt(tip_at(200_040, NOW - 600 + 86_400), node).is_none());
+}
+
+/// The approval records where its chain reference came from, and a contradicting typed
+/// value goes in only after the creator said it is no typing mistake.
+#[test]
+fn approval_records_where_the_chain_reference_came_from() {
+    use refugium_view::create::sitting::ChainRef;
+    let (ex, _dir) = offline_rig();
+    let node = tip_at(200_000, NOW - 600);
+    // The synced node's own values: from the node.
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
+            tip: node,
+            node: Some(node),
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "node");
+    assert!(a.get("node_height").is_none());
+    // No synced node: typed, and nothing was checked against a node.
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
+            tip: node,
+            node: None,
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert!(a.get("node_height").is_none());
+    // Typed against a synced node, contradicting it: asked first.
+    let typed = tip_at(199_000, NOW - 600);
+    let ask = ChainRef {
+        tip: typed,
+        node: Some(node),
+        typing_confirmed: false,
+    };
+    let err = ex.m.preview_offline_chain(&ask).unwrap_err();
+    assert!(err.contains("typing mistake"), "{err}");
+    let sure = ChainRef {
+        typing_confirmed: true,
+        ..ask
+    };
+    let a = ex.m.preview_offline_chain(&sure).unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert_eq!(a["height"], 199_000);
+    assert_eq!(a["node_height"], 200_000);
+    assert_eq!(a["node_median_time"], NOW - 600);
+    assert_eq!(a["typing_confirmed"], true);
+    // The confirmed approval is accepted, and the offline side recomputes it.
+    let mut ex = ex;
+    ex.m.accept_offline_preview(&a).unwrap();
+    let kept = ex.m.retained_offline_approval().unwrap().clone();
+    assert_eq!(kept, a);
+    assert_eq!(CreateModel::offline_request(&kept, None).unwrap(), "ready");
+    // A forged source is refused offline.
+    let mut forged = kept.clone();
+    forged["tip_source"] = serde_json::json!("node");
+    assert!(CreateModel::offline_request(&forged, None).is_err());
+    // The loud text shows the date and the source, never raw seconds.
+    let text = CreateModel::describe_chain_reference(&kept);
+    assert!(
+        text.contains("199000") && text.contains(&utc(NOW - 600)),
+        "{text}"
+    );
+    assert!(text.contains("typed by you"), "{text}");
+    assert!(!text.contains(&(NOW - 600).to_string()), "{text}");
+}
+
+/// Brian 12-06 ruling 2: edits keep a launched, not-yet-imported approval; a new approval needs
+/// the explicit discard; the import refuses until the edit is undone.
+#[test]
+fn edit_after_offline_approval_does_not_silently_drop_it() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let approval = ex.m.retained_offline_approval().unwrap().clone();
+    let result = ex.m.offline_return_path().unwrap();
+    // Back at the desktop while the sitting runs: fix a typo in a name.
+    ex.m.set_person_name(ex.b, "Robert");
+    assert_eq!(
+        ex.m.retained_offline_approval(),
+        Some(&approval),
+        "the approval of a launched sitting was dropped by an edit"
+    );
+    assert_eq!(ex.m.offline_return_path(), Some(result));
+}
+
+#[test]
+fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
+    use sha2::Digest;
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    ex.m.set_sibling_tick(true);
+    ex.m.set_person_name(ex.b, "Robert");
+    let err = ex.m.import_offline_result(&packet).unwrap_err();
+    assert!(err.contains("settings changed after approval"), "{err}");
+    assert!(ex.m.minted().is_none());
+    // A new approval of the edited settings is not made by pressing Next again.
+    let err = ex.m.preview_offline_sitting(tip).unwrap_err();
+    assert!(err.contains("changed after"), "{err}");
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a));
+    // Undone: the same result imports.
+    ex.m.set_person_name(ex.b, "Bob");
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some());
+}
+
+#[test]
+fn edit_after_offline_approval_needs_the_explicit_action_for_a_new_one() {
+    use refugium_view::create::RealApi;
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    // An edit that changes the plan itself: one more heir with her own seat.
+    let eve = person(&mut ex.m, "Eve", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[eve], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    // The held approval blocks a silent re-export of the changed plan.
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Refused(_)
+    ));
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a));
+    ex.m.discard_offline_approval().unwrap();
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let v2 = ex.m.preview_offline_sitting(tip).unwrap();
+    let notice = ex.m.offline_replacement_notice(&v2).expect("a loud notice");
+    assert!(notice.contains("cannot be imported"), "{notice}");
+    ex.m.accept_offline_preview(&v2).unwrap();
+    assert_ne!(ex.m.retained_offline_approval(), Some(&a));
+}
+
+/// Brian 12-06 ruling 3: the creator's photo is proof a backup exists, in its own status; it
+/// asks once whether another backup (the plate set) should be verified, and a no is kept.
+#[test]
+fn creator_photo_status_asks_once_for_another_backup_check() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, plan, hb) = exported(&mut ex);
+    let pending = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, &pending).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let input = closing_in_path(&ex);
+    let binding = sha_hex(&std::fs::read(&input).unwrap());
+    let handback = handback::parse(pending.as_bytes()).unwrap();
+    let plan_hash = sha_hex(&plan);
+    let root_fps = handback.roots[0]
+        .children
+        .iter()
+        .map(|c| c.fingerprint.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let root = verify_code(&plan_hash, "root 1", &root_fps);
+    let key = verify_code(&plan_hash, "key C", &handback.keys[1].fingerprint);
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    let output = closing_out_path(&ex).with_extension("creator-check.json");
+    std::fs::write(
+        &output,
+        serde_json::to_vec(&(
+            &binding,
+            std::collections::BTreeMap::from([("root 1", &root[..]), ("key C", &key[..])]),
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(!ex.m.creator_photo_verified());
+    assert!(ex.m.more_backup_check_offer().is_none());
+    assert!(ex.m.read_creator_check());
+    assert!(ex.m.creator_photo_verified());
+    let offer = ex.m.more_backup_check_offer().expect("asks once");
+    assert!(offer.contains("plate"), "{offer}");
+    assert!(offer.contains("backup"), "{offer}");
+    assert_eq!(ex.m.plate_warnings().len(), 2, "the photo checks no plate");
+    // The no is remembered, also across a re-read of the receipt and a saved draft.
+    ex.m.answer_more_backup_check(false);
+    assert!(ex.m.more_backup_check_offer().is_none());
+    assert!(ex.m.read_creator_check());
+    assert!(ex.m.more_backup_check_offer().is_none(), "asked again");
+    let draft: serde_json::Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["photo_offer"], "no");
+    assert!(draft["sitting"]["creator_photo"].is_string());
+    assert_eq!(ex.m.plate_warnings().len(), 2);
+}
+
+// ---- rw-s2 review (Sonnet 5.5): the finalizer's tip, the import's packet equality, the approval check ----
+
+/// rw-s2 review: the approved height and median time are what the offline finalizer mints at.
+/// A "not before N blocks" heir path makes the minted card depend on the tip; the second tip must change it,
+/// and the card at the approved tip must be the one the approval's own tip gives.
+fn finalized_at(tip: Tip) -> serde_json::Value {
+    use refugium_view::create::RealApi;
+    use refugium_view::create::menu::path::{Field, NbMode};
+    let mut ex = example();
+    let (vault, e) = (ex.vault, person(&mut ex.m, "Eve", &[Role::Heir]));
+    add_path(&mut ex.m, vault, &[e], PathKind::SecondaryHeir);
+    let p = *ex.m.paths(vault).last().unwrap();
+    ex.m.set_nb_on(p, true);
+    ex.m.set_nb_mode(p, NbMode::Blocks);
+    ex.m.set_field(p, Field::NotBefore, "70000");
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let out = ex.m.export_plan(&idle_node(), &RealApi);
+    assert!(
+        matches!(out, ExportOutcome::Written(_)),
+        "{out:?} {:?}",
+        ex.m.field_refusal(p, Field::NotBefore)
+    );
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    CreateModel::offline_request(&a, Some(&h)).unwrap()
+}
+
+#[test]
+fn offline_finalizer_mints_at_the_approved_tip() {
+    let t1 = Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let t2 = Tip {
+        blocks: 205000,
+        mediantime: NOW - 600,
+    };
+    let (p1, p2) = (finalized_at(t1), finalized_at(t2));
+    assert_ne!(
+        p1["card"], p2["card"],
+        "the card follows the approved height"
+    );
+    // Golden: the card at the approved tip t1, minted once by the unplanted code.
+    assert_eq!(p1["digest"], GOLDEN_T1, "{}", p1["digest"]);
+    assert_eq!(p2["digest"], GOLDEN_T2, "{}", p2["digest"]);
+}
+const GOLDEN_T1: &str = "7d492e6fef6b52b1";
+const GOLDEN_T2: &str = "80b2d963288412b3";
+
+/// rw-s2 review: the desktop import accepts only the packet it reproduces itself, field by field.
+fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: tip_blocks,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    (ex, dir, packet)
+}
+
+fn try_import(ex: &mut CreateModel, packet: &serde_json::Value) -> Result<(), String> {
+    use sha2::Digest;
+    ex.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    ex.import_offline_result(packet)
+}
+
+#[test]
+fn offline_import_refuses_every_changed_or_extra_field() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    for key in [
+        "format",
+        "approval",
+        "handback",
+        "digest",
+        "card",
+        "closing",
+        "inventory",
+        "holders",
+    ] {
+        let mut changed = packet.clone();
+        changed[key] = match &packet[key] {
+            serde_json::Value::Array(v) => {
+                let mut v = v.clone();
+                v.reverse();
+                v.push(serde_json::json!("mr1changed"));
+                serde_json::Value::Array(v)
+            }
+            v => serde_json::json!(format!("{}x", v.as_str().unwrap())),
+        };
+        assert!(
+            try_import(&mut ex.m, &changed).is_err(),
+            "changed {key} was accepted"
+        );
+        assert!(ex.m.minted().is_none(), "{key}");
+    }
+    for key in [
+        "seed",
+        "words",
+        "ms1",
+        "xprv",
+        "passphrase",
+        "verified_seats",
+    ] {
+        let mut extra = packet.clone();
+        extra[key] = serde_json::json!("abandon abandon about");
+        assert!(
+            try_import(&mut ex.m, &extra).is_err(),
+            "extra {key} was accepted"
+        );
+        assert!(ex.m.minted().is_none(), "{key}");
+    }
+    let mut dropped = packet.clone();
+    dropped.as_object_mut().unwrap().remove("inventory");
+    assert!(try_import(&mut ex.m, &dropped).is_err());
+    try_import(&mut ex.m, &packet).unwrap();
+}
+
+#[test]
+fn offline_import_refuses_another_wallets_result() {
+    let (mut ex, _d, _own) = import_rig(200000);
+    let (_other, _d2, theirs) = import_rig(200001);
+    assert_ne!(_own["approval"], theirs["approval"]);
+    assert!(try_import(&mut ex.m, &theirs).is_err());
+    assert!(ex.m.minted().is_none());
+}
+
+/// rw-s2 review: the offline side refuses an approval that is not exactly what the desktop built.
+#[test]
+fn offline_request_refuses_a_changed_approval() {
+    let (ex, _d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    for (key, value) in [
+        ("network", json!("testnet4")),
+        ("network", json!("main")),
+        ("policy", json!("tampered")),
+        ("kits", json!([])),
+    ] {
+        let mut changed = a.clone();
+        changed[key] = value;
+        assert!(
+            CreateModel::offline_request(&changed, None).is_err(),
+            "{key}"
+        );
+        assert!(
+            CreateModel::offline_request(&changed, Some(h)).is_err(),
+            "{key}"
+        );
+    }
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
 }

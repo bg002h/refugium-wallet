@@ -1,0 +1,88 @@
+name: Fresh wallet recovery
+on:
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'Cargo.*'
+      - 'ci/fresh-recovery/**'
+      - 'ci/regtest/**'
+      - 'scripts/recovery-drill.sh'
+      - 'rust-toolchain.toml'
+      - '.cargo/**'
+      - 'flake.*'
+      - '.github/workflows/fresh-recovery.yml'
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      suite_rev:
+        description: Immutable Refugium Wallet workflow revision used by the calling repository
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  recovery:
+    # Use the same private Linux VM pool as CI. Fork PRs never execute here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, pool]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: subject
+          fetch-depth: 0
+      - name: Select the reviewed harness
+        env:
+          SUITE_REV: ${{ inputs.suite_rev }}
+        run: |
+          set -euo pipefail
+          if [[ $GITHUB_REPOSITORY == bg002h/refugium-wallet ]]; then
+            suite="$GITHUB_WORKSPACE/subject"
+          else
+            [[ $SUITE_REV =~ ^[0-9a-f]{40}$ ]]
+            suite="$RUNNER_TEMP/fresh-suite-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            git init --quiet "$suite"
+            git -C "$suite" fetch --quiet --no-tags --depth 1 https://github.com/bg002h/refugium-wallet "$SUITE_REV"
+            git -C "$suite" checkout --quiet --detach "$SUITE_REV"
+          fi
+          echo "DRILL_SUITE=$suite" >> "$GITHUB_ENV"
+      - name: Build candidate and run recovery
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          DRILL_FETCH_LOCKED: '1'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          # Build outside the checkout: a stray Cargo.toml above it would make cargo treat the tool checkouts as workspace members.
+          export FRESH_BUILD_ROOT="$RUNNER_TEMP/fresh-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$FRESH_BUILD_ROOT"
+          cd "$DRILL_SUITE"
+          export DRILL_SOURCE_PROJECT="${GITHUB_REPOSITORY#*/}" DRILL_SOURCE_TREE="$GITHUB_WORKSPACE/subject"
+          case "$DRILL_SOURCE_PROJECT" in
+            refugium-wallet|mnemonic-refugium) surfaces=(wallet);;
+            mnemonic-gui) surfaces=(utility);;
+            mnemonic-engrave) surfaces=(engraving);;
+            mnemonic-toolkit|mnemonic-secret) surfaces=(cli utility);;
+            mnemonic-key|descriptor-mnemonic|mnemonic-transaction) surfaces=(cli);;
+            *) echo 'Unrecognized recovery test subject.' >&2; exit 2;;
+          esac
+          if [[ $DRILL_SOURCE_PROJECT == refugium-wallet && -n $PR_BASE ]]; then
+            if git -C "$DRILL_SOURCE_TREE" diff --quiet "$PR_BASE" HEAD -- ci/fresh-recovery ci/regtest scripts/recovery-drill.sh flake.nix flake.lock rust-toolchain.toml .cargo .github/workflows/fresh-recovery.yml; then
+              surfaces=(wallet)
+            else
+              status=$?
+              [[ $status == 1 ]] || exit "$status"
+              surfaces=(cli wallet utility engraving)
+            fi
+          fi
+          mode=pr
+          if [[ $GITHUB_EVENT_NAME == schedule || $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            mode=nightly
+            surfaces=(cli wallet utility engraving)
+          fi
+          nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c \
+            ci/fresh-recovery/ci-fresh.sh "$mode" "${surfaces[@]}"

@@ -528,7 +528,7 @@ string(s) in place of `MR1_CARD` (one `arg` per string), the two words `"KEY_1"`
 together by the records of the parent key's seats, one `arg` per seat in ascending `j`, each
 `@<j>=<record>` (the hand-back's `record` values; K16 prints those two placeholders whatever the
 seat count, and the parentage form passes with the parent's seats alone), quotes
-removed, and `"SEEDS_YOU_HOLD"` kept as the one word `SEEDS_YOU_HOLD` after `--seeds`. Then
+removed, and the word after `--seeds` kept as printed (`-` since mr a904ac9b; mr-sitting reads `-` and the older `SEEDS_YOU_HOLD` alike, E-SIT-61). Then
 W2-C-02 (go back to mr-sitting). A failed write shows W2-C-07 in place of W2-C-02 (W2-C-01
 stays) with the action **"Write the closing file again"**, which writes it again at the same
 path (the sitting reads it from there). **"Read the closing result"** reads
@@ -849,7 +849,7 @@ hand-backs' or written with `handback::write` from S4's example records; no secr
 | w2_hot_mint_real | §W2-12, mr-gui | Example with every seed drawn and Carol's seed on letter E (child 24/5's letter is D, and `create` refuses a hot child whose letter is a seat's: mr 5c4f5966 exits 1, `hot child 24/5's letter D is seat @<j>'s on this card`), phone wallet Yes (Alice, her seed, 24 words), so the plan has `hot-taken C,E`; a hand-back fixture answering that plan (keys B, C, E), written with `handback::write`, whose key B is seed B of `design/fixtures/w2-hot-vectors.txt` (fp 863fd901, its seat record REC0) with the `hot B 24 5 crash` block, the four `HOTKEY C5` records and `hot-parent-passphrase no`, other keys S4's example records (index 5, not the 0 a sitting would find: the vectors' hot keys are child 24/5's, and mr-gui does not re-check the index) | Mint with the real `api::create`: code 0, a card; its stdout holds exactly one backquoted span beginning `` `mr verify MR1_CARD `` that holds ` --hot-record `; the I8 built from that stdout has one `arg` per seat of key B after `--keys`, no `KEY_` word, the words `--hot-record` `B/24/5` and four `--hot-key` values, and no `--set-id` |
 | w2_hot_request | §W2-12 | hand-back with `hot B 24 3 <word>` | request `hot_child "B:24"`, `hot_record ["B/24/3=<word>"]`, `hot_key` = I2's four, `hot_parent_fp` = key B's `fingerprint`, `first_hot_child ["B"]`, Alice's role value ends `,hot` |
 | w2_hot_missing | §W2-12 | plan with `hot`, hand-back without; and a plan with `hot ?`, hand-back without | W2-H-03 with its one action "Make the card without a phone wallet" (no action to plan another sitting); with `hot ?`: W2-H-07; "without": W2-H-05, request has no `hot_*`; plan still current |
-| w2_closing_files | §W2-12 | after a hot Mint (fake api whose stdout holds K16's line); then the closing-in folder made read-only before a hot Mint | I8 bytes equal fixture `closing-in-example.txt` (arg words in order, one `@0=` arg after `--keys` and no `KEY_` word, `SEEDS_YOU_HOLD` after `--seeds`); W2-C-02; then I9 fixtures: `result pass` W2-C-05, `result fail` W2-C-06, another plan-id W2-C-04; read-only: W2-C-07 with the path and the OS error, W2-C-01 stays, "Write the closing file again" after the folder is writable writes the same bytes and shows W2-C-02; a fake api whose stdout holds no span beginning `` `mr verify MR1_CARD `` with ` --hot-record `, then one holding two: W2-C-08, no I8 at the closing-in path, W2-C-01 stays, no "Write the closing file again" |
+| w2_closing_files | §W2-12 | after a hot Mint (fake api whose stdout holds K16's line); then the closing-in folder made read-only before a hot Mint | I8 bytes equal fixture `closing-in-example.txt` (arg words in order, one `@0=` arg after `--keys` and no `KEY_` word, `-` after `--seeds`); W2-C-02; then I9 fixtures: `result pass` W2-C-05, `result fail` W2-C-06, another plan-id W2-C-04; read-only: W2-C-07 with the path and the OS error, W2-C-01 stays, "Write the closing file again" after the folder is writable writes the same bytes and shows W2-C-02; a fake api whose stdout holds no span beginning `` `mr verify MR1_CARD `` with ` --hot-record `, then one holding two: W2-C-08, no I8 at the closing-in path, W2-C-01 stays, no "Write the closing file again" |
 | w2_closing_result_of_another_card | §W2-12 | a hot Mint; an I9 `result pass` whose `closing-in-sha256` is that I8's; then a Mint of another card (another I8); then the first card minted again | W2-C-05; then W2-C-09 with the path, W2-C-01 first, no spend or watch, the exchange not complete; then (the same I8 bytes) W2-C-05 |
 | w2_spend_or_watch | §W2-13 | after W2-C-05 | W2-W-01; "Spend from this computer" disabled with W2-W-02; "Watch only" shows W2-W-03 with five radios, `BIP 86: <address>` … `BIP 44: <address>` and W2-W-06; choosing `BIP 84`: W2-W-04 `Watching the phone wallet: its first address matches BIP 84.`, draft `hot.use = "watch"`, `hot.account = 84`; W2-W-06: W2-W-05 |
 | w2_draft_schema2 | §W2-15 | save after w2_handback_reads; load; load a schema-1 draft with typed records and a seed on letter A | the file's draft has `"schema": 2` and `sitting` with `plan` and `handback` equal to the bytes read and `exported_to` the folder; reload restores the hand-back and key fields; the schema-1 draft loads with every seed W2-S-00, its letters (A included) and key fields as saved, and saves as 2 |
@@ -1194,3 +1194,66 @@ holder's word: none (§W2-10). W-walk-21 failed check wording: none (W2-V-04's h
 spend or watch, W2 half: none (§W2-13, STOP-4).
 Brian 2026-11-18, the brought seed's letter table (mr-sitting walk divergence 4): §W2-2 item 4 (W2-S-08 to
 W2-S-16), §W2-7, §W2-9, §W2-15; W1 unchanged (`key ?` stays; ST-BR-07 is the backstop).
+
+## W2-28 The offline approval: chain reference, retained approval, creator photo, edits (Brian 2026-12-06; rw#257 review s1 C1, I1-I4)
+
+This section covers the offline-sitting approval (`refugium-offline-sitting-1`), which no earlier
+section of this spec describes. Where it differs from W2-10 or W2-9, this section rules.
+
+1. **Chain reference at approval.** When this computer's own node is synced on the wallet's
+   network, the guide fills the approval's block height and median time past from it, and the
+   approval records `"tip_source": "node"`. Otherwise the creator types both and the approval records
+   `"tip_source": "typed"`, with the synced node's `node_height` and `node_median_time` beside
+   them when a node was synced. The review shows the height and the median time past as a UTC
+   date and time, with their source ("taken from this computer's synced node", "typed by you"),
+   never as raw seconds. With no synced node the review says that no node checked the values.
+2. **Typing doubt.** A typed pair that differs from a synced node's tip is not believed
+   silently. The desktop asks "Is this a typing mistake?" and shows both pairs as dates, when (a) the
+   typed height is below the node's, (b) the typed date is before the node's, or (c) the height and
+   the date disagree by more than max(144 blocks, 20%), counting about one block per 10 minutes
+   (expected blocks = (typed time - node time) / 600; tolerance = max(144, expected / 5)). The
+   creator corrects the values, or presses "These values are right"; the approval then records
+   `"typing_confirmed": true`. A pair that fits the node is taken without asking. A forged
+   `tip_source`, or a doubtful pair without `typing_confirmed`, is refused offline, because the
+   offline side rebuilds the approval byte for byte.
+3. **A retained approval keeps its tip and locks.** A re-approval pre-fills the approved height
+   and median time, never the node's newer tip. `preview_offline_sitting` and `approve` refuse any
+   other tip, naming the approved one. The only way to another tip is the explicit action
+   "Set this approval aside", which keeps the approval in the draft (`offline_superseded`) and
+   shows a LOUD notice. When a new approval is previewed, the notice names each absolute lock
+   (old becomes new), the two chain references, and that backups already made from the earlier
+   approval cannot be imported into the new wallet. "Keep the earlier approval" takes the action
+   back while no new approval is accepted and the plan was not exported again. Nothing prompts
+   the creator to take the action.
+4. **Edits at steps 1 to 3 keep a launched approval that is not imported.** `changed` no
+   longer deletes it. The import refuses with "The local wallet settings changed after approval."
+   until the edit is undone; a preview or approval refuses with "The wallet settings changed
+   after the approval was made. Undo the change to use that approval again, or set the approval
+   aside first; backups already made from it could then not be imported." Export of a changed plan
+   is refused with the same advice while the approval is pending; an unchanged plan exports as
+   before. A new approval needs the explicit action of item 3.
+5. **The creator photo is its own status.** A verified creator recovery photo (the receipt of
+   W2-10's creator check) shows "Creator recovery photo verified" and marks no plate: W2-V-01 and
+   Receive's W2-V-07 stay for every plate not read back by a verify code or the holder's word.
+   After a verified photo the desktop asks once "do you also want to verify another backup, such as
+   the engraved plate set?"; the answer is kept in the draft (`photo_offer`: `yes` or `no`) and a no
+   is not asked again for that card. The photo and its answer go when the card goes. A drafted
+   plate state `sheet` of an earlier build is dropped on load.
+6. **A preset heir's deadline** (the editable "Earliest spending block at Origin") is checked like
+   the custom path's Not before: refused when it is not at least 1 block past the tip (65,535
+   blocks for a secondary heir), at Mint and at the offline approval, with "Spending path <n> of
+   <refuge>: its earliest spending block <h> must be after the current block <tip>. Pick a later
+   block." A deadline from that floor up to 143 blocks past the tip is allowed with a LOUD
+   `warning: ` line on the Mint (about a day). The custom path's upper bound does not apply: a
+   preset's deadline is a block height, not a count.
+
+Rows: `retained_offline_approval_keeps_its_tip_and_locks`, `retained_offline_approval_changes_only_by_the_explicit_action`,
+`set_aside_offline_approval_can_be_kept`, `nothing_to_set_aside_without_a_pending_approval`,
+`typed_height_below_the_node_asks_if_it_is_a_typing_mistake`, `typed_date_before_the_node_asks_if_it_is_a_typing_mistake`,
+`typed_height_and_date_that_disagree_ask_if_it_is_a_typing_mistake`, `typed_values_that_fit_the_node_do_not_ask`,
+`approval_records_where_the_chain_reference_came_from`, `edit_after_offline_approval_does_not_silently_drop_it`,
+`edit_after_offline_approval_refuses_the_import_until_it_is_undone`, `edit_after_offline_approval_needs_the_explicit_action_for_a_new_one`,
+`creator_photo_status_asks_once_for_another_backup_check`, `creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts`
+(all `crates/refugium-view/tests/w2_sitting.rs`); `catalog_heir_deadline_at_or_below_the_tip_is_refused`,
+`catalog_heir_deadline_within_144_blocks_of_the_tip_warns`, `catalog_heir_deadline_at_the_tip_is_refused_at_the_offline_approval`,
+`walkthrough_catalog_edit_keeps_the_offline_approval_and_refuses_a_new_one` (`crates/refugium-view/tests/create_menu.rs`).

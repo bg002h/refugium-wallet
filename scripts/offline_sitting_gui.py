@@ -1,0 +1,428 @@
+"""Drive the production Linux wallet and OS folder picker on a private X11 display."""
+
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+class Desktop:
+    """The GUI owns the plan and imports the result of the terminal it launched."""
+
+    def __init__(self, work, binaries, xenv, xdotool, cleanup):
+        import gi
+
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi, GLib
+
+        self.atspi = Atspi
+        self.work = work
+        self.home = work / "home"
+        self.home.mkdir()
+        (self.home / "SittingFolder").symlink_to(work, target_is_directory=True)
+        self.xd = str(xdotool)
+        self.env = dict(
+            xenv,
+            HOME=str(self.home),
+            GTK_A11Y="always",
+            XDG_RUNTIME_DIR=str(work),
+            XDG_CONFIG_HOME=str(work / "config"),
+            XDG_DATA_HOME=str(work / "data"),
+            XDG_STATE_HOME=str(work / "state"),
+            XDG_CACHE_HOME=str(work / "cache"),
+        )
+        # The CLI runner can take photographs but the GUI never receives their pixels.
+        # Keep the test terminal executable outside tmpfs mounts configured with noexec.
+        termdir = Path(
+            cleanup.enter_context(
+                tempfile.TemporaryDirectory(prefix="refugium-terminal-")
+            )
+        )
+        terminal = termdir / "x-terminal-emulator"
+        terminal.write_text("""#!/usr/bin/env python3
+import json, os, subprocess, sys
+from pathlib import Path
+work = Path(os.environ["XDG_RUNTIME_DIR"])
+args = sys.argv[1:]
+assert args[0] == "-e"
+(work / "helper-args.json").write_text(json.dumps(args[args.index("sit"):]))
+os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-session",
+                  "-d", "-x", "330", "-y", "98", "-s", "walk", *args[1:]])
+""")
+        terminal.chmod(0o700)
+        self.env["PATH"] = os.pathsep.join(
+            (str(binaries), str(termdir), self.env["PATH"])
+        )
+        prefs = work / "config" / "refugium" / "app-settings"
+        prefs.parent.mkdir(parents=True)
+        prefs.write_text(
+            json.dumps(
+                {"v": 1, "definitions": False, "explained": [], "intro_seen": True}
+            )
+        )
+
+        def process(argv, stdout=subprocess.DEVNULL):
+            proc = subprocess.Popen(
+                argv,
+                env=self.env,
+                stdin=subprocess.DEVNULL,
+                stdout=stdout,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+
+            def stop():
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                proc.wait(timeout=5)
+
+            cleanup.callback(stop)
+            return proc
+
+        bus = process(
+            ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+            subprocess.PIPE,
+        )
+        address = bus.stdout.readline().decode().strip()
+        assert address
+        self.env["DBUS_SESSION_BUS_ADDRESS"] = address
+        # libatspi in this test process must attach only to the private desktop.
+        original = {
+            k: os.environ.get(k)
+            for k in (
+                "DBUS_SESSION_BUS_ADDRESS",
+                "DISPLAY",
+                "XAUTHORITY",
+                "AT_SPI_BUS_ADDRESS",
+            )
+        }
+
+        def restore_env():
+            for k, v in original.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+        cleanup.callback(restore_env)
+        os.environ.pop("AT_SPI_BUS_ADDRESS", None)
+        self.env.pop("AT_SPI_BUS_ADDRESS", None)
+        for k in ("DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "XAUTHORITY"):
+            os.environ[k] = self.env[k]
+        self.wait(
+            lambda: (
+                subprocess.run(
+                    [self.xd, "getdisplaygeometry"],
+                    env=self.env,
+                    check=False,
+                    capture_output=True,
+                ).returncode
+                == 0
+            ),
+            "private X server",
+        )
+        self.command(
+            [
+                "gdbus",
+                "call",
+                "--session",
+                "--dest",
+                "org.a11y.Bus",
+                "--object-path",
+                "/org/a11y/bus",
+                "--method",
+                "org.freedesktop.DBus.Properties.Set",
+                "org.a11y.Status",
+                "IsEnabled",
+                "<true>",
+            ]
+        )
+        registry = shutil.which("at-spi2-registryd") or "/usr/lib/at-spi2-registryd"
+        process([registry])
+        GLib.log_set_handler("atspi", GLib.LogLevelFlags.LEVEL_WARNING, lambda *_: None)
+        Atspi.init()
+        time.sleep(0.3)
+        process([str(binaries / "mr-gui"), "--network", "signet", "--diagnostic"])
+        self.window = self.wait(
+            lambda: self.windows("Refugium Wallet"), "wallet window"
+        )[-1]
+        self.tool("windowsize", self.window, "1530", "1000")
+        self.tool("windowfocus", self.window)
+
+    def command(self, args):
+        return subprocess.run(
+            args,
+            check=True,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).stdout
+
+    def tool(self, *args):
+        return self.command([self.xd, *args])
+
+    def windows(self, name):
+        p = subprocess.run(
+            [self.xd, "search", "--onlyvisible", "--name", name],
+            check=False,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        return p.stdout.splitlines()
+
+    def wait(self, query, what, timeout=20):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            result = query()
+            if result:
+                return result
+            time.sleep(0.18)
+        controls = [
+            f"{o.get_role_name()} {o.get_name()}"
+            for o in self.nodes()
+            if o.get_role_name() in ("button", "entry", "check box")
+        ]
+        raise RuntimeError(f"GUI did not reach {what}. Visible controls: {controls}")
+
+    def nodes(self, obj=None):
+        if obj is None:
+            obj = self.atspi.get_desktop(0)
+        yield obj
+        for i in range(obj.get_child_count()):
+            child = obj.get_child_at_index(i)
+            if child is not None:
+                yield from self.nodes(child)
+
+    def find(self, text, roles=None):
+        return [
+            o
+            for o in self.nodes()
+            if (not roles or o.get_role_name() in roles)
+            and text.lower() in (o.get_name() or "").lower()
+        ]
+
+    def press(self, text):
+        controls = ("button", "check box", "radio button", "page tab")
+        obj = self.wait(lambda: self.find(text, controls), text)[0]
+        assert obj.do_action(0), f"Could not activate {text}"
+        time.sleep(0.3)
+
+    def write(self, obj, value):
+        self.tool("windowfocus", self.window)
+        assert obj.grab_focus()
+        rect = obj.get_extents(self.atspi.CoordType.SCREEN)
+        if rect.width > 0 and rect.height > 0:
+            self.tool(
+                "mousemove",
+                str(rect.x + rect.width // 2),
+                str(rect.y + rect.height // 2),
+                "click",
+                "1",
+            )
+        time.sleep(0.15)
+        self.tool("key", "ctrl+a")
+        self.tool("type", value)
+        self.wait(
+            lambda: self.atspi.Text.get_text(obj, 0, -1) == value, "edited field", 3
+        )
+
+    def scroll(self):
+        self.tool(
+            "mousemove",
+            "--window",
+            self.window,
+            "1000",
+            "800",
+            "click",
+            "--repeat",
+            "12",
+            "--delay",
+            "28",
+            "5",
+        )
+        time.sleep(0.2)
+
+    def folder(self):
+        # Production rfd uses the desktop picker; the test host provides zenity.
+        self.press("Choose the sitting folder")
+        win = self.wait(
+            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder"),
+            "folder picker",
+        )[-1]
+        self.tool("windowraise", win)
+        self.tool("windowfocus", win)
+        self.tool("key", "Alt+Home")
+        time.sleep(0.55)
+
+        def click_text(word):
+            import csv
+            import io
+
+            image = self.work / "test-picker.png"
+            subprocess.run(
+                ["import", "-silent", "-window", win, str(image)],
+                env=self.env,
+                check=True,
+                timeout=5,
+            )
+            tsv = self.command(
+                ["tesseract", str(image), "stdout", "--psm", "11", "tsv"]
+            )
+            matches = [
+                r
+                for r in csv.DictReader(io.StringIO(tsv), delimiter="\t")
+                if word in r["text"].lower()
+            ]
+            if not matches:
+                return False
+            pos = matches[-1]
+            self.tool(
+                "mousemove",
+                "--window",
+                win,
+                str(int(pos["left"]) + int(pos["width"]) // 2),
+                str(int(pos["top"]) + int(pos["height"]) // 2),
+                "click",
+                "1",
+            )
+            return True
+
+        self.wait(
+            lambda: click_text("sittingfolder"), "test sitting folder in OS chooser", 8
+        )
+        self.wait(lambda: click_text("select"), "Select button in OS chooser", 8)
+        self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
+        self.tool("windowfocus", self.window)
+
+    def begin(self):
+        self.wait(
+            lambda: (
+                self.find("Create a Refugium", ("button",))
+                or self.find("Back to start", ("button",))
+            ),
+            "start screen",
+        )
+        if self.find("Back to start", ("button",)):
+            self.press("Back to start")
+        self.press("Create a Refugium")
+        self.press("Owner and heir")
+        self.press("Continue to People and roles")
+
+        def name_fields():
+            fields = self.find("Name", ("entry",))
+            return fields if len(fields) == 2 else []
+
+        people = self.wait(name_fields, "two editable people")
+        self.write(people[0], "Brian")
+        self.write(people[1], "Liz")
+        self.press("Continue to Refuges")
+        self.wait(
+            lambda: self.find("Spending path 1") and self.find("Spending path 2"),
+            "both preset spending paths",
+        )
+        edits = self.find("Edit", ("button",))
+        assert len(edits) >= 2, "Missing preset spending path edit controls"
+        assert edits[0].do_action(0)
+        self.press("Cancel")
+        self.press("Continue to Seeds and keys")
+        assert not self.find("Continue to Check and mint", ("button",))
+        self.scroll()
+        self.scroll()
+        assert not self.find("Key record for", ("entry",))
+        assert not self.find("No other mr1", ("check box",))
+        self.folder()
+        self.press("Export the plan and start the sitting")
+        self.wait(lambda: self.find("Before your sitting"), "sitting review")
+        assert not self.find("Seed-only", ("button",))
+        assert self.find("median time past") and not self.find(
+            "No other mr1", ("check box",)
+        )
+        for _ in range(5):
+            if self.find("Block height", ("entry",)):
+                break
+            self.tool(
+                "mousemove",
+                "--window",
+                self.window,
+                "770",
+                "490",
+                "click",
+                "--repeat",
+                "6",
+                "--delay",
+                "30",
+                "5",
+            )
+            time.sleep(0.2)
+        self.write(
+            self.wait(lambda: self.find("Block height", ("entry",)), "block height")[0],
+            "200000",
+        )
+        self.write(self.find("Median block time", ("entry",))[0], "1700000000")
+        def diagram_shown():
+            return self.find("Seed family tree and public key connections")
+
+        assert diagram_shown(), "The sitting guide must open with the diagram"
+        self.press("Next")
+        self.wait(diagram_shown, "diagram during wallet approval")
+        self.press("View as text")
+        self.wait(lambda: self.find("Your seeds, keys and refuges"), "text during approval")
+        assert not diagram_shown()
+        self.press("View diagram")
+        self.wait(diagram_shown, "restored diagram during approval")
+        self.press("Approve and start sitting")
+        self.wait(
+            lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
+        )
+        # The normal flow asks the creator to save the draft before leaving the GUI.
+        destination = self.work / "gui-wallet"
+        field = self.wait(
+            lambda: self.find("Save to", ("entry",)), "approved-draft save dialog"
+        )[0]
+        self.write(field, str(destination))
+        save = [o for o in self.find("Save", ("button",)) if o.get_name() == "Save"]
+        assert save[-1].do_action(0)
+        self.wait(
+            lambda: destination.is_file() and not self.find("Save to", ("entry",)),
+            "saved approved draft",
+        )
+        print(
+            "Actual GUI selected Owner and heir, named Brian and Liz, opened a path editor and launched the approved sitting.",
+            flush=True,
+        )
+
+    def accept(self):
+        self.scroll()
+        self.scroll()
+        self.wait(lambda: self.find("Result SHA-256", ("entry",)), "returned wallet")
+        self.write(
+            self.find("Result SHA-256", ("entry",))[0],
+            (self.work / "offline-comparison.txt").read_text().strip(),
+        )
+        self.press("Read the hand-back")
+        self.wait(
+            lambda: self.find("Confirm the other-cards check"),
+            "unacknowledged handback refusal",
+        )
+        self.press("No other mr1")
+        self.press("Read the hand-back")
+        self.wait(
+            lambda: (
+                not self.find("Confirm the other-cards check")
+                or self.find("Public keys received from the sitting")
+            ),
+            "accepted handback",
+        )
+        print(
+            "Actual GUI refused the unacknowledged handback and accepted the verified wallet after acknowledgment.",
+            flush=True,
+        )

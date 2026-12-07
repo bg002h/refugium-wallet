@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/mr-gui", "crates/mr-gui-ui", "crates/refugium-node", "crates/refugium-view"]
 # The patched accesskit_atspi_common below is a path dependency, not a member.
-exclude = ["third_party/accesskit_atspi_common", "fuzz"]
+exclude = ["third_party/accesskit_atspi_common", "fuzz", "ci/.build"]
 
 [workspace.package]
 version = "0.1.0-alpha.1"

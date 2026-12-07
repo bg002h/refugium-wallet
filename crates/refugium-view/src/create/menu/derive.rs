@@ -148,6 +148,34 @@ pub fn is_sorted(p: &Path, n: usize, height: u64, now: u64) -> bool {
 /// A refuge's template (S4-8 "A refuge's template"); `first` is the index of
 /// its first path in [`Seats::paths`].
 pub fn template(r: &Refuge, st: &Seats, first: usize, height: u64, now: u64) -> String {
+    if let Some(name) = r.catalog {
+        let mapping = st.paths[first..first + r.paths.len()].concat();
+        let Some((_, src, _)) = crate::create::preset_entry(name) else {
+            return String::new();
+        };
+        let mut policy = (*src).to_owned();
+        for p in &r.paths {
+            let (_, value) = p.catalog_field();
+            if p.catalog_deadline {
+                policy = policy.replace("after(1260000)", &format!("after({value})"));
+            } else if p.kind == PathKind::PrimaryHeir {
+                policy = policy.replace("older(65535)", &format!("older({value})"));
+            } else if p.people.len() > 1 {
+                let original = if name.starts_with("2of3") { 2 } else { 3 };
+                policy =
+                    policy.replace(&format!("thresh({original},"), &format!("thresh({value},"));
+            } else if value != 0 {
+                // A relative lock on the owner must never be evaluated on the heir branch.
+                let owner = format!("and_v(v:pk(@0),older({value}))");
+                policy = if name.ends_with("-tr") {
+                    policy.replacen("{pk(@0),", &format!("{{{owner},"), 1)
+                } else {
+                    policy.replacen("or_d(pk(@0),", &format!("or_i({owner},"), 1)
+                };
+            }
+        }
+        return crate::create::preset_set::remap_template(&policy, &mapping).unwrap_or_default();
+    }
     if let [p] = r.paths.as_slice()
         && is_sorted(p, st.paths[first].len(), height, now)
     {
@@ -205,7 +233,22 @@ pub fn refuge_blocks(
     for r in plane.ordered() {
         let n = r.paths.len();
         if n > 0 {
-            let mut b = vec![format!("template {}", template(r, &st, first, height, now))];
+            let declaration = match r.catalog {
+                Some(name)
+                    if crate::create::preset_entry(name).is_some_and(|(_, src, _)| {
+                        *src == template(r, &st, first, height, now)
+                    }) && st.paths[first..first + n]
+                        .iter()
+                        .flatten()
+                        .copied()
+                        .enumerate()
+                        .all(|(i, seat)| i == seat) =>
+                {
+                    format!("preset {name}")
+                }
+                _ => format!("template {}", template(r, &st, first, height, now)),
+            };
+            let mut b = vec![declaration];
             b.push(format!(
                 "slots {}",
                 if advanced && r.classic {

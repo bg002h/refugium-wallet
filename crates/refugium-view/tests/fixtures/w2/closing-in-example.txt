@@ -10,7 +10,7 @@ arg mr1cardtwo
 arg --network
 arg signet
 arg --seeds
-arg SEEDS_YOU_HOLD
+arg -
 arg --keys
 arg @0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ
 arg --hot-record

@@ -1,7 +1,7 @@
 //! The grid's local settings (design/SPEC_grid.md GR-9.8, GR-21 item 6): one file `grid-settings` in
 //! the app-data folder, UTF-8 JSON `{"v":1,"refugia":{"<hex key>":{"order":..,"yours":[..],
 //! "dismissed":[..]}}}`. The key is SHA-256("refugium-grid\n" + the set id as mr prints it), a dismissed
-//! entry SHA-256(set id + "\n" + txid + ":" + vout), so the file names no coin and no set id in clear.
+//! entry SHA-256(set id + "\n" + txid + ":" + vout), so the file names no coin and no set id in clear. The hashes are unsalted: whoever holds the set id can test a candidate coin against the file, as the node's watch wallet on this computer names every coin in clear anyway.
 //! Written as the save file is (`.tmp`, flush, rename); a failure is silent, a convenience.
 
 use std::collections::BTreeMap;

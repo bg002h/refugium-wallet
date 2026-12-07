@@ -4680,7 +4680,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     add_path(&mut m, e, &[a], PathKind::Multisig);
     assert!(m.refuges_gate().enabled);
     assert_eq!(status(&m, 3), RailStatus::Done);
-    assert!(m.step_open(4) && m.step_open(5));
+    assert!(m.step_open(4) && !m.step_open(5));
     assert!(!m.step_open(6), "no step 6 before a card is Minted");
     assert!(!m.step_open(7));
     let bar = m.action_bar(&node);
@@ -4702,7 +4702,7 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     let p = bar.primary.unwrap();
     assert_eq!(
         (p.label.as_str(), p.opens),
-        ("Continue to Check and mint", Some(5))
+        ("Export the plan and start the sitting", None)
     );
     assert!(p.enabled);
     assert_eq!(bar.reason, None);
@@ -5973,7 +5973,7 @@ const T_S3B: &str = "If it prints any other number, the file is wrong: go back t
 const T_S4: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
 const T_SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
 const T_RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
-const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
+const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
 
 use refugium_view::create::menu::seedpage::{Command, MakeSeed, Piece};
 use refugium_view::create::record_command;
@@ -5991,7 +5991,7 @@ fn seed_pieces(l: char) -> Vec<Piece> {
     vec![
         Piece::Text(f(T_S1)),
         cmd(
-            &f("cat > seed-<L>.txt"),
+            &f("umask 077; cat > seed-<L>.txt"),
             &f("Copy the command that makes seed-<L>.txt"),
         ),
         Piece::Text(f(T_S2A)),
@@ -8219,4 +8219,348 @@ fn walk1205_p1_public_kit_file_holds_the_role_title_never_the_name() {
             }
         }
     }
+}
+
+#[test]
+fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.select_preset_for_sitting("owner-heir-tr"));
+    assert!(m.toggle_extra_preset("2of3-heir"));
+    assert!(m.open_step(2));
+    let seats = m.seat_seeds();
+    // Use the known public test records from fill_keys, in their canonical seats.
+    for (i, letter) in [(4, 'N'), (3, 'M'), (2, 'G'), (1, 'F')] {
+        assert!(m.set_seed_letter(seats[i], letter));
+    }
+    ready(&mut m);
+    mint_now(&mut m, &RealApi);
+    let minted = m.minted().unwrap_or_else(|| {
+        panic!(
+            "refused: {:?}",
+            m.mint_shown().map(|s| s.panel().copy_all())
+        )
+    });
+    let printed = minted.panel.copy_all();
+    assert!(printed.contains("refuge 0 \"owner-heir-tr\""), "{printed}");
+    assert!(printed.contains("refuge 1 \"2of3-heir\""), "{printed}");
+    assert_eq!(m.register_view().unwrap().seats.len(), 2);
+    assert!(m.choose_refuge(1));
+    assert_eq!(m.register_view().unwrap().seats.len(), 4);
+}
+
+#[test]
+fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
+    for (name, original, _) in mr_codec::app::create::TEMPLATE_PRESETS {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting(name));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let paths = model.paths(refuge);
+        let baseline = model.shapes_text(G4_TIP);
+        assert_eq!(model.template_text(refuge, G4_TIP), original);
+        for &path in &paths {
+            model.open_editor(path);
+            assert_eq!(model.editor_open(), Some(path));
+            model.close_editor();
+            assert_eq!(model.shapes_text(G4_TIP), baseline);
+        }
+
+        let heir = *paths.last().unwrap();
+        assert!(model.set_catalog_field(heir, "1250000").is_err());
+        model.open_editor(heir);
+        for invalid in ["", "-1", "0", "500000000", "2048-02-30"] {
+            assert!(model.set_catalog_field(heir, invalid).is_err());
+            assert_eq!(model.shapes_text(G4_TIP), baseline);
+        }
+        model.set_catalog_field(heir, "1250000").unwrap();
+        let mut expected = original.replace("after(1260000)", "after(1250000)");
+        assert_eq!(model.template_text(refuge, G4_TIP), expected);
+        let later = Tip {
+            blocks: G4_TIP.blocks + 2500,
+            ..G4_TIP
+        };
+        assert_eq!(model.template_text(refuge, later), expected);
+        assert!(
+            model
+                .shapes_text(later)
+                .starts_with(&format!("template {expected}\n"))
+        );
+        model.open_editor(paths[0]);
+        if name.starts_with("owner-heir") {
+            assert!(model.set_catalog_field(paths[0], "65536").is_err());
+            model.set_catalog_field(paths[0], "1234").unwrap();
+            expected = if name.ends_with("-tr") {
+                expected.replacen("{pk(@0),", "{and_v(v:pk(@0),older(1234)),", 1)
+            } else {
+                expected.replacen("or_d(pk(@0),", "or_i(and_v(v:pk(@0),older(1234)),", 1)
+            };
+        } else {
+            assert!(model.set_catalog_field(paths[0], "0").is_err());
+            assert!(model.set_catalog_field(paths[0], "6").is_err());
+            model.set_catalog_field(paths[0], "1").unwrap();
+            expected = expected
+                .replace("thresh(2,", "thresh(1,")
+                .replace("thresh(3,", "thresh(1,");
+            if name.starts_with("3of5") {
+                model.open_editor(paths[1]);
+                assert!(model.set_catalog_field(paths[1], "0").is_err());
+                assert!(model.set_catalog_field(paths[1], "65536").is_err());
+                model.set_catalog_field(paths[1], "65534").unwrap();
+                expected = expected.replace("older(65535)", "older(65534)");
+            }
+        }
+        assert_eq!(model.template_text(refuge, G4_TIP), expected, "{name}");
+        let draft = model.to_draft();
+        let mut saved = CreateModel::new();
+        assert!(saved.from_draft(&draft));
+        assert_eq!(saved.shapes_text(G4_TIP), model.shapes_text(G4_TIP));
+        assert_eq!(saved.template_text(refuge, G4_TIP), expected);
+        let mut invalid: Value = serde_json::from_slice(&draft).unwrap();
+        invalid["plane"]["refuges"][0]["catalog_terms"][0] = json!(100_000);
+        assert!(!saved.from_draft(&serde_json::to_vec(&invalid).unwrap()));
+        assert_eq!(saved.template_text(refuge, G4_TIP), expected);
+        if name.starts_with("owner-heir") {
+            let second = saved.seat_seeds()[1];
+            assert!(saved.set_seed_letter(second, 'F'));
+            ready(&mut saved);
+            mint_now(&mut saved, &RealApi);
+            assert!(
+                saved.minted().is_some(),
+                "{name}: {:?}",
+                saved.mint_shown().map(|s| s.panel().copy_all())
+            );
+        }
+    }
+}
+
+#[test]
+fn walkthrough_catalog_edit_keeps_the_offline_approval_and_refuses_a_new_one() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let old = model.preview_offline_sitting(G4_TIP).unwrap();
+    model.accept_offline_preview(&old).unwrap();
+    assert!(model.retained_offline_approval().is_some());
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1250000").unwrap();
+    // Brian 12-06: the edit does not drop the approval (a sitting may already have made backups);
+    // its result is refused at import until the edit is undone.
+    assert_eq!(model.retained_offline_approval(), Some(&old));
+    // A changed wallet is not approved by pressing Next again.
+    assert!(model.accept_offline_preview(&old).is_err());
+    assert!(model.preview_offline_sitting(G4_TIP).is_err());
+    assert_eq!(model.retained_offline_approval(), Some(&old));
+}
+
+/// Brian 12-06: an heir path spendable at (or before) the wallet's tip is never made quietly.
+/// A preset's editable "Earliest spending block at Origin" at or below the tip is refused,
+/// as a custom path's Not before is.
+#[test]
+fn catalog_heir_deadline_at_or_below_the_tip_is_refused() {
+    for value in ["1", "324700"] {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting("owner-heir"));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let heir = *model.paths(refuge).last().unwrap();
+        model.open_editor(heir);
+        let set = model.set_catalog_field(heir, value);
+        model.close_editor();
+        if set.is_ok() {
+            let second = model.seat_seeds()[1];
+            assert!(model.set_seed_letter(second, 'F'));
+            ready(&mut model);
+            mint_now(&mut model, &RealApi);
+            assert!(
+                model.minted().is_none(),
+                "after({value}) at tip 324700 minted: {}",
+                model.template_text(refuge, G4_TIP)
+            );
+            let shown = model.job_text().map(str::to_owned);
+            assert!(
+                shown
+                    .as_deref()
+                    .is_some_and(|t| t.contains("current block 324700")),
+                "{value}: {shown:?}"
+            );
+        }
+    }
+}
+
+/// Brian 12-06: past the custom-path refusals, a deadline less than 144 blocks past the tip
+/// mints with a LOUD warning; 144 or more, and the default, carry none.
+#[test]
+fn catalog_heir_deadline_within_144_blocks_of_the_tip_warns() {
+    let warned = |value: &str| {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting("owner-heir"));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let heir = *model.paths(refuge).last().unwrap();
+        model.open_editor(heir);
+        model.set_catalog_field(heir, value).unwrap();
+        model.close_editor();
+        let second = model.seat_seeds()[1];
+        assert!(model.set_seed_letter(second, 'F'));
+        ready(&mut model);
+        mint_now(&mut model, &RealApi);
+        let minted = model.minted().unwrap_or_else(|| {
+            panic!(
+                "after({value}) refused: {:?}",
+                model.mint_shown().map(|s| s.panel().copy_all())
+            )
+        });
+        minted
+            .warnings
+            .iter()
+            .filter(|w| w.text.contains("blocks after the current block"))
+            .map(|w| w.text.clone())
+            .collect::<Vec<_>>()
+    };
+    let ten = warned("324710");
+    assert_eq!(ten.len(), 1, "{ten:?}");
+    assert!(ten[0].starts_with("warning: "), "{ten:?}");
+    assert!(
+        ten[0].contains("324710") && ten[0].contains("324700"),
+        "{ten:?}"
+    );
+    assert_eq!(warned("324843").len(), 1);
+    assert!(warned("324844").is_empty());
+    assert!(warned("1260000").is_empty());
+}
+
+/// The same refusal stands at the offline approval, before any seed is made.
+#[test]
+fn catalog_heir_deadline_at_the_tip_is_refused_at_the_offline_approval() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "324700").unwrap();
+    model.close_editor();
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let err = model.preview_offline_sitting(G4_TIP).unwrap_err();
+    assert!(err.contains("current block 324700"), "{err}");
+}
+
+#[test]
+fn walkthrough_catalog_edit_keeps_remapped_seats_in_combined_wallet() {
+    let mut model = CreateModel::new();
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("2of3-heir-tr"));
+    assert!(model.toggle_extra_preset("owner-heir"));
+    assert!(model.open_step(2));
+    let refuges = model.refuges();
+    assert_eq!(refuges.len(), 2);
+    let quorum = model.template_text(refuges[0], G4_TIP);
+    let owner_original = model.template_text(refuges[1], G4_TIP);
+    assert_eq!(
+        owner_original,
+        "wsh(or_d(pk(@4),and_v(v:pkh(@3),after(1260000))))"
+    );
+    let heir = model.paths(refuges[1])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1300100").unwrap();
+    assert_eq!(model.template_text(refuges[0], G4_TIP), quorum);
+    assert_eq!(
+        model.template_text(refuges[1], G4_TIP),
+        owner_original.replace("1260000", "1300100")
+    );
+}
+
+#[test]
+fn offline_replacement_notice_names_a_preset_lock() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let old = model.preview_offline_sitting(G4_TIP).unwrap();
+    model.accept_offline_preview(&old).unwrap();
+    assert!(
+        old["policy"]
+            .as_str()
+            .unwrap()
+            .starts_with("preset owner-heir")
+    );
+    model.discard_offline_approval().unwrap();
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1300100").unwrap();
+    model.close_editor();
+    let _ = model.export_plan(&node, &RealApi);
+    let new = model.preview_offline_sitting(G4_TIP).unwrap();
+    let n = model.offline_replacement_notice(&new).unwrap();
+    assert!(
+        n.contains("1,260,000") || n.contains("1260000"),
+        "notice never names the old lock 1260000: {n}"
+    );
+}
+
+/// rw-s5-seed-file-umask (Q5, Brian 2026-11-23; architect-secmn-stops-rw-1206 E4): the printed
+/// command that makes a seed's file, run as printed under the usual umask 022, makes it 0600.
+#[cfg(unix)]
+#[test]
+fn s5_seed_file_owner_only() {
+    use refugium_view::create::menu::seedpage::{Piece, seed_pieces};
+    use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("s5-seed-file-owner-only");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let make = match &seed_pieces('B')[1] {
+        Piece::Command(c) => c.text.clone(),
+        other => panic!("not the make command: {other:?}"),
+    };
+    let mut sh = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("umask 022; {make}"))
+        .current_dir(&dir)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    sh.stdin
+        .take()
+        .unwrap()
+        .write_all(b"bacon flag gas\n")
+        .unwrap();
+    assert!(sh.wait().unwrap().success(), "{make}");
+    let mode = std::fs::metadata(dir.join("seed-B.txt"))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o600, "`{make}` made seed-B.txt {mode:o}");
 }
