@@ -27,6 +27,65 @@ fn allowed_name(s: &str) -> bool {
             .all(|c| c.is_alphanumeric() || " .,'-’_()".contains(c))
 }
 
+/// A Unix time as a calendar date and time in UTC, the way the creator reads a chain reference.
+fn utc(secs: u64) -> String {
+    i64::try_from(secs)
+        .ok()
+        .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
+        .map_or_else(
+            || "an invalid date".to_owned(),
+            |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
+        )
+}
+
+/// The absolute locks (`after(N)`) of a policy text, in the order they appear.
+fn absolute_locks(policy: &str) -> Vec<u64> {
+    policy
+        .split("after(")
+        .skip(1)
+        .filter_map(|rest| rest.split_once(')')?.0.parse().ok())
+        .collect()
+}
+
+/// An absolute lock as the creator reads it: a block height, or a date from 500,000,000 on.
+fn lock_text(n: u64) -> String {
+    if n < 500_000_000 {
+        format!("block {n}")
+    } else {
+        utc(n)
+    }
+}
+
+/// The chain reference an approval records, rebuilt from its own fields. `None`: not one the
+/// desktop writes.
+fn chain_ref_of(a: &Value) -> Option<ChainRef> {
+    let tip = Tip {
+        blocks: a["height"].as_u64()?,
+        mediantime: a["median_time"].as_u64()?,
+    };
+    let node = match a["tip_source"].as_str()? {
+        "node" => Some(tip),
+        "typed" => match (a.get("node_height"), a.get("node_median_time")) {
+            (None, None) => None,
+            (Some(h), Some(t)) => Some(Tip {
+                blocks: h.as_u64()?,
+                mediantime: t.as_u64()?,
+            }),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    Some(ChainRef {
+        tip,
+        node,
+        typing_confirmed: a.get("typing_confirmed").and_then(Value::as_bool) == Some(true),
+    })
+}
+
+pub(super) const HELD_EXPORT: &str = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
+const CHANGED_AFTER: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
+const NOTHING_TO_SET_ASIDE: &str = "There is no pending approval to set aside.";
+
 // A transfer folder may already contain an interrupted copy. Reuse only identical regular files.
 pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use std::io::Read;
@@ -67,18 +126,6 @@ pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String>
 }
 
 impl CreateModel {
-    pub(in crate::create) fn invalidate_pending_approval(&mut self) {
-        if self
-            .sitting
-            .exported
-            .as_ref()
-            .is_some_and(|e| e.approval.is_some() && e.accepted.is_none())
-        {
-            self.sitting.exported = None;
-            self.sitting.comparison = None;
-        }
-    }
-
     fn approval_configuration(&self) -> Result<Value, String> {
         let mut d: Value = serde_json::from_slice(&self.to_draft()).map_err(|_| INVALID)?;
         let sit = &d["sitting"];
@@ -154,112 +201,276 @@ impl CreateModel {
         Ok(())
     }
 
-    fn approval_value(&self, tip: Tip, plan: &[u8]) -> Result<Value, String> {
+    fn approval_value(&self, r: &ChainRef, plan: &[u8]) -> Result<Value, String> {
         self.check_offline_choices()?;
-        Ok(json!({
+        if let Some(n) = r.node
+            && r.tip != n
+            && !r.typing_confirmed
+            && let Some(question) = Self::typing_doubt(r.tip, n)
+        {
+            return Err(question);
+        }
+        if let Some(refusal) = self.inputs().catalog_deadline_refusal(r.tip) {
+            return Err(refusal);
+        }
+        let mut v = json!({
             "format":FORMAT, "network":refugium_node::node::Network::session().chain(),
-            "height":tip.blocks, "median_time":tip.mediantime,"clock":self.now,
-            "names":self.offline_names()?, "policy":self.shapes_text(tip),
+            "height":r.tip.blocks, "median_time":r.tip.mediantime,"clock":self.now,
+            "names":self.offline_names()?, "policy":self.shapes_text(r.tip),
             "kits":self.sitting_public_kits(),"consents":self.consents,
             "configuration":self.approval_configuration()?,
             "plan":std::str::from_utf8(plan).map_err(|_| INVALID)?
-        }))
+        });
+        // Where the height and time came from (Brian 2026-12-06): the desktop's synced node, or
+        // the creator's typing, with the node's own values beside a typed value that differs.
+        match r.node {
+            Some(n) if n == r.tip => v["tip_source"] = json!("node"),
+            node => {
+                v["tip_source"] = json!("typed");
+                if let Some(n) = node {
+                    v["node_height"] = json!(n.blocks);
+                    v["node_median_time"] = json!(n.mediantime);
+                    if r.typing_confirmed && Self::typing_doubt(r.tip, n).is_some() {
+                        v["typing_confirmed"] = json!(true);
+                    }
+                }
+            }
+        }
+        Ok(v)
     }
 
+    /// The approval the desktop would make at `tip` as it holds the plan now, typed with no node.
     /// Prepare the complete public settings for the creator to review.
     pub fn preview_offline_sitting(&self, tip: Tip) -> Result<Value, String> {
-        if i32::try_from(tip.blocks).is_err()
-            || tip.mediantime == 0
-            || u32::try_from(tip.mediantime).is_err()
+        self.preview_offline_chain(&ChainRef {
+            tip,
+            node: None,
+            typing_confirmed: false,
+        })
+    }
+
+    /// The approval the desktop would make at this chain reference. A retained approval keeps
+    /// its own reference and settings: any other reference, or any edit since, is refused until
+    /// the creator sets the approval aside (Brian 2026-12-06).
+    pub fn preview_offline_chain(&self, r: &ChainRef) -> Result<Value, String> {
+        if i32::try_from(r.tip.blocks).is_err()
+            || r.tip.mediantime == 0
+            || u32::try_from(r.tip.mediantime).is_err()
         {
             return Err("Enter a valid chain height and median block time in Unix seconds.".into());
         }
         let bytes = self.exported_plan().ok_or(INVALID)?;
         if let Some(existing) = self.retained_offline_approval() {
+            let approved = chain_ref_of(existing).ok_or(INVALID)?;
+            if approved.tip != r.tip {
+                return Err(format!(
+                    "This sitting is approved at {}. A different chain reference would change its locks, so the approval is kept as it is. To use another one, set the approval aside first; backups already made from it could then not be imported.",
+                    Self::describe_tip(approved.tip)
+                ));
+            }
             let mut retained = self.clone();
             retained.set_now(existing["clock"].as_u64().ok_or(INVALID)?);
-            if retained.approval_value(tip, bytes)? == *existing {
-                return Ok(existing.clone());
-            }
+            return match retained.approval_value(&approved, bytes) {
+                Ok(v) if v == *existing => Ok(v),
+                _ => Err(CHANGED_AFTER.into()),
+            };
         }
-        self.approval_value(tip, bytes)
+        self.approval_value(r, bytes)
     }
 
-    // RED stubs: replaced in the GREEN commit.
-    /// The approval's chain reference.
-    pub fn preview_offline_chain(&self, r: &ChainRef) -> Result<Value, String> {
-        self.preview_offline_sitting(r.tip)
+    /// Whether a typed chain reference may be a typing mistake against the synced node's: the
+    /// question to ask the creator, or `None` (Brian 2026-12-06). Asked when the typed height
+    /// is below the node's, the typed date is before the node's, or the height and the date
+    /// disagree by more than max(144 blocks, 20%) at about one block per 10 minutes.
+    pub fn typing_doubt(typed: Tip, node: Tip) -> Option<String> {
+        let below = typed.blocks < node.blocks || typed.mediantime < node.mediantime;
+        let expected = i128::from(typed.mediantime.saturating_sub(node.mediantime)) / 600;
+        let off = (i128::from(typed.blocks) - i128::from(node.blocks) - expected).abs();
+        if !below && off <= 144.max(expected / 5) {
+            return None;
+        }
+        Some(format!(
+            "Is this a typing mistake? You typed {}. This computer's node, which is synced, says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
+            Self::describe_tip(typed),
+            Self::describe_tip(node)
+        ))
     }
 
-    /// The question asked when a typed tip contradicts the node.
-    pub fn typing_doubt(_typed: Tip, _node: Tip) -> Option<String> {
-        None
+    /// A chain reference as the creator reads it: the height and the median time as a date.
+    fn describe_tip(t: Tip) -> String {
+        format!("block {} at {}", t.blocks, utc(t.mediantime))
     }
 
-    /// The loud text for an approval's chain reference.
-    pub fn describe_chain_reference(_a: &Value) -> String {
-        String::new()
+    /// The loud text of the chain reference an approval was made at.
+    pub fn describe_chain_reference(a: &Value) -> String {
+        let Some(r) = chain_ref_of(a) else {
+            return "This approval has no readable chain reference.".into();
+        };
+        let at = Self::describe_tip(r.tip);
+        match (a["tip_source"].as_str(), r.node) {
+            (Some("node"), _) => format!(
+                "Chain reference at approval: {at}, taken from this computer's synced node."
+            ),
+            (_, None) => format!(
+                "Chain reference at approval: {at}, typed by you. No synced node on this computer checked it."
+            ),
+            (_, Some(n)) if r.typing_confirmed => format!(
+                "Chain reference at approval: {at}, typed by you. This computer's node said {}; you confirmed that your values are no typing mistake.",
+                Self::describe_tip(n)
+            ),
+            (_, Some(n)) => format!(
+                "Chain reference at approval: {at}, typed by you. This computer's node said {}, and the two fit together.",
+                Self::describe_tip(n)
+            ),
+        }
     }
 
-    /// The explicit action: set the retained approval aside.
+    /// The explicit action: set the pending approval aside so another can be made. Nothing is
+    /// lost until a new approval is accepted; `keep_earlier_offline_approval` takes it back.
     pub fn discard_offline_approval(&mut self) -> Result<(), String> {
-        Err("not built".into())
+        let e = self.sitting.exported.as_mut().ok_or(NOTHING_TO_SET_ASIDE)?;
+        if e.accepted.is_some() || self.sitting.read.is_some() || self.minted.is_some() {
+            return Err(NOTHING_TO_SET_ASIDE.into());
+        }
+        let approval = e.approval.take().ok_or(NOTHING_TO_SET_ASIDE)?;
+        self.sitting.superseded = Some(approval);
+        self.sitting.comparison = None;
+        Ok(())
     }
 
-    /// Take the set-aside approval back.
+    /// Take the set-aside approval back. False when none is set aside, or the plan was exported
+    /// again since.
     pub fn keep_earlier_offline_approval(&mut self) -> bool {
-        false
+        let Some(old) = self.sitting.superseded.as_ref() else {
+            return false;
+        };
+        let Some(e) = self.sitting.exported.as_mut() else {
+            return false;
+        };
+        if e.approval.is_some()
+            || old["plan"].as_str().map(str::as_bytes) != Some(e.bytes.as_slice())
+        {
+            return false;
+        }
+        let Ok(consents) = serde_json::from_value(old["consents"].clone()) else {
+            return false;
+        };
+        e.approval = self.sitting.superseded.take();
+        self.consents = consents;
+        true
     }
 
     /// Whether an approval is set aside.
     pub fn offline_approval_superseded(&self) -> bool {
-        false
+        self.sitting.superseded.is_some()
     }
 
-    /// The loud notice for a preview that replaces an approval.
-    pub fn offline_replacement_notice(&self, _preview: &Value) -> Option<String> {
-        None
+    /// The loud notice for a preview that replaces the approval set aside: each absolute lock
+    /// old and new, and that backups from the old approval cannot be imported.
+    pub fn offline_replacement_notice(&self, preview: &Value) -> Option<String> {
+        let old = self.sitting.superseded.as_ref()?;
+        if old == preview {
+            return None;
+        }
+        let (was, now) = (
+            absolute_locks(old["policy"].as_str().unwrap_or_default()),
+            absolute_locks(preview["policy"].as_str().unwrap_or_default()),
+        );
+        let locks = if was == now {
+            "Its absolute locks stay the same.".to_owned()
+        } else if was.len() == now.len() {
+            was.iter()
+                .zip(&now)
+                .enumerate()
+                .map(|(i, (w, n))| {
+                    format!(
+                        "lock {}: {} becomes {}.",
+                        i + 1,
+                        lock_text(*w),
+                        lock_text(*n)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        } else {
+            format!(
+                "Its absolute locks were {} and become {}.",
+                was.iter()
+                    .map(|w| lock_text(*w))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                now.iter()
+                    .map(|n| lock_text(*n))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        let tip_of = |a: &Value| {
+            chain_ref_of(a).map_or_else(
+                || "an unreadable reference".to_owned(),
+                |r| Self::describe_tip(r.tip),
+            )
+        };
+        Some(format!(
+            "This replaces the approval you made earlier. Its chain reference was {}; the new one is {}. {locks} Backups already made from the earlier approval cannot be imported into the new wallet.",
+            tip_of(old),
+            tip_of(preview)
+        ))
     }
 
     /// Accept only the settings and clock the guide actually displayed.
     pub fn accept_offline_preview(&mut self, preview: &Value) -> Result<PathBuf, String> {
         let mut frozen = self.clone();
         frozen.set_now(preview["clock"].as_u64().ok_or(INVALID)?);
-        let tip = Tip {
-            blocks: preview["height"].as_u64().ok_or(INVALID)?,
-            mediantime: preview["median_time"].as_u64().ok_or(INVALID)?,
-        };
-        if frozen.preview_offline_sitting(tip)? != *preview {
+        let r = chain_ref_of(preview).ok_or(INVALID)?;
+        if frozen.preview_offline_chain(&r)? != *preview {
             return Err("Wallet settings changed. Review the plan again.".into());
         }
-        let path = frozen.approve_offline_sitting(tip)?;
+        let path = frozen.approve_offline_chain(&r)?;
         self.sitting.exported = frozen.sitting.exported;
+        self.sitting.superseded = frozen.sitting.superseded;
         Ok(path)
     }
 
-    /// Retain the exact public inputs and write the content-addressed authorization.
-    /// Call after showing the creator the selected tip and wallet settings.
+    /// Retain the exact public inputs and write the content-addressed authorization, with the
+    /// height and time typed and no synced node. Call after showing the creator the selected tip
+    /// and wallet settings.
     pub fn approve_offline_sitting(&mut self, tip: Tip) -> Result<PathBuf, String> {
+        self.approve_offline_chain(&ChainRef {
+            tip,
+            node: None,
+            typing_confirmed: false,
+        })
+    }
+
+    /// As `approve_offline_sitting`, at this chain reference.
+    pub fn approve_offline_chain(&mut self, r: &ChainRef) -> Result<PathBuf, String> {
         if self.sitting.read.is_some() || self.minted.is_some() {
             return Err("This sitting has already returned keys.".into());
         }
         let e = self.sitting.exported.clone().ok_or(INVALID)?;
-        self.check_offline_plan(&e.bytes, tip)?;
-        let approval = self.approval_value(tip, &e.bytes)?;
+        if let Some(existing) = &e.approval {
+            // Only the retained approval is approved again: it keeps its reference and settings.
+            self.preview_offline_chain(r)?;
+            let path = e.exported_to.join(filename(existing));
+            publish_identical(&path, existing.to_string().as_bytes())?;
+            return Ok(path);
+        }
+        self.check_offline_plan(&e.bytes, r.tip)?;
+        let approval = self.approval_value(r, &e.bytes)?;
         let path = e.exported_to.join(filename(&approval));
         let bytes = approval.to_string();
         publish_identical(&path, bytes.as_bytes())?;
         self.sitting.comparison = None;
         self.sitting.exported.as_mut().ok_or(INVALID)?.approval = Some(approval);
+        self.sitting.superseded = None;
         Ok(path)
     }
 
     fn from_approval(a: &Value) -> Result<(Self, Tip), String> {
         let mut m = Self::new();
-        let tip = Tip {
-            blocks: a["height"].as_u64().ok_or(INVALID)?,
-            mediantime: a["median_time"].as_u64().ok_or(INVALID)?,
-        };
+        let r = chain_ref_of(a).ok_or(INVALID)?;
+        let tip = r.tip;
         if tip.blocks > i32::MAX as u64
             || tip.mediantime == 0
             || tip.mediantime > u64::from(u32::MAX)
@@ -285,7 +496,7 @@ impl CreateModel {
         }
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
-        if &m.approval_value(tip, bytes)? != a {
+        if &m.approval_value(&r, bytes)? != a {
             return Err(INVALID.into());
         }
         m.check_offline_plan(bytes, tip)?;

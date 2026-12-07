@@ -5507,9 +5507,8 @@ fn approval_records_where_the_chain_reference_came_from() {
     let (ex, _dir) = offline_rig();
     let node = tip_at(200_000, NOW - 600);
     // The synced node's own values: from the node.
-    let a = ex
-        .m
-        .preview_offline_chain(&ChainRef {
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
             tip: node,
             node: Some(node),
             typing_confirmed: false,
@@ -5518,9 +5517,8 @@ fn approval_records_where_the_chain_reference_came_from() {
     assert_eq!(a["tip_source"], "node");
     assert!(a.get("node_height").is_none());
     // No synced node: typed, and nothing was checked against a node.
-    let a = ex
-        .m
-        .preview_offline_chain(&ChainRef {
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
             tip: node,
             node: None,
             typing_confirmed: false,
@@ -5559,7 +5557,10 @@ fn approval_records_where_the_chain_reference_came_from() {
     assert!(CreateModel::offline_request(&forged, None).is_err());
     // The loud text shows the date and the source, never raw seconds.
     let text = CreateModel::describe_chain_reference(&kept);
-    assert!(text.contains("199000") && text.contains(&utc(NOW - 600)), "{text}");
+    assert!(
+        text.contains("199000") && text.contains(&utc(NOW - 600)),
+        "{text}"
+    );
     assert!(text.contains("typed by you"), "{text}");
     assert!(!text.contains(&(NOW - 600).to_string()), "{text}");
 }
@@ -5633,7 +5634,11 @@ fn edit_after_offline_approval_needs_the_explicit_action_for_a_new_one() {
     let v = ex.m.preview_offline_sitting(tip).unwrap();
     ex.m.accept_offline_preview(&v).unwrap();
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    ex.m.set_person_name(ex.b, "Robert");
+    // An edit that changes the plan itself: one more heir with her own seat.
+    let eve = person(&mut ex.m, "Eve", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[eve], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
     // The held approval blocks a silent re-export of the changed plan.
     assert!(matches!(
         ex.m.export_plan(&idle_node(), &RealApi),
@@ -5738,7 +5743,11 @@ fn finalized_at(tip: Tip) -> serde_json::Value {
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
     let out = ex.m.export_plan(&idle_node(), &RealApi);
-    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?} {:?}", ex.m.field_refusal(p, Field::NotBefore));
+    assert!(
+        matches!(out, ExportOutcome::Written(_)),
+        "{out:?} {:?}",
+        ex.m.field_refusal(p, Field::NotBefore)
+    );
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
@@ -5747,10 +5756,19 @@ fn finalized_at(tip: Tip) -> serde_json::Value {
 
 #[test]
 fn offline_finalizer_mints_at_the_approved_tip() {
-    let t1 = Tip { blocks: 200000, mediantime: NOW - 600 };
-    let t2 = Tip { blocks: 205000, mediantime: NOW - 600 };
+    let t1 = Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let t2 = Tip {
+        blocks: 205000,
+        mediantime: NOW - 600,
+    };
     let (p1, p2) = (finalized_at(t1), finalized_at(t2));
-    assert_ne!(p1["card"], p2["card"], "the card follows the approved height");
+    assert_ne!(
+        p1["card"], p2["card"],
+        "the card follows the approved height"
+    );
     // Golden: the card at the approved tip t1, minted once by the unplanted code.
     assert_eq!(p1["digest"], GOLDEN_T1, "{}", p1["digest"]);
     assert_eq!(p2["digest"], GOLDEN_T2, "{}", p2["digest"]);
@@ -5770,7 +5788,10 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
         ex.m.export_plan(&idle_node(), &RealApi),
         ExportOutcome::Written(_)
     ));
-    let tip = Tip { blocks: tip_blocks, mediantime: NOW - 600 };
+    let tip = Tip {
+        blocks: tip_blocks,
+        mediantime: NOW - 600,
+    };
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
@@ -5780,14 +5801,26 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
 
 fn try_import(ex: &mut CreateModel, packet: &serde_json::Value) -> Result<(), String> {
     use sha2::Digest;
-    ex.compare_offline_result(&format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes())));
+    ex.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
     ex.import_offline_result(packet)
 }
 
 #[test]
 fn offline_import_refuses_every_changed_or_extra_field() {
     let (mut ex, _d, packet) = import_rig(200000);
-    for key in ["format", "approval", "handback", "digest", "card", "closing", "inventory", "holders"] {
+    for key in [
+        "format",
+        "approval",
+        "handback",
+        "digest",
+        "card",
+        "closing",
+        "inventory",
+        "holders",
+    ] {
         let mut changed = packet.clone();
         changed[key] = match &packet[key] {
             serde_json::Value::Array(v) => {
@@ -5798,13 +5831,26 @@ fn offline_import_refuses_every_changed_or_extra_field() {
             }
             v => serde_json::json!(format!("{}x", v.as_str().unwrap())),
         };
-        assert!(try_import(&mut ex.m, &changed).is_err(), "changed {key} was accepted");
+        assert!(
+            try_import(&mut ex.m, &changed).is_err(),
+            "changed {key} was accepted"
+        );
         assert!(ex.m.minted().is_none(), "{key}");
     }
-    for key in ["seed", "words", "ms1", "xprv", "passphrase", "verified_seats"] {
+    for key in [
+        "seed",
+        "words",
+        "ms1",
+        "xprv",
+        "passphrase",
+        "verified_seats",
+    ] {
         let mut extra = packet.clone();
         extra[key] = serde_json::json!("abandon abandon about");
-        assert!(try_import(&mut ex.m, &extra).is_err(), "extra {key} was accepted");
+        assert!(
+            try_import(&mut ex.m, &extra).is_err(),
+            "extra {key} was accepted"
+        );
         assert!(ex.m.minted().is_none(), "{key}");
     }
     let mut dropped = packet.clone();
@@ -5836,8 +5882,14 @@ fn offline_request_refuses_a_changed_approval() {
     ] {
         let mut changed = a.clone();
         changed[key] = value;
-        assert!(CreateModel::offline_request(&changed, None).is_err(), "{key}");
-        assert!(CreateModel::offline_request(&changed, Some(h)).is_err(), "{key}");
+        assert!(
+            CreateModel::offline_request(&changed, None).is_err(),
+            "{key}"
+        );
+        assert!(
+            CreateModel::offline_request(&changed, Some(h)).is_err(),
+            "{key}"
+        );
     }
     assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
 }

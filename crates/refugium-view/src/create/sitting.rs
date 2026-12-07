@@ -425,6 +425,12 @@ pub(super) struct State {
     pub(super) platform: Option<Platform>,
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
+    /// The backup binding of the card whose creator recovery photo was verified.
+    pub(super) creator_photo: Option<String>,
+    /// The answer to "verify another backup too?": "yes" or "no", once given.
+    pub(super) photo_offer: Option<&'static str>,
+    /// An approval set aside by the creator's explicit action, kept until a new one is accepted.
+    pub(super) superseded: Option<Value>,
     pub(super) anchor: Option<Called>,
     pub(super) read: Option<ReadBack>,
     /// One pending transition while the imported records wait for the path check.
@@ -679,7 +685,10 @@ impl CreateModel {
             .map(|(k, v)| (k.clone(), Value::String((*v).to_owned())))
             .collect();
         json!({
-            "offline_approval": self.sitting.exported.as_ref().and_then(|e| e.approval.as_ref()),
+            "offline_approval": self.sitting.exported.as_ref().and_then(|e| e.approval.as_ref()).or(self.sitting.superseded.as_ref()),
+            "offline_superseded": self.sitting.superseded.is_some(),
+            "creator_photo": self.sitting.creator_photo,
+            "photo_offer": self.sitting.photo_offer,
             "offline_consents": self.sitting.exported.as_ref().and_then(|e|e.approval.as_ref()).map(|_| self.consents),
             "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
@@ -715,7 +724,12 @@ impl CreateModel {
             (Some(to), Some(plan)) => {
                 let bytes = plan.into_bytes();
                 let plan_id = plan::parse(&bytes).ok()?.plan_id;
-                if let Some(a) = o.get("offline_approval").filter(|a| !a.is_null()) {
+                let set_aside = o.get("offline_superseded").and_then(Value::as_bool) == Some(true);
+                if let Some(a) = o
+                    .get("offline_approval")
+                    .filter(|a| !a.is_null())
+                    .filter(|_| !set_aside)
+                {
                     if a["plan"].as_str().map(str::as_bytes) != Some(bytes.as_slice()) {
                         return None;
                     }
@@ -725,7 +739,10 @@ impl CreateModel {
                     .ok()?;
                 }
                 self.sitting.exported = Some(Exported {
-                    approval: o.get("offline_approval").filter(|v| !v.is_null()).cloned(),
+                    approval: o
+                        .get("offline_approval")
+                        .filter(|v| !v.is_null() && !set_aside)
+                        .cloned(),
                     accepted: o
                         .get("offline_result")
                         .and_then(Value::as_str)
@@ -734,6 +751,10 @@ impl CreateModel {
                     plan_id,
                     exported_to: PathBuf::from(to),
                 });
+                self.sitting.superseded = o
+                    .get("offline_approval")
+                    .filter(|v| set_aside && v.is_object())
+                    .cloned();
             }
             (None, None) => {}
             _ => return None,
@@ -775,7 +796,8 @@ impl CreateModel {
             let state = match w.as_str()? {
                 "code" => "code",
                 "word" => "word",
-                "sheet" => "sheet",
+                // A drafted "sheet" is an earlier build's creator photo: never a plate's state.
+                "sheet" => continue,
                 _ => return None,
             };
             self.sitting.plates.states.insert(k.clone(), state);
@@ -788,24 +810,54 @@ impl CreateModel {
                 m.get("now")?.as_u64()?,
             )),
         };
+        self.sitting.creator_photo = o
+            .get("creator_photo")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        self.sitting.photo_offer = match o.get("photo_offer").and_then(Value::as_str) {
+            Some("yes") => Some("yes"),
+            Some("no") => Some("no"),
+            _ => None,
+        };
         self.sitting.label = o.get("label")?.as_bool()?;
         self.load_hot(o.get("hot"))?;
         self.refresh_handback();
         Some(())
     }
 
-    /// RED stub: the creator's recovery photo was verified for this card.
+    /// The creator's recovery photo was verified for the card minted now: proof that one backup
+    /// exists, kept apart from the plates, which it never marks (Brian 2026-12-06).
     pub fn creator_photo_verified(&self) -> bool {
-        false
+        self.minted.is_some()
+            && self.sitting.creator_photo.is_some()
+            && self.sitting.creator_photo == self.sitting.hot.backup_binding
     }
 
-    /// RED stub: the one question after a verified photo.
+    /// The one question after a verified photo: whether to verify another backup too. `None`
+    /// before a photo is verified and once it was answered, a no included.
     pub fn more_backup_check_offer(&self) -> Option<String> {
-        None
+        (self.creator_photo_verified() && self.sitting.photo_offer.is_none()).then(|| {
+            "Your creator recovery photo is verified, so one backup of this wallet is known to work. Do you also want to verify another backup, such as the engraved plate set?".to_owned()
+        })
     }
 
-    /// RED stub: the answer to that question.
-    pub fn answer_more_backup_check(&mut self, _yes: bool) {}
+    /// Whether the creator said yes to the question; a no is remembered and not asked again.
+    pub fn more_backup_check_answer(&self) -> Option<bool> {
+        self.sitting.photo_offer.map(|a| a == "yes")
+    }
+
+    /// The answer to that question.
+    pub fn answer_more_backup_check(&mut self, yes: bool) {
+        if self.creator_photo_verified() {
+            self.sitting.photo_offer = Some(if yes { "yes" } else { "no" });
+        }
+    }
+
+    /// The photo and its question belong to one card: drop both when the card goes.
+    pub(super) fn drop_creator_photo(&mut self) {
+        self.sitting.creator_photo = None;
+        self.sitting.photo_offer = None;
+    }
 
     /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
     /// state is not set, in step 4, step 5 and step 6.
@@ -836,12 +888,7 @@ impl CreateModel {
     }
 
     fn active_plate_state(&self, block: &str) -> Option<&'static str> {
-        let state = *self.sitting.plates.states.get(block)?;
-        if state == "sheet" && (self.minted.is_none() || self.sitting.hot.backup_binding.is_none())
-        {
-            return None;
-        }
-        Some(state)
+        self.sitting.plates.states.get(block).copied()
     }
 
     /// Apply the helper's public receipt only to the same plan and completed mint.
@@ -895,8 +942,10 @@ impl CreateModel {
         {
             return false;
         }
-        for i in infos {
-            self.sitting.plates.states.entry(i.block).or_insert("sheet");
+        // Its own status: the photo marks no plate (Brian 2026-12-06).
+        if self.sitting.creator_photo.as_ref() != Some(binding) {
+            self.sitting.creator_photo = Some(binding.clone());
+            self.sitting.photo_offer = None;
         }
         true
     }
@@ -1798,6 +1847,16 @@ impl CreateModel {
             });
         if let Some(p) = unchanged {
             return ExportOutcome::Unchanged(p);
+        }
+        // A launched approval (not yet imported) is never dropped by an export of a changed plan
+        // (Brian 2026-12-06): set it aside first.
+        if self
+            .sitting
+            .exported
+            .as_ref()
+            .is_some_and(|e| e.approval.is_some() && e.accepted.is_none())
+        {
+            return ExportOutcome::Refused(vec![offline::HELD_EXPORT.to_owned()]);
         }
         // A card whose Mint sent `hot_*` fields: its exchange reads the hand-back this export
         // makes obsolete (§W2-9), so the card goes as at a change at steps 1 to 4.

@@ -8389,9 +8389,11 @@ fn catalog_heir_deadline_at_or_below_the_tip_is_refused() {
                 "after({value}) at tip 324700 minted: {}",
                 model.template_text(refuge, G4_TIP)
             );
-            let shown = model.mint_shown().map(|s| s.panel().copy_all());
+            let shown = model.job_text().map(str::to_owned);
             assert!(
-                shown.as_deref().is_some_and(|t| t.contains("current block 324700")),
+                shown
+                    .as_deref()
+                    .is_some_and(|t| t.contains("current block 324700")),
                 "{value}: {shown:?}"
             );
         }
@@ -8432,7 +8434,10 @@ fn catalog_heir_deadline_within_144_blocks_of_the_tip_warns() {
     let ten = warned("324710");
     assert_eq!(ten.len(), 1, "{ten:?}");
     assert!(ten[0].starts_with("warning: "), "{ten:?}");
-    assert!(ten[0].contains("324710") && ten[0].contains("324700"), "{ten:?}");
+    assert!(
+        ten[0].contains("324710") && ten[0].contains("324700"),
+        "{ten:?}"
+    );
     assert_eq!(warned("324843").len(), 1);
     assert!(warned("324844").is_empty());
     assert!(warned("1260000").is_empty());

@@ -787,10 +787,7 @@ impl CreateModel {
         let previous = self.sitting.hot.backup_binding.take();
         self.prepare_closing_records();
         if previous.is_none() || previous != self.sitting.hot.backup_binding {
-            self.sitting
-                .plates
-                .states
-                .retain(|_, state| *state != "sheet");
+            self.drop_creator_photo();
         }
     }
 

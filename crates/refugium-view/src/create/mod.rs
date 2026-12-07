@@ -932,7 +932,6 @@ impl CreateModel {
     /// returns the wizard to step 4 and clears the card"); `paths` for a
     /// change to steps 1 or 2, after which step 3 calls again.
     fn changed(&mut self, paths: bool) {
-        self.invalidate_pending_approval();
         if self.entry == Entry::BuildMyOwn {
             // A chosen classic whose refuge lost its last lock becomes none
             // (§PM-13 A2), as a disabled type pill stops being chosen.
@@ -1038,10 +1037,7 @@ impl CreateModel {
     fn clear_card(&mut self) {
         if self.minted.is_some() {
             self.mint_cleared = true;
-            self.sitting
-                .plates
-                .states
-                .retain(|_, state| *state != "sheet");
+            self.drop_creator_photo();
         }
         self.minted = None;
         self.refused = None;
@@ -4638,11 +4634,21 @@ impl CreateModel {
                 } else {
                     minted::who_can_spend(self.preset.unwrap_or_default(), dating)
                 };
-                let warnings = if bmo {
+                let mut warnings = if bmo {
                     menu::mint::warnings(&r.panel)
                 } else {
                     warnings::warning_lines(&r.panel)
                 };
+                // A preset heir deadline close to the tip is warned at Mint (Brian 2026-12-06).
+                warnings.extend(
+                    self.inputs()
+                        .catalog_deadline_warnings(tip)
+                        .into_iter()
+                        .map(|text| warnings::WarningLine {
+                            text,
+                            tip_note: false,
+                        }),
+                );
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);

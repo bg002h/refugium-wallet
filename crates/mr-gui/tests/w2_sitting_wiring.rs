@@ -377,7 +377,8 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    b.invoke_review_offline("200000".into(), "1790985400".into());
+    // The guide fills the synced node's tip; typed values that contradict it are asked about.
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
     assert!(
         !b.get_offline_review().is_empty(),
         "{}",
@@ -562,7 +563,8 @@ fn w2_wire_export_spawns() {
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    b.invoke_review_offline("200000".into(), "1790985400".into());
+    // The guide fills the synced node's tip; typed values that contradict it are asked about.
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
     assert!(
         !b.get_offline_review().is_empty(),
         "{}",
@@ -2731,8 +2733,10 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     assert_view(true);
     visible_action("Next");
     assert!(!b.get_sibling());
-    b.set_offline_height("200000".into());
-    b.set_offline_time("1790985400".into());
+    assert!(
+        !b.get_offline_height().is_empty(),
+        "the synced node's tip is filled in"
+    );
     common::by_label(&r.app, "Next").invoke_accessible_default_action();
     assert!(
         !b.get_offline_review().is_empty(),
@@ -2789,7 +2793,155 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         })
         .unwrap();
     let value: serde_json::Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
-    assert_eq!(value["height"], 200000);
+    // The reviewed chain reference is the synced node's own, and the approval says so.
+    assert_eq!(value["height"], 324700);
+    assert_eq!(value["tip_source"], "node");
     assert_eq!(value["names"]["creator"], "Alice");
     assert!(b.get_offline_return());
+}
+
+// ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
+
+fn guide_rig() -> (Rig, TempDir) {
+    let r = rig_with_example(Platform::Other);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.app.global::<CreateBridge>().invoke_export_plan();
+    assert!(r.app.global::<CreateBridge>().get_sitting_guide_open());
+    (r, d)
+}
+
+#[test]
+fn w2_wire_offline_typing_doubt_asks_and_confirms() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    // The guide fills in the synced node's tip, and that fits.
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    assert!(!h.is_empty() && !t.is_empty());
+    b.invoke_review_offline(h.clone().into(), t.clone().into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    assert!(!b.get_offline_doubt());
+    assert!(
+        b.get_offline_review().contains("synced node"),
+        "{}",
+        b.get_offline_review()
+    );
+    assert!(
+        !b.get_offline_review().contains(&t),
+        "no raw seconds: {}",
+        b.get_offline_review()
+    );
+    // A typed height below the node's is asked about, not believed.
+    let below = (h.parse::<u64>().unwrap() - 1000).to_string();
+    b.set_offline_height(below.clone().into());
+    b.invoke_review_offline(below.clone().into(), t.clone().into());
+    assert!(b.get_offline_doubt());
+    assert!(b.get_offline_review().is_empty());
+    assert!(
+        b.get_offline_message().contains("typing mistake"),
+        "{}",
+        b.get_offline_message()
+    );
+    // "These values are right" makes the approval at the typed values, marked as typed.
+    b.invoke_confirm_offline_typing();
+    assert!(!b.get_offline_doubt());
+    assert!(
+        b.get_offline_review().contains("typed by you"),
+        "{}",
+        b.get_offline_review()
+    );
+    assert!(
+        b.get_offline_review().contains(&below),
+        "{}",
+        b.get_offline_review()
+    );
+    // Changing a value drops the confirmation.
+    let again = (h.parse::<u64>().unwrap() - 2000).to_string();
+    b.invoke_review_offline(again.into(), t.into());
+    assert!(b.get_offline_doubt());
+}
+
+#[test]
+fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    let typed = (h.parse::<u64>().unwrap() - 1000).to_string();
+    b.set_offline_height(typed.clone().into());
+    b.invoke_review_offline(typed.clone().into(), t.clone().into());
+    b.invoke_confirm_offline_typing();
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let approved_at = |r: &Rig| {
+        r.create.with_model(&r.app, |m| {
+            m.retained_offline_approval()
+                .map(|a| a["height"].as_u64().unwrap())
+        })
+    };
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    assert!(
+        b.get_held_reference().contains(&typed),
+        "{}",
+        b.get_held_reference()
+    );
+    assert!(
+        b.get_held_reference().contains("typed by you"),
+        "{}",
+        b.get_held_reference()
+    );
+    // Opened again, the guide fills the approved tip, never the node's newer one.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_offline_height().as_str(), typed);
+    // The node's own tip is refused, naming the approved one: no silent replacement.
+    b.invoke_review_offline(h.clone().into(), t.clone().into());
+    assert!(b.get_offline_review().is_empty());
+    assert!(
+        b.get_offline_message().contains(&typed),
+        "{}",
+        b.get_offline_message()
+    );
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    // The explicit action sets it aside, loudly, and can be taken back.
+    b.invoke_set_aside_offline();
+    assert!(!b.get_sitting_guide_open());
+    assert_eq!(approved_at(&r), None);
+    assert!(b.get_held_superseded());
+    assert!(
+        b.get_held_notice().contains("cannot be imported"),
+        "{}",
+        b.get_held_notice()
+    );
+    b.invoke_keep_earlier_offline();
+    assert_eq!(approved_at(&r), Some(typed.parse().unwrap()));
+    assert!(!b.get_held_superseded());
+    b.invoke_set_aside_offline();
+    // A new approval at the node's tip names what it replaces.
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_offline_height().as_str(), h);
+    b.invoke_review_offline(h.clone().into(), t.into());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    let notice = b.get_offline_notice().to_string();
+    assert!(
+        notice.contains("cannot be imported") && notice.contains(&typed) && notice.contains(&h),
+        "{notice}"
+    );
+    b.invoke_approve_offline();
+    assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
+    assert!(!b.get_held_superseded());
 }
