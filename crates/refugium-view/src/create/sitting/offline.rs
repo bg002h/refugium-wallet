@@ -185,6 +185,42 @@ impl CreateModel {
         self.approval_value(tip, bytes)
     }
 
+    // RED stubs: replaced in the GREEN commit.
+    /// The approval's chain reference.
+    pub fn preview_offline_chain(&self, r: &ChainRef) -> Result<Value, String> {
+        self.preview_offline_sitting(r.tip)
+    }
+
+    /// The question asked when a typed tip contradicts the node.
+    pub fn typing_doubt(_typed: Tip, _node: Tip) -> Option<String> {
+        None
+    }
+
+    /// The loud text for an approval's chain reference.
+    pub fn describe_chain_reference(_a: &Value) -> String {
+        String::new()
+    }
+
+    /// The explicit action: set the retained approval aside.
+    pub fn discard_offline_approval(&mut self) -> Result<(), String> {
+        Err("not built".into())
+    }
+
+    /// Take the set-aside approval back.
+    pub fn keep_earlier_offline_approval(&mut self) -> bool {
+        false
+    }
+
+    /// Whether an approval is set aside.
+    pub fn offline_approval_superseded(&self) -> bool {
+        false
+    }
+
+    /// The loud notice for a preview that replaces an approval.
+    pub fn offline_replacement_notice(&self, _preview: &Value) -> Option<String> {
+        None
+    }
+
     /// Accept only the settings and clock the guide actually displayed.
     pub fn accept_offline_preview(&mut self, preview: &Value) -> Result<PathBuf, String> {
         let mut frozen = self.clone();

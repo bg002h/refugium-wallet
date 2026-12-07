@@ -203,6 +203,18 @@ pub enum ReadOutcome {
     Read,
 }
 
+/// The chain reference an offline approval is made at: the tip the creator is shown and, when
+/// this computer's own node is synced, that node's tip beside it (Brian 2026-12-06).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ChainRef {
+    /// The height and median time past the approval will use.
+    pub tip: Tip,
+    /// The synced node's own tip, when there is one.
+    pub node: Option<Tip>,
+    /// The creator was asked whether the typed values are a typing mistake, and said they are not.
+    pub typing_confirmed: bool,
+}
+
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
@@ -781,6 +793,19 @@ impl CreateModel {
         self.refresh_handback();
         Some(())
     }
+
+    /// RED stub: the creator's recovery photo was verified for this card.
+    pub fn creator_photo_verified(&self) -> bool {
+        false
+    }
+
+    /// RED stub: the one question after a verified photo.
+    pub fn more_backup_check_offer(&self) -> Option<String> {
+        None
+    }
+
+    /// RED stub: the answer to that question.
+    pub fn answer_more_backup_check(&mut self, _yes: bool) {}
 
     /// The warnings of W2-V-01: one per plate whose block says `verified no` and whose
     /// state is not set, in step 4, step 5 and step 6.

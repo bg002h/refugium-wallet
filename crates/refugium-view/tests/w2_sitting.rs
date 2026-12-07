@@ -4488,10 +4488,17 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
     assert_eq!(ex.m.plate_warnings().len(), 2);
     write(&binding, &key);
     assert!(ex.m.read_creator_check());
-    assert!(ex.m.plate_warnings().is_empty());
-    assert_eq!(ex.m.plate_states().get("key C"), Some(&"sheet"));
+    assert_eq!(
+        ex.m.plate_warnings().len(),
+        2,
+        "a creator photo does not check an engraved plate"
+    );
+    // The photo is its own status: it proves a backup exists, and marks no plate.
+    assert!(ex.m.creator_photo_verified());
+    assert!(!ex.m.plate_states().contains_key("key C"));
     assert!(!ex.m.backups_complete());
     mint_other_card(&mut ex, k16_with_addresses());
+    assert!(!ex.m.creator_photo_verified());
     assert!(!ex.m.plate_states().contains_key("key C"));
     assert!(!ex.m.plate_warnings().is_empty());
 }
@@ -5188,8 +5195,8 @@ fn offline_sitting_journey() {
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         assert_eq!(m.read_closing_result(), ClosingRead::Pass);
         assert!(m.read_creator_check());
-        assert!(m.plate_states().values().any(|v| *v == "sheet"));
-        assert!(m.plate_warnings().is_empty());
+        assert!(m.creator_photo_verified());
+        assert!(m.plate_states().values().all(|v| *v != "sheet"));
         assert!(!m.backups_complete());
         let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
         let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
@@ -5310,4 +5317,527 @@ fn offline_sitting_journey() {
     )
     .unwrap();
     std::fs::write(draft, m.to_draft()).unwrap();
+}
+
+// ---- rw#257 fold (Brian 2026-12-06): approval locks, chain reference, photo, edits ----
+
+/// Brian 12-06 (stale approval): a retained approval keeps its tip and locks; a later tip
+/// typed or pre-filled from the node never silently replaces it.
+#[test]
+fn retained_offline_approval_keeps_its_tip_and_locks() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    assert!(
+        a1["policy"].as_str().unwrap().contains("after("),
+        "an absolute lock"
+    );
+    // Re-opened later: the guide pre-fills the node's newer tip and the creator approves again.
+    let later = Tip {
+        blocks: 200_150,
+        mediantime: NOW + 90_000,
+    };
+    if let Ok(v2) = ex.m.preview_offline_sitting(later) {
+        let _ = ex.m.accept_offline_preview(&v2);
+    }
+    assert_eq!(
+        ex.m.retained_offline_approval(),
+        Some(&a1),
+        "a retained approval's tip and absolute locks changed without an explicit replacement"
+    );
+    // The same reference launches the same sitting again.
+    assert_eq!(ex.m.preview_offline_sitting(first).unwrap(), a1);
+}
+
+/// A rig with a secondary heir (an absolute lock), exported, nothing approved.
+fn offline_rig() -> (Ex, TempDir) {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    (ex, dir)
+}
+
+fn utc(secs: u64) -> String {
+    chrono::DateTime::from_timestamp(i64::try_from(secs).unwrap(), 0)
+        .unwrap()
+        .format("%Y-%m-%d %H:%M UTC")
+        .to_string()
+}
+
+/// Brian 12-06 ruling 1: the user may change an approved tip, but only by an explicit action,
+/// with a LOUD notice naming each lock change and that old backups cannot be imported.
+#[test]
+fn retained_offline_approval_changes_only_by_the_explicit_action() {
+    let (mut ex, _dir) = offline_rig();
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let later = Tip {
+        blocks: 200_150,
+        mediantime: NOW + 90_000,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    // Nothing nudges: the approval's own reference is just the approval.
+    assert!(ex.m.offline_replacement_notice(&a1).is_none());
+    // A different tip is refused and names the approved reference.
+    let err = ex.m.preview_offline_sitting(later).unwrap_err();
+    assert!(err.contains("200000"), "{err}");
+    assert!(err.contains(&utc(NOW - 600)), "{err}");
+    // The explicit action sets the approval aside; nothing is lost until a new one is approved.
+    ex.m.discard_offline_approval().unwrap();
+    assert!(ex.m.retained_offline_approval().is_none());
+    assert!(ex.m.offline_approval_superseded());
+    let v2 = ex.m.preview_offline_sitting(later).unwrap();
+    let notice = ex.m.offline_replacement_notice(&v2).expect("a loud notice");
+    for want in ["305120", "305270", "cannot be imported", "200000", "200150"] {
+        assert!(notice.contains(want), "{want}: {notice}");
+    }
+    ex.m.accept_offline_preview(&v2).unwrap();
+    assert_eq!(ex.m.retained_offline_approval().unwrap()["height"], 200_150);
+    assert!(!ex.m.offline_approval_superseded());
+}
+
+/// The explicit action can be taken back before a new approval exists.
+#[test]
+fn set_aside_offline_approval_can_be_kept() {
+    let (mut ex, _dir) = offline_rig();
+    let first = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v1 = ex.m.preview_offline_sitting(first).unwrap();
+    ex.m.accept_offline_preview(&v1).unwrap();
+    let a1 = ex.m.retained_offline_approval().unwrap().clone();
+    ex.m.discard_offline_approval().unwrap();
+    // Closing the wallet now does not lose the approval: the draft still holds it.
+    let draft: serde_json::Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["offline_approval"], a1);
+    assert!(ex.m.keep_earlier_offline_approval());
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a1));
+    assert!(!ex.m.offline_approval_superseded());
+    assert!(!ex.m.keep_earlier_offline_approval());
+}
+
+/// An approval that was imported, or none at all, has nothing to set aside.
+#[test]
+fn nothing_to_set_aside_without_a_pending_approval() {
+    let (mut ex, _dir) = offline_rig();
+    assert!(ex.m.discard_offline_approval().is_err());
+}
+
+fn tip_at(blocks: u64, mediantime: u64) -> Tip {
+    Tip { blocks, mediantime }
+}
+
+/// Brian 12-06 (chain-tip ruling, desktop part; mr#278 ruling 2): a typed value that
+/// contradicts a synced node is not believed silently; the date is shown as a date.
+#[test]
+fn typed_height_below_the_node_asks_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    let q = CreateModel::typing_doubt(tip_at(199_990, NOW - 600), node).expect("asks");
+    assert!(q.contains("typing mistake"), "{q}");
+    assert!(q.contains("200000") && q.contains("199990"), "{q}");
+    assert!(q.contains(&utc(NOW - 600)), "{q}");
+    assert!(!q.contains(&(NOW - 600).to_string()), "no raw seconds: {q}");
+}
+
+#[test]
+fn typed_date_before_the_node_asks_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    // Five hours earlier, the same height: the height fits (30 blocks off), the date does not.
+    let q = CreateModel::typing_doubt(tip_at(200_000, NOW - 600 - 18_000), node).expect("asks");
+    assert!(q.contains("typing mistake"), "{q}");
+    assert!(q.contains(&utc(NOW - 600 - 18_000)), "{q}");
+}
+
+#[test]
+fn typed_height_and_date_that_disagree_ask_if_it_is_a_typing_mistake() {
+    let node = tip_at(200_000, NOW - 600);
+    // 5000 blocks later but the same hour.
+    assert!(CreateModel::typing_doubt(tip_at(205_000, NOW - 600), node).is_some());
+    // One day later (about 144 blocks) but 1000 blocks on.
+    assert!(CreateModel::typing_doubt(tip_at(201_000, NOW - 600 + 86_400), node).is_some());
+    // Twenty percent of 1000 expected blocks is 200: 250 off asks, 150 off does not.
+    assert!(CreateModel::typing_doubt(tip_at(201_250, NOW - 600 + 600_000), node).is_some());
+    assert!(CreateModel::typing_doubt(tip_at(201_150, NOW - 600 + 600_000), node).is_none());
+}
+
+#[test]
+fn typed_values_that_fit_the_node_do_not_ask() {
+    let node = tip_at(200_000, NOW - 600);
+    assert!(CreateModel::typing_doubt(node, node).is_none());
+    // A day later and its 144 blocks, a few blocks either way.
+    assert!(CreateModel::typing_doubt(tip_at(200_150, NOW - 600 + 86_400), node).is_none());
+    assert!(CreateModel::typing_doubt(tip_at(200_040, NOW - 600 + 86_400), node).is_none());
+}
+
+/// The approval records where its chain reference came from, and a contradicting typed
+/// value goes in only after the creator said it is no typing mistake.
+#[test]
+fn approval_records_where_the_chain_reference_came_from() {
+    use refugium_view::create::sitting::ChainRef;
+    let (ex, _dir) = offline_rig();
+    let node = tip_at(200_000, NOW - 600);
+    // The synced node's own values: from the node.
+    let a = ex
+        .m
+        .preview_offline_chain(&ChainRef {
+            tip: node,
+            node: Some(node),
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "node");
+    assert!(a.get("node_height").is_none());
+    // No synced node: typed, and nothing was checked against a node.
+    let a = ex
+        .m
+        .preview_offline_chain(&ChainRef {
+            tip: node,
+            node: None,
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert!(a.get("node_height").is_none());
+    // Typed against a synced node, contradicting it: asked first.
+    let typed = tip_at(199_000, NOW - 600);
+    let ask = ChainRef {
+        tip: typed,
+        node: Some(node),
+        typing_confirmed: false,
+    };
+    let err = ex.m.preview_offline_chain(&ask).unwrap_err();
+    assert!(err.contains("typing mistake"), "{err}");
+    let sure = ChainRef {
+        typing_confirmed: true,
+        ..ask
+    };
+    let a = ex.m.preview_offline_chain(&sure).unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert_eq!(a["height"], 199_000);
+    assert_eq!(a["node_height"], 200_000);
+    assert_eq!(a["node_median_time"], NOW - 600);
+    assert_eq!(a["typing_confirmed"], true);
+    // The confirmed approval is accepted, and the offline side recomputes it.
+    let mut ex = ex;
+    ex.m.accept_offline_preview(&a).unwrap();
+    let kept = ex.m.retained_offline_approval().unwrap().clone();
+    assert_eq!(kept, a);
+    assert_eq!(CreateModel::offline_request(&kept, None).unwrap(), "ready");
+    // A forged source is refused offline.
+    let mut forged = kept.clone();
+    forged["tip_source"] = serde_json::json!("node");
+    assert!(CreateModel::offline_request(&forged, None).is_err());
+    // The loud text shows the date and the source, never raw seconds.
+    let text = CreateModel::describe_chain_reference(&kept);
+    assert!(text.contains("199000") && text.contains(&utc(NOW - 600)), "{text}");
+    assert!(text.contains("typed by you"), "{text}");
+    assert!(!text.contains(&(NOW - 600).to_string()), "{text}");
+}
+
+/// Brian 12-06 ruling 2: edits keep a launched, not-yet-imported approval; a new approval needs
+/// the explicit discard; the import refuses until the edit is undone.
+#[test]
+fn edit_after_offline_approval_does_not_silently_drop_it() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let approval = ex.m.retained_offline_approval().unwrap().clone();
+    let result = ex.m.offline_return_path().unwrap();
+    // Back at the desktop while the sitting runs: fix a typo in a name.
+    ex.m.set_person_name(ex.b, "Robert");
+    assert_eq!(
+        ex.m.retained_offline_approval(),
+        Some(&approval),
+        "the approval of a launched sitting was dropped by an edit"
+    );
+    assert_eq!(ex.m.offline_return_path(), Some(result));
+}
+
+#[test]
+fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
+    use sha2::Digest;
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    ex.m.compare_offline_result(&format!(
+        "{:x}",
+        sha2::Sha256::digest(packet.to_string().as_bytes())
+    ));
+    ex.m.set_sibling_tick(true);
+    ex.m.set_person_name(ex.b, "Robert");
+    let err = ex.m.import_offline_result(&packet).unwrap_err();
+    assert!(err.contains("settings changed after approval"), "{err}");
+    assert!(ex.m.minted().is_none());
+    // A new approval of the edited settings is not made by pressing Next again.
+    let err = ex.m.preview_offline_sitting(tip).unwrap_err();
+    assert!(err.contains("changed after"), "{err}");
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a));
+    // Undone: the same result imports.
+    ex.m.set_person_name(ex.b, "Bob");
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some());
+}
+
+#[test]
+fn edit_after_offline_approval_needs_the_explicit_action_for_a_new_one() {
+    use refugium_view::create::RealApi;
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    ex.m.set_person_name(ex.b, "Robert");
+    // The held approval blocks a silent re-export of the changed plan.
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Refused(_)
+    ));
+    assert_eq!(ex.m.retained_offline_approval(), Some(&a));
+    ex.m.discard_offline_approval().unwrap();
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let v2 = ex.m.preview_offline_sitting(tip).unwrap();
+    let notice = ex.m.offline_replacement_notice(&v2).expect("a loud notice");
+    assert!(notice.contains("cannot be imported"), "{notice}");
+    ex.m.accept_offline_preview(&v2).unwrap();
+    assert_ne!(ex.m.retained_offline_approval(), Some(&a));
+}
+
+/// Brian 12-06 ruling 3: the creator's photo is proof a backup exists, in its own status; it
+/// asks once whether another backup (the plate set) should be verified, and a no is kept.
+#[test]
+fn creator_photo_status_asks_once_for_another_backup_check() {
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, plan, hb) = exported(&mut ex);
+    let pending = handback_with(|h| {
+        h.roots[0].verified = false;
+        h.keys[1].verified = false;
+    });
+    std::fs::write(&hb, &pending).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    let (mut node, sc) = synced_pair();
+    mint_ready(&mut ex.m);
+    big(|| {
+        ex.m.mint(
+            &mut node,
+            &mut sc.clone(),
+            &FixedClock(NOW),
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    let input = closing_in_path(&ex);
+    let binding = sha_hex(&std::fs::read(&input).unwrap());
+    let handback = handback::parse(pending.as_bytes()).unwrap();
+    let plan_hash = sha_hex(&plan);
+    let root_fps = handback.roots[0]
+        .children
+        .iter()
+        .map(|c| c.fingerprint.as_str())
+        .collect::<Vec<_>>()
+        .join(",");
+    let root = verify_code(&plan_hash, "root 1", &root_fps);
+    let key = verify_code(&plan_hash, "key C", &handback.keys[1].fingerprint);
+    write_i9(&ex, true, None);
+    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
+    let output = closing_out_path(&ex).with_extension("creator-check.json");
+    std::fs::write(
+        &output,
+        serde_json::to_vec(&(
+            &binding,
+            std::collections::BTreeMap::from([("root 1", &root[..]), ("key C", &key[..])]),
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(!ex.m.creator_photo_verified());
+    assert!(ex.m.more_backup_check_offer().is_none());
+    assert!(ex.m.read_creator_check());
+    assert!(ex.m.creator_photo_verified());
+    let offer = ex.m.more_backup_check_offer().expect("asks once");
+    assert!(offer.contains("plate"), "{offer}");
+    assert!(offer.contains("backup"), "{offer}");
+    assert_eq!(ex.m.plate_warnings().len(), 2, "the photo checks no plate");
+    // The no is remembered, also across a re-read of the receipt and a saved draft.
+    ex.m.answer_more_backup_check(false);
+    assert!(ex.m.more_backup_check_offer().is_none());
+    assert!(ex.m.read_creator_check());
+    assert!(ex.m.more_backup_check_offer().is_none(), "asked again");
+    let draft: serde_json::Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["photo_offer"], "no");
+    assert!(draft["sitting"]["creator_photo"].is_string());
+    assert_eq!(ex.m.plate_warnings().len(), 2);
+}
+
+// ---- rw-s2 review (Sonnet 5.5): the finalizer's tip, the import's packet equality, the approval check ----
+
+/// rw-s2 review: the approved height and median time are what the offline finalizer mints at.
+/// A "not before N blocks" heir path makes the minted card depend on the tip; the second tip must change it,
+/// and the card at the approved tip must be the one the approval's own tip gives.
+fn finalized_at(tip: Tip) -> serde_json::Value {
+    use refugium_view::create::RealApi;
+    use refugium_view::create::menu::path::{Field, NbMode};
+    let mut ex = example();
+    let (vault, e) = (ex.vault, person(&mut ex.m, "Eve", &[Role::Heir]));
+    add_path(&mut ex.m, vault, &[e], PathKind::SecondaryHeir);
+    let p = *ex.m.paths(vault).last().unwrap();
+    ex.m.set_nb_on(p, true);
+    ex.m.set_nb_mode(p, NbMode::Blocks);
+    ex.m.set_field(p, Field::NotBefore, "70000");
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    let out = ex.m.export_plan(&idle_node(), &RealApi);
+    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?} {:?}", ex.m.field_refusal(p, Field::NotBefore));
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    CreateModel::offline_request(&a, Some(&h)).unwrap()
+}
+
+#[test]
+fn offline_finalizer_mints_at_the_approved_tip() {
+    let t1 = Tip { blocks: 200000, mediantime: NOW - 600 };
+    let t2 = Tip { blocks: 205000, mediantime: NOW - 600 };
+    let (p1, p2) = (finalized_at(t1), finalized_at(t2));
+    assert_ne!(p1["card"], p2["card"], "the card follows the approved height");
+    // Golden: the card at the approved tip t1, minted once by the unplanted code.
+    assert_eq!(p1["digest"], GOLDEN_T1, "{}", p1["digest"]);
+    assert_eq!(p2["digest"], GOLDEN_T2, "{}", p2["digest"]);
+}
+const GOLDEN_T1: &str = "7d492e6fef6b52b1";
+const GOLDEN_T2: &str = "80b2d963288412b3";
+
+/// rw-s2 review: the desktop import accepts only the packet it reproduces itself, field by field.
+fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip { blocks: tip_blocks, mediantime: NOW - 600 };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    (ex, dir, packet)
+}
+
+fn try_import(ex: &mut CreateModel, packet: &serde_json::Value) -> Result<(), String> {
+    use sha2::Digest;
+    ex.compare_offline_result(&format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes())));
+    ex.import_offline_result(packet)
+}
+
+#[test]
+fn offline_import_refuses_every_changed_or_extra_field() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    for key in ["format", "approval", "handback", "digest", "card", "closing", "inventory", "holders"] {
+        let mut changed = packet.clone();
+        changed[key] = match &packet[key] {
+            serde_json::Value::Array(v) => {
+                let mut v = v.clone();
+                v.reverse();
+                v.push(serde_json::json!("mr1changed"));
+                serde_json::Value::Array(v)
+            }
+            v => serde_json::json!(format!("{}x", v.as_str().unwrap())),
+        };
+        assert!(try_import(&mut ex.m, &changed).is_err(), "changed {key} was accepted");
+        assert!(ex.m.minted().is_none(), "{key}");
+    }
+    for key in ["seed", "words", "ms1", "xprv", "passphrase", "verified_seats"] {
+        let mut extra = packet.clone();
+        extra[key] = serde_json::json!("abandon abandon about");
+        assert!(try_import(&mut ex.m, &extra).is_err(), "extra {key} was accepted");
+        assert!(ex.m.minted().is_none(), "{key}");
+    }
+    let mut dropped = packet.clone();
+    dropped.as_object_mut().unwrap().remove("inventory");
+    assert!(try_import(&mut ex.m, &dropped).is_err());
+    try_import(&mut ex.m, &packet).unwrap();
+}
+
+#[test]
+fn offline_import_refuses_another_wallets_result() {
+    let (mut ex, _d, _own) = import_rig(200000);
+    let (_other, _d2, theirs) = import_rig(200001);
+    assert_ne!(_own["approval"], theirs["approval"]);
+    assert!(try_import(&mut ex.m, &theirs).is_err());
+    assert!(ex.m.minted().is_none());
+}
+
+/// rw-s2 review: the offline side refuses an approval that is not exactly what the desktop built.
+#[test]
+fn offline_request_refuses_a_changed_approval() {
+    let (ex, _d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    for (key, value) in [
+        ("network", json!("testnet4")),
+        ("network", json!("main")),
+        ("policy", json!("tampered")),
+        ("kits", json!([])),
+    ] {
+        let mut changed = a.clone();
+        changed[key] = value;
+        assert!(CreateModel::offline_request(&changed, None).is_err(), "{key}");
+        assert!(CreateModel::offline_request(&changed, Some(h)).is_err(), "{key}");
+    }
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
 }

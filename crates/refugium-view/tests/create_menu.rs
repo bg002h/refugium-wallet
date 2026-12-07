@@ -8336,7 +8336,7 @@ fn walkthrough_catalog_edits_preserve_wallet_terms_and_drafts() {
 }
 
 #[test]
-fn walkthrough_catalog_edit_invalidates_previous_offline_approval() {
+fn walkthrough_catalog_edit_keeps_the_offline_approval_and_refuses_a_new_one() {
     use refugium_view::create::sitting::ExportOutcome;
     let mut model = CreateModel::new();
     model.set_now(NOW);
@@ -8355,12 +8355,111 @@ fn walkthrough_catalog_edit_invalidates_previous_offline_approval() {
     let heir = model.paths(model.refuges()[0])[1];
     model.open_editor(heir);
     model.set_catalog_field(heir, "1250000").unwrap();
-    assert!(
-        model.retained_offline_approval().is_none(),
-        "the old approval still opens Check and mint"
-    );
-    assert!(!model.open_step(5));
+    // Brian 12-06: the edit does not drop the approval (a sitting may already have made backups);
+    // its result is refused at import until the edit is undone.
+    assert_eq!(model.retained_offline_approval(), Some(&old));
+    // A changed wallet is not approved by pressing Next again.
     assert!(model.accept_offline_preview(&old).is_err());
+    assert!(model.preview_offline_sitting(G4_TIP).is_err());
+    assert_eq!(model.retained_offline_approval(), Some(&old));
+}
+
+/// Brian 12-06: an heir path spendable at (or before) the wallet's tip is never made quietly.
+/// A preset's editable "Earliest spending block at Origin" at or below the tip is refused,
+/// as a custom path's Not before is.
+#[test]
+fn catalog_heir_deadline_at_or_below_the_tip_is_refused() {
+    for value in ["1", "324700"] {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting("owner-heir"));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let heir = *model.paths(refuge).last().unwrap();
+        model.open_editor(heir);
+        let set = model.set_catalog_field(heir, value);
+        model.close_editor();
+        if set.is_ok() {
+            let second = model.seat_seeds()[1];
+            assert!(model.set_seed_letter(second, 'F'));
+            ready(&mut model);
+            mint_now(&mut model, &RealApi);
+            assert!(
+                model.minted().is_none(),
+                "after({value}) at tip 324700 minted: {}",
+                model.template_text(refuge, G4_TIP)
+            );
+            let shown = model.mint_shown().map(|s| s.panel().copy_all());
+            assert!(
+                shown.as_deref().is_some_and(|t| t.contains("current block 324700")),
+                "{value}: {shown:?}"
+            );
+        }
+    }
+}
+
+/// Brian 12-06: past the custom-path refusals, a deadline less than 144 blocks past the tip
+/// mints with a LOUD warning; 144 or more, and the default, carry none.
+#[test]
+fn catalog_heir_deadline_within_144_blocks_of_the_tip_warns() {
+    let warned = |value: &str| {
+        let mut model = CreateModel::new();
+        model.set_level(Level::Advanced);
+        assert!(model.select_preset_for_sitting("owner-heir"));
+        assert!(model.open_step(2));
+        let refuge = model.refuges()[0];
+        let heir = *model.paths(refuge).last().unwrap();
+        model.open_editor(heir);
+        model.set_catalog_field(heir, value).unwrap();
+        model.close_editor();
+        let second = model.seat_seeds()[1];
+        assert!(model.set_seed_letter(second, 'F'));
+        ready(&mut model);
+        mint_now(&mut model, &RealApi);
+        let minted = model.minted().unwrap_or_else(|| {
+            panic!(
+                "after({value}) refused: {:?}",
+                model.mint_shown().map(|s| s.panel().copy_all())
+            )
+        });
+        minted
+            .warnings
+            .iter()
+            .filter(|w| w.text.contains("blocks after the current block"))
+            .map(|w| w.text.clone())
+            .collect::<Vec<_>>()
+    };
+    let ten = warned("324710");
+    assert_eq!(ten.len(), 1, "{ten:?}");
+    assert!(ten[0].starts_with("warning: "), "{ten:?}");
+    assert!(ten[0].contains("324710") && ten[0].contains("324700"), "{ten:?}");
+    assert_eq!(warned("324843").len(), 1);
+    assert!(warned("324844").is_empty());
+    assert!(warned("1260000").is_empty());
+}
+
+/// The same refusal stands at the offline approval, before any seed is made.
+#[test]
+fn catalog_heir_deadline_at_the_tip_is_refused_at_the_offline_approval() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "324700").unwrap();
+    model.close_editor();
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(
+        model.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let err = model.preview_offline_sitting(G4_TIP).unwrap_err();
+    assert!(err.contains("current block 324700"), "{err}");
 }
 
 #[test]
