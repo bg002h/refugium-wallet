@@ -4918,8 +4918,8 @@ shown); `epochs`, `delta_blocks`, `delta_seconds`, `anchor_height`, `anchor_time
 Fingerprints TLV stays on, §8 step 4), `accept_typed_letter` (needed only on a card
 without fingerprints), `check_all_epochs`, `accept_deadline`, `small_delta`,
 `accept_stub_mismatch`, `accept_tip`, `far_slot`, `open_slot`, `accept_set_end`,
-`accept_anchor`, `grown`, `accept_late_unlock`. With the fields the steps set and the four consents below, this
-names all 74 of `CreateRequest`'s fields. Build my own sets `shapes` and offers `hot_cold_seed` as a fifth consent (design/SPEC_w14s2_s4_create.md S4-8).
+`accept_anchor`, `grown`, `accept_late_unlock`, `accept_disproved_card` (empty: a Mint beside a card that disproves the chosen parent is refused, mr E113). With the fields the steps set and the four consents below, this
+names all 76 of `CreateRequest`'s fields. Build my own sets `shapes` and offers `hot_cold_seed` as a fifth consent (design/SPEC_w14s2_s4_create.md S4-8).
 
 **Consents at step 4.** A consent field is set only after mr refuses for want of it
 and the holder, in Advanced, ticks the box that names it; the tick runs a Mint

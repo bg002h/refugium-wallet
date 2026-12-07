@@ -5517,6 +5517,7 @@ fn create_request_fields_exhaustive() {
             key_owner,
             grown,
             accept_late_unlock,
+            accept_disproved_card,
         } = &r;
         assert_eq!(*template, d.template, "{case}");
         assert_eq!(*shapes, d.shapes, "{case}");
@@ -5534,6 +5535,8 @@ fn create_request_fields_exhaustive() {
         assert_eq!(*root_record, d.root_record, "{case}");
         assert_eq!(*accept_grown_cosigner, d.accept_grown_cosigner, "{case}");
         assert!(!*accept_grown_cosigner, "{case}");
+        assert_eq!(*accept_disproved_card, d.accept_disproved_card, "{case}");
+        assert!(accept_disproved_card.is_empty(), "{case}");
         assert_eq!(*root_letters, d.root_letters, "{case}");
         assert_eq!(*epochs, d.epochs, "{case}");
         assert_eq!(*delta_blocks, d.delta_blocks, "{case}");

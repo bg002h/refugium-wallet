@@ -64,5 +64,7 @@ unknown-git = "deny"
 allow-git = [
     "https://github.com/bg002h/mnemonic-refugium",
     "https://github.com/bg002h/descriptor-mnemonic",
+    # ms-codec 0.10.x (not on crates.io), via mr-codec since mnemonic-refugium 1d8e3553
+    "https://github.com/bg002h/mnemonic-secret",
     "https://github.com/rust-bitcoin/rust-miniscript",
 ]
