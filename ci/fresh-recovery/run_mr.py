@@ -82,7 +82,8 @@ def fixture_keys(actor):
                 "--network",
                 "regtest",
             ],
-            wrong_draws + "\n\n\n",
+            # draws end, empty line, passphrase, passphrase again (mr#287: the root's prompts refuse end of input)
+            wrong_draws + "\n\n\n\n",
         )
         (other_root,) = [
             row
