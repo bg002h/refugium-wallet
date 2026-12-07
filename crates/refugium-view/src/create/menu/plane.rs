@@ -13,6 +13,8 @@ pub struct Refuge {
     pub(crate) id: RefugeId,
     pub(crate) band: Band,
     pub(crate) name: String,
+    /// The exact catalog template, when this refuge was seeded from a preset.
+    pub(in crate::create) catalog: Option<&'static str>,
     /// In the order added (the template's order, S4-8).
     pub(crate) paths: Vec<Path>,
     /// Advanced's "Slot table" pill: `classic` when true, else `none`.
@@ -41,7 +43,7 @@ impl Plane {
         self.ordered().into_iter().map(|r| r.id).collect()
     }
 
-    fn get(&self, id: RefugeId) -> Option<&Refuge> {
+    pub(in crate::create) fn get(&self, id: RefugeId) -> Option<&Refuge> {
         self.refuges.iter().find(|r| r.id == id)
     }
 
@@ -68,6 +70,7 @@ impl Plane {
             id,
             band,
             name,
+            catalog: None,
             paths: Vec::new(),
             classic: false,
         });
@@ -113,6 +116,7 @@ impl Plane {
             band: src.band,
             name: name.to_owned(),
             paths,
+            catalog: src.catalog,
             classic: src.classic,
         });
         Some(id)
@@ -242,6 +246,7 @@ impl Plane {
     pub fn path_mut(&mut self, id: PathId) -> Option<&mut Path> {
         self.refuges
             .iter_mut()
+            .filter(|r| r.catalog.is_none())
             .flat_map(|r| r.paths.iter_mut())
             .find(|p| p.id == id)
     }
@@ -270,6 +275,9 @@ impl Plane {
     ) -> Option<PathId> {
         let id = PathId(self.next_path);
         let r = self.refuges.iter_mut().find(|r| r.id == refuge)?;
+        if r.catalog.is_some() {
+            return None;
+        }
         r.paths.push(Path::new(id, kind, people, wait));
         self.next_path += 1;
         Some(id)
@@ -279,6 +287,9 @@ impl Plane {
     pub fn remove_path(&mut self, id: PathId) -> bool {
         let mut gone = false;
         for r in &mut self.refuges {
+            if r.catalog.is_some() {
+                continue;
+            }
             let n = r.paths.len();
             r.paths.retain(|p| p.id != id);
             gone |= r.paths.len() != n;
@@ -292,6 +303,9 @@ impl Plane {
         let mut count = 0;
         let mut hit: Vec<RefugeId> = Vec::new();
         for r in &mut self.refuges {
+            if r.catalog.is_some() {
+                continue;
+            }
             let n = r.paths.len();
             r.paths.retain(|p| !p.people.contains(&person));
             if r.paths.len() != n {

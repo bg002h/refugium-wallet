@@ -1,0 +1,9 @@
+# Paper issuance and funding
+
+`issue_cli.py` issued the seven handoff files and confirmed both payments on a fresh, isolated Bitcoin Core 31.1.0 regtest node. A separate `gettxout` read for each recorded outpoint returned 0.01000000 BTC, one confirmation, a P2WSH script, and the expected address. The smoke run's temporary node, cards and oracle were removed when it finished.
+
+The issuer draws independent 128-bit entropy for each cosigner. Toolkit constructs the 12-word English phrases and independently derives the funding account keys from the original entropy. Standalone ms makes each phrase's MS1 card and rederives its account key and fingerprint for comparison. The first two holder cards, all three MK1 cards, the default fingerprinted keyless MD1, and a plain-text slot and origin record go into the kit. The public MK1 cards bind to the default policy with `--from-md1-set`. The kit records the wallet birthday and the branch scan range. The third holder's secret is never written to an artifact.
+
+Core builds each branch descriptor from the entropy-derived account keys, derives receive index 2 and change index 3, and confirms both outputs in one transaction. The private oracle stores outpoints and addresses in `funding.json`, output scripts in `funding-scripts.json`, and a separately issued explicit-origin policy in `explicit.md1`. No recovery run or spend is part of the issuer smoke test.
+
+Live GitHub default branches on December 5 were md `14a8fa40`, mk `35e68094`, ms `b64848b7` and toolkit `36240d65`. Compared with the local audit builds, md was identical, mk and ms changed only their follow-up trackers, and toolkit changed its tracker and mr-sitting manual. A separate preliminary smoke also passed with the system's Bitcoin Satellite 0.2.4 daemon and Bitcoin Core 25 CLI.

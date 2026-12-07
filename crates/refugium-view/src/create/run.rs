@@ -187,6 +187,76 @@ impl Inputs {
         None
     }
 
+    /// A preset heir path's absolute deadline against the tip (Brian 2026-12-06): each path of
+    /// the plane that carries one, as (path number, refuge name, deadline, least blocks past
+    /// the tip). The least is the custom path's own lower Not-before: 1 block, and 65,535 for
+    /// a secondary heir.
+    fn catalog_deadlines(&self, tip: Tip) -> Vec<(usize, String, u64, u64)> {
+        let Some(s) = self.shapes.as_ref() else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for r in s.plane.ordered() {
+            for id in s.plane.paths(r.id) {
+                let Some(p) = s.plane.path(id) else { continue };
+                if !p.catalog_deadline {
+                    continue;
+                }
+                let (Some(deadline), Some(number)) =
+                    (p.after_value(tip.blocks, s.now), s.plane.path_number(id))
+                else {
+                    continue;
+                };
+                let least = if p.kind() == crate::create::menu::path::PathKind::SecondaryHeir {
+                    65_535
+                } else {
+                    1
+                };
+                out.push((number, s.plane.name(r.id).to_owned(), deadline, least));
+            }
+        }
+        out
+    }
+
+    /// Before the call: the text of the first preset heir deadline that is not far enough past
+    /// the tip for the custom path's own Not-before rule.
+    pub(crate) fn catalog_deadline_refusal(&self, tip: Tip) -> Option<String> {
+        self.catalog_deadlines(tip)
+            .into_iter()
+            .find(|(_, _, deadline, least)| *deadline < tip.blocks.saturating_add(*least))
+            .map(|(number, name, deadline, least)| {
+                let how = if least == 1 {
+                    "after".to_owned()
+                } else {
+                    format!("at least {} blocks after", crate::create::menu::path::commas(least))
+                };
+                format!(
+                    "Spending path {number} of {name}: its earliest spending block {deadline} must be {how} the current block {}. Pick a later block.",
+                    tip.blocks
+                )
+            })
+    }
+
+    /// The warning lines for a preset heir deadline less than 144 blocks past the tip (about a
+    /// day): allowed, never quiet.
+    pub(crate) fn catalog_deadline_warnings(&self, tip: Tip) -> Vec<String> {
+        self.catalog_deadlines(tip)
+            .into_iter()
+            .filter(|(_, _, deadline, least)| {
+                *deadline >= tip.blocks.saturating_add(*least)
+                    && *deadline < tip.blocks.saturating_add(144)
+            })
+            .map(|(number, name, deadline, _)| {
+                let gap = deadline - tip.blocks;
+                format!(
+                    "warning: Spending path {number} of {name}: its earliest spending block {deadline} is only {gap} {} the current block {}, less than about a day (144 blocks). The heir could spend almost as soon as the wallet exists. Pick a later block unless that is what you mean.",
+                    if gap == 1 { "block after" } else { "blocks after" },
+                    tip.blocks
+                )
+            })
+            .collect()
+    }
+
     fn needs_shapes(&self) -> bool {
         self.shapes.is_some() || self.named_shapes.is_some()
     }
@@ -320,10 +390,9 @@ pub(crate) fn call(
     }
 }
 
-/// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
-/// refusal text when a working file could not be written (no call is made).
-pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
-    let mut req = inputs.request(Some(tip), true);
+/// Prepare every required policy and root input before invoking the codec.
+fn checked_mint_request(inputs: &Inputs, tip: Tip) -> Result<CreateRequest, String> {
+    let req = inputs.request(Some(tip), true);
     if inputs.root_record.is_some() && req.root_record.is_none() {
         return Err(crate::create::texts::W2_M_02.to_owned());
     }
@@ -333,6 +402,29 @@ pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Resu
         }
         return Err(SHAPES_FILE_TEXT.to_owned());
     }
+    Ok(req)
+}
+
+/// Finalize a mint against the caller's selected chain reference without a node call.
+pub(super) fn mint_at_tip(
+    inputs: &Inputs,
+    tip: Tip,
+    api: &dyn CreateApi,
+) -> Result<Called, String> {
+    if let Some(reason) = inputs.secondary_date_refusal(tip) {
+        return Err(reason);
+    }
+    if let Some(reason) = inputs.catalog_deadline_refusal(tip) {
+        return Err(reason);
+    }
+    let request = checked_mint_request(inputs, tip)?;
+    Ok(call(api, request, Some(tip), &inputs.stdin()))
+}
+
+/// W2-11 item 2: the Mint's request again at `tip` with `root_label_set_id`; `Err` is the
+/// refusal text when a working file could not be written (no call is made).
+pub(crate) fn label_call(inputs: &Inputs, tip: Tip, api: &dyn CreateApi) -> Result<Called, String> {
+    let mut req = checked_mint_request(inputs, tip)?;
     req.root_label_set_id = true;
     Ok(call(api, req, Some(tip), &inputs.stdin()))
 }
@@ -431,26 +523,13 @@ pub fn run_mint(
         let mut run = JobRun::new(&ticket, core, clock);
         let read = run.call(None, Method::GetBlockchainInfo, vec![]);
         let result = match (read, run.tip()) {
-            (Ok(_), Some(tip)) => {
-                refusal = inputs.secondary_date_refusal(tip);
-                if refusal.is_some() {
+            (Ok(_), Some(tip)) => match mint_at_tip(&inputs, tip, api) {
+                Ok(result) => Some(result),
+                Err(reason) => {
+                    refusal = Some(reason);
                     None
-                } else {
-                    let req = inputs.request(Some(tip), true);
-                    if inputs.root_record.is_some() && req.root_record.is_none() {
-                        refusal = Some(crate::create::texts::W2_M_02.to_owned());
-                        None
-                    } else if inputs.needs_shapes() && req.shapes.is_none() {
-                        if let Some(f) = &req.root_record {
-                            let _ = std::fs::remove_file(f);
-                        }
-                        refusal = Some(SHAPES_FILE_TEXT.to_owned());
-                        None
-                    } else {
-                        Some(call(api, req, Some(tip), &inputs.stdin()))
-                    }
                 }
-            }
+            },
             _ => None,
         };
         (run.end(), result)
