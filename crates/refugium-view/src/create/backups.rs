@@ -68,8 +68,56 @@ impl CreateModel {
         use io::Write;
         tmp.write_all(&bytes)?;
         tmp.as_file().sync_all()?;
+        let holder_bytes = self.holder_inventory_bytes()?;
+        let mut holder_file =
+            tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;
+        holder_file.write_all(&holder_bytes)?;
+        holder_file.as_file().sync_all()?;
+        holder_file.persist(closing.with_extension("holder-kits.json"))?;
         tmp.persist(closing.with_extension("kits.json"))?;
         Ok(())
+    }
+
+    pub(super) fn holder_inventory_bytes(&self) -> io::Result<Vec<u8>> {
+        // A helper making a holder sheet needs the public records assigned to the
+        // specific role, including its mint-issued seat checks. Names can coincide.
+        let binding = self
+            .sitting
+            .hot
+            .backup_binding
+            .as_ref()
+            .ok_or_else(|| io::Error::other("Missing mint binding"))?;
+        let cards = self
+            .kit_step(false)
+            .ok_or_else(|| io::Error::other("Missing minted kits"))?
+            .cards;
+        let seeds = self.seed_rows();
+        let mut kits = Vec::new();
+        for (i, card) in cards.iter().enumerate() {
+            let role = match card.role.as_str() {
+                "co-signer" => "cosigner",
+                "helper" => "executor",
+                r => r,
+            };
+            let public = self
+                .public_kit(i)
+                .ok_or_else(|| io::Error::other("Missing holder's public kit"))?;
+            let values: Vec<_> = public
+                .records
+                .into_iter()
+                .map(|r| match r.seat {
+                    Some(seat) => format!("@{seat}={}", r.value),
+                    None => r.value,
+                })
+                .collect();
+            let assigned: Vec<_> = seeds
+                .iter()
+                .filter(|r| r.owner == Some(i))
+                .map(|r| &r.name)
+                .collect();
+            kits.push((&card.token, role, values, assigned));
+        }
+        Ok(serde_json::to_vec(&(binding, kits))?)
     }
 
     /// Import progress only for this passed wallet check and its exact kit inventory.
@@ -81,10 +129,7 @@ impl CreateModel {
             return false;
         };
         let path = path.with_extension("backups.json");
-        if !std::fs::metadata(&path).is_ok_and(|m| m.is_file() && m.len() <= 131_072) {
-            return false;
-        }
-        let Ok(bytes) = std::fs::read(path) else {
+        let Ok(bytes) = super::sitting::read_regular_bounded(&path, 131_072) else {
             return false;
         };
         let Some(report) = serde_json::from_slice(&bytes).ok().and_then(parse_receipt) else {

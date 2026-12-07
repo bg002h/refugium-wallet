@@ -265,6 +265,9 @@ component ScanPanel inherits VerticalLayout {
             alignment: start;
             IceButton { label: "Review and check"; clicked => { let ok = RestoreBridge.open-step(5); } }
         }
+        Muted {
+            text: "Creator photo? On the offline computer, run mr-sitting restore-sheet with --photo and --public-out. Import the resulting public kit here.";
+        }
         if RestoreBridge.scan-feedback == "": Muted {
             text: "Scan plates in any order. Paste accepts multiple lines. Run Check to verify the collected records.";
         }

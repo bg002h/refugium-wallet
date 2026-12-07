@@ -17,7 +17,7 @@
 #![cfg(target_os = "linux")]
 
 #[path = "../../refugium-view/tests/recovery_support/ceremony.rs"]
-mod ceremony;
+pub(crate) mod ceremony;
 
 #[test]
 #[ignore = "needs the real mr-sitting at mr a904ac9b in MR_SITTING_BIN (see this file's header for the command)"]

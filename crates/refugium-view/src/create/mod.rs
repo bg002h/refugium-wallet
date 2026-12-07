@@ -737,6 +737,8 @@ pub struct CreateModel {
     level: Level,
     preset: Option<&'static str>,
     extra_presets: Vec<&'static str>,
+    /// The named-preset card selected for the shared sitting workflow.
+    sitting_preset: bool,
     slot: SlotTable,
     rows: Vec<Row>,
     next_id: u32,
@@ -880,6 +882,7 @@ impl CreateModel {
             level: Level::Guided,
             preset: None,
             extra_presets: Vec::new(),
+            sitting_preset: false,
             slot: SlotTable::None,
             rows: vec![{
                 let mut r = Row::new(RowId(0));
@@ -1034,6 +1037,7 @@ impl CreateModel {
     fn clear_card(&mut self) {
         if self.minted.is_some() {
             self.mint_cleared = true;
+            self.drop_creator_photo();
         }
         self.minted = None;
         self.refused = None;
@@ -1249,6 +1253,7 @@ impl CreateModel {
     /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
     /// own and every key field is cleared. `true` always.
     pub fn choose_build_my_own(&mut self) -> bool {
+        self.sitting_preset = false;
         if self.entry != Entry::BuildMyOwn {
             // Every key field goes with the switch; the notice is the step 1
             // one when a field held text.
@@ -1281,7 +1286,9 @@ impl CreateModel {
                 selected,
             })
             .collect();
-        v.push(cards::build_my_own_card(self.entry == Entry::BuildMyOwn));
+        v.push(cards::build_my_own_card(
+            self.entry == Entry::BuildMyOwn && self.shared_starting_policy().is_none(),
+        ));
         v
     }
 
@@ -1338,8 +1345,20 @@ impl CreateModel {
         id
     }
 
+    /// A named policy keeps the people assigned to its signing seats.
+    pub fn remove_person_reason(&self, id: RowId) -> Option<String> {
+        self.plane
+            .ordered()
+            .into_iter()
+            .find(|r| r.catalog.is_some() && r.paths.iter().any(|p| p.people().contains(&id)))
+            .map(|r| format!("Remove the refuge {} before removing this signer.", r.name))
+    }
+
     /// Remove a person (S4-3).
     pub fn remove_person(&mut self, id: RowId) {
+        if self.remove_person_reason(id).is_some() {
+            return;
+        }
         let title = self.people.title(id);
         if self.people.remove(id) {
             let held = self.clear_all_keys();
@@ -1507,7 +1526,7 @@ impl CreateModel {
     /// picker in another refuge is cancelled first; reopening where it is open
     /// changes nothing.
     pub fn open_picker(&mut self, refuge: menu::RefugeId) {
-        if self.plane.ids().contains(&refuge) {
+        if self.plane.ids().contains(&refuge) && !self.refuge_is_preset(refuge) {
             if self.picker_refuge() == Some(refuge) {
                 return;
             }
@@ -1668,6 +1687,11 @@ impl CreateModel {
         self.plane.paths(refuge)
     }
 
+    /// Whether the refuge uses a named policy with fixed spending terms.
+    pub fn refuge_is_preset(&self, refuge: menu::RefugeId) -> bool {
+        self.plane.get(refuge).is_some_and(|r| r.catalog.is_some())
+    }
+
     /// A path's type.
     pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
         self.plane.path(p).map(|x| x.kind)
@@ -1762,6 +1786,42 @@ impl CreateModel {
         if self.plane.path(p).is_some() {
             self.editor = Some(p);
         }
+    }
+
+    /// Editable policy term of a path in a named catalog template.
+    pub fn catalog_field(&self, p: menu::path::PathId) -> Option<(&'static str, u32)> {
+        self.plane
+            .refuge_of(p)
+            .filter(|r| self.refuge_is_preset(*r))?;
+        Some(self.plane.path(p)?.catalog_field())
+    }
+
+    /// Apply only the selected catalog term, preserving the wrapper and other branches.
+    pub fn set_catalog_field(
+        &mut self,
+        p: menu::path::PathId,
+        text: &str,
+    ) -> Result<(), &'static str> {
+        if self.editor != Some(p) || self.is_live() {
+            return Err("Reopen the path editor.");
+        }
+        let path = self
+            .plane
+            .refuges
+            .iter_mut()
+            .filter(|r| r.catalog.is_some())
+            .flat_map(|r| &mut r.paths)
+            .find(|path| path.id == p)
+            .ok_or("Unknown catalog path.")?;
+        let value = text
+            .trim()
+            .parse::<u32>()
+            .map_err(|_| "Enter a whole number.")?;
+        if path.catalog_field().1 != value {
+            path.apply_catalog_value(value)?;
+            self.plane_changed();
+        }
+        Ok(())
     }
 
     /// "Done": close the editor.
@@ -2168,6 +2228,14 @@ impl CreateModel {
                 closing: sp::CLOSING,
             },
         })
+    }
+
+    /// A planned wallet sitting collects private material before returning its wallet.
+    pub fn needs_wallet_sitting(&self) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && self.any_make(menu::seeds::Make::is_sitting)
+            && self.sitting.read.is_none()
+            && self.minted.is_none()
     }
 
     fn any_make(&self, f: impl Fn(menu::seeds::Make) -> bool) -> bool {
@@ -3671,12 +3739,20 @@ impl CreateModel {
     /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; each of steps 6
     /// to 9 once the step before it is done (C9-3 item 2).
     pub fn step_open(&self, n: u8) -> bool {
+        if self.entry == Entry::Preset && self.sitting_preset && n > 2 {
+            return false;
+        }
         if self.entry == Entry::BuildMyOwn {
             // The pages after step 2 arrive with their groups (S4-3 on).
             return match n {
                 1 | 2 => true,
                 3 => self.people.gate().enabled,
-                4 | 5 => self.people.gate().enabled && self.refuges_gate().enabled,
+                4 => self.people.gate().enabled && self.refuges_gate().enabled,
+                5 => {
+                    self.step_open(4)
+                        && (!self.needs_wallet_sitting()
+                            || self.retained_offline_approval().is_some())
+                }
                 6 => self.step_open(5) && self.minted.is_some(),
                 _ => n > 6 && n <= 10 && self.step_done(n - 1),
             };
@@ -3745,6 +3821,13 @@ impl CreateModel {
 
     /// Open step `n`, when it can be opened.
     pub fn open_step(&mut self, n: u8) -> bool {
+        if n == 2
+            && self.entry == Entry::Preset
+            && self.sitting_preset
+            && self.materialize_preset().is_none()
+        {
+            return false;
+        }
         if self.step_open(n) {
             if n != self.seat_step() {
                 self.sitting.advance_after_read = false;
@@ -3786,6 +3869,9 @@ impl CreateModel {
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
+        if n == 5 && self.needs_wallet_sitting() {
+            return "Sitting";
+        }
         if n == self.first_late() && self.has_copy_checks() {
             return "Backup status";
         }
@@ -3937,6 +4023,22 @@ impl CreateModel {
         let first_late = self.first_late();
         let mut save_secondary = None;
         let (primary, mint_secondary, reason) = match q {
+            _ if n == self.seat_step() && self.needs_wallet_sitting() => {
+                if self.retained_offline_approval().is_some() {
+                    (Some(next(5)), None, None)
+                } else {
+                    (
+                        Some(BarButton {
+                            label: sitting::EXPORT_BUTTON.into(),
+                            opens: None,
+                            enabled: self.inputs_gate(node).enabled,
+                        }),
+                        None,
+                        None,
+                    )
+                }
+            }
+            _ if n == 5 && self.needs_wallet_sitting() => (None, None, None),
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
@@ -4055,8 +4157,13 @@ impl CreateModel {
         self.offered_presets()
             .into_iter()
             .filter_map(|p| {
-                cards::preset_card(p, dating)
-                    .map(|c| (c, self.entry == Entry::Preset && self.preset == Some(p)))
+                cards::preset_card(p, dating).map(|c| {
+                    (
+                        c,
+                        (self.entry == Entry::Preset && self.preset == Some(p))
+                            || self.shared_starting_policy() == Some(p),
+                    )
+                })
             })
             .collect()
     }
@@ -4396,7 +4503,11 @@ impl CreateModel {
             }
             (None, Some(result)) => {
                 self.job_text = None;
+                let has_card = result.code == 0 && result.card.is_some();
                 self.take_result(result, done.consents, done.creator_letters, done.now);
+                if has_card && self.entry == Entry::BuildMyOwn {
+                    self.publish_prepared_closing();
+                }
             }
             (None, None) => self.job_text = None,
         }
@@ -4523,11 +4634,21 @@ impl CreateModel {
                 } else {
                     minted::who_can_spend(self.preset.unwrap_or_default(), dating)
                 };
-                let warnings = if bmo {
+                let mut warnings = if bmo {
                     menu::mint::warnings(&r.panel)
                 } else {
                     warnings::warning_lines(&r.panel)
                 };
+                // A preset heir deadline close to the tip is warned at Mint (Brian 2026-12-06).
+                warnings.extend(
+                    self.inputs()
+                        .catalog_deadline_warnings(tip)
+                        .into_iter()
+                        .map(|text| warnings::WarningLine {
+                            text,
+                            tip_note: false,
+                        }),
+                );
                 let placeholders = minted::placeholder_legend(&r.panel.copy_all());
 
                 let legend = r.panel.legend(LegendContext::Minted);
@@ -4564,7 +4685,7 @@ impl CreateModel {
                 self.mints_minted += 1;
                 if bmo {
                     // §W2-12, W1T §T19.3: I8 for the card just minted.
-                    self.write_closing();
+                    self.prepare_closing();
                 }
             }
             _ => {
@@ -4874,6 +4995,26 @@ impl CreateModel {
                 }
             })
             .collect()
+    }
+
+    /// Acknowledgments for material supplied by the user, after an approved sitting.
+    pub fn return_seed_checks(&self) -> Vec<FirstWordCheck> {
+        let mut checks = self.first_word_checks();
+        if self.retained_offline_approval().is_some() {
+            for check in &mut checks {
+                check
+                    .label
+                    .push_str(" I have a backup of the external seed and its key derivation path.");
+            }
+            for seed in self.build_seeds() {
+                if self.makes.get(seed) == Some(menu::seeds::Make::Existing)
+                    && let Some(letter) = self.letters.get(seed)
+                {
+                    checks.push(FirstWordCheck { letter, label: format!("I have a backup of the seed I supplied for {letter} and its key derivation path."), ticked: self.first_words.contains(&letter) });
+                }
+            }
+        }
+        checks
     }
 
     /// Build my own: whether `letter` is a seed's that the sitting makes (drawn,

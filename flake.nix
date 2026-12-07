@@ -93,6 +93,7 @@
       # interpreter and RUNPATH point into /nix/store. Only the Sitting image
       # (G-15, NixOS) carries it.
       linux-nix-native = craneLib.buildPackage (common // {
+        cargoExtraArgs = "--locked --offline -p mr-gui -p refugium-view --bins";
         nativeBuildInputs = [ pkgs.pkg-config ];
         buildInputs = [ pkgs.fontconfig pkgs.freetype ];
         preBuild = remapHook "";
@@ -203,11 +204,11 @@
           mkdir -p $HOME $XDG_CACHE_HOME $CARGO_ZIGBUILD_CACHE_DIR
         '';
         buildPhaseCargoCommand = ''
-          cargo zigbuild --release --locked --offline -p mr-gui --target x86_64-unknown-linux-gnu.2.28
+          cargo zigbuild --release --locked --offline -p mr-gui -p refugium-view --bins --target x86_64-unknown-linux-gnu.2.28
         '';
         installPhaseCommand = ''
           mkdir -p $out/bin
-          cp target/x86_64-unknown-linux-gnu/release/mr-gui $out/bin/
+          cp target/x86_64-unknown-linux-gnu/release/{mr-gui,mr-finalize-sitting} $out/bin/
         '';
       });
     in {
@@ -223,6 +224,13 @@
       # `cargo clippy --target x86_64-pc-windows-gnu` (CI) and local work.
       devShells.${system} = {
         default = pkgs.mkShell defaultShellAttrs;
+        # Host tools for the optical and cross-product regtest drills.
+        fresh-recovery = pkgs.mkShell (defaultShellAttrs // {
+          packages = [
+            pkgs.go_1_26 pkgs.zbar pkgs.ripgrep pkgs.git pkgs.bubblewrap
+            (pkgs.python3.withPackages (ps: [ ps.cryptography ]))
+          ];
+        });
 
         # The G-13 job (scripts/ci-fetch.sh --nix, scripts/g13-repro.sh and
         # G-8's scripts/g8-portable-check.sh) takes its tools from here, not

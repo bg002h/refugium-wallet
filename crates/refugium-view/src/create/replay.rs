@@ -97,16 +97,7 @@ pub fn run_replay(c: ReplayCall, api: &dyn CreateApi) -> ReplayDone {
     let ReplayCall { inputs, tip, label } = c;
     let consents = inputs.consents;
     let creator_letters = inputs.creator_letters;
-    let result = if inputs.secondary_date_refusal(tip).is_some() {
-        None
-    } else {
-        let req = inputs.request(Some(tip), true);
-        if inputs.shapes.is_some() && req.shapes.is_none() {
-            None
-        } else {
-            Some(run::call(api, req, Some(tip), &inputs.stdin()))
-        }
-    };
+    let result = run::mint_at_tip(&inputs, tip, api).ok();
     let label = label.and_then(|(i, t)| run::label_call(&i, t, api).ok());
     ReplayDone {
         result,
@@ -187,12 +178,12 @@ impl CreateModel {
         let label = m.sitting.label;
         let hot = m.sitting.hot.clone();
         m.take_result(called, done.consents, done.creator_letters, replay.now);
-        if m.sitting.hot.backup_binding == hot.backup_binding {
+        if hot.backup_binding.is_some() && m.sitting.hot.backup_binding == hot.backup_binding {
             m.sitting.hot.backups = hot.backups;
+            m.sitting.hot.closing = hot.closing;
+            m.sitting.hot.watch = hot.watch;
+            m.sitting.hot.account = hot.account;
         }
-        m.sitting.hot.closing = hot.closing;
-        m.sitting.hot.watch = hot.watch;
-        m.sitting.hot.account = hot.account;
         if label {
             // W2-11: the label plate was added; its run again, or the offer again.
             if let Some(l) = done.label {
@@ -203,6 +194,12 @@ impl CreateModel {
             return None;
         }
         let step = m.after_mint_step();
-        (m.minted.is_some() && m.open_step(step)).then_some(m)
+        if m.minted.is_none() || !m.open_step(step) {
+            return None;
+        }
+        if m.entry == Entry::BuildMyOwn && m.offline_return_path().is_none() {
+            m.publish_prepared_closing();
+        }
+        Some(m)
     }
 }

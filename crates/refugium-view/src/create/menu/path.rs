@@ -267,6 +267,8 @@ pub struct Path {
     pub(crate) nb_on: bool,
     pub(crate) nb_mode: NbMode,
     pub(crate) nb: String,
+    // Reconstructed from the immutable catalog policy when reading a draft.
+    pub(in crate::create) catalog_deadline: bool,
 }
 
 impl Path {
@@ -287,6 +289,7 @@ impl Path {
             nb_on: false,
             nb_mode: NbMode::Blocks,
             nb: String::new(),
+            catalog_deadline: false,
         };
         match kind {
             PathKind::PrimaryHeir => {
@@ -316,6 +319,72 @@ impl Path {
             }
         }
         p
+    }
+
+    /// Set the precise catalog threshold and heir lock on an immutable named path.
+    pub(in crate::create) fn set_catalog_terms(&mut self, name: &str, keys: Option<u32>) {
+        if let Some(keys) = keys {
+            self.set_keys(keys);
+        }
+        if matches!(self.kind, PathKind::PrimaryHeir | PathKind::SecondaryHeir) {
+            let relative = name.starts_with("3of5-2heirs") && self.kind == PathKind::PrimaryHeir;
+            self.catalog_deadline = !relative;
+            self.wait_on = relative;
+            self.wait = if relative {
+                super::super::seats::HEIR1_WAIT.to_string()
+            } else {
+                String::new()
+            };
+            self.nb_on = !relative;
+            self.nb = if relative {
+                String::new()
+            } else {
+                super::super::seats::DEADLINE.to_string()
+            };
+        }
+    }
+
+    pub(crate) fn catalog_field(&self) -> (&'static str, u32) {
+        if self.catalog_deadline {
+            (
+                "Earliest spending block at Origin",
+                self.nb.parse().unwrap_or_default(),
+            )
+        } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
+            ("Required signatures", self.keys)
+        } else {
+            (
+                "Wait after each deposit (blocks)",
+                self.wait.parse().unwrap_or_default(),
+            )
+        }
+    }
+
+    pub(crate) fn apply_catalog_value(&mut self, value: u32) -> Result<(), &'static str> {
+        if self.catalog_deadline {
+            if !(1..500_000_000).contains(&value) {
+                return Err("Enter an absolute block height from 1 to 499999999.");
+            }
+            self.nb = value.to_string();
+        } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
+            if value == 0 || value as usize > self.people.len() {
+                return Err("Choose a threshold between one and the number of signers.");
+            }
+            self.keys = value;
+        } else {
+            if value > 65_535 || (value == 0 && self.kind != PathKind::Multisig) {
+                return Err(
+                    "Enter a deposit wait of 1 to 65535 blocks (0 is allowed for the owner).",
+                );
+            }
+            self.wait_on = value != 0;
+            self.wait = if self.wait_on {
+                value.to_string()
+            } else {
+                String::new()
+            };
+        }
+        Ok(())
     }
 
     /// The first stepper's range, when the editor has one.
@@ -476,6 +545,9 @@ impl Path {
     }
 
     fn nb_refusal(&self, now: u64) -> Option<String> {
+        if self.catalog_deadline {
+            return None;
+        }
         let secondary = self.kind == PathKind::SecondaryHeir;
         let today = i64::try_from(now / 86_400).unwrap_or(i64::MAX);
         match self.nb_mode {
@@ -570,6 +642,9 @@ impl Path {
     /// The Not before as an `after(...)` value at a Mint whose tip is at
     /// `height`; `None` when it is off or refused.
     pub fn after_value(&self, height: u64, now: u64) -> Option<u64> {
+        if self.catalog_deadline {
+            return self.nb.parse().ok();
+        }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
         }
@@ -631,6 +706,9 @@ impl Path {
     }
 
     fn nb_phrase(&self, now: u64) -> Option<String> {
+        if self.catalog_deadline {
+            return Some(format!("block {} at Origin", commas(self.nb.parse().ok()?)));
+        }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
         }
