@@ -37,7 +37,9 @@ impl GuiIssuer for WindowIssuer<'_> {
         let b = r.app.global::<CreateBridge>();
         b.invoke_export_plan();
         assert!(b.get_sitting_guide_open());
-        common::by_label(&r.app, "Seed-only sitting").invoke_accessible_default_action();
+        b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+        assert!(!b.get_offline_review().is_empty(), "{}", b.get_offline_message());
+        common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
         settle(&r.app);
         assert!(b.get_sitting_exported(), "wallet did not publish its plan");
         let end = Instant::now() + Duration::from_secs(15);
