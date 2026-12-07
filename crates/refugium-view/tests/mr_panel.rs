@@ -539,6 +539,9 @@ fn seed_rule_list_layouts_refused() {
         "# Public seat key @3\nseat key: seat @3 (letter G): x"
     ));
     assert!(refused("@0=ms10qqqqqqqqqqqqqq"));
+    // A piece of punctuation alone breaks a run (E6): 3 + 3 words are not 6.
+    assert!(!refused("bacon flag gas - slice summer they"));
+    assert!(!refused("bacon flag gas ... slice summer they"));
     // A path is one word: `/`, `_`, `-` and `.` inside a word do not split it.
     assert!(!refused(
         "/home/ann/other_save_again/home/work-save-again.dat"
