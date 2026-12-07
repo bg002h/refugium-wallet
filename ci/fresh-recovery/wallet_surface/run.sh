@@ -50,6 +50,8 @@ run_case() {
     fi
 }
 run_case w2_cross_repo_sitting::ceremony::public_canary_detects_case_and_layout_changes all
+run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper only
+echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 run_case w2_sitting_wiring::fresh::fresh_root_wallets_same_window only
 echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued in one AppWindow by production launcher and real mr-sitting'
 # Only A is handed to the independent CLI holder processes; wallets, profiles

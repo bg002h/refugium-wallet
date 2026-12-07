@@ -212,10 +212,27 @@ impl Sitting {
         }
     }
 
-    fn send(&mut self, line: &str) {
+    pub(crate) fn send(&mut self, line: &str) {
         self.stdin.write_all(line.as_bytes()).unwrap();
         self.stdin.write_all(b"\n").unwrap();
         self.stdin.flush().unwrap();
+    }
+
+    /// The launched terminal's exit status (terminal.py's file), waiting up to 15 s.
+    #[allow(dead_code)]
+    pub(crate) fn terminal_code(&self) -> String {
+        let path = self
+            .terminal_status
+            .as_ref()
+            .expect("a GUI-launched terminal");
+        let end = Instant::now() + Duration::from_secs(15);
+        loop {
+            if let Ok(code) = std::fs::read_to_string(path) {
+                return code.trim().to_owned();
+            }
+            assert!(Instant::now() < end, "the helper terminal did not exit");
+            std::thread::sleep(Duration::from_millis(25));
+        }
     }
 
     fn transcribe_plate(&self, title: &str) -> String {
@@ -262,7 +279,7 @@ impl Sitting {
     }
 
     /// Wait until stderr holds `needle` (60 s); the stderr so far.
-    fn wait_for(&self, needle: &str) -> String {
+    pub(crate) fn wait_for(&self, needle: &str) -> String {
         let end = Instant::now() + Duration::from_secs(60);
         loop {
             let s = self.err.lock().unwrap().clone();
