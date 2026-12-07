@@ -63,6 +63,12 @@ pub fn dir(name: &str) -> PathBuf {
 
 impl Regtest {
     pub fn start(name: &str) -> Option<Arc<Regtest>> {
+        Self::start_using(|| dir(&format!("regtest-{name}")))
+    }
+
+    /// Launch a separate instance for each attempt. A drill supplies a private
+    /// scratch folder so even exceptional exits can be cleaned up by its runner.
+    pub fn start_using(fresh_datadir: impl Fn() -> PathBuf) -> Option<Arc<Regtest>> {
         let bin = core_bin()?;
         // `free_port` frees its port before bitcoind binds it, so a parallel row
         // can take the same one: then this bitcoind exits at start, and the
@@ -71,7 +77,7 @@ impl Regtest {
         for _ in 0..5 {
             let r = Arc::new(Regtest {
                 bin: bin.clone(),
-                datadir: dir(&format!("regtest-{name}")),
+                datadir: fresh_datadir(),
                 rpc_port: free_port(),
                 p2p_port: free_port(),
                 child: Mutex::new(None),
@@ -103,7 +109,13 @@ impl Regtest {
             .arg(format!("-datadir={}", self.datadir.display()))
             .arg(format!("-rpcport={}", self.rpc_port))
             .arg(format!("-port={}", self.p2p_port))
-            .args(["-server", "-listen=0", "-txindex=0", "-fallbackfee=0.0001"])
+            .args([
+                "-server",
+                "-listen=0",
+                "-networkactive=0",
+                "-txindex=0",
+                "-fallbackfee=0.0001",
+            ])
             .stdout(Stdio::null())
             .stderr(std::fs::File::create(&errfile).unwrap())
             .spawn()

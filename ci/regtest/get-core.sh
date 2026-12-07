@@ -49,8 +49,11 @@ out=$(mktemp -d "${RUNNER_TEMP:-$cache}/run.XXXXXX")
 if [ ! -f "$cache/$TARBALL" ]; then
     curl -sSfL --retry 3 -o "$out/$TARBALL" "$URL"
     echo "$SHA256  $out/$TARBALL" | sha256sum -c - >&2
-    cp "$out/$TARBALL" "$cache/$TARBALL.part"
-    mv "$cache/$TARBALL.part" "$cache/$TARBALL"
+    # Regtest and recovery jobs may populate the same tool cache concurrently.
+    part=$(mktemp "$cache/$TARBALL.part.XXXXXXXX")
+    trap 'rm -f -- "$part"' EXIT
+    cp --preserve=mode "$out/$TARBALL" "$part"
+    mv "$part" "$cache/$TARBALL"
 else
     cp "$cache/$TARBALL" "$out/$TARBALL"
     echo "$SHA256  $out/$TARBALL" | sha256sum -c - >&2
