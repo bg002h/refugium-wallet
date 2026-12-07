@@ -175,13 +175,14 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
         crate::diagnostics::attach_parent_console_for_stderr_if_needed();
     }
     install_panic_hook();
-    if let Some(code) = provoked(renderer) {
-        return code;
-    }
-    // Core dumps off before any password or key can be typed (UI §10.1); plan A5b adds
+    // Core dumps off first thing, before the provoked test paths (the test proves the call)
+    // and before any password or key can be typed (UI §10.1); plan A5b adds
     // PR_SET_DUMPABLE and the Windows and macOS crash-report controls.
     if let Err(e) = dumps_off() {
         diag!("core dumps not turned off: {e}");
+    }
+    if let Some(code) = provoked(renderer) {
+        return code;
     }
     if let Err(e) = select_backend(renderer) {
         diag!("backend selection failed: {e}");
