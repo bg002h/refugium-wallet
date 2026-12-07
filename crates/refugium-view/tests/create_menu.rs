@@ -8491,3 +8491,29 @@ fn walkthrough_catalog_edit_keeps_remapped_seats_in_combined_wallet() {
         owner_original.replace("1260000", "1300100")
     );
 }
+
+#[test]
+fn offline_replacement_notice_names_a_preset_lock() {
+    use refugium_view::create::sitting::ExportOutcome;
+    let mut model = CreateModel::new();
+    model.set_now(NOW);
+    model.set_level(Level::Advanced);
+    assert!(model.select_preset_for_sitting("owner-heir"));
+    assert!(model.open_step(2));
+    let directory = tempfile::tempdir().unwrap();
+    model.choose_sitting_folder(directory.path().to_path_buf());
+    let node = Node::new(Network::signet(), resolve());
+    assert!(matches!(model.export_plan(&node, &RealApi), ExportOutcome::Written(_)));
+    let old = model.preview_offline_sitting(G4_TIP).unwrap();
+    model.accept_offline_preview(&old).unwrap();
+    assert!(old["policy"].as_str().unwrap().starts_with("preset owner-heir"));
+    model.discard_offline_approval().unwrap();
+    let heir = model.paths(model.refuges()[0])[1];
+    model.open_editor(heir);
+    model.set_catalog_field(heir, "1300100").unwrap();
+    model.close_editor();
+    let _ = model.export_plan(&node, &RealApi);
+    let new = model.preview_offline_sitting(G4_TIP).unwrap();
+    let n = model.offline_replacement_notice(&new).unwrap();
+    assert!(n.contains("1,260,000") || n.contains("1260000"), "notice never names the old lock 1260000: {n}");
+}
