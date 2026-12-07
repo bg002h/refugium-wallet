@@ -43,7 +43,8 @@ run_case() {
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \
             --run-ignored "$ignored" --no-tests=fail -E "test(=$case_name)") >"$scratch/gui.log" 2>&1; then
         echo "FAIL wallet GUI case $1 (build or assertion)" >&2
-        # Print source locations only. Cargo/test stderr is private to this run.
+        # Print the first panic (location and message lines) and source locations; signet-only test data.
+        grep -m1 -A2 -E "panicked at" "$scratch/gui.log" | sed -E 's/^/panic: /' >&2 || true
         sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p; s/^[[:space:]]*--> ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/source \1/p" "$scratch/gui.log" | tail -4 >&2
         return 1
     fi
