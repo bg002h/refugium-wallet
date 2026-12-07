@@ -6,7 +6,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 work=$(cd -- "$here/../.." && pwd)
 base=e517af61440e9140c7caadc0f73251be1b6fcc55
 tip=$(cat "$here/wallet-tests.rev")
-cache=${FRESH_WALLET_BUILD_ROOT:-$work/.build}
+cache=${FRESH_WALLET_BUILD_ROOT:-${FRESH_BUILD_ROOT:-$work/.build}}
 mkdir -p "$cache"
 cache=$(cd -- "$cache" && pwd)
 dest="$cache/rw-fresh-src-$tip"

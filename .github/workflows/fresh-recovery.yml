@@ -57,6 +57,9 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -euo pipefail
+          # Build outside the checkout: a stray Cargo.toml above it would make cargo treat the tool checkouts as workspace members.
+          export FRESH_BUILD_ROOT="$RUNNER_TEMP/fresh-build-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$FRESH_BUILD_ROOT"
           cd "$DRILL_SUITE"
           export DRILL_SOURCE_PROJECT="${GITHUB_REPOSITORY#*/}" DRILL_SOURCE_TREE="$GITHUB_WORKSPACE/subject"
           case "$DRILL_SOURCE_PROJECT" in

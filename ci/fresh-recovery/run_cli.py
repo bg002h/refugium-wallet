@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
-BASE = HERE.parent / ".build"
+BASE = Path(os.environ["FRESH_BUILD_ROOT"]) if os.environ.get("FRESH_BUILD_ROOT") else HERE.parent / ".build"
 DEFAULT = {
     "MD": BASE / "constellation1205-target-md/debug/md",
     "MK": BASE / "mk-1205/debug/mk",

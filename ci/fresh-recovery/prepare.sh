@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 root=$(cd -- "$(dirname -- "$0")" && pwd)
-build=$root/../.build
+build=${FRESH_BUILD_ROOT:-$root/../.build}
 mkdir -p "$build"
 build=$(cd "$build" && pwd)
 mode=${1:---pinned}

@@ -19,7 +19,7 @@ if ! git -C "$candidate" cat-file -e "$base^{commit}" 2>/dev/null; then
     reference_repo=https://github.com/bg002h/refugium-wallet
 fi
 reference=$(WALLET_DRILL_SRC="$reference_repo" "$here/prepare.sh")
-cache=${FRESH_WALLET_BUILD_ROOT:-$(cd "$here/../.." && pwd)/.build}
+cache=${FRESH_WALLET_BUILD_ROOT:-${FRESH_BUILD_ROOT:-$(cd "$here/../.." && pwd)/.build}}
 cache=$(cd -- "$cache" && pwd)
 dest="$cache/rw-head-$rev-$tip"
 exec 9>"$dest.lock"

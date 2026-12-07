@@ -5,7 +5,7 @@ umask 077
 [[ $# -ge 1 && $# -le 2 ]] || { echo "Usage: $0 ENGRAVE_CHECKOUT [OUTPUT_DIR]" >&2; exit 2; }
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 source_dir=$(realpath -- "$1")
-out=$(realpath -m -- "${2:-$here/../../.build/engraving-drill-bin}")
+out=$(realpath -m -- "${2:-${FRESH_BUILD_ROOT:-$here/../../.build}/engraving-drill-bin}")
 firmware=$source_dir/third_party/seedhammer
 go_bin=${GO:-go}
 if ! command -v -- "$go_bin" >/dev/null; then

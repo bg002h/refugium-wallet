@@ -17,7 +17,7 @@ trap 'rm -rf -- "$scratch"' EXIT
 mkdir "$scratch/src"
 git -C "$src" archive "$gui_rev" | tar -x -C "$scratch/src"
 cat "$scratch/src/tests/gui_tutorial_snapshots.rs" "$here/operator.inc.rs" > "$scratch/src/tests/fresh_operator.rs"
-export CARGO_TARGET_DIR=${UTILITY_GUI_TARGET:-"$workspace/.build/utility-operator-target"}
+export CARGO_TARGET_DIR=${UTILITY_GUI_TARGET:-"${FRESH_BUILD_ROOT:-$workspace/.build}/utility-operator-target"}
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4} RUSTC_WRAPPER=
 (cd "$scratch/src" && cargo test --locked --test fresh_operator --no-run --message-format=json) > "$scratch/build.jsonl"
 driver=$(python3 - "$scratch/build.jsonl" <<'PY'

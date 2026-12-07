@@ -31,13 +31,13 @@ trap 'rm -rf -- "$scratch"' EXIT
 mkdir -m700 "$scratch"/{runtime,kits,tmp,config,state}
 # /dev/shm is normally noexec. Put executable names on an executable disk;
 # neither the directory nor the executable files contain any run inputs.
-bin=$(mktemp -d "${FRESH_WALLET_BUILD_ROOT:-$work/.build}/rw-terminal.XXXXXXXX")
+bin=$(mktemp -d "${FRESH_WALLET_BUILD_ROOT:-${FRESH_BUILD_ROOT:-$work/.build}}/rw-terminal.XXXXXXXX")
 trap 'rm -rf -- "$scratch" "$bin"' EXIT
 ln -s "$helper" "$bin/mr-sitting"
 ln -s "$here/terminal.py" "$bin/x-terminal-emulator"
 export PATH="$bin:$PATH" MR_SITTING_BIN="$helper" RW_DRILL_DIR="$scratch/kits"
 export TMPDIR="$scratch/tmp" XDG_RUNTIME_DIR="$scratch/runtime" XDG_CONFIG_HOME="$scratch/config" XDG_STATE_HOME="$scratch/state"
-export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-$work/.build/audit-rw-1205}"
+export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-${FRESH_BUILD_ROOT:-$work/.build}/audit-rw-1205}"
 run_case() {
     local case_name=$1 ignored=$2
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \

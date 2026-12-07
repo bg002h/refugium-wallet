@@ -8,7 +8,7 @@ mode=${1:?usage: ci-fresh.sh pr|nightly [cli|wallet|utility|engraving ...]}
 shift
 case "$mode" in pr|nightly) ;; *) exit 2;; esac
 if [[ $# == 0 ]]; then set -- cli wallet utility engraving; fi
-work=$(realpath -m "$here/../.build")
+work=$(realpath -m "${FRESH_BUILD_ROOT:-$here/../.build}")
 mkdir -p "$work"
 stage=$(mktemp -d "$work/fresh-ci.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT

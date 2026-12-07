@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-tools_dir=${ENGRAVE_TOOLS:-"$here/../../.build/engraving-drill-bin"}
+tools_dir=${ENGRAVE_TOOLS:-"${FRESH_BUILD_ROOT:-$here/../../.build}/engraving-drill-bin"}
 export ME=${ME:-"$tools_dir/me"} ME_PREVIEW_BIN=${ME_PREVIEW_BIN:-"$tools_dir/me-preview"}
 export ENGRAVE_FW_TEST=${ENGRAVE_FW_TEST:-"$tools_dir/fw-cut.test"}
 export MS=${MS:-$(command -v ms)}
