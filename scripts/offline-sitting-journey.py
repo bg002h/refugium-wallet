@@ -229,6 +229,7 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
     saw_brian = False
     saw_liz = False
     last_step = None
+    tip_done = False
     for _ in range(85):
         state = screen()
         if preset:
@@ -266,8 +267,25 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
         if (
             "create your backups" in state.lower()
             or "Enter to continue to mint" in state
+            or "Hand back to the wallet" in state
         ):
             break
+        if "Type today's block height" in state and not tip_done:
+            # mr#278 chain-tip step: confirm the approval's own height and date.
+            approved = re.search(
+                r"block height ([0-9,]+), median block time (\d{4}-\d\d-\d\d)", state
+            )
+            paste(approved[1].replace(",", ""))
+            keys("Enter")
+            wait("Type today's date, UTC, as YYYY-MM-DD:")
+            paste(approved[2])
+            keys("Enter")
+            tip = wait("Chain tip: block height")
+            if "type KEEP APPROVED LOCKS" in tip:
+                paste("KEEP APPROVED LOCKS")
+                keys("Enter")
+            tip_done = True
+            continue
         if "Roll one die" in state:
             paste("".join(choose_roll("123456") for _ in range(230)))
             roll_count += 1
