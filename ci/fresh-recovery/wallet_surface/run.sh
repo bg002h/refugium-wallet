@@ -33,11 +33,18 @@ mkdir -m700 "$scratch"/{runtime,kits,tmp,config,state}
 # neither the directory nor the executable files contain any run inputs.
 bin=$(mktemp -d "${FRESH_WALLET_BUILD_ROOT:-${FRESH_BUILD_ROOT:-$work/.build}}/rw-terminal.XXXXXXXX")
 trap 'rm -rf -- "$scratch" "$bin"' EXIT
-ln -s "$helper" "$bin/mr-sitting"
 ln -s "$here/terminal.py" "$bin/x-terminal-emulator"
-export PATH="$bin:$PATH" MR_SITTING_BIN="$helper" RW_DRILL_DIR="$scratch/kits"
+export PATH="$bin:$PATH" MR_SITTING_BIN="$bin/mr-sitting" RW_DRILL_DIR="$scratch/kits"
 export TMPDIR="$scratch/tmp" XDG_RUNTIME_DIR="$scratch/runtime" XDG_CONFIG_HOME="$scratch/config" XDG_STATE_HOME="$scratch/state"
 export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-${FRESH_BUILD_ROOT:-$work/.build}/audit-rw-1205}"
+# mr-sitting starts mr-finalize-sitting from its own directory (mr offline.rs), and a
+# symlinked helper resolves to the original's directory, so copy both executables.
+if ! (cd "$wallet" && cargo build --locked --offline -p refugium-view --bin mr-finalize-sitting) >"$scratch/finalizer.log" 2>&1; then
+    echo 'FAIL building the wallet offline finalizer' >&2
+    exit 1
+fi
+install -m700 "$helper" "$bin/mr-sitting"
+install -m700 "$CARGO_TARGET_DIR/debug/mr-finalize-sitting" "$bin/mr-finalize-sitting"
 run_case() {
     local case_name=$1 ignored=$2
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \
@@ -53,7 +60,7 @@ run_case w2_cross_repo_sitting::ceremony::public_canary_detects_case_and_layout_
 run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper only
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
 run_case w2_sitting_wiring::fresh::fresh_root_wallets_same_window only
-echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued in one AppWindow by production launcher and real mr-sitting'
+echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued in one AppWindow by production launcher and real mr-sitting in line mode (bridge continue-sitting)'
 # Only A is handed to the independent CLI holder processes; wallets, profiles
 # and addresses from the GUI are inaccessible to the isolated signers.
 FRESH_MR_KIT="$scratch/kits/a" python3 "$drill/run_mr.py"
