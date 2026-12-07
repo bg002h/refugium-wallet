@@ -38,13 +38,29 @@ fn utc(secs: u64) -> String {
         )
 }
 
-/// The absolute locks (`after(N)`) of a policy text, in the order they appear.
+/// The absolute locks (`after(N)`) of a policy text, in the order they appear. A `preset NAME`
+/// line holds its locks in the named preset's template, so that is read too.
 fn absolute_locks(policy: &str) -> Vec<u64> {
-    policy
-        .split("after(")
-        .skip(1)
-        .filter_map(|rest| rest.split_once(')')?.0.parse().ok())
-        .collect()
+    let mut out = Vec::new();
+    for line in policy.lines() {
+        let line = line.trim();
+        let text = if let Some(t) = line.strip_prefix("template ") {
+            t
+        } else if let Some(name) = line.strip_prefix("preset ") {
+            match super::super::preset_entry(name) {
+                Some((_, src, _)) => src,
+                None => continue,
+            }
+        } else {
+            continue;
+        };
+        out.extend(
+            text.split("after(")
+                .skip(1)
+                .filter_map(|rest| rest.split_once(')')?.0.parse::<u64>().ok()),
+        );
+    }
+    out
 }
 
 /// An absolute lock as the creator reads it: a block height, or a date from 500,000,000 on.
