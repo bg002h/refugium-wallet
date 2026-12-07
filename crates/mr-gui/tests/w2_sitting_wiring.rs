@@ -547,8 +547,8 @@ fn w2_wire_export_spawns() {
     r.app
         .window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
-    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     common::by_label(&r.app, "View as text").invoke_accessible_default_action();
+    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert!(
         b.get_sitting_guide_paths()
             .iter()
@@ -2714,15 +2714,67 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
+    let assert_view = |diagram: bool| {
+        settle(&r.app);
+        assert_eq!(
+            common::has_label(
+                &r.app,
+                "Seed family tree and public key connections for your plan. Choose View as text for the full relationships."
+            ),
+            diagram
+        );
+        assert_eq!(
+            common::has_label(&r.app, "Your seeds, keys and refuges"),
+            !diagram
+        );
+    };
+    assert_view(true);
     visible_action("Next");
     assert!(!b.get_sibling());
-    b.invoke_review_offline("200000".into(), "1790985400".into());
+    b.set_offline_height("200000".into());
+    b.set_offline_time("1790985400".into());
+    common::by_label(&r.app, "Next").invoke_accessible_default_action();
     assert!(
         !b.get_offline_review().is_empty(),
         "{}",
         b.get_offline_message()
     );
+    let check_review = || {
+        let scroll = |delta_y| {
+            r.app
+                .window()
+                .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
+                    position: slint::LogicalPosition::new(640.0, 360.0),
+                    delta_x: 0.0,
+                    delta_y,
+                });
+            settle(&r.app);
+        };
+        let review = b.get_offline_review();
+        for _ in 0..30 {
+            if common::has_label(&r.app, review.as_str()) {
+                break;
+            }
+            scroll(-100.0);
+        }
+        assert!(
+            common::has_label(&r.app, review.as_str()),
+            "approval details reachable by scrolling"
+        );
+        scroll(10000.0);
+    };
     visible_action("Approve and start sitting");
+    assert_view(true);
+    common::by_label(&r.app, "View as text").invoke_accessible_default_action();
+    assert_view(false);
+    check_review();
+    common::by_label(&r.app, "Edit reference").invoke_accessible_default_action();
+    assert_view(false);
+    common::by_label(&r.app, "Next").invoke_accessible_default_action();
+    assert_view(false);
+    common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
+    assert_view(true);
+    check_review();
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)

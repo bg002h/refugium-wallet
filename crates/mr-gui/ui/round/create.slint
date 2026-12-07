@@ -4130,7 +4130,8 @@ export component CloseQuestion inherits Rectangle {
 
 // Both views present the relationships captured at export.
 export component SittingGuide inherits Modal {
-    property <bool> show-plan: true;
+    property <bool> text-selected: false;
+    property <bool> show-text: root.text-selected || CreateBridge.sitting-map.width == 0;
     box-width: 1060px;
     cancel => { CreateBridge.sitting-guide-open = false; }
     focus-first => { toggle.focus(); }
@@ -4139,10 +4140,10 @@ export component SittingGuide inherits Modal {
         spacing: Theme.sp-12;
         SectionTitle { text: "Before your sitting"; horizontal-stretch: 1; }
         toggle := IceButton {
-            label: root.show-plan ? "View diagram" : "View as text";
+            label: root.show-text ? "View diagram" : "View as text";
             enabled: CreateBridge.sitting-map.width > 0;
             init => { self.focus(); }
-            clicked => { root.show-plan = !root.show-plan; }
+            clicked => { root.text-selected = !root.text-selected; }
         }
     }
     if CreateBridge.offline-review == "": VerticalLayout {
@@ -4162,7 +4163,7 @@ export component SittingGuide inherits Modal {
             height: self.preferred-height;
             padding-right: Theme.sp-16;
             spacing: Theme.sp-12;
-            if !root.show-plan && CreateBridge.offline-review == "": Image {
+            if !root.show-text: Image {
                 min-width: 0px;
                 preferred-width: 0px;
                 horizontal-stretch: 1;
@@ -4171,7 +4172,7 @@ export component SittingGuide inherits Modal {
                 accessible-role: image;
                 accessible-label: "Seed family tree and public key connections for your plan. Choose View as text for the full relationships.";
             }
-            if root.show-plan && CreateBridge.offline-review == "": VerticalLayout {
+            if root.show-text: VerticalLayout {
                 RowTitle { text: "Your seeds, keys and refuges"; }
                 if CreateBridge.sitting-guide-paths.length == 0: Body { text: "The diagram is unavailable for this export."; }
                 for path in CreateBridge.sitting-guide-paths: VerticalLayout {

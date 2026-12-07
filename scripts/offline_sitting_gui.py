@@ -368,7 +368,17 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "200000",
         )
         self.write(self.find("Median block time", ("entry",))[0], "1700000000")
+        def diagram_shown():
+            return self.find("Seed family tree and public key connections")
+
+        assert diagram_shown(), "The sitting guide must open with the diagram"
         self.press("Next")
+        self.wait(diagram_shown, "diagram during wallet approval")
+        self.press("View as text")
+        self.wait(lambda: self.find("Your seeds, keys and refuges"), "text during approval")
+        assert not diagram_shown()
+        self.press("View diagram")
+        self.wait(diagram_shown, "restored diagram during approval")
         self.press("Approve and start sitting")
         self.wait(
             lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
