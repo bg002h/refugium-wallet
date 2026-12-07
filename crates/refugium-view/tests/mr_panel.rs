@@ -534,6 +534,10 @@ fn seed_rule_list_layouts_refused() {
     assert!(refused("codex32:ms10qqqqqqqqqqqqqq"));
     assert!(refused("1 bacon 2 flag 3 gas 4 slice 5 summer 6 they"));
     assert!(refused("1.bacon 2.flag 3.gas 4.slice 5.summer 6.they"));
+    // A signer's own layout (Coldcard `%2d: %s`) and its unspaced form.
+    assert!(refused(" 1: bacon\n 2: flag\n 3: gas\n 4: slice\n 5: summer\n 6: they"));
+    assert!(refused("1:bacon 2:flag 3:gas 4:slice 5:summer 6:they"));
+    assert!(!refused("Meet at 10:30, 11:45, 12:15"));
     // A number inside a piece breaks a run: a public kit's own heading and key line.
     assert!(!refused(
         "# Public seat key @3\nseat key: seat @3 (letter G): x"

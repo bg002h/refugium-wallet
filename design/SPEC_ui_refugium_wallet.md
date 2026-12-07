@@ -3098,7 +3098,7 @@ display and an NFC reader [A5-I1].
   touches every setup that names the child (§7).
 - **No other field takes a seed.** Every field except the hot-seed field and the two
   passphrase fields (profile passphrase, RPC password; masked, kept out of history)
-  refuses and clears text holding a run of 6 or more BIP-39 words (words split at spaces, then at `,` `;` `:` `=`, each without the punctuation around it; a list's number at the start of a word, as in `1.` or `2)`, is skipped), or the prefix `ms1`,
+  refuses and clears text holding a run of 6 or more BIP-39 words (words split at spaces, then at `,` `;` `:` `=`, each without the punctuation around it; a list's number at the start of a word, as in `1.`, `2)` or `3:`, is skipped), or the prefix `ms1`,
   whatever the checksum, and clears the clipboard after a paste. Its text says what
   already happened: "This looks like seed words. Refugium never takes cold seeds here.
   If these are the words of one of your cold seeds, treat that seed as exposed: before

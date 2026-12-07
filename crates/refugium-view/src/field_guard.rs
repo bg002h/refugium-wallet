@@ -7,7 +7,7 @@
 //! `ms1` (either case, as BIP-93 writes it), whatever the checksum. Words:
 //! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=`,
 //! and each word loses the punctuation around it (`"bacon",` is `bacon`); a
-//! list's number at the start of a piece (`1.`, `2)`, `3`) neither counts nor
+//! list's number at the start of a piece (`1.`, `2)`, `3:`, `4`) neither counts nor
 //! breaks a run, and a piece of punctuation alone breaks it
 //! (architect-secmn-stops-rw-1206 E6). A refusal clears the field and says what already happened
 //! ([`SEED_RULE_TEXT`]). It runs on the field's whole text, so a run split
@@ -166,7 +166,7 @@ fn after_list_number(piece: &str) -> &str {
     if rest.len() == piece.len() || rest.is_empty() {
         return rest;
     }
-    rest.strip_prefix(['.', ')']).unwrap_or(piece)
+    rest.strip_prefix(['.', ')', ':']).unwrap_or(piece)
 }
 
 fn is_rule_space(c: char) -> bool {
