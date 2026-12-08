@@ -6,6 +6,12 @@ Run these tests on Linux with Bitcoin Core 31.1, Python 3.11+, bubblewrap with u
 
 Use `./run.sh fresh-pr` for the short run and `./run.sh fresh-nightly` for the coverage matrix. Individual surfaces have their own entry points. [Inputs, Linux prerequisites and replay instructions](fresh/README.md)
 
+## When it runs, and what a red run does
+
+The GitHub workflow `fresh-recovery.yml` runs the full matrix every night at 06:00 UTC, on manual dispatch, and on pull requests that touch the code, `third_party/`, this directory or the toolchain pins. Nightly and dispatched runs share one queue, and a pull request queues per branch, so two runs never overlap; a running job is never cancelled; a queued run is replaced by a newer one.
+
+A red nightly or dispatched run opens one issue labelled `fresh-recovery-red`, or adds a comment to the one already open. The text gives the run link, the event, the date, the tested revisions of all nine repositories and which of them changed since the last green run. The next green nightly or dispatched run closes that issue with a comment naming the run. The issue gates nothing: it only makes a red run visible. The logic is `alert.sh`, tested by `tests/alert-test.sh` (`bash ci/fresh-recovery/tests/alert-test.sh`). Each run uploads its revisions as the `fresh-revisions` artifact (90 days); `ci-fresh.sh` records the GUI and engraving checkouts beside the seven that `prepare.sh` records.
+
 ## Run it here
 
 From this directory, `./run.sh` runs the blind CLI spend, MR custody spend, verification contracts and the deterministic share-writer checks. It runs subsequent groups even after a failure and exits nonzero if any selected group fails. To also run the existing wallet recovery suite and all MR CLI Core spend tests:

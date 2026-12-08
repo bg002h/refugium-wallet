@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'crates/**'
+      - 'third_party/**'
       - 'Cargo.*'
       - 'ci/fresh-recovery/**'
       - 'ci/regtest/**'
@@ -22,6 +23,9 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: fresh-recovery-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
 jobs:
   recovery:
     # Use the same private Linux VM pool as CI. Fork PRs never execute here.
@@ -49,6 +53,7 @@ jobs:
             git -C "$suite" checkout --quiet --detach "$SUITE_REV"
           fi
           echo "DRILL_SUITE=$suite" >> "$GITHUB_ENV"
+          echo "FRESH_REVISIONS_OUT=$RUNNER_TEMP/fresh-revisions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.txt" >> "$GITHUB_ENV"
       - name: Build candidate and run recovery
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -86,3 +91,38 @@ jobs:
           fi
           nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c \
             ci/fresh-recovery/ci-fresh.sh "$mode" "${surfaces[@]}"
+      - name: Upload the tested revisions
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fresh-revisions
+          path: ${{ env.FRESH_REVISIONS_OUT }}
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
+  alert:
+    # A red nightly or dispatched run opens or updates the one fresh-recovery-red
+    # issue; the next green one closes it. Nothing is gated on it. GitHub-hosted,
+    # and it runs only the reviewed script from this repository's own checkout.
+    needs: recovery
+    if: always() && github.repository == 'bg002h/refugium-wallet' && github.event_name != 'pull_request' && github.event_name != 'workflow_call'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/fresh-recovery/alert.sh
+      - name: Open, update or close the fresh-recovery-red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ALERT_RESULT: ${{ needs.recovery.result }}
+          ALERT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_EVENT: ${{ github.event_name }}
+          ALERT_RUN_ID: ${{ github.run_id }}
+        run: bash ci/fresh-recovery/alert.sh

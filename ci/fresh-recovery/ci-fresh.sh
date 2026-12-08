@@ -11,7 +11,13 @@ if [[ $# == 0 ]]; then set -- cli wallet utility engraving; fi
 work=$(realpath -m "${FRESH_BUILD_ROOT:-$here/../.build}")
 mkdir -p "$work"
 stage=$(mktemp -d "$work/fresh-ci.XXXXXXXX")
-trap 'rm -rf -- "$stage"' EXIT
+# Copy the tested-revisions file out for the workflow's artifact, even on failure.
+save_revisions() {
+    if [[ -n ${FRESH_REVISIONS_OUT:-} && -n ${FIVE_TOOL_ENV:-} && -f $(dirname "$FIVE_TOOL_ENV")/source-revisions.txt ]]; then
+        cp -- "$(dirname "$FIVE_TOOL_ENV")/source-revisions.txt" "$FRESH_REVISIONS_OUT" || true
+    fi
+}
+trap 'save_revisions; rm -rf -- "$stage"' EXIT
 # An integrated wallet checkout carries the test-only GUI target. The CLI build
 # helper resolves the remaining product heads and prints its prepared manifest.
 export COORDINATOR_REPOS=${COORDINATOR_REPOS:-/scratch/code/shibboleth}
@@ -51,6 +57,8 @@ checkout() {
     git -C "$dest" cat-file -e "$rev^{commit}" 2>/dev/null ||
         git -C "$dest" fetch -q --depth 1 --no-tags "$url" "$rev"
     git -C "$dest" checkout -q --detach "$rev"
+    # prepare.sh records only its own seven repositories; record this one too.
+    printf '%s %s\n' "$rev" "$name" >> "$(dirname "$FIVE_TOOL_ENV")/source-revisions.txt"
 }
 for surface in "$@"; do
     case $surface in
