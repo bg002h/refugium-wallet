@@ -2120,6 +2120,13 @@ pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<V
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
+    // A folder opens only with backup semantics on Windows; without it the open fails with
+    // "Access is denied" before the regular-file check below can name it.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.custom_flags(windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS);
+    }
     let f = options.open(path)?;
     if !f.metadata()?.is_file() {
         return Err(std::io::Error::other("not a regular file"));
