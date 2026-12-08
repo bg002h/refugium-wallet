@@ -26,6 +26,13 @@ import pexpect
 
 REPO = Path(__file__).resolve().parents[1]
 PASSWORD = "public offline journey passphrase"
+# mr-sitting (mr#296) waits for Enter after the finalize result with this prompt.
+# Older mr-sitting builds never show it, so every use below tolerates its absence.
+FINALIZE_PROMPT = "Press Enter to write the hand-back and check the wallet."
+
+
+def finalize_prompt_shown(state):
+    return FINALIZE_PROMPT in state
 
 
 def executable(name, store_glob):
@@ -100,6 +107,23 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False, spend_kits
                 )
             if label in state:
                 return state
+            time.sleep(0.12)
+        raise RuntimeError(f"Did not reach {label!r}; private screen omitted")
+
+    def wait_through_finalize(label, limit=30):
+        """Like wait(), but presses Enter at mr-sitting's finalize prompt when shown."""
+        deadline = time.monotonic() + limit
+        while time.monotonic() < deadline:
+            state = screen()
+            if label in state:
+                return state
+            if finalize_prompt_shown(state):
+                keys("Enter")
+                # Let the screen move on so one prompt takes exactly one Enter.
+                gone = time.monotonic() + 5
+                while time.monotonic() < gone and finalize_prompt_shown(screen()):
+                    time.sleep(0.12)
+                continue
             time.sleep(0.12)
         raise RuntimeError(f"Did not reach {label!r}; private screen omitted")
 
@@ -318,7 +342,12 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False, spend_kits
             break
         if any(
             prompt in state
-            for prompt in ("press Enter to go on", "Enter  Continue", "verify: passed")
+            for prompt in (
+                "press Enter to go on",
+                "Enter  Continue",
+                "verify: passed",
+                FINALIZE_PROMPT,
+            )
         ):
             keys("Enter")
         else:
@@ -682,11 +711,11 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False, spend_kits
         collision.mkdir()
     keys("Enter")
     if layout == "draws":
-        wait("Public transfer pending")
+        wait_through_finalize("Public transfer pending")
         assert not list(work.glob("refugium-result-*.json"))
         collision.rmdir()
         keys("Enter")
-    wait("Press Enter to wipe")
+    wait_through_finalize("Press Enter to wipe")
     assert list(work.glob("refugium-result-*.json"))
     keys("Enter")
 
