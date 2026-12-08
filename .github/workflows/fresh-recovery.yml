@@ -8,6 +8,8 @@ on:
       - 'ci/fresh-recovery/**'
       - 'ci/regtest/**'
       - 'scripts/recovery-drill.sh'
+      - 'scripts/offline-sitting-journey.py'
+      - 'scripts/offline_sitting_gui.py'
       - 'rust-toolchain.toml'
       - '.cargo/**'
       - 'flake.*'
