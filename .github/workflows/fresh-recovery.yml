@@ -1,19 +1,5 @@
 name: Fresh wallet recovery
 on:
-  pull_request:
-    paths:
-      - 'crates/**'
-      - 'third_party/**'
-      - 'Cargo.*'
-      - 'ci/fresh-recovery/**'
-      - 'ci/regtest/**'
-      - 'scripts/recovery-drill.sh'
-      - 'scripts/offline-sitting-journey.py'
-      - 'scripts/offline_sitting_gui.py'
-      - 'rust-toolchain.toml'
-      - '.cargo/**'
-      - 'flake.*'
-      - '.github/workflows/fresh-recovery.yml'
   schedule:
     - cron: '0 6 * * *'
   workflow_dispatch:
@@ -26,11 +12,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fresh-recovery-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  # The pull_request terms below serve workflow_call callers' PRs (event_name is the caller's).
+  # A dispatch on a branch other than main gets its own per-ref group, apart from the main nightly.
+  group: fresh-recovery-${{ (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && github.ref || 'main' }}
   cancel-in-progress: false
 jobs:
   recovery:
     # Use the same private Linux VM pool as CI. Fork PRs never execute here.
+    # The pull_request terms serve workflow_call callers' PRs.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Linux, pool]
     timeout-minutes: 120
@@ -58,7 +47,6 @@ jobs:
           echo "FRESH_REVISIONS_OUT=$RUNNER_TEMP/fresh-revisions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.txt" >> "$GITHUB_ENV"
       - name: Build candidate and run recovery
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           DRILL_FETCH_LOCKED: '1'
           CARGO_PROFILE_TEST_DEBUG: '0'
           CARGO_PROFILE_DEV_DEBUG: '0'
@@ -77,15 +65,6 @@ jobs:
             mnemonic-key|descriptor-mnemonic|mnemonic-transaction) surfaces=(cli);;
             *) echo 'Unrecognized recovery test subject.' >&2; exit 2;;
           esac
-          if [[ $DRILL_SOURCE_PROJECT == refugium-wallet && -n $PR_BASE ]]; then
-            if git -C "$DRILL_SOURCE_TREE" diff --quiet "$PR_BASE" HEAD -- ci/fresh-recovery ci/regtest scripts/recovery-drill.sh flake.nix flake.lock rust-toolchain.toml .cargo .github/workflows/fresh-recovery.yml; then
-              surfaces=(wallet)
-            else
-              status=$?
-              [[ $status == 1 ]] || exit "$status"
-              surfaces=(cli wallet utility engraving)
-            fi
-          fi
           mode=pr
           if [[ $GITHUB_EVENT_NAME == schedule || $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
             mode=nightly
@@ -107,7 +86,7 @@ jobs:
     # issue; the next green one closes it. Nothing is gated on it. GitHub-hosted,
     # and it runs only the reviewed script from this repository's own checkout.
     needs: recovery
-    if: always() && github.repository == 'bg002h/refugium-wallet' && github.event_name != 'pull_request' && github.event_name != 'workflow_call'
+    if: always() && github.repository == 'bg002h/refugium-wallet' && github.event_name != 'pull_request' && github.event_name != 'workflow_call' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
