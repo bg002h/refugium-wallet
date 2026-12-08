@@ -121,6 +121,12 @@ pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String>
             use std::os::unix::fs::OpenOptionsExt;
             opts.custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW);
         }
+        // As in `read_regular_bounded`: a folder opens on Windows only with backup semantics.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            opts.custom_flags(windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS);
+        }
         let f = opts.open(path).map_err(|e| e.to_string())?;
         let md = f.metadata().map_err(|e| e.to_string())?;
         if !md.is_file() || md.len() != bytes.len() as u64 {
