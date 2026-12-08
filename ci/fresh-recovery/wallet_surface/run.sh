@@ -89,9 +89,10 @@ if [[ ${FRESH_MODE:-pr} == nightly ]]; then
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
-        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+)$' "$scratch/heir.log" || true
+        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log" || true
         echo 'FAIL approved owner/heir personal-photo spending drill' >&2
         exit 1
     fi
-    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+)$' "$scratch/heir.log"
+    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log") == 5 ]]
+    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log"
 fi

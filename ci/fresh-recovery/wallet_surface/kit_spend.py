@@ -330,7 +330,7 @@ def orchestrate(work):
         for d in ("chain", "requests", "signed"):
             (base / d).mkdir()
 
-        def phase(name, mounts):
+        def phase(name, mounts, swap=False):
             cmd = [
                 "bwrap",
                 "--unshare-all",
@@ -378,9 +378,11 @@ def orchestrate(work):
                 cmd.extend(["--ro-bind", str(p.resolve(strict=True)), "/tools/" + n])
             for mode, src, dest in mounts:
                 cmd.extend([mode, str(src), dest])
-            subprocess.run(
+            return subprocess.run(
                 [*cmd, "/usr/bin/python3", "/tools/runner.py", "--inside", name],
-                check=True,
+                check=not swap,
+                stderr=subprocess.PIPE if swap else None,
+                text=True,
             )
 
         (result,) = work.glob("refugium-result-*.json")
@@ -420,6 +422,30 @@ def orchestrate(work):
                 ],
             )
             (output / name).rename(base / "signed" / name)
+        for name, other in zip(PEOPLE, PEOPLE[::-1], strict=True):
+            output = base / (name + "-swapped")
+            output.mkdir()
+            node_dir = base / (name + "-swapped-node")
+            node_dir.mkdir()
+            refused = phase(
+                name,
+                [
+                    ("--bind", node_dir, "/node"),
+                    ("--ro-bind", work / (other + "-kit.png"), "/photo"),
+                    ("--ro-bind", base / "requests" / name, "/request"),
+                    ("--bind", output, "/out"),
+                ],
+                swap=True,
+            )
+            require(
+                refused.returncode != 0
+                and "wrong holder photograph" in refused.stderr
+                and not list(output.iterdir()),
+                f"{name} signed with {other}'s photograph",
+            )
+            print(
+                f"PASS {name} refused {other}'s photograph before signing", flush=True
+            )
         phase(
             "settle",
             [
