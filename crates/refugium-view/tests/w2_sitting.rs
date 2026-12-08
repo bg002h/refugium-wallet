@@ -5917,10 +5917,7 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
         Err(RESULT_CHECK_ASK.to_owned())
     );
     assert!(ex.m.minted().is_none());
-    assert_eq!(
-        ex.m.offline_result_check(),
-        Some(result_check_of(&packet))
-    );
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
     ex.m.confirm_offline_result_check();
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(

@@ -672,7 +672,11 @@ impl CreateModel {
     }
 
     /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
-    pub(super) fn import_offline(&mut self, packet: &Value, at_return_path: bool) -> Result<(), String> {
+    pub(super) fn import_offline(
+        &mut self,
+        packet: &Value,
+        at_return_path: bool,
+    ) -> Result<(), String> {
         let e = self.sitting.exported.clone().ok_or(INVALID)?;
         let a = e.approval.as_ref().ok_or(INVALID)?;
         let id = digest(packet);
@@ -722,7 +726,8 @@ impl CreateModel {
         if expected != *packet {
             return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
         }
-        let here = at_return_path && self.sitting.started_here.as_deref() == Some(digest(a).as_str());
+        let here =
+            at_return_path && self.sitting.started_here.as_deref() == Some(digest(a).as_str());
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());

@@ -2948,7 +2948,6 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
 
 // ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
 
-
 const TYPED_FIELD: &str = "Result SHA-256 from the verified offline screen or print";
 const MATCHES: &str = "The result check matches";
 
