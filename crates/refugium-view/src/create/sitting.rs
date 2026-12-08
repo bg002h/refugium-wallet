@@ -425,8 +425,9 @@ pub(super) struct State {
     pub(super) matched: Option<String>,
     /// The result that passed every automatic check and waits only for that comparison.
     pub(super) pending: Option<String>,
-    /// The approval whose sitting mr-gui started in a terminal on this computer, this session.
-    pub(super) started_here: Option<String>,
+    /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
+    /// result it delivered on this computer.
+    pub(super) runtime_dir: Option<PathBuf>,
     pub(super) platform: Option<Platform>,
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
@@ -1208,6 +1209,8 @@ impl CreateModel {
     /// holder chose. Called by the button, and by mr-gui's watch when the file appears (H-12).
     pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
         if let Some(result) = self.offline_return_path() {
+            // A check shown belongs to the file just read, never to an earlier one.
+            self.sitting.pending = None;
             let read = read_capped(from.unwrap_or(&result))
                 .map_err(|e| e.to_string())
                 .and_then(|v| {

@@ -338,9 +338,6 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
                 let warn = matches!(l, Launch::EndedEarly(_) | Launch::SpawnError(_));
                 match plate {
                     None => {
-                        if matches!(l, Launch::Started) {
-                            ctl.model.offline_sitting_started_here();
-                        }
                         ctl.sit.start =
                             sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
                     }
@@ -1033,6 +1030,8 @@ fn read_from(app: &AppWindow, c: &Shared, from: Option<PathBuf>) {
     } else {
         from
     };
+    let run = guard.sit.env.runtime_dir();
+    guard.model.set_runtime_dir(run);
     let model = &mut guard.model;
     let out = std::thread::scope(|s| {
         std::thread::Builder::new()

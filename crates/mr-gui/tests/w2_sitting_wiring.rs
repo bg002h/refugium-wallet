@@ -3015,40 +3015,14 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
 }
 
-/// RC-6: mr-gui started the sitting in a terminal on this computer: the result is read and
-/// the wallet made with no press at all.
+/// RC-6: the sitting ran on this computer: mr-sitting marked the result it delivered in the
+/// session's runtime folder (mr-gui's `XDG_RUNTIME_DIR`), so the result is read and the wallet
+/// made with no press at all.
 #[test]
-fn w2_wire_rc6_started_here_finds_the_wallet_by_itself() {
-    let r = rig_with_example(Platform::Linux);
-    let (d, stubs) = (TempDir::new(), TempDir::new());
-    script(&stubs.0, "x-terminal-emulator", TERMINAL);
-    script(&stubs.0, "mr-sitting", MR_SITTING);
-    r.create.set_env(stub_env(&stubs.0));
-    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+fn w2_wire_rc6_a_result_delivered_here_finds_the_wallet_by_itself() {
+    let (r, dirs) = launched_rig(TERMINAL);
     let b = r.app.global::<CreateBridge>();
-    b.invoke_export_plan();
-    assert!(b.get_sitting_guide_open());
-    let (h, t) = (
-        b.get_offline_height().to_string(),
-        b.get_offline_time().to_string(),
-    );
-    b.invoke_review_offline(h.into(), t.into());
-    b.invoke_approve_offline();
-    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
-    r.app
-        .global::<ShellBridge>()
-        .invoke_navigate(Route::CreateSetup);
-    let sat = stubs.0.join("sit.argv");
-    assert!(
-        run_until(&r.app, 8, move |_| sat.is_file()),
-        "the stub sitting did not start"
-    );
-    settle(&r.app);
-    b.invoke_set_sibling(true);
-    for word in b.get_first_words().iter() {
-        b.invoke_toggle_first_word(word.letter);
-    }
-    write_result(&r);
+    write_marked_result(&r, &dirs[2].0);
     assert!(
         run_until(&r.app, 8, |a| a.global::<CreateBridge>().get_minted()),
         "the watch did not make the wallet by itself: {}",
@@ -3184,6 +3158,25 @@ fn assert_compared(r: &Rig, packet: &serde_json::Value, why: &str) {
         &r.app,
         &format!("Result check: {}", result_check_of(packet))
     ));
+}
+
+/// What mr-sitting does when it delivers on this computer: the mark in the runtime folder
+/// first, then the result where the watch looks.
+fn write_marked_result(r: &Rig, run: &Path) -> serde_json::Value {
+    use sha2::Digest;
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let packet = CreateModel::offline_request(&a, Some(&handback_for(&plan, &[]))).unwrap();
+    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let mark = path.with_extension("sha256");
+    std::fs::write(run.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    std::fs::write(&path, packet.to_string()).unwrap();
+    packet
 }
 
 /// RC-8 (C-1): mr-gui launched this approval's sitting in a local terminal, which ended; the

@@ -5917,6 +5917,18 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
         Err(RESULT_CHECK_ASK.to_owned())
     );
     assert!(ex.m.minted().is_none());
+    let (cin, _) = ex.m.sit_command().unwrap().closing.unwrap();
+    for f in [
+        cin.with_extension("kits.json"),
+        cin.with_extension("holder-kits.json"),
+        cin.clone(),
+    ] {
+        assert!(
+            !f.exists(),
+            "{} was published before the comparison",
+            f.display()
+        );
+    }
     assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
     ex.m.confirm_offline_result_check();
     ex.m.import_offline_result(&packet).unwrap();
@@ -5946,14 +5958,46 @@ fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
     );
     assert!(ex.m.minted().is_none());
     assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&other)));
+    // A later import refused for another reason leaves no check on screen.
+    ex.m.set_sibling_tick(false);
+    assert!(
+        ex.m.import_offline_result(&other)
+            .unwrap_err()
+            .starts_with("Confirm the other-cards check")
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
 }
 
-/// RC-3: when mr-gui started this approval's sitting on this computer, the result at its own
-/// path is read with no comparison (nothing to compare: one computer, one source).
+/// A private folder standing for `$XDG_RUNTIME_DIR`.
+#[cfg(unix)]
+fn private_run(d: &TempDir) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let run = d.0.join("run");
+    std::fs::create_dir(&run).unwrap();
+    std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o700)).unwrap();
+    run
+}
+
+/// The mark mr-sitting leaves in the runtime folder when it delivers `packet` on this computer:
+/// `refugium-result-<approval>.sha256` holding the result's SHA-256.
+#[cfg(unix)]
+fn mark_delivered(run: &std::path::Path, ex: &CreateModel, packet: &serde_json::Value) {
+    use sha2::Digest;
+    let name = ex.offline_return_path().unwrap().with_extension("sha256");
+    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+}
+
+/// RC-3: a result mr-sitting delivered on this computer (its mark in this session's private
+/// runtime folder names this approval and this exact result) is read at the return path with no
+/// comparison: one computer, one source.
+#[cfg(unix)]
 #[test]
-fn rc3_a_sitting_started_here_is_read_by_itself() {
-    let (mut ex, _d, packet) = import_rig(200000);
-    ex.m.offline_sitting_started_here();
+fn rc3_a_result_delivered_here_is_read_by_itself() {
+    let (mut ex, d, packet) = import_rig(200000);
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
     std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
     assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
     assert_eq!(
@@ -5962,11 +6006,14 @@ fn rc3_a_sitting_started_here_is_read_by_itself() {
     );
 }
 
-/// RC-4: a result file the holder chose elsewhere is compared even after a local start.
+/// RC-4: a result file the holder chose elsewhere is compared even when marked delivered here.
+#[cfg(unix)]
 #[test]
 fn rc4_a_chosen_result_file_is_still_compared() {
     let (mut ex, d, packet) = import_rig(200000);
-    ex.m.offline_sitting_started_here();
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
     let chosen = d.0.join("copied-result.json");
     std::fs::write(&chosen, packet.to_string()).unwrap();
     assert_eq!(
@@ -5994,4 +6041,45 @@ fn rc9_a_failed_read_clears_the_waiting_result_check() {
         ReadOutcome::Refused("Expected the complete offline result JSON file.".to_owned())
     );
     assert_eq!(ex.m.offline_result_check(), None);
+}
+
+/// RC-10 (in place of s2 I-2's row): a mark vouches for its one result only: another result for
+/// the same approval (the sitting run again on another computer, a swapped drive) is compared.
+#[cfg(unix)]
+#[test]
+fn rc10_a_mark_vouches_only_for_its_own_result() {
+    let (mut ex, d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    assert_ne!(result_check_of(&other), result_check_of(&packet));
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &other);
+    ex.m.set_runtime_dir(Some(run));
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
+}
+
+/// RC-11: a mark in a folder other users can write proves nothing about this computer's sitting.
+#[cfg(unix)]
+#[test]
+fn rc11_a_mark_in_a_shared_folder_is_not_trusted() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut ex, d, packet) = import_rig(200000);
+    let run = private_run(&d);
+    std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o1777)).unwrap();
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
 }

@@ -14,6 +14,31 @@ pub(super) fn digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
 }
 
+/// Whether mr-sitting marked result `id` of approval `approval` as delivered on this computer:
+/// `<runtime>/refugium-result-<approval>.sha256` holds the result's SHA-256, in a folder of this
+/// user that no other user can write. A result that crossed from another computer has no such
+/// mark here, whatever terminal mr-gui launched (architect-handback-c1-1208).
+#[cfg(unix)]
+fn delivered_here(runtime: Option<&Path>, approval: &str, id: &str) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    // SAFETY: `geteuid` has no preconditions.
+    let me = unsafe { libc::geteuid() };
+    let Some(dir) = runtime.filter(|d| d.is_absolute()) else {
+        return false;
+    };
+    let mark = dir.join(format!("refugium-result-{approval}.sha256"));
+    std::fs::metadata(dir).is_ok_and(|m| m.is_dir() && m.uid() == me && m.mode() & 0o022 == 0)
+        && std::fs::symlink_metadata(&mark)
+            .is_ok_and(|m| m.is_file() && m.uid() == me && m.len() <= 80)
+        && std::fs::read_to_string(&mark).is_ok_and(|s| s.trim_end() == id)
+}
+
+/// Not Unix: mr-sitting does not run here, so every result came from another computer.
+#[cfg(not(unix))]
+fn delivered_here(_: Option<&Path>, _: &str, _: &str) -> bool {
+    false
+}
+
 pub(super) fn filename(value: &Value) -> String {
     format!("refugium-approval-{}.json", digest(value))
 }
@@ -453,6 +478,7 @@ impl CreateModel {
         let path = frozen.approve_offline_chain(&r)?;
         self.sitting.exported = frozen.sitting.exported;
         self.sitting.superseded = frozen.sitting.superseded;
+        self.forget_result_check();
         Ok(path)
     }
 
@@ -641,10 +667,11 @@ impl CreateModel {
         self.sitting.exported.as_ref()?.approval.as_ref()
     }
 
-    /// mr-gui started this approval's sitting in a terminal on this computer: its result at the
-    /// return path needs no comparison (one computer is one source).
-    pub fn offline_sitting_started_here(&mut self) {
-        self.sitting.started_here = self.retained_offline_approval().map(digest);
+    /// This session's private runtime folder (`$XDG_RUNTIME_DIR`, as mr-gui passes it to the
+    /// sitting): mr-sitting marks there the result it delivered on this computer, and the import
+    /// takes a marked result at the return path with no comparison (one computer, one source).
+    pub fn set_runtime_dir(&mut self, dir: Option<PathBuf>) {
+        self.sitting.runtime_dir = dir;
     }
 
     /// The result check waiting for the holder's comparison, as `xxxx xxxx xxxx xxxx`.
@@ -663,7 +690,6 @@ impl CreateModel {
     pub(super) fn forget_result_check(&mut self) {
         self.sitting.matched = None;
         self.sitting.pending = None;
-        self.sitting.started_here = None;
     }
 
     /// Reproduce the wallet from the locally retained authorization before accepting a return.
@@ -727,7 +753,7 @@ impl CreateModel {
             return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
         }
         let here =
-            at_return_path && self.sitting.started_here.as_deref() == Some(digest(a).as_str());
+            at_return_path && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());
