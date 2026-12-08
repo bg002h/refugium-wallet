@@ -13,7 +13,7 @@ cat > "$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
-    "issue list") printf '%s\n' "${OPEN_ISSUE:-}";;
+    "issue list") [[ " $* " == *" --label fresh-recovery-red "* && " $* " == *" --state open "* ]] && printf '%s\n' "${OPEN_ISSUE:-}";;
     "issue create") if [[ -n ${2:-} ]]; then
         while (( $# )); do [[ $1 == --body-file ]] && cp "$2" "$GH_BODY"; shift; done; fi;;
     "issue comment") while (( $# )); do [[ $1 == --body-file ]] && cp "$2" "$GH_BODY"; shift; done;;

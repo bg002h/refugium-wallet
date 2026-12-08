@@ -8,7 +8,7 @@ Use `./run.sh fresh-pr` for the short run and `./run.sh fresh-nightly` for the c
 
 ## When it runs, and what a red run does
 
-The GitHub workflow `fresh-recovery.yml` runs the full matrix every night at 06:00 UTC, on manual dispatch, and on pull requests that touch the code, `third_party/`, this directory or the toolchain pins. Nightly and dispatched runs share one queue, and a pull request queues per branch, so two runs never overlap and none is cancelled.
+The GitHub workflow `fresh-recovery.yml` runs the full matrix every night at 06:00 UTC, on manual dispatch, and on pull requests that touch the code, `third_party/`, this directory or the toolchain pins. Nightly and dispatched runs share one queue, and a pull request queues per branch, so two runs never overlap; a running job is never cancelled; a queued run is replaced by a newer one.
 
 A red nightly or dispatched run opens one issue labelled `fresh-recovery-red`, or adds a comment to the one already open. The text gives the run link, the event, the date, the tested revisions of all nine repositories and which of them changed since the last green run. The next green nightly or dispatched run closes that issue with a comment naming the run. The issue gates nothing: it only makes a red run visible. The logic is `alert.sh`, tested by `tests/alert-test.sh` (`bash ci/fresh-recovery/tests/alert-test.sh`). Each run uploads its revisions as the `fresh-revisions` artifact (90 days); `ci-fresh.sh` records the GUI and engraving checkouts beside the seven that `prepare.sh` records.
 
