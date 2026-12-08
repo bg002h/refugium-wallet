@@ -33,13 +33,16 @@ for name in MD MK MS MNEMONIC MT MR MR_SITTING; do
     if [[ -f $path ]]; then printf '%s %s\n' "$name" "$(sha256sum < "$path" | cut -d' ' -f1)"; fi
 done
 status=0
+personal_kits=false
 for surface in "$@"; do
     case $surface in
         cli)
             args=()
-            if [[ $mode == nightly ]]; then args+=(--nightly); fi
+            if [[ $mode == nightly ]]; then args+=(--nightly); personal_kits=true; fi
             cmd=(python3 "$root/fresh_cli.py" "${args[@]}");;
-        wallet) cmd=(bash "$root/wallet_surface/run.sh");;
+        wallet)
+            cmd=(bash "$root/wallet_surface/run.sh" --wallet-cases-only)
+            if [[ $mode == nightly ]]; then personal_kits=true; fi;;
         utility) cmd=(bash "$root/utility_surface/run.sh");;
         engraving) cmd=(bash "$root/engraving_surface/run.sh");;
         *) printf 'Unknown surface\n' >&2; exit 2;;
@@ -49,4 +52,14 @@ for surface in "$@"; do
         status=1
     fi
 done
+# Both surfaces use the same fresh optical sitting. Run it once, including
+# when nightly CLI is selected alone or a preceding surface failed.
+if [[ $personal_kits == true ]]; then
+    if bash "$root/wallet_surface/run.sh" --personal-kits-only; then
+        echo 'PASS fresh personal-kit recovery and blind CLI discovery'
+    else
+        echo 'FAIL fresh personal-kit recovery and blind CLI discovery' >&2
+        status=1
+    fi
+fi
 exit "$status"
