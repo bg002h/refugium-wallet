@@ -5975,3 +5975,23 @@ fn rc4_a_chosen_result_file_is_still_compared() {
     );
     assert!(ex.m.minted().is_none());
 }
+
+/// RC-9 (s1 M-2): a read that fails before the import clears the waiting result check, so step 5
+/// never shows an earlier file's check and button beside another refusal.
+#[test]
+fn rc9_a_failed_read_clears_the_waiting_result_check() {
+    let (mut ex, d, packet) = import_rig(200000);
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
+    let broken = d.0.join("broken-result.json");
+    std::fs::write(&broken, "{").unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&broken)),
+        ReadOutcome::Refused("Expected the complete offline result JSON file.".to_owned())
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
+}

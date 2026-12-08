@@ -3094,3 +3094,125 @@ fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
         b.get_handback_refusal()
     );
 }
+
+// ---- architect-handback-c1-1208: no launch vouches for a result (rw#269 review C-1) ----
+
+/// A terminal stub that runs the sitting command, then stays open `secs` seconds and leaves
+/// `term.done` when it closes.
+fn terminal_open_for(secs: u32) -> String {
+    format!(
+        r#"d=$(dirname "$0")
+printf '%s\n' "$@" > "$d/term.argv"
+shift
+printf '\n' | "$@" > "$d/term.out" 2>/dev/null
+s=$?
+sleep {secs}
+: > "$d/term.done"
+exit $s"#
+    )
+}
+
+/// A private folder, as `$XDG_RUNTIME_DIR` is.
+fn private_run() -> TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    let d = TempDir::new();
+    std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o700)).unwrap();
+    d
+}
+
+/// `stub_env` plus the session's private runtime folder, which mr-gui passes on to the terminal.
+fn stub_env_run(stubs: &Path, run: &Path) -> EnvSnapshot {
+    let _ = stub_env(stubs);
+    EnvSnapshot::from_pairs([
+        (
+            "PATH".to_owned(),
+            OsString::from(format!("{}:/usr/bin:/bin", stubs.display())),
+        ),
+        ("XDG_RUNTIME_DIR".to_owned(), run.as_os_str().to_owned()),
+    ])
+}
+
+/// A Linux export and approval whose sitting mr-gui launched in the stub `terminal` (the launch
+/// has been handled), with every tick the import needs set. Returns the rig and its folders
+/// (export, stubs, runtime).
+fn launched_rig(terminal: &str) -> (Rig, [TempDir; 3]) {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs, run) = (TempDir::new(), TempDir::new(), private_run());
+    script(&stubs.0, "x-terminal-emulator", terminal);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env_run(&stubs.0, &run.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let sat = stubs.0.join("sit.argv");
+    assert!(
+        run_until(&r.app, 8, move |_| sat.is_file()),
+        "the stub sitting did not start"
+    );
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    (r, [d, stubs, run])
+}
+
+/// The result was compared, not imported: its check and the one button show, nothing minted.
+fn assert_compared(r: &Rig, packet: &serde_json::Value, why: &str) {
+    let b = r.app.global::<CreateBridge>();
+    assert!(
+        run_until(&r.app, 8, |a| {
+            common::has_label(a, MATCHES) || a.global::<CreateBridge>().get_minted()
+        }),
+        "the watch did not read the result: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    assert!(!b.get_minted(), "{why}");
+    assert!(common::has_label(
+        &r.app,
+        &format!("Result check: {}", result_check_of(packet))
+    ));
+}
+
+/// RC-8 (C-1): mr-gui launched this approval's sitting in a local terminal, which ended; the
+/// result that then arrives at the same return path (a drive the offline computer wrote,
+/// remounted at the same path) is compared, not imported.
+#[test]
+fn w2_wire_rc8_a_launched_terminal_does_not_vouch_for_a_result() {
+    let (r, _dirs) = launched_rig(TERMINAL);
+    let packet = write_result(&r);
+    assert_compared(
+        &r,
+        &packet,
+        "a result that arrived after a local launch was imported with no comparison",
+    );
+}
+
+/// RC-12 (C-1, s1's option (a)): the local terminal is still open when the result arrives;
+/// that proves nothing about where the result was made, so it is compared too.
+#[test]
+fn w2_wire_rc12_an_open_local_terminal_does_not_vouch_for_a_result() {
+    let (r, dirs) = launched_rig(&terminal_open_for(20));
+    let packet = write_result(&r);
+    assert_compared(
+        &r,
+        &packet,
+        "a result that arrived while a local terminal was open was imported with no comparison",
+    );
+    assert!(
+        !dirs[1].0.join("term.done").exists(),
+        "the terminal was still open when the result was read"
+    );
+}
