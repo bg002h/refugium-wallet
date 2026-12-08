@@ -12,6 +12,19 @@ The GitHub workflow `fresh-recovery.yml` runs the full matrix nightly (06:00 UTC
 
 A red nightly or dispatched run opens one issue labelled `fresh-recovery-red`, or adds a comment to the one already open. The text gives the run link, the event, the date, the tested revisions of all nine repositories and which of them changed since the last green run. The next green nightly or dispatched run closes that issue with a comment naming the run. The issue gates nothing: it only makes a red run visible. The logic is `alert.sh`, tested by `tests/alert-test.sh` (`bash ci/fresh-recovery/tests/alert-test.sh`). Each run uploads its revisions as the `fresh-revisions` artifact (90 days); `ci-fresh.sh` records the GUI and engraving checkouts beside the seven that `prepare.sh` records.
 
+## Nightly GUI backup journey
+
+**GUI backup journey** runs separately at 06:30 UTC and supports manual dispatch. A failed user journey makes that workflow red. It has no pull request or release trigger. From the wallet repository root, replay the checked-out commit with:
+
+```sh
+DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" \
+  nix develop .#fresh-recovery -c ci/fresh-recovery/ci-fresh.sh nightly gui-journey
+```
+
+The production GUI creates Brian and Liz’s wallet and launches the sitting. After the creator and personal photos verify, the test follows the original window through handback to Receive. Two clean GUI profiles recover the same wallet from the photo. One receives only public key plates, the wallet card and public checks. For the other, the offline helper reconstructs the public transfer from seed plates and the wallet card. Each Receive screen must display the first external address derived independently by Bitcoin Core from the issued accounts and the owner-and-heir policy. Closing and reopening the created wallet fails the creation case.
+
+The spending case funds the displayed address on a private signet, then uses Send to build and save a payment. Each signer gets the exact unsigned transaction and its own photographed kit. Core checks the owner’s signed payment for mempool acceptance. The heir must independently finalize the payment with the required absolute locktime. The separate CLI regtest drill exercises chain maturity and confirmation. Raw photos, scanner input and payment files stay in temporary RAM directories.
+
 ## Run it here
 
 From this directory, `./run.sh` runs the blind CLI spend, MR custody spend, verification contracts and the deterministic share-writer checks. It runs subsequent groups even after a failure and exits nonzero if any selected group fails. To also run the existing wallet recovery suite and all MR CLI Core spend tests:

@@ -42,7 +42,16 @@ def executable(name, store_glob):
     return str(found)
 
 
-def run(work, binaries, layout, cleanup, public_demo=None, gui=False, spend_kits=False):
+def run(
+    work,
+    binaries,
+    layout,
+    cleanup,
+    public_demo=None,
+    gui=False,
+    spend_kits=False,
+    visible_wallet=False,
+):
     # Only the isolated public drill can export screenshots. The regular drill
     # keeps its independently generated test secrets inside the temporary directory.
     preset = layout == "brian-liz"
@@ -892,6 +901,11 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False, spend_kits
         print(
             "Public-only scanner required independent checks and refused a mismatched seat without writing a kit."
         )
+    if visible_wallet:
+        from visible_wallet_journey import journeys
+
+        journeys(window, work, binaries, xvfb, xdotool)
+        return
     if window:
         window.accept()
     desktop()
@@ -946,7 +960,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Spend regtest funds from each captured personal kit in isolation.",
     )
+    parser.add_argument(
+        "--visible-wallet",
+        action="store_true",
+        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.",
+    )
     args = parser.parse_args()
+    if args.visible_wallet:
+        args.spend_kits = True
     if args.spend_kits and not args.gui:
         parser.error("--spend-kits requires the real --gui journey")
 
@@ -966,4 +987,5 @@ if __name__ == "__main__":
             args.public_demo_dir.resolve() if args.public_demo_dir else None,
             args.gui,
             args.spend_kits,
+            args.visible_wallet,
         )

@@ -40,6 +40,7 @@ for surface in "$@"; do
             args=()
             if [[ $mode == nightly ]]; then args+=(--nightly); personal_kits=true; fi
             cmd=(python3 "$root/fresh_cli.py" "${args[@]}");;
+        gui-journey) cmd=(bash "$root/wallet_surface/run.sh" --visible-wallet-only);;
         wallet)
             cmd=(bash "$root/wallet_surface/run.sh" --wallet-cases-only)
             if [[ $mode == nightly ]]; then personal_kits=true; fi;;

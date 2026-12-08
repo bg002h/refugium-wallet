@@ -118,11 +118,7 @@ def fund():
     rpc("generatetodescriptor", 99, "raw(6a)")
 
 
-def read_photo(name):
-    xml = run(["/tools/zbarimg", "--quiet", "--xml", "/photo"]).stdout
-    codes = [
-        elem.text for elem in ET.fromstring(xml).iter() if elem.tag.endswith("}data")
-    ]
+def sheet_manifest(codes):
     parts = {}
     for code in codes:
         if code.startswith("refugium-sheet-v1 "):
@@ -140,7 +136,15 @@ def read_photo(name):
         all(p[:2] == (digest, len(parts)) for p in parts.values()),
         "kit manifest checksum",
     )
-    manifest = json.loads(raw)
+    return json.loads(raw)
+
+
+def read_photo(name):
+    xml = run(["/tools/zbarimg", "--quiet", "--xml", "/photo"]).stdout
+    codes = [
+        elem.text for elem in ET.fromstring(xml).iter() if elem.tag.endswith("}data")
+    ]
+    manifest = sheet_manifest(codes)
     require(
         manifest["scope"] == "holder"
         and manifest["holder"]
@@ -474,7 +478,7 @@ def settle():
     )
 
 
-def orchestrate(work):
+def orchestrate(work, gui_request=None, holder=None):
     tools = {n: Path(os.environ["CORE_BIN"]) / n for n in ("bitcoind", "bitcoin-cli")}
     tools.update({n.lower(): Path(os.environ[n]) for n in ("MS", "MR", "MNEMONIC")})
     tools["zbarimg"] = Path(shutil.which("zbarimg"))
@@ -537,6 +541,19 @@ def orchestrate(work):
                 stderr=subprocess.PIPE if swap else None,
                 text=True,
             )
+
+        if gui_request is not None:
+            require(holder in PEOPLE, "unknown GUI signer")
+            phase(
+                "gui-" + holder,
+                [
+                    ("--bind", base / "chain", "/node"),
+                    ("--ro-bind", work / (holder + "-kit.png"), "/photo"),
+                    ("--ro-bind", gui_request, "/request"),
+                    ("--bind", base / "signed", "/out"),
+                ],
+            )
+            return (base / "signed" / holder).read_text()
 
         (result,) = work.glob("refugium-result-*.json")
         bindings = re.findall(
@@ -644,6 +661,36 @@ if __name__ == "__main__":
                 discover()
             elif name == "fund":
                 fund()
+            elif name in ("gui-Brian", "gui-Liz"):
+                holder = name.removeprefix("gui-")
+                packet = Path("/request").read_text()
+                # The unsigned transaction comes unchanged from the GUI. The only
+                # signing input mounted here is one photographed personal kit.
+                decoded = rpc("decodepsbt", packet)
+                require(
+                    all(
+                        not set(i).intersection(
+                            {
+                                "partial_signatures",
+                                "final_scriptwitness",
+                                "final_scriptsig",
+                            }
+                        )
+                        for i in decoded["inputs"]
+                    ),
+                    "GUI payment was already signed",
+                )
+                result = rpc(
+                    "descriptorprocesspsbt",
+                    packet,
+                    descriptors(holder),
+                    "DEFAULT",
+                    True,
+                    False,
+                )
+                final = rpc("finalizepsbt", result["psbt"])
+                require(final["complete"], "kit cannot finalize the GUI payment")
+                Path("/out", holder).write_text(final["hex"])
             elif name == "settle":
                 settle()
             else:
