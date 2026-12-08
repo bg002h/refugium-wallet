@@ -72,14 +72,14 @@ for surface in "$@"; do
             git -C "$stage/mnemonic-engrave" submodule update --init --depth 1 -- third_party/seedhammer
             export ENGRAVE_TOOLS="$stage/engrave-bin"
             "$here/engraving_surface/prepare.sh" "$stage/mnemonic-engrave" "$ENGRAVE_TOOLS";;
-        wallet)
+        wallet|cli)
+            if [[ $surface == cli && $mode != nightly ]]; then continue; fi
             if [[ -f $WALLET_DRILL_SRC/crates/mr-gui/tests/w2_sitting_wiring/fresh.rs ]]; then
                 export FRESH_WALLET_SRC="$WALLET_DRILL_SRC"
             else
                 FRESH_WALLET_SRC=$("$here/wallet_surface/prepare-head.sh" "$WALLET_DRILL_SRC")
                 export FRESH_WALLET_SRC
             fi;;
-        cli) ;;
         *) exit 2;;
     esac
 done

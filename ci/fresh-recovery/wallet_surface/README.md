@@ -24,3 +24,10 @@ Replay the wallet surface from a clean checkout on the private Linux runner:
 DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" \
   nix develop .#fresh-recovery -c ci/fresh-recovery/ci-fresh.sh nightly wallet
 ```
+
+
+### Blind CLI discovery from Liz’s kit
+
+Selecting `nightly cli` or `nightly wallet` runs the personal-kit journey once. A separate issuer funds a random change index from 1,000 through 1,999 and retains the expected outpoint. Liz receives only her freshly captured kit photo and a clean copy of the public chain at that block. She runs `mr export` for the Refugium wallet. Both the main scan and its end-of-window probe must finish empty before the drill follows the printed next-window instruction. The heir derives the matching signing descriptor, builds a payment from the discovered coin, and signs it. The issuing node compares the outpoint, amount, change address and index to its own record and confirms the payment after the heir lock matures.
+
+The test exercises one additional 1,000-address window. An empty window can also precede funds farther away. The scenario excludes auxiliary BIP85 child wallets.

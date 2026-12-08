@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 import re
+import secrets
+import shlex
 import shutil
 import subprocess
 import sys
@@ -71,20 +73,33 @@ def payment_request(vin, locktime):
     return rpc("utxoupdatepsbt", unsigned)
 
 
+def issued_address(accounts, branch, index):
+    owner, heir = [f"{key}/{branch}/{index}" for key in accounts]
+    desc = f"wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({HEIGHT}))))"
+    (addr,) = rpc("deriveaddresses", rpc("getdescriptorinfo", desc)["descriptor"])
+    return addr
+
+
+def fund_blind():
+    require(rpc("getblockcount") == 0, "blind issuer needs a fresh chain")
+    accounts = json.loads(Path("/issued").read_text())
+    index = 1000 + secrets.randbelow(1000)
+    address = issued_address(accounts, 1, index)
+    block = rpc("generateblock", f"addr({address})", [])["hash"]
+    coin = rpc("getblock", block, 2)["tx"][0]
+    (out,) = [v for v in coin["vout"] if v["scriptPubKey"].get("address") == address]
+    Path("/out/oracle").write_text(
+        json.dumps([coin["txid"], out["n"], address, index, out["value"]])
+    )
+
+
 def fund():
     # The issuer funds the advertised preset directly from the two public
     # account keys bound into the GUI-accepted handback. It never reads a photo.
     accounts = json.loads(Path("/issued").read_text())
-    addresses = []
-    for branch in (0, 1):
-        owner, heir = [f"{key}/{branch}/1" for key in accounts]
-        desc = f"wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({HEIGHT}))))"
-        (address,) = rpc(
-            "deriveaddresses", rpc("getdescriptorinfo", desc)["descriptor"]
-        )
-        addresses.append(address)
+    addresses = [issued_address(accounts, branch, 1) for branch in (0, 1)]
     require(len(set(addresses)) == 2, "duplicate issued addresses")
-    require(rpc("getblockcount") == 0, "funding node must be fresh")
+    require(rpc("getblockcount") == 1, "expected only the blind funding block")
     for name, addr in zip(PEOPLE, addresses, strict=True):
         block = rpc("generateblock", f"addr({addr})", [])["hash"]
         coin = rpc("getblock", block, 2)["tx"][0]
@@ -100,7 +115,7 @@ def fund():
         if name == "Liz":
             packet["early"] = payment_request(vin, 0)
         Path("/out", name).write_text(json.dumps(packet))
-    rpc("generatetodescriptor", 100, "raw(6a)")
+    rpc("generatetodescriptor", 99, "raw(6a)")
 
 
 def read_photo(name):
@@ -153,7 +168,7 @@ def read_photo(name):
     return manifest["public_records"], phrase
 
 
-def descriptors(name):
+def kit_inputs(name):
     rows, phrase = read_photo(name)
     cards = [r for r in rows if r.startswith("mr1")]
     require(cards, "personal kit lacks wallet card")
@@ -166,6 +181,14 @@ def descriptors(name):
     checks = [
         arg for row in rows if row.startswith("--seat-check ") for arg in row.split()
     ]
+    common = [*cards, "--seeds", "-"]
+    if bound:
+        common.extend(["--keys", *bound])
+    return [*common, *checks], phrase
+
+
+def descriptors(name):
+    common, phrase = kit_inputs(name)
     args = [
         "/tools/mr",
         "member",
@@ -180,14 +203,14 @@ def descriptors(name):
         "--time",
         "1700000000",
         "--for-spend",
-        *cards,
-        "--seeds",
-        "-",
+        *common,
     ]
-    if bound:
-        args.extend(["--keys", *bound])
-    records = json.loads(run([*args, *checks], phrase + "\n\n").stdout)
+    records = json.loads(run(args, phrase + "\n\n").stdout)
     require(len(records) == 2, "personal kit must reconstruct receive and change")
+    return signing_records(name, phrase, [rec["desc"] for rec in records], [0, 1])
+
+
+def signing_records(name, phrase, descriptors, span):
     seat = PEOPLE.index(name)
 
     def derive(kind):
@@ -212,8 +235,8 @@ def descriptors(name):
 
     pub, prv = derive("xpub"), derive("xprv")
     private = []
-    for rec in records:
-        desc = rec["desc"].split("#")[0]
+    for descriptor in descriptors:
+        desc = descriptor.split("#")[0]
         require(f"after({HEIGHT})" in desc, "unexpected heir lock in recovered wallet")
         matches = [
             k
@@ -225,7 +248,7 @@ def descriptors(name):
         private.append(
             {
                 "desc": signed + "#" + rpc("getdescriptorinfo", signed)["checksum"],
-                "range": [0, 1],
+                "range": span,
             }
         )
     return private
@@ -276,6 +299,113 @@ def sign(name):
     Path("/out", name).write_text(final["hex"])
 
 
+def scan_window(text, window):
+    """Run only the scantxoutset calls printed by mr, including every probe."""
+    hits = {}
+    candidates = set()
+    kinds = set()
+    lo = window * 1000
+    for line in text.splitlines():
+        if not line.startswith("printf "):
+            continue
+        words = shlex.split(line)
+        require(
+            words[:2] == ["printf", "%s\\n"]
+            and words[3:]
+            == ["|", "bitcoin-cli", "-regtest", "-stdin", "scantxoutset", "start"],
+            "unexpected export scan command",
+        )
+        objects = json.loads(words[2])
+        require(
+            objects
+            and all(
+                o["range"] in ([lo, lo + 999], [lo + 900, lo + 999]) for o in objects
+            ),
+            "export printed an unexpected scan range",
+        )
+        kinds.update(tuple(o["range"]) for o in objects)
+        result = rpc("scantxoutset", "start", objects)
+        require(result["success"], "Core did not finish the scan")
+        for coin in result["unspents"]:
+            hits[(coin["txid"], coin["vout"])] = coin
+            candidates.update(o["desc"] for o in objects)
+    require(
+        kinds == {(lo, lo + 999), (lo + 900, lo + 999)}, "missing main or probe scan"
+    )
+    return list(hits.values()), candidates
+
+
+def discover():
+    common, phrase = kit_inputs("Liz")
+    tip = rpc("getblockchaininfo")
+    # The task concerns the issued Refugium wallet, not auxiliary BIP85 child wallets.
+    args = [
+        "/tools/mr",
+        "export",
+        "--network",
+        "regtest",
+        "--no-child-discovery",
+        "--height",
+        str(tip["blocks"]),
+        "--time",
+        str(tip["mediantime"]),
+        *common,
+    ]
+
+    def export(extra):
+        return run([*args, *extra], phrase + "\n\n").stdout
+
+    first = export([])
+    hits, _ = scan_window(first, 0)
+    require(
+        not hits and "a scan that finds nothing is not proof of absence" in first,
+        "initial scan must finish empty and explain its limit",
+    )
+    instruction = re.search(
+        r"To search the next index window: mr export SAME_ARGUMENTS (--next 1)$",
+        first,
+        re.MULTILINE,
+    )
+    require(instruction, "no actionable continuation after an empty window")
+    hits, candidates = scan_window(export(instruction[1].split()), 1)
+    require(len(hits) == 1, "wider scan did not find exactly one outpoint")
+    coin = hits[0]
+    # Core specializes the matching descriptor to the actual origin and index.
+    # Match its script to an exported ranged descriptor before deriving a signer.
+    origins = set(re.findall(r"/([01])/(\d+)\]", coin["desc"]))
+    require(len(origins) == 1, "ambiguous or missing derivation in Core scan hit")
+    branch, index = map(int, origins.pop())
+    addr = rpc("decodescript", coin["scriptPubKey"])["address"]
+    matching = [
+        d for d in candidates if rpc("deriveaddresses", d, [index, index]) == [addr]
+    ]
+    require(len(matching) == 1, "scan did not identify a unique wallet descriptor")
+    locks = re.findall(r"after\((\d+)\)", matching[0])
+    require(len(locks) == 1, "missing or ambiguous heir timelock")
+    records = signing_records("Liz", phrase, matching, [index, index])
+    unsigned = rpc(
+        "createpsbt",
+        [{"txid": coin["txid"], "vout": coin["vout"], "sequence": 0xFFFFFFFE}],
+        [{payee(): round(coin["amount"] - 0.0001, 8)}],
+        int(locks[0]),
+    )
+    packet = rpc("utxoupdatepsbt", unsigned)
+    signed = rpc("descriptorprocesspsbt", packet, records, "DEFAULT", True, False)
+    final = rpc("finalizepsbt", signed["psbt"])
+    require(
+        final["complete"], "discovered payment could not be signed from the heir photo"
+    )
+    Path("/out/discovered").write_text(
+        json.dumps(
+            {
+                "raw": final["hex"],
+                "branch": branch,
+                "found": [coin["txid"], coin["vout"], addr, index, coin["amount"]],
+            }
+        )
+    )
+
+
 def settle():
     def confirm(name, height):
         raw = Path("/signed", name).read_text()
@@ -319,6 +449,29 @@ def settle():
     print(f"PASS Liz refused as non-final for candidate block {HEIGHT}", flush=True)
     rpc("generatetodescriptor", 1, "raw(6a)")
     confirm("Liz", HEIGHT + 1)
+    recovered = json.loads(Path("/signed/discovered").read_text())
+    expected = json.loads(Path("/requests/oracle").read_text())
+    require(
+        recovered["found"] == expected and recovered["branch"] == 1,
+        "blind discovery receipt differs from the issuer's outpoint",
+    )
+    tx = rpc("decoderawtransaction", recovered["raw"])
+    (vin,) = tx["vin"]
+    (out,) = tx["vout"]
+    require(
+        (vin["txid"], vin["vout"]) == tuple(expected[:2])
+        and tx["locktime"] == HEIGHT
+        and out["scriptPubKey"]["address"] == payee()
+        and out["value"] == expected[4] - 0.0001,
+        "blind spend does not pay from the independently issued coin",
+    )
+    txid = rpc("sendrawtransaction", recovered["raw"])
+    block = rpc("generateblock", "raw(6a)", [txid])["hash"]
+    require(rpc("getblock", block)["tx"][1:] == [txid], "blind spend did not confirm")
+    print(
+        f"PASS blind CLI: empty first window; Liz discovered change index {expected[3]} and spent the issued outpoint",
+        flush=True,
+    )
 
 
 def orchestrate(work):
@@ -399,6 +552,31 @@ def orchestrate(work):
         issued.write_text(json.dumps([key for _, key in sorted(bindings)]))
         chain = ("--bind", base / "chain", "/node")
         phase(
+            "fund-blind",
+            [
+                chain,
+                ("--ro-bind", issued, "/issued"),
+                ("--bind", base / "requests", "/out"),
+            ],
+        )
+        # Copy only public chain data after Core has flushed the funding block.
+        # The heir never sees issuer files, a prepared PSBT, or a funded index.
+        clean = base / "discovery-node" / "regtest"
+        clean.mkdir(parents=True)
+        for part in ("blocks", "chainstate"):
+            shutil.copytree(base / "chain" / "regtest" / part, clean / part)
+        output = base / "discovered"
+        output.mkdir()
+        phase(
+            "discover",
+            [
+                ("--bind", clean.parent, "/node"),
+                ("--ro-bind", work / "Liz-kit.png", "/photo"),
+                ("--bind", output, "/out"),
+            ],
+        )
+        (output / "discovered").rename(base / "signed" / "discovered")
+        phase(
             "fund",
             [
                 chain,
@@ -460,7 +638,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "--inside":
         name = sys.argv[2]
         with node():
-            if name == "fund":
+            if name == "fund-blind":
+                fund_blind()
+            elif name == "discover":
+                discover()
+            elif name == "fund":
                 fund()
             elif name == "settle":
                 settle()
