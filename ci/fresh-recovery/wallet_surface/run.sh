@@ -81,3 +81,17 @@ if ! python3 "$here/compare_receipts.py" "$scratch/oracle.json" "$RW_PUBLIC_KIT_
     exit 1
 fi
 echo 'PASS wallet GUI: clean-profile Restore reproduced both funded index-1 addresses and both index-0 controls'
+
+if [[ ${FRESH_MODE:-pr} == nightly ]]; then
+    (cd "$wallet" && cargo build --locked --offline -p mr-gui --bin mr-gui)
+    ln -s "$CARGO_TARGET_DIR/debug/mr-gui" "$bin/mr-gui"
+    # The journey needs an executable terminal shim. Its private photos,
+    # scanner input and signing processes stay in fresh RAM directories.
+    if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
+            "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
+        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+)$' "$scratch/heir.log" || true
+        echo 'FAIL approved owner/heir personal-photo spending drill' >&2
+        exit 1
+    fi
+    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+)$' "$scratch/heir.log"
+fi
