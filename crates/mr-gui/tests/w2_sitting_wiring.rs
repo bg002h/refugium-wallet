@@ -2945,3 +2945,150 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
 }
+
+// ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
+
+
+const TYPED_FIELD: &str = "Result SHA-256 from the verified offline screen or print";
+const MATCHES: &str = "The result check matches";
+
+fn result_check_of(packet: &serde_json::Value) -> String {
+    use sha2::Digest;
+    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
+}
+
+/// The approved packet for the rig's retained approval, written where the watch looks.
+fn write_result(r: &Rig) -> serde_json::Value {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let hb = handback_for(&plan, &[]);
+    let packet = CreateModel::offline_request(&a, Some(&hb)).unwrap();
+    std::fs::write(&path, packet.to_string()).unwrap();
+    packet
+}
+
+/// RC-5: the sitting ran elsewhere (no local start): the ticks show while the sitting runs,
+/// the watch reads the result by itself, shows its result check and one button; no typed field.
+#[test]
+fn w2_wire_rc5_result_check_is_compared_not_typed() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    assert!(
+        common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
+        "the other-cards tick shows before the result is there"
+    );
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    let packet = write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "no result check offered: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    assert!(!common::has_label(&r.app, TYPED_FIELD));
+    assert!(common::has_label(
+        &r.app,
+        &format!("Result check: {}", result_check_of(&packet))
+    ));
+    assert!(!b.get_minted());
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+}
+
+/// RC-6: mr-gui started the sitting in a terminal on this computer: the result is read and
+/// the wallet made with no press at all.
+#[test]
+fn w2_wire_rc6_started_here_finds_the_wallet_by_itself() {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let sat = stubs.0.join("sit.argv");
+    assert!(
+        run_until(&r.app, 8, move |_| sat.is_file()),
+        "the stub sitting did not start"
+    );
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| a.global::<CreateBridge>().get_minted()),
+        "the watch did not make the wallet by itself: {}",
+        b.get_handback_refusal()
+    );
+}
+
+/// RC-7: the result arrives before the ticks: the watch says what is missing, and the last tick
+/// lets it read the same, unchanged file again by itself.
+#[test]
+fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| a
+            .global::<CreateBridge>()
+            .get_handback_refusal()
+            .starts_with("Confirm the other-cards check")),
+        "{}",
+        b.get_handback_refusal()
+    );
+    b.invoke_set_sibling(true);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "the watch did not read the file again after the tick: {}",
+        b.get_handback_refusal()
+    );
+}

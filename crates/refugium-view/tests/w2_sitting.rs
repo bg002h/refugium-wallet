@@ -5893,3 +5893,87 @@ fn offline_request_refuses_a_changed_approval() {
     }
     assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
 }
+
+// ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
+
+const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+
+/// The result check of `packet`: the first 16 hex of SHA-256 of its JSON, in four groups.
+fn result_check_of(packet: &serde_json::Value) -> String {
+    use sha2::Digest;
+    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
+}
+
+/// RC-1: a result that passes every automatic check waits for the holder's comparison (a
+/// press, no typing), and the import then runs.
+#[test]
+fn rc1_offline_result_waits_for_the_compared_result_check() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    assert_eq!(ex.m.offline_result_check(), None);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    assert_eq!(
+        ex.m.offline_result_check(),
+        Some(result_check_of(&packet))
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
+}
+
+/// RC-2: a confirmation covers only the result it was shown for: another self-consistent
+/// result for the same approval asks again, with its own check.
+#[test]
+fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    assert_ne!(h2, h);
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    assert_ne!(result_check_of(&other), result_check_of(&packet));
+    assert!(ex.m.import_offline_result(&packet).is_err());
+    ex.m.confirm_offline_result_check();
+    assert_eq!(
+        ex.m.import_offline_result(&other),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&other)));
+}
+
+/// RC-3: when mr-gui started this approval's sitting on this computer, the result at its own
+/// path is read with no comparison (nothing to compare: one computer, one source).
+#[test]
+fn rc3_a_sitting_started_here_is_read_by_itself() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    ex.m.offline_sitting_started_here();
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+}
+
+/// RC-4: a result file the holder chose elsewhere is compared even after a local start.
+#[test]
+fn rc4_a_chosen_result_file_is_still_compared() {
+    let (mut ex, d, packet) = import_rig(200000);
+    ex.m.offline_sitting_started_here();
+    let chosen = d.0.join("copied-result.json");
+    std::fs::write(&chosen, packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&chosen)),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+}
