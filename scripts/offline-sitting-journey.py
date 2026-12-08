@@ -619,7 +619,7 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
     # Read the independent comparison from the TUI, never from the returned packet.
     verified = screen()
     identity = re.search(
-        r"Public result SHA-256 for desktop import:\s*([0-9a-f]{64})", verified
+        r"Result check for the desktop:\s*([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})", verified
     )
     assert identity
     (work / "offline-comparison.txt").write_text(identity[1])
@@ -721,7 +721,7 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
             [
                 "press Enter to go on",
                 r"Passphrase for (root \d+|key [A-P])",
-                r"Public result SHA-256 recorded on this sheet: ([0-9a-f]{64})",
+                r"Result check recorded on this sheet: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})",
                 pexpect.EOF,
             ]
         )

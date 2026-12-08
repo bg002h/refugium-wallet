@@ -3085,7 +3085,10 @@ fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
         "{}",
         b.get_handback_refusal()
     );
+    // run_until may leave one quit queued (it has no guard, unlike settle): absorb it.
+    settle(&r.app);
     b.invoke_set_sibling(true);
+    assert!(b.get_sibling(), "the tick was not taken");
     assert!(
         run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
         "the watch did not read the file again after the tick: {}",
