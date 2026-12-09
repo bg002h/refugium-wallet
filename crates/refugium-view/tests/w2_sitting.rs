@@ -6352,3 +6352,69 @@ fn rv_import_takes_mr_golden_receipt() {
         );
     }
 }
+
+// ---- RW-2 group C wiring: the walk is built at import and kept with its record -----------------
+
+/// An accepted v2 import of the example wallet; the model after `import_offline_result`.
+fn imported_example() -> CreateModel {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let mut packet = v2_result(&a, &h);
+    // The receipt's seeds, as mr-sitting writes them: a letter, its holder, how it was made.
+    let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
+        .unwrap()
+        .keys
+        .iter()
+        .map(|k| {
+            serde_json::json!({"letter":k.letter.to_string(),"holder":k.person,
+                "origin":"drawn","passphrase":"none"})
+        })
+        .collect();
+    packet["receipt"]["seeds"] = serde_json::json!(seeds);
+    let _ = ex.m.import_offline_result(&packet);
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    ex.m
+}
+
+#[test]
+fn walk_is_built_at_import_from_the_receipt_and_card() {
+    let mut m = imported_example();
+    let w = m.walk().expect("an accepted import leaves the Open walk");
+    let input = w.input();
+    assert!(!input.seeds.is_empty(), "the receipt's seeds");
+    assert!(
+        input.seeds.iter().all(|s| s.fp.len() == 8),
+        "the hand-back's fingerprints"
+    );
+    assert!(!input.refuges.is_empty(), "the card's refuges");
+    assert!(
+        input
+            .refuges
+            .iter()
+            .all(|r| !r.paths.is_empty() && !r.seat_letters.contains(&'?')),
+        "every refuge has its paths and every seat its letter"
+    );
+    // Kept bytes resume at the same screen, with the answers given.
+    m.walk_mut().unwrap().skip();
+    let (input_bytes, record_bytes) = m.walk_bytes().expect("the walk has bytes to keep");
+    let mut other = imported_example();
+    assert!(other.resume_walk(&input_bytes, &record_bytes));
+    assert_eq!(other.walk().unwrap().screen(), m.walk().unwrap().screen());
+    assert!(!other.resume_walk(b"nope", &record_bytes));
+}

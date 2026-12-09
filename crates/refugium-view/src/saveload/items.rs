@@ -3,7 +3,7 @@
 use super::file::Clock;
 use super::format::{
     Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES,
-    KIND_MINT_REPLAY, KIND_NAME, KIND_STEP_RECORD, Record,
+    KIND_MINT_REPLAY, KIND_NAME, KIND_STEP_RECORD, KIND_WALK_INPUT, KIND_WALK_RECORD, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
 use crate::create::{CreateModel, MintReplay};
@@ -202,6 +202,8 @@ pub(super) struct Continuation {
     /// The step record's bytes, when the item holds one (several are read as bytes that do not
     /// parse).
     pub(super) step_record: Option<Vec<u8>>,
+    /// The Open walk's input and record bytes, when the item holds exactly one of each.
+    pub(super) walk: Option<(Vec<u8>, Vec<u8>)>,
     /// The step Continue opens.
     pub(super) step: u8,
     /// That step's title.
@@ -242,6 +244,9 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
             r.data.clone()
         }
     });
+    let walk = only_record(item, KIND_WALK_INPUT)
+        .zip(only_record(item, KIND_WALK_RECORD))
+        .map(|(i, r)| (i.data.clone(), r.data.clone()));
     let step = model.continue_step(step_record.as_deref());
     let title = model.rail().get(usize::from(step) - 1)?.title;
     Some(Continuation {
@@ -251,6 +256,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
         digest,
         kit_notes,
         step_record,
+        walk,
         step,
         title,
     })
@@ -374,6 +380,15 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
             data: create.step_record()?.to_bytes(),
         },
     ];
+    if let Some((input, record)) = create.walk_bytes() {
+        for (kind, data) in [(KIND_WALK_INPUT, input), (KIND_WALK_RECORD, record)] {
+            records.push(Record {
+                kind,
+                tier: 2,
+                data,
+            });
+        }
+    }
     super::format::tag_network(&mut records, 2);
     Some((card.set_id.clone(), records))
 }

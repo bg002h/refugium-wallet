@@ -429,6 +429,8 @@ pub(super) struct State {
     pub(super) import_banner: Option<String>,
     /// The accepted receipt skipped the backups (test network): OP-SKIP's seat line.
     pub(super) import_skipped: bool,
+    /// The Open walk (spec 3.3.2 to 3.3.7), built by a successful v2 import and kept with its record.
+    pub(super) walk: Option<super::walk::Walk>,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -1874,6 +1876,7 @@ impl CreateModel {
         self.forget_result_check();
         self.sitting.import_banner = None;
         self.sitting.import_skipped = false;
+        self.sitting.walk = None;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

@@ -327,6 +327,143 @@ impl WalkRecord {
     }
 }
 
+fn quorum_json(q: &Quorum) -> serde_json::Value {
+    let set = |s: &BTreeSet<u8>| s.iter().copied().collect::<Vec<u8>>();
+    match q {
+        Quorum::Sets(v) => serde_json::json!({"sets": v.iter().map(set).collect::<Vec<_>>()}),
+        Quorum::Groups { mand, groups } => serde_json::json!({
+            "mand": set(mand),
+            "groups": groups.iter().map(|(k, s)| serde_json::json!([k, set(s)])).collect::<Vec<_>>(),
+        }),
+        Quorum::Over => serde_json::json!({"over": true}),
+    }
+}
+
+fn seat_set(v: &serde_json::Value) -> Option<BTreeSet<u8>> {
+    v.as_array()?
+        .iter()
+        .map(|x| u8::try_from(x.as_u64()?).ok())
+        .collect()
+}
+
+fn quorum_from(v: &serde_json::Value) -> Option<Quorum> {
+    if let Some(sets) = v.get("sets") {
+        return Some(Quorum::Sets(
+            sets.as_array()?.iter().map(seat_set).collect::<Option<_>>()?,
+        ));
+    }
+    if let Some(mand) = v.get("mand") {
+        let mut groups = Vec::new();
+        for g in v.get("groups")?.as_array()? {
+            groups.push((usize::try_from(g.get(0)?.as_u64()?).ok()?, seat_set(g.get(1)?)?));
+        }
+        return Some(Quorum::Groups {
+            mand: seat_set(mand)?,
+            groups,
+        });
+    }
+    v.get("over")?.as_bool()?.then_some(Quorum::Over)
+}
+
+impl WalkInput {
+    /// The input's bytes (UTF-8 JSON), kept beside the walk record so a reopened wallet
+    /// rebuilds the same walk.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let v = serde_json::json!({
+            "v": 1,
+            "seeds": self.seeds.iter().map(|s| serde_json::json!({
+                "letter": s.letter.to_string(), "person": s.person, "label": s.label,
+                "fp": s.fp, "root": s.root, "brought": s.brought, "passphrase": s.passphrase,
+            })).collect::<Vec<_>>(),
+            "refuges": self.refuges.iter().map(|r| serde_json::json!({
+                "name": r.name, "epoch": r.epoch,
+                "seat_letters": r.seat_letters.iter().map(char::to_string).collect::<Vec<_>>(),
+                "first_address": r.first_address,
+                "paths": r.paths.iter().map(|p| serde_json::json!({
+                    "quorum": quorum_json(&p.quorum),
+                    "keys": p.keys.iter().copied().collect::<Vec<u8>>(),
+                    "locked": p.locked,
+                })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+            "hot": self.hot.map(|c| c.to_string()),
+            "phone_label": self.phone_label,
+            "connected": self.connected,
+            "skip": self.skip,
+            "network": self.network,
+        });
+        serde_json::to_vec(&v).unwrap_or_default()
+    }
+
+    /// The input from its bytes; `None` when they are not an input.
+    pub fn from_bytes(bytes: &[u8]) -> Option<WalkInput> {
+        let v: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        if v.get("v")?.as_u64()? != 1 {
+            return None;
+        }
+        let one = |x: &serde_json::Value| -> Option<char> {
+            let mut it = x.as_str()?.chars();
+            let c = it.next()?;
+            it.next().is_none().then_some(c)
+        };
+        let text = |x: &serde_json::Value, k: &str| Some(x.get(k)?.as_str()?.to_owned());
+        let mut seeds = Vec::new();
+        for s in v.get("seeds")?.as_array()? {
+            seeds.push(WalkSeed {
+                letter: one(s.get("letter")?)?,
+                person: text(s, "person")?,
+                label: text(s, "label")?,
+                fp: text(s, "fp")?,
+                root: match s.get("root")? {
+                    serde_json::Value::Null => None,
+                    n => Some(u8::try_from(n.as_u64()?).ok()?),
+                },
+                brought: s.get("brought")?.as_bool()?,
+                passphrase: s.get("passphrase")?.as_bool()?,
+            });
+        }
+        let mut refuges = Vec::new();
+        for r in v.get("refuges")?.as_array()? {
+            let mut paths = Vec::new();
+            for p in r.get("paths")?.as_array()? {
+                paths.push(WalkPath {
+                    quorum: quorum_from(p.get("quorum")?)?,
+                    keys: seat_set(p.get("keys")?)?,
+                    locked: p.get("locked")?.as_bool()?,
+                });
+            }
+            refuges.push(WalkRefuge {
+                name: text(r, "name")?,
+                epoch: r.get("epoch")?.as_u64()?,
+                seat_letters: r
+                    .get("seat_letters")?
+                    .as_array()?
+                    .iter()
+                    .map(one)
+                    .collect::<Option<_>>()?,
+                first_address: text(r, "first_address")?,
+                paths,
+            });
+        }
+        let hot = match v.get("hot")? {
+            serde_json::Value::Null => None,
+            c => Some(one(c)?),
+        };
+        let phone_label = match v.get("phone_label")? {
+            serde_json::Value::Null => None,
+            c => Some(c.as_str()?.to_owned()),
+        };
+        Some(WalkInput {
+            seeds,
+            refuges,
+            hot,
+            phone_label,
+            connected: v.get("connected")?.as_bool()?,
+            skip: v.get("skip")?.as_bool()?,
+            network: text(&v, "network")?,
+        })
+    }
+}
+
 impl Default for WalkRecord {
     fn default() -> Self {
         WalkRecord::new()
@@ -355,6 +492,23 @@ impl Walk {
     /// The record to keep.
     pub fn record(&self) -> &WalkRecord {
         &self.record
+    }
+
+    /// What the walk was built from.
+    pub fn input(&self) -> &WalkInput {
+        &self.input
+    }
+
+    /// mr-gui is, or is no longer, connected to a node (the node screen is then not shown).
+    pub fn set_connected(&mut self, connected: bool) {
+        self.input.connected = connected;
+    }
+
+    /// The first address of the refuge at this index, as read at its current epoch.
+    pub fn set_first_address(&mut self, refuge: usize, address: &str) {
+        if let Some(r) = self.input.refuges.get_mut(refuge) {
+            r.first_address = address.to_owned();
+        }
     }
 
     /// The screens, in order: no node screen when mr-gui is connected, no phone screen without a

@@ -1810,6 +1810,9 @@ impl SaveSession {
                 // C9-20 item 6: the item's step record is applied, and the first of steps 6 to 9
                 // not done opens (C9-8 item 6).
                 m.apply_step_record(q.cont.step_record.as_deref());
+                if let Some((input, record)) = &q.cont.walk {
+                    let _ = m.resume_walk(input, record);
+                }
                 let _ = m.open_step(m.continue_step(q.cont.step_record.as_deref()));
                 let key = setup_work(&m)?.1;
                 Some((m, key))

@@ -908,6 +908,37 @@ impl CreateModel {
         self.sitting.import_skipped.then(|| OP_SKIP_SEAT.to_owned())
     }
 
+    /// The Open walk of an imported result (spec 3.3.2), `None` before an import.
+    #[must_use]
+    pub fn walk(&self) -> Option<&crate::create::walk::Walk> {
+        self.sitting.walk.as_ref()
+    }
+
+    /// The Open walk, to answer its screens.
+    pub fn walk_mut(&mut self) -> Option<&mut crate::create::walk::Walk> {
+        self.sitting.walk.as_mut()
+    }
+
+    /// The walk's input and record bytes, as a saved wallet keeps them.
+    #[must_use]
+    pub fn walk_bytes(&self) -> Option<(Vec<u8>, Vec<u8>)> {
+        let w = self.sitting.walk.as_ref()?;
+        Some((w.input().to_bytes(), w.record().to_bytes()))
+    }
+
+    /// Resume the walk from a saved input and record; `false` (and no walk) when either does
+    /// not read.
+    pub fn resume_walk(&mut self, input: &[u8], record: &[u8]) -> bool {
+        use crate::create::walk::{Walk, WalkInput, WalkRecord};
+        match (WalkInput::from_bytes(input), WalkRecord::from_bytes(record)) {
+            (Some(i), Some(r)) => {
+                self.sitting.walk = Some(Walk::resume(i, r));
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// The OP-0 note under the result check (spec 3.3.1, E-9) for the plan's network line;
     /// a testnet4 wallet's plan says `testnet`, and testnet4 is never printed as the flag.
     #[must_use]
@@ -968,6 +999,122 @@ impl CreateModel {
         (text, false)
     }
 
+    /// What the Open walk is built from (spec 3.3.2 to 3.3.7): the receipt's seeds and backup
+    /// titles, the hand-back's fingerprints, and the refuges of the first kit's typed view. A
+    /// path's signing sets come from its `who` form (`AnyOf` and `RequiredWith` as groups, any
+    /// other form as `Over`, which counts only when every key of the path is counted). The first
+    /// address of each refuge is not known offline: it is left empty until the caller sets it.
+    fn walk_input(
+        receipt: &Value,
+        hb: &str,
+        kits: &[mr_codec::api::typed::KitView],
+        network: &str,
+        skip: bool,
+    ) -> Option<crate::create::walk::WalkInput> {
+        use crate::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
+        use mr_codec::api::typed::{SeedForm, Who};
+        use mr_codec::paths::Quorum;
+        use std::collections::BTreeSet;
+        let h = handback::parse(hb.as_bytes()).ok()?;
+        let items = receipt["items"].as_array()?;
+        let label_of = |kind: &str, letter: char| {
+            items
+                .iter()
+                .filter(|i| i["kind"] == kind)
+                .filter_map(|i| i["label"].as_str())
+                .find(|l| l.ends_with(&format!(" {letter}")))
+                .map(str::to_owned)
+        };
+        let mut seeds = Vec::new();
+        for s in receipt["seeds"].as_array()? {
+            let mut letters = s["letter"].as_str()?.chars();
+            let (Some(letter), None) = (letters.next(), letters.next()) else {
+                continue;
+            };
+            let origin = s["origin"].as_str()?;
+            if origin.starts_with("phone") {
+                continue;
+            }
+            let fp = h
+                .keys
+                .iter()
+                .find(|k| k.letter == letter)?
+                .fingerprint
+                .to_lowercase();
+            seeds.push(WalkSeed {
+                letter,
+                person: s["holder"].as_str()?.to_owned(),
+                label: label_of("seed", letter).unwrap_or_else(|| format!("Seed {letter}")),
+                fp,
+                root: origin
+                    .strip_prefix("grown root ")
+                    .and_then(|n| n.parse().ok()),
+                brought: origin == "brought",
+                passphrase: s["passphrase"] == "set",
+            });
+        }
+        let hot = h.hot.as_ref().map(|x| x.letter);
+        let phone_label = hot.and_then(|_| {
+            items
+                .iter()
+                .find(|i| i["kind"] == "hot")
+                .and_then(|i| i["label"].as_str())
+                .map(str::to_owned)
+        });
+        let mut refuges = Vec::new();
+        for r in kits.first()?.refuges.iter() {
+            let width = r.seats.iter().map(|s| usize::from(s.seat) + 1).max()?;
+            let mut seat_letters = vec!['?'; width];
+            for s in &r.seats {
+                seat_letters[usize::from(s.seat)] = match &s.seed {
+                    SeedForm::Own(c) | SeedForm::Root { letter: c, .. } => *c,
+                    SeedForm::Hot { .. } => hot.unwrap_or('?'),
+                };
+            }
+            let mut paths = Vec::new();
+            for p in &r.paths {
+                let keys: BTreeSet<u8> = p.seats.iter().map(|(s, _)| *s).collect();
+                let quorum = match &p.who {
+                    Who::Alone | Who::Together => Quorum::Sets(vec![keys.clone()]),
+                    Who::AnyOf => Quorum::Groups {
+                        mand: BTreeSet::new(),
+                        groups: vec![(p.quorum, keys.clone())],
+                    },
+                    Who::RequiredWith { required, of } => {
+                        let mand: BTreeSet<u8> = required.iter().copied().collect();
+                        let rest = keys.difference(&mand).copied().collect();
+                        Quorum::Groups {
+                            mand,
+                            groups: vec![(*of, rest)],
+                        }
+                    }
+                    Who::AtLeast => Quorum::Over,
+                };
+                paths.push(WalkPath {
+                    quorum,
+                    keys,
+                    locked: !p.opens.is_empty(),
+                });
+            }
+            refuges.push(WalkRefuge {
+                name: r.name.clone().unwrap_or_else(|| r.display_id.clone()),
+                epoch: r.epoch,
+                seat_letters,
+                first_address: String::new(),
+                paths,
+            });
+        }
+        Some(WalkInput {
+            seeds,
+            refuges,
+            hot,
+            phone_label,
+            connected: false,
+            skip,
+            network: network.to_owned(),
+        })
+    }
+
     /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
     /// Checks in the order of spec 3.3.1: RF-G1, RF-G2, RF-G3, RF-G6, RF-G8, the re-made `core`
     /// (RF-G7), the receipt (RF-G5, then RF-G4), then the compare.
@@ -1017,7 +1164,7 @@ impl CreateModel {
         {
             return Err(RF_G8.into());
         }
-        let (mut next, expected, _) =
+        let (mut next, expected, kits) =
             Self::finalize_core(a, packet["handback"].as_str().ok_or(INVALID)?)?;
         if expected != *packet {
             return Err(RF_G7.into());
@@ -1042,6 +1189,16 @@ impl CreateModel {
         next.current = next.after_mint_step();
         next.sitting.import_banner = Some(banner);
         next.sitting.import_skipped = skipped;
+        // The Open walk (spec 3.3.2): a receipt or card the walk cannot be read from leaves no
+        // walk; the import itself stands.
+        next.sitting.walk = Self::walk_input(
+            &file["receipt"],
+            packet["handback"].as_str().unwrap_or_default(),
+            &kits,
+            &network,
+            skipped,
+        )
+        .map(crate::create::walk::Walk::new);
         let (cin, _) = next.sit_command().and_then(|s| s.closing).ok_or(INVALID)?;
         for (key, path) in [
             ("inventory", cin.with_extension("kits.json")),
