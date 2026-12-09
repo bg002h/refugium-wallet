@@ -85,10 +85,10 @@ check non_git_dir_is_never_cacheable t_not_git
 t_corrupt() { echo tampered > "$cache/$key_a/md"; rm -f "$work/out/md"; ! bin_cache_restore "$cache" "$key_a" "$work/out" md ms; }
 check corrupted_entry_is_a_miss t_corrupt
 
-t_partial() { rm -rf "$cache/$key_a"; mkdir -p "$cache/$key_a"; echo x > "$cache/$key_a/md"; ! bin_cache_restore "$cache" "$key_a" "$work/out" md ms; }
+t_partial() { rm -rf "${cache:?}/$key_a";mkdir -p "$cache/$key_a"; echo x > "$cache/$key_a/md"; ! bin_cache_restore "$cache" "$key_a" "$work/out" md ms; }
 check incomplete_entry_is_a_miss t_partial
 
-t_store_twice() { rm -rf "$cache/$key_a"; bin_cache_store "$cache" "$key_a" "$work/built" md ms && bin_cache_store "$cache" "$key_a" "$work/built" md ms &&
+t_store_twice() { rm -rf "${cache:?}/$key_a";bin_cache_store "$cache" "$key_a" "$work/built" md ms && bin_cache_store "$cache" "$key_a" "$work/built" md ms &&
     bin_cache_restore "$cache" "$key_a" "$work/out2" md ms; }
 mkdir "$work/out2"
 check second_store_of_same_key_is_harmless t_store_twice
