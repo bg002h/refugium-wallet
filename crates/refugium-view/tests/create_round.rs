@@ -2775,15 +2775,6 @@ const TIP_100_W2: &str = "this release's anchor is 273 days old at this tip, whi
 a gap of 272 days: check `--height` and `--time` (`blocks` and `mediantime` in your node's \
 `bitcoin-cli getblockchaininfo`) or `--accept-tip`";
 
-/// mr's first `--same-seed` warning line at a Mint under its consent.
-const SS1_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints) inside \
-one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
-is weaker than it looks";
-
-/// mr's second `--same-seed` warning line.
-const SS2_LINE: &str = "warning: seats @0 and @1 hold one seed (equal master fingerprints), which \
-alone meets the quorum 2 of @0, @1, @2: whoever holds that seed spends there with no other signer";
-
 /// UI §8.3's example card.
 const EXAMPLE_CARD: &str =
     "mr1q2qyyter2scsqzyh40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc4ak6ajhw4pfxl";
@@ -2953,41 +2944,6 @@ fn create_step1_advanced_to_guided() {
     assert_eq!(m.mint_request(TIP).preset, None);
     assert_eq!(m.key_field(0).cleared_text(), Some(CLEARED));
     assert_eq!(m.key_field(1).cleared_text(), Some(CLEARED));
-}
-
-/// A step 2 to build: each row's role (`None`: no role), name and letters,
-/// then each seat's seed. The first row is the start row.
-fn build(
-    preset: &str,
-    level: Level,
-    rows: &[(Option<Role>, &str, &str)],
-    seats: &[Option<char>],
-) -> (CreateModel, Vec<RowId>) {
-    let mut m = CreateModel::new();
-    m.set_level(level);
-    assert!(m.start_toggle_preset(preset).is_ok());
-    let mut ids = Vec::new();
-    for (i, (role, name, letters)) in rows.iter().enumerate() {
-        let r = if i == 0 {
-            m.people()[0]
-        } else {
-            m.add_person()
-        };
-        if let Some(role) = role {
-            m.one_set_role(r, *role);
-        }
-        m.set_person_name(r, name);
-        for l in letters.chars() {
-            m.one_toggle(r, l);
-        }
-        ids.push(r);
-    }
-    for (seat, l) in seats.iter().enumerate() {
-        if let Some(l) = l {
-            assert!(m.choose_seat_seed(seat, *l), "seat {seat} {l}");
-        }
-    }
-    (m, ids)
 }
 
 // ---- walk-2 PR 2, S2: steps 3 and 4's model, Mint's gate (D24-E24, D24-E25) ---
@@ -3320,10 +3276,6 @@ seed. If one seed is meant to serve both, make a second seed and pick its letter
 const LEAD_ROW5_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) inside \
 one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum \
 is weaker than it looks; pass `--same-seed` to accept";
-
-const LEAD_ROW5: &str = "mr refused to mint this Refugium. One seed fills Owner and Heir, which sign \
-together, so the quorum is weaker than it looks. Choose another seed for one of them at step 2, \
-or, in Advanced, tick `--same-seed` above to accept it.";
 
 #[test]
 fn mint_refusal_lead() {

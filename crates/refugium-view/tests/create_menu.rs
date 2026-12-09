@@ -6710,7 +6710,6 @@ use refugium_view::create::menu::ADD_PATH;
 use refugium_view::create::menu::REFUGE_NAME_LABEL;
 use refugium_view::create::menu::RefugePart;
 use refugium_view::create::menu::W22_WARNING;
-use support::BarePreset;
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
