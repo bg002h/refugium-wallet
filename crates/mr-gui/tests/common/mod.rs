@@ -812,3 +812,21 @@ pub fn plane_preset_example(
         m.edit_key(1, REC1);
     });
 }
+
+/// RW-1 port seam: the Start page's Build my own card adds one empty refuge (SH-1). The old
+/// Build my own tests began with none, so a holder who wants none removes it; this does that
+/// through the kept Create handle (`keep_create`): every refuge with no spending path goes.
+pub fn drop_empty_refuges(app: &mr_gui::ui::AppWindow) {
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .with_model(app, |m| {
+                for r in m.refuges() {
+                    if m.paths(r).is_empty() {
+                        m.remove_refuge(r);
+                    }
+                }
+            });
+    });
+}
