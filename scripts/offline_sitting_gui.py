@@ -224,18 +224,31 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if obj is None:
             obj = self.atspi.get_desktop(0)
         yield obj
-        for i in range(obj.get_child_count()):
-            child = obj.get_child_at_index(i)
+        try:
+            count = obj.get_child_count()
+        except Exception:
+            return
+        for i in range(count):
+            # A node can vanish between the count and the fetch while the window re-renders
+            # (the save dialog closing); such a node is skipped, not an error.
+            try:
+                child = obj.get_child_at_index(i)
+            except Exception:
+                continue
             if child is not None:
                 yield from self.nodes(child)
 
     def find(self, text, roles=None):
-        return [
-            o
-            for o in self.nodes()
-            if (not roles or o.get_role_name() in roles)
-            and text.lower() in (o.get_name() or "").lower()
-        ]
+        found = []
+        for o in self.nodes():
+            try:
+                if roles and o.get_role_name() not in roles:
+                    continue
+                if text.lower() in (o.get_name() or "").lower():
+                    found.append(o)
+            except Exception:
+                continue
+        return found
 
     def press(self, text):
         controls = ("button", "check box", "radio button", "page tab")
