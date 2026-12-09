@@ -382,7 +382,18 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
 pub fn create_entry(draft: &[u8]) -> String {
     let v: serde_json::Value = serde_json::from_slice(draft).unwrap_or_default();
     if v.get("entry").and_then(|e| e.as_str()) == Some("build_my_own") {
-        return crate::create::menu::BMO_CARD_TITLE.to_owned();
+        // A Shape has no entry (SH-1a): the name follows the first refuge when it is a preset's
+        // (triage Q-2, provisional), else "Build my own".
+        let first = v
+            .pointer("/plane/refuges/0/catalog")
+            .and_then(|c| c.as_str())
+            .and_then(|p| {
+                crate::create::cards::preset_card(p, crate::dashboard::format::Dating::Unknown)
+            });
+        return first.map_or_else(
+            || crate::create::menu::BMO_CARD_TITLE.to_owned(),
+            |c| c.title,
+        );
     }
     v.get("preset")
         .and_then(|p| p.as_str())
