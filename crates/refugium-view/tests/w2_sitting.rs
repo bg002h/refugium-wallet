@@ -5490,3 +5490,212 @@ fn rv_phone_brought_no_seed_next_waits_on_tick() {
     assert!(bar.primary.expect("a primary button").enabled);
     assert_ne!(bar.reason.as_deref(), Some(RF_S4));
 }
+
+// ---- RW-2 group A: the switch (approval -2, W2_SI texts, finalizer v2) ----
+
+const SPEC_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const SPEC_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const SPEC_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+const SPEC_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+
+/// An approval made through the real export and approve calls; the exported example.
+fn approved_example(ex: &mut Ex) -> (TempDir, PathBuf, serde_json::Value) {
+    use refugium_view::create::RealApi;
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    (dir, path, a)
+}
+
+/// R36 (E-12): on another platform the start text names the approval file and the result file.
+#[test]
+fn rv_start_text_other_platform_names_approval_and_result() {
+    let mut ex = example();
+    ex.m.set_platform(Platform::Other);
+    let (_dir, path, _a) = approved_example(&mut ex);
+    let id = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("another platform shows the command");
+    assert_eq!(t.lines, [SPEC_SI_05.replace("<id>", &id)]);
+    assert!(
+        t.command
+            .as_deref()
+            .unwrap()
+            .starts_with(&format!("mr-sitting sit --plan ./refugium-approval-{id}.json"))
+    );
+}
+
+/// Pw26 (E-12): the Sitting page texts W2_SI_01, 02, 05 and 08 are the spec's.
+#[test]
+fn rv_sitting_page_texts_new_w2_si() {
+    use refugium_view::create::texts as tx;
+    assert_eq!(tx::W2_SI_01, SPEC_SI_01);
+    assert_eq!(tx::W2_SI_02, SPEC_SI_02);
+    assert_eq!(tx::W2_SI_05, SPEC_SI_05);
+    assert_eq!(tx::W2_SI_08, SPEC_SI_08);
+    let ex = example();
+    assert_eq!(ex.m.sitting_section(&idle_node()).unwrap().body, SPEC_SI_01);
+}
+
+/// Pw17 (4.1): the approval's format is `-2` and no text plan file is written.
+#[test]
+fn rv_approval_v2_format_value_and_no_text_plan_written() {
+    let mut ex = example();
+    let (dir, path, a) = approved_example(&mut ex);
+    assert_eq!(a["format"], "refugium-offline-sitting-2");
+    assert_eq!(a["plan"].as_str().map(|p| p.contains("record-seed")), Some(false));
+    let names: Vec<String> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        [path.file_name().unwrap().to_string_lossy().into_owned()],
+        "only the approval file is in the folder"
+    );
+}
+
+/// Delegates to the real codec, except that the label run (`root_label_set_id`) changes the
+/// first card string, so the finalizer's cross-check fails.
+struct LabelDiffers;
+
+impl CreateApi for LabelDiffers {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let label_run = req.root_label_set_id;
+        let mut o = refugium_view::create::RealApi.create(req, network, io);
+        if label_run && let Ok((_, Some(card))) = &mut o.result {
+            card.strings[0].push('x');
+        }
+        o
+    }
+}
+
+/// The approval of the example with the given make for every seed, and its hand-back.
+fn approval_and_handback(ex: &mut Ex, make: Make) -> (serde_json::Value, String, TempDir) {
+    use refugium_view::create::RealApi;
+    all_to(&mut ex.m, make);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    (a, h, dir)
+}
+
+/// Pw18 (4.3): the finalizer's response is {core, labels, refuges, executors}; the last three
+/// stand outside `core`, and `core` is the v1 packet.
+#[test]
+fn rv_finalizer_response_core_and_labels() {
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["core", "executors", "labels", "refuges"]);
+    let core = &r["core"];
+    assert_eq!(core["format"], "refugium-offline-result-1");
+    for k in ["labels", "refuges", "executors"] {
+        assert!(core.get(k).is_none(), "{k} is outside core");
+    }
+    assert_eq!(r["labels"], serde_json::json!([]), "no root: no labels");
+    // With a root (a grown seed) the response carries the label rows.
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Grown);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let labels = r["labels"].as_array().unwrap();
+    assert_eq!(labels.len(), 1);
+    assert_eq!(labels[0]["root"], 1);
+    assert!(!labels[0]["strings"].as_array().unwrap().is_empty());
+    assert!(r["core"].get("labels").is_none());
+}
+
+/// Pw19 (4.3): the label run that changes the card is refused with W2_L_02's text.
+#[test]
+fn rv_finalizer_refuses_label_set_mismatch() {
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Grown);
+    let err = CreateModel::offline_request_with(&a, Some(&h), &LabelDiffers).unwrap_err();
+    assert_eq!(
+        err,
+        refugium_view::create::texts::W2_L_02.replace("<what differs>", "card string 1 differs")
+    );
+}
+
+/// Pw45 (4.3): `refuges` and `executors` come from the typed kits of the minting call.
+#[test]
+fn rv_finalizer_returns_refuges_and_executors() {
+    let mut ex = example();
+    let eve = person(&mut ex.m, "Eve", &[Role::Helper]);
+    ex.m.set_person_heir_card(ex.c, refugium_view::create::HeirCard::Executor(Some(eve)));
+    ex.m.set_refuge_name(ex.vault, "Vault one");
+    let second = ex.m.add_refuge(Band::Vault).unwrap();
+    ex.m.set_refuge_name(second, "Vault two");
+    add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let refuges = r["refuges"].as_array().unwrap();
+    assert_eq!(refuges.len(), 2);
+    assert_eq!(refuges[0]["shape"], 0);
+    assert_eq!(refuges[0]["name"], "Vault one");
+    assert_eq!(refuges[1]["name"], "Vault two");
+    for rf in refuges {
+        assert!(rf["epoch"].is_u64());
+        let paths = rf["paths"].as_array().unwrap();
+        assert!(!paths.is_empty());
+        for p in paths {
+            assert!(!p["seats"].as_array().unwrap().is_empty());
+            assert!(p["opens"].is_array());
+        }
+    }
+    let ex_rows = r["executors"].as_array().unwrap();
+    assert_eq!(ex_rows.len(), 1, "one Executor-mode heir");
+    let inv: serde_json::Value =
+        serde_json::from_str(r["core"]["inventory"].as_str().unwrap()).unwrap();
+    let titles: Vec<&str> = inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i[0].as_str().unwrap())
+        .collect();
+    let heir = ex_rows[0]["heir"].as_str().unwrap();
+    let executor = ex_rows[0]["executor"].as_str().unwrap();
+    assert!(titles.contains(&heir) && titles.contains(&executor) && heir != executor);
+}

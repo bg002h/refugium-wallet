@@ -646,6 +646,17 @@ impl CreateModel {
         }
     }
 
+    /// [`Self::offline_request`] with `label_api` making the label run (the test seam of 4.3's
+    /// card cross-check; the minting call itself is always the real codec).
+    pub fn offline_request_with(
+        a: &Value,
+        hb: Option<&str>,
+        label_api: &dyn CreateApi,
+    ) -> Result<Value, String> {
+        let _ = (a, hb, label_api);
+        unimplemented!("RW-2 A: finalizer v2")
+    }
+
     /// The result watched by the desktop. The legacy I2 is private to the offline workflow until finalization succeeds.
     pub fn offline_return_path(&self) -> Option<PathBuf> {
         let e = self.sitting.exported.as_ref()?;
