@@ -276,6 +276,80 @@ impl CreateModel {
         false
     }
 
+    /// SH-1a: add preset `preset`'s catalog refuge named `name` to the plane, with its paths
+    /// (read-only, `catalog` = the preset), and fill its signers by first use. A signer kind
+    /// (Owner(n), SoloOwner, RelativeHeir, DeadlineHeir) already filled in a catalog refuge of
+    /// the plane takes that same person; a new kind, taken in signer order, takes the creator
+    /// when the creator is on no catalog refuge's path and the kind is an owner kind, else a new
+    /// person (Cosigner for an owner kind, Heir for an heir kind). The map is read from the
+    /// plane each time; own refuges' people are never reused; nothing new is saved. `None` for
+    /// an unknown preset or at the cap, with nothing changed.
+    pub(super) fn add_preset_refuge(
+        &mut self,
+        preset: &'static str,
+        band: menu::Band,
+        name: &str,
+    ) -> Option<menu::RefugeId> {
+        let spec = super::overview::preset_paths(preset)?;
+        if self.plane.refuges.len() >= menu::plane::MAX_REFUGES {
+            return None;
+        }
+        let kinds = signers(preset);
+        // Each signer kind's person in the catalog refuges of the plane, by first use.
+        let mut known: Vec<(Signer, super::RowId)> = Vec::new();
+        // Everyone on a path of a catalog refuge (the creator is free only when not here).
+        let mut on_catalog: Vec<super::RowId> = Vec::new();
+        for r in &self.plane.refuges {
+            let Some(q) = r.catalog else {
+                continue;
+            };
+            let (qkinds, qspec) = (signers(q), super::overview::preset_paths(q)?);
+            for (path, (_, local, _)) in r.paths.iter().zip(qspec) {
+                on_catalog.extend(path.people().iter().copied());
+                for (who, li) in path.people().iter().zip(local) {
+                    let kind = *qkinds.get(li as usize)?;
+                    if !known.iter().any(|(k, _)| *k == kind) {
+                        known.push((kind, *who));
+                    }
+                }
+            }
+        }
+        let creator = self
+            .people
+            .ids()
+            .into_iter()
+            .find(|i| self.people.has(*i, Role::Creator));
+        let r = self.plane.add_named(band, name)?;
+        let mut who: Vec<super::RowId> = Vec::new();
+        for kind in kinds {
+            let found = known.iter().find(|(k, _)| k == kind).map(|(_, p)| *p);
+            let id = if let Some(id) = found {
+                id
+            } else {
+                let owner = matches!(kind, Signer::Owner(_) | Signer::SoloOwner);
+                let free = creator.filter(|c| owner && !on_catalog.contains(c));
+                let id = free.unwrap_or_else(|| {
+                    let id = self.people.add();
+                    let role = if owner { Role::Cosigner } else { Role::Heir };
+                    self.people.tick(id, role, true);
+                    id
+                });
+                on_catalog.push(id);
+                known.push((*kind, id));
+                id
+            };
+            who.push(id);
+        }
+        for (kind, local, keys) in spec {
+            let participants = local.iter().map(|i| who[*i as usize]).collect();
+            let p = self.plane.add_path(r, kind, participants, None)?;
+            self.plane.path_mut(p)?.set_catalog_terms(preset, keys);
+        }
+        self.plane.refuges.last_mut()?.catalog = Some(preset);
+        self.plane.set_classic(r, self.slot == SlotTable::Classic);
+        Some(r)
+    }
+
     /// Keep the catalog's spending policy and its first-use seat numbering.
     /// People, key choices, export and verification then use the shared wizard.
     pub(super) fn materialize_preset(&mut self) -> Option<()> {

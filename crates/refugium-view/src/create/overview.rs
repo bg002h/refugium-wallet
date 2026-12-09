@@ -6,13 +6,11 @@ use super::menu::derive::{Seats, template};
 use super::menu::path::PathKind;
 use super::menu::plane::{MAX_REFUGES, Plane};
 use super::menu::{self, Band, RefugeId};
-use super::{CreateModel, Entry, RowId, preset_entry};
+use super::{CreateModel, Entry, RowId};
 use crate::dashboard::format::Dating;
 use refugium_node::node::{Node, NodeState};
 
-/// WORDING FH-26: add disabled for a preset the plane cannot express (the text lives in
-/// `saveload::texts`; this is the same constant).
-pub use crate::saveload::texts::{FH_18 as DELETE_LAST_REASON, FH_26 as PRESET_CANNOT_ADD};
+pub use crate::saveload::texts::FH_18 as DELETE_LAST_REASON;
 
 /// One row of the overview: a refuge (a preset draft has one row, `id` `None`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -259,39 +257,34 @@ impl CreateModel {
         Some(template(r, &seats, 0, 0, 0))
     }
 
-    /// The presets the plane cannot express exactly: they are not offered in the add dialog.
-    pub fn presets_not_offered(&self) -> Vec<&'static str> {
+    /// The presets the add dialog offers: each preset not yet in the Shape (DS-2).
+    fn presets_to_add(&self) -> Vec<&'static str> {
         self.offered_presets()
             .into_iter()
             .filter(|p| {
-                Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t)
+                let in_plane = self.plane.refuges.iter().any(|r| r.catalog == Some(*p));
+                let in_draft = self.entry == Entry::Preset && self.preset_names().any(|n| n == *p);
+                !(in_plane || in_draft)
             })
             .collect()
     }
 
-    /// Why "+ Add a refuge" is disabled, the first that applies: a preset draft whose preset
-    /// the plane cannot express (FH-26), the cap (CAP_REASON).
+    /// Why "+ Add a refuge" is disabled, the first that applies: a preset draft (made before
+    /// the Shape; RW-1 refuses these with RF-G9) keeps it disabled with FH-26 until RW-1, and
+    /// nothing converts and nothing is written; else the cap (CAP_REASON).
     pub fn add_gate(&self) -> Option<&'static str> {
         if self.entry == Entry::Preset {
-            // A preset draft converts only when its preset is expressible: none is.
-            return self
-                .preset
-                .is_none_or(|p| {
-                    Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t)
-                })
-                .then_some(PRESET_CANNOT_ADD);
+            return Some(crate::saveload::texts::FH_26);
         }
         (self.plane.ids().len() >= MAX_REFUGES).then_some(menu::CAP_REASON)
     }
 
-    /// Stage 2's choices: the presets the plane expresses, Build my own, then a copy of each
+    /// Stage 2's choices: each preset not yet in the Shape, Build my own, then a copy of each
     /// refuge in plane order.
     pub fn add_choices(&self) -> Vec<StartFrom> {
-        let not = self.presets_not_offered();
         let mut v: Vec<StartFrom> = self
-            .offered_presets()
+            .presets_to_add()
             .into_iter()
-            .filter(|p| !not.contains(p))
             .map(StartFrom::Preset)
             .collect();
         v.push(StartFrom::BuildMyOwn);
@@ -328,12 +321,7 @@ impl CreateModel {
         let id = match from {
             StartFrom::BuildMyOwn => self.plane.add_named(band, name),
             StartFrom::Copy(src) => self.plane.copy_refuge(src, name),
-            StartFrom::Preset(p) => {
-                if self.presets_not_offered().contains(&p) {
-                    return Err(PRESET_CANNOT_ADD.to_owned());
-                }
-                None
-            }
+            StartFrom::Preset(p) => self.add_preset_refuge(p, band, name),
         };
         let id = id.ok_or_else(|| menu::CAP_REASON.to_owned())?;
         self.plane_changed();

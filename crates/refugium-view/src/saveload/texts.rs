@@ -243,7 +243,8 @@ pub const FH_24: &str =
     "This Refugium is minted; its cards are made. Changing it means minting a new Refugium.";
 /// FH-25: the placeholder button.
 pub const FH_25: &str = "Add a refuge (addendum)";
-/// FH-26: add disabled for a preset the plane cannot express.
+/// FH-26: add disabled on a preset draft (made before the Shape; RW-1 refuses these with
+/// RF-G9).
 pub const FH_26: &str =
     "To combine named presets, edit The Refugium itself and choose Add another preset on Start.";
 /// FH-27: rename disabled on a preset draft.

@@ -9656,30 +9656,30 @@ fn fh_add_name_first() {
 
 #[test]
 fn fh_add_from_preset() {
+    // RW-0 (SH-3): the add dialog offers every preset not yet in the Shape, and adding one makes
+    // that preset's refuge with its paths (FH-26 is gone).
     let m = CreateModel::new();
     let offered = m.offered_presets();
-    let mut failing: Vec<&str> = Vec::new();
-    for p in &offered {
-        let want = mr_codec::app::create::TEMPLATE_PRESETS
-            .iter()
-            .find(|(n, _, _)| n == p)
-            .map(|(_, t, _)| *t)
-            .unwrap();
-        if CreateModel::preset_plane_text(p).as_deref() != Some(want) {
-            failing.push(p);
-        }
-    }
-    // The builder-reported "not offered" list: the plane joins branches with or_i and has no
-    // tr(...) form, and every preset uses or_d or tr(...), so none is expressible.
-    assert_eq!(failing, offered, "no preset is expressible exactly");
+    assert!(!offered.is_empty());
     let mut bmo = CreateModel::new();
     assert!(bmo.choose_build_my_own());
     let choices = bmo.add_choices();
-    assert!(
-        choices.iter().all(|c| !matches!(c, StartFrom::Preset(_))),
-        "a preset the plane cannot express is not offered: {choices:?}"
-    );
+    for p in &offered {
+        assert!(
+            choices.contains(&StartFrom::Preset(p)),
+            "{p} is offered: {choices:?}"
+        );
+    }
     assert!(choices.contains(&StartFrom::BuildMyOwn));
+    let id = bmo
+        .add_refuge_as("Family", StartFrom::Preset("owner-heir"), Band::Middle)
+        .expect("a preset is added");
+    assert!(bmo.refuge_is_preset(id));
+    assert_eq!(bmo.paths(id).len(), 2);
+    assert!(
+        !bmo.add_choices().contains(&StartFrom::Preset("owner-heir")),
+        "a preset in the Shape is not offered again"
+    );
 }
 
 #[test]
@@ -9801,13 +9801,94 @@ fn fh_add_converts_preset_draft() {
     assert_eq!(v.rows[0].rename_reason, Some(texts::FH_27));
 }
 
+/// Reviewer-proposed (review-rw278-s1 I1): "+ Add a refuge" on a historical preset draft never
+/// loses what the holder typed: either the add is refused and the file is unchanged, or the
+/// names, key records and kit letters survive the add.
+#[test]
+fn fh_add_on_preset_draft_keeps_holder_data() {
+    let dir = scratch("fh-add-preset-keeps");
+    let svc = std_p1b(&dir);
+    let p = dir.join("p.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut s, example().to_draft(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let before = fh_bytes(&p);
+    let (mut session, mut create, restore) = open_asked(&svc, &p);
+    assert_eq!(create.entry(), Entry::Preset);
+    if session.add_gate(&create).is_some() {
+        assert!(session.add_start(&create).is_err());
+        assert_eq!(create.entry(), Entry::Preset);
+        assert_eq!(fh_bytes(&p), before, "a refused add writes nothing");
+        return;
+    }
+    session.add_start(&create).unwrap();
+    session.add_set_name("Spare");
+    session.add_next(&mut create, &restore).unwrap();
+    session.add_choose(StartFrom::BuildMyOwn);
+    assert!(session.add_next(&mut create, &restore).unwrap().is_none());
+    session.add_set_band(Band::Middle);
+    let job = session.add_next(&mut create, &restore).unwrap();
+    fh_run(&mut session, job);
+    let names: Vec<String> = create
+        .people()
+        .iter()
+        .map(|i| create.person_name(*i))
+        .collect();
+    assert!(
+        names.contains(&"Ann".to_owned()) && names.contains(&"Ben".to_owned()),
+        "typed names kept: {names:?}"
+    );
+    assert_eq!(create.cleared_notice(), None, "no key record cleared");
+    let rows: Vec<String> = create
+        .overview_rows()
+        .iter()
+        .map(|r| r.name.clone())
+        .collect();
+    assert!(
+        rows.contains(&"Owner and heir".to_owned()),
+        "the preset row keeps the name shown: {rows:?}"
+    );
+}
+
+/// RW-0 (SH-3, review-rw278-s2 I1): a preset draft's add is refused with FH-26 whatever the
+/// typed name, and nothing changes (the model-level path past the dialog).
+#[test]
+fn fh_add_refuge_as_on_preset_draft_refused() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert_eq!(m.entry(), Entry::Preset);
+    let rows = m.overview_rows();
+    for (name, from) in [
+        ("owner-heir", StartFrom::BuildMyOwn),
+        ("Spare", StartFrom::BuildMyOwn),
+        ("Spare", StartFrom::Preset("2of3-heir")),
+    ] {
+        assert_eq!(
+            m.add_refuge_as(name, from, Band::Middle),
+            Err(texts::FH_26.to_owned()),
+            "{name} {from:?}"
+        );
+        assert_eq!(m.entry(), Entry::Preset, "nothing converts");
+        assert_eq!(m.overview_rows(), rows, "nothing changes");
+    }
+}
+
+/// RW-0 (SH-3, review-rw278-s2 M4): the add dialog's first pick is Build my own.
+#[test]
+fn fh_add_start_defaults_to_build_my_own() {
+    let (mut session, create, _restore, _path) = fh_open("fh-add-default");
+    session.add_start(&create).unwrap();
+    assert_eq!(session.add_chosen(), Some(StartFrom::BuildMyOwn));
+}
+
 #[test]
 fn fh_mixed_refugium_round_trips() {
     let (mut session, mut create, restore, path) = fh_open("fh-mixed");
-    // A hand-built refuge and a copied one beside the original two (a preset-made one
-    // cannot exist: fh_add_from_preset).
+    // A hand-built refuge, a preset's and a copied one beside the original two.
     for (name, from) in [
         ("Built", StartFrom::BuildMyOwn),
+        ("Family", StartFrom::Preset("2of3-heir")),
         ("Copied", StartFrom::Copy(fh_ids(&create)[0])),
     ] {
         session.add_start(&create).unwrap();
@@ -9823,7 +9904,7 @@ fn fh_mixed_refugium_round_trips() {
         assert!(session.press_done(&mut create, &restore).is_none());
         assert_eq!(session.focus(), Focus::Overview);
     }
-    assert_eq!(fh_ids(&create).len(), 4);
+    assert_eq!(fh_ids(&create).len(), 5);
     let want = create.to_draft();
     session.close();
     let (svc, _) = (std_p1b(path.parent().unwrap()), ());
