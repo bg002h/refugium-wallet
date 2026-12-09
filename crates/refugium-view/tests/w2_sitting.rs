@@ -5456,3 +5456,31 @@ fn offline_sitting_journey() {
     .unwrap();
     std::fs::write(draft, m.to_draft()).unwrap();
 }
+
+/// R54 (RF-S4, DS-14): the phone wallet brought (its parent seed typed in at the sitting) and no other
+/// seed brought: the other-cards question is asked, and Next (Export) waits on the tick.
+#[test]
+fn rv_phone_brought_no_seed_next_waits_on_tick() {
+    const RF_S4: &str = "The sitting waits for your answer about other cards (step 4).";
+    let mut ex = example();
+    let node = synced_node();
+    // Nothing brought: no question, nothing waits on a tick.
+    assert!(!ex.m.other_cards_asked());
+    assert!(ex.m.open_step(4));
+    let bar = ex.m.action_bar(&node);
+    assert_ne!(bar.reason.as_deref(), Some(RF_S4));
+    // The phone wallet is brought: the question is asked.
+    let alice = seed(ex.a, SeedKind::Creator);
+    assert!(ex.m.set_seed_make(alice, Make::Existing));
+    assert!(ex.m.set_phone_wallet(true));
+    assert_eq!(ex.m.phone_parent(), Some(alice));
+    assert!(ex.m.other_cards_asked());
+    let bar = ex.m.action_bar(&node);
+    let primary = bar.primary.expect("a primary button");
+    assert!(!primary.enabled, "Next waits on the tick");
+    assert_eq!(bar.reason.as_deref(), Some(RF_S4));
+    ex.m.set_sibling_tick(true);
+    let bar = ex.m.action_bar(&node);
+    assert!(bar.primary.expect("a primary button").enabled);
+    assert_ne!(bar.reason.as_deref(), Some(RF_S4));
+}
