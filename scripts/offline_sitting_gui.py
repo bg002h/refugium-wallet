@@ -345,12 +345,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if self.find("Back to start", ("button",)):
             self.press("Back to start")
         self.press("Create a Refugium")
-        # SH-1: a preset card adds its refuge and stays on Start, which lists it.
+        # SH-1: a preset card adds its refuge and stays on Start (the list is not in the
+        # accessibility tree); Next waits for a refuge, so reaching People shows the add.
         self.press("Owner and heir")
-        self.wait(
-            lambda: self.find("Refuges in this Refugium"),
-            "the added refuge listed on Start",
-        )
         self.press("Continue to People and roles")
 
         def name_fields():
