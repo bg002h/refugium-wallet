@@ -6109,6 +6109,10 @@ fn rv_import_check_order() {
     core_bad["core"]["holders"] = serde_json::json!("[]");
     assert_eq!(ex.m.import_offline_result(&core_bad), Err(RF_G7.to_owned()));
     // RF-G6 before the settings, the core and the receipt: accept one result, then another.
+    assert_eq!(
+        ex.m.import_offline_result(&file),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
     ex.m.confirm_offline_result_check();
     ex.m.import_offline_result(&file).unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");

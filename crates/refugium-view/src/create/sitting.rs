@@ -424,6 +424,11 @@ pub(super) struct State {
     pub(super) matched: Option<String>,
     /// The result that passed every automatic check and waits only for that comparison.
     pub(super) pending: Option<String>,
+    /// OP-OK or OP-SKIP, set by a successful v2 import (spec 3.3.1) until the next import or
+    /// a new plan.
+    pub(super) import_banner: Option<String>,
+    /// The accepted receipt skipped the backups (test network): OP-SKIP's seat line.
+    pub(super) import_skipped: bool,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -1867,6 +1872,8 @@ impl CreateModel {
             Err(l) => return ExportOutcome::Refused(l),
         };
         self.forget_result_check();
+        self.sitting.import_banner = None;
+        self.sitting.import_skipped = false;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,
