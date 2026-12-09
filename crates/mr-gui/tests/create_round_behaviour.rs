@@ -483,42 +483,6 @@ fn stop_8_inputs_disabled_during_mint() {
     let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
     assert_eq!(guided.accessible_enabled(), Some(true));
 }
-/// mr's refusal of a quorum whose seats hold one seed (refugium-view's `SAME_SEED_LINE`).
-const SAME_SEED_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) \
-inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
-quorum is weaker than it looks; pass `--same-seed` to accept";
-
-/// A `CreateApi` that refuses with mr's same-seed line until the request carries `--same-seed`,
-/// then passes it to the real one. RW-1: the plane gives each seat its own seed, so the real mr
-/// never meets two seats of one seed; the gate stands in for it.
-struct SameSeedGate;
-
-impl create::CreateApi for SameSeedGate {
-    fn create(
-        &self,
-        req: mr_codec::api::CreateRequest,
-        network: mr_codec::api::Network,
-        io: &mut dyn mr_codec::api::Io,
-    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
-        if req.same_seed {
-            create::RealApi.create(req, network, io)
-        } else {
-            mr_codec::api::Outcome {
-                report: mr_codec::api::Report::default(),
-                result: Err(mr_codec::api::Failure::invalid(SAME_SEED_LINE)),
-            }
-        }
-    }
-}
-
-/// RW-1 port fixture: UI §8.3's example on the plane, with mr's same-seed gate in front of the
-/// real mint (`SameSeedGate`), so Mint is refused until the `--same-seed` tick.
-fn same_seed_ready(app: &AppWindow) {
-    common::kept_create().set_api(std::sync::Arc::new(SameSeedGate));
-    common::plane_preset_example_kept(app);
-    settle(app);
-}
-
 /// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
 /// a card minted under it keeps the card, and "Save as text file…" is
 /// disabled with "Tick the consent again to save this Refugium." beside and
@@ -538,7 +502,8 @@ fn stop_2_save_waits_on_screen() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    same_seed_ready(&app);
+    common::same_seed_ready(&app);
+    settle(&app);
     assert!(b.invoke_open_step(5));
     press(&app, "Mint");
     settle(&app);
@@ -613,7 +578,8 @@ fn ratify_item_34_guided_consent_text() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    same_seed_ready(&app);
+    common::same_seed_ready(&app);
+    settle(&app);
     assert!(b.invoke_open_step(5));
     press(&app, "Mint");
     settle(&app);
@@ -676,7 +642,8 @@ fn ratify_item_34_save_dialog_waits_guided_text() {
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
-    same_seed_ready(&app);
+    common::same_seed_ready(&app);
+    settle(&app);
     assert!(b.invoke_open_step(5));
     press(&app, "Mint");
     settle(&app);

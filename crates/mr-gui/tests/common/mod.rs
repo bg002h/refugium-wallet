@@ -845,3 +845,47 @@ pub fn drop_empty_refuges(app: &mr_gui::ui::AppWindow) {
             });
     });
 }
+
+/// mr's refusal of a quorum whose seats hold one seed (refugium-view's `SAME_SEED_LINE`).
+pub const SAME_SEED_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) \
+inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
+quorum is weaker than it looks; pass `--same-seed` to accept";
+
+/// A `CreateApi` that refuses with mr's same-seed line until the request carries `--same-seed`,
+/// then passes it to the real one. RW-1: the plane gives each seat its own seed, so the real mr
+/// never meets two seats of one seed; the gate stands in for it.
+pub struct SameSeedGate;
+
+impl refugium_view::create::CreateApi for SameSeedGate {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        if req.same_seed {
+            // The real mint of a request whose seats share no seed; mr's two `--same-seed` warnings
+            // are added, as mr prints them for seats of one seed.
+            let mut o = refugium_view::create::RealApi.create(req, network, io);
+            o.report.warn(
+                "seats @0 and @1 hold one seed (equal master fingerprints) inside one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum is weaker than it looks",
+            );
+            o.report.warn(
+                "seats @0 and @1 hold one seed (equal master fingerprints), which alone meets the quorum 2 of @0, @1, @2: whoever holds that seed spends there with no other signer",
+            );
+            o
+        } else {
+            mr_codec::api::Outcome {
+                report: mr_codec::api::Report::default(),
+                result: Err(mr_codec::api::Failure::invalid(SAME_SEED_LINE)),
+            }
+        }
+    }
+}
+
+/// RW-1 port fixture: UI §8.3's example on the plane, with mr's same-seed gate in front of the
+/// real mint (`SameSeedGate`), so Mint is refused until the `--same-seed` tick.
+pub fn same_seed_ready(app: &mr_gui::ui::AppWindow) {
+    kept_create().set_api(std::sync::Arc::new(SameSeedGate));
+    plane_preset_example_kept(app);
+}
