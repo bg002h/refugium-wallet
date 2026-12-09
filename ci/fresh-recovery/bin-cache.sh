@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Source this file. A cache of finished binaries so an unchanged checkout is never rebuilt.
-# The key is the git tree of the built checkout, `rustc -vV`, `cargo -V`, the output-affecting
+# The key is the git tree of the built checkout, `rustc -vV`, `cargo -V` (probed inside the checkout), the output-affecting
 # CARGO_PROFILE_*/CARGO_TARGET_*/RUSTFLAGS environment and the cargo arguments the caller gives.
 # It never contains a path or a timestamp. A checkout with any uncommitted or untracked
 # change has no key (so is never a hit and never stored).
@@ -15,8 +15,7 @@ bin_cache_key() {
     [[ -z $(git -C "$dir" status --porcelain 2>/dev/null) ]] || return 1
     {
         printf 'tree %s\n' "$tree"
-        rustc -vV
-        cargo -V
+        (cd "$dir" && rustc -vV && cargo -V)
         printf 'arg %s\n' "$@"
         env | grep -v '^CARGO_TARGET_DIR=' | grep -E '^(CARGO_PROFILE_|CARGO_TARGET_|CARGO_BUILD_TARGET=|CARGO_BUILD_RUSTFLAGS=|CARGO_ENCODED_RUSTFLAGS=|RUSTFLAGS=)' | LC_ALL=C sort || true
     } | sha256sum | cut -d' ' -f1

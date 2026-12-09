@@ -7,7 +7,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/stub"
-printf '#!/usr/bin/env bash\necho "rustc ${STUB_RUSTC:-1.0}"\n' > "$work/stub/rustc"
+printf '#!/usr/bin/env bash\necho "rustc ${STUB_RUSTC:-1.0} $(cat .git/stub-toolchain 2>/dev/null)"\n' > "$work/stub/rustc"
 printf '#!/usr/bin/env bash\necho "cargo ${STUB_CARGO:-1.0}"\n' > "$work/stub/cargo"
 chmod +x "$work/stub/rustc" "$work/stub/cargo"
 export PATH="$work/stub:$PATH"
@@ -92,5 +92,16 @@ t_store_twice() { rm -rf "${cache:?}/$key_a";bin_cache_store "$cache" "$key_a" "
     bin_cache_restore "$cache" "$key_a" "$work/out2" md ms; }
 mkdir "$work/out2"
 check second_store_of_same_key_is_harmless t_store_twice
+
+# The toolchain probe runs in the build dir: a per-checkout toolchain (the stub reads .git/stub-toolchain,
+# which is in neither the tree nor git status) moves the key whatever the caller's cwd is.
+t_toolchain_in_build_dir() {
+    cp -r "$work/a" "$work/c" && cp -r "$work/a" "$work/d" &&
+        echo 1.92.0 > "$work/c/.git/stub-toolchain" && echo 1.97.0 > "$work/d/.git/stub-toolchain" &&
+        kc=$(cd / && bin_cache_key "$work/c" build --offline --locked -p md-cli) &&
+        kd=$(cd / && bin_cache_key "$work/d" build --offline --locked -p md-cli) &&
+        [[ -n $kc && $kc != "$kd" && $kc == "$(cd "$work/c" && bin_cache_key "$work/c" build --offline --locked -p md-cli)" ]]
+}
+check toolchain_probed_in_build_dir t_toolchain_in_build_dir
 
 exit $((fails != 0))
