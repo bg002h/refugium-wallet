@@ -532,7 +532,6 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
 /// The same, with the phone wallet question answered Yes when `phone`.
 fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");

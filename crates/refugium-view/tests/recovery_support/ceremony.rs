@@ -321,7 +321,6 @@ pub(crate) trait GuiIssuer {
 }
 
 pub(crate) fn configure_model(m: &mut CreateModel, layout: Option<drill::Layout>) {
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");

@@ -15,10 +15,8 @@ pub mod seeds;
 /// Which entry the setup was started from (S4-1).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Entry {
-    /// One of the preset cards (today's flow).
+    /// Every Shape: the people and refuges are the plane (SH-1a).
     #[default]
-    Preset,
-    /// The fourth card, Build my own.
     BuildMyOwn,
 }
 

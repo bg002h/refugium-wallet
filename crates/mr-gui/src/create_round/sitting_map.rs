@@ -296,7 +296,6 @@ mod tests {
     #[test]
     fn sitting_map_counts_kits_per_seat_and_lists_every_kit() {
         let mut m = CreateModel::new();
-        assert!(m.choose_build_my_own());
         let a = m.people()[0];
         m.set_person_name(a, "Alice");
         let b = person(&mut m, "Bob", Role::Cosigner);

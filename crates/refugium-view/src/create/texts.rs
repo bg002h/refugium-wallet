@@ -374,9 +374,7 @@ pub const PAGE_TITLES: [&str; 5] = [
 ];
 /// Each step's page intro, steps 1 to 5 (P-6).
 pub const PAGE_INTROS: [&str; 5] = [
-    "Pick a ready-made refuge, or build your own from the people who will hold keys. Refugium can \
-     make a setup only while you have no other Refugium card: another card puts its keys on the \
-     same paths (\"Other Refugium cards\", at Seeds and keys).",
+    "Pick a ready-made refuge, or build your own. One Refugium can hold several, mixed: each refuge has its own addresses and its own rules for who can spend. Up to 8 refuges in one Refugium.",
     "Each seat of this refuge is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
     "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
     "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",

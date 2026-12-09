@@ -258,7 +258,6 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 
 /// S4's example: Alice (Creator), Bob (Co-signer), Carol (Heir); the plan of the fixtures.
 fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
-    assert!(m.choose_build_my_own());
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
     let b = person(m, "Bob", &[Role::Cosigner]);
@@ -335,71 +334,6 @@ fn plan_files(dir: &Path) -> Vec<String> {
         .collect();
     v.sort();
     v
-}
-
-#[test]
-fn w2_wire_preset_reaches_sitting_with_root_children() {
-    let r = rig();
-    r.create.set_api(Arc::new(refugium_view::create::RealApi));
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
-    common::by_label(&r.app, "2-of-3 and heir").invoke_accessible_default_action();
-    let b = r.app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(2));
-    assert_eq!(b.get_people().row_count(), 4);
-    assert!(b.invoke_open_step(3));
-    assert!(b.get_show_sitting());
-    let (d, stubs) = (TempDir::new(), TempDir::new());
-    script(&stubs.0, "x-terminal-emulator", TERMINAL);
-    script(&stubs.0, "mr-sitting", MR_SITTING);
-    r.create.set_env(stub_env(&stubs.0));
-    r.create
-        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
-    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
-    b.invoke_export_plan();
-    assert!(
-        b.get_sitting_guide_open(),
-        "{:?}",
-        strs(b.get_sitting_refusal())
-    );
-    r.create.with_model(&r.app, |m| {
-        let plan = std::str::from_utf8(m.exported_plan().unwrap()).unwrap();
-        assert!(plan.contains("letters B,C,D,E"));
-        assert_eq!(plan.matches("make grown root 1").count(), 4);
-        for (i, role) in ["creator", "cosigner", "cosigner", "heir"]
-            .into_iter()
-            .enumerate()
-        {
-            let letter = char::from(b'B' + i as u8);
-            let key = plan
-                .split(&format!("key {letter}\n"))
-                .nth(1)
-                .unwrap()
-                .split("\n\n")
-                .next()
-                .unwrap();
-            assert!(key.contains(&format!("role {role}\n")));
-            assert!(key.contains(&format!("seat @{i} ")));
-        }
-    });
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
-    settle(&r.app);
-    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
-    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    let exported = plan_files(&d.0)
-        .into_iter()
-        .find(|p| p.starts_with("refugium-approval-"))
-        .unwrap();
-    assert!(
-        argv.lines()
-            .any(|line| Path::new(line) == d.0.join(&exported))
-    );
 }
 
 #[test]

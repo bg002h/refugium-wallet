@@ -13,7 +13,7 @@ use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RestoreBridge, Route, ShellBridge};
+use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, Route, ShellBridge};
 use refugium_node::cookie::{CookieReadError, ReadKind};
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
@@ -541,94 +541,6 @@ fn stop_1_node_screen_port_refusal() {
     assert!(!has_label(&app, PORT_TEXT), "accepted: the text goes");
     let connect = by_role(&app, AccessibleRole::Button, "Connect").unwrap();
     assert_eq!(connect.accessible_enabled(), Some(true));
-}
-
-/// Moved here from D23-2 (plan lane D23, D23-4): in each of states 6
-/// (Syncing), 7 (Tip old) and 9 (Pruned), every screen needing no node data
-/// is reachable, and Create's step 4 (Mint) and Restore's Check wait with
-/// their not-Synced texts (UI §4.2.1 States 6, 7 and 9; §8.3 Gating; §12.1
-/// "runs Check with the node not Synced").
-#[test]
-fn node_states_6_7_9_reach_other_screens() {
-    let n = now();
-    let base = |blocks: u64, headers: u64, time: u64, pruned: bool| {
-        json!({
-            "chain": "signet", "blocks": blocks, "headers": headers, "time": time,
-            "mediantime": time.saturating_sub(660), "initialblockdownload": false,
-            "pruned": pruned, "signet_challenge": "512103ad",
-        })
-    };
-    for (name, reply) in [
-        ("Syncing", base(10, 20, n, false)),
-        ("Tip old", base(20, 20, n.saturating_sub(3 * 3600), false)),
-        ("Pruned", base(20, 20, n, true)),
-    ] {
-        let sc = ScriptedCore::new().synced_but(n, Method::GetBlockchainInfo, reply);
-        let app = app_with(&sc);
-        shell::start_up_connect(&app);
-        settle(&app);
-        assert_eq!(status(&app), name);
-        // The start-up try did not give Synced: the Node screen is open.
-        assert_eq!(route(&app), Route::Node, "{name}");
-        by_label(&app, "Back to start").invoke_accessible_default_action();
-        assert_eq!(route(&app), Route::Start, "{name}");
-
-        // Create: steps 1 to 4 open; Mint waits.
-        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-        assert_eq!(route(&app), Route::CreateSetup, "{name}");
-        let c = app.global::<CreateBridge>();
-        c.invoke_choose_preset("owner-heir".into());
-        assert!(c.invoke_open_step(2), "{name}");
-        let a = slint::Model::row_data(&c.get_rows(), 0).unwrap().id;
-        c.invoke_tick_row_role(a, common::role_index("creator"), true);
-        c.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-        let h = slint::Model::row_data(&c.get_rows(), 1).unwrap().id;
-        c.invoke_tick_row_role(h, common::role_index("heir"), true);
-        c.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-        c.invoke_choose_seed(0, "B".into());
-        c.invoke_choose_seed(1, "P".into());
-        c.invoke_set_sibling(true);
-        let words: Vec<_> = slint::Model::iter(&c.get_first_words()).collect();
-        for w in words {
-            c.invoke_toggle_first_word(w.letter);
-        }
-        assert!(c.invoke_open_step(3), "{name}");
-        assert!(c.invoke_open_step(4), "{name}");
-        assert!(!c.get_mint_enabled(), "{name}");
-        assert_eq!(
-            c.get_mint_reason(),
-            format!("Mint waits for a key record for every seat and a synced node (Node: {name})."),
-        );
-        by_label(&app, "Back to start").invoke_accessible_default_action();
-        assert_eq!(route(&app), Route::Start, "{name}");
-
-        // Restore: it opens at step 1 (the node is not Synced); steps 1 to 5
-        // open; Check waits.
-        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
-        // FIX file workflow D4: Create's work is held, so the New question asks first.
-        by_label(&app, "Close without saving").invoke_accessible_default_action();
-        assert_eq!(route(&app), Route::Restore, "{name}");
-        let r = app.global::<RestoreBridge>();
-        assert_eq!(r.get_step(), 1, "{name}");
-        for step in 1..=5 {
-            assert!(r.invoke_open_step(step), "{name}: step {step}");
-            assert_eq!(r.get_step(), step, "{name}");
-        }
-        assert!(!r.get_check_enabled(), "{name}");
-        assert_eq!(
-            r.get_check_reason(),
-            format!("Check waits for a synced node (Node: {name}).")
-        );
-        let check = by_role(&app, AccessibleRole::Button, "Check").unwrap();
-        assert_eq!(check.accessible_enabled(), Some(false), "{name}");
-        by_label(&app, "Back to start").invoke_accessible_default_action();
-
-        // The Node screen.
-        open_node_screen(&app);
-        assert!(has_label(&app, "Retry"), "{name}");
-        // Nothing above called Core after the start-up try.
-        assert_eq!(sc.made_jobs().len(), 1, "{name}: one Connect only");
-    }
 }
 
 // ---- Walk-2 PR 1: the Node form's layout (D24-E13) ---------------------------

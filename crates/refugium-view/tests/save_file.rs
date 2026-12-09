@@ -1334,19 +1334,15 @@ mod watch_support;
 #[allow(unused_imports)]
 use support::BarePreset;
 
-use std::collections::BTreeSet;
-
 use mr_codec::api::{
     CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock as NodeClock, Network as NodeNetwork, Node, NodeState};
-use refugium_view::create::menu::path::{Field, NbMode, PathKind, Unit};
+use refugium_view::create::menu::path::{Field, NbMode, PathKind};
 use refugium_view::create::menu::{Band, RefugeId};
-use refugium_view::create::{
-    CLOSE_QUESTION, Consent, CreateApi, CreateModel, Entry, HeirCard, Level, Role, SlotTable,
-};
+use refugium_view::create::{CLOSE_QUESTION, CreateApi, CreateModel, HeirCard, Level, Role};
 use refugium_view::restore::RestoreModel;
 use refugium_view::restore::scan_record::{ConfigOs, config_dir};
 use refugium_view::saveload::items::{self, ItemRow};
@@ -1430,22 +1426,12 @@ fn open_saved(
 /// UI 8.3's example, steps 1 and 2: `owner-heir`, a creator (B) and an heir (P).
 fn owner_heir() -> CreateModel {
     let mut m = CreateModel::new();
-    // H-11: the preset fills the Creator and Heir rows; nothing is added.
-    assert!(m.choose_preset("owner-heir"));
-    let a = m.participants()[0];
-    assert_eq!(
-        m.roles(a),
-        vec![Role::Creator],
-        "the preset ticks the first row Creator"
-    );
-    m.set_name(a, "Ann");
-    m.toggle_kit_letter(a, Role::Creator, 'B');
-    let b = m.participants()[1];
-    assert_eq!(m.roles(b), vec![Role::Heir]);
-    m.set_name(b, "Ben");
-    m.toggle_kit_letter(b, Role::Heir, 'P');
-    assert!(m.choose_seat_seed(0, 'B'));
-    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_now(NOW);
+    support::records_everywhere(&mut m);
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    let p = m.people();
+    m.set_person_name(p[0], "Ann");
+    m.set_person_name(p[1], "Ben");
     m.set_sibling_tick(true);
     m
 }
@@ -1453,8 +1439,10 @@ fn owner_heir() -> CreateModel {
 /// The example with its two key records.
 fn example() -> CreateModel {
     let mut m = owner_heir();
-    m.edit_key(0, support::REC0);
-    m.edit_key(1, support::REC1);
+    support::records_everywhere(&mut m);
+    for s in 0..m.seat_count() {
+        m.edit_key(s, menu_records::record(["bacon", "zebra"][s % 2], s as u32));
+    }
     m
 }
 
@@ -1462,7 +1450,6 @@ fn example() -> CreateModel {
 fn bmo_full() -> CreateModel {
     let mut m = CreateModel::new();
     m.set_level(Level::Advanced);
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_986_000);
     let alice = m.people()[0];
     m.set_person_name(alice, "Alice");
@@ -1504,14 +1491,6 @@ fn bmo_full() -> CreateModel {
 
 fn json_of(draft: &[u8]) -> Value {
     serde_json::from_slice(draft).unwrap()
-}
-
-fn keys_of(v: &Value) -> BTreeSet<String> {
-    v.as_object().unwrap().keys().cloned().collect()
-}
-
-fn set_of(names: &[&str]) -> BTreeSet<String> {
-    names.iter().map(|s| (*s).to_owned()).collect()
 }
 
 /// A path as the dialogs print it.
@@ -1631,37 +1610,6 @@ fn mint(m: &mut CreateModel, node: &mut Node, sc: &ScriptedCore) {
 }
 
 // ---- P1b rows: sl1 -----------------------------------------------------------
-
-#[test]
-fn sl1_save_any_step() {
-    let dir = scratch("p1b-any-step");
-    let svc = std_p1b(&dir);
-    // Step 3 with a key field showing a refusal.
-    let mut m = owner_heir();
-    assert!(m.open_step(3));
-    m.edit_key(0, "@1=tpubWrongSeat");
-    assert!(m.key_field(0).refusal().is_some(), "a refusal shows");
-    let draft = m.to_draft();
-    let path = dir.join("any-step.dat");
-    let mut session = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut session, draft.clone(), &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert!(session.is_open());
-    // The lock is this window's until it closes; then the file reads back.
-    session.close();
-    let f = reopen(&svc, &path, "pw");
-    let recs = &f.body().items[0].records;
-    assert_eq!(recs.len(), 2);
-    assert_eq!(recs[0].data, draft);
-    assert_eq!(
-        recs[1],
-        Record {
-            kind: KIND_NAME,
-            tier: 1,
-            data: b"Owner and heir, started 1970-01-01".to_vec(),
-        }
-    );
-}
 
 #[test]
 fn sl1_first_save_dialog() {
@@ -1809,22 +1757,6 @@ fn sl1_cancel_keeps_warning() {
 }
 
 #[test]
-fn sl1_not_saved_note() {
-    let mut session = SaveSession::new();
-    let mut m = CreateModel::new();
-    assert!(!m.has_input());
-    assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
-    assert_eq!(session.save_line(m.has_input()).text(), None);
-    assert!(m.choose_preset_bare("owner-heir"));
-    assert!(m.has_input());
-    assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
-    assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");
-    let mut b = CreateModel::new();
-    assert!(b.choose_build_my_own());
-    assert!(b.has_input());
-}
-
-#[test]
 fn sl1_reopen_step() {
     let dir = scratch("p1b-reopen");
     let svc = std_p1b(&dir);
@@ -1939,183 +1871,6 @@ fn sl1_write_failed() {
 
 // ---- P1b rows: slp1, the draft -----------------------------------------------
 
-/// Everything a draft round trip must keep, as the model shows it.
-fn roundtrip(m: &CreateModel) -> CreateModel {
-    let draft = m.to_draft();
-    let mut loaded = CreateModel::new();
-    assert!(loaded.from_draft(&draft));
-    assert_eq!(loaded.to_draft(), draft, "the byte-identical draft");
-    loaded
-}
-
-#[test]
-fn slp1_draft_roundtrip() {
-    let dir = scratch("p1b-roundtrip");
-    let svc = std_p1b(&dir);
-    // The preset entry, every group set.
-    let mut ex = example();
-    ex.set_level(Level::Advanced);
-    assert!(ex.choose_preset_bare("owner-heir"));
-    assert!(ex.open_step(2));
-    let bmo = bmo_full();
-    for (name, m) in [("preset", ex), ("bmo", bmo)] {
-        let path = dir.join(format!("{name}.dat"));
-        let mut session = SaveSession::new();
-        let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
-        assert!(ok, "{name}: {:?}", d.message());
-        session.close();
-        // The draft record: kind 0x0002, tier byte 2, schema 2 (W2-15).
-        let f = reopen(&svc, &path, "pw");
-        let recs = &f.body().items[0].records;
-        let rec = recs
-            .iter()
-            .find(|r| r.kind == 0x0002)
-            .expect("a draft record");
-        assert_eq!(rec.tier, 2);
-        assert_eq!(rec.data, m.to_draft());
-        assert_eq!(json_of(&rec.data)["schema"], json!(5));
-        assert_eq!(json_of(&rec.data)["network"], json!("signet"));
-        drop(f);
-        let loaded = roundtrip(&m);
-        assert_eq!(loaded.entry(), m.entry());
-        assert_eq!(loaded.current_step(), m.current_step());
-        assert_eq!(loaded.keys_values(), m.keys_values());
-    }
-    // After the load a rename keeps every key field's text and sets no notice.
-    let mut loaded = roundtrip(&example());
-    let rows = loaded.participants();
-    let keys: Vec<String> = (0..loaded.seat_count())
-        .map(|s| loaded.key_field(s).text().to_owned())
-        .collect();
-    assert!(keys.iter().all(|k| !k.is_empty()));
-    loaded.set_name(rows[0], "Anne");
-    let after: Vec<String> = (0..loaded.seat_count())
-        .map(|s| loaded.key_field(s).text().to_owned())
-        .collect();
-    assert_eq!(after, keys);
-    assert_eq!(loaded.cleared_notice(), None);
-    let mut loaded = roundtrip(&bmo_full());
-    let keys: Vec<String> = (0..loaded.seat_count())
-        .map(|s| loaded.key_field(s).text().to_owned())
-        .collect();
-    assert!(keys.iter().all(|k| !k.is_empty()));
-    let alice = loaded.people()[0];
-    loaded.set_person_name(alice, "Alicia");
-    let after: Vec<String> = (0..loaded.seat_count())
-        .map(|s| loaded.key_field(s).text().to_owned())
-        .collect();
-    assert_eq!(after, keys, "a rename keeps the key fields");
-    assert_eq!(loaded.cleared_notice(), None);
-    // The next ids are above every loaded id.
-    let next_person = loaded.add_person();
-    assert!(!roundtrip(&bmo_full()).people().contains(&next_person));
-    assert!(
-        loaded
-            .people()
-            .iter()
-            .filter(|p| **p == next_person)
-            .count()
-            == 1
-    );
-    // And adding a person still clears them all.
-    assert!((0..loaded.seat_count()).all(|s| loaded.key_field(s).text().is_empty()));
-    // A call made before the load gives no result.
-    let (mut node, sc) = connected();
-    let mut m = example();
-    assert!(m.open_step(3));
-    let call = m.path_call(&node).expect("a path call");
-    let done = refugium_view::create::run::run_path_call(call, &CardApi);
-    let mint_call = m.begin_mint(&mut node).ok();
-    let draft = m.to_draft();
-    assert!(m.from_draft(&draft));
-    m.finish_path_call(done);
-    assert!(
-        m.path_call_due(&node).is_some(),
-        "the old path result is dropped"
-    );
-    if let Some(mc) = mint_call {
-        let mut core = sc.clone();
-        let done =
-            big(|| refugium_view::create::run::run_mint(mc, &mut core, &FixedClock(NOW), &CardApi));
-        m.finish_mint(&mut node, done);
-        assert!(m.minted().is_none(), "the old Mint result is dropped");
-    }
-}
-
-#[test]
-fn slp1_draft_fields_accounted() {
-    let top = set_of(&[
-        "schema", "sitting", "network", "step", "entry", "level", "preset", "slot", "rows",
-        "next_id", "seats", "sibling", "people", "plane", "letters",
-    ]);
-    let row = set_of(&["id", "ticks", "numbers", "name", "sets", "heir_card"]);
-    let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
-    let people = set_of(&["rows", "next_id"]);
-    let plane = set_of(&["refuges", "next_id", "next_path"]);
-    let refuge = set_of(&["id", "band", "name", "paths", "classic"]);
-    let path = set_of(&[
-        "id",
-        "kind",
-        "people",
-        "keys",
-        "keys_after",
-        "unit",
-        "decay",
-        "wait_on",
-        "wait",
-        "nb_on",
-        "nb_mode",
-        "nb",
-    ]);
-    let letters = set_of(&["held"]);
-    let held = set_of(&["seed", "letter"]);
-    let seed = set_of(&["person", "kind"]);
-    for m in [example(), bmo_full()] {
-        let v = json_of(&m.to_draft());
-        let mut want = top.clone();
-        if v.get("keys").is_some() {
-            want.extend(set_of(&["keys", "key_ids"]));
-        }
-        assert_eq!(keys_of(&v), want);
-        for r in v["rows"].as_array().unwrap() {
-            assert_eq!(keys_of(r), row);
-            assert_eq!(r["ticks"].as_array().unwrap().len(), 4);
-            assert_eq!(r["numbers"].as_array().unwrap().len(), 4);
-            assert_eq!(r["sets"].as_array().unwrap().len(), 3);
-        }
-        assert!(!v["rows"].as_array().unwrap().is_empty());
-        assert!(
-            v.get("keys")
-                .is_none_or(|k| k.as_array().unwrap().iter().all(Value::is_string))
-        );
-        assert_eq!(keys_of(&v["people"]), people);
-        assert_eq!(keys_of(&v["plane"]), plane);
-        assert_eq!(keys_of(&v["letters"]), letters);
-        for p in v["people"]["rows"].as_array().unwrap() {
-            assert_eq!(keys_of(p), person);
-        }
-        for r in v["plane"]["refuges"].as_array().unwrap() {
-            assert_eq!(keys_of(r), refuge);
-            for p in r["paths"].as_array().unwrap() {
-                assert_eq!(keys_of(p), path);
-            }
-        }
-        for h in v["letters"]["held"].as_array().unwrap() {
-            assert_eq!(keys_of(h), held);
-            assert_eq!(keys_of(&h["seed"]), seed);
-        }
-        for h in v["key_ids"].as_array().unwrap() {
-            assert_eq!(keys_of(h), held);
-            assert_eq!(keys_of(&h["seed"]), seed);
-        }
-    }
-    let v = json_of(&bmo_full().to_draft());
-    assert!(!v["plane"]["refuges"].as_array().unwrap().is_empty());
-    assert!(!v["letters"]["held"].as_array().unwrap().is_empty());
-    assert!(!v["key_ids"].as_array().unwrap().is_empty());
-    assert!(!v["people"]["rows"].as_array().unwrap().is_empty());
-}
-
 #[test]
 fn slp1_draft_no_results() {
     let (mut node, sc) = connected();
@@ -2165,29 +1920,6 @@ fn slp1_draft_no_results() {
     b.open_editor(p);
     let btext = String::from_utf8(b.to_draft()).unwrap();
     assert_eq!(btext, String::from_utf8(bmo_full().to_draft()).unwrap());
-}
-
-/// A draft written on another network is refused for every kind of draft, not only the
-/// single preset the schema test uses: a single preset, a combined preset set, Build my own.
-#[test]
-fn slp1_draft_network_refused_for_every_draft_kind() {
-    let mut combined = CreateModel::new();
-    assert!(combined.choose_preset("owner-heir"));
-    assert!(combined.toggle_extra_preset("2of3-heir"));
-    for (kind, m) in [
-        ("single preset", owner_heir()),
-        ("combined preset set", combined),
-        ("build my own", bmo_full()),
-    ] {
-        let mut good = json_of(&m.to_draft());
-        assert!(
-            CreateModel::new().from_draft(good.to_string().as_bytes()),
-            "{kind}"
-        );
-        good["network"] = json!("mainnet");
-        let mut target = CreateModel::new();
-        assert!(!target.from_draft(good.to_string().as_bytes()), "{kind}");
-    }
 }
 
 #[test]
@@ -2434,146 +2166,6 @@ fn slp1_t14_no_create_draft() {
     assert!(lock_is_free(&path));
     assert!(!session.is_open());
     assert_eq!(create.to_draft(), before);
-}
-
-#[test]
-fn slp1_open_first_create_item() {
-    // SL-5 "What opens": Phase 1 opens the file's first Create draft item and saves go back
-    // to it; an item of another kind before it is kept as it is.
-    let dir = scratch("p1b-first-create");
-    let svc = std_p1b(&dir);
-    let path = dir.join("two.dat");
-    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
-    let other = Item {
-        id: [1; 16],
-        kind: 3,
-        saved_at: 5,
-        records: vec![
-            unknown(1),
-            Record {
-                kind: KIND_CREATE_DRAFT,
-                tier: 2,
-                data: example().to_draft(),
-            },
-        ],
-    };
-    let wanted = owner_heir().to_draft();
-    let body = Body {
-        items: vec![
-            other.clone(),
-            Item {
-                id: [2; 16],
-                kind: 1,
-                saved_at: 6,
-                records: vec![Record {
-                    kind: KIND_CREATE_DRAFT,
-                    tier: 2,
-                    data: wanted.clone(),
-                }],
-            },
-        ],
-    };
-    reseal_body(&path, "pw", &body.encode().unwrap());
-    let mut create = CreateModel::new();
-    let mut session = SaveSession::new();
-    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "the Create item opens");
-    assert_eq!(
-        create.to_draft(),
-        wanted,
-        "the Create item's draft, not the other item's"
-    );
-    let a = create.participants()[0];
-    create.set_name(a, "Zed");
-    let edited = create.to_draft();
-    assert_ne!(edited, wanted);
-    let job = session.begin_save(edited.clone()).expect("a file is open");
-    session.finish_save(job.run());
-    drop(session);
-    let f = reopen(&svc, &path, "pw");
-    let items = &f.body().items;
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0], other, "the other item is kept as it is");
-    assert_eq!(items[1].id, [2; 16]);
-    assert_eq!(
-        items[1].records,
-        vec![
-            Record {
-                kind: KIND_CREATE_DRAFT,
-                tier: 2,
-                data: edited,
-            },
-            Record {
-                kind: KIND_NAME,
-                tier: 1,
-                data: b"Owner and heir, started 1970-01-01".to_vec(),
-            },
-        ]
-    );
-}
-
-#[test]
-fn slp1_open_saves_to_opened_item() {
-    // SL-5 "What opens": a save goes back to the item whose draft was opened, even when a
-    // Create item without a draft comes first.
-    let dir = scratch("p1b-opened-item");
-    let svc = std_p1b(&dir);
-    let path = dir.join("two.dat");
-    drop(create_file(&svc, &path, "pw", vec![draft(9, 4)]));
-    let empty = Item {
-        id: [1; 16],
-        kind: 1,
-        saved_at: 5,
-        records: vec![unknown(1)],
-    };
-    let wanted = owner_heir().to_draft();
-    let body = Body {
-        items: vec![
-            empty.clone(),
-            Item {
-                id: [2; 16],
-                kind: 1,
-                saved_at: 6,
-                records: vec![Record {
-                    kind: KIND_CREATE_DRAFT,
-                    tier: 2,
-                    data: wanted.clone(),
-                }],
-            },
-        ],
-    };
-    reseal_body(&path, "pw", &body.encode().unwrap());
-    let mut create = CreateModel::new();
-    let mut session = SaveSession::new();
-    let (_d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "the item with a Create draft opens");
-    assert_eq!(create.to_draft(), wanted);
-    let a = create.participants()[0];
-    create.set_name(a, "Zed");
-    let edited = create.to_draft();
-    let job = session.begin_save(edited.clone()).expect("a file is open");
-    session.finish_save(job.run());
-    drop(session);
-    let f = reopen(&svc, &path, "pw");
-    let items = &f.body().items;
-    assert_eq!(items.len(), 2);
-    assert_eq!(items[0], empty, "the draftless item is kept as it is");
-    assert_eq!(
-        items[1].records,
-        vec![
-            Record {
-                kind: KIND_CREATE_DRAFT,
-                tier: 2,
-                data: edited,
-            },
-            Record {
-                kind: KIND_NAME,
-                tier: 1,
-                data: b"Owner and heir, started 1970-01-01".to_vec(),
-            },
-        ],
-        "the opened item holds the edit and its name"
-    );
 }
 
 #[test]
@@ -2949,43 +2541,6 @@ fn slp1_close_releases_lock() {
     assert_eq!(seam::unzeroed_drops(), 0);
     // It opens again, in a window that is not this one.
     drop(reopen(&svc, &path, "pw"));
-}
-
-#[test]
-fn slp1_highest_step_below() {
-    let dir = scratch("p1b-step");
-    let svc = std_p1b(&dir);
-    // A preset chosen and nothing else: steps 1 and 2 open. A draft that says
-    // step 4 reopens on step 2.
-    let mut m = CreateModel::new();
-    assert!(m.choose_preset_bare("owner-heir"));
-    let mut v = json_of(&m.to_draft());
-    v["step"] = json!(4);
-    let mut loaded = CreateModel::new();
-    assert!(loaded.from_draft(v.to_string().as_bytes()));
-    assert_eq!(loaded.current_step(), 2);
-    // The same through a file.
-    let path = dir.join("s.dat");
-    let rec = Record {
-        kind: KIND_CREATE_DRAFT,
-        tier: 2,
-        data: v.to_string().into_bytes(),
-    };
-    drop(create_file(&svc, &path, "pw", vec![rec]));
-    let mut session = SaveSession::new();
-    let mut create = CreateModel::new();
-    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert_eq!(create.current_step(), 2);
-    // A Build my own draft whose step 5 is not open (no refuge).
-    let mut b = CreateModel::new();
-    assert!(b.choose_build_my_own());
-    let mut v = json_of(&b.to_draft());
-    v["step"] = json!(5);
-    let mut loaded = CreateModel::new();
-    assert!(loaded.from_draft(v.to_string().as_bytes()));
-    assert!(loaded.current_step() < 5 && loaded.step_open(loaded.current_step()));
-    assert_eq!(loaded.entry(), Entry::BuildMyOwn);
 }
 
 // ---- P1d rows ----------------------------------------------------------------
@@ -3499,245 +3054,6 @@ fn slp1_texts_match_spec() {
         let want = &spec[at..at + spec[at..].find('"').unwrap()];
         let code = code.split_whitespace().collect::<Vec<_>>().join(" ");
         assert_eq!(code, want, "{id}: code \"{code}\", spec \"{want}\"");
-    }
-}
-
-/// Every input the draft writes, through the model's own accessors (s2 I-2).
-fn inputs(m: &CreateModel) -> Vec<String> {
-    let mut v = vec![format!(
-        "{:?}",
-        (
-            m.level(),
-            m.entry(),
-            m.preset(),
-            m.slot_table(),
-            m.current_step(),
-            m.sibling_tick()
-        )
-    )];
-    v.push(format!(
-        "seats {:?} keys {:?}",
-        (0..m.seat_count())
-            .map(|s| m.seat_letter(s))
-            .collect::<Vec<_>>(),
-        m.keys_values()
-    ));
-    v.push(format!(
-        "letters {:?}",
-        m.build_seeds()
-            .iter()
-            .map(|s| (*s, m.seed_letter(*s)))
-            .collect::<Vec<_>>()
-    ));
-    for r in m.participants() {
-        v.push(format!(
-            "row {:?}",
-            (
-                r,
-                m.name(r),
-                m.roles(r),
-                m.token(r),
-                m.heir_card(r),
-                Role::ALL.map(|role| m.kit_letters(r, role))
-            )
-        ));
-    }
-    for p in m.people() {
-        v.push(format!(
-            "person {:?}",
-            (
-                p,
-                m.person_name(p),
-                m.person_roles(p),
-                m.person_title(p),
-                m.person_heir_card(p)
-            )
-        ));
-    }
-    for r in m.refuges() {
-        v.push(format!(
-            "refuge {:?}",
-            (r, m.refuge_band(r), m.refuge_name(r), m.refuge_classic(r))
-        ));
-        for p in m.paths(r) {
-            v.push(format!(
-                "path {:?}",
-                (
-                    p,
-                    m.path_kind(p),
-                    m.path_people(p),
-                    m.path_keys(p),
-                    m.path_keys_after(p),
-                    m.path_unit(p)
-                )
-            ));
-            v.push(format!(
-                "path {:?}",
-                (
-                    m.field_text(p, Field::DecayWait),
-                    m.wait_on(p),
-                    m.field_text(p, Field::Wait),
-                    m.nb_on(p),
-                    m.nb_mode(p),
-                    m.field_text(p, Field::NotBefore)
-                )
-            ));
-        }
-    }
-    v
-}
-/// The same edits on a model and on its loaded copy: a plane change that moves no seat (key_ids keep
-/// the key fields), then one of everything added (each next id).
-fn after_edits(m: &mut CreateModel) -> Vec<String> {
-    let mut v = Vec::new();
-    if let Some(p) = m
-        .refuges()
-        .first()
-        .and_then(|r| m.paths(*r).first().copied())
-    {
-        m.set_field(p, Field::Wait, "301");
-        v.push(format!("kept {:?}", m.keys_values()));
-    }
-    v.push(format!("row {:?}", m.add_participant()));
-    v.push(format!("person {:?}", m.add_person()));
-    let r = m.add_refuge(Band::Middle);
-    v.push(format!("refuge {r:?}"));
-    if let (Some(r), Some(&p)) = (r, m.people().first()) {
-        m.open_picker(r);
-        m.picker_tick(p, true);
-        m.picker_choose(PathKind::Multisig);
-        v.push(format!("path {:?}", m.picker_add()));
-    }
-    v
-}
-/// `bmo_full` with the inputs it leaves at defaults set: every path field takes two values.
-fn bmo_every_field() -> CreateModel {
-    let mut m = bmo_full();
-    assert!(m.choose_slot_table(SlotTable::Classic));
-    let who = |m: &CreateModel, n: &str| {
-        m.people()
-            .into_iter()
-            .find(|p| m.person_name(*p) == n)
-            .unwrap()
-    };
-    let (alice, bob) = (who(&m, "Alice"), who(&m, "Bob"));
-    let dan = m.add_person();
-    m.set_person_name(dan, "Dan");
-    m.tick_role(dan, Role::Cosigner, true);
-    let day = m
-        .refuges()
-        .into_iter()
-        .find(|r| m.refuge_band(*r) == Some(Band::Everyday))
-        .unwrap();
-    m.open_picker(day);
-    for p in [alice, bob, dan] {
-        m.picker_tick(p, true);
-    }
-    m.picker_choose(PathKind::Decaying);
-    let dec = m.picker_add().expect("the decaying path is added");
-    m.set_path_keys(dec, 3);
-    m.set_path_keys_after(dec, 2);
-    m.set_path_unit(dec, Unit::Days);
-    m.set_field(dec, Field::DecayWait, "30");
-    m.set_wait_on(dec, true);
-    m.set_field(dec, Field::Wait, "10");
-    m.set_nb_on(dec, true);
-    m.set_nb_mode(dec, NbMode::Date);
-    m.set_field(dec, Field::NotBefore, "2030-05-01");
-    assert_eq!(
-        (
-            m.slot_table(),
-            m.path_keys(dec),
-            m.path_keys_after(dec),
-            m.path_unit(dec),
-            m.wait_on(dec),
-            m.nb_on(dec),
-            m.nb_mode(dec)
-        ),
-        (
-            SlotTable::Classic,
-            3,
-            2,
-            Unit::Days,
-            true,
-            true,
-            NbMode::Date
-        ),
-        "every setter took"
-    );
-    // The inputs no other fixture moves off one value: a Classic refuge, a person titled by their
-    // number, a removed highest id under each next id, and a step after 1 (architect r1b).
-    m.set_refuge_classic(day, true);
-    let nameless = m.add_person();
-    m.tick_role(nameless, Role::Cosigner, true);
-    let row = m.add_participant();
-    m.remove_participant(row);
-    let gone = m.add_person();
-    m.remove_person(gone);
-    let mid = m.add_refuge(Band::Middle).expect("the refuge is added");
-    m.open_picker(mid);
-    m.picker_tick(alice, true);
-    m.picker_choose(PathKind::Multisig);
-    let path = m.picker_add().expect("the path is added");
-    m.remove_refuge(mid);
-    assert!(m.open_step(2), "step 2 opens");
-    assert_eq!(
-        (
-            m.refuge_classic(day),
-            m.person_title(nameless),
-            m.participants().contains(&row),
-            m.people().contains(&gone),
-            m.refuges().contains(&mid),
-            m.refuges().into_iter().any(|r| m.paths(r).contains(&path)),
-            m.current_step()
-        ),
-        (
-            true,
-            "Co-signer 2".to_owned(),
-            false,
-            false,
-            false,
-            false,
-            2
-        ),
-        "classic, numbered title, the gaps and the step took"
-    );
-    m
-}
-/// The example with Ben's card open (a row heir card off its default).
-fn example_open() -> CreateModel {
-    let mut m = example();
-    let ben = m.participants()[1];
-    m.set_heir_card(ben, HeirCard::Open);
-    assert_eq!(m.heir_card(ben), HeirCard::Open);
-    m
-}
-#[test]
-fn slp1_draft_inputs_survive() {
-    for (name, mut m) in [
-        ("bmo_full", bmo_full()),
-        ("bmo_every_field", bmo_every_field()),
-        ("example", example()),
-        ("example_open", example_open()),
-    ] {
-        let mut loaded = roundtrip(&m);
-        assert_eq!(
-            inputs(&loaded),
-            inputs(&m),
-            "{name}: an input read back changed"
-        );
-        let edits = after_edits(&mut m);
-        if m.entry() == Entry::BuildMyOwn {
-            assert!(
-                edits[0].starts_with("kept ") && edits.last().unwrap().starts_with("path Some("),
-                "{name}: {edits:?}"
-            );
-        }
-        assert_eq!(
-            after_edits(&mut loaded),
-            edits,
-            "{name}: kept keys or next ids differ after the load"
-        );
     }
 }
 
@@ -4528,73 +3844,6 @@ fn list_of(svc: &SaveServices, path: &Path) -> Vec<ItemRow> {
 }
 
 #[test]
-fn sl3_list() {
-    let dir = scratch("p3-list");
-    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
-    let a = at_step(owner_heir(), 3);
-    let b = bmo_full();
-    let path = dir.join("list.dat");
-    file_of(
-        &svc,
-        &path,
-        vec![
-            c_item(
-                1,
-                1_000_000_000,
-                &a,
-                Some("Owner and heir, started 2026-11-07"),
-            ),
-            c_item(
-                2,
-                1_700_000_000,
-                &b,
-                Some("Build my own, started 2026-10-01"),
-            ),
-        ],
-    );
-    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
-    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert!(session.is_open(), "the file is the session's");
-    assert!(!session.item_open(), "no item is open");
-    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
-    let b_step = format!(
-        "Step {}: {}",
-        b.current_step(),
-        b.rail()[usize::from(b.current_step()) - 1].title
-    );
-    let want = [
-        ItemRow {
-            id: [1; 16],
-            name: "Owner and heir, started 2026-11-07".to_owned(),
-            kind: "Create draft",
-            step: Some("Step 3: Seeds and keys".to_owned()),
-            last_saved: "Last saved 2001-09-09 01:46".to_owned(),
-            deletable: true,
-        },
-        ItemRow {
-            id: [2; 16],
-            name: "Build my own, started 2026-10-01".to_owned(),
-            kind: "Create draft",
-            step: Some(b_step),
-            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
-            deletable: true,
-        },
-    ];
-    assert_eq!(
-        session.list(),
-        Some(&want[..]),
-        "one row per item, in file order"
-    );
-    // Open on the second row: its draft is in Create, its item is open, the list is gone.
-    assert!(session.open_item(1, &mut create));
-    assert_eq!(create.to_draft(), b.to_draft());
-    assert!(session.item_open());
-    assert_eq!(session.list(), None);
-    session.close();
-}
-
-#[test]
 fn sl3_one_item_direct() {
     let dir = scratch("p3-one-direct");
     let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
@@ -4985,7 +4234,6 @@ fn slp3_begin_save_gates() {
     );
     // FIX file workflow D1, D3: Close closed the file; new work adds no item.
     assert!(!session.is_open());
-    assert!(create.choose_build_my_own());
     assert!(
         session.begin_save(create.to_draft()).is_none(),
         "a change adds nothing"
@@ -5040,8 +4288,7 @@ fn slp3_item_names() {
     );
     let dir = scratch("p3-names");
     let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
+    let m = CreateModel::new();
     let path = dir.join("names.dat");
     let mut session = SaveSession::new();
     let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
@@ -5059,66 +4306,6 @@ fn slp3_item_names() {
             },
         ]
     );
-}
-
-#[test]
-fn slp3_name_made_at_list() {
-    // An item saved before P3 has no name: the list shows one made from its saved-at's local date;
-    // listing writes nothing; its next save writes that name, whatever day the save is.
-    let dir = scratch("p3-name-made");
-    fn east(_at: u64) -> i32 {
-        19_800
-    }
-    let clock = ZoneClock::new(NOV_07, east);
-    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
-    let path = dir.join("nameless.dat");
-    // 22:13 UTC on 2023-11-14 is 2023-11-15 03:43 in the zone.
-    file_of(
-        &svc,
-        &path,
-        vec![
-            c_item(1, 1_700_000_000, &owner_heir(), None),
-            c_item(
-                2,
-                1_700_000_000,
-                &example(),
-                Some("Owner and heir, started 2023-01-01"),
-            ),
-        ],
-    );
-    let before = fs::read(&path).unwrap();
-    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
-    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    let rows = session.list().unwrap().to_vec();
-    assert_eq!(rows[0].name, "Owner and heir, started 2023-11-15");
-    assert_eq!(rows[1].name, "Owner and heir, started 2023-01-01");
-    assert_eq!(fs::read(&path).unwrap(), before, "listing writes nothing");
-    session.close();
-    // FIX file workflow D8: a several-item file is not written; the same item alone in a file
-    // of its own (what Save puts there) is, and its next save writes the made name.
-    let path = dir.join("nameless-one.dat");
-    file_of(
-        &svc,
-        &path,
-        vec![c_item(1, 1_700_000_000, &owner_heir(), None)],
-    );
-    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
-    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert!(session.item_open());
-    create.set_sibling_tick(false);
-    clock.set(1_800_000_000);
-    let job = session.begin_save(create.to_draft()).unwrap();
-    session.finish_save(job.run());
-    session.close();
-    let items = peek(&svc, &path);
-    assert_eq!(
-        items[0].records[1],
-        name_rec("Owner and heir, started 2023-11-15")
-    );
-    assert_eq!(items[0].records.len(), 2);
-    assert_eq!(items[0].saved_at, 1_800_000_000);
 }
 
 #[test]
@@ -5270,61 +4457,6 @@ fn slp3_empty_list_after_last_delete() {
 }
 
 #[test]
-fn slp3_name_follows_entry() {
-    let dir = scratch("p3-follows");
-    let clock = ZoneClock::new(NOV_07, utc);
-    let svc = p3_services(&dir, clock.clone(), Arc::new(StdOps));
-    let name_in = |path: &Path| {
-        let items = peek(&svc, path);
-        let r = &items[0].records[1];
-        assert_eq!((r.kind, r.tier), (KIND_NAME, 1));
-        String::from_utf8(r.data.clone()).unwrap()
-    };
-    // Build my own, first saved on 2026-11-07; the card is changed and the save made on 2026-11-09.
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    let path = dir.join("follows.dat");
-    let mut session = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert_eq!(name_in(&path), "Build my own, started 2026-11-07");
-    assert!(m.choose_preset_bare("owner-heir"));
-    clock.set(NOV_09);
-    let job = session.begin_save(m.to_draft()).unwrap();
-    session.finish_save(job.run());
-    assert_eq!(name_in(&path), "Owner and heir, started 2026-11-07");
-    session.close();
-    // No preset and not Build my own.
-    let plain = dir.join("plain.dat");
-    let mut session = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut session, fresh_draft(), &plain, "pw");
-    assert!(ok, "{:?}", d.message());
-    assert_eq!(name_in(&plain), "Create draft, started 2026-11-09");
-    session.close();
-    // A name not ending ", started YYYY-MM-DD" is written back as it is.
-    // (Names that differ from the entry's made name, so a rewrite shows.)
-    for (i, kept) in [
-        "Kept as typed",
-        "Build my own, started 2026-11-0",
-        "Build my own, started 2026-11-0a",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let path = dir.join(format!("kept{i}.dat"));
-        file_of(&svc, &path, vec![c_item(1, 5, &owner_heir(), Some(kept))]);
-        let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
-        let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-        assert!(ok, "{:?}", d.message());
-        create.set_sibling_tick(false);
-        let job = session.begin_save(create.to_draft()).unwrap();
-        session.finish_save(job.run());
-        session.close();
-        assert_eq!(name_in(&path), kept);
-    }
-}
-
-#[test]
 fn s2_close_without_saving_goes_when_a_save_starts() {
     // SL-E24: any later save takes the button away at once (not only when it ends).
     let dir = scratch("s2-cws-start");
@@ -5400,36 +4532,6 @@ fn s2_close_whose_save_finds_the_file_changed_shows_no_button() {
 }
 
 #[test]
-fn s2_open_saved_work_with_input_and_no_item_is_t8c() {
-    // SL-9 / plan P3: a file open, no item open, but Create holds input (a new item not yet
-    // saved, e.g. while writes fail): the list must not open over that input.
-    let dir = scratch("s2-t8c-input");
-    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
-    let path = dir.join("t8c.dat");
-    file_of(
-        &svc,
-        &path,
-        vec![
-            c_item(1, 5, &owner_heir(), None),
-            c_item(2, 6, &example(), None),
-        ],
-    );
-    let (mut session, mut create) = (SaveSession::new(), CreateModel::new());
-    let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    // The list shows; open one row and close it, so a file is open with no item.
-    assert!(session.open_item(0, &mut create));
-    assert!(matches!(session.press_close(&mut create), Closing::Ended));
-    assert!(create.choose_build_my_own());
-    assert!(create.has_input());
-    assert!(!session.item_open());
-    assert!(session.press_open(&svc, &create).is_none());
-    assert_eq!(session.open_question(), Some(texts::T33));
-    assert_eq!(session.list(), None, "a list over Create's unsaved input");
-    session.close();
-}
-
-#[test]
 fn s2_stale_last_save_path_tmp_is_removed_and_the_record_written() {
     // SL-E22: only app-data's last-save-path removes a .tmp it left (a crash between create and rename).
     let dir = scratch("s2-last-tmp");
@@ -5486,14 +4588,6 @@ fn r_item(id: u8, saved_at: u64, m: &RestoreModel, name: Option<&str>) -> Item {
         kind: 2,
         saved_at,
         records,
-    }
-}
-
-/// A finished setup (item kind 3) holding `m`'s records, then `name` when given.
-fn setup_item(id: u8, saved_at: u64, m: &RestoreModel, name: Option<&str>) -> Item {
-    Item {
-        kind: 3,
-        ..r_item(id, saved_at, m, name)
     }
 }
 
@@ -5942,76 +5036,6 @@ fn slp4_view_open_refused_restore_input() {
 }
 
 #[test]
-fn sl4_no_delete_finished() {
-    let dir = scratch("p4-no-delete");
-    let svc = p3_services(&dir, ZoneClock::new(NOV_07, utc), Arc::new(StdOps));
-    let path = dir.join("rows.dat");
-    let c = at_step(owner_heir(), 3);
-    let r = r_model();
-    file_of(
-        &svc,
-        &path,
-        vec![
-            c_item(
-                1,
-                1_000_000_000,
-                &c,
-                Some("Owner and heir, started 2026-11-07"),
-            ),
-            r_item(2, 1_700_000_000, &r, Some("Restore, started 2026-10-01")),
-            setup_item(3, 1_700_000_000, &r, Some("Refugium 2137a84b")),
-        ],
-    );
-    let (mut session, mut create, mut restore) =
-        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
-    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    let want = [
-        ItemRow {
-            id: [1; 16],
-            name: "Owner and heir, started 2026-11-07".to_owned(),
-            kind: "Create draft",
-            step: Some("Step 3: Seeds and keys".to_owned()),
-            last_saved: "Last saved 2001-09-09 01:46".to_owned(),
-            deletable: true,
-        },
-        ItemRow {
-            id: [2; 16],
-            name: "Restore, started 2026-10-01".to_owned(),
-            kind: "Restore draft",
-            step: Some("Step 4: Seat checks".to_owned()),
-            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
-            deletable: true,
-        },
-        ItemRow {
-            id: [3; 16],
-            name: "Refugium 2137a84b".to_owned(),
-            kind: "Finished Refugium",
-            step: None,
-            last_saved: "Last saved 2023-11-14 22:13".to_owned(),
-            deletable: false,
-        },
-    ];
-    assert_eq!(session.list(), Some(&want[..]));
-    assert_eq!(
-        session.delete_question(2),
-        None,
-        "a finished setup has Open only"
-    );
-    assert!(session.delete_item(2).is_none());
-    assert!(
-        session.delete_question(1).is_some(),
-        "a Restore draft has Delete"
-    );
-    // Open on the finished setup fills Restore and opens step 5.
-    assert!(session.open_item_with(2, &mut create, &mut restore));
-    assert_eq!(restore.current_step(), 5);
-    assert_eq!(r_texts(&restore), r_texts(&r));
-    assert!(session.item_open() && session.item_on_restore());
-    session.close();
-}
-
-#[test]
 fn slp4_restore_draft_public_only() {
     // A seed word typed into a Restore field is refused and cleared, so no draft holds it.
     let seed = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
@@ -6131,7 +5155,6 @@ fn slp4_restore_clear_and_load_drop_results() {
 /// refuge, Bob (Co-signer, letter G) with a Vault refuge, a key per seat.
 fn bmo_mintable() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_986_000);
     let alice = m.people()[0];
     m.set_person_name(alice, "Alice");
@@ -7083,10 +6106,6 @@ fn slp1_derive_known_answer() {
 
 // ---- FIX_gui_reopen_unengraved rows ---------------------------------------------------
 
-const SS1: &str = "@1=[9a6a2580/270028h/1h/1h]tpubDCCa6we38HRkbQDvVVhC9dmXUnkV1W2NUrLw6otfULi1m1QmtPrrTDQbqUhLXc1DPBWZB8tzUJ6CeSCchtkvMNSnc2RrYBKrXCRmxVSTmkn";
-const SS2: &str = "@2=[8c7e2500/270028h/1h/2h]tpubDCMDpeEUw9snGqp9eGbtRkCX88y2TYPJRJsRusqSMPMpA2HBWqZSXL1QUJVi8C5ifeNPTid625WdoHXcUnsfY7P31t8SA7eUkRQydUaNdAG";
-const SS3: &str = "@3=[5d388376/270028h/1h/3h]tpubDCNt3mHoq5qgbtSseWrgu9NZQugzxD6ptgjnvxQBhuMuE9RwxYurwnNPVeSKgR7ua28eH1cm2XmcmFff9QCtsKKHwBGJBdzk5zenfY52vaK";
-
 /// The 25-byte Mint replay record of a Mint at the support tip with the clock `now` and the
 /// consents byte `consents`.
 fn replay_bytes(now: u64, consents: u8) -> Vec<u8> {
@@ -7095,69 +6114,6 @@ fn replay_bytes(now: u64, consents: u8) -> Vec<u8> {
     v.extend_from_slice(&now.to_le_bytes());
     v.push(consents);
     v
-}
-
-/// The `--same-seed` fixture of create_round.rs: `2of3-heir`, Advanced, a creator (B), a
-/// co-signer (F) and an heir (P), seat map `B,B,F,P`, bacon at @0 and @1, flag at @2, zebra at @3.
-fn same_seed_fixture(preset: &str) -> CreateModel {
-    let mut m = CreateModel::new();
-    m.set_level(Level::Advanced);
-    assert!(m.choose_preset_bare(preset));
-    assert!(m.choose_slot_table(SlotTable::None));
-    let creator = m.participants()[0];
-    m.toggle_kit_letter(creator, Role::Creator, 'B');
-    for (role, letter) in [(Role::Cosigner, 'F'), (Role::Heir, 'P')] {
-        let r = m.add_participant();
-        assert!(m.tick_row_role(r, role, true));
-        m.toggle_kit_letter(r, role, letter);
-    }
-    for (seat, l) in ['B', 'B', 'F', 'P'].into_iter().enumerate() {
-        assert!(m.choose_seat_seed(seat, l));
-    }
-    m.set_sibling_tick(true);
-    for (seat, k) in [support::REC0, SS1, SS2, SS3].iter().enumerate() {
-        m.edit_key(seat, k);
-    }
-    m
-}
-
-/// A Build my own model that mints, with one Multisig path whose Not before is the date
-/// `not_before` (Date mode).
-fn bmo_dated(not_before: &str) -> CreateModel {
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    m.set_now(NOW);
-    let alice = m.people()[0];
-    m.set_person_name(alice, "Alice");
-    let bob = m.add_person();
-    m.set_person_name(bob, "Bob");
-    m.tick_role(bob, Role::Cosigner, true);
-    for (i, (band, who)) in [(Band::Everyday, alice), (Band::Vault, bob)]
-        .into_iter()
-        .enumerate()
-    {
-        let r = m.add_refuge(band).unwrap();
-        m.open_picker(r);
-        m.picker_tick(who, true);
-        m.picker_choose(PathKind::Multisig);
-        let p = m.picker_add().expect("the path is added");
-        if i == 0 {
-            m.set_nb_on(p, true);
-            m.set_nb_mode(p, NbMode::Date);
-            m.set_field(p, Field::NotBefore, not_before);
-        }
-    }
-    support::records_everywhere(&mut m);
-    let seeds = m.build_seeds();
-    m.set_seed_letter(seeds[0], 'H');
-    m.set_seed_letter(seeds[1], 'I');
-    assert!(m.set_seed_letter(seeds[0], 'B'));
-    assert!(m.set_seed_letter(seeds[1], 'G'));
-    for (s, word) in ["bacon", "gas"].iter().enumerate() {
-        assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
-    }
-    m.set_sibling_tick(true);
-    m
 }
 
 /// A file `<name>/w.dat` holding `m` Minted and saved as a finished setup, closed.
@@ -7232,66 +6188,6 @@ fn sl5_mint_keeps_inputs() {
             "{label}"
         );
     }
-}
-
-#[test]
-fn sl5_step_record_saved_on_tick() {
-    // C9-20 item 6, STOP-7 (a): a tick of steps 6 to 9 is work due. It replaces the open
-    // item's step record (no new item), and Continue on a reopen applies the record and opens
-    // the first of steps 6 to 9 not done.
-    let dir = scratch("c69-tick-saved");
-    let svc = std_p1b(&dir);
-    let path = dir.join("s.dat");
-    let mut m = example();
-    m.set_now(NOW);
-    let mut session = minted_in_file(&svc, &path, &mut m);
-    let restore = RestoreModel::new();
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "nothing due yet"
-    );
-    m.set_card_checked(true);
-    for r in m.engrave_rows() {
-        m.set_engraved(r.kit, &r.string, true);
-    }
-    for r in m.seed_rows() {
-        m.set_seed_ticked(r.kit, &r.name, true);
-    }
-    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
-    assert!(m.open_step(7), "step 7 opens");
-    let job = session
-        .begin_save_with(&m, &restore)
-        .expect("a tick is work due");
-    session.finish_save(job.run());
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "the record is written: nothing more is due"
-    );
-    session.close();
-    let want = m.step_record().unwrap().to_bytes();
-    let items = peek(&svc, &path);
-    assert_eq!(items.len(), 1, "no second item");
-    let r = recs_of(&items[0], 0x000D);
-    assert_eq!(r.len(), 1);
-    assert_eq!((r[0].tier, &r[0].data), (2, &want));
-    // Reopen and Continue.
-    let (mut session, mut create, restore) = open_asked(&svc, &path);
-    assert_eq!(
-        session.reopen_continue_label(),
-        Some("Continue at Closing sitting".to_owned()),
-        "the question names the step the file says"
-    );
-    press_and_run(&mut session, &mut create, &CardApi);
-    assert_eq!(create.step_record().unwrap().to_bytes(), want);
-    assert_eq!(
-        create.current_step(),
-        7,
-        "Closing sitting: step 6's ticks are kept"
-    );
-    assert!(
-        session.begin_save_with(&create, &restore).is_none(),
-        "the reopened item has nothing due"
-    );
 }
 
 #[test]
@@ -7399,72 +6295,6 @@ fn sl5_reopen_asks_first() {
 }
 
 #[test]
-fn sl5_reopen_list_row() {
-    for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
-        let dir = scratch(&format!("fix-reopen-list-{label}"));
-        let svc = std_p1b(&dir);
-        let path = dir.join("l.dat");
-        let mut m = if bmo { bmo_mintable() } else { example() };
-        let mut session = minted_in_file(&svc, &path, &mut m);
-        if bmo {
-            assert!(!m.edit_key(1, "x") || m.minted().is_none());
-        } else {
-            let ann = m.participants()[0];
-            m.set_name(ann, "Bo");
-        }
-        assert!(m.minted().is_none(), "the change clears the card");
-        session.close();
-        add_draft_item(&svc, &path, &m);
-        let rows = list_of(&svc, &path);
-        // The card check not ticked: the step before Engrave (C9-3 item 7).
-        let step = if bmo {
-            "Step 6: Backup kits"
-        } else {
-            "Step 5: Plate plan"
-        };
-        assert_eq!(
-            (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
-            ("Minted Refugium, engraving not recorded", Some(step), false),
-            "{label}"
-        );
-        assert_eq!(rows[1].kind, "Create draft", "{label}");
-
-        // The list's Open on it asks: no item is open and Restore's draft is fresh.
-        let (mut session, mut create, mut restore) =
-            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
-        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &path, "pw");
-        assert!(ok, "{:?}", d.message());
-        assert!(
-            !session.open_item_with(0, &mut create, &mut restore),
-            "{label}"
-        );
-        assert!(!session.item_open(), "{label}");
-        assert!(session.reopen_question().is_some(), "{label}");
-        // T30 and the button name the step Continue opens: the rail's own title for the entry,
-        // the step before Engrave while the card check is not ticked (C9-3 item 7).
-        let at = if bmo { "Backup kits" } else { "Plate plan" };
-        assert_eq!(
-            session.reopen_question(),
-            Some(format!(
-                "{} is minted, and no engraving is recorded. Continue at {at}, or open it in Restore to watch its wallet?",
-                rows[0].name
-            )),
-            "{label}"
-        );
-        assert_eq!(
-            session.reopen_continue_label(),
-            Some(format!("Continue at {at}")),
-            "{label}"
-        );
-        assert_eq!(
-            restore.to_draft(),
-            RestoreModel::new().to_draft(),
-            "{label}"
-        );
-    }
-}
-
-#[test]
 fn sl5_damaged_setup_opens_plates() {
     // A finished setup whose 0x0002 or 0x000A record is missing or invalid cannot continue:
     // it opens as today, in Restore on step 3, with no question. Each leg strips the setup's
@@ -7552,165 +6382,6 @@ fn sl5_damaged_setup_opens_plates() {
             "{label}: Create untouched"
         );
     }
-}
-
-#[test]
-fn sl5_continue_opens_plate_plan() {
-    let mut cases: Vec<(&str, CreateModel, u8, u64)> = vec![
-        // The step before Engrave, where the card check waits (C9-3 item 7).
-        ("owner-heir", example(), 5, NOW),
-        ("bmo", bmo_mintable(), 6, NOW),
-        // Not before is the day after NOW; the session's clock reads two days later.
-        ("bmo-dated", bmo_dated("2026-10-04"), 6, NOW + 2 * 86_400),
-    ];
-    for (label, m, step, live_clock) in &mut cases {
-        m.set_now(NOW);
-        let (svc, path) = minted_file(&format!("fix-reopen-continue-{label}"), m);
-        let items = peek(&svc, &path);
-        let before = fs::read(&path).unwrap();
-        let (mut session, mut create, restore) = open_asked(&svc, &path);
-        create.set_now(*live_clock);
-        press_and_run(&mut session, &mut create, &CardApi);
-        assert_eq!(create.current_step(), *step, "{label}");
-        let card = create.minted().expect("the card is Minted");
-        assert_eq!(card.strings.join("\n"), one_text(&items[0], 4), "{label}");
-        assert_eq!(card.digest, one_text(&items[0], 5), "{label}");
-        assert!(session.item_open() && !session.item_on_restore(), "{label}");
-        assert!(
-            session.reopen_question().is_none(),
-            "{label}: the question closed"
-        );
-        assert!(
-            session.begin_save_with(&create, &restore).is_none(),
-            "{label}: nothing due"
-        );
-        assert_eq!(
-            close_question_with(&create, &restore, &session),
-            None,
-            "{label}"
-        );
-        assert_eq!(
-            fs::read(&path).unwrap(),
-            before,
-            "{label}: the file is unchanged"
-        );
-        assert_eq!(
-            create.save_text().unwrap(),
-            one_text(&items[0], 9),
-            "{label}"
-        );
-        assert_eq!(
-            session.save_line_for(false, true),
-            SaveLine::On(texts::fill(texts::T2, &[("file name", "w.dat")])),
-            "{label}: T2"
-        );
-    }
-}
-
-#[test]
-fn sl5_continue_consented() {
-    let dir = scratch("fix-reopen-consented");
-    let svc = std_p1b(&dir);
-    let path = dir.join("c.dat");
-    let mut m = same_seed_fixture("2of3-heir");
-    m.set_now(NOW);
-    let mut session = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut session, m.to_draft(), &path, "pw");
-    assert!(ok, "{:?}", d.message());
-    let (mut node, sc) = connected();
-    sc.reply(
-        Method::GetBlockchainInfo,
-        json!({
-            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
-            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
-            "pruned": false, "signet_challenge": "512103ad",
-        }),
-    );
-    let mut core = sc.clone();
-    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
-    assert!(
-        m.minted().is_none(),
-        "the Mint is refused without the consent"
-    );
-    sc.reply(
-        Method::GetBlockchainInfo,
-        json!({
-            "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
-            "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
-            "pruned": false, "signet_challenge": "512103ad",
-        }),
-    );
-    let mut core = sc.clone();
-    big(|| {
-        m.tick_consent(
-            Consent::SameSeed,
-            &mut node,
-            &mut core,
-            &FixedClock(NOW),
-            &CardApi,
-        )
-    })
-    .unwrap();
-    assert!(m.minted().is_some(), "Minted under same_seed");
-    assert!(mint_save(&mut session, &m), "the Mint saves at once");
-    m.untick_consent(Consent::SameSeed);
-    let mut none = RestoreModel::new();
-    let Closing::Ended = session.press_close_with(&mut m, &mut none) else {
-        panic!("nothing is due")
-    };
-    session.close();
-    let items = peek(&svc, &path);
-    assert_eq!(recs_of(&items[0], 0x000A)[0].data, replay_bytes(NOW, 0x01));
-
-    let (mut session, mut create, _restore) = open_asked(&svc, &path);
-    press_and_run(&mut session, &mut create, &CardApi);
-    // Step 5, where the card check waits (C9-3 item 7).
-    assert_eq!(create.current_step(), 5);
-    let card = create.minted().expect("Minted");
-    assert_eq!(card.strings.join("\n"), one_text(&items[0], 4));
-    assert_eq!(card.digest, one_text(&items[0], 5));
-    assert!(create.consent_ticked(Consent::SameSeed), "ticked in Create");
-    assert!(create.save_gate().enabled, "Save is not waiting");
-
-    // No file: Mint, tick, answer T24's Not now, untick, then the first save.
-    let dir = scratch("fix-reopen-consented-nofile");
-    let svc = std_p1b(&dir);
-    let path = dir.join("n.dat");
-    let mut m = same_seed_fixture("2of3-heir");
-    m.set_now(NOW);
-    let (mut node, sc) = connected();
-    let mut session = SaveSession::new();
-    for _ in 0..2 {
-        sc.reply(
-            Method::GetBlockchainInfo,
-            json!({
-                "chain": "signet", "blocks": support::TIP_HEIGHT, "headers": support::TIP_HEIGHT,
-                "time": NOW, "mediantime": support::TIP_TIME, "initialblockdownload": false,
-                "pruned": false, "signet_challenge": "512103ad",
-            }),
-        );
-    }
-    let mut core = sc.clone();
-    big(|| m.mint(&mut node, &mut core, &FixedClock(NOW), &CardApi)).unwrap();
-    let mut core = sc.clone();
-    big(|| {
-        m.tick_consent(
-            Consent::SameSeed,
-            &mut node,
-            &mut core,
-            &FixedClock(NOW),
-            &CardApi,
-        )
-    })
-    .unwrap();
-    assert!(m.minted().is_some());
-    session.note_create(&m);
-    session.mint_not_now();
-    m.untick_consent(Consent::SameSeed);
-    assert!(first_save_create(&svc, &mut session, &m, &path));
-    session.close();
-    let items = peek(&svc, &path);
-    assert_eq!(recs_of(&items[0], 0x000A)[0].data, replay_bytes(NOW, 0x01));
 }
 
 #[test]
@@ -8225,7 +6896,6 @@ fn sl3_h9_new_work_after_close_keeps_the_old_item() {
         session.press_close_with(&mut create, &mut restore),
         Closing::Ended
     ));
-    assert!(create.choose_build_my_own());
     // After the FIX nothing is due; before it the new work was added into the old file.
     if let Some(job) = session.begin_save_with(&create, &restore) {
         session.finish_save(job.run());
@@ -8264,7 +6934,6 @@ fn sl3_new_work_after_close_adds_no_item() {
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(ok, "{:?}", d.message());
     assert!(matches!(session.press_close(&mut create), Closing::Ended));
-    assert!(create.choose_build_my_own());
     let none = RestoreModel::new();
     assert!(
         session.begin_save_with(&create, &none).is_none(),
@@ -9634,7 +8303,6 @@ fn fh_add_from_preset() {
     let offered = m.offered_presets();
     assert!(!offered.is_empty());
     let mut bmo = CreateModel::new();
-    assert!(bmo.choose_build_my_own());
     let choices = bmo.add_choices();
     for p in &offered {
         assert!(
@@ -9741,109 +8409,6 @@ fn fh_add_cap() {
     );
     assert_eq!(fh_ids(&create).len(), 8);
     let _ = restore;
-}
-
-#[test]
-fn fh_add_converts_preset_draft() {
-    // No preset is expressible by the plane (fh_add_from_preset), so a preset draft keeps
-    // "+ Add a refuge" disabled with FH-26; nothing converts and nothing is written.
-    let dir = scratch("fh-add-convert");
-    let svc = std_p1b(&dir);
-    let p = dir.join("p.dat");
-    let mut s = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut s, owner_heir().to_draft(), &p, "pw");
-    assert!(ok, "{:?}", d.message());
-    s.close();
-    let before = fh_bytes(&p);
-    let (mut session, create, _restore) = open_asked(&svc, &p);
-    assert_eq!(session.focus(), Focus::Overview);
-    assert_eq!(create.entry(), Entry::Preset);
-    assert_eq!(session.add_gate(&create), Some(texts::FH_26.to_owned()));
-    assert_eq!(
-        session.add_start(&create).err(),
-        Some(texts::FH_26.to_owned())
-    );
-    assert_eq!(create.add_gate(), Some(texts::FH_26));
-    assert_eq!(create.entry(), Entry::Preset);
-    assert_eq!(fh_bytes(&p), before);
-    // The one row is named by the preset title; rename is disabled with FH-27.
-    let v = session.overview(&create).unwrap();
-    assert_eq!(v.rows.len(), 1);
-    assert!(!v.rows[0].rename_enabled);
-    assert_eq!(v.rows[0].rename_reason, Some(texts::FH_27));
-}
-
-/// Reviewer-proposed (review-rw278-s1 I1): "+ Add a refuge" on a historical preset draft never
-/// loses what the holder typed: either the add is refused and the file is unchanged, or the
-/// names, key records and kit letters survive the add.
-#[test]
-fn fh_add_on_preset_draft_keeps_holder_data() {
-    let dir = scratch("fh-add-preset-keeps");
-    let svc = std_p1b(&dir);
-    let p = dir.join("p.dat");
-    let mut s = SaveSession::new();
-    let (d, ok) = first_save(&svc, &mut s, example().to_draft(), &p, "pw");
-    assert!(ok, "{:?}", d.message());
-    s.close();
-    let before = fh_bytes(&p);
-    let (mut session, mut create, restore) = open_asked(&svc, &p);
-    assert_eq!(create.entry(), Entry::Preset);
-    if session.add_gate(&create).is_some() {
-        assert!(session.add_start(&create).is_err());
-        assert_eq!(create.entry(), Entry::Preset);
-        assert_eq!(fh_bytes(&p), before, "a refused add writes nothing");
-        return;
-    }
-    session.add_start(&create).unwrap();
-    session.add_set_name("Spare");
-    session.add_next(&mut create, &restore).unwrap();
-    session.add_choose(StartFrom::BuildMyOwn);
-    assert!(session.add_next(&mut create, &restore).unwrap().is_none());
-    session.add_set_band(Band::Middle);
-    let job = session.add_next(&mut create, &restore).unwrap();
-    fh_run(&mut session, job);
-    let names: Vec<String> = create
-        .people()
-        .iter()
-        .map(|i| create.person_name(*i))
-        .collect();
-    assert!(
-        names.contains(&"Ann".to_owned()) && names.contains(&"Ben".to_owned()),
-        "typed names kept: {names:?}"
-    );
-    assert_eq!(create.cleared_notice(), None, "no key record cleared");
-    let rows: Vec<String> = create
-        .overview_rows()
-        .iter()
-        .map(|r| r.name.clone())
-        .collect();
-    assert!(
-        rows.contains(&"Owner and heir".to_owned()),
-        "the preset row keeps the name shown: {rows:?}"
-    );
-}
-
-/// RW-0 (SH-3, review-rw278-s2 I1): a preset draft's add is refused with FH-26 whatever the
-/// typed name, and nothing changes (the model-level path past the dialog).
-#[test]
-fn fh_add_refuge_as_on_preset_draft_refused() {
-    let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    assert_eq!(m.entry(), Entry::Preset);
-    let rows = m.overview_rows();
-    for (name, from) in [
-        ("owner-heir", StartFrom::BuildMyOwn),
-        ("Spare", StartFrom::BuildMyOwn),
-        ("Spare", StartFrom::Preset("2of3-heir")),
-    ] {
-        assert_eq!(
-            m.add_refuge_as(name, from, Band::Middle),
-            Err(texts::FH_26.to_owned()),
-            "{name} {from:?}"
-        );
-        assert_eq!(m.entry(), Entry::Preset, "nothing converts");
-        assert_eq!(m.overview_rows(), rows, "nothing changes");
-    }
 }
 
 /// RW-0 (SH-3, review-rw278-s2 M4): the add dialog's first pick is Build my own.
@@ -10664,22 +9229,6 @@ fn fh_s1i1_delete_during_save_kept_due() {
 }
 
 #[test]
-fn fh_s1i3_preset_row_no_false_wait() {
-    let mut bad = Vec::new();
-    for p in ["owner-heir", "2of3-heir", "3of5-2heirs"] {
-        let mut m = CreateModel::new();
-        m.set_level(Level::Advanced);
-        assert!(m.choose_preset(p), "{p}");
-        let t: Vec<String> = m.overview_rows().iter().map(RefugeRow::text).collect();
-        eprintln!("PROBE {p}: {t:?}");
-        if t[0].ends_with("no wait") {
-            bad.push(t[0].clone());
-        }
-    }
-    assert!(bad.is_empty(), "heir presets shown as no wait: {bad:?}");
-}
-
-#[test]
 fn fh_s1i6_mint_sets_focus_all() {
     // Design section 4: Mint (the step 5 Mint) -> All. The minted setup keeps steps 6-10.
     let (svc, path) = fh_file("s1-mint-focus");
@@ -10732,7 +9281,6 @@ fn fh_s1i4_check_result_stale_after_delete() {
 #[test]
 fn fh_s1i3_bmo_not_before_row() {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_986_000);
     let alice = m.people()[0];
     m.set_person_name(alice, "Alice");

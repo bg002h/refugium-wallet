@@ -248,7 +248,6 @@ fn sitting_example() -> CreateModel {
         m.picker_add().expect("the path is added");
     }
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");

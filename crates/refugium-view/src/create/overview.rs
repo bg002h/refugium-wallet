@@ -7,12 +7,11 @@ use super::menu::path::PathKind;
 use super::menu::plane::{MAX_REFUGES, Plane};
 use super::menu::{self, Band, RefugeId};
 use super::{CreateModel, Entry, RowId};
-use crate::dashboard::format::Dating;
 use refugium_node::node::{Node, NodeState};
 
 pub use crate::saveload::texts::FH_18 as DELETE_LAST_REASON;
 
-/// One row of the overview: a refuge (a preset draft has one row, `id` `None`).
+/// One row of the overview: a refuge.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RefugeRow {
     /// The refuge; `None` for a preset draft's one row.
@@ -108,26 +107,8 @@ pub(super) fn preset_paths(name: &str) -> Option<Vec<PresetPath>> {
 }
 
 impl CreateModel {
-    /// The overview's refuge rows, in plane order (a preset draft: one row named by the preset's
-    /// title).
+    /// The overview's refuge rows, in plane order.
     pub fn overview_rows(&self) -> Vec<RefugeRow> {
-        if self.entry == Entry::Preset {
-            return self
-                .preset_names()
-                .map(|p| {
-                    let name = super::cards::preset_card(p, Dating::Unknown)
-                        .map_or_else(|| p.to_owned(), |c| c.title);
-                    RefugeRow {
-                        id: None,
-                        name,
-                        keys: Self::preset_roles(p).len(),
-                        wait: None,
-                        not_before: None,
-                        has_paths: true,
-                    }
-                })
-                .collect();
-        }
         self.plane
             .ordered()
             .into_iter()
@@ -179,11 +160,7 @@ impl CreateModel {
     /// FH-03's line: "<n> people . epoch length <blocks> (<seconds>)": the epoch is a fixed
     /// constant of the build (menu/derive.rs), shown read-only (D16).
     pub fn refugium_line(&self) -> String {
-        let n = if self.entry == Entry::BuildMyOwn {
-            self.people.ids().len()
-        } else {
-            self.rows.len()
-        };
+        let n = self.people.ids().len();
         let who = if n == 1 {
             "1 person".to_owned()
         } else {
@@ -217,12 +194,9 @@ impl CreateModel {
         Ok(before != name)
     }
 
-    /// Why Delete is disabled (FH-18): the last refuge, or a preset draft's one refuge.
+    /// Why Delete is disabled (FH-18): the last refuge.
     pub fn delete_gate(&self) -> Option<&'static str> {
-        if self.entry == Entry::Preset && !self.extra_presets.is_empty() {
-            return Some("To remove a preset, open Start and uncheck it under Add another preset.");
-        }
-        (self.entry == Entry::Preset || self.plane.ids().len() <= 1).then_some(DELETE_LAST_REASON)
+        (self.plane.ids().len() <= 1).then_some(DELETE_LAST_REASON)
     }
 
     /// Delete refuge `id` (as `remove_refuge`: the plane change clears the keys it clears).
@@ -261,21 +235,12 @@ impl CreateModel {
     fn presets_to_add(&self) -> Vec<&'static str> {
         self.offered_presets()
             .into_iter()
-            .filter(|p| {
-                let in_plane = self.plane.refuges.iter().any(|r| r.catalog == Some(*p));
-                let in_draft = self.entry == Entry::Preset && self.preset_names().any(|n| n == *p);
-                !(in_plane || in_draft)
-            })
+            .filter(|p| !self.plane.refuges.iter().any(|r| r.catalog == Some(*p)))
             .collect()
     }
 
-    /// Why "+ Add a refuge" is disabled, the first that applies: a preset draft (made before
-    /// the Shape; RW-1 refuses these with RF-G9) keeps it disabled with FH-26 until RW-1, and
-    /// nothing converts and nothing is written; else the cap (CAP_REASON).
+    /// Why every add control is disabled: the cap, RF-S1 (CAP_REASON).
     pub fn add_gate(&self) -> Option<&'static str> {
-        if self.entry == Entry::Preset {
-            return Some(crate::saveload::texts::FH_26);
-        }
         (self.plane.ids().len() >= MAX_REFUGES).then_some(menu::CAP_REASON)
     }
 

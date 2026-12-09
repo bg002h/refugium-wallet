@@ -495,17 +495,6 @@ pub struct SetNotes {
     pub notices: Vec<String>,
 }
 
-/// "Your setup at a glance" (§8.3 "Step 2's page", item 1).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Glance {
-    /// One row per seat: Seat, Spends, Seed, Held by.
-    pub rows: Vec<[String; 4]>,
-    /// The sentence under the rows.
-    pub sentence: String,
-    /// What "Copy" puts on the clipboard.
-    pub copy_text: String,
-}
-
 /// One seat block of step 3 (§8.3 "The path for each seat" [D24-E24]).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SeatBlock {
@@ -732,10 +721,6 @@ pub struct CreateModel {
     /// Step 3's amber notices about paths a step 2 change removed (S4-3).
     plane_notices: Vec<String>,
     level: Level,
-    preset: Option<&'static str>,
-    extra_presets: Vec<&'static str>,
-    /// The named-preset card selected for the shared sitting workflow.
-    sitting_preset: bool,
     slot: SlotTable,
     rows: Vec<Row>,
     next_id: u32,
@@ -792,34 +777,12 @@ pub struct CreateModel {
     mints_minted: u64,
     /// The Mints that gave a card other than the one kept (SL-11's setup key).
     cards_minted: u64,
-    /// The Preset entry's seat letters and first-word ticks while Build my own
-    /// is the entry (S4-1: each entry's inputs are kept separately).
-    preset_kept: Option<(Vec<Option<char>>, BTreeSet<char>)>,
-    /// Build my own's first-word ticks while a preset is the entry (the same
-    /// rule, the other way round).
-    bmo_first_words: Option<BTreeSet<char>>,
 }
 
 impl Default for CreateModel {
     fn default() -> Self {
         CreateModel::new()
     }
-}
-
-/// The seat count of a template: one more than its highest `@<j>`.
-fn seat_count_of(template: &str) -> usize {
-    let mut max = None;
-    let mut rest = template;
-    while let Some(at) = rest.find('@') {
-        rest = &rest[at + 1..];
-        let end = rest
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(rest.len());
-        if let Ok(j) = rest[..end].parse::<usize>() {
-            max = Some(max.map_or(j, |m: usize| m.max(j)));
-        }
-    }
-    max.map_or(0, |m| m + 1)
 }
 
 fn preset_entry(name: &str) -> Option<&'static (&'static str, &'static str, &'static str)> {
@@ -865,7 +828,7 @@ impl CreateModel {
     /// role is Creator (§8.3 "Step 2's page" [D24-E23]; nothing cleared).
     pub fn new() -> Self {
         CreateModel {
-            entry: Entry::Preset,
+            entry: Entry::BuildMyOwn,
             people: menu::people::People::new(),
             plane: menu::plane::Plane::default(),
             now: std::time::SystemTime::now()
@@ -880,9 +843,6 @@ impl CreateModel {
             editor: None,
             plane_notices: Vec::new(),
             level: Level::Guided,
-            preset: None,
-            extra_presets: Vec::new(),
-            sitting_preset: false,
             slot: SlotTable::None,
             rows: vec![{
                 let mut r = Row::new(RowId(0));
@@ -922,8 +882,6 @@ impl CreateModel {
             open_details: BTreeSet::new(),
             mints_minted: 0,
             cards_minted: 0,
-            preset_kept: None,
-            bmo_first_words: None,
         }
     }
 
@@ -1136,8 +1094,7 @@ impl CreateModel {
         self.level
     }
 
-    /// Switch the level. Advanced to Guided (PMD-7i): a `-tr` preset becomes
-    /// its `wsh` form and `classic` becomes `none` (each a step 1 change),
+    /// Switch the level. Advanced to Guided (PMD-7i): `classic` becomes `none`
     /// and ticked consents drop.
     pub fn set_level(&mut self, level: Level) {
         if level == self.level {
@@ -1146,24 +1103,6 @@ impl CreateModel {
         self.level = level;
         if level == Level::Guided {
             let mut step1 = false;
-            if let Some(p) = self.preset {
-                let w = wsh_form(p);
-                if w != p {
-                    self.preset = Some(w);
-                    step1 = true;
-                }
-            }
-            let mut guided = Vec::new();
-            for &extra in &self.extra_presets {
-                let p = wsh_form(extra);
-                if Some(p) != self.preset && !guided.contains(&p) {
-                    guided.push(p);
-                }
-            }
-            if guided != self.extra_presets {
-                self.extra_presets = guided;
-                step1 = true;
-            }
             if self.slot != SlotTable::None {
                 self.slot = SlotTable::None;
                 step1 = true;
@@ -1251,28 +1190,9 @@ impl CreateModel {
         self.entry
     }
 
-    /// Pick the Build my own card (S4-1): the setup's entry becomes Build my
-    /// own and every key field is cleared. `true` always.
-    pub fn choose_build_my_own(&mut self) -> bool {
-        self.sitting_preset = false;
-        if self.entry != Entry::BuildMyOwn {
-            // Every key field goes with the switch; the notice is the step 1
-            // one when a field held text.
-            self.preset_kept = Some((std::mem::take(&mut self.seats), self.first_words.clone()));
-            // Back from a preset: the ticks Build my own kept, or none (a
-            // draft keeps one entry's ticks only; S4-1 is for the session).
-            self.first_words = self.bmo_first_words.take().unwrap_or_default();
-            let held = self.clear_all_keys();
-            self.entry = Entry::BuildMyOwn;
-            self.step1_changed();
-            if !held.is_empty() {
-                self.cleared = Some(ClearedNotice::Step1);
-            }
-        }
-        true
-    }
-
-    /// Step 1's cards in order: the offered presets, then Build my own (S4-1).
+    /// Step 1's cards in order: the offered presets, then Build my own (SH-1). A preset's card
+    /// is selected ("Added") while its refuge is in the Shape; at 8 refuges the cards that would
+    /// add one say why they cannot (RF-S1).
     pub fn step1_cards(&self, dating: Dating) -> Vec<cards::Step1Card> {
         let mut v: Vec<cards::Step1Card> = self
             .preset_cards(dating)
@@ -1285,50 +1205,33 @@ impl CreateModel {
                 heir_note: c.heir_note,
                 spoken: c.spoken,
                 selected,
-                disabled: None,
+                disabled: self.start_add_reason(c.name),
             })
             .collect();
-        v.push(cards::build_my_own_card(
-            self.entry == Entry::BuildMyOwn && self.shared_starting_policy().is_none(),
-        ));
+        let mut bmo = cards::build_my_own_card(false);
+        bmo.disabled = self.start_add_reason(menu::BMO_CARD);
+        v.push(bmo);
         v
     }
 
-    /// The kicker of step `n` for this entry (S4-2).
+    /// The kicker of step `n` (S4-2).
     pub fn kicker(&self, n: u8) -> String {
-        match self.entry {
-            Entry::Preset => kicker(n),
-            Entry::BuildMyOwn => fill(menu::BMO_KICKER, &[("<n>", &n.to_string())]),
-        }
+        fill(menu::BMO_KICKER, &[("<n>", &n.to_string())])
     }
 
-    /// Step `n`'s Back and Continue texts for this entry (S4-2); `None` where
-    /// the step has none.
+    /// Step `n`'s Back and Continue texts (S4-2); `None` where the step has none.
     pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
-        match self.entry {
-            Entry::Preset => (
-                (2..=5)
-                    .contains(&n)
-                    .then(|| back_to(n - 1, STEP_TITLES[usize::from(n) - 2])),
-                [1, 2, 3, 5]
-                    .contains(&n)
-                    .then(|| format!("Continue to {}", STEP_TITLES[usize::from(n)])),
-            ),
-            Entry::BuildMyOwn => (
-                (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
-                [1, 2, 3, 4, 6]
-                    .contains(&n)
-                    .then(|| menu::continue_label(n + 1)),
-            ),
-        }
+        (
+            (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
+            [1, 2, 3, 4, 6]
+                .contains(&n)
+                .then(|| menu::continue_label(n + 1)),
+        )
     }
 
     /// The kicker of step `n`, spoken (S4-2).
     pub fn kicker_spoken(&self, n: u8) -> String {
-        match self.entry {
-            Entry::Preset => kicker_spoken(n),
-            Entry::BuildMyOwn => fill(menu::BMO_KICKER_SPOKEN, &[("<n>", &n.to_string())]),
-        }
+        fill(menu::BMO_KICKER_SPOKEN, &[("<n>", &n.to_string())])
     }
 
     // ---- Build my own: step 2, people and roles (S4-3) -------------------------
@@ -2661,100 +2564,6 @@ impl CreateModel {
         }
     }
 
-    /// The preset picked.
-    pub fn preset(&self) -> Option<&'static str> {
-        self.preset
-    }
-
-    /// Pick a preset this level offers.
-    pub fn choose_preset(&mut self, name: &str) -> bool {
-        let Some(&p) = self.offered_presets().iter().find(|p| **p == name) else {
-            return false;
-        };
-        if self.preset != Some(p) || self.entry != Entry::Preset {
-            // Back from Build my own: the Preset seats it kept, or none (a
-            // draft keeps one entry's seats only; S4-1 is for the session).
-            if self.entry == Entry::BuildMyOwn {
-                self.bmo_first_words = Some(std::mem::take(&mut self.first_words));
-                let (seats, ticks) = self.preset_kept.take().unwrap_or_default();
-                self.seats = seats;
-                self.first_words = ticks;
-            }
-            // H-11: rows the holder has not touched are replaced by the new
-            // preset's People; rows with edits stay as they are.
-            let untouched = self.rows_untouched();
-            if !self.extra_presets.is_empty() && self.preset != Some(p) {
-                let old = self.layout();
-                if let Some(pos) = self.extra_presets.iter().position(|x| *x == p)
-                    && let Some(primary) = self.preset
-                {
-                    self.extra_presets[pos] = primary;
-                }
-                self.preset = Some(p);
-                self.entry = Entry::Preset;
-                self.apply_selection_change(old, untouched);
-                return true;
-            }
-            self.preset = Some(p);
-            self.entry = Entry::Preset;
-            if untouched {
-                self.prefill_rows();
-            }
-            self.step1_changed();
-        }
-        true
-    }
-
-    /// The roles a preset's People start with, one per row: the Creator,
-    /// then a Co-signer for each other owner seat, then an Heir for each
-    /// heir seat. A seat is an heir's when the template gates it as
-    /// `and_v(v:pk(@j),after(..))` or `older(..)` (the pk or pkh form).
-    fn preset_roles(name: &str) -> Vec<Role> {
-        let Some((_, template, _)) = preset_entry(name) else {
-            return vec![Role::Creator];
-        };
-        let seats = seat_count_of(template);
-        let heirs = (0..seats)
-            .filter(|j| {
-                ["v:pk(@", "v:pkh(@"].iter().any(|k| {
-                    template.contains(&format!("and_v({k}{j}),after("))
-                        || template.contains(&format!("and_v({k}{j}),older("))
-                })
-            })
-            .count();
-        let mut roles = vec![Role::Creator];
-        roles.extend((1..seats.saturating_sub(heirs)).map(|_| Role::Cosigner));
-        roles.extend((0..heirs).map(|_| Role::Heir));
-        roles
-    }
-
-    /// Whether the rows are exactly what the chosen preset (or, with none
-    /// chosen, a new Create) starts with, and the holder has typed nothing
-    /// into them: no name, no letter, no card mode.
-    fn rows_untouched(&self) -> bool {
-        let start = self.initial_preset_roles();
-        self.rows.len() == start.len()
-            && self.rows.iter().zip(&start).all(|(r, role)| {
-                r.name.is_empty()
-                    && r.heir_card == HeirCard::Sealed
-                    && r.sets.iter().all(BTreeSet::is_empty)
-                    && Role::ALL.into_iter().all(|x| r.has(x) == (x == *role))
-            })
-    }
-
-    /// Replace the rows by the preset's People: one row per participant, its
-    /// role ticked, the name blank, no letters.
-    fn prefill_rows(&mut self) {
-        self.rows.clear();
-        for role in self.initial_preset_roles() {
-            let id = RowId(self.next_id);
-            self.next_id += 1;
-            self.rows.push(Row::new(id));
-            self.tick_row_role(id, role, true);
-        }
-        self.letter_loss();
-    }
-
     /// The slot tables this level offers.
     pub fn offered_slot_tables(&self) -> Vec<SlotTable> {
         match self.level {
@@ -2780,17 +2589,9 @@ impl CreateModel {
         true
     }
 
-    /// The template's seats.
+    /// The seats the people and refuges of the Shape need.
     pub fn seat_count(&self) -> usize {
-        if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seats(&self.people, &self.plane).seats.len();
-        }
-        if !self.extra_presets.is_empty() {
-            return self.layout().len();
-        }
-        self.preset
-            .and_then(preset_entry)
-            .map_or(0, |(_, t, _)| seat_count_of(t))
+        menu::derive::seats(&self.people, &self.plane).seats.len()
     }
 
     // ---- step 2 ---------------------------------------------------------------
@@ -2870,13 +2671,9 @@ impl CreateModel {
         true
     }
 
-    /// Why `role`'s checkbox is disabled in the chosen preset (PT-1): the
-    /// presets with no Key seat have no Co-signer.
-    pub fn role_disabled(&self, role: Role) -> Option<String> {
-        (role == Role::Cosigner
-            && self.preset.is_some()
-            && self.preset_names().all(|p| wsh_form(p) == "owner-heir"))
-        .then(|| ROW_COSIGNER_DISABLED.to_owned())
+    /// Why `role`'s checkbox is disabled: no role is, since a Shape has no preset entry.
+    pub fn role_disabled(&self, _role: Role) -> Option<String> {
+        None
     }
 
     /// The lowest number from 1 that no row but `except` holds for `role`.
@@ -3163,21 +2960,12 @@ impl CreateModel {
 
     /// Seat `seat`'s name by the current preset.
     pub fn seat_name_of(&self, seat: usize) -> String {
-        if self.entry == Entry::BuildMyOwn {
-            return menu::derive::seat_name(
-                &self.people,
-                &self.plane,
-                &menu::derive::seats(&self.people, &self.plane),
-                seat,
-            );
-        }
-        if !self.extra_presets.is_empty() {
-            return self.layout().name(seat).unwrap_or_default();
-        }
-        self.preset
-            .and_then(|p| seats::seat_name(p, seat))
-            .unwrap_or_default()
-            .to_owned()
+        menu::derive::seat_name(
+            &self.people,
+            &self.plane,
+            &menu::derive::seats(&self.people, &self.plane),
+            seat,
+        )
     }
 
     /// The current preset's seat names, in seat order.
@@ -3185,56 +2973,6 @@ impl CreateModel {
         (0..self.seat_count())
             .map(|s| self.seat_name_of(s))
             .collect()
-    }
-
-    /// The seats the letters of `set` fill, in seat order.
-    fn filled_by(&self, set: &BTreeSet<char>) -> Vec<usize> {
-        (0..self.seats.len())
-            .filter(|s| self.seats[*s].is_some_and(|l| set.contains(&l)))
-            .collect()
-    }
-
-    /// The heir rule's refusal for row `r` ("An heir's seeds", §PM-4), if
-    /// any, with the role of the set it stands under: the first of Co-signer,
-    /// Heir whose letters fill a seat the text names. A row with Creator
-    /// ticked is passed over (item 5 refuses it first).
-    fn heir_text(&self, r: &Row) -> Option<(Role, String)> {
-        if !r.has(Role::Heir) || r.has(Role::Creator) {
-            return None;
-        }
-        let preset = self.preset?;
-        let union: BTreeSet<char> = [Role::Cosigner, Role::Heir]
-            .into_iter()
-            .flat_map(|role| r.sets[role_index(role)].iter().copied())
-            .collect();
-        let bad = if self.extra_presets.is_empty() {
-            seats::heir_any_time_seats(preset, &self.filled_by(&union))
-        } else {
-            self.layout().heir_refusal(&self.filled_by(&union))
-        };
-        if bad.is_empty() {
-            return None;
-        }
-        let under = [Role::Cosigner, Role::Heir]
-            .into_iter()
-            .find(|role| {
-                let own = self.filled_by(&r.sets[role_index(*role)]);
-                bad.iter().any(|s| own.contains(s))
-            })
-            .unwrap_or(Role::Heir);
-        let names = bad
-            .iter()
-            .map(|s| self.seat_name_of(*s))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let title = self.row_title(r.id);
-        Some((
-            under,
-            fill(
-                HEIR_ANY_TIME,
-                &[("<row title>", &title), ("<seat names>", &names)],
-            ),
-        ))
     }
 
     /// The number of roles ticked on row `r`, Executor included.
@@ -3357,9 +3095,6 @@ impl CreateModel {
         {
             return Gate::off(t.1);
         }
-        if let Some(t) = self.rows.iter().find_map(|r| self.heir_text(r)) {
-            return Gate::off(t.1);
-        }
         Gate::on()
     }
 
@@ -3386,7 +3121,6 @@ impl CreateModel {
         }
         let empty = Self::empty_sets(r);
         let unused = self.unused_letter_texts(r);
-        let heir = self.heir_text(r);
         for role in r.holding() {
             let mut hints = Vec::new();
             for l in 'A'..='P' {
@@ -3402,9 +3136,6 @@ impl CreateModel {
                     .filter(|(o, _)| *o == role)
                     .map(|(_, t)| t.clone()),
             );
-            if let Some((_, t)) = heir.as_ref().filter(|(under, _)| *under == role) {
-                notices.push(t.clone());
-            }
             n.sets.push(SetNotes {
                 role,
                 hints,
@@ -3419,53 +3150,6 @@ impl CreateModel {
     pub fn seat_notice(&self, seat: usize) -> Option<String> {
         (seat < self.seats.len() && self.seats[seat].is_none())
             .then(|| fill(CHOOSE_SEED, &[("<seat name>", &self.seat_name_of(seat))]))
-    }
-
-    /// "Your setup at a glance": one row per seat, the sentence, and the
-    /// text "Copy" puts on the clipboard (P-18c).
-    pub fn glance(&self, dating: Dating) -> Glance {
-        let rows: Vec<[String; 4]> = (0..self.seat_count())
-            .map(|s| {
-                let (seed, held) = match self.seat_letter(s) {
-                    Some(l) => {
-                        let h = self.holders(l);
-                        let h = if h.is_empty() {
-                            NOBODY_YET.to_owned()
-                        } else {
-                            h
-                        };
-                        (l.to_string(), h)
-                    }
-                    None => (NOT_CHOSEN.to_owned(), NOBODY_YET.to_owned()),
-                };
-                [
-                    self.seat_name_of(s),
-                    self.preset_spends(s, dating).unwrap_or_default(),
-                    seed,
-                    held,
-                ]
-            })
-            .collect();
-        let sentence = fill(
-            if self.level == Level::Guided {
-                GLANCE_GUIDED
-            } else {
-                GLANCE_ADVANCED
-            },
-            &[("<n>", &self.seat_count().to_string())],
-        );
-        let mut copy = vec![GLANCE_TITLE.to_owned()];
-        copy.extend(
-            rows.iter().map(|[n, sp, seed, held]| {
-                format!("{n}: spends {sp}; seed {seed}; held by {held}")
-            }),
-        );
-        copy.push(sentence.clone());
-        Glance {
-            rows,
-            sentence,
-            copy_text: copy.join("\n"),
-        }
     }
 
     /// The seats whose key record a change cleared, in seat order, joined by ", " (the names the
@@ -3601,91 +3285,24 @@ impl CreateModel {
     }
 
     fn inputs(&self) -> run::Inputs {
-        if self.entry == Entry::BuildMyOwn {
-            return run::Inputs {
-                template_preset: None,
-                preset: None,
-                role: self.role_values_with_hot(),
-                seat_map: self.seat_map_text(),
-                heir_card: menu::derive::heir_card_values(&self.people),
-                keys: self.keys_values(),
-                consents: self.consents,
-                creator_letters: self.creator_letters(),
-                named_shapes: None,
-                shapes: Some(run::ShapesSource {
-                    people: self.people.clone(),
-                    plane: self.plane.clone(),
-                    advanced: self.level == Level::Advanced,
-                    now: self.now,
-                }),
-                root_record: self.root_record_bytes(),
-                accept_grown_cosigner: self.grown_cosigner(),
-                hot: self.hot_request(),
-            };
-        }
-        let mut role = Vec::new();
-        let mut heir_card = Vec::new();
-        for r in &self.rows {
-            let (Some(_), Some(token)) = (r.first(), self.token(r.id)) else {
-                continue;
-            };
-            for kind in Role::ALL.into_iter().filter(|k| r.has(*k)) {
-                if kind == Role::Helper {
-                    role.push(format!("{token}=helper"));
-                } else {
-                    let letters: Vec<String> = r
-                        .set(kind)
-                        .into_iter()
-                        .flatten()
-                        .map(char::to_string)
-                        .collect();
-                    role.push(format!("{token}={}:{}", kind.name(), letters.join(",")));
-                }
-            }
-            if r.has(Role::Heir) {
-                let mode = match r.heir_card {
-                    HeirCard::Sealed => "sealed".to_owned(),
-                    HeirCard::Open => "open".to_owned(),
-                    HeirCard::Executor(h) => {
-                        let helper = h
-                            .filter(|h| self.roles(*h).contains(&Role::Helper))
-                            .and_then(|h| self.token(h))
-                            .unwrap_or_default();
-                        format!("executor:{helper}")
-                    }
-                };
-                heir_card.push(format!("{token}={mode}"));
-            }
-        }
-        let seat_map = (0..self.seat_count())
-            .map(|s| self.seat_letter(s).map(String::from).unwrap_or_default())
-            .collect::<Vec<_>>()
-            .join(",");
         run::Inputs {
-            template_preset: self
-                .preset
-                .filter(|_| self.extra_presets.is_empty())
-                .map(str::to_owned),
-            preset: self
-                .extra_presets
-                .is_empty()
-                .then(|| self.slot.name().to_owned()),
-            named_shapes: self.named_shapes(),
-            role,
-            seat_map,
-            heir_card,
+            template_preset: None,
+            preset: None,
+            role: self.role_values_with_hot(),
+            seat_map: self.seat_map_text(),
+            heir_card: menu::derive::heir_card_values(&self.people),
             keys: self.keys_values(),
-            // Build my own's `hot_cold_seed` tick stays with that entry.
-            consents: {
-                let mut c = self.consents;
-                c[Consent::HotColdSeed.index()] = false;
-                c
-            },
-            creator_letters: None,
-            shapes: None,
-            root_record: None,
-            accept_grown_cosigner: false,
-            hot: None,
+            consents: self.consents,
+            creator_letters: self.creator_letters(),
+            shapes: Some(run::ShapesSource {
+                people: self.people.clone(),
+                plane: self.plane.clone(),
+                advanced: self.level == Level::Advanced,
+                now: self.now,
+            }),
+            root_record: self.root_record_bytes(),
+            accept_grown_cosigner: self.grown_cosigner(),
+            hot: self.hot_request(),
         }
     }
 
@@ -3710,47 +3327,30 @@ impl CreateModel {
     /// (a preset picked), 3 after 2 (PMD-7d), 4 after 3, 5 once Minted; each of steps 6
     /// to 9 once the step before it is done (C9-3 item 2).
     pub fn step_open(&self, n: u8) -> bool {
-        if self.entry == Entry::Preset && self.sitting_preset && n > 2 {
-            return false;
-        }
-        if self.entry == Entry::BuildMyOwn {
-            // The pages after step 2 arrive with their groups (S4-3 on).
-            return match n {
-                1 | 2 => true,
-                3 => self.people.gate().enabled,
-                4 => self.people.gate().enabled && self.refuges_gate().enabled,
-                5 => {
-                    self.step_open(4)
-                        && (!self.needs_wallet_sitting()
-                            || self.retained_offline_approval().is_some())
-                }
-                6 => self.step_open(5) && self.minted.is_some(),
-                _ => n > 6 && n <= 10 && self.step_done(n - 1),
-            };
-        }
+        // The pages after step 2 arrive with their groups (S4-3 on). Step 2 waits for a
+        // refuge on the Start page (SH-1).
         match n {
             1 => true,
-            2 => self.preset.is_some(),
-            3 | 4 => self.step_open(2) && self.step2_gate().enabled,
-            5 => self.step_open(4) && self.minted.is_some(),
-            _ => n > 5 && n <= 9 && self.step_done(n - 1),
+            2 => !self.plane.refuges.is_empty(),
+            3 => self.people.gate().enabled,
+            4 => self.people.gate().enabled && self.refuges_gate().enabled,
+            5 => {
+                self.step_open(4)
+                    && (!self.needs_wallet_sitting() || self.retained_offline_approval().is_some())
+            }
+            6 => self.step_open(5) && self.minted.is_some(),
+            _ => n > 6 && n <= 10 && self.step_done(n - 1),
         }
     }
 
     /// The first of steps 6 to 9: step 6 (preset) or step 7 (Build my own).
     fn first_late(&self) -> u8 {
-        match self.entry {
-            Entry::Preset => 6,
-            Entry::BuildMyOwn => 7,
-        }
+        7
     }
 
     /// The last step of the rail: 9, or 10 for Build my own.
     fn last_step(&self) -> u8 {
-        match self.entry {
-            Entry::Preset => 9,
-            Entry::BuildMyOwn => 10,
-        }
+        10
     }
 
     /// Whether step `n` is done (C9-3 item 2). Steps before the first of steps 6 to 9 use the
@@ -3792,13 +3392,6 @@ impl CreateModel {
 
     /// Open step `n`, when it can be opened.
     pub fn open_step(&mut self, n: u8) -> bool {
-        if n == 2
-            && self.entry == Entry::Preset
-            && self.sitting_preset
-            && self.materialize_preset().is_none()
-        {
-            return false;
-        }
         if self.step_open(n) {
             if n != self.seat_step() {
                 self.sitting.advance_after_read = false;
@@ -3846,10 +3439,7 @@ impl CreateModel {
         if n == self.first_late() && self.has_copy_checks() {
             return "Backup status";
         }
-        match self.entry {
-            Entry::Preset => STEP_TITLES[usize::from(n - 1)],
-            Entry::BuildMyOwn => menu::BMO_STEP_TITLES[usize::from(n - 1)],
-        }
+        menu::BMO_STEP_TITLES[usize::from(n - 1)]
     }
 
     /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
@@ -3870,51 +3460,28 @@ impl CreateModel {
                 RailStatus::None
             };
         }
-        if self.entry == Entry::BuildMyOwn {
-            // Step 1 is done while a card is chosen; the later statuses
-            // arrive with their groups (S4-2).
-            return match n {
-                1 => RailStatus::Done,
-                2 if self.people.gate().enabled => RailStatus::Done,
-                3 if self.step_open(3) && self.refuges_gate().enabled => RailStatus::Done,
-                // Steps 4 and 5 follow today's step 3 and 4 rules (S4-2).
-                4 if self.step_open(4) => {
-                    if self.keys.iter().any(|k| k.cleared_text().is_some()) {
-                        RailStatus::Attention
-                    } else if self.all_records()
-                        && (self.sibling
-                            || self.sitting.read.is_some()
-                                && self.phone_notice().is_none_or(|n| n.action.is_none()))
-                    {
-                        RailStatus::Done
-                    } else {
-                        RailStatus::None
-                    }
-                }
-                5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
-                5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
-                _ => RailStatus::None,
-            };
-        }
-        if !(1..=5).contains(&n) || !self.step_open(n) {
-            return RailStatus::None;
-        }
-        let done = |b: bool| {
-            if b {
-                RailStatus::Done
-            } else {
-                RailStatus::None
-            }
-        };
+        // Step 1 is done while a card is chosen; the later statuses
+        // arrive with their groups (S4-2).
         match n {
-            1 => done(self.preset.is_some()),
-            2 => done(self.step2_gate().enabled),
-            3 if self.keys.iter().any(|k| k.cleared_text().is_some()) => RailStatus::Attention,
-            3 => done(self.all_records() && self.sibling),
-            4 if self.minted.is_some() => RailStatus::Done,
-            4 if self.mint_cleared => RailStatus::Attention,
-            // G5-5 (architect Q21): step 5 is done once a later step is reached.
-            5 if self.current > 5 => RailStatus::Done,
+            1 => RailStatus::Done,
+            2 if self.people.gate().enabled => RailStatus::Done,
+            3 if self.step_open(3) && self.refuges_gate().enabled => RailStatus::Done,
+            // Steps 4 and 5 follow today's step 3 and 4 rules (S4-2).
+            4 if self.step_open(4) => {
+                if self.keys.iter().any(|k| k.cleared_text().is_some()) {
+                    RailStatus::Attention
+                } else if self.all_records()
+                    && (self.sibling
+                        || self.sitting.read.is_some()
+                            && self.phone_notice().is_none_or(|n| n.action.is_none()))
+                {
+                    RailStatus::Done
+                } else {
+                    RailStatus::None
+                }
+            }
+            5 if self.step_open(5) && self.minted.is_some() => RailStatus::Done,
+            5 if self.step_open(5) && self.mint_cleared => RailStatus::Attention,
             _ => RailStatus::None,
         }
     }
@@ -3925,10 +3492,7 @@ impl CreateModel {
             // C9-3 item 4: the page title of steps 6 to 9 is the rail title.
             return self.step_title(n);
         }
-        let titles: &[&'static str] = match self.entry {
-            Entry::Preset => &PAGE_TITLES,
-            Entry::BuildMyOwn => &menu::BMO_PAGE_TITLES,
-        };
+        let titles: &[&'static str] = &menu::BMO_PAGE_TITLES;
         titles
             .get(usize::from(n).wrapping_sub(1))
             .copied()
@@ -4013,13 +3577,7 @@ impl CreateModel {
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
-                let mut reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
-                if !bmo
-                    && self.preset.is_some()
-                    && let Some(warning) = seats::preset_deadline_warning(cards::dating(node))
-                {
-                    reason = Some(warning.to_owned());
-                }
+                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
                 (Some(b), None, reason)
             }
             2 => {
@@ -4128,13 +3686,8 @@ impl CreateModel {
         self.offered_presets()
             .into_iter()
             .filter_map(|p| {
-                cards::preset_card(p, dating).map(|c| {
-                    (
-                        c,
-                        (self.entry == Entry::Preset && self.preset == Some(p))
-                            || self.shared_starting_policy() == Some(p),
-                    )
-                })
+                cards::preset_card(p, dating)
+                    .map(|c| (c, self.plane.refuges.iter().any(|r| r.catalog == Some(p))))
             })
             .collect()
     }
@@ -4577,7 +4130,7 @@ impl CreateModel {
                         ("<h>", &mr_codec::tip::fmt_int(i128::from(tip.blocks))),
                     ],
                 );
-                let dating = Dating::Live(crate::dashboard::format::Tip {
+                let _dating = Dating::Live(crate::dashboard::format::Tip {
                     height: i64::try_from(tip.blocks).unwrap_or(i64::MAX),
                     time: i64::try_from(tip.mediantime).unwrap_or(i64::MAX),
                 });
@@ -4591,13 +4144,8 @@ impl CreateModel {
                 }
                 let who_can_spend = if bmo {
                     self.bmo_who_can_spend(&r.panel)
-                } else if !self.extra_presets.is_empty() {
-                    menu::mint::mr_blocks(&r.panel)
-                        .into_iter()
-                        .flat_map(|b| std::iter::once(b.header).chain(b.paths).chain(b.epoch))
-                        .collect()
                 } else {
-                    minted::who_can_spend(self.preset.unwrap_or_default(), dating)
+                    Vec::new()
                 };
                 let mut warnings = if bmo {
                     menu::mint::warnings(&r.panel)
@@ -4785,22 +4333,12 @@ impl CreateModel {
 
     /// "What Mint makes" (§8.3 "The summary before Mint" [D24-E25];
     /// P-22): `None` while a card is Minted. It makes no call.
-    pub fn mint_summary(&self, dating: Dating) -> Option<summary::MintSummary> {
+    pub fn mint_summary(&self, _dating: Dating) -> Option<summary::MintSummary> {
         if self.minted.is_some() {
             return None;
         }
         let bmo = self.entry == Entry::BuildMyOwn;
-        let (card_title, card_lines) = if bmo {
-            (String::new(), Vec::new())
-        } else if !self.extra_presets.is_empty() {
-            (
-                self.preset_names().collect::<Vec<_>>().join(" + "),
-                self.combined_lines(dating),
-            )
-        } else {
-            let c = cards::preset_card(self.preset?, dating)?;
-            (c.title, c.lines)
-        };
+        let (card_title, card_lines) = (String::new(), Vec::<cards::CardLine>::new());
         let bmo_seats = menu::derive::seats(&self.people, &self.plane);
         let rows: Vec<summary::SummaryRow> = (0..self.seat_count())
             .map(|s| {

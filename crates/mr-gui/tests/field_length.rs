@@ -151,22 +151,6 @@ fn takes_at_most(app: &AppWindow, label: &str, nth: usize, max: usize, unit: &st
     );
 }
 
-/// Create's owner-heir example through step 2 (UI §8.3), ready for step 3.
-fn owner_heir_step_2(b: &CreateBridge) {
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-}
-
 #[test]
 fn length_rule_refuses_and_clears_a_long_paste_and_keeps_the_clipboard() {
     let w = parts_window();
@@ -218,24 +202,6 @@ fn length_rule_seed_rule_wins_on_a_text_both_refuse() {
         PlatformClipboard.text().is_none_or(|t| t.is_empty()),
         "the seed rule still clears the clipboard"
     );
-}
-
-#[test]
-fn length_rule_create_names_take_200() {
-    let app = app_on(ViewRoute::CreateSetup);
-    let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    assert_eq!(
-        fields(&app, "Name").len(),
-        2,
-        "two participants' Name fields"
-    );
-    for nth in 0..2 {
-        takes_at_most(&app, "Name", nth, 200, "a", NAME_TEXT);
-        let row = slint::Model::row_data(&b.get_rows(), nth).unwrap();
-        assert_eq!(row.name, "", "the refused name does not reach the model");
-    }
 }
 
 #[test]
@@ -295,23 +261,6 @@ fn length_rule_restore_plate_is_a_block() {
         r.invoke_add_plate();
     }
     takes_at_most(&app, "Key plate", 0, 16_384, "q", BLOCK_TEXT);
-}
-
-#[test]
-fn length_rule_create_key_field_is_a_block() {
-    let app = app_on(ViewRoute::CreateSetup);
-    let b = app.global::<CreateBridge>();
-    owner_heir_step_2(&b);
-    assert!(b.invoke_open_step(3));
-    let seat = slint::Model::row_data(&b.get_seats(), 0).unwrap();
-    // The field's spoken label when it has one (GuardedField `spoken`).
-    let label = if seat.key_spoken.is_empty() {
-        seat.key_label
-    } else {
-        seat.key_spoken
-    }
-    .to_string();
-    takes_at_most(&app, &label, 0, 16_384, "q", BLOCK_TEXT);
 }
 
 #[test]

@@ -266,7 +266,6 @@ impl SaveSession {
                 notice: None,
             });
         }
-        let preset = create.entry() == Entry::Preset;
         let delete_reason = create.delete_gate();
         let rows = create
             .overview_rows()
@@ -276,8 +275,8 @@ impl SaveSession {
                 text: r.text(),
                 name: r.name.clone(),
                 edit_enabled: true,
-                rename_enabled: !preset,
-                rename_reason: preset.then_some(t::FH_27),
+                rename_enabled: true,
+                rename_reason: None,
                 delete_enabled: delete_reason.is_none(),
                 delete_reason,
             })
@@ -318,9 +317,6 @@ impl SaveSession {
         if !self.draft_overview() {
             return false;
         }
-        if create.entry() == Entry::Preset {
-            return self.enter_all(create);
-        }
         if !create.refuges().contains(&id) {
             return false;
         }
@@ -344,22 +340,8 @@ impl SaveSession {
         if !self.draft_overview() {
             return false;
         }
-        if create.entry() == Entry::Preset {
-            if step == 2 {
-                return self.enter_all(create);
-            }
-            create.open_step(create.step_for(step));
-            self.enter(Focus::All);
-            return true;
-        }
         create.open_step(step);
         self.enter(Focus::Refugium);
-        true
-    }
-
-    fn enter_all(&mut self, create: &mut CreateModel) -> bool {
-        create.open_step(1);
-        self.enter(Focus::All);
         true
     }
 
@@ -540,9 +522,6 @@ impl SaveSession {
     ) -> Result<Option<SaveJob>, String> {
         if !self.draft_overview() {
             return Ok(None);
-        }
-        if create.entry() == Entry::Preset {
-            return Err(t::FH_27.to_owned());
         }
         let changed = create.rename_refuge(id, name)?;
         Ok(changed

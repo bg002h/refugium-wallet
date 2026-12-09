@@ -110,9 +110,9 @@ fn saved_create(svc: &SaveServices, path: &Path, draft: Vec<u8>) -> SaveSession 
 /// A Create model whose first participant's name holds the marker.
 fn marked_create() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    let a = m.participants()[0];
-    m.set_name(a, "Qz7Lw2Vx-Ann");
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    let a = m.people()[0];
+    m.set_person_name(a, "Qz7Lw2Vx-Ann");
     m
 }
 
@@ -288,8 +288,8 @@ fn sldraft_later_saves_free_no_draft() {
     // A later save that works, then one that fails: last_written and tried hold marked drafts.
     let saved = marked_create().to_draft();
     let mut m = marked_create();
-    let b = m.participants()[1];
-    m.set_name(b, "Qz7Lw2Vx-Ben");
+    let b = m.people()[1];
+    m.set_person_name(b, "Qz7Lw2Vx-Ben");
     let failed = m.to_draft();
     // The job's run is outside the windows: items::name_to_write parses the draft there (section 8).
     let mut job = None;

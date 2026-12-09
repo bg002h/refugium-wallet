@@ -33,10 +33,10 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
-    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
-    CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge,
-    CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrKit, CrLetter,
+    CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge,
+    CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge, CrSummaryRow,
+    CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -309,26 +309,23 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        if p.as_str() == create::menu::BMO_CARD {
-            c.borrow_mut().model.choose_build_my_own();
+        // SH-1: a card adds (or, for an added preset, removes) a refuge and stays on Start;
+        // a refused add (RF-S1) is the card's own disabled reason, shown on the card.
+        let _ = if p.as_str() == create::menu::BMO_CARD {
+            c.borrow_mut().model.start_build_my_own().map(|_| ())
         } else {
-            c.borrow_mut().model.choose_preset(&p);
-        }
+            c.borrow_mut().model.start_toggle_preset(&p)
+        };
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_start_preset(move |p| {
         act(&w, &c, |model| {
-            model.select_preset_for_sitting(&p);
+            let _ = model.start_toggle_preset(&p);
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_extra_preset(move |p| {
-        if editable(&c) {
-            c.borrow_mut().model.toggle_extra_preset(&p);
-        }
-        redraw(&w, &c);
-    });
+    b.on_toggle_extra_preset(move |_| redraw(&w, &c));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_slot(move |s| {
         if !editable(&c) {
@@ -2109,7 +2106,7 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
 }
 
 fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
-    let dating = create::cards::dating(node);
+    let _dating = create::cards::dating(node);
     let blocks = model.seat_blocks(node);
     (0..model.seat_count())
         .map(|s| {
@@ -2124,7 +2121,6 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 name: model.seat_name_of(s).into(),
                 spends: block
                     .and_then(|b| b.spends.clone())
-                    .or_else(|| model.preset_spends(s, dating))
                     .unwrap_or_default()
                     .into(),
                 choices: ModelRc::new(VecModel::from(
@@ -2422,20 +2418,9 @@ fn draw(app: &AppWindow, c: &Shared) {
                 selected: c.selected,
             })
             .collect();
-        b.set_manual_preset(m.is_manual_preset());
-        b.set_primary_preset(m.preset().unwrap_or_default().into());
-        sync(
-            &ctl.extra_choices,
-            presets
-                .iter()
-                .filter(|p| p.name != create::menu::BMO_CARD && Some(p.name.as_str()) != m.preset())
-                .map(|p| CrChoice {
-                    label: p.title.clone(),
-                    value: p.name.clone(),
-                    selected: m.includes_extra_preset(&p.name),
-                })
-                .collect::<Vec<_>>(),
-        );
+        b.set_manual_preset(false);
+        b.set_primary_preset(SharedString::new());
+        sync(&ctl.extra_choices, Vec::<CrChoice>::new());
         b.set_presets(ModelRc::new(VecModel::from(presets)));
         b.set_step1_details(strings(&m.step1_details()));
         b.set_step1_details_open(m.details_open(&Disclosure::Step1));
@@ -2510,20 +2495,6 @@ fn draw(app: &AppWindow, c: &Shared) {
         }
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
-        let glance = m.glance(create::cards::dating(node));
-        let grows: Vec<CrGlanceRow> = glance
-            .rows
-            .into_iter()
-            .map(|[seat, spends, seed, held_by]| CrGlanceRow {
-                seat: seat.into(),
-                spends: spends.into(),
-                seed: seed.into(),
-                held_by: held_by.into(),
-            })
-            .collect();
-        b.set_glance_rows(ModelRc::new(VecModel::from(grows)));
-        b.set_glance_sentence(glance.sentence.into());
-        b.set_glance_copy(glance.copy_text.into());
         b.set_sibling(m.sibling_tick());
 
         // Step 3's path line.

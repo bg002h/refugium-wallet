@@ -1261,39 +1261,11 @@ fn kept_refuges(m: RestoreModel) -> (RestoreModel, Vec<String>) {
 }
 
 #[test]
-fn setup_names_reach_kept() {
-    use refugium_view::create::CreateModel;
-    // A finished setup whose kit notes name refuge 0: its name.
-    let notes = "  refuge 0 \"Savings\" (shape 0, id 3f2a9c01): 1 spending path";
-    let mut m = RestoreModel::new();
-    assert!(m.from_setup(&setup_records(Some(notes), None)));
-    let (mut m, refuges) = kept_refuges(m);
-    assert_eq!(refuges, ["Savings"]);
-    // A card edit drops the name; roles are not known: the words, W-a.
-    assert!(!m.edit_card(""));
-    assert!(!m.edit_card(CARD));
-    let (_, refuges) = kept_refuges(m);
-    assert_eq!(refuges, ["Owner and heir or emergency key"]);
-    // W7: a preset-made finished setup with no names: its shape in words,
-    // the heirs' own (S-W2 (a)).
-    let mut m = RestoreModel::new();
-    let draft = CreateModel::new().to_draft();
-    assert!(m.from_setup(&setup_records(None, Some(draft))));
-    let (mut m, refuges) = kept_refuges(m);
-    assert_eq!(refuges, ["Owner and heir"]);
-    assert!(!m.edit_card(""));
-    assert!(!m.edit_card(CARD));
-    let (_, refuges) = kept_refuges(m);
-    assert_eq!(refuges, ["Owner and heir or emergency key"]);
-}
-
-#[test]
 fn setup_roles_known_only_for_a_preset_draft() {
     use refugium_view::create::CreateModel;
     // A Build my own draft: its one-key paths may be an emergency key, so the
     // words keep "or emergency key" (SPEC_preset_multi_role PM-1).
-    let mut own = CreateModel::new();
-    assert!(own.choose_build_my_own());
+    let own = CreateModel::new();
     let mut m = RestoreModel::new();
     assert!(m.from_setup(&setup_records(None, Some(own.to_draft()))));
     let (_, refuges) = kept_refuges(m);

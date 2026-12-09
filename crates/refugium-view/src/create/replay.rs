@@ -118,12 +118,9 @@ impl CreateModel {
         })
     }
 
-    /// The step after Check and mint: step 5 for a preset, step 6 for Build my own.
+    /// The step after Check and mint.
     pub fn after_mint_step(&self) -> u8 {
-        match self.entry {
-            Entry::Preset => 5,
-            Entry::BuildMyOwn => 6,
-        }
+        6
     }
 
     /// The replay call of the Mint `replay` records, made from `draft` (the Create draft the

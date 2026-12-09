@@ -32,7 +32,6 @@ fn opt_letter(c: Option<char>) -> Value {
 
 fn entry_word(e: Entry) -> &'static str {
     match e {
-        Entry::Preset => "preset",
         Entry::BuildMyOwn => "build_my_own",
     }
 }
@@ -289,9 +288,6 @@ impl CreateModel {
             editor: _,
             plane_notices: _,
             level,
-            preset,
-            extra_presets,
-            sitting_preset,
             slot,
             rows,
             next_id,
@@ -325,8 +321,6 @@ impl CreateModel {
             open_details: _,
             mints_minted: _,
             cards_minted: _,
-            preset_kept: _,
-            bmo_first_words: _,
             // W2-15: each seed's make is written in `sitting` (`sitting_value`).
             makes: _,
             // W2-15 `known`: written in `sitting_value`.
@@ -340,7 +334,6 @@ impl CreateModel {
             "step": current,
             "entry": entry_word(*entry),
             "level": level_word(*level),
-            "preset": preset,
             "slot": slot_word(*slot),
             "rows": rows.iter().map(row_value).collect::<Vec<_>>(),
             "next_id": next_id,
@@ -354,7 +347,7 @@ impl CreateModel {
         // Schema 5 has no key records of its own (4.7). Interim, until the Mint page goes in RW-2:
         // a key field the sitting's hand-back filled (or the Preset entry's typed one, until
         // RW-1-B drops that entry) is still kept, so a reloaded card can still be minted.
-        if self.entry == Entry::Preset || keys.iter().any(|k| !key_text(k).is_empty()) {
+        if keys.iter().any(|k| !key_text(k).is_empty()) {
             v["keys"] = json!(keys.iter().map(key_text).collect::<Vec<_>>());
             v["key_ids"] = json!(
                 key_ids
@@ -362,15 +355,6 @@ impl CreateModel {
                     .map(|(s, c)| tagged(*s, opt_letter(*c)))
                     .collect::<Vec<_>>()
             );
-        }
-        if self.entry == Entry::Preset && !extra_presets.is_empty() {
-            v["extra_presets"] = json!(extra_presets);
-        }
-        if *sitting_preset || self.plane.refuges.iter().any(|r| r.catalog.is_some()) {
-            v["sitting_preset"] = json!(sitting_preset);
-            if *sitting_preset && self.entry == Entry::Preset {
-                v["extra_presets"] = json!(extra_presets);
-            }
         }
         v.to_string().into_bytes()
     }
@@ -381,9 +365,13 @@ impl CreateModel {
         v.as_object()?.get("schema")?.as_u64()
     }
 
-    /// Whether Create has input (SL-0): step 1 has a card chosen.
+    /// Whether Create has input (SL-0): a refuge is in the Shape, or the people differ from a
+    /// fresh Create's one unnamed Creator.
     pub fn has_input(&self) -> bool {
-        self.entry == Entry::BuildMyOwn || self.preset.is_some()
+        let ids = self.people.ids();
+        !self.plane.refuges.is_empty()
+            || ids.len() != 1
+            || ids.iter().any(|i| !self.people.name(*i).is_empty())
     }
 
     /// Load `draft` into this model (D-5); `false` (T14) leaves it unchanged.
@@ -417,7 +405,6 @@ impl CreateModel {
         m.path_generation = self.path_generation + 1;
         if let Some(x) = top.get("entry") {
             m.entry = match x.as_str()? {
-                "preset" => Entry::Preset,
                 "build_my_own" => Entry::BuildMyOwn,
                 _ => return None,
             };
@@ -429,38 +416,12 @@ impl CreateModel {
                 _ => return None,
             };
         }
-        if let Some(x) = top.get("preset") {
-            m.preset = if x.is_null() {
-                None
-            } else {
-                Some(preset_entry(x.as_str()?)?.0)
-            };
-        }
-        if let Some(x) = top.get("sitting_preset") {
-            m.sitting_preset = x.as_bool()?;
-        }
-        let pending = m.sitting_preset && m.entry == Entry::Preset;
-        if pending && top.get("step")?.as_u64()? != 1 {
+        // A Shape draft has no preset entry: the presets are refuges of the plane (SH-1a).
+        if top.get("preset").is_some_and(|x| !x.is_null())
+            || top.contains_key("sitting_preset")
+            || top.contains_key("extra_presets")
+        {
             return None;
-        }
-        if pending || top.contains_key("extra_presets") {
-            if m.entry != Entry::Preset || !m.offered_presets().contains(&m.preset?) {
-                return None;
-            }
-            let extras = top.get("extra_presets")?.as_array()?;
-            if extras.is_empty() && !pending {
-                return None;
-            }
-            for x in extras {
-                let p = preset_entry(x.as_str()?)?.0;
-                if !m.offered_presets().contains(&p)
-                    || Some(p) == m.preset
-                    || m.extra_presets.contains(&p)
-                {
-                    return None;
-                }
-                m.extra_presets.push(p);
-            }
         }
         if let Some(x) = top.get("slot") {
             m.slot = match x.as_str()? {
@@ -545,11 +506,6 @@ impl CreateModel {
                     })
                     .collect::<Option<_>>()?;
             }
-        }
-        if (!m.extra_presets.is_empty() || pending)
-            && (m.seats.len() != m.seat_count() || m.keys.len() != m.seat_count())
-        {
-            return None;
         }
         // Each counter is at least one above the highest loaded id.
         let above = |max: Option<u32>| max.map_or(0, |n| n.saturating_add(1));

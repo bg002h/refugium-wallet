@@ -2137,7 +2137,6 @@ mod tests {
     #[test]
     fn export_refusal_missing_letter() {
         let mut m = CreateModel::new();
-        assert!(m.choose_build_my_own());
         let a = m.people()[0];
         m.set_person_name(a, "Alice");
         let b = m.add_person();

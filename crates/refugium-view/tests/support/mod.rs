@@ -161,7 +161,7 @@ pub trait BarePreset {
 
 impl BarePreset for refugium_view::create::CreateModel {
     fn choose_preset_bare(&mut self, name: &str) -> bool {
-        let ok = self.choose_preset(name);
+        let ok = self.start_toggle_preset(name).is_ok();
         for id in self.participants().into_iter().skip(1) {
             self.remove_participant(id);
         }
