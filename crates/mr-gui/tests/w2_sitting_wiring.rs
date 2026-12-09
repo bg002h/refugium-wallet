@@ -337,6 +337,78 @@ fn plan_files(dir: &Path) -> Vec<String> {
 }
 
 #[test]
+fn w2_wire_preset_reaches_sitting_with_root_children() {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    // RW-1: the 2-of-3 and heir card is added on the Start page (SH-1a); the sitting section
+    // follows the plane's Create page.
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+    });
+    let b = r.app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    assert_eq!(b.get_people().row_count(), 4);
+    assert!(b.get_show_sitting());
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    b.invoke_export_plan();
+    assert!(
+        b.get_sitting_guide_open(),
+        "{:?}",
+        strs(b.get_sitting_refusal())
+    );
+    r.create.with_model(&r.app, |m| {
+        let plan = std::str::from_utf8(m.exported_plan().unwrap()).unwrap();
+        // RW-1: on the plane the two cosigner seats are drawn; the creator's and the heir's
+        // seeds are the root's children.
+        assert!(plan.contains("letters B,E"), "{plan}");
+        assert_eq!(plan.matches("make grown root 1").count(), 2);
+        assert_eq!(plan.matches("make draws").count(), 2);
+        for (i, role) in ["creator", "cosigner", "cosigner", "heir"]
+            .into_iter()
+            .enumerate()
+        {
+            let letter = char::from(b"BCDE"[i]);
+            let key = plan
+                .split(&format!("key {letter}\n"))
+                .nth(1)
+                .unwrap()
+                .split("\n\n")
+                .next()
+                .unwrap();
+            assert!(key.contains(&format!("role {role}\n")));
+            assert!(key.contains(&format!("seat @{i} ")));
+        }
+    });
+    // The guide fills the synced node's tip; typed values that contradict it are asked about.
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    assert!(
+        !b.get_offline_review().is_empty(),
+        "{}",
+        b.get_offline_message()
+    );
+    let _sf = save_to_file(&r);
+    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    settle(&r.app);
+    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    let exported = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .unwrap();
+    assert!(
+        argv.lines()
+            .any(|line| Path::new(line) == d.0.join(&exported))
+    );
+}
+
+#[test]
 fn w2_wire_section_shown() {
     let r = rig_with_example(Platform::Linux);
     let b = r.app.global::<CreateBridge>();
