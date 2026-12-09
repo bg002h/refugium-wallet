@@ -9797,18 +9797,38 @@ fn sl_old_finished_setup_shows_keep_plates() {
     assert!(texts::RF_G9B.ends_with("open it in Restore to watch it."));
     let mut m = example();
     let (svc, path) = minted_file("rf-g9b", &mut m);
-    let before = fs::read(&path).unwrap();
-    let (mut session, mut create, mut restore) = open_asked(&svc, &path);
-    assert_eq!(session.reopen_message(), Some(texts::RF_G9B));
-    let b = session.reopen_buttons();
-    assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (false, true, true));
-    assert!(session.press_continue().is_none(), "Continue stays off");
-    assert!(!session.item_open(), "no item is open");
+    // The setup's Create draft is of an earlier schema: this version cannot continue it.
+    let mut items = peek(&svc, &path);
+    for r in items[0]
+        .records
+        .iter_mut()
+        .filter(|r| r.kind == KIND_CREATE_DRAFT)
+    {
+        let mut v: Value = serde_json::from_slice(&r.data).unwrap();
+        v["schema"] = json!(3);
+        r.data = v.to_string().into_bytes();
+    }
+    let old = path.with_file_name("old-setup.dat");
+    file_of(&svc, &old, items);
+    let before = fs::read(&old).unwrap();
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (mut d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &old, "pw");
+    assert!(!ok, "the dialog stays open");
+    assert_eq!(d.message(), Some(texts::RF_G9B));
+    assert!(d.restore_offered(), "Open in Restore is offered");
+    assert!(!session.is_open());
+    assert!(lock_is_free(&old), "the lock is released");
     assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
-    assert!(session.open_in_restore(&mut restore), "Open in Restore");
+    assert_eq!(fs::read(&old).unwrap(), before, "the file changed");
+    // Open in Restore: the finished setup opens there.
+    let job = d
+        .press_open_in_restore(&svc)
+        .expect("Open in Restore starts");
+    assert!(d.finish_with(job.run(), &mut create, &mut restore, &mut session));
     assert_eq!(restore.current_step(), 3);
     session.close();
-    assert_eq!(fs::read(&path).unwrap(), before, "the file changed");
+    assert_eq!(fs::read(&old).unwrap(), before, "the file changed");
 }
 
 // restored imports (RW-1 port)

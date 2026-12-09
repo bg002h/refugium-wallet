@@ -591,6 +591,16 @@ impl OpenDialog {
         self.busy
     }
 
+    /// Whether the dialog shows RF-G9b and offers "Open in Restore".
+    pub fn restore_offered(&self) -> bool {
+        false
+    }
+
+    /// Press "Open in Restore" on RF-G9b: the same open, with the setup loaded into Restore.
+    pub fn press_open_in_restore(&mut self, _svc: &SaveServices) -> Option<OpenJob> {
+        None
+    }
+
     /// Press "Open": SL-5's checks 1 and 2 at once.
     pub fn press_open(&mut self, svc: &SaveServices) -> Option<OpenJob> {
         if self.busy || names_no_file(&self.path) {
