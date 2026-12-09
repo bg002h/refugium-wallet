@@ -506,6 +506,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             return;
         }
         c.borrow_mut().model.set_sibling_tick(t);
+        sitting::watch_again(&c);
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -753,6 +754,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
                 .iter()
                 .any(|f| f.letter == l && f.ticked);
             c.borrow_mut().model.set_first_word_tick(l, !ticked);
+            sitting::watch_again(&c);
         }
         redraw(&w, &c);
     });

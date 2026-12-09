@@ -437,23 +437,14 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
     def accept(self):
         self.scroll()
         self.scroll()
-        self.wait(lambda: self.find("Result SHA-256", ("entry",)), "returned wallet")
-        self.write(
-            self.find("Result SHA-256", ("entry",))[0],
-            (self.work / "offline-comparison.txt").read_text().strip(),
-        )
-        self.press("Read the hand-back")
         self.wait(
             lambda: self.find("Confirm the other-cards check"),
             "unacknowledged handback refusal",
         )
+        assert not self.find("Result SHA-256", ("entry",)), "no typed result field"
         self.press("No other mr1")
-        self.press("Read the hand-back")
         self.wait(
-            lambda: (
-                not self.find("Confirm the other-cards check")
-                or self.find("Public keys received from the sitting")
-            ),
+            lambda: self.find("Public keys received from the sitting"),
             "accepted handback",
         )
         print(

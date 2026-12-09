@@ -5,11 +5,38 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 const FORMAT: &str = "refugium-offline-sitting-1";
+/// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
+pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
 const INVALID: &str =
     "The offline sitting approval is incomplete or differs from the wallet configuration.";
 
 pub(super) fn digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
+}
+
+/// Whether mr-sitting marked result `id` of approval `approval` as delivered on this computer:
+/// `<runtime>/refugium-result-<approval>.sha256` holds the result's SHA-256, in a folder of this
+/// user that no other user can write. A result that crossed from another computer has no such
+/// mark here, whatever terminal mr-gui launched (architect-handback-c1-1208).
+#[cfg(unix)]
+fn delivered_here(runtime: Option<&Path>, approval: &str, id: &str) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    // SAFETY: `geteuid` has no preconditions.
+    let me = unsafe { libc::geteuid() };
+    let Some(dir) = runtime.filter(|d| d.is_absolute()) else {
+        return false;
+    };
+    let mark = dir.join(format!("refugium-result-{approval}.sha256"));
+    std::fs::metadata(dir).is_ok_and(|m| m.is_dir() && m.uid() == me && m.mode() & 0o022 == 0)
+        && std::fs::symlink_metadata(&mark)
+            .is_ok_and(|m| m.is_file() && m.uid() == me && m.len() <= 80)
+        && std::fs::read_to_string(&mark).is_ok_and(|s| s.trim_end() == id)
+}
+
+/// Not Unix: mr-sitting does not run here, so every result came from another computer.
+#[cfg(not(unix))]
+fn delivered_here(_: Option<&Path>, _: &str, _: &str) -> bool {
+    false
 }
 
 pub(super) fn filename(value: &Value) -> String {
@@ -356,7 +383,7 @@ impl CreateModel {
         }
         let approval = e.approval.take().ok_or(NOTHING_TO_SET_ASIDE)?;
         self.sitting.superseded = Some(approval);
-        self.sitting.comparison = None;
+        self.forget_result_check();
         Ok(())
     }
 
@@ -451,6 +478,7 @@ impl CreateModel {
         let path = frozen.approve_offline_chain(&r)?;
         self.sitting.exported = frozen.sitting.exported;
         self.sitting.superseded = frozen.sitting.superseded;
+        self.forget_result_check();
         Ok(path)
     }
 
@@ -483,7 +511,7 @@ impl CreateModel {
         let path = e.exported_to.join(filename(&approval));
         let bytes = approval.to_string();
         publish_identical(&path, bytes.as_bytes())?;
-        self.sitting.comparison = None;
+        self.forget_result_check();
         self.sitting.exported.as_mut().ok_or(INVALID)?.approval = Some(approval);
         self.sitting.superseded = None;
         Ok(path)
@@ -639,15 +667,42 @@ impl CreateModel {
         self.sitting.exported.as_ref()?.approval.as_ref()
     }
 
-    /// Record the fingerprint the creator read from the separate offline screen or print.
-    pub fn compare_offline_result(&mut self, code: &str) {
-        let code = code.trim();
-        self.sitting.comparison = (code.len() == 64 && code.bytes().all(|b| b.is_ascii_hexdigit()))
-            .then(|| code.to_ascii_lowercase());
+    /// This session's private runtime folder (`$XDG_RUNTIME_DIR`, as mr-gui passes it to the
+    /// sitting): mr-sitting marks there the result it delivered on this computer, and the import
+    /// takes a marked result at the return path with no comparison (one computer, one source).
+    pub fn set_runtime_dir(&mut self, dir: Option<PathBuf>) {
+        self.sitting.runtime_dir = dir;
+    }
+
+    /// The result check waiting for the holder's comparison, as `xxxx xxxx xxxx xxxx`.
+    pub fn offline_result_check(&self) -> Option<String> {
+        self.sitting
+            .pending
+            .as_deref()
+            .map(|id| format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16]))
+    }
+
+    /// The holder saw the same result check on the offline sitting's last screen.
+    pub fn confirm_offline_result_check(&mut self) {
+        self.sitting.matched.clone_from(&self.sitting.pending);
+    }
+
+    pub(super) fn forget_result_check(&mut self) {
+        self.sitting.matched = None;
+        self.sitting.pending = None;
     }
 
     /// Reproduce the wallet from the locally retained authorization before accepting a return.
     pub fn import_offline_result(&mut self, packet: &Value) -> Result<(), String> {
+        self.import_offline(packet, false)
+    }
+
+    /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
+    pub(super) fn import_offline(
+        &mut self,
+        packet: &Value,
+        at_return_path: bool,
+    ) -> Result<(), String> {
         let e = self.sitting.exported.clone().ok_or(INVALID)?;
         let a = e.approval.as_ref().ok_or(INVALID)?;
         let id = digest(packet);
@@ -667,9 +722,7 @@ impl CreateModel {
                 Err("A different result or wallet is already associated with this approval.".into())
             };
         }
-        if self.sitting.comparison.as_deref() != Some(id.as_str()) {
-            return Err("Compare the SHA-256 fingerprint from the verified offline screen or creator sheet. Enter it before reading this return.".into());
-        }
+        self.sitting.pending = None;
         if !self.sibling {
             return Err(
                 "Confirm the other-cards check before accepting the verified wallet.".into(),
@@ -698,6 +751,12 @@ impl CreateModel {
             Self::finalize_approved(a, packet["handback"].as_str().ok_or(INVALID)?)?;
         if expected != *packet {
             return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
+        }
+        let here =
+            at_return_path && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
+        if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
+            self.sitting.pending = Some(id);
+            return Err(RESULT_CHECK_ASK.into());
         }
         next.sibling = self.sibling;
         next.first_words.clone_from(&self.first_words);

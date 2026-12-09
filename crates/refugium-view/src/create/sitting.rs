@@ -421,7 +421,13 @@ pub struct VerifyCommand {
 /// The model's sitting state.
 #[derive(Clone, Debug, Default)]
 pub(super) struct State {
-    pub(super) comparison: Option<String>,
+    /// The result whose check the holder confirmed against the offline sitting's last screen.
+    pub(super) matched: Option<String>,
+    /// The result that passed every automatic check and waits only for that comparison.
+    pub(super) pending: Option<String>,
+    /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
+    /// result it delivered on this computer.
+    pub(super) runtime_dir: Option<PathBuf>,
     pub(super) platform: Option<Platform>,
     pub(super) folder: Option<PathBuf>,
     pub(super) exported: Option<Exported>,
@@ -1203,13 +1209,15 @@ impl CreateModel {
     /// holder chose. Called by the button, and by mr-gui's watch when the file appears (H-12).
     pub fn read_handback(&mut self, from: Option<&Path>) -> ReadOutcome {
         if let Some(result) = self.offline_return_path() {
+            // A check shown belongs to the file just read, never to an earlier one.
+            self.sitting.pending = None;
             let read = read_capped(from.unwrap_or(&result))
                 .map_err(|e| e.to_string())
                 .and_then(|v| {
                     serde_json::from_slice(&v)
                         .map_err(|_| "Expected the complete offline result JSON file.".to_owned())
                 })
-                .and_then(|v| self.import_offline_result(&v));
+                .and_then(|v| self.import_offline(&v, from.is_none_or(|p| p == result.as_path())));
             return match read {
                 Ok(()) => ReadOutcome::Read,
                 Err(e) => ReadOutcome::Refused(e),
@@ -1874,7 +1882,7 @@ impl CreateModel {
                 .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
             match made {
                 Ok(()) => {
-                    self.sitting.comparison = None;
+                    self.forget_result_check();
                     self.sitting.exported = Some(Exported {
                         approval: None,
                         accepted: None,
