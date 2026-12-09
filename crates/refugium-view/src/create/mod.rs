@@ -43,6 +43,7 @@ pub mod replay;
 pub mod run;
 pub mod seats;
 pub mod sitting;
+mod start;
 pub mod summary;
 pub mod texts;
 pub mod warnings;
@@ -1284,6 +1285,7 @@ impl CreateModel {
                 heir_note: c.heir_note,
                 spoken: c.spoken,
                 selected,
+                disabled: None,
             })
             .collect();
         v.push(cards::build_my_own_card(

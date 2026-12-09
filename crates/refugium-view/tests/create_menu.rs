@@ -8645,3 +8645,216 @@ fn rv_phone_plate_always_on_and_w2_h_06_replaced() {
         "a draft with the phone plate off is refused"
     );
 }
+
+// ---- RW-1 group B: Start collects the Shape (SH-1, SH-1a) -------------------------------
+
+const RF_S1: &str = "A Refugium holds at most 8 refuges.";
+
+fn start_names(m: &CreateModel) -> Vec<String> {
+    m.refuges().into_iter().map(|r| m.refuge_name(r)).collect()
+}
+
+/// R26 (RF-S1): at 8 refuges every add control on Start is disabled with RF-S1, the preset cards
+/// not yet added and Build my own alike; the added card stays a removal toggle.
+#[test]
+fn rv_add_disabled_at_8_refuges_incl_presets() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    for _ in 0..7 {
+        m.start_build_my_own().unwrap();
+    }
+    assert_eq!(m.refuges().len(), 8);
+    assert_eq!(m.add_gate(), Some(RF_S1));
+    assert_eq!(m.start_add_reason("2of3-heir"), Some(RF_S1));
+    assert_eq!(m.start_add_reason("3of5-2heirs"), Some(RF_S1));
+    assert_eq!(m.start_add_reason("build-my-own"), Some(RF_S1));
+    assert_eq!(m.start_add_reason("owner-heir"), None, "removal stays");
+    let cards = m.step1_cards(NO);
+    for c in &cards {
+        let want = (c.name != "owner-heir").then_some(RF_S1);
+        assert_eq!(c.disabled, want, "{}", c.name);
+    }
+    let before = m.refuges();
+    assert_eq!(m.start_toggle_preset("2of3-heir"), Err(RF_S1.to_owned()));
+    assert_eq!(m.start_build_my_own(), Err(RF_S1.to_owned()));
+    assert_eq!(m.refuges(), before, "nothing was added");
+    // Removing the preset's refuge frees every control again.
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert_eq!(m.refuges().len(), 7);
+    assert!(m.step1_cards(NO).iter().all(|c| c.disabled.is_none()));
+    assert_eq!(m.start_add_reason("2of3-heir"), None);
+}
+
+/// R38 (D16, D27): two presets and two own refuges are all collected on Start; step 2 is next
+/// and the empty own refuges are not dropped.
+#[test]
+fn rv_start_collects_presets_and_two_own_refuges() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    m.start_toggle_preset("2of3-heir").unwrap();
+    let a = m.start_build_my_own().unwrap();
+    let b = m.start_build_my_own().unwrap();
+    let all = m.refuges();
+    assert_eq!(all.len(), 4);
+    assert_eq!(m.current_step(), 1, "Build my own stays on Start");
+    let presets: Vec<bool> = all.iter().map(|r| m.refuge_is_preset(*r)).collect();
+    assert_eq!(presets, [true, true, false, false]);
+    assert_eq!(&all[2..], &[a, b]);
+    assert!(m.paths(a).is_empty() && m.paths(b).is_empty());
+    assert_eq!(m.paths(all[0]).len(), 2);
+    assert!(m.step_open(2));
+    assert!(m.open_step(2));
+    assert_eq!(m.current_step(), 2);
+    assert_eq!(m.refuges(), all, "the empty own refuges stay");
+    assert_eq!(m.entry(), Entry::BuildMyOwn);
+}
+
+/// Pw02 (SH-1): a preset card shows "Added"; a second click removes that preset's refuge only,
+/// no person goes; Build my own adds an own refuge.
+#[test]
+fn rv_start_added_pill_toggles_preset_refuge() {
+    let mut m = CreateModel::new();
+    let added = |m: &CreateModel, name: &str| {
+        m.step1_cards(NO)
+            .into_iter()
+            .find(|c| c.name == name)
+            .unwrap()
+            .selected
+    };
+    assert!(!added(&m, "2of3-heir") && !added(&m, "owner-heir"));
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert!(added(&m, "2of3-heir") && !added(&m, "owner-heir"));
+    assert_eq!(m.refuges().len(), 1);
+    m.start_toggle_preset("owner-heir").unwrap();
+    let own = m.start_build_my_own().unwrap();
+    assert_eq!(m.refuges().len(), 3);
+    assert!(!m.refuge_is_preset(own));
+    assert!(
+        m.step1_cards(NO)
+            .iter()
+            .filter(|c| c.name == "build-my-own")
+            .all(|c| !c.selected),
+        "Build my own is an add control: it is never 'Added'"
+    );
+    let people = m.people();
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert!(!added(&m, "2of3-heir") && added(&m, "owner-heir"));
+    assert_eq!(m.refuges().len(), 2, "that preset's refuge only");
+    assert!(m.refuges().contains(&own));
+    assert_eq!(m.people(), people, "no person goes with a refuge");
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(m.refuges().len(), 3, "a click adds it again, once");
+}
+
+/// Pw03 (SH-1): coming back to Start after step 2 keeps the names and the refuges.
+#[test]
+fn rv_start_back_to_start_keeps_names_and_refuges() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    m.start_build_my_own().unwrap();
+    assert!(m.open_step(2));
+    let ids = m.people();
+    m.set_person_name(ids[0], "Alice");
+    m.set_person_name(ids[1], "Hal");
+    let refuges = m.refuges();
+    assert!(m.open_step(1));
+    assert_eq!(m.refuges(), refuges);
+    assert_eq!(m.person_name(ids[0]), "Alice");
+    m.start_toggle_preset("2of3-heir").unwrap();
+    m.start_build_my_own().unwrap();
+    assert_eq!(m.refuges().len(), 4);
+    assert_eq!(&m.refuges()[..2], &refuges[..]);
+    assert!(m.open_step(2));
+    assert_eq!(m.person_name(ids[0]), "Alice");
+    assert_eq!(m.person_name(ids[1]), "Hal");
+}
+
+/// Pw04 (SH-1): Next waits until at least one refuge exists (PICK_SHAPE_FIRST).
+#[test]
+fn rv_start_next_waits_for_a_refuge() {
+    let mut m = CreateModel::new();
+    let (node, _sc) = connected(100);
+    assert!(!m.step_open(2));
+    assert!(!m.open_step(2));
+    assert_eq!(m.current_step(), 1);
+    let bar = m.action_bar(&node);
+    let next = bar.primary.unwrap();
+    assert_eq!((next.opens, next.enabled), (Some(2), false));
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Pick a refuge for this Refugium first.")
+    );
+    m.start_build_my_own().unwrap();
+    let bar = m.action_bar(&node);
+    assert!(bar.primary.unwrap().enabled);
+    assert_eq!(bar.reason, None);
+    // Removing the only refuge waits again.
+    let only = m.refuges()[0];
+    m.remove_refuge(only);
+    assert!(!m.step_open(2));
+}
+
+/// Pw06 (SH-1, D27): the intro and the list title.
+#[test]
+fn rv_start_intro_and_list_title_texts() {
+    let m = CreateModel::new();
+    assert_eq!(m.page_title(1), "Who can spend, and when?");
+    assert_eq!(
+        m.page_intro(1),
+        "Pick a ready-made refuge, or build your own. One Refugium can hold several, mixed: each refuge has its own addresses and its own rules for who can spend. Up to 8 refuges in one Refugium."
+    );
+    assert_eq!(m.start_list_title(), "Refuges in this Refugium");
+}
+
+/// Pw16 (DS-20): no Shape page shows a line that counts the backups the Refugium will need.
+#[test]
+fn rv_shape_shows_no_backup_count_preview() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("3of5-2heirs").unwrap();
+    m.start_build_my_own().unwrap();
+    let mut lines: Vec<String> = Vec::new();
+    for n in 1..=6u8 {
+        lines.push(m.page_title(n).to_owned());
+        lines.push(m.page_intro(n).to_owned());
+        lines.extend(m.bar_labels(n).0);
+        lines.extend(m.bar_labels(n).1);
+    }
+    for c in m.step1_cards(NO) {
+        lines.push(c.blurb.to_owned());
+        lines.extend(c.lines.into_iter().map(|l| l.text));
+        lines.extend(c.heir_note);
+    }
+    lines.extend(m.step1_details());
+    lines.push(m.start_list_title().to_owned());
+    lines.extend(m.overview_rows().into_iter().map(|r| r.text()));
+    lines.push(m.refugium_line());
+    for l in &lines {
+        let l = l.to_lowercase();
+        assert!(
+            !(l.contains("backup") && l.chars().any(|c| c.is_ascii_digit())),
+            "a backup-count line: {l}"
+        );
+        assert!(!l.contains("backups you will need"), "{l}");
+    }
+}
+
+/// Pw44 (SH-1a): refuges are listed, numbered and minted in the order added: a Middle refuge
+/// added after a Vault one comes second.
+#[test]
+fn rv_refuges_listed_in_order_added() {
+    let (mut m, alice) = alice_only();
+    let v = m
+        .add_refuge_as("Deep", StartFrom::BuildMyOwn, Band::Vault)
+        .unwrap();
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    let mid = m
+        .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .unwrap();
+    assert_eq!(m.refuges(), [v, mid], "listed in the order added");
+    let rows: Vec<String> = m.overview_rows().into_iter().map(|r| r.name).collect();
+    assert_eq!(rows, ["Deep", "Family"]);
+    assert_eq!(start_names(&m), ["Deep", "Family"]);
+    let shapes = m.shapes_text(G4_TIP);
+    let at = |name: &str| shapes.find(&format!("name {name}")).unwrap();
+    assert!(at("Deep") < at("Family"), "minted in that order:\n{shapes}");
+}

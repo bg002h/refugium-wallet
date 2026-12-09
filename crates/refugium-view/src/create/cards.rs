@@ -106,6 +106,8 @@ pub struct Step1Card {
     pub spoken: String,
     /// Chosen.
     pub selected: bool,
+    /// Why this card cannot add a refuge now (RF-S1 at 8 refuges); `None` when it can.
+    pub disabled: Option<&'static str>,
 }
 
 /// The Build my own card (S4-1): its two lines, no blurb, no Details.
@@ -126,5 +128,6 @@ pub fn build_my_own_card(selected: bool) -> Step1Card {
         heir_note: None,
         spoken,
         selected,
+        disabled: None,
     }
 }

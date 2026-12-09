@@ -6884,3 +6884,24 @@ fn mode600(p: &std::path::Path) {
         p.display()
     );
 }
+
+// ---- RW-1 group B ------------------------------------------------------------------------
+
+/// Pw13 (3.1): the nine-step Template rail is gone: a new Create has the one rail of the
+/// Shape (ten steps today; the six-step rail is RW-2), and no entry but Build my own exists.
+#[test]
+fn rv_template_rail_removed() {
+    use refugium_view::create::Entry;
+    let mut m = CreateModel::new();
+    assert_eq!(m.entry(), Entry::BuildMyOwn);
+    assert_eq!(m.rail().len(), 10);
+    assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
+    assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert_eq!(
+        m.rail().len(),
+        10,
+        "a preset card does not switch to a Template rail"
+    );
+    assert_eq!(m.entry(), Entry::BuildMyOwn);
+}
