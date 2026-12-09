@@ -451,11 +451,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             or self.find("Step 6, Backup kits, current step"),
             "accepted handback or its result check",
         )
-        if self.find("The result check matches", ("button",)):
-            self.press("The result check matches")
-        self.wait(
-            lambda: self.find("Step 6, Backup kits, current step"),
-            "accepted handback (Backup kits)",
+        assert not self.find("The result check matches", ("button",)), (
+            "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
+            "the driver never confirms a result check by hand"
         )
         print(
             "Actual GUI refused the unacknowledged handback and accepted the verified wallet after acknowledgment.",
