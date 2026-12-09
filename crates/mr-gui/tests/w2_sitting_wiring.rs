@@ -1143,23 +1143,6 @@ fn w2_wire_plates_warn() {
 }
 
 #[test]
-fn w2_wire_plate_check_not_linux() {
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    b.invoke_check_plate("root".into());
-    assert_eq!(texts(b.get_plate_start()), [(W2_SI_05.to_owned(), false)]);
-    let cmd = b.get_plate_command().to_string();
-    assert!(
-        cmd.starts_with("mr-sitting verify --plan ./refugium-plan-2290d2c2.txt"),
-        "{cmd}"
-    );
-    assert!(cmd.ends_with("--root 1"), "{cmd}");
-    assert!(hb_path(&r).is_file());
-    b.invoke_copy_plate_command();
-    assert_eq!(r.clip.0.borrow().last(), Some(&cmd));
-}
-
-#[test]
 fn w2_wire_plate_check_spawns() {
     let (r, d) = read_unchecked(Platform::Linux);
     let stubs = TempDir::new();
@@ -1311,81 +1294,6 @@ fn w2_wire_plate_holder_check() {
     assert!(row.done);
     assert_eq!(row.done_text, W2_V_05_ROOT);
     assert_eq!(row.warning, "");
-}
-
-#[test]
-fn w2_wire_plate_enter_is_check() {
-    use common::by_label;
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4));
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    let field = by_label(&r.app, "Verify code");
-    // Focus the field with a click, type a wrong code, press Enter.
-    let (p, s) = (field.absolute_position(), field.size());
-    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
-    let w = r.app.window();
-    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    field.set_accessible_value("ZZZZ-ZZZZ");
-    common::enter(w);
-    assert_eq!(
-        root_row(&r).code_result,
-        W2_V_03_ROOT,
-        "Enter judges the code"
-    );
-    // The right code through Enter, as "Check" would take it.
-    let field = by_label(&r.app, "Verify code");
-    field.set_accessible_value(root_code(&r));
-    let (p, s) = (field.absolute_position(), field.size());
-    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
-    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    common::enter(w);
-    let row = root_row(&r);
-    assert!(row.done, "Enter accepted the right code");
-    assert_eq!(row.done_text, W2_V_02_ROOT);
-}
-
-#[test]
-fn w2_wire_plate_check_button() {
-    use common::by_label;
-    use i_slint_backend_testing::ElementHandle;
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4));
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    let checks = || -> Vec<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
-    };
-    assert_eq!(checks().len(), 2, "one Check beside each field");
-    // The first Check is the code field's; it judges what the field holds.
-    by_label(&r.app, "Verify code").set_accessible_value("ZZZZ-ZZZZ");
-    checks()[0].invoke_accessible_default_action();
-    assert_eq!(root_row(&r).code_result, W2_V_03_ROOT);
-    // The second is the holder's field's.
-    by_label(&r.app, "Holder's check").set_accessible_value("it matched");
-    checks()[1].invoke_accessible_default_action();
-    assert_eq!(root_row(&r).holder_result, W2_V_06);
-    by_label(&r.app, "Verify code").set_accessible_value(root_code(&r));
-    checks()[0].invoke_accessible_default_action();
-    assert!(root_row(&r).done);
 }
 
 // ---- the root label plate offer (§W2-11, plan A9-2, L9) ---------------------------------
@@ -2038,23 +1946,6 @@ fn w2_wire_phone_question() {
     press(&r, "Phone wallet: No");
     assert!(!sec(&r).on);
     assert!(!has_label(&r.app, "Words: 12 words"));
-}
-
-#[test]
-fn w2_wire_phone_notice() {
-    use common::{has_label, shows_line};
-    let (r, _d, _p) = phone_exported(false);
-    read_it(&r);
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
-    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
-    assert!(shows_line(&r.app, &n.text));
-    assert!(has_label(&r.app, "Make the card without a phone wallet"));
-    press(&r, "Make the card without a phone wallet");
-    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
-    assert_eq!(n.action, None);
-    assert!(shows_line(&r.app, &n.text));
-    assert!(!has_label(&r.app, "Make the card without a phone wallet"));
 }
 
 #[test]

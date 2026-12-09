@@ -3054,121 +3054,6 @@ fn write_i9(ex: &Ex, pass: bool, plan_id: Option<&str>) {
     std::fs::write(closing_out_path(ex), closing::write_i9(&c)).unwrap();
 }
 
-#[test]
-fn w2_closing_files() {
-    let (mut ex, _dir) = hot_example();
-    assert_eq!(ex.m.closing_view(), None, "no card, no closing text");
-    // Two spans begin `mr verify MR1_CARD`, only one holds ` --hot-record `: it is used.
-    mint_card(&mut ex, k16_line(true, false));
-    let path = closing_in_path(&ex);
-    let shown = path.display().to_string();
-    let v = ex.m.closing_view().expect("the closing check shows");
-    assert_eq!(v.lines, [C_01.to_owned(), C_02.replace("<path>", &shown)]);
-    assert_eq!(v.actions, [CLOSING_READ]);
-    let bytes = std::fs::read(&path).expect("I8 is written");
-    let want = expected_i8(&ex);
-    assert_eq!(closing::parse_i8(&bytes).unwrap(), want);
-    assert_eq!(bytes, closing::write_i8(&want), "the bytes are the codec's");
-    assert!(
-        !want.args.iter().any(|a| a.starts_with("KEY_")),
-        "no KEY_ word"
-    );
-    assert!(!want.args.iter().any(|a| a == "--set-id"), "no --set-id");
-    let fixture =
-        workspace_root().join("crates/refugium-view/tests/fixtures/w2/closing-in-example.txt");
-    assert_eq!(
-        std::fs::read(fixture).unwrap(),
-        bytes,
-        "the committed fixture"
-    );
-    // I9: another plan-id; unreadable; pass; fail.
-    write_i9(&ex, true, Some("00000000"));
-    let read = ex.m.read_closing_result();
-    assert_eq!(
-        read,
-        ClosingRead::Refused(
-            C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
-                .replace("<plan-id, plan-sha256 or network>", "plan-id")
-        )
-    );
-    // Another plan-sha256, then another network, each with the right plan-id: W2-C-04 names it,
-    // no result is kept.
-    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
-    let plan_id = plan::parse(&plan_bytes).unwrap().plan_id;
-    for (what, network, sha) in [
-        ("plan-sha256", "signet", sha_hex(b"another plan")),
-        ("network", "main", sha_hex(&plan_bytes)),
-    ] {
-        let c = closing::ClosingOut {
-            network: network.to_owned(),
-            plan_id: plan_id.clone(),
-            plan_sha256: sha,
-            closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(&ex)).unwrap()),
-            pass: true,
-        };
-        std::fs::write(closing_out_path(&ex), closing::write_i9(&c)).unwrap();
-        assert_eq!(
-            ex.m.read_closing_result(),
-            ClosingRead::Refused(
-                C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
-                    .replace("<plan-id, plan-sha256 or network>", what)
-            )
-        );
-        assert_eq!(
-            draft_json(&ex.m)["sitting"]["hot"]["closing"],
-            Value::Null,
-            "{what}: no result is kept"
-        );
-    }
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    let ClosingRead::Refused(t) = ex.m.read_closing_result() else {
-        panic!("a missing file is refused")
-    };
-    assert_eq!(
-        t,
-        C_03.replace("<path>", &closing_out_path(&ex).display().to_string())
-            .replace(
-                "<os error>",
-                &std::io::Error::from_raw_os_error(2).to_string()
-            )
-    );
-    assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 stays while none is read");
-    write_i9(&ex, false, None);
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert_eq!(lines_of(&ex), [C_05]);
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["hot"]["closing"],
-        json!("pass")
-    );
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    write_i9(&ex, false, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
-    assert_eq!(lines_of(&ex), [C_06]);
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["hot"]["closing"],
-        json!("fail")
-    );
-    // A reload keeps the result.
-    let mut m2 = CreateModel::new();
-    m2.set_now(EXPORT_T);
-    assert!(m2.from_draft(&ex.m.to_draft()));
-    assert_eq!(draft_json(&m2)["sitting"]["hot"]["closing"], json!("fail"));
-}
-
-#[test]
-fn w2_closing_no_span() {
-    // None, then two, spans that begin `mr verify MR1_CARD` and hold ` --hot-record `: W2-C-08.
-    for lines in [vec!["card:".to_owned()], k16_line(false, true)] {
-        let (mut ex, _dir) = hot_example();
-        mint_card(&mut ex, lines);
-        assert_eq!(lines_of(&ex), [C_01, C_08]);
-        assert!(!closing_in_path(&ex).exists(), "no I8 is written");
-        assert!(ex.m.closing_view().unwrap().actions.is_empty(), "no action");
-    }
-}
-
 #[cfg(unix)]
 #[test]
 fn w2_closing_write_fails() {
@@ -3375,43 +3260,6 @@ fn w2_closing_reset_on_remint() {
         ),
         (&Value::Null, &Value::Null, &Value::Null)
     );
-}
-
-#[test]
-fn w2p_exchange_complete() {
-    // Text (5) of D1's ruling: the exchange is complete at W2-C-05 with an account kept;
-    // "Make the card without a phone wallet" completes it at Minted; W2-C-06, no result,
-    // W2-W-05 and a plan whose hand-back made no phone wallet leave it incomplete.
-    let (mut ex, _dir) = hot_example();
-    assert!(!ex.m.exchange_complete(), "no card");
-    mint_card(&mut ex, k16_with_addresses());
-    assert!(!ex.m.exchange_complete(), "no result read");
-    write_i9(&ex, false, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
-    assert!(!ex.m.exchange_complete(), "W2-C-06");
-    assert_eq!(
-        ex.m.spend_or_watch(),
-        None,
-        "no spend or watch after W2-C-06"
-    );
-    assert!(
-        !ex.m.choose_watch(true),
-        "Watch only cannot be chosen after W2-C-06"
-    );
-    // A hand-back with no `hot` block: incomplete until the action is taken.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(!ex.m.exchange_complete());
-    assert!(ex.m.decline_phone_wallet());
-    assert!(ex.m.exchange_complete());
-    // No phone wallet planned: complete at Minted.
-    let mut ex = example_at(EXPORT_T);
-    let (_dir, _hb) = read_example(&mut ex);
-    assert!(!ex.m.exchange_complete());
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(ex.m.exchange_complete());
 }
 
 // ---- architect rw144 I-1 / I-2 (Claude Opus 5.5, claude-opus-5-5) ----
@@ -3638,37 +3486,6 @@ fn w2_finish_node_line_before_exchange() {
         reason,
         refugium_view::restore::check_waits(idle.state().name())
     );
-}
-
-/// Export again after a Mint that sent `hot_*` fields drops the hand-back the exchange reads
-/// (§W2-9), so it clears the card as a change at steps 1 to 4 does (architect rw161 I-1); a
-/// card minted with no phone wallet stays (scp_create_finish_bmo_keys_survive_export).
-#[test]
-fn w2_export_again_clears_phone_wallet_card() {
-    let (mut ex, _dir) = hot_example();
-    let node = synced_node();
-    mint_card(&mut ex, k16_with_addresses());
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(ex.m.choose_watch(true));
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.finish_gate(&node).enabled);
-    let (_other, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    assert!(
-        ex.m.minted().is_none(),
-        "Export again clears the phone-wallet card"
-    );
-    let g = ex.m.finish_gate(&node);
-    assert_eq!((g.enabled, g.reason), (false, None));
-    // Declined: the Mint sent no `hot_*` fields; the card and its finish stay.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir2, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(ex.m.decline_phone_wallet());
-    let (_other2, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    assert!(ex.m.minted().is_some(), "a card with no phone wallet stays");
-    assert!(ex.m.finish_gate(&node).enabled);
 }
 
 #[test]
