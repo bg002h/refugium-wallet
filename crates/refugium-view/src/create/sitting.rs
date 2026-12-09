@@ -1149,16 +1149,11 @@ impl CreateModel {
     /// The exported plan's `sit` arguments.
     pub fn sit_command(&self) -> Option<SitCommand> {
         let e = self.sitting.exported.as_ref()?;
-        let exchange_id = e
-            .approval
-            .as_ref()
-            .map(offline::digest)
-            .unwrap_or_else(|| e.plan_id.clone());
+        // No approval, no command: the plan is never a file mr-sitting could be handed.
+        let approval = e.approval.as_ref()?;
+        let exchange_id = offline::digest(approval);
         Some(SitCommand {
-            plan: e.exported_to.join(match &e.approval {
-                Some(a) => offline::filename(a),
-                None => format!("refugium-plan-{}.txt", e.plan_id),
-            }),
+            plan: e.exported_to.join(offline::filename(approval)),
             hand_back: e
                 .exported_to
                 .join(format!("refugium-handback-{exchange_id}.txt")),

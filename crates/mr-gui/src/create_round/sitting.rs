@@ -321,22 +321,6 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_continue_sitting(move || {
-        if let Some(app) = w.upgrade() {
-            let bridge = app.global::<CreateBridge>();
-            if bridge.get_sitting_guide_open() {
-                if c.borrow().model.retained_offline_approval().is_some() {
-                    bridge.set_offline_message("This draft already holds an offline authorization. Review and approve the settings to launch it again.".into());
-                    return;
-                }
-                bridge.set_sitting_guide_open(false);
-                start_sitting(&app, &c);
-                arm_watch(&app, &c);
-                redraw(&w, &c);
-            }
-        }
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_sitting_launched(move || {
         {
             let mut guard = c.borrow_mut();

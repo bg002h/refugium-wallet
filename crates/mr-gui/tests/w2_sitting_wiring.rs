@@ -34,9 +34,9 @@ use slint::{ComponentHandle, Model, Timer, TimerMode};
 const EXPORT_T: u64 = 1_790_985_704;
 const HANDBACK_FIXTURE: &str =
     include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
-const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
-const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_HB_05: &str = "Public keys received from the sitting.";
 
 struct FixedClock(u64);
@@ -493,8 +493,10 @@ fn w2_wire_export_picker_cancel() {
         !b.get_sitting_guide_open(),
         "a cancelled export opens no guide"
     );
-    b.invoke_continue_sitting();
-    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
+    assert!(
+        !b.get_sitting_exported(),
+        "a cancelled export exports nothing"
+    );
 }
 
 #[test]
@@ -506,12 +508,24 @@ fn w2_wire_export_not_linux() {
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
     assert!(b.get_sitting_command().is_empty());
-    b.invoke_continue_sitting();
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
-    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_05.to_owned(), false)]);
+    approve_in_ui(&r);
+    let files = plan_files(&d.0);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(
+        files[0].starts_with("refugium-approval-") && files[0].ends_with(".json"),
+        "{files:?}"
+    );
+    let id = files[0]
+        .trim_start_matches("refugium-approval-")
+        .trim_end_matches(".json")
+        .to_owned();
+    assert_eq!(
+        texts(b.get_sitting_start()),
+        [(W2_SI_05.replace("<id>", &id), false)]
+    );
     let cmd = b.get_sitting_command().to_string();
     assert!(
-        cmd.starts_with("mr-sitting sit --plan ./refugium-plan-2290d2c2.txt"),
+        cmd.starts_with(&format!("mr-sitting sit --plan ./{}", files[0])),
         "{cmd}"
     );
     assert!(b.get_sitting_exported());
@@ -556,7 +570,7 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     settle(&r.app);
     assert!(b.get_sitting_exported());
     assert!(
@@ -600,7 +614,6 @@ fn w2_wire_export_spawns() {
                 && row.destination.contains("path 1"))
     );
     common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
-    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
@@ -638,31 +651,35 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
     r.create.set_env(stub_env(&stubs.0));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
-    let plan = d.0.join("refugium-plan-2290d2c2.txt");
     let model_plan = || {
         r.create
             .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec())
     };
     b.invoke_export_plan();
-    assert!(b.get_sitting_guide_open());
-    let at_guide = std::fs::read(&plan).unwrap();
-    assert_eq!(at_guide, model_plan(), "the guide shows the exported bytes");
-    // Back leaves the exported plan on disk, untouched, and launches nothing.
+    let at_guide = model_plan();
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "RW-2: export writes no plan file"
+    );
+    // Back leaves the held plan untouched, and launches nothing.
     b.set_sitting_guide_open(false);
     settle(&r.app);
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert_eq!(model_plan(), at_guide);
     assert!(!stubs.0.join("sit.argv").exists());
     // An unchanged re-export passes through the guide with the same bytes.
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     settle(&r.app);
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
     assert_eq!(model_plan(), at_guide);
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    let files = plan_files(&d.0);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].starts_with("refugium-approval-"), "{files:?}");
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    assert!(argv.contains(&plan.display().to_string()), "{argv}");
+    assert!(
+        argv.contains(&d.0.join(&files[0]).display().to_string()),
+        "{argv}"
+    );
 }
 
 #[test]
@@ -681,8 +698,11 @@ fn w2_wire_export_refused() {
         !b.get_sitting_guide_open(),
         "a refused export opens no guide"
     );
-    b.invoke_continue_sitting();
-    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
+    approve_in_ui(&r);
+    assert!(
+        !b.get_sitting_exported(),
+        "a cancelled export exports nothing"
+    );
     assert_eq!(plan_files(&d.0), Vec::<String>::new());
 }
 
@@ -718,11 +738,10 @@ fn w2_wire_refused_re_export_keeps_guide_closed() {
         !b.get_sitting_guide_open(),
         "a refused export opens no guide"
     );
-    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(
         !stubs.0.join("sit.argv").exists(),
-        "Continue launched a stale plan"
+        "a refused export launched a stale plan"
     );
 }
 
@@ -732,11 +751,86 @@ fn exported() -> (Rig, TempDir) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
-    r.app.global::<CreateBridge>().invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     (r, d)
 }
 
+/// RW-2: the holder's approval through the real controls: review at the guide's own values, save
+/// the draft first (SH-5), then the approve button's callback. The save folder lives on.
+fn approve_in_ui(r: &Rig) {
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    let sf = save_to_file(r);
+    b.invoke_approve_offline();
+    settle(&r.app);
+    std::mem::forget(sf);
+}
+
+#[test]
+fn continue_sitting_callback_gone_command_names_approval() {
+    // D18 and E-12: the printed command passes the approval, never a text plan.
+    let (r, d) = exported();
+    r.create.with_model(&r.app, |m| {
+        let plan = m.sit_command().unwrap().plan;
+        let name = plan.file_name().unwrap().to_str().unwrap().to_owned();
+        assert!(
+            name.starts_with("refugium-approval-") && name.ends_with(".json"),
+            "{name}"
+        );
+        assert!(plan.starts_with(&d.0), "{plan:?}");
+    });
+    assert!(
+        plan_files(&d.0)
+            .iter()
+            .all(|n| !n.starts_with("refugium-plan-")),
+        "{:?}",
+        plan_files(&d.0)
+    );
+    // The callback is gone from the window: the source declares and handles none.
+    let slint = include_str!("../ui/round/create.slint");
+    let handler = include_str!("../src/create_round/sitting.rs");
+    assert!(!slint.contains("continue-sitting"));
+    assert!(!handler.contains("on_continue_sitting"));
+}
+
+#[test]
+fn planted_text_plan_without_approval_launches_nothing() {
+    // Security review 12-09: export writes no refugium-plan-<id>.txt, so a planted file at that
+    // path must never reach mr-sitting. Real UI: export, then the Next/Approve controls with no
+    // review made; and the model offers no command before an approval.
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    for n in plan_files(&d.0) {
+        std::fs::write(
+            d.0.join(n.replace("approval", "plan").replace(".json", ".txt")),
+            "planted",
+        )
+        .unwrap();
+    }
+    std::fs::write(d.0.join("refugium-plan-00000000.txt"), "planted").unwrap();
+    // Approve pressed with no preview made: nothing is approved, nothing launches.
+    b.invoke_approve_offline();
+    settle(&r.app);
+    r.create.with_model(&r.app, |m| {
+        assert!(m.sit_command().is_none());
+        assert!(m.retained_offline_approval().is_none());
+    });
+    assert!(
+        !stubs.0.join("sit.argv").exists(),
+        "a planted plan was launched"
+    );
+    assert!(
+        !stubs.0.join("term.argv").exists(),
+        "a terminal was started"
+    );
+}
 #[test]
 fn w2_wire_handback_reads() {
     let (r, d) = exported();
@@ -984,7 +1078,7 @@ fn w2_wire_brought_letter_read() {
                 && r.plate.contains("existing backup")
                 && r.destination.contains("path 2"))
     );
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(b.get_sitting_exported());
     let plan = std::fs::read_dir(&d.0)
         .unwrap()
@@ -1033,7 +1127,7 @@ fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     settle(&r.app);
     std::fs::write(
         d.0.join("refugium-handback-2290d2c2.txt"),
@@ -1647,7 +1741,7 @@ fn scp_create_finish_bmo_keys_survive_export_step10() {
     r.picker.folders.borrow_mut().push(Some(other.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(b.get_minted(), "the card stays shown after the new export");
     assert!(!seats_filled(&b), "the new export emptied the key fields");
     common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
@@ -1837,7 +1931,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
-    r.app.global::<CreateBridge>().invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     let (bytes, path) = r.create.with_model(&r.app, |m| {
         (
@@ -2179,7 +2273,7 @@ fn w2_wire_autoread_waits_while_guide_open() {
     );
     assert!(b.get_sitting_guide_open());
     // Continue arms the watch again, and the file already there is read.
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(
         run_until(&r.app, 8, read_shown),
         "read after Continue arms the watch"
@@ -2252,7 +2346,7 @@ fn w2_wire_autoread_new_export_new_path() {
     r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(b.get_sitting_exported());
     std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
     assert!(
@@ -2433,7 +2527,11 @@ fn h4_export_keeps_event_loop_running() {
     h.assert_press_returned();
     assert_eq!(h.enabled_while_open, Some(false), "the button waits");
     assert_eq!(h.calls, 1, "a second chooser opened");
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "RW-2: export writes no text plan: {:?}",
+        plan_files(&d.0)
+    );
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
 }
 
@@ -2679,7 +2777,11 @@ fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
         b.get_sitting_legend(),
         "In the sitting, people are named by role: creator is Alice, cosigner1 is Bob, heir1 is Carol."
     );
-    let plan = std::fs::read_to_string(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+    let plan = String::from_utf8(
+        r.create
+            .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec()),
+    )
+    .unwrap();
     for name in ["Alice", "Bob", "Carol"] {
         assert!(!plan.contains(name), "the plan file holds {name}");
     }

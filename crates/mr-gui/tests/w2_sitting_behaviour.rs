@@ -23,13 +23,13 @@ use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::sitting::{ExportOutcome, Found, LabelOutcome, Platform, SitCommand};
 use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 
-const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
 const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
 const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
-const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 const PROMPT: &str = "Press Enter to close this window.";
 
@@ -231,21 +231,26 @@ fn w2_spawn_argv() {
         .file_stem()
         .unwrap()
         .to_string_lossy()
-        .trim_start_matches("refugium-plan-")
+        .trim_start_matches("refugium-approval-")
         .to_owned();
     let env = snapshot(&search(&d4), &[]);
     assert_eq!(sitting_spawn::launch(&env, &hot_cmd), Launch::Started);
-    let at = |name: &str| dir.0.join(format!("{name}-{id}.txt")).display().to_string();
+    let at = |name: &str, ext: &str| {
+        dir.0
+            .join(format!("{name}-{id}.{ext}"))
+            .display()
+            .to_string()
+    };
     let want: Vec<String> = [
         "sit".to_owned(),
         "--plan".to_owned(),
-        at("refugium-plan"),
+        at("refugium-approval", "json"),
         "--hand-back".to_owned(),
-        at("refugium-handback"),
+        at("refugium-handback", "txt"),
         "--closing-in".to_owned(),
-        at("refugium-closing-in"),
+        at("refugium-closing-in", "txt"),
         "--closing-out".to_owned(),
-        at("refugium-closing-out"),
+        at("refugium-closing-out", "txt"),
     ]
     .to_vec();
     assert_eq!(lines(&d4.0.join("sit.argv")), want);
@@ -429,11 +434,11 @@ fn w2_spawn_fallback() {
             })
         );
         let t = sitting_spawn::shown_after(&m, &got).unwrap();
-        assert_eq!(t.lines, [W2_SI_08]);
+        assert_eq!(t.lines, [fill_id(&m, W2_SI_08)]);
         assert!(
             t.command
                 .unwrap()
-                .starts_with("mr-sitting sit --plan ./refugium-plan-")
+                .starts_with("mr-sitting sit --plan ./refugium-approval-")
         );
         assert!(!d.0.join("term.argv").exists(), "nothing was spawned");
     }
@@ -445,7 +450,7 @@ fn w2_spawn_fallback() {
             mr_sitting: true,
         })
         .unwrap();
-    assert_eq!(t.lines, [W2_SI_05]);
+    assert_eq!(t.lines, [fill_id(&m, W2_SI_05)]);
 }
 
 struct MemClipboard(RefCell<Vec<String>>);
@@ -527,6 +532,19 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 }
 
 /// S4's example, exported to a folder; the model and the folder.
+/// The approval digest `<id>` of the model's approval, filled into a spec text.
+fn fill_id(m: &CreateModel, text: &str) -> String {
+    let plan = m.sit_command().unwrap().plan;
+    let name = plan.file_name().unwrap().to_str().unwrap().to_owned();
+    let id = name
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    text.replace("<id>", &id)
+}
+
 fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
     exported_model_with(platform, false)
 }
@@ -555,6 +573,11 @@ fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir
     );
     let out = m.export_plan(&node, &PathApi(Mutex::new(())));
     assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    m.approve_offline_sitting(refugium_node::node::Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_704 - 600,
+    })
+    .expect("RW-2: the sitting runs from an approval");
     (m, dir)
 }
 

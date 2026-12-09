@@ -641,14 +641,13 @@ impl CreateModel {
 
     /// The finalizer's response to an approval `-2` (spec 4.3): `{core, labels, refuges,
     /// executors}`. `label_api` makes the label run (the minting call is always the real codec).
-    fn finalize_approved(
-        a: &Value,
-        hb: &str,
-        label_api: &dyn CreateApi,
-    ) -> Result<Value, String> {
+    fn finalize_approved(a: &Value, hb: &str, label_api: &dyn CreateApi) -> Result<Value, String> {
         let (mut m, core, kits) = Self::finalize_core(a, hb)?;
         // The kit titles as the inventory names them (RV create/backups.rs `backup_inventory`).
-        let groups = m.engrave_list().ok_or(INVALID)?.map_err(|_| INVALID.to_owned())?;
+        let groups = m
+            .engrave_list()
+            .ok_or(INVALID)?
+            .map_err(|_| INVALID.to_owned())?;
         let title_of = |kit: usize| -> Result<String, String> {
             groups
                 .iter()
@@ -702,7 +701,10 @@ impl CreateModel {
                 LabelOutcome::NotOffered => return Err(INVALID.into()),
             }
             let roots = crate::create::late::label_roots(&m.minted.as_ref().ok_or(INVALID)?.stdout);
-            let groups = m.engrave_list().ok_or(INVALID)?.map_err(|_| INVALID.to_owned())?;
+            let groups = m
+                .engrave_list()
+                .ok_or(INVALID)?
+                .map_err(|_| INVALID.to_owned())?;
             let rows: Vec<_> = groups
                 .into_iter()
                 .flat_map(|g| g.rows)

@@ -5,12 +5,9 @@ use crate::w2_cross_repo_sitting::ceremony::{self, GuiIssuer, Sitting, drill::La
 use std::os::unix::net::UnixListener;
 
 /// How the window starts the helper. `Approved` is the only route the window offers
-/// (create.slint's "Approve and start sitting"); `LineMode` calls the bridge's
-/// `continue-sitting`, which no button invokes since 154900f5, so the line-mode
-/// helper can still issue the kits the funded holder drill and the restore need.
+/// (create.slint's "Approve and start sitting"); RW-2 removed the `continue-sitting` callback.
 #[derive(Clone, Copy)]
 enum Start {
-    LineMode,
     Approved,
 }
 
@@ -60,7 +57,6 @@ impl GuiIssuer for WindowIssuer<'_> {
                 common::by_label(&r.app, "Approve and start sitting")
                     .invoke_accessible_default_action();
             }
-            Start::LineMode => b.invoke_continue_sitting(),
         }
         settle(&r.app);
         assert!(b.get_sitting_exported(), "wallet did not publish its plan");
@@ -136,14 +132,14 @@ fn fresh_root_wallets_same_window() {
     ceremony::walk_via(
         true,
         Some(Layout::Root),
-        Some(&WindowIssuer(&r, true, Start::LineMode)),
+        Some(&WindowIssuer(&r, true, Start::Approved)),
     );
     let mut addresses = Vec::new();
     for kit in ["a", "b"] {
         ceremony::walk_via(
             true,
             Some(Layout::Root),
-            Some(&WindowIssuer(&r, false, Start::LineMode)),
+            Some(&WindowIssuer(&r, false, Start::Approved)),
         );
         let saved = dir.join(kit);
         std::fs::rename(dir.join("root"), &saved).unwrap();

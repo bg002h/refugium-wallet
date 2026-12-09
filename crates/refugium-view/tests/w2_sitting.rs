@@ -1153,7 +1153,11 @@ fn w2_export_twice() {
         cmd.hand_back,
         dir.path().join(format!("refugium-handback-{id1}.txt"))
     );
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "no plan file");
+    assert_eq!(
+        std::fs::read_dir(dir.path()).unwrap().count(),
+        0,
+        "no plan file"
+    );
     assert_eq!(
         ex.m.export_plan(&node, &api),
         ExportOutcome::Unchanged(p1.clone())
@@ -1207,7 +1211,9 @@ fn w2_not_linux_text() {
     // RW-2: before the approval there is no command to show (it names the approval).
     assert!(ex.m.sitting_start_text(found).is_none());
     let (id, _) = approve_exported(&mut ex);
-    let t = ex.m.sitting_start_text(found).expect("not Linux shows the command");
+    let t =
+        ex.m.sitting_start_text(found)
+            .expect("not Linux shows the command");
     assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
         t.command,
@@ -1222,7 +1228,9 @@ fn w2_not_linux_text() {
     assert!(ex.m.set_phone_wallet(true));
     let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
     let (id, _) = approve_exported(&mut ex);
-    let t = ex.m.sitting_start_text(found).expect("not Linux shows the command");
+    let t =
+        ex.m.sitting_start_text(found)
+            .expect("not Linux shows the command");
     assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
         t.command,
@@ -5555,12 +5563,9 @@ fn rv_start_text_other_platform_names_approval_and_result() {
         })
         .expect("another platform shows the command");
     assert_eq!(t.lines, [SPEC_SI_05.replace("<id>", &id)]);
-    assert!(
-        t.command
-            .as_deref()
-            .unwrap()
-            .starts_with(&format!("mr-sitting sit --plan ./refugium-approval-{id}.json"))
-    );
+    assert!(t.command.as_deref().unwrap().starts_with(&format!(
+        "mr-sitting sit --plan ./refugium-approval-{id}.json"
+    )));
 }
 
 /// Pw26 (E-12): the Sitting page texts W2_SI_01, 02, 05 and 08 are the spec's.
@@ -5581,7 +5586,10 @@ fn rv_approval_v2_format_value_and_no_text_plan_written() {
     let mut ex = example();
     let (dir, path, a) = approved_example(&mut ex);
     assert_eq!(a["format"], "refugium-offline-sitting-2");
-    assert_eq!(a["plan"].as_str().map(|p| p.contains("record-seed")), Some(false));
+    assert_eq!(
+        a["plan"].as_str().map(|p| p.contains("record-seed")),
+        Some(false)
+    );
     let names: Vec<String> = std::fs::read_dir(dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
