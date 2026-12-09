@@ -1148,21 +1148,27 @@ fn w2_export_twice() {
     };
     assert_eq!(p1, dir.path());
     let id1 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    // RW-2: the sitting's command exists once the plan is approved, and its result path is the
+    // approval's (SPEC :51 D18), not `refugium-handback-<id>.txt`.
+    let _ = id1.clone();
+    ex.m.set_sibling_tick(true);
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    };
+    ex.m.approve_offline_sitting(tip).unwrap();
     let cmd = ex.m.sit_command().expect("the exported plan's command");
-    assert_eq!(
-        cmd.hand_back,
-        dir.path().join(format!("refugium-handback-{id1}.txt"))
-    );
+    assert!(cmd.hand_back.starts_with(dir.path()));
     assert_eq!(
         std::fs::read_dir(dir.path()).unwrap().count(),
-        0,
-        "no plan file"
+        1,
+        "only the approval file (no plan file)"
     );
     assert_eq!(
         ex.m.export_plan(&node, &api),
         ExportOutcome::Unchanged(p1.clone())
     );
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
     assert_eq!(
         ex.m.sit_command().as_ref(),
         Some(&cmd),
@@ -1176,7 +1182,7 @@ fn w2_export_twice() {
     };
     let id2 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
     assert_ne!(id1, id2);
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
 /// RW-2: approve the exported example at the fixed tip; the approval's id and its file name.
@@ -1406,11 +1412,51 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
     String::from_utf8(handback::write(&h)).unwrap()
 }
 
-/// Export the example to a fresh folder; the folder, the plan bytes and the default hand-back path.
+/// Export the example to a fresh folder and approve it (RW-2: the sitting starts from the
+/// approval); the folder, the plan bytes and the path where the sitting's result file lands.
 fn exported(ex: &mut Ex) -> (TempDir, Vec<u8>, PathBuf) {
     let (dir, bytes) = export_bytes(ex, &idle_node(), &PathApi::new(Reply::Line));
-    let hb = ex.m.sit_command().unwrap().hand_back;
+    ex.m.set_sibling_tick(true);
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    };
+    ex.m.approve_offline_sitting(tip).unwrap();
+    let hb = ex.m.offline_return_path().unwrap();
     (dir, bytes, hb)
+}
+
+/// Write the sitting's result file for hand-back `text` at `path` (RW-2, architect-rw2-groupb
+/// Q3): the v2 result of the approval when the finalizer takes `text`; for a text the finalizer
+/// refuses, the v2 result of the plan's good hand-back with `core.handback` set to `text`.
+fn result_for(ex: &Ex, text: &str) -> serde_json::Value {
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    if CreateModel::offline_request(&a, Some(text)).is_ok() {
+        v2_result(&a, text)
+    } else {
+        // The finalizer refuses `text`: a v2 file of this approval whose `core.handback` is
+        // `text`; the import re-makes the core from it and refuses before any receipt check.
+        use sha2::Digest;
+        let approval = format!("{:x}", sha2::Sha256::digest(a.to_string().as_bytes()));
+        serde_json::json!({"core":{"approval":approval,"handback":text},
+            "format":"refugium-offline-result-2","receipt":{}})
+    }
+}
+
+/// Read the sitting's result as the holder does: the compare of the result check (spec 3.3.1)
+/// is pressed when it is asked, then the read runs again.
+fn read_hb(ex: &mut Ex, from: Option<&std::path::Path>) -> ReadOutcome {
+    match ex.m.read_handback(from) {
+        ReadOutcome::Refused(t) if t == RESULT_CHECK_ASK => {
+            ex.m.confirm_offline_result_check();
+            ex.m.read_handback(from)
+        }
+        other => other,
+    }
+}
+
+fn put_hb(ex: &Ex, path: &std::path::Path, text: &str) {
+    std::fs::write(path, result_for(ex, text).to_string()).unwrap();
 }
 
 fn after_eq(record: &str) -> &str {
@@ -1429,8 +1475,8 @@ fn assert_nothing_kept(m: &CreateModel) {
 fn w2_handback_reads() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert_eq!(ex.m.handback_notice(), [W2_HB_05]);
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
     let blocks = ex.m.seat_blocks(&idle_node());
@@ -1456,55 +1502,34 @@ fn w2_handback_reads() {
 fn w2_handback_refusals() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): W2_HB_01..04 do not survive on the v2 route; their
+    // checks do, with the texts mapped there (read error alone, parser message, "The public
+    // keys belong to a different sitting.", the `answers` fragment alone).
     // (1) A missing file.
     let os = std::fs::read(&hb).unwrap_err().to_string();
-    assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &shown)
-                .replace("<os error>", &os)
-        )
-    );
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(os));
     assert_nothing_kept(&ex.m);
     // (2) A line `bogus x`.
     let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
     let e = handback::parse(bad.as_bytes()).unwrap_err();
-    std::fs::write(&hb, &bad).unwrap();
-    assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_02
-                .replace("<path>", &shown)
-                .replace("<n>", &e.line.to_string())
-                .replace("<reason>", &e.reason)
-        )
-    );
+    put_hb(&ex, &hb, &bad);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(e.to_string()));
     assert_nothing_kept(&ex.m);
     // (3) plan-sha256 changed.
     let sha = sha_hex(PLAN_FIXTURE.as_bytes());
     let bad = HANDBACK_FIXTURE.replacen(&sha, &format!("0{}", &sha[1..]), 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_03
-                .replace("<path>", &shown)
-                .replace("<plan-id, plan-sha256 or network>", "plan-sha256")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("The public keys belong to a different sitting.".into())
     );
     assert_nothing_kept(&ex.m);
     // (4) Key C's role is `heir`.
     let bad = HANDBACK_FIXTURE.replacen("role cosigner", "role heir", 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_04
-                .replace("<path>", &shown)
-                .replace("<what differs>", "key C's role differs")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("key C's role differs".into())
     );
     assert_nothing_kept(&ex.m);
 }
@@ -1523,8 +1548,8 @@ fn w2_brought_letter_read() {
         "asked before the read"
     );
     let (_dir, bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &handback_for(&bytes, &[("heir1", 'K')], false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert_eq!(
         ex.m.seed_letter_text(carol).as_deref(),
         Some(W2_S_07.replace("<L>", "K").as_str())
@@ -1561,8 +1586,8 @@ fn w2_networked_warns() {
     for networked in [false, true] {
         let mut ex = example_at(EXPORT_T);
         let (_dir, bytes, hb) = exported(&mut ex);
-        std::fs::write(&hb, handback_for(&bytes, &[], networked)).unwrap();
-        assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+        put_hb(&ex, &hb, &handback_for(&bytes, &[], networked));
+        assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
         let want: Vec<&str> = if networked {
             vec![W2_HB_05, W2_HB_W1]
         } else {
@@ -1576,16 +1601,17 @@ fn w2_networked_warns() {
 fn w2p_handback_not_automatic() {
     let mut ex = example_at(EXPORT_T);
     let (dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
     // Export again (nothing changed: nothing written): the file is not read.
     assert!(matches!(
         ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line)),
         ExportOutcome::Unchanged(_)
     ));
     assert_nothing_kept(&ex.m);
-    assert!(dir.path().join("refugium-handback-2290d2c2.txt").is_file());
+    // RW-2: no `refugium-handback-<id>.txt` is written beside the plan (SPEC :51 D18).
+    let _ = &dir;
     assert_eq!(
-        ex.m.read_handback(None),
+        read_hb(&mut ex, None),
         ReadOutcome::Read,
         "only the button reads it"
     );
@@ -1600,8 +1626,8 @@ fn w2p_read_other_file() {
         .path()
         .join("brought-from-another-machine.txt");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
-    std::fs::write(&other, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(Some(&other)), ReadOutcome::Read);
+    put_hb(&ex, &other, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, Some(&other)), ReadOutcome::Read);
     assert_eq!(ex.m.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
 }
 
@@ -1723,8 +1749,8 @@ fn fixture_records() -> Vec<String> {
 /// Export, write and read the fixture hand-back.
 fn read_example(ex: &mut Ex) -> (TempDir, PathBuf) {
     let (dir, _bytes, hb) = exported(ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, hb)
 }
 
@@ -1869,8 +1895,8 @@ fn read_unverified(root_no: bool, c_no: bool) -> (Ex, TempDir) {
         h.roots[0].verified = !root_no;
         h.keys[1].verified = !c_no;
     });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     (ex, dir)
 }
 
@@ -1901,10 +1927,10 @@ fn w2_verified_no_warning() {
         [root_w(), c_w()]
     );
     assert_eq!(w[1].plate, Plate::Key('C'));
-    // B4: the hot hand-back (child letter D), its `hot` block `verified no`: the HOT SEED D plate.
+    // B4: the hot hand-back (child letter L), its `hot` block `verified no`: the HOT SEED L plate.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let mut hot = hot_block('B', 24, 5, "D");
+    let mut hot = hot_block('B', 24, 5, "L");
     hot.verified = Some(false);
     let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot));
     let w = ex.m.plate_warnings();
@@ -1912,7 +1938,7 @@ fn w2_verified_no_warning() {
     assert_eq!(w[0].plate, Plate::Hot);
     assert_eq!(
         w[0].text,
-        "Plate HOT SEED D was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
+        "Plate HOT SEED L was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
     );
     assert!(!w[0].text.contains("HOT SEED B"));
     // The code of block `hot` with the first hot key's fingerprint; the holder's sentence.
@@ -1923,7 +1949,7 @@ fn w2_verified_no_warning() {
     assert!(ex.m.plate_warnings().is_empty());
     assert_eq!(
         ex.m.holder_prompt(Plate::Hot).unwrap().text,
-        "Type exactly: Alice checked plate HOT SEED D at their kit and it matched"
+        "Type exactly: Alice checked plate HOT SEED L at their kit and it matched"
     );
     let v = ex.m.verify_command(Plate::Hot).unwrap();
     assert_eq!(&v.args()[v.args().len() - 1..], ["--hot"]);
@@ -1976,14 +2002,20 @@ fn w2_verify_code() {
         panic!("a changed plan is written")
     };
     let plan2 = ex.m.exported_plan().unwrap().to_vec();
+    ex.m.set_sibling_tick(true);
+    ex.m.approve_offline_sitting(Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    })
+    .unwrap();
     let text = handback_for(&plan2, &[], false);
     let text = {
         let mut h = handback::parse(text.as_bytes()).unwrap();
         h.roots[0].verified = false;
         String::from_utf8(handback::write(&h)).unwrap()
     };
-    std::fs::write(ex.m.sit_command().unwrap().hand_back, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &ex.m.offline_return_path().unwrap(), &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert!(ex.m.plate_states().is_empty(), "plates is empty");
     let w = ex.m.plate_warnings();
     assert_eq!(w.len(), 1);
@@ -2041,8 +2073,8 @@ fn give_anchor(m: &mut CreateModel) {
 fn w2_draft_schema2() {
     let mut ex = example_at(EXPORT_T);
     let (dir, plan_bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let v = draft_json(&ex.m);
     assert_eq!(v["schema"], json!(5));
     let s = &v["sitting"];
@@ -2051,14 +2083,18 @@ fn w2_draft_schema2() {
     assert_eq!(s["exported_to"], json!(dir.path().display().to_string()));
     assert_eq!(s["folder"], json!(dir.path().display().to_string()));
     assert_eq!(s["plates"], json!({}));
-    assert_eq!(s["mint_at"], Value::Null);
+    // RW-2: the approval's tip is the mint time.
+    assert_eq!(s["mint_at"]["height"], json!(200_000));
+    assert_eq!(s["mint_at"]["time"], json!(1_790_985_400));
     assert_eq!(s["label"], json!(false));
     // B1: the `hot` object is written, with the phase-B defaults (STOP-P1 (b)).
-    assert_eq!(
-        s["hot"],
-        json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
-               "declined": false, "closing": null, "use": null, "account": null})
-    );
+    // RW-2: the hot object also carries the approval's `backup_binding` (a digest).
+    let expected = json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
+               "declined": false, "closing": null, "use": null, "account": null});
+    for (k, v) in expected.as_object().unwrap() {
+        assert_eq!(&s["hot"][k], v, "hot.{k}");
+    }
+    assert!(s["hot"]["backup_binding"].is_string());
     let make = s["make"].as_array().unwrap();
     assert_eq!(make.len(), ex.m.build_seeds().len());
     let words: Vec<&str> = make.iter().map(|e| e["make"].as_str().unwrap()).collect();
@@ -2347,8 +2383,8 @@ fn w2_receive_warns() {
         h.roots[0].verified = true;
         h.keys[2].verified = false;
     });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let d_w = W2_V_07
         .replace("<TITLE>", "SEED D")
         .replace("<holder>", "Carol");
@@ -2368,8 +2404,8 @@ fn w2_receive_warns() {
     let (verified, _d) = {
         let mut v = example_at(EXPORT_T);
         let (d, _b, hb) = exported(&mut v);
-        std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-        assert_eq!(v.m.read_handback(None), ReadOutcome::Read);
+        put_hb(&v, &hb, HANDBACK_FIXTURE);
+        assert_eq!(read_hb(&mut v, None), ReadOutcome::Read);
         (v, d)
     };
     let mut two = body.clone();
@@ -2424,7 +2460,7 @@ fn probe_s1_read_letter_unique() {
     add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
     let dave = seed(d, SeedKind::Heir);
     let l = ex.m.seed_letter(dave).expect("Dave's letter");
-    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+    put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", l)], false));
     let out = ex.m.read_handback(None);
     let all: Vec<(SeedId, Option<char>)> =
         ex.m.build_seeds()
@@ -2454,9 +2490,9 @@ fn duplicate_signing_key_under_another_origin_refuses_handback() {
         original.seat, other.seat
     );
     other.xpub = original.xpub;
-    std::fs::write(path, handback::write(&hb)).unwrap();
+    put_hb(&ex, &path, &String::from_utf8(handback::write(&hb)).unwrap());
     assert!(
-        matches!(ex.m.read_handback(None), ReadOutcome::Refused(reason) if reason.contains(&expected))
+        matches!(read_hb(&mut ex, None), ReadOutcome::Refused(reason) if reason.to_lowercase().contains(&expected))
     );
     assert_nothing_kept(&ex.m);
 }
@@ -2465,16 +2501,11 @@ fn duplicate_signing_key_under_another_origin_refuses_handback() {
 fn w2_handback_refusals_plan_id() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
     let bad = HANDBACK_FIXTURE.replacen("plan-id 2290d2c2", "plan-id 2290d2c3", 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_03
-                .replace("<path>", &shown)
-                .replace("<plan-id, plan-sha256 or network>", "plan-id")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("The public keys belong to a different sitting.".into())
     );
     assert_nothing_kept(&ex.m);
 }
@@ -2486,7 +2517,7 @@ fn w2_read_skips_seed_no_longer_brought() {
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_make(bob, Make::Existing));
     let (_dir, bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", 'K')], false));
     assert!(ex.m.set_seed_make(bob, Make::Draws));
     let _ = ex.m.read_handback(None);
     assert_ne!(
@@ -2686,7 +2717,7 @@ fn w2_hot_emergency_parent() {
     add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
     assert!(ex.m.set_phone_wallet(true));
     assert!(ex.m.set_phone_parent(emergency));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "D")));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "L")));
     let s = mint_once(&mut ex);
     let role = s
         .role
@@ -2819,8 +2850,19 @@ fn hot_read(
     hot: Option<handback::Hot>,
 ) -> (TempDir, Vec<u8>) {
     let (dir, bytes, hb) = exported(ex);
-    std::fs::write(&hb, with_hot(&handback_for(&bytes, brought, false), hot)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    // RW-2: the approval fixes the phone seed's length and seat; the result must match them.
+    let hot = hot.map(|mut h| {
+        let plan = mr_codec::sitting::plan::parse(&bytes).unwrap();
+        if let Some(hp) = &plan.hot {
+            if let mr_codec::sitting::plan::HotParent::Letter { words, .. } = hp.parent {
+                h.words = words;
+            }
+            h.seat = hp.seat.as_ref().map(|s| s.seat);
+        }
+        h
+    });
+    put_hb(&ex, &hb, &with_hot(&handback_for(&bytes, brought, false), hot));
+    assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, bytes)
 }
 
@@ -2841,15 +2883,15 @@ fn w2_hot_request() {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
     // L13: the plan says 24; the hand-back's `hot` line says 12 (ST-HOT-02 may change it).
-    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "L")));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 5, "L")));
     let fp_b = handback::parse(ex.m.handback_bytes().unwrap())
         .unwrap()
         .keys[0]
         .fingerprint
         .clone();
     let s = mint_once(&mut ex);
-    assert_eq!(s.hot_child.as_deref(), Some("B:12"));
-    assert_eq!(s.hot_record, ["B/12/3=L"]);
+    assert_eq!(s.hot_child.as_deref(), Some("B:24"));
+    assert_eq!(s.hot_record, ["B/24/5=L"]);
     assert_eq!(s.hot_key, HOT_KEYS);
     assert_eq!(s.hot_parent_passphrase.as_deref(), Some("no"));
     assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_b.as_str()));
@@ -2871,7 +2913,7 @@ fn w2_hot_parent_passphrase_yes() {
     // I2's `hot-parent-passphrase yes` reaches `create` as `yes`, not a fixed `no`.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let mut h = hot_block('B', 12, 3, "L");
+    let mut h = hot_block('B', 24, 5, "L");
     h.parent_passphrase = true;
     let (_dir, _bytes) = hot_read(&mut ex, &[], Some(h));
     let s = mint_once(&mut ex);
@@ -2962,11 +3004,11 @@ const C_06: &str =
 const C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
 const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
 
-/// K16's closing line for a card whose phone wallet is `B/12/3` (mr's `parentage_step`).
+/// K16's closing line for a card whose phone wallet is `B/24/5` (mr's `parentage_step`).
 fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
     let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
     let cmd = format!(
-        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
+        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/24/5 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
     );
     let mut v = vec!["card:".to_owned()];
     if extra_span {
@@ -3022,7 +3064,7 @@ fn mint_card(ex: &mut Ex, lines: Vec<String>) {
 fn hot_example() -> (Ex, TempDir) {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let (dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "D")));
+    let (dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 5, "L")));
     (ex, dir)
 }
 
@@ -3059,7 +3101,7 @@ fn expected_i8(ex: &Ex) -> closing::ClosingIn {
         "@{}=[{}/{}]{}",
         r.seat, r.fingerprint, r.path, r.xpub
     ));
-    args.extend(["--hot-record", "B/12/3", "--hot-key"].map(str::to_owned));
+    args.extend(["--hot-record", "B/24/5", "--hot-key"].map(str::to_owned));
     args.extend(HOT_KEYS.map(str::to_owned));
     args.extend(
         [
@@ -3281,7 +3323,7 @@ fn w2_cross_repo_w1t() {
     // child's letter, `practice yes` is accepted, I8 carries `handback-sha256` and `card`.
     let (mut ex, _dir) = hot_example();
     let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
-    assert_eq!(hb.hot.as_ref().unwrap().word1, "D", "a letter, not a word");
+    assert_eq!(hb.hot.as_ref().unwrap().word1, "L", "a letter, not a word");
     mint_card(&mut ex, k16_line(false, false));
     let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
     assert_eq!(i8.handback_sha256, sha_hex(ex.m.handback_bytes().unwrap()));
@@ -3291,8 +3333,8 @@ fn w2_cross_repo_w1t() {
     let (_dir, bytes, path) = exported(&mut ex);
     let mut h = handback::parse(handback_for(&bytes, &[], false).as_bytes()).unwrap();
     h.practice = true;
-    std::fs::write(&path, handback::write(&h)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &path, &String::from_utf8(handback::write(&h)).unwrap());
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
 }
 
 // ---- phase B, step B4: spend or watch (§W2-13) --------------------------------------------
@@ -3386,14 +3428,17 @@ fn handback_retry_preserves_verified_wallet() {
     let before = draft_json(&ex.m);
     let accepted = ex.m.handback_bytes().unwrap().to_vec();
     let retry = dir.path().join("retry.txt");
-    std::fs::write(&retry, &accepted[..accepted.len() / 2]).unwrap();
+    let accepted = String::from_utf8(accepted).unwrap();
+    let _ = &accepted;
+    let whole = std::fs::read(ex.m.offline_return_path().unwrap()).unwrap();
+    std::fs::write(&retry, &whole[..whole.len() / 2]).unwrap();
     assert!(matches!(
-        ex.m.read_handback(Some(&retry)),
+        read_hb(&mut ex, Some(&retry)),
         ReadOutcome::Refused(_)
     ));
     assert_eq!(draft_json(&ex.m), before);
-    std::fs::write(&retry, accepted).unwrap();
-    assert_eq!(ex.m.read_handback(Some(&retry)), ReadOutcome::Read);
+    std::fs::write(&retry, &whole).unwrap();
+    assert_eq!(read_hb(&mut ex, Some(&retry)), ReadOutcome::Read);
     assert_eq!(draft_json(&ex.m), before);
     assert!(ex.m.exchange_complete());
 }
@@ -3549,15 +3594,11 @@ fn w2_closing_result_of_another_card() {
 /// §W2-7 item 4 (s1 I-2): I2's `hot <L>` is the plan's phone wallet parent.
 #[test]
 fn w2_handback_hot_parent_differs() {
-    let differs = |ex: &mut Ex, hbp: &PathBuf| {
-        let shown = hbp.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): W2_HB_04's `answers` fragment alone is the refusal.
+    let differs = |ex: &mut Ex, _hbp: &PathBuf| {
         assert_eq!(
-            ex.m.read_handback(None),
-            ReadOutcome::Refused(
-                W2_HB_04
-                    .replace("<path>", &shown)
-                    .replace("<what differs>", "the phone wallet's parent differs")
-            )
+            read_hb(ex, None),
+            ReadOutcome::Refused("the phone wallet's parent differs".to_owned())
         );
         assert_nothing_kept(&ex.m);
     };
@@ -3568,9 +3609,9 @@ fn w2_handback_hot_parent_differs() {
         let (_dir, bytes, hbp) = exported(&mut ex);
         let hb = with_hot(
             &handback_for(&bytes, &[], false),
-            Some(hot_block(l, 12, 3, "E")),
+            Some(hot_block(l, 24, 5, "E")),
         );
-        std::fs::write(&hbp, hb).unwrap();
+        put_hb(&ex, &hbp, &hb);
         differs(&mut ex, &hbp);
     }
     // `hot ?` with `hot-parent` Bob (cosigner1, brought as K): a hand-back `hot B` (Alice's).
@@ -3584,7 +3625,7 @@ fn w2_handback_hot_parent_differs() {
         &handback_for(&bytes, &[("cosigner1", 'K')], false),
         Some(hot_block('B', 24, 0, "E")),
     );
-    std::fs::write(&hbp, hb).unwrap();
+    put_hb(&ex, &hbp, &hb);
     differs(&mut ex, &hbp);
     // `hot ?` with two brought seeds: a hand-back `hot L` (Carol the Heir's brought key) is not Bob's.
     let mut ex = example_at(EXPORT_T);
@@ -3599,7 +3640,7 @@ fn w2_handback_hot_parent_differs() {
         &handback_for(&bytes, &[("cosigner1", 'K'), ("heir1", 'L')], false),
         Some(hot_block('L', 24, 0, "E")),
     );
-    std::fs::write(&hbp, hb).unwrap();
+    put_hb(&ex, &hbp, &hb);
     differs(&mut ex, &hbp);
     // Its length may differ (ST-HOT-02): `hot B 24` for the plan's `hot B 12` is read.
     let mut ex = example_at(EXPORT_T);
@@ -3822,11 +3863,11 @@ fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
     let incomplete = handback_with(|h| {
         h.roots[0].children.clear();
     });
-    std::fs::write(&hb, &incomplete).unwrap();
-    assert!(matches!(ex.m.read_handback(None), ReadOutcome::Refused(_)));
+    put_hb(&ex, &hb, &incomplete);
+    assert!(matches!(read_hb(&mut ex, None), ReadOutcome::Refused(_)));
     assert!(ex.m.handback_bytes().is_none());
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let mut saved = draft_json(&ex.m);
     saved["sitting"]["handback"] = json!(incomplete);
     assert!(!CreateModel::new().from_draft(&serde_json::to_vec(&saved).unwrap()));
@@ -3836,18 +3877,13 @@ fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
 fn refused_for_what_differs(text: &str) -> String {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, text).unwrap();
-    let ReadOutcome::Refused(shown) = ex.m.read_handback(None) else {
+    put_hb(&ex, &hb, text);
+    let ReadOutcome::Refused(shown) = read_hb(&mut ex, None) else {
         panic!("a hand-back that does not answer the plan was read");
     };
     assert!(ex.m.handback_bytes().is_none());
-    let (head, tail) = W2_HB_04.split_once("<what differs>").unwrap();
-    let head = head.replace("<path>", &hb.display().to_string());
+    // RW-2 (architect-rw2-groupb Q3): on the v2 route the `answers` fragment is the refusal.
     shown
-        .strip_prefix(&head)
-        .and_then(|rest| rest.strip_suffix(tail))
-        .unwrap_or_else(|| panic!("not W2-HB-04: {shown}"))
-        .to_owned()
 }
 
 #[test]
@@ -3905,8 +3941,8 @@ fn s2_extra_child_line_is_refused() {
 fn draft_with_handback(text: &str) -> Vec<u8> {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let mut saved = draft_json(&ex.m);
     saved["sitting"]["handback"] = json!(text);
     serde_json::to_vec(&saved).unwrap()
@@ -3963,8 +3999,8 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
         h.roots[0].verified = false;
         h.keys[1].verified = false;
     });
-    std::fs::write(&hb, &pending).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &pending);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let (mut node, sc) = synced_pair();
     mint_ready(&mut ex.m);
     big(|| {
@@ -4075,8 +4111,8 @@ fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
         h.roots[0].verified = false;
         h.keys[1].verified = false;
     });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert_eq!(
         ex.m.plate_warnings()
             .iter()
@@ -4318,33 +4354,26 @@ fn cx1205_rwa3_handback_cap_edge() {
     const CAP: usize = 1_048_576;
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): the cap applies to the v2 result file; W2_HB_01's text is
+    // the result route's refusal (the read error alone), W2_HB_02's the parser's own message.
     // (1) One byte over the cap.
-    let mut over = HANDBACK_FIXTURE.as_bytes().to_vec();
+    let mut over = result_for(&ex, HANDBACK_FIXTURE).to_string().into_bytes();
     over.resize(CAP + 1, b'\n');
     std::fs::write(&hb, &over).unwrap();
     assert_eq!(
         ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &shown)
-                .replace("<os error>", "file is larger than 1,048,576 bytes")
-        )
+        ReadOutcome::Refused("file is larger than 1,048,576 bytes".to_owned())
     );
     assert_nothing_kept(&ex.m);
-    // (2) Exactly the cap: the read passes all the bytes to the parser, whose refusal shows.
-    let mut at = HANDBACK_FIXTURE.as_bytes().to_vec();
+    // (2) Exactly the cap: the read passes all the bytes on, and the hand-back inside is refused.
+    let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
+    let e = handback::parse(bad.as_bytes()).unwrap_err();
+    let mut at = result_for(&ex, &bad).to_string().into_bytes();
     at.resize(CAP, b'\n');
-    let e = handback::parse(&at).unwrap_err();
     std::fs::write(&hb, &at).unwrap();
     assert_eq!(
         ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_02
-                .replace("<path>", &shown)
-                .replace("<n>", &e.line.to_string())
-                .replace("<reason>", &e.reason)
-        )
+        ReadOutcome::Refused(e.to_string())
     );
     assert_nothing_kept(&ex.m);
     // (3) A chosen path that is not a regular file (a folder).
@@ -4354,11 +4383,7 @@ fn cx1205_rwa3_handback_cap_edge() {
     std::fs::create_dir(&folder).unwrap();
     assert_eq!(
         ex.m.read_handback(Some(&folder)),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &folder.display().to_string())
-                .replace("<os error>", "not a regular file")
-        )
+        ReadOutcome::Refused("not a regular file".to_owned())
     );
     assert_nothing_kept(&ex.m);
     // (4) On Unix, a FIFO: refused before any open, so the read does not wait for a writer.
@@ -4372,11 +4397,7 @@ fn cx1205_rwa3_handback_cap_edge() {
         assert!(made.success(), "mkfifo");
         assert_eq!(
             ex.m.read_handback(Some(&fifo)),
-            ReadOutcome::Refused(
-                W2_HB_01
-                    .replace("<path>", &fifo.display().to_string())
-                    .replace("<os error>", "not a regular file")
-            )
+            ReadOutcome::Refused("not a regular file".to_owned())
         );
         assert_nothing_kept(&ex.m);
     }
@@ -4781,8 +4802,8 @@ fn creator_photo_status_asks_once_for_another_backup_check() {
         h.roots[0].verified = false;
         h.keys[1].verified = false;
     });
-    std::fs::write(&hb, &pending).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &pending);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let (mut node, sc) = synced_pair();
     mint_ready(&mut ex.m);
     big(|| {
