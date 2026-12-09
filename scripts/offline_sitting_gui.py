@@ -380,18 +380,21 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         print("Refuges page Edit-named buttons:", [o.get_name() for o in self.find("Edit", ("button",))], flush=True)
         self.press("Continue to Seeds and keys")
         assert not self.find("Continue to Check and mint", ("button",))
+        # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
+        # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1". Only
+        # the pills in view are in the accessibility tree, so pick what shows, scroll, and again
+        # (picking the same make twice changes nothing).
+        for _ in range(4):
+            shown = len(self.find("Grown from root 1", ("page tab",)))
+            for i in range(shown):
+                pills = self.find("Grown from root 1", ("page tab",))
+                if i < len(pills):
+                    assert pills[i].do_action(0)
+                    time.sleep(0.3)
+            self.scroll()
         self.scroll()
         self.scroll()
         assert not self.find("Key record for", ("entry",))
-        # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
-        # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1".
-        grown = self.wait(
-            lambda: self.find("Grown from root 1", ("page tab",)), "the make choices"
-        )
-        assert len(grown) == 2, [o.get_name() for o in grown]
-        for i in range(2):
-            assert self.find("Grown from root 1", ("page tab",))[i].do_action(0)
-            time.sleep(0.3)
         assert not self.find("No other mr1", ("check box",))
         self.folder()
         self.press("Export the plan and start the sitting")
