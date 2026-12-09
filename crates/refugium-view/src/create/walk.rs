@@ -185,6 +185,30 @@ pub struct FinishScreen {
     pub enabled: bool,
 }
 
+/// Why Receive shows only a refuge's first address (3.3.8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RcvCondition {
+    /// OP-RCV-HOT: every path needs the phone wallet's key.
+    Hot,
+    /// OP-RCV-EPOCH: a count existed at an earlier epoch of the refuge.
+    Epoch,
+    /// OP-RCV-NONE: no seed is counted for the refuge at its epoch.
+    None,
+    /// OP-RCV-PART: some seeds are counted, not enough to spend.
+    Part,
+}
+
+/// What Receive shows under a refuge whose limit holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReceiveNote {
+    /// The condition shown (the first that holds, in the order of 3.3.8).
+    pub condition: RcvCondition,
+    /// Its text.
+    pub text: String,
+    /// OP-SKIP's first sentence, added under the condition when the sitting skipped backups.
+    pub skip_note: Option<String>,
+}
+
 /// The walk.
 #[derive(Clone, Debug)]
 pub struct Walk {
@@ -791,6 +815,23 @@ impl Walk {
             && r.paths
                 .iter()
                 .all(|p| self.candidates(refuge, p).is_empty())
+    }
+
+    /// The refuge moved to another epoch (a new lock period): counts of the earlier epoch no
+    /// longer count.
+    pub fn set_epoch(&mut self, _refuge: usize, _epoch: u64) {
+        unimplemented!()
+    }
+
+    /// How many addresses of the refuge Receive shows while its limit holds: `Some(1)` (index 0
+    /// only), `None` once the limit lifts.
+    pub fn receive_limit(&self, _refuge: usize) -> Option<usize> {
+        unimplemented!()
+    }
+
+    /// What Receive shows under the refuge while its limit holds (3.3.8); `None` once it lifts.
+    pub fn receive_note(&self, _refuge: usize) -> Option<ReceiveNote> {
+        unimplemented!()
     }
 
     /// OP-RCV-HOT's text, when every path of the refuge needs the phone wallet's key.

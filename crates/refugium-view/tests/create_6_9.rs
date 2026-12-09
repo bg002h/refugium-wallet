@@ -14,8 +14,8 @@ mod support;
 
 use c69::{bmo_minted, connected, preset_example, preset_minted};
 use refugium_view::create::walk::{
-    CountRecord, DeviceRecord, Screen, SeedScreen, Walk, WalkInput, WalkPath, WalkRecord,
-    WalkRefuge, WalkSeed,
+    CountRecord, DeviceRecord, RcvCondition, Screen, SeedScreen, Walk, WalkInput, WalkPath,
+    WalkRecord, WalkRefuge, WalkSeed,
 };
 use refugium_view::create::{CreateModel, RailStatus};
 
@@ -3570,3 +3570,117 @@ fn walk_resumes_at_first_screen_not_done_or_skipped() {
 // Keeps the record types used by the save-file row in scope for this file.
 #[allow(dead_code)]
 fn _walk_types(_: CountRecord, _: DeviceRecord) {}
+
+// ---- RW-2 group D: Receive per (k, e) (spec 3.3.8) ---------------------------------------
+
+fn two_of_three(name: &str) -> WalkRefuge {
+    wrefuge(
+        name,
+        "ABC",
+        vec![wpath(&[&[0, 1], &[0, 2], &[1, 2]], false)],
+    )
+}
+
+#[test]
+fn rv_receive_first_only_until_path_counts() {
+    let mut w = Walk::new(winput(abc(), vec![two_of_three("Savings")]));
+    assert_eq!(w.receive_limit(0), Some(1), "index 0 only");
+    let n = w.receive_note(0).unwrap();
+    assert_eq!(n.condition, RcvCondition::None);
+    assert_eq!(
+        n.text,
+        "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+    );
+    wcount(&mut w, 'A', 0);
+    let n = w.receive_note(0).unwrap();
+    assert_eq!(n.condition, RcvCondition::Part);
+    assert_eq!(
+        n.text,
+        "Only the first address is shown: the devices registered for Savings so far (seed A (Ann)) cannot spend from it on their own. Also register seed B (Bo)."
+    );
+    assert_eq!(
+        w.receive_limit(0),
+        Some(1),
+        "one of a 2-of-3 does not lift it"
+    );
+    wcount(&mut w, 'B', 0);
+    assert!(w.receive_note(0).is_none());
+    assert_eq!(w.receive_limit(0), None, "lifted after two");
+}
+
+#[test]
+fn rv_epoch_change_reapplies_limit() {
+    let mut w = Walk::new(winput(abc(), vec![two_of_three("Savings")]));
+    wcount(&mut w, 'A', 0);
+    wcount(&mut w, 'B', 0);
+    assert_eq!(w.receive_limit(0), None);
+    w.set_epoch(0, 1);
+    assert_eq!(
+        w.receive_limit(0),
+        Some(1),
+        "the limit applies again at e+1"
+    );
+    let n = w.receive_note(0).unwrap();
+    assert_eq!(n.condition, RcvCondition::Epoch);
+    assert_eq!(
+        n.text,
+        "Savings moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
+    );
+    assert!(!w.is_counted('A', 0), "counts are keyed by epoch");
+    // Counted again at e+1: the limit lifts.
+    wcount(&mut w, 'A', 0);
+    wcount(&mut w, 'B', 0);
+    assert_eq!(w.receive_limit(0), None);
+}
+
+#[test]
+fn rv_receive_condition_precedence() {
+    let mut seeds = abc();
+    seeds.push(wseed('D', "Di"));
+    let hot = wrefuge("Hot", "AD", vec![wpath(&[&[0, 1]], false)]);
+    let moved = two_of_three("Moved");
+    let none = two_of_three("None");
+    let part = two_of_three("Part");
+    let mut input = winput(seeds, vec![hot, moved, none, part]);
+    input.hot = Some('D');
+    let mut w = Walk::new(input);
+    wcount(&mut w, 'A', 0);
+    wcount(&mut w, 'A', 1);
+    wcount(&mut w, 'A', 3);
+    w.set_epoch(0, 1);
+    w.set_epoch(1, 1);
+    let cond = |k: usize| w.receive_note(k).unwrap().condition;
+    assert_eq!(
+        cond(0),
+        RcvCondition::Hot,
+        "HOT before EPOCH, NONE and PART"
+    );
+    assert_eq!(cond(1), RcvCondition::Epoch, "EPOCH before NONE");
+    assert_eq!(cond(2), RcvCondition::None, "NONE before PART");
+    assert_eq!(cond(3), RcvCondition::Part);
+    for k in 0..4 {
+        assert_eq!(w.receive_limit(k), Some(1), "index 0 only, refuge {k}");
+    }
+    assert!(w.receive_note(0).unwrap().text.starts_with(
+        "Only the first address is shown: every way to spend from Hot needs the phone wallet's key"
+    ));
+}
+
+#[test]
+fn rv_receive_skip_sentence_added() {
+    let mut input = winput(abc(), vec![two_of_three("Savings")]);
+    let w = Walk::new(input.clone());
+    assert_eq!(w.receive_note(0).unwrap().skip_note, None);
+    input.skip = true;
+    let w = Walk::new(input);
+    let n = w.receive_note(0).unwrap();
+    assert_eq!(
+        n.skip_note.as_deref(),
+        Some("Backups were skipped in the sitting (test network).")
+    );
+    assert_eq!(
+        n.condition,
+        RcvCondition::None,
+        "under the condition, not instead of it"
+    );
+}
