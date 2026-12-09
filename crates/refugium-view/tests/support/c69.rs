@@ -12,7 +12,7 @@ use refugium_view::create::{CreateModel, RealApi, Role, RowId};
 use serde_json::{Value, json};
 
 use crate::menu_records;
-use crate::support::{self, TIP_TIME};
+use crate::support::{self, REC0, REC1, TIP_TIME};
 
 /// This computer's clock in these tests (as `tests/create_round.rs`'s `NOW`).
 pub const NOW: u64 = 1_790_986_000;
@@ -98,7 +98,18 @@ pub fn preset_example() -> CreateModel {
     let p = m.people();
     m.set_person_name(p[0], "Ann");
     m.set_person_name(p[1], "Ben");
-    ready(&mut m);
+    // The Template example gave the heir the first-word label P; keep it so the ported rows read the same.
+    m.set_seed_letter(
+        refugium_view::create::menu::seeds::SeedId {
+            person: p[1],
+            kind: refugium_view::create::menu::seeds::SeedKind::Heir,
+        },
+        'P',
+    );
+    support::records_everywhere(&mut m);
+    m.set_sibling_tick(true);
+    m.edit_key(0, REC0);
+    m.edit_key(1, REC1);
     m
 }
 
@@ -111,7 +122,7 @@ pub fn preset_minted() -> CreateModel {
 }
 
 /// Fill every key, tick the other-cards answer and every first-word check.
-fn ready(m: &mut CreateModel) {
+pub fn ready(m: &mut CreateModel) {
     const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
     support::records_everywhere(m);
     for s in 0..m.seat_count() {

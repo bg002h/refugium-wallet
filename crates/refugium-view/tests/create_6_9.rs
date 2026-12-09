@@ -9,6 +9,9 @@ mod c69;
 mod menu_records;
 #[allow(dead_code)]
 mod support;
+#[path = "support/port_compat.rs"]
+mod port_compat;
+use port_compat::PortCompat as _;
 
 use c69::{bmo_minted, connected, preset_example, preset_minted};
 use refugium_view::create::{CreateModel, RailStatus};
@@ -127,7 +130,7 @@ fn spot_model(picker: Arc<dyn RangePicker>) -> (CreateModel, EngraveRow) {
     ])));
     m.set_range_picker(picker);
     tick_all(&mut m);
-    assert!(m.open_step(7), "step 7 opens once step 6 is done");
+    assert!(m.open_step(8), "step 8 opens once step 7 is done");
     let row = m
         .engrave_rows()
         .into_iter()
@@ -1376,5 +1379,1669 @@ fn cx1205_rwb1_failed_retry_disables_copy() {
         m.receive_wait_for(&card),
         Some("Finish First address first.".to_owned()),
         "after a failed retry the Receive hand-outs wait again"
+    );
+}
+
+// restored imports (RW-1 port)
+use refugium_view::create::late::RangeState;
+use refugium_view::create::late::WholeState;
+
+// ---- restored from 12e93ea5 (RW-1 port) ----
+
+
+/// T-CE-40 for `step`.
+fn locked(step: &str) -> String {
+    format!("Finish {step} first.")
+}
+
+
+/// The wait Receive shows while a hand-out names the late step `first` (7 to 10) as the first
+/// one not done: Engrave (7) on the plane names the Backup kits checks (RW-1: the preset entry
+/// that said "Finish Engrave first." is gone).
+const ENGRAVE_WAIT: &str = "Open Backup kits in the creation workflow to review the sitting’s paper or steel backup checks.";
+
+fn late_wait(first: u8) -> String {
+    match first {
+        7 => ENGRAVE_WAIT.to_owned(),
+        n => locked(["Closing sitting", "Register signers", "First address"][usize::from(n) - 8]),
+    }
+}
+
+/// The first rail title before step `n` (1-based) whose status is not Done, before the
+/// Minted card makes step 5 (preset) or step 6 (Build my own) count as done.
+fn first_not_done_before(m: &CreateModel, n: usize) -> &'static str {
+    m.rail()
+        .iter()
+        .take(n - 1)
+        .find(|r| r.status != RailStatus::Done)
+        .map(|r| r.title)
+        .expect("a step before is not done")
+}
+
+
+// ---- phase A ------------------------------------------------------------------
+
+#[test]
+fn c69_step5_bar() {
+    let (node, _sc) = connected(324_700);
+    let mut m = preset_minted();
+    // Step 5's card check ticked (c69_step5_card_check covers it unticked).
+    m.set_card_checked(true);
+    assert!(m.open_step(6));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.expect("a primary");
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to Engrave", Some(7), true)
+    );
+    let s = bar
+        .save_secondary
+        .expect("the save button is the secondary");
+    assert_eq!(
+        (s.label.as_str(), s.opens, s.enabled),
+        ("Save as text file…", None, true)
+    );
+    assert_eq!(bar.reason, None);
+    // A change that clears the card closes step 5 (the model moves to step 4, where the primary
+    // is Mint), so T-CE-41 cannot show on a bar of step 5: its text is pinned in `texts()`.
+    let creator = m.people()[0];
+    m.set_person_name(creator, "Anne");
+    assert!(m.minted().is_none(), "the edit cleared the Minted card");
+    assert_eq!(m.current_step(), 5);
+    assert!(!m.step_open(7) && !m.step_open(8));
+    assert!(m.texts().iter().any(|t| t == "Mint the Refugium first."));
+    let p = m.action_bar(&node).primary.expect("a primary");
+    assert_eq!(p.label, "Mint");
+}
+
+
+#[test]
+fn c69_step5_card_check() {
+    // mr's card check says "before engraving": step 5 shows mr's card-check line and role table,
+    // with T-CE-53, and its tick (T-CE-55) opens Engrave; step 7 keeps the row as the repeat
+    // after engraving.
+    use refugium_view::create::{
+        CARD_CHECK_FIRST, CARD_CHECK_HEADING, CARD_CHECK_NOTE, CARD_CHECK_TICK,
+    };
+    let (mut node, sc) = connected(324_700);
+    let mut m = preset_minted();
+    let row = m
+        .closing_checklist()
+        .0
+        .into_iter()
+        .find(|r| late::is_card_check(&r.line))
+        .expect("step 7 keeps the card-check row");
+    let cc = m
+        .step5()
+        .unwrap()
+        .card_check
+        .expect("step 5 shows mr's card check");
+    assert_eq!(cc.heading, CARD_CHECK_HEADING);
+    assert_eq!(cc.line, row.line);
+    assert!(!cc.role_table.is_empty());
+    assert_eq!(cc.role_table, row.role_table);
+    assert_eq!(cc.note, CARD_CHECK_NOTE);
+    assert_eq!(cc.tick_label, CARD_CHECK_TICK);
+    assert_eq!(cc.tick_name, format!("{}, {CARD_CHECK_TICK}", cc.line));
+    assert!(!cc.ticked);
+    assert_eq!(CARD_CHECK_HEADING, "Check the card before engraving");
+    assert_eq!(CARD_CHECK_TICK, "I did this check before engraving");
+    assert_eq!(
+        CARD_CHECK_FIRST,
+        "Do the card check above first: engrave nothing until it passes."
+    );
+    // The tick gates Engrave: step 6 stays locked, its Continue disabled with T-CE-56, and
+    // step 6's ticks alone do not make it done.
+    assert!(m.open_step(6));
+    assert!(!m.step_open(7));
+    assert!(!m.open_step(7));
+    let bar = m.action_bar(&node);
+    let p = bar.primary.expect("a primary");
+    assert_eq!(
+        (p.label.as_str(), p.enabled),
+        ("Continue to Engrave", false)
+    );
+    assert_eq!(bar.reason.as_deref(), Some(CARD_CHECK_FIRST));
+    assert_eq!(m.rail()[6].reason, Some(locked(m.rail()[5].title)));
+    for r in m.engrave_rows() {
+        m.set_engraved(r.kit, &r.string, true);
+    }
+    for r in m.seed_rows() {
+        m.set_seed_ticked(r.kit, &r.name, true);
+    }
+    m.set_end_choice(late::EndChoice::Wiped);
+    assert_ne!(m.rail()[6].status, RailStatus::Done);
+    assert!(!m.step_record().unwrap().done[0]);
+    // Ticked: step 6 opens and is done; the record keeps the tick.
+    m.set_card_checked(true);
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(m.step_open(7));
+    let bar = m.action_bar(&node);
+    assert!(bar.primary.unwrap().enabled);
+    assert_eq!(bar.reason, None);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    let r = m.step_record().unwrap();
+    assert!(r.card_checked && r.done[0]);
+    let back = late::StepRecord::from_bytes(&r.to_bytes()).unwrap();
+    assert_eq!(back, r);
+    // Unticked again: locked again.
+    m.set_card_checked(false);
+    assert!(!m.step_open(7));
+    m.set_card_checked(true);
+    // A new Mint clears the tick like the others.
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    c69::big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &c69::CLOCK,
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some());
+    assert!(!m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(!m.step_open(7));
+}
+
+
+#[test]
+fn c69_step5_card_check_live() {
+    // Re-review 2 M1: on a live setup the card check counts as done, its tick shows ticked and
+    // read-only with T-CE-25, and unticking is ignored; so a damaged step record, or two of
+    // them (items.rs reads that as no bytes), still reaches steps 6 to 9 of a live wallet.
+    use refugium_view::create::LIVE_NOTE;
+    let fresh = preset_minted();
+    let cc = fresh.step5().unwrap().card_check.unwrap();
+    assert!(
+        cc.enabled && cc.reason.is_none() && !cc.ticked,
+        "not live: the tick works"
+    );
+    for bytes in [b"not a record".as_slice(), b"".as_slice()] {
+        let mut m = preset_minted();
+        m.apply_step_record(Some(bytes));
+        assert!(m.is_live(), "a record that does not parse is read as live");
+        let cc = m.step5().unwrap().card_check.unwrap();
+        assert!(cc.ticked && !cc.enabled, "{bytes:?}");
+        assert_eq!(cc.reason, Some(LIVE_NOTE));
+        assert!(m.step_open(7), "steps 6 to 9 are reached");
+        m.set_card_checked(false);
+        assert!(
+            m.step5().unwrap().card_check.unwrap().ticked,
+            "unticking is ignored"
+        );
+        assert!(m.step_open(7));
+        assert_eq!(m.continue_step(Some(bytes)), 7);
+        // The question's preview, with no card yet, names the same step.
+        assert_eq!(preset_example().continue_step(Some(bytes)), 7);
+    }
+    // A record that parses, live, without the tick: the same.
+    let mut m = preset_minted();
+    let mut r = m.step_record().unwrap();
+    r.live = true;
+    r.card_checked = false;
+    let b = r.to_bytes();
+    m.apply_step_record(Some(&b));
+    assert!(m.step5().unwrap().card_check.unwrap().ticked);
+    assert!(m.step_open(7));
+    assert_eq!(preset_example().continue_step(Some(&b)), 7);
+}
+
+
+#[test]
+fn c69p_a_end_note_text_gone() {
+    const Q5: &str = "Create ends here in this version";
+    const Q6: &str = "Engraving, the closing sitting, signer registration";
+    const Q7: &str = "Next, on the offline computer: engrave each plate";
+    const T42: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+    const T43: &str = "Engrave the Refugium plate and each kit's plates (Engrave), and do every item of the closing checklist (Closing sitting).";
+    let preset = preset_minted();
+    let bmo = bmo_minted();
+    for m in [&preset, &bmo] {
+        let dump = format!("{:?}", m.step5().expect("Minted"));
+        assert!(!dump.contains(Q5), "no Q-5 text");
+        assert!(!dump.contains(Q7), "no Q-7 text");
+        let texts = m.texts().join("\n");
+        assert!(!texts.contains(Q6), "no Q-6 text");
+        assert!(!texts.contains(Q5), "no Q-5 text");
+        assert_eq!(m.todo().last().map(String::as_str), Some(T43));
+    }
+    assert_eq!(preset.step5().unwrap().closing_line, Some(T42));
+    assert_eq!(bmo.step5().unwrap().closing_line, Some(T42));
+    for item in preset.rail().iter().chain(bmo.rail().iter()) {
+        let r = item.reason.as_deref().unwrap_or_default();
+        assert!(!r.contains(Q6), "no Q-6 reason on step {}", item.number);
+    }
+}
+
+
+#[test]
+fn c69p_a_numbering() {
+    let preset = preset_minted();
+    for n in 7u8..=10 {
+        assert_eq!(
+            preset.kicker(n),
+            format!("CREATE A REFUGIUM · STEP {n} OF 10")
+        );
+        assert_eq!(preset.kicker_spoken(n), format!("Step {n} of 10"));
+    }
+    let bmo = bmo_minted();
+    for n in 7u8..=10 {
+        assert_eq!(bmo.kicker(n), format!("CREATE A REFUGIUM · STEP {n} OF 10"));
+        assert_eq!(bmo.kicker_spoken(n), format!("Step {n} of 10"));
+    }
+    let titles: Vec<&str> = preset.rail().iter().skip(6).map(|r| r.title).collect();
+    assert_eq!(
+        titles,
+        [
+            "Engrave",
+            "Closing sitting",
+            "Register signers",
+            "First address"
+        ]
+    );
+    let titles: Vec<&str> = bmo.rail().iter().skip(6).map(|r| r.title).collect();
+    assert_eq!(
+        titles,
+        [
+            "Engrave",
+            "Closing sitting",
+            "Register signers",
+            "First address"
+        ]
+    );
+}
+
+
+#[test]
+fn c69p_a_rail_open_lock() {
+    // A Minted preset with step 5's card check ticked: step 6 opens, steps 7 to 9 are locked by
+    // the first step before not done.
+    let mut m = preset_minted();
+    m.set_card_checked(true);
+    let rail = m.rail();
+    assert!(rail[6].open, "step 6 opens with a Minted card");
+    assert_eq!(rail[6].reason, None);
+    for item in &rail[7..] {
+        assert!(!item.open, "step {}", item.number);
+        assert_eq!(item.reason.as_deref(), Some(locked("Engrave").as_str()));
+    }
+    for item in &rail[6..] {
+        assert!(
+            matches!(
+                item.status,
+                RailStatus::None | RailStatus::Done | RailStatus::Attention
+            ),
+            "step {}",
+            item.number
+        );
+        assert_eq!(item.status, RailStatus::None, "nothing is done in A");
+    }
+    assert!(m.open_step(7));
+    for n in 8..=10 {
+        assert!(!m.open_step(n));
+    }
+    // No Minted card: step 6 is locked, naming the first step before it that is not done.
+    let m = preset_example();
+    let want = locked(first_not_done_before(&m, 6));
+    let rail = m.rail();
+    assert!(!rail[6].open);
+    assert_eq!(rail[6].reason.as_deref(), Some(want.as_str()));
+    assert_eq!(want, "Finish Check and mint first.");
+    // Build my own: the same rule, one step later.
+    let mut m = bmo_minted();
+    assert!(
+        !m.rail()[6].open,
+        "step 7 waits for the card check (C9-3 item 7)"
+    );
+    m.set_card_checked(true);
+    let rail = m.rail();
+    assert!(rail[6].open, "step 7 opens with a Minted card");
+    for item in &rail[7..] {
+        assert!(!item.open, "step {}", item.number);
+        assert_eq!(item.reason.as_deref(), Some(locked("Engrave").as_str()));
+    }
+    assert!(m.open_step(7));
+    assert!(!m.open_step(8));
+}
+
+
+#[test]
+fn c69p_a_bar_steps_6_to_8() {
+    let (node, _sc) = connected(324_700);
+    let mut m = preset_minted();
+    m.set_card_checked(true);
+    assert!(m.open_step(7));
+    let bar = m.action_bar(&node);
+    let b = bar.back.expect("a back button");
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Backup kits", Some(6), true)
+    );
+    let p = bar.primary.expect("a primary");
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to Closing sitting", Some(8), false)
+    );
+    assert_eq!(bar.reason.as_deref(), Some("Finish Engrave first."));
+    let mut m = bmo_minted();
+    m.set_card_checked(true);
+    assert!(m.open_step(7));
+    let bar = m.action_bar(&node);
+    let b = bar.back.expect("a back button");
+    assert_eq!(
+        (b.label.as_str(), b.opens, b.enabled),
+        ("Back to Backup kits", Some(6), true)
+    );
+    let p = bar.primary.expect("a primary");
+    assert_eq!(
+        (p.label.as_str(), p.opens, p.enabled),
+        ("Continue to Closing sitting", Some(8), false)
+    );
+    assert_eq!(bar.reason.as_deref(), Some("Finish Engrave first."));
+}
+
+
+/// A plate source that returns an mr refusal.
+#[derive(Debug)]
+struct Refuses;
+
+
+impl PlateSource for Refuses {
+    fn plates(&self, _card: &[String], _keys: &[String]) -> Result<Vec<String>, String> {
+        Err("mr: the keys do not belong to this card".to_owned())
+    }
+}
+
+
+/// A picker that answers each pick from `picks` in turn (the last one again after that) and
+/// counts its calls.
+#[derive(Debug)]
+struct SeqPicker {
+    picks: Vec<(usize, usize)>,
+    calls: AtomicUsize,
+}
+
+
+impl SeqPicker {
+    fn new(picks: &[(usize, usize)]) -> Arc<SeqPicker> {
+        Arc::new(SeqPicker {
+            picks: picks.to_vec(),
+            calls: AtomicUsize::new(0),
+        })
+    }
+}
+
+
+impl RangePicker for SeqPicker {
+    fn pick(&self, _lo: usize, _hi: usize) -> (usize, usize) {
+        let n = self.calls.fetch_add(1, Ordering::SeqCst);
+        self.picks[n.min(self.picks.len() - 1)]
+    }
+}
+
+
+// ---- phase B rows: step 6 ----------------------------------------------------------
+
+#[test]
+fn c69_rail_locked_reason() {
+    let mut m = preset_minted();
+    m.set_card_checked(true);
+    let rows = m
+        .engrave_list()
+        .unwrap()
+        .unwrap()
+        .into_iter()
+        .flat_map(|g| g.rows)
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 4, "four cards: two cards and two keys");
+    // Nothing ticked, then all but one: step 7 stays locked with T-CE-40.
+    assert!(!m.open_step(8));
+    assert_eq!(m.rail()[7].reason.as_deref(), Some("Finish Engrave first."));
+    for skip in 0..rows.len() {
+        let mut m2 = m.clone();
+        for (i, r) in rows.iter().enumerate() {
+            if i != skip {
+                m2.set_card_engraved(r.kit, &r.string, true);
+            }
+        }
+        let rail = m2.rail();
+        assert!(!rail[7].open, "step 7 is open with row {skip} unticked");
+        assert_eq!(rail[7].reason.as_deref(), Some("Finish Engrave first."));
+        assert!(!m2.open_step(8));
+        assert_eq!(rail[6].status, RailStatus::None, "step 6 is not done");
+    }
+    // Every tick ticked: step 7 opens.
+    tick_all(&mut m);
+    let rail = m.rail();
+    assert!(rail[7].open && rail[7].reason.is_none());
+    assert_eq!(rail[6].status, RailStatus::Done);
+    assert!(m.open_step(8));
+}
+
+
+#[test]
+fn c69p_b_engrave_done() {
+    let mut m = preset_minted();
+    let rows = m.engrave_rows();
+    for (i, r) in rows.iter().enumerate() {
+        assert_eq!(r.tick_name(), format!("{}, Engraved", r.title));
+        for s in &rows {
+            m.set_engraved(s.kit, &s.string, true);
+        }
+        m.set_engraved(r.kit, &r.string, false);
+        assert!(!m.engraved(r.kit, &r.string), "row {i}");
+        assert!(!m.open_step(8), "one tick unticked: step 6 is not done");
+    }
+    tick_all(&mut m);
+    assert!(m.rail()[6].status == RailStatus::Done);
+}
+
+
+#[test]
+fn c69p_b_plates_refused() {
+    let mut m = preset_minted();
+    m.set_plate_source(Arc::new(Refuses));
+    let refused = m.engrave_list().expect("a card");
+    assert_eq!(
+        refused.unwrap_err(),
+        "mr: the keys do not belong to this card"
+    );
+    assert!(m.engrave_rows().is_empty());
+    tick_all(&mut m);
+    assert_eq!(m.rail()[6].status, RailStatus::None, "step 6 is not done");
+    assert!(!m.rail()[7].open);
+}
+
+
+#[test]
+fn c69p_b_heads() {
+    use refugium_view::create as c;
+    for (m, first) in [(preset_minted(), 7u8), (bmo_minted(), 7)] {
+        assert_eq!(m.page_title(first), "Engrave");
+        assert_eq!(m.page_intro(first), c::ENGRAVE_INTRO);
+        assert_eq!(m.page_title(first + 1), "Closing sitting");
+        assert_eq!(m.page_intro(first + 1), c::CLOSING_INTRO);
+        assert_eq!(m.rail()[usize::from(first) - 1].title, "Engrave");
+    }
+    assert_eq!(
+        c::ENGRAVE_INTRO,
+        "Engrave every plate of every kit on your SeedHammer and tick it here: first each seed plate, by letter, then each kit's public cards from the kit payload, a card once all its plates are cut."
+    );
+    assert_eq!(c::ENGRAVED, "Engraved");
+    assert_eq!(
+        c::CLOSING_INTRO,
+        "Check every plate before the first deposit: do each item of mr's closing checklist on your offline computer and tick it, then type back a few characters from each plate."
+    );
+    assert_eq!(c::CLOSING_LIST_HEADING, "mr's closing checklist");
+    assert_eq!(c::CLOSING_DONE, "Done");
+    assert_eq!(c::SPOT_HEADING, "Read back each plate");
+    assert_eq!(
+        c::SPOT_LEAD,
+        "Read these characters from the steel, not from this screen. Refugium Wallet made these plates, so this reveals nothing new."
+    );
+    // A closing tick's accessible name is "<the line>, Done".
+    let m = preset_minted();
+    let (rows, _) = m.closing_checklist();
+    assert!(!rows.is_empty());
+    for r in rows {
+        assert_eq!(r.tick_name, format!("{}, Done", r.line));
+    }
+}
+
+
+// ---- phase B rows: step 7 ----------------------------------------------------------
+
+#[test]
+fn c69_closing_checklist_rows() {
+    // The spec's rule on mr's own lines, computed here apart from the build.
+    let stdout: Vec<String> = preset_minted()
+        .minted()
+        .unwrap()
+        .panel
+        .lines()
+        .iter()
+        .map(|l| l.text.clone())
+        .collect();
+    let at = stdout
+        .iter()
+        .position(|l| l == "closing checklist:")
+        .unwrap();
+    let all: Vec<String> = stdout[at + 1..]
+        .iter()
+        .take_while(|l| l.starts_with(' '))
+        .filter_map(|l| l.strip_prefix("  - ").map(str::to_owned))
+        .collect();
+    let want: Vec<String> = all
+        .iter()
+        .filter(|l| {
+            !(l.starts_with("before the first deposit to ")
+                && l.contains("'s policy on a signer and check its first "))
+        })
+        .cloned()
+        .collect();
+    let mut m = preset_minted();
+    let (rows, note) = m.closing_checklist();
+    let got: Vec<&str> = rows.iter().map(|r| r.line.as_str()).collect();
+    assert_eq!(got, want.iter().map(String::as_str).collect::<Vec<_>>());
+    assert_eq!(note, all.len() != want.len());
+    // Since the mr-codec 9131377b pin (mr #219-#243), mr's card-check line (errata E101) is one
+    // of the rows (c69_card_check_row).
+    assert_eq!(got.iter().filter(|l| late::is_card_check(l)).count(), 1);
+    // The rule, on a card with two signer-screen lines: both are left out, T-CE-52 shows once.
+    let sign = |k: u32| {
+        format!(
+            "  - before the first deposit to refuge {k}, register shape {k}'s policy on a signer and check its first `mr address --shape {k}` on the screen"
+        )
+    };
+    let fixture = vec![
+        "closing checklist:".to_owned(),
+        "  - first".to_owned(),
+        sign(1),
+        "  - mentions a signer but is a row".to_owned(),
+        sign(2),
+        "    continuation, not a row".to_owned(),
+        "  - last".to_owned(),
+        "after".to_owned(),
+        "  - not a row".to_owned(),
+    ];
+    let (rows, note) = late::closing_rows(&fixture);
+    assert_eq!(rows, ["first", "mentions a signer but is a row", "last"]);
+    assert!(note);
+    assert_eq!(
+        refugium_view::create::SIGNER_LINE_NOTE,
+        "mr's line about registering on a signer and checking its first address is not listed: Register signers and First address do it."
+    );
+    // Step 7 is not done until each row is ticked, and every check is made.
+    tick_all(&mut m);
+    assert!(m.open_step(8));
+    match_every_range(&mut m);
+    assert!(!m.rail()[7].status.eq(&RailStatus::Done));
+    let n = m.closing_checklist().0.len();
+    for (i, r) in m.closing_checklist().0.iter().enumerate() {
+        assert_eq!(m.rail()[7].status, RailStatus::None, "{i} of {n} ticked");
+        m.set_closing_tick(&r.line, true);
+    }
+    assert_eq!(m.rail()[7].status, RailStatus::Done);
+    assert!(m.open_step(9), "step 8 opens once step 7 is done");
+}
+
+
+#[test]
+fn c69_spotcheck_match() {
+    // The plan's mutant vectors: the range matcher.
+    for (pos, typed, ok) in [
+        (5, "pzry", true),
+        (5, "PZ RY", true),
+        (5, "pzryx", false),
+        (5, "qpzr", false),
+        (5, "zry9", false),
+    ] {
+        assert_eq!(late::range_matches(FIXTURE, pos, typed), ok, "{typed:?}");
+    }
+    assert_eq!(
+        late::data_start(FIXTURE),
+        4,
+        "the data part starts at position 4"
+    );
+    // On the screen's model: a fixed picker answers position 5 and 17.
+    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
+    let view = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(view.ranges.len(), 2);
+    assert_eq!((view.ranges[0].first, view.ranges[0].last), (5, 8));
+    assert_eq!((view.ranges[1].first, view.ranges[1].last), (17, 20));
+    assert_eq!(
+        view.ranges[0].label,
+        format!("{}: characters 5 to 8", row.title)
+    );
+    assert!(view.ranges[0].last < view.ranges[1].first, "no overlap");
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "PZ RY");
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(v.ranges[0].state, RangeState::Matched);
+    assert_eq!(v.ranges[1].state, RangeState::Open);
+    assert!(!v.matched);
+    m.set_spot_range_text(row.kit, FIXTURE, 1, "dw0s");
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(late::range_chars(FIXTURE, 17), "dw0s");
+    assert!(v.matched, "every range matched");
+}
+
+
+#[test]
+fn c69_spotcheck_mismatch_twice() {
+    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
+    let view = |m: &CreateModel| {
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+    };
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "aaaa");
+    let v = view(&m);
+    assert_eq!(v.ranges[0].state, RangeState::Differs, "T-CE-12");
+    assert_eq!(v.whole_label, None);
+    // A prefix or a longer text is no entry: nothing is counted.
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "aaa");
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "aaaaa");
+    assert_eq!(view(&m).ranges[0].state, RangeState::Differs);
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "bbbb");
+    let v = view(&m);
+    assert_eq!(v.ranges[0].state, RangeState::DiffersTwice, "T-CE-13");
+    assert_eq!(
+        v.whole_label.as_deref(),
+        Some(format!("{}, the whole plate", row.title).as_str())
+    );
+    // The other range is untouched, and the field stays editable: a match still counts.
+    assert_eq!(v.ranges[1].state, RangeState::Open);
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "pzry");
+    assert_eq!(view(&m).ranges[0].state, RangeState::Matched);
+    assert_eq!(
+        refugium_view::create::SPOT_DIFFERS,
+        "These characters differ from the plate Refugium Wallet made. Read them again from the steel."
+    );
+    assert_eq!(
+        refugium_view::create::SPOT_DIFFERS_TWICE,
+        "They still differ. Type the whole plate as it is on the steel."
+    );
+}
+
+
+/// Miss range 0 of the fixture row twice, so the whole-plate field shows.
+fn miss_twice(m: &mut CreateModel, row: &EngraveRow) {
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "aaaa");
+    m.set_spot_range_text(row.kit, FIXTURE, 0, "bbbb");
+}
+
+
+#[test]
+fn c69_spotcheck_one_char() {
+    let (mut m, row) = spot_model(Arc::new(StepPicker::default()));
+    let before = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    miss_twice(&mut m, &row);
+    // The whole plate typed with one character changed.
+    let mut typed: Vec<char> = FIXTURE.chars().collect();
+    typed[10] = '0';
+    let typed: String = typed.into_iter().collect();
+    m.set_spot_whole_text(row.kit, FIXTURE, &typed);
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(
+        v.misengraved.as_deref(),
+        Some(
+            format!(
+                "One character differs: {} is misengraved. Destroy it, engrave it again, tick it again at Engrave, then check it here again.",
+                row.title
+            )
+            .as_str()
+        )
+    );
+    assert!(!m.engraved(row.kit, FIXTURE), "the step 6 tick is cleared");
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the Part 4 choice is cleared with the card's tick"
+    );
+    assert_eq!(m.rail()[6].status, RailStatus::Attention);
+    assert_eq!(m.rail()[7].status, RailStatus::Attention);
+    // The block is reset with two NEW ranges, and step 7 no longer lists the row as matched.
+    assert_ne!(
+        v.ranges
+            .iter()
+            .map(|r| (r.first, r.last))
+            .collect::<Vec<_>>(),
+        before
+            .ranges
+            .iter()
+            .map(|r| (r.first, r.last))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(v.ranges[0].state, RangeState::Open);
+    assert!(!v.matched);
+    // Ticking the card again at Engrave ends the attention (a new Part 4 choice is made).
+    m.set_card_engraved(row.kit, FIXTURE, true);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    assert!(
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+            .misengraved
+            .is_none()
+    );
+    // A card of two strings (Ann's key P): one differing character in one string clears the
+    // tick of the card, so both strings, and both blocks start again with empty fields.
+    let (mut m, _) = spot_model(Arc::new(StepPicker::default()));
+    let key_p = support::PLATE1.split(' ').collect::<Vec<_>>();
+    let (first, second) = (key_p[0].to_owned(), key_p[1].to_owned());
+    let kit = m
+        .engrave_rows()
+        .into_iter()
+        .find(|r| r.string == first)
+        .unwrap()
+        .kit;
+    let before: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .map(|v| {
+            v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    m.set_spot_range_text(kit, &first, 0, "aaaa");
+    m.set_spot_range_text(kit, &first, 0, "bbbb");
+    let mut typed: Vec<char> = first.chars().collect();
+    typed[10] = '0';
+    m.set_spot_whole_text(kit, &first, &typed.into_iter().collect::<String>());
+    assert!(
+        !m.engraved(kit, &first) && !m.engraved(kit, &second),
+        "the card's tick is cleared"
+    );
+    assert_eq!(m.end_choice(), None);
+    let after: Vec<_> = m
+        .spot_rows()
+        .into_iter()
+        .filter(|v| v.string == first || v.string == second)
+        .collect();
+    assert_eq!(after.len(), 2);
+    for (v, old) in after.iter().zip(&before) {
+        assert!(
+            v.ranges
+                .iter()
+                .all(|r| r.typed.is_empty() && r.state == RangeState::Open)
+        );
+        assert_ne!(
+            &v.ranges
+                .iter()
+                .map(|r| (r.first, r.last))
+                .collect::<Vec<_>>(),
+            old
+        );
+        assert!(!v.matched);
+    }
+}
+
+
+#[test]
+fn c69_spotcheck_many_chars() {
+    // The plan's whole-plate vectors.
+    for (typed, n) in [
+        (FIXTURE.to_owned(), 0),
+        (FIXTURE[..FIXTURE.len() - 1].to_owned(), 1),
+        (format!("{FIXTURE}q"), 1),
+        (FIXTURE.to_uppercase(), 0),
+        (format!("{}q", &FIXTURE[..FIXTURE.len() - 2]), 2),
+        (format!("{}b7q", &FIXTURE[..FIXTURE.len() - 3]), 2),
+    ] {
+        assert_eq!(late::whole_diff(FIXTURE, &typed), n, "{typed:?}");
+    }
+    assert_eq!(
+        late::whole_diff(FIXTURE, "mk1 qpzry9x8gf2tvdw0s3jn54khce6mua7l"),
+        0
+    );
+    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
+    miss_twice(&mut m, &row);
+    // Two characters changed: T-CE-16 with N = 2, the tick stays, the block stays.
+    let mut typed: Vec<char> = FIXTURE.chars().collect();
+    typed[10] = '0';
+    typed[11] = '0';
+    let typed: String = typed.into_iter().collect();
+    m.set_spot_whole_text(row.kit, FIXTURE, &typed);
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(v.whole, WholeState::Differs(2));
+    assert!(m.engraved(row.kit, FIXTURE), "the step 6 tick stays");
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    assert!(v.misengraved.is_none());
+    assert_eq!(
+        refugium_view::create::SPOT_MANY_CHARS,
+        "<N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches."
+    );
+    // A text one character longer than the plate with the rest equal counts as 1 differing.
+    m.set_spot_whole_text(row.kit, FIXTURE, &format!("{FIXTURE}q"));
+    assert!(
+        m.spot_rows()
+            .into_iter()
+            .find(|v| v.string == FIXTURE)
+            .unwrap()
+            .misengraved
+            .is_some()
+    );
+    // A text shorter than the plate is not judged.
+    let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
+    miss_twice(&mut m, &row);
+    m.set_spot_whole_text(row.kit, FIXTURE, &FIXTURE[..FIXTURE.len() - 1]);
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert_eq!(v.whole, WholeState::Open);
+    assert!(v.misengraved.is_none() && m.engraved(row.kit, FIXTURE));
+}
+
+
+#[test]
+fn c69p_b_spot_ranges() {
+    let picker = SeqPicker::new(&[(5, 17)]);
+    let (mut m, _row) = spot_model(picker.clone());
+    let n = picker.calls.load(Ordering::SeqCst);
+    assert!(n > 0, "the ranges were picked when step 7 opened");
+    let first = m.spot_rows();
+    // Reopening step 7 gives the same ranges and no pick.
+    assert!(m.open_step(7));
+    assert!(m.open_step(8));
+    assert_eq!(picker.calls.load(Ordering::SeqCst), n);
+    let again = m.spot_rows();
+    let ranges = |v: &[late::SpotRowView]| -> Vec<Vec<(usize, usize)>> {
+        v.iter()
+            .map(|r| r.ranges.iter().map(|g| (g.first, g.last)).collect())
+            .collect()
+    };
+    assert_eq!(ranges(&first), ranges(&again));
+    // A new Mint gives a picker call again.
+    let (mut node, sc) = connected(324_700);
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        c69::tip_reply(324_700, u64::from(support::TIP_TIME)),
+    );
+    let mut core = sc.clone();
+    c69::big(|| {
+        m.mint(
+            &mut node,
+            &mut core,
+            &c69::CLOCK,
+            &refugium_view::create::RealApi,
+        )
+    })
+    .unwrap();
+    assert!(m.minted().is_some());
+    m.set_plate_source(Arc::new(FixedPlates(vec![
+        format!("@0={FIXTURE}"),
+        format!("@1={}", support::PLATE1),
+    ])));
+    tick_all(&mut m);
+    assert!(m.open_step(8));
+    assert!(
+        picker.calls.load(Ordering::SeqCst) > n,
+        "a new Mint picks again"
+    );
+    // The W2-V-01 warnings of a Build my own card are the same list at step 8 as at step 5.
+    let mut b = bmo_minted();
+    let warnings = b.plate_warnings();
+    tick_all(&mut b);
+    assert!(b.open_step(8));
+    assert_eq!(b.plate_warnings(), warnings);
+}
+
+
+#[test]
+fn c69p_b_step_record_replaced() {
+    use refugium_view::saveload::file::KNOWN_KINDS;
+    // The kind is one a save replaces (C9-20 item 6, E-C8: a Create-made setup holds one).
+    assert!(KNOWN_KINDS.contains(&0x000D), "0x000D is a known kind");
+    // The record carries every field; C and D's are at their defaults before steps 8 and 9.
+    let mut m = preset_minted();
+    let rows = m.engrave_rows();
+    let rec: serde_json::Value =
+        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
+    assert_eq!(
+        rec,
+        serde_json::json!({
+            "v": 1, "engraved": [], "closing": [], "spot": [], "k": 0, "e": null,
+            "tip": null, "seats": [], "first_address": false, "live": false,
+            "done": [false, false, false, false], "misengraved": [],
+            "seeds": [], "md1": false, "end": null, "card_checked": false
+        })
+    );
+    // Ticks and a spot block show in it, and it reads back to the same record.
+    m.set_range_picker(Arc::new(StepPicker::default()));
+    tick_all(&mut m);
+    assert!(m.open_step(8));
+    let want = m.step_record().unwrap();
+    let rec: serde_json::Value = serde_json::from_slice(&want.to_bytes()).unwrap();
+    assert_eq!(rec["engraved"].as_array().unwrap().len(), rows.len());
+    assert_eq!(rec["engraved"][0][0], 0);
+    assert_eq!(
+        rec["seeds"].as_array().unwrap().len(),
+        2,
+        "Part 1's two ticks"
+    );
+    assert_eq!(rec["md1"], false);
+    assert_eq!(rec["end"], "wiped");
+    assert_eq!(rec["card_checked"], true, "step 5's card check");
+    assert_eq!(rec["spot"].as_array().unwrap().len(), rows.len());
+    let first = &rec["spot"][0];
+    assert!(first["kit"].is_u64() && first["string"].is_string());
+    assert_eq!(first["ranges"].as_array().unwrap().len(), 2);
+    assert_eq!(first["misses"], serde_json::json!([0, 0]));
+    assert_eq!(first["matched"], false);
+    assert_eq!(late::StepRecord::from_bytes(&want.to_bytes()), Some(want));
+    // Bytes that do not parse are not a record.
+    assert_eq!(late::StepRecord::from_bytes(b"{\"v\":2}"), None);
+    assert_eq!(late::StepRecord::from_bytes(b"not json"), None);
+}
+
+
+#[test]
+fn c69p_c_heads() {
+    let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    assert_eq!(m.page_title(9), "Register signers");
+    assert_eq!(m.page_intro(9), cr::REGISTER_INTRO);
+    let v = m.register_view().expect("step 8's view");
+    let name = name_of(&m, 0, 1);
+    let wallet = refugium_view::dashboard::format::epoch_title(1);
+    assert_eq!(
+        v.wallet_line,
+        format!("Wallet: Owner and heir, {wallet}. Its name on each signer: {name}.")
+    );
+    assert_eq!(v.name, name);
+    assert_eq!(v.file_name, format!("{name}.json"));
+    assert_eq!(v.file_label, "Save the registration file…");
+    assert!(v.file_enabled && v.file_reason.is_none());
+    assert_eq!(v.saved_line, None);
+    m.registration_saved("/x/y.json");
+    assert_eq!(
+        m.register_view().unwrap().saved_line.as_deref(),
+        Some(
+            "Saved to /x/y.json. From this computer, copy it to each signer's microSD card and import it on the signer."
+        )
+    );
+    // T-CE-51 shows under the rows once every seat is Registered, not before.
+    assert_eq!(v.twice_note, None);
+    for s in 0..v.seats.len() {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    assert_eq!(m.register_view().unwrap().twice_note, Some(cr::SAVE_TWICE));
+    assert!(cr::SAVE_TWICE.starts_with("Save this work twice: one copy for the online computer"));
+    assert_eq!(fake.calls().len(), 1, "one request while step 8 is used");
+}
+
+
+#[test]
+fn c69_register_refused() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    m.set_seat_registration(0, Some(cr::Registration::Refused));
+    let v = m.register_view().unwrap();
+    assert!(v.seats[0].refused);
+    for row in &v.seats {
+        let _ = row;
+    }
+    assert_eq!(
+        v.seats[0].refused_text.as_deref(),
+        Some(cr::REGISTER_REFUSED)
+    );
+    assert_eq!(v.seats[1].refused_text, None);
+    assert_eq!(m.rail()[8].status, RailStatus::Attention);
+    assert!(cr::REGISTER_REFUSED.ends_with("Make no deposit until every seat is registered."));
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    assert_ne!(m.rail()[8].status, RailStatus::Attention);
+}
+
+
+#[test]
+fn c69_register_makes_live() {
+    let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
+    let (node, _sc) = connected(324_700);
+    assert!(!m.is_live());
+    assert!(m.inputs_gate(&node).enabled);
+    assert_eq!(m.live_note(4), None);
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    assert!(m.is_live());
+    let g = m.inputs_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(cr::LIVE_NOTE));
+    let g = m.mint_gate(&node);
+    assert!(!g.enabled);
+    assert_eq!(g.reason.as_deref(), Some(cr::LIVE_NOTE));
+    for step in 1..=5u8 {
+        assert_eq!(m.live_note(step), Some(cr::LIVE_NOTE), "step {step}");
+    }
+    assert_eq!(m.live_note(7), None);
+    // Live, once set, stays: the radio set back to none does not end it.
+    m.set_seat_registration(0, None);
+    assert!(m.is_live());
+    assert!(!m.inputs_gate(&node).enabled);
+    assert!(!m.mint_gate(&node).enabled);
+    assert_eq!(
+        cr::LIVE_NOTE,
+        "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
+    );
+}
+
+
+#[test]
+fn c69p_c_typed_tip_step8() {
+    let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(1), FirstEpoch::Epoch(2)]);
+    let tip = m.mint_replay().unwrap().tip;
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    // The fields take digits only.
+    m.set_tip_text("32x4,800", "17a9");
+    let v = m.register_view().unwrap();
+    assert!(v.tip_fields);
+    assert_eq!(
+        (v.tip_height.as_str(), v.tip_time.as_str()),
+        ("324800", "179")
+    );
+    assert_eq!(
+        (v.tip_height_label, v.tip_time_label, v.tip_button),
+        (
+            "Height from First address",
+            "Median time from First address",
+            "Use this tip"
+        )
+    );
+    // A tip below the kept one: T-CE-49, e kept, no request.
+    m.set_tip_text(&(tip.blocks - 1).to_string(), &tip.mediantime.to_string());
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.tip_refused, Some(cr::TIP_OLDER));
+    assert_eq!(fake.calls().len(), 1);
+    assert_eq!(m.step_record().unwrap().e, Some(1));
+    // A later tip at which the seam answers e + 1: new wallet, every radio cleared, live stays.
+    m.set_tip_text(
+        &(tip.blocks + 100).to_string(),
+        &(tip.mediantime + 5000).to_string(),
+    );
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.tip_refused, None);
+    assert_eq!(v.name, name_of(&m, 0, 2));
+    assert!(v.seats.iter().all(|r| !r.registered && !r.refused));
+    assert!(m.is_live());
+    assert_ne!(m.rail()[8].status, RailStatus::Done);
+    let last = fake.calls().pop().unwrap();
+    assert_eq!(
+        last,
+        (
+            None,
+            180,
+            (tip.blocks + 100) as u32,
+            (tip.mediantime + 5000) as u32
+        )
+    );
+    assert_eq!(
+        m.step_record().unwrap().tip,
+        Some((tip.blocks + 100, tip.mediantime + 5000))
+    );
+    // The seam refusing a TYPED tip: e, the kept tip and the rows stay; mr's answer shows under
+    // the fields.
+    let fake2 = EpochFake::new(vec![
+        FirstEpoch::Epoch(1),
+        FirstEpoch::Refused("mr: no".to_owned()),
+    ]);
+    let mut m = preset_minted();
+    open_step8(&mut m, &fake2);
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    m.set_tip_text(
+        &(tip.blocks + 1).to_string(),
+        &(tip.mediantime + 1).to_string(),
+    );
+    m.use_typed_tip();
+    let v = m.register_view().unwrap();
+    assert_eq!(v.typed_answer.as_deref(), Some("mr: no"));
+    assert_eq!(m.step_record().unwrap().e, Some(1));
+    assert!(v.seats[0].registered);
+    assert_eq!(v.answer, None, "the step's own answer is untouched");
+}
+
+
+#[test]
+fn c69p_c_continue_first_undone() {
+    let mut m = preset_minted();
+    // Step 5's card check not ticked: Continue opens step 5, where it is (C9-3 item 7).
+    assert_eq!(m.continue_step(None), 6);
+    m.set_card_checked(true);
+    assert_eq!(m.continue_step(None), 7);
+    // A record with nothing of steps 6 to 9 done: the same.
+    let rec = m.step_record().unwrap().to_bytes();
+    assert_eq!(m.continue_step(Some(&rec)), 7);
+    // Steps 6 and 7 done: Register signers.
+    let fake = EpochFake::new(vec![FirstEpoch::Epoch(1)]);
+    open_step8(&mut m, &fake);
+    let rec = m.step_record().unwrap().to_bytes();
+    assert_eq!(m.continue_step(Some(&rec)), 9);
+    // Build my own numbers its steps one higher; its title list says "Step 7: Engrave".
+    let mut b = bmo_minted();
+    assert_eq!(
+        b.continue_step(None),
+        6,
+        "Backup kits, until the card check"
+    );
+    b.set_card_checked(true);
+    assert_eq!(b.continue_step(None), 7);
+    assert_eq!(b.rail()[6].title, "Engrave");
+}
+
+
+#[test]
+fn c69p_d_head() {
+    let (m, node, _sc) = preset_step9();
+    assert_eq!(m.page_title(10), "First address");
+    assert_eq!(m.page_intro(10), cr::FIRST_ADDRESS_INTRO);
+    assert!(
+        cr::FIRST_ADDRESS_INTRO.contains("registered signer"),
+        "F-3: the intro names the registered signer"
+    );
+    assert_eq!(
+        cr::FIRST_ADDRESS_INTRO,
+        "The first deposit address of this Refugium, shown on a registered signer and ticked against this screen."
+    );
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.button_label, "Show the first address");
+    assert_eq!(v.tick_label, "My signer shows this same address");
+    assert!(v.button_enabled && v.address.is_none() && !v.tick_shown);
+    assert_eq!(
+        cr::FIRST_ADDRESS_COPY_WAITS,
+        "Copy waits until your signer shows this same address."
+    );
+    // A Build my own card with two refuges: step 10 is the same page and has no refuge picker
+    // (the field does not exist: the choice is step 9's, Register signers).
+    let b = c69::bmo_two_refuges_minted();
+    assert_eq!(b.page_title(10), "First address");
+    assert_eq!(b.first_address_step(), 10);
+}
+
+
+#[test]
+fn c69p_d_statuses_only_two() {
+    let (mut m, _node, _sc) = preset_step9();
+    // Steps 6 to 8 are done; step 9 is not until its tick; only Done or no status shows.
+    for n in 7..=9usize {
+        assert_eq!(m.rail()[n - 1].status, RailStatus::Done, "step {n}");
+    }
+    assert_eq!(m.rail()[9].status, RailStatus::None);
+    // Needs attention only for a misengraving (steps 6 and 7) or a Refused seat (step 8).
+    m.set_seat_registration(0, Some(cr::Registration::Refused));
+    assert_eq!(m.rail()[8].status, RailStatus::Attention);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    assert_eq!(m.rail()[9].status, RailStatus::None);
+    for n in 7..=10usize {
+        assert!(matches!(
+            m.rail()[n - 1].status,
+            RailStatus::Done | RailStatus::Attention | RailStatus::None
+        ));
+    }
+}
+
+
+// ---- rw#170 s1 I-1/I-2 rows: the chained "done" rule (architect-rw170-done-rule R-1 to R-4) ----
+
+/// Steps 6 to 9 done on the preset example and the run at Watching: the ready note shows.
+fn chain_step9_done() -> (CreateModel, Node) {
+    let (mut m, mut node, sc) = preset_step9();
+    let tip = m.mint_replay().unwrap().tip;
+    let address = c69::expected_address(&m);
+    c69::run_first_address(
+        &mut m,
+        &mut node,
+        &sc,
+        &address,
+        (tip.blocks, tip.mediantime),
+    );
+    m.set_first_address_tick(true);
+    m.set_run_watching(true);
+    assert!(
+        m.ready_note().is_some(),
+        "the ready note shows before the change"
+    );
+    (m, node)
+}
+
+
+/// Every hold of C9-8 for "step 9 not done", with `first` the first step not done (6 to 9).
+fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
+    let rail = m.rail();
+    for n in first..=10u8 {
+        assert_ne!(
+            rail[usize::from(n) - 1].status,
+            RailStatus::Done,
+            "step {n} is not done"
+        );
+    }
+    for n in (first + 1)..=10u8 {
+        assert!(!rail[usize::from(n) - 1].open, "step {n} is locked");
+    }
+    assert_eq!(
+        m.ready_note(),
+        None,
+        "C9-8 item 3: the ready note needs every step 1 to 9 done"
+    );
+    let bar = m.action_bar(node).primary.unwrap();
+    assert!(
+        bar.label != "Open your Refugium" || !bar.enabled,
+        "C9-8 item 4: T-EN-01 off"
+    );
+    assert!(
+        !m.finish_due(node),
+        "C9-8 item 2: the run does not start while step 9 is not done"
+    );
+    let card = m.finish_source().unwrap().card;
+    assert_eq!(
+        m.receive_wait_for(&card).as_deref(),
+        Some(late_wait(first).as_str()),
+        "C9-8 item 6 (E6-9): every hand-out waits, naming the first step not done"
+    );
+    let rec = m.step_record().unwrap().to_bytes();
+    assert!(
+        !cr::late::StepRecord::from_bytes(&rec).unwrap().step9_done(),
+        "the saved record does not end the file's receive wait"
+    );
+    assert_eq!(
+        m.continue_step(Some(&rec)),
+        first,
+        "Continue opens the first step not done"
+    );
+}
+
+
+#[test]
+fn c69_done_chain_untick_engrave() {
+    let (mut m, node) = chain_step9_done();
+    let r = m.engrave_rows().into_iter().find(|r| !r.label).unwrap();
+    assert!(m.open_step(7));
+    m.set_card_engraved(r.kit, &r.string, false);
+    assert_step9_not_done(&m, &node, 7);
+    // Ticked again: its spot-check block starts again (R-3), so step 7 is not done until it matches.
+    m.set_card_engraved(r.kit, &r.string, true);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "ticking a counted row clears the Part 4 choice"
+    );
+    assert_step9_not_done(&m, &node, 7);
+    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
+    assert_step9_not_done(&m, &node, 8);
+    assert!(m.open_step(8));
+    match_every_range(&mut m);
+    assert!(
+        m.ready_note().is_some(),
+        "every step done again: the ready note shows again"
+    );
+    assert!(m.action_bar(&node).primary.unwrap().enabled || !m.finish_gate(&node).enabled);
+    let card = m.finish_source().unwrap().card;
+    assert_eq!(
+        m.receive_wait_for(&card),
+        None,
+        "the receive wait ends again"
+    );
+}
+
+
+#[test]
+fn c69_done_chain_untick_closing() {
+    let (mut m, node) = chain_step9_done();
+    let line = m.closing_checklist().0[0].line.clone();
+    assert!(m.open_step(8));
+    m.set_closing_tick(&line, false);
+    assert_step9_not_done(&m, &node, 8);
+    m.set_closing_tick(&line, true);
+    assert!(
+        m.ready_note().is_some(),
+        "ticked again: the ready note shows again"
+    );
+}
+
+
+#[test]
+fn c69_done_chain_seat_refused() {
+    let (mut m, node) = chain_step9_done();
+    assert!(m.open_step(9));
+    m.set_seat_registration(0, Some(cr::Registration::Refused));
+    assert_eq!(
+        m.rail()[8].status,
+        RailStatus::Attention,
+        "a Refused seat: step 8 needs attention"
+    );
+    assert_step9_not_done(&m, &node, 9);
+    // Saved and opened again: still not done, and the run does not start by itself.
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    assert_step9_not_done(&m, &node, 9);
+    assert!(
+        m.open_step(m.continue_step(Some(&rec))),
+        "the reopen opens Register signers (saveload model.rs:1701)"
+    );
+    // Registered again: step 9's tick is kept, so step 9 is done again and the run may start.
+    m.set_seat_registration(0, Some(cr::Registration::Registered));
+    assert!(m.first_address_ticked());
+    assert_eq!(m.rail()[9].status, RailStatus::Done);
+    assert_eq!(m.finish_due(&node), m.finish_gate(&node).enabled);
+}
+
+
+#[test]
+fn c69_done_chain_step9_bar_locked() {
+    let (mut m, node) = chain_step9_done();
+    let line = m.closing_checklist().0[0].line.clone();
+    assert!(m.open_step(10));
+    m.set_closing_tick(&line, false);
+    let bar = m.action_bar(&node);
+    let p = bar.primary.unwrap();
+    assert_eq!(p.label, "Open your Refugium");
+    assert!(!p.enabled, "T-EN-01 off while step 7 is not done");
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some(locked("First address").as_str())
+    );
+}
+
+
+#[test]
+fn c69_misengraved_saved_reopen() {
+    let (mut m, row) = spot_model(Arc::new(StepPicker::default()));
+    miss_twice(&mut m, &row);
+    let mut typed: Vec<char> = FIXTURE.chars().collect();
+    typed[10] = '0';
+    let typed: String = typed.into_iter().collect();
+    m.set_spot_whole_text(row.kit, FIXTURE, &typed);
+    assert_eq!(m.rail()[6].status, RailStatus::Attention);
+    assert_eq!(
+        m.end_choice(),
+        None,
+        "the mismatch clears the Part 4 choice too"
+    );
+    let rec = m.step_record().unwrap().to_bytes();
+    assert_eq!(
+        m.continue_step(Some(&rec)),
+        7,
+        "Continue opens Engrave, the step not done"
+    );
+    m.apply_step_record(Some(&rec));
+    assert!(
+        m.open_step(m.continue_step(Some(&rec))),
+        "the reopen opens Engrave (saveload model.rs:1701)"
+    );
+    assert_eq!(
+        m.rail()[6].status,
+        RailStatus::Attention,
+        "the misengraving survives a reopen"
+    );
+    assert_eq!(m.rail()[7].status, RailStatus::Attention);
+    let v = m
+        .spot_rows()
+        .into_iter()
+        .find(|v| v.string == FIXTURE)
+        .unwrap();
+    assert!(v.misengraved.is_some(), "T-CE-15 shows again");
+}
+
+
+#[test]
+fn c6e_old_record_resave() {
+    // E6-9 (amended): an item saved before the engrave build reads Part 1, md1 and the Part 4
+    // choice as empty; saving it again clears its done flags. Continue opens step 6 and
+    // Receive's wait names Engrave.
+    let (mut m, _node) = chain_step9_done();
+    let rec = m.step_record().unwrap();
+    assert!(rec.live && rec.done == [true; 4], "fixture: live, all done");
+    let mut v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    for k in ["seeds", "md1", "end"] {
+        v.as_object_mut().unwrap().remove(k);
+    }
+    let old = serde_json::to_vec(&v).unwrap();
+    assert!(
+        cr::late::StepRecord::from_bytes(&old).unwrap().step9_done(),
+        "the old file ends Receive's wait"
+    );
+    m.apply_step_record(Some(&old));
+    assert!(m.is_live(), "still live");
+    let card = m.finish_source().unwrap().card;
+    let cs = m.continue_step(Some(&old));
+    assert_eq!(cs, 7, "Continue opens Engrave");
+    assert!(m.open_step(cs), "step 6 opens");
+    let resaved = m.step_record().unwrap();
+    assert!(resaved.live);
+    assert_eq!(resaved.done, [false; 4], "saving again clears the flags");
+    assert!(
+        !cr::late::StepRecord::from_bytes(&resaved.to_bytes())
+            .unwrap()
+            .step9_done()
+    );
+    assert_eq!(
+        m.receive_wait_for(&card).as_deref(),
+        Some(ENGRAVE_WAIT)
+    );
+    let cs = m.continue_step(Some(&resaved.to_bytes()));
+    assert_eq!(cs, 7);
+    assert!(m.open_step(cs));
+    // The Continue question's preview runs on a model with no card: the file alone decides, and
+    // an old record opens step 6 (its flags all say done).
+    assert_eq!(cr::CreateModel::new().continue_step(Some(&old)), 7);
+}
+
+
+#[test]
+fn c6e_wait_file_engrave() {
+    // E6-9: a saved file not open names the first step not done: a re-saved old record
+    // (flags all false) reads Engrave.
+    let m = preset_minted();
+    assert_eq!(
+        file_wait(&m, [false; 4]).as_deref(),
+        Some(ENGRAVE_WAIT)
+    );
+}
+
+
+// ---- rw#241 review fold (s2 I6): rw#240's step-9 checks on a combined preset set ---------------
+
+/// `owner-heir` with `2of3-heir` (five seats, two refuges of 2 and 4 seats), Minted through
+/// mr's real `create` over a scripted Core.
+fn combined_minted() -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_now(c69::NOW);
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert!(m.start_toggle_preset("2of3-heir").is_ok());
+    c69::ready(&mut m);
+    c69::mint_now(&mut m);
+    assert!(m.minted().is_some(), "the combined set mints");
+    m
+}
+
+
+/// What mr hands out as address 0 of refuge `k`'s wallet of `m`'s Minted card at its kept tip
+/// and epoch, on the receive or the change branch.
+fn refuge_address(m: &CreateModel, k: usize, change: bool) -> String {
+    use mr_codec::api::{AddressRequest, GuardRequest, KeyRequest, SeatCheckRequest, TipRequest};
+    let r = m.step_record().unwrap();
+    let (e, tip) = (r.e.unwrap(), r.tip.unwrap());
+    let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
+    c69::big(move || {
+        let req = AddressRequest {
+            card: held.card.clone(),
+            epoch: e,
+            slot: 0,
+            shape: (k > 0).then_some(k),
+            index: 0,
+            change,
+            keys: KeyRequest {
+                keys: held.plates.clone(),
+                ..KeyRequest::default()
+            },
+            tip: TipRequest {
+                height: tip.0 as u32,
+                time: tip.1 as u32,
+                accept_tip: false,
+            },
+            guards: GuardRequest {
+                min_lead: 180,
+                ..GuardRequest::default()
+            },
+            seat_checks: SeatCheckRequest {
+                seat_check: held
+                    .seat_checks
+                    .iter()
+                    .map(|s| mr_codec::seatcheck::parse(s).unwrap())
+                    .collect(),
+            },
+            ..AddressRequest::default()
+        };
+        let mut io = mr_codec::api::ScriptedIo::new("");
+        mr_codec::api::address(req, mr_codec::api::Network::Signet, &mut io)
+            .result
+            .unwrap()
+            .1
+            .unwrap()
+    })
+}
+
+
+/// The combined card with refuge `k` chosen, its signers registered and step 9 open.
+fn combined_step9(k: usize) -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
+    let mut m = combined_minted();
+    tick_all(&mut m);
+    assert!(m.open_step(m.first_late_step() + 1));
+    match_every_range(&mut m);
+    tick_closing(&mut m);
+    assert!(m.open_step(m.first_late_step() + 2));
+    assert!(k == 0 || m.choose_refuge(k), "refuge {k} is chosen");
+    let seats = m.register_view().unwrap().seats.len();
+    assert_eq!(seats, [2, 4][k], "refuge {k}'s own seats");
+    for s in 0..seats {
+        m.set_seat_registration(s, Some(cr::Registration::Registered));
+    }
+    let step = m.first_address_step();
+    assert!(m.open_step(step), "step {step} opens");
+    let (node, sc) = connected(324_700);
+    (m, node, sc)
+}
+
+
+/// The handoff's walk (line 119) on one refuge of a combined set: step 9 compares both
+/// address branches of THAT refuge's wallet, a change address Core disputes refuses and keeps
+/// the Receive hand-outs waiting, and a reopened tick alone releases nothing.
+fn combined_step9_walk(k: usize) {
+    let wait = Some("Finish First address first.".to_owned());
+    let (mut m, mut node, sc) = combined_step9(k);
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let card = m.finish_source().unwrap().card;
+    let (receive, change) = (refuge_address(&m, k, false), refuge_address(&m, k, true));
+    assert_ne!(receive, change, "the two branches differ");
+    assert_eq!(m.receive_wait_for(&card), wait, "before any check");
+
+    // Core's change address is another (the receive address): refused, no tick, still waits.
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &receive, tip);
+    m.finish_first_address(&mut node, done);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address, None);
+    assert!(!v.tick_shown && !v.copy_enabled);
+    assert!(
+        v.lines
+            .iter()
+            .any(|l| l.contains("derived different addresses")),
+        "{:?}",
+        v.lines
+    );
+    m.set_first_address_tick(true);
+    assert!(
+        !m.first_address_ticked(),
+        "no tick for a pair Core disputes"
+    );
+    assert_eq!(
+        m.receive_wait_for(&card),
+        wait,
+        "after a failed change check"
+    );
+
+    // Both branches agree: Core is asked for both, this refuge's address shows.
+    let before = sc.calls().len();
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    let asked = sc.calls()[before..]
+        .iter()
+        .filter(|c| **c == refugium_node::core::Method::DeriveAddresses)
+        .count();
+    assert_eq!(asked, 2);
+    let v = m.first_address_view(&node).unwrap();
+    assert_eq!(v.address.as_deref(), Some(receive.as_str()));
+    assert!(v.tick_shown);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), None, "checked and ticked");
+
+    // Opened again: the saved tick alone holds the hand-outs until a change check runs again.
+    let rec = m.step_record().unwrap().to_bytes();
+    m.apply_step_record(Some(&rec));
+    assert!(m.first_address_ticked());
+    assert_eq!(m.receive_wait_for(&card), wait, "saved tick alone");
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    assert_eq!(m.receive_wait_for(&card), None, "after a good change check");
+}
+
+
+#[test]
+fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_0() {
+    combined_step9_walk(0);
+}
+
+
+#[test]
+fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_1() {
+    combined_step9_walk(1);
+}
+
+
+// ---- rw#241 s1 I1 ruling (architect-rw241-i1-1204, option B): one checked wallet per card ------
+
+/// Steps 8 and 9 serve one wallet of the card (STOP-4; C9-7 item 2). Once that wallet's
+/// change check ran in memory and its tick is ticked, every hand-out on the card is released,
+/// the card's other refuges included: they were neither registered at step 8 nor checked at
+/// step 9, and each of their hand-outs runs Receive's own Core-against-mr comparison.
+#[test]
+fn rw241_i1_one_checked_wallet_releases_the_whole_card() {
+    let wait = Some("Finish First address first.".to_owned());
+    let (mut m, mut node, sc) = combined_step9(1);
+    let tip = m.mint_replay().unwrap().tip;
+    let tip = (tip.blocks, tip.mediantime);
+    let card = m.finish_source().unwrap().card;
+    // Refuge 1 is the wallet steps 8 and 9 serve; refuge 0 can no longer be chosen.
+    assert_eq!(m.step_record().unwrap().k, 1);
+    assert!(!m.choose_refuge(0), "live: the refuge radios are disabled");
+    assert_eq!(m.receive_wait_for(&card), wait, "before step 9");
+    let (receive, change) = (refuge_address(&m, 1, false), refuge_address(&m, 1, true));
+    assert_ne!(
+        receive,
+        refuge_address(&m, 0, false),
+        "refuge 0 is another wallet"
+    );
+    let done = c69::first_addresses_done(&mut m, &mut node, &sc, &receive, &change, tip);
+    m.finish_first_address(&mut node, done);
+    m.set_first_address_tick(true);
+    assert!(m.first_address_ticked());
+    assert_eq!(
+        m.receive_wait_for(&card),
+        None,
+        "refuge 1's check releases every hand-out on the card, refuge 0's included"
     );
 }

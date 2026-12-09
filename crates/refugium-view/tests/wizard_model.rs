@@ -885,3 +885,161 @@ fn a_live_setups_rail_says_it_is_read_only() {
         Some(texts::LIVE_READ_ONLY)
     );
 }
+
+// ---- restored from 12e93ea5 (RW-1 port) ----
+
+
+#[test]
+fn preset_and_taproot_at_step_1_only() {
+    let mut m = fx::model(fx::clean_draft());
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
+    assert_eq!(m.set_taproot(true), Err(WizardError::NeedsAdvanced));
+    m.set_level(DetailLevel::Advanced).unwrap();
+    m.set_taproot(true).unwrap();
+    assert!(m.taproot());
+    // Back to Guided drops `-tr`.
+    m.set_level(DetailLevel::Guided).unwrap();
+    assert!(!m.taproot());
+    m.set_level(DetailLevel::Manual).unwrap();
+    assert_eq!(
+        m.select_preset(Preset::OwnerHeir),
+        Err(WizardError::NotHere)
+    );
+    m.set_level(DetailLevel::Guided).unwrap();
+    m.proceed().unwrap();
+    assert_eq!(
+        m.select_preset(Preset::OwnerHeir),
+        Err(WizardError::NotHere)
+    );
+    // Once step 1 is passed, picking another preset is a change of an earlier
+    // step (UI §8.2), answered by A9: with no plate, at once.
+    m.go_to(Step::Setup).unwrap();
+    m.select_preset(Preset::OwnerHeir).unwrap();
+    assert_eq!(m.preset(), Preset::OwnerHeir);
+    assert_eq!(m.furthest(), Step::Setup);
+    assert_eq!(m.set_taproot(true), Err(WizardError::NeedsAdvanced));
+}
+
+
+#[test]
+fn a_preset_change_after_engraving_shows_its_cost_with_the_new_preset() {
+    let mut m = fx::model(fx::resumed_draft());
+    m.go_to(Step::Setup).unwrap();
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    assert!(matches!(m.pending(), Some(Pending::Edit { .. })));
+    assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
+    m.cancel().unwrap();
+    assert_eq!(m.preset(), Preset::OwnerHeir);
+}
+
+
+/// An A9 that records every edit it is asked to answer.
+#[derive(Debug, Default)]
+struct RecordingA9(std::cell::RefCell<Vec<(Step, Edit)>>);
+
+
+impl SafetyModel for RecordingA9 {
+    fn entered(&self, _: &DraftView, _: Step) -> Option<DraftView> {
+        None
+    }
+    fn change(&self, d: &DraftView, step: Step, edit: Edit) -> Change {
+        self.0.borrow_mut().push((step, edit));
+        let mut d = d.clone();
+        if let Edit::Preset(p) = edit {
+            d.preset = p;
+        }
+        Change {
+            draft: d,
+            consequence: None,
+        }
+    }
+}
+
+
+#[test]
+fn step_1_picks_before_the_step_is_passed_go_through_a9() {
+    // Review GUI-M1-R3 M3: A9 must know the pick to run the plan for it.
+    let a9 = Rc::new(RecordingA9::default());
+    let mut m = WizardModel::new(fx::clean_draft(), a9.clone());
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    m.set_level(DetailLevel::Advanced).unwrap();
+    m.set_taproot(true).unwrap();
+    assert_eq!(m.preset(), Preset::ThreeOfFiveTwoHeirs);
+    assert!(m.taproot());
+    assert_eq!(
+        *a9.0.borrow(),
+        [
+            (Step::Setup, Edit::Preset(Preset::ThreeOfFiveTwoHeirs)),
+            (Step::Setup, Edit::Taproot(true)),
+        ]
+    );
+    // The same pick again asks nothing.
+    m.select_preset(Preset::ThreeOfFiveTwoHeirs).unwrap();
+    m.set_taproot(true).unwrap();
+    assert_eq!(a9.0.borrow().len(), 2);
+}
+
+
+#[test]
+fn repicking_the_committed_preset_withdraws_a_pending_step_1_pick() {
+    // Review GUI-M1-R5 M2: ScriptedA9 prices every step-1 pick, so the pick
+    // waits. Picking the committed value again must clear it, not leave the
+    // pending change showing; a third value replaces it, never stacks.
+    let mut m = WizardModel::new(fx::clean_draft(), Rc::new(ScriptedA9));
+    let committed = m.preset();
+    let (x, y) = match committed {
+        Preset::OwnerHeir => (Preset::ThreeOfFiveTwoHeirs, Preset::TwoOfThreeHeir),
+        _ => (Preset::OwnerHeir, Preset::ThreeOfFiveTwoHeirs),
+    };
+    assert_ne!(x, y);
+    m.select_preset(x).unwrap();
+    assert!(m.pending().is_some());
+    assert_eq!(m.preset(), x);
+    // The pending value again: nothing changes.
+    m.select_preset(x).unwrap();
+    assert_eq!(m.preset(), x);
+    // A third value replaces the pending pick.
+    m.select_preset(y).unwrap();
+    assert_eq!(m.preset(), y);
+    assert!(matches!(m.pending(), Some(Pending::Edit { preset: Some(p), .. }) if *p == y));
+    // The committed value withdraws it.
+    m.select_preset(committed).unwrap();
+    assert!(m.pending().is_none(), "no stale pending change");
+    assert_eq!(m.preset(), committed);
+}
+
+
+#[test]
+fn a_free_pick_on_the_furthest_step_does_not_freeze_the_reach_for_later_edits() {
+    // Review GUI-M1-R6 Minor 1: A9 leaves `reached` unset; a free pick at
+    // step 1 (the furthest step then) must not leave a stale reach behind,
+    // so after two proceeds an edit on step 2 still waits for its cost.
+    let mut d = fx::clean_draft();
+    assert!(d.reached.is_none());
+    d.plates = vec![PlateMark {
+        label: "mr1 card, copy 1".into(),
+        started: true,
+        completed: false,
+    }];
+    let mut m = fx::model(d);
+    let other = [
+        Preset::OwnerHeir,
+        Preset::TwoOfThreeHeir,
+        Preset::ThreeOfFiveTwoHeirs,
+    ]
+    .into_iter()
+    .find(|p| *p != m.preset())
+    .unwrap();
+    m.select_preset(other).unwrap();
+    assert!(m.pending().is_none(), "a pick on the furthest step is free");
+    m.proceed().unwrap();
+    m.proceed().unwrap();
+    assert_eq!(m.furthest(), Step::SeedsKeys);
+    m.go_to(Step::PeopleRoles).unwrap();
+    m.request_edit().unwrap();
+    assert!(
+        matches!(m.pending(), Some(Pending::Edit { .. })),
+        "an earlier-step edit after engraving waits for its cost"
+    );
+}
