@@ -13,7 +13,7 @@ use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, Route, ShellBridge};
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RestoreBridge, Route, ShellBridge};
 use refugium_node::cookie::{CookieReadError, ReadKind};
 use refugium_node::core::{Failure, Method};
 use refugium_node::fake::ScriptedCore;
@@ -1466,4 +1466,96 @@ fn node_screen_keeps_focused_block_in_view() {
     let want: std::collections::BTreeSet<String> = blocks.into_iter().collect();
     assert!(!want.is_empty(), "no block on the Node form");
     assert_eq!(seen, want, "Tab reaches every block");
+}
+
+/// `app_with` through `install_round`, keeping the Create handle (RW-1: the plane's example is
+/// built through the model).
+fn app_with_create(sc: &ScriptedCore) -> AppWindow {
+    init();
+    mr_gui::grid_round::set_settings_dir(None);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 1400.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
+    app.show().unwrap();
+    app
+}
+
+/// The node states "Syncing", "Tip old" and "Pruned" reach Create (steps 1 to 5 open, Mint waits)
+/// and Restore (steps 1 to 5 open, Check waits) and the Node screen.
+#[test]
+fn node_states_6_7_9_reach_other_screens() {
+    let n = now();
+    let base = |blocks: u64, headers: u64, time: u64, pruned: bool| {
+        json!({
+            "chain": "signet", "blocks": blocks, "headers": headers, "time": time,
+            "mediantime": time.saturating_sub(660), "initialblockdownload": false,
+            "pruned": pruned, "signet_challenge": "512103ad",
+        })
+    };
+    for (name, reply) in [
+        ("Syncing", base(10, 20, n, false)),
+        ("Tip old", base(20, 20, n.saturating_sub(3 * 3600), false)),
+        ("Pruned", base(20, 20, n, true)),
+    ] {
+        let sc = ScriptedCore::new().synced_but(n, Method::GetBlockchainInfo, reply);
+        let app = app_with_create(&sc);
+        shell::start_up_connect(&app);
+        settle(&app);
+        assert_eq!(status(&app), name);
+        // The start-up try did not give Synced: the Node screen is open.
+        assert_eq!(route(&app), Route::Node, "{name}");
+        by_label(&app, "Back to start").invoke_accessible_default_action();
+        assert_eq!(route(&app), Route::Start, "{name}");
+
+        // Create: the plane's steps 1 to 5 open; Mint waits.
+        by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+        assert_eq!(route(&app), Route::CreateSetup, "{name}");
+        let c = app.global::<CreateBridge>();
+        common::plane_preset_example_kept(&app);
+        for step in [2, 3, 4, 5] {
+            assert!(c.invoke_open_step(step), "{name}: step {step}");
+        }
+        assert!(!c.get_mint_enabled(), "{name}");
+        assert_eq!(
+            c.get_mint_reason(),
+            format!("Mint waits for a key record for every seat and a synced node (Node: {name})."),
+        );
+        by_label(&app, "Back to start").invoke_accessible_default_action();
+        assert_eq!(route(&app), Route::Start, "{name}");
+
+        // Restore: it opens at step 1 (the node is not Synced); steps 1 to 5
+        // open; Check waits.
+        by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+        // FIX file workflow D4: Create's work is held, so the New question asks first.
+        by_label(&app, "Close without saving").invoke_accessible_default_action();
+        assert_eq!(route(&app), Route::Restore, "{name}");
+        let r = app.global::<RestoreBridge>();
+        assert_eq!(r.get_step(), 1, "{name}");
+        for step in 1..=5 {
+            assert!(r.invoke_open_step(step), "{name}: step {step}");
+            assert_eq!(r.get_step(), step, "{name}");
+        }
+        assert!(!r.get_check_enabled(), "{name}");
+        assert_eq!(
+            r.get_check_reason(),
+            format!("Check waits for a synced node (Node: {name}).")
+        );
+        let check = by_role(&app, AccessibleRole::Button, "Check").unwrap();
+        assert_eq!(check.accessible_enabled(), Some(false), "{name}");
+        by_label(&app, "Back to start").invoke_accessible_default_action();
+
+        // The Node screen.
+        open_node_screen(&app);
+        assert!(has_label(&app, "Retry"), "{name}");
+        // Nothing above called Core after the start-up try.
+        assert_eq!(sc.made_jobs().len(), 1, "{name}: one Connect only");
+    }
 }
