@@ -7,11 +7,10 @@ mod c69;
 #[allow(dead_code)]
 #[path = "support/menu_records.rs"]
 mod menu_records;
-#[allow(dead_code)]
-mod support;
 #[path = "support/port_compat.rs"]
 mod port_compat;
-use port_compat::PortCompat as _;
+#[allow(dead_code)]
+mod support;
 
 use c69::{bmo_minted, connected, preset_example, preset_minted};
 use refugium_view::create::{CreateModel, RailStatus};
@@ -1388,12 +1387,10 @@ use refugium_view::create::late::WholeState;
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
-
 /// T-CE-40 for `step`.
 fn locked(step: &str) -> String {
     format!("Finish {step} first.")
 }
-
 
 /// The wait Receive shows while a hand-out names the late step `first` (7 to 10) as the first
 /// one not done: Engrave (7) on the plane names the Backup kits checks (RW-1: the preset entry
@@ -1417,7 +1414,6 @@ fn first_not_done_before(m: &CreateModel, n: usize) -> &'static str {
         .map(|r| r.title)
         .expect("a step before is not done")
 }
-
 
 // ---- phase A ------------------------------------------------------------------
 
@@ -1453,7 +1449,6 @@ fn c69_step5_bar() {
     let p = m.action_bar(&node).primary.expect("a primary");
     assert_eq!(p.label, "Mint");
 }
-
 
 #[test]
 fn c69_step5_card_check() {
@@ -1548,7 +1543,6 @@ fn c69_step5_card_check() {
     assert!(!m.step_open(7));
 }
 
-
 #[test]
 fn c69_step5_card_check_live() {
     // Re-review 2 M1: on a live setup the card check counts as done, its tick shows ticked and
@@ -1591,7 +1585,6 @@ fn c69_step5_card_check_live() {
     assert_eq!(preset_example().continue_step(Some(&b)), 7);
 }
 
-
 #[test]
 fn c69p_a_end_note_text_gone() {
     const Q5: &str = "Create ends here in this version";
@@ -1617,7 +1610,6 @@ fn c69p_a_end_note_text_gone() {
         assert!(!r.contains(Q6), "no Q-6 reason on step {}", item.number);
     }
 }
-
 
 #[test]
 fn c69p_a_numbering() {
@@ -1655,7 +1647,6 @@ fn c69p_a_numbering() {
         ]
     );
 }
-
 
 #[test]
 fn c69p_a_rail_open_lock() {
@@ -1709,7 +1700,6 @@ fn c69p_a_rail_open_lock() {
     assert!(!m.open_step(8));
 }
 
-
 #[test]
 fn c69p_a_bar_steps_6_to_8() {
     let (node, _sc) = connected(324_700);
@@ -1745,18 +1735,15 @@ fn c69p_a_bar_steps_6_to_8() {
     assert_eq!(bar.reason.as_deref(), Some("Finish Engrave first."));
 }
 
-
 /// A plate source that returns an mr refusal.
 #[derive(Debug)]
 struct Refuses;
-
 
 impl PlateSource for Refuses {
     fn plates(&self, _card: &[String], _keys: &[String]) -> Result<Vec<String>, String> {
         Err("mr: the keys do not belong to this card".to_owned())
     }
 }
-
 
 /// A picker that answers each pick from `picks` in turn (the last one again after that) and
 /// counts its calls.
@@ -1765,7 +1752,6 @@ struct SeqPicker {
     picks: Vec<(usize, usize)>,
     calls: AtomicUsize,
 }
-
 
 impl SeqPicker {
     fn new(picks: &[(usize, usize)]) -> Arc<SeqPicker> {
@@ -1776,14 +1762,12 @@ impl SeqPicker {
     }
 }
 
-
 impl RangePicker for SeqPicker {
     fn pick(&self, _lo: usize, _hi: usize) -> (usize, usize) {
         let n = self.calls.fetch_add(1, Ordering::SeqCst);
         self.picks[n.min(self.picks.len() - 1)]
     }
 }
-
 
 // ---- phase B rows: step 6 ----------------------------------------------------------
 
@@ -1823,7 +1807,6 @@ fn c69_rail_locked_reason() {
     assert!(m.open_step(8));
 }
 
-
 #[test]
 fn c69p_b_engrave_done() {
     let mut m = preset_minted();
@@ -1841,7 +1824,6 @@ fn c69p_b_engrave_done() {
     assert!(m.rail()[6].status == RailStatus::Done);
 }
 
-
 #[test]
 fn c69p_b_plates_refused() {
     let mut m = preset_minted();
@@ -1856,7 +1838,6 @@ fn c69p_b_plates_refused() {
     assert_eq!(m.rail()[6].status, RailStatus::None, "step 6 is not done");
     assert!(!m.rail()[7].open);
 }
-
 
 #[test]
 fn c69p_b_heads() {
@@ -1892,7 +1873,6 @@ fn c69p_b_heads() {
         assert_eq!(r.tick_name, format!("{}, Done", r.line));
     }
 }
-
 
 // ---- phase B rows: step 7 ----------------------------------------------------------
 
@@ -1970,7 +1950,6 @@ fn c69_closing_checklist_rows() {
     assert!(m.open_step(9), "step 8 opens once step 7 is done");
 }
 
-
 #[test]
 fn c69_spotcheck_match() {
     // The plan's mutant vectors: the range matcher.
@@ -2022,7 +2001,6 @@ fn c69_spotcheck_match() {
     assert!(v.matched, "every range matched");
 }
 
-
 #[test]
 fn c69_spotcheck_mismatch_twice() {
     let (mut m, row) = spot_model(SeqPicker::new(&[(5, 17)]));
@@ -2061,13 +2039,11 @@ fn c69_spotcheck_mismatch_twice() {
     );
 }
 
-
 /// Miss range 0 of the fixture row twice, so the whole-plate field shows.
 fn miss_twice(m: &mut CreateModel, row: &EngraveRow) {
     m.set_spot_range_text(row.kit, FIXTURE, 0, "aaaa");
     m.set_spot_range_text(row.kit, FIXTURE, 0, "bbbb");
 }
-
 
 #[test]
 fn c69_spotcheck_one_char() {
@@ -2187,7 +2163,6 @@ fn c69_spotcheck_one_char() {
     }
 }
 
-
 #[test]
 fn c69_spotcheck_many_chars() {
     // The plan's whole-plate vectors.
@@ -2249,7 +2224,6 @@ fn c69_spotcheck_many_chars() {
     assert!(v.misengraved.is_none() && m.engraved(row.kit, FIXTURE));
 }
 
-
 #[test]
 fn c69p_b_spot_ranges() {
     let picker = SeqPicker::new(&[(5, 17)]);
@@ -2303,7 +2277,6 @@ fn c69p_b_spot_ranges() {
     assert_eq!(b.plate_warnings(), warnings);
 }
 
-
 #[test]
 fn c69p_b_step_record_replaced() {
     use refugium_view::saveload::file::KNOWN_KINDS;
@@ -2351,7 +2324,6 @@ fn c69p_b_step_record_replaced() {
     assert_eq!(late::StepRecord::from_bytes(b"not json"), None);
 }
 
-
 #[test]
 fn c69p_c_heads() {
     let (mut m, fake) = preset_step8(vec![FirstEpoch::Epoch(1)]);
@@ -2386,7 +2358,6 @@ fn c69p_c_heads() {
     assert_eq!(fake.calls().len(), 1, "one request while step 8 is used");
 }
 
-
 #[test]
 fn c69_register_refused() {
     let (mut m, _) = preset_step8(vec![FirstEpoch::Epoch(1)]);
@@ -2406,7 +2377,6 @@ fn c69_register_refused() {
     m.set_seat_registration(0, Some(cr::Registration::Registered));
     assert_ne!(m.rail()[8].status, RailStatus::Attention);
 }
-
 
 #[test]
 fn c69_register_makes_live() {
@@ -2437,7 +2407,6 @@ fn c69_register_makes_live() {
         "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it."
     );
 }
-
 
 #[test]
 fn c69p_c_typed_tip_step8() {
@@ -2514,7 +2483,6 @@ fn c69p_c_typed_tip_step8() {
     assert_eq!(v.answer, None, "the step's own answer is untouched");
 }
 
-
 #[test]
 fn c69p_c_continue_first_undone() {
     let mut m = preset_minted();
@@ -2541,7 +2509,6 @@ fn c69p_c_continue_first_undone() {
     assert_eq!(b.continue_step(None), 7);
     assert_eq!(b.rail()[6].title, "Engrave");
 }
-
 
 #[test]
 fn c69p_d_head() {
@@ -2571,7 +2538,6 @@ fn c69p_d_head() {
     assert_eq!(b.first_address_step(), 10);
 }
 
-
 #[test]
 fn c69p_d_statuses_only_two() {
     let (mut m, _node, _sc) = preset_step9();
@@ -2592,7 +2558,6 @@ fn c69p_d_statuses_only_two() {
         ));
     }
 }
-
 
 // ---- rw#170 s1 I-1/I-2 rows: the chained "done" rule (architect-rw170-done-rule R-1 to R-4) ----
 
@@ -2616,7 +2581,6 @@ fn chain_step9_done() -> (CreateModel, Node) {
     );
     (m, node)
 }
-
 
 /// Every hold of C9-8 for "step 9 not done", with `first` the first step not done (6 to 9).
 fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
@@ -2663,7 +2627,6 @@ fn assert_step9_not_done(m: &CreateModel, node: &Node, first: u8) {
     );
 }
 
-
 #[test]
 fn c69_done_chain_untick_engrave() {
     let (mut m, node) = chain_step9_done();
@@ -2696,7 +2659,6 @@ fn c69_done_chain_untick_engrave() {
     );
 }
 
-
 #[test]
 fn c69_done_chain_untick_closing() {
     let (mut m, node) = chain_step9_done();
@@ -2710,7 +2672,6 @@ fn c69_done_chain_untick_closing() {
         "ticked again: the ready note shows again"
     );
 }
-
 
 #[test]
 fn c69_done_chain_seat_refused() {
@@ -2738,7 +2699,6 @@ fn c69_done_chain_seat_refused() {
     assert_eq!(m.finish_due(&node), m.finish_gate(&node).enabled);
 }
 
-
 #[test]
 fn c69_done_chain_step9_bar_locked() {
     let (mut m, node) = chain_step9_done();
@@ -2754,7 +2714,6 @@ fn c69_done_chain_step9_bar_locked() {
         Some(locked("First address").as_str())
     );
 }
-
 
 #[test]
 fn c69_misengraved_saved_reopen() {
@@ -2795,7 +2754,6 @@ fn c69_misengraved_saved_reopen() {
     assert!(v.misengraved.is_some(), "T-CE-15 shows again");
 }
 
-
 #[test]
 fn c6e_old_record_resave() {
     // E6-9 (amended): an item saved before the engrave build reads Part 1, md1 and the Part 4
@@ -2827,10 +2785,7 @@ fn c6e_old_record_resave() {
             .unwrap()
             .step9_done()
     );
-    assert_eq!(
-        m.receive_wait_for(&card).as_deref(),
-        Some(ENGRAVE_WAIT)
-    );
+    assert_eq!(m.receive_wait_for(&card).as_deref(), Some(ENGRAVE_WAIT));
     let cs = m.continue_step(Some(&resaved.to_bytes()));
     assert_eq!(cs, 7);
     assert!(m.open_step(cs));
@@ -2839,18 +2794,13 @@ fn c6e_old_record_resave() {
     assert_eq!(cr::CreateModel::new().continue_step(Some(&old)), 7);
 }
 
-
 #[test]
 fn c6e_wait_file_engrave() {
     // E6-9: a saved file not open names the first step not done: a re-saved old record
     // (flags all false) reads Engrave.
     let m = preset_minted();
-    assert_eq!(
-        file_wait(&m, [false; 4]).as_deref(),
-        Some(ENGRAVE_WAIT)
-    );
+    assert_eq!(file_wait(&m, [false; 4]).as_deref(), Some(ENGRAVE_WAIT));
 }
-
 
 // ---- rw#241 review fold (s2 I6): rw#240's step-9 checks on a combined preset set ---------------
 
@@ -2866,7 +2816,6 @@ fn combined_minted() -> CreateModel {
     assert!(m.minted().is_some(), "the combined set mints");
     m
 }
-
 
 /// What mr hands out as address 0 of refuge `k`'s wallet of `m`'s Minted card at its kept tip
 /// and epoch, on the receive or the change branch.
@@ -2914,7 +2863,6 @@ fn refuge_address(m: &CreateModel, k: usize, change: bool) -> String {
     })
 }
 
-
 /// The combined card with refuge `k` chosen, its signers registered and step 9 open.
 fn combined_step9(k: usize) -> (CreateModel, Node, refugium_node::fake::ScriptedCore) {
     let mut m = combined_minted();
@@ -2934,7 +2882,6 @@ fn combined_step9(k: usize) -> (CreateModel, Node, refugium_node::fake::Scripted
     let (node, sc) = connected(324_700);
     (m, node, sc)
 }
-
 
 /// The handoff's walk (line 119) on one refuge of a combined set: step 9 compares both
 /// address branches of THAT refuge's wallet, a change address Core disputes refuses and keeps
@@ -2999,18 +2946,15 @@ fn combined_step9_walk(k: usize) {
     assert_eq!(m.receive_wait_for(&card), None, "after a good change check");
 }
 
-
 #[test]
 fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_0() {
     combined_step9_walk(0);
 }
 
-
 #[test]
 fn rw241_s2_i6_combined_step9_checks_both_branches_of_refuge_1() {
     combined_step9_walk(1);
 }
-
 
 // ---- rw#241 s1 I1 ruling (architect-rw241-i1-1204, option B): one checked wallet per card ------
 

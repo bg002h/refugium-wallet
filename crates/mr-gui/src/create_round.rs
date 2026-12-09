@@ -33,10 +33,10 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter,
-    CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge,
-    CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge, CrSummaryRow,
-    CrTile, CrWarning, CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
+    CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
+    CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge, CrSummaryRow, CrTile,
+    CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 

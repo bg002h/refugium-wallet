@@ -526,7 +526,6 @@ use refugium_view::create::late::cut_payloads;
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
-
 #[test]
 fn c6e_rows_per_card() {
     let mut m = preset_minted();
@@ -569,7 +568,6 @@ fn c6e_rows_per_card() {
     );
 }
 
-
 #[test]
 fn c6e_card_copies() {
     let mut m = preset_minted();
@@ -598,7 +596,6 @@ fn c6e_card_copies() {
     assert!(!m.row_ticked(&rows[0]));
     assert!(m.row_ticked(&rows[2]));
 }
-
 
 #[test]
 fn c6e_seed_rows_count() {
@@ -637,7 +634,6 @@ fn c6e_seed_rows_count() {
     assert_eq!(m2.rail()[6].status, RailStatus::Done);
 }
 
-
 #[test]
 fn c6e_untick_clears_end() {
     let mut m = preset_minted();
@@ -663,7 +659,6 @@ fn c6e_untick_clears_end() {
     m.set_seed_ticked(seeds[0].kit, &seeds[0].name, true);
     assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
 }
-
 
 #[test]
 fn c6e_step_record_keys() {
@@ -719,7 +714,6 @@ fn c6e_step_record_keys() {
     assert_eq!(m3.end_choice(), Some(EndChoice::Failed));
 }
 
-
 #[test]
 fn c6e_handshake_line() {
     let m = preset_minted();
@@ -734,7 +728,6 @@ fn c6e_handshake_line() {
         ]
     );
 }
-
 
 #[test]
 fn c6e_plan_refuses_non_public() {
@@ -783,7 +776,6 @@ fn c6e_plan_refuses_non_public() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-
 fn cut_card(kit: usize, kind: &'static str, n: usize, len: usize, tail: bool) -> CutCard {
     CutCard {
         kit,
@@ -795,14 +787,12 @@ fn cut_card(kit: usize, kind: &'static str, n: usize, len: usize, tail: bool) ->
     }
 }
 
-
 /// The records of the cards `idx` of `cards` and the section's bytes (the records joined by LF).
 fn size(cards: &[CutCard], idx: &[usize]) -> (usize, usize) {
     let strings: Vec<&String> = idx.iter().flat_map(|i| &cards[*i].strings).collect();
     let bytes = strings.iter().map(|s| s.len()).sum::<usize>() + strings.len().saturating_sub(1);
     (strings.len(), bytes)
 }
-
 
 #[test]
 fn c6e_payload_split() {
@@ -916,7 +906,6 @@ fn c6e_payload_split() {
     assert_eq!(m.rail()[6].status, RailStatus::Done);
 }
 
-
 #[test]
 fn c6e_md1_switch() {
     let mut m = preset_minted();
@@ -985,7 +974,6 @@ fn c6e_md1_switch() {
     m.set_md1(true);
     assert!(!m.md1_on(), "pressing the disabled switch leaves it off");
 }
-
 
 #[cfg(unix)]
 fn mode600(p: &std::path::Path) {

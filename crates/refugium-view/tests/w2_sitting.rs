@@ -5183,7 +5183,6 @@ fn rv_approval_embeds_schema5_without_record_seed() {
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
-
 /// Derive two receive and two change addresses independently for each restored key set.
 fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -> Vec<String> {
     use mr_codec::api::{
@@ -5241,7 +5240,6 @@ fn journey_addresses(cards: Vec<String>, keys: Vec<String>, checks: &[String]) -
     }
     addresses
 }
-
 
 /// Driver for the real-terminal offline recovery drill. The second invocation is a fresh desktop model.
 #[test]

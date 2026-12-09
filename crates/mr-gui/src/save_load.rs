@@ -295,7 +295,8 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
             clear_save_fields(&app);
             app.global::<SaveLoadBridge>().set_save_open(false);
             if cancelled_approve {
-                app.global::<CreateBridge>().set_offline_message(texts::RF_G10.into());
+                app.global::<CreateBridge>()
+                    .set_offline_message(texts::RF_G10.into());
             }
             refresh(&app, &c);
         }

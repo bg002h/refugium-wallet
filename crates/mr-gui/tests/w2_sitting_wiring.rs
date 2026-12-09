@@ -2787,16 +2787,32 @@ fn approve_without_save_file_opens_save_first() {
     let (r, d) = guide_rig();
     let b = r.app.global::<CreateBridge>();
     let sl = r.app.global::<SaveLoadBridge>();
-    let (h, t) = (b.get_offline_height().to_string(), b.get_offline_time().to_string());
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
     b.invoke_review_offline(h.into(), t.into());
-    let approvals = || std::fs::read_dir(&d.0).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("refugium-approval-")).count();
+    let approvals = || {
+        std::fs::read_dir(&d.0)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("refugium-approval-")
+            })
+            .count()
+    };
     b.invoke_approve_offline();
     assert!(sl.get_save_open(), "the Save dialog opens first");
     assert!(b.get_sitting_guide_open(), "not approved yet");
     assert_eq!(approvals(), 0);
     sl.invoke_save_cancel();
     assert!(!sl.get_save_open());
-    assert_eq!(b.get_offline_message().as_str(), "Not approved: save the Refugium to a file to approve it.");
+    assert_eq!(
+        b.get_offline_message().as_str(),
+        "Not approved: save the Refugium to a file to approve it."
+    );
     assert!(b.get_sitting_guide_open());
     assert_eq!(approvals(), 0, "no approval after a cancel");
     // Saved this time: the approval goes on by itself.

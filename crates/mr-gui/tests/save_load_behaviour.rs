@@ -1654,14 +1654,21 @@ fn sl_old_draft_dialog_start_new_refugium_button() {
     let path = dir.join("home").join("old.dat");
     let mut v: serde_json::Value = serde_json::from_slice(&draft_of("owner-heir")).unwrap();
     v["schema"] = json!(3);
-    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
     drop(OpenFile::create(&svc, &path, Password::new(PW), 1, vec![rec]).unwrap());
     let before = std::fs::read(&path).unwrap();
     let app = start_window(&dir, &knobs);
     assert!(!has_field(&app, "Open from"));
     open_saved_work(&app, &path);
     assert!(has_field(&app, "Open from"), "the dialog stays open");
-    assert_eq!(app.global::<SaveLoadBridge>().get_open_message().as_str(), texts::RF_G9);
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_open_message().as_str(),
+        texts::RF_G9
+    );
     press(&app, "Start a new Refugium");
     settle(&app);
     assert!(!has_field(&app, "Open from"), "the dialog goes");

@@ -580,7 +580,6 @@ pub struct PlatesSection {
     pub hint: String,
 }
 
-
 #[derive(Clone, Debug)]
 struct Row {
     id: RowId,
@@ -3564,7 +3563,8 @@ impl CreateModel {
                             enabled: self.inputs_gate(node).enabled && !self.other_cards_waits(),
                         }),
                         None,
-                        self.other_cards_waits().then(|| RF_S4_OTHER_CARDS.to_owned()),
+                        self.other_cards_waits()
+                            .then(|| RF_S4_OTHER_CARDS.to_owned()),
                     )
                 }
             }
@@ -3589,7 +3589,8 @@ impl CreateModel {
             3 => (
                 Some(nx(4)),
                 None,
-                self.other_cards_waits().then(|| RF_S4_OTHER_CARDS.to_owned()),
+                self.other_cards_waits()
+                    .then(|| RF_S4_OTHER_CARDS.to_owned()),
             ),
             4 => {
                 let gate = self.mint_gate(node);
@@ -4462,7 +4463,6 @@ impl CreateModel {
             copy_text: copy.join("\n"),
         })
     }
-
 
     /// The Minted state.
     pub fn minted(&self) -> Option<&MintedView> {

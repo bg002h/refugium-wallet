@@ -101,9 +101,6 @@ impl GuiIssuer for WindowIssuer<'_> {
         read_it(r);
         let b = r.app.global::<CreateBridge>();
         b.invoke_set_sibling(true);
-        for word in b.get_first_words().iter() {
-            b.invoke_toggle_first_word(word.letter);
-        }
         // Creation stamps the same scripted tip used by the issued-kit oracle.
         r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
         b.invoke_mint();

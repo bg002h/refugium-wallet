@@ -888,7 +888,6 @@ fn a_live_setups_rail_says_it_is_read_only() {
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
-
 #[test]
 fn preset_and_taproot_at_step_1_only() {
     let mut m = fx::model(fx::clean_draft());
@@ -921,7 +920,6 @@ fn preset_and_taproot_at_step_1_only() {
     assert_eq!(m.set_taproot(true), Err(WizardError::NeedsAdvanced));
 }
 
-
 #[test]
 fn a_preset_change_after_engraving_shows_its_cost_with_the_new_preset() {
     let mut m = fx::model(fx::resumed_draft());
@@ -933,11 +931,9 @@ fn a_preset_change_after_engraving_shows_its_cost_with_the_new_preset() {
     assert_eq!(m.preset(), Preset::OwnerHeir);
 }
 
-
 /// An A9 that records every edit it is asked to answer.
 #[derive(Debug, Default)]
 struct RecordingA9(std::cell::RefCell<Vec<(Step, Edit)>>);
-
 
 impl SafetyModel for RecordingA9 {
     fn entered(&self, _: &DraftView, _: Step) -> Option<DraftView> {
@@ -955,7 +951,6 @@ impl SafetyModel for RecordingA9 {
         }
     }
 }
-
 
 #[test]
 fn step_1_picks_before_the_step_is_passed_go_through_a9() {
@@ -979,7 +974,6 @@ fn step_1_picks_before_the_step_is_passed_go_through_a9() {
     m.set_taproot(true).unwrap();
     assert_eq!(a9.0.borrow().len(), 2);
 }
-
 
 #[test]
 fn repicking_the_committed_preset_withdraws_a_pending_step_1_pick() {
@@ -1008,7 +1002,6 @@ fn repicking_the_committed_preset_withdraws_a_pending_step_1_pick() {
     assert!(m.pending().is_none(), "no stale pending change");
     assert_eq!(m.preset(), committed);
 }
-
 
 #[test]
 fn a_free_pick_on_the_furthest_step_does_not_freeze_the_reach_for_later_edits() {

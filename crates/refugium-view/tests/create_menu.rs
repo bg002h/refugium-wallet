@@ -6664,11 +6664,20 @@ fn rv_seeds_page_intro_title_and_no_first_word_lines() {
     let mut ex = example();
     assert_eq!(ex.m.page_title(4), "How each seed is made");
     assert_eq!(ex.m.step4_page().unwrap().intro, INTRO);
-    let node = Node::new(Network::signet(), std::path::PathBuf::from("/nonexistent/signet/.cookie"));
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/signet/.cookie"),
+    );
     let b = creator_seed(ex.a);
     assert!(ex.m.set_seed_make(b, refugium_view::create::menu::seeds::Make::Existing));
     let items = ex.m.check_all(&node, false);
-    assert!(items.iter().all(|i| !i.text.contains("backup of the seed I supplied") && !i.text.contains("Mint waits for your answer")), "{items:?}");
+    assert!(
+        items
+            .iter()
+            .all(|i| !i.text.contains("backup of the seed I supplied")
+                && !i.text.contains("Mint waits for your answer")),
+        "{items:?}"
+    );
 }
 
 /// Pw09 (SH-4, DS-14, DS-15): the other-cards question only when a seed is Brought; RF-S4 is its text.
@@ -6676,9 +6685,16 @@ fn rv_seeds_page_intro_title_and_no_first_word_lines() {
 fn rv_other_cards_text_and_rf_s4_for_brought_seed() {
     const RF_S4: &str = "The sitting waits for your answer about other cards (step 4).";
     let mut ex = example();
-    let node = Node::new(Network::signet(), std::path::PathBuf::from("/nonexistent/signet/.cookie"));
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/signet/.cookie"),
+    );
     assert!(!ex.m.other_cards_asked());
-    assert!(ex.m.check_all(&node, false).iter().all(|i| !i.text.contains("other cards")));
+    assert!(
+        ex.m.check_all(&node, false)
+            .iter()
+            .all(|i| !i.text.contains("other cards"))
+    );
     assert!(refugium_view::create::OTHER_CARDS_TEXT.ends_with("This version cannot take a list of your other cards, so it can make this card only when you have none."));
     let b = creator_seed(ex.a);
     assert!(ex.m.set_seed_make(b, refugium_view::create::menu::seeds::Make::Existing));
