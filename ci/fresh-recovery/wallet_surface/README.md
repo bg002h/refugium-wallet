@@ -10,3 +10,24 @@ For PR and nightly builds, `prepare-head.sh <clean-wallet-checkout>` applies the
 One Slint AppWindow starts three ceremonies through its normal new-wallet action. Each opens the real sitting through the production launcher. The first helper is interrupted after it displays a plate. The GUI attempts a read, then starts two successful sessions, A and B. The driver supplies independently sampled coin flips for the root and the independent seat, checks the displayed words against the expected draws, reads back the physical copies, and compares receive and change addresses for A and B. A's backup alone goes to the funded CLI holder drill. After the issuer's files are removed, a separate GUI process runs in a new mount and network namespace with only the public kit, the test executable and system runtime files. It reads A's recipient public files and reproduces both funded index-1 addresses and both index-0 controls.
 
 The issuer's policy is configured through the live wallet model. Wallet creation uses a scripted signet tip and the real minting API. An isolated Bitcoin Core regtest funds and mines the corresponding test-network scripts. The picker and terminal transport are automated, and device rendering, camera inputs, system clipboard implementation, crashes during file persistence and physical hardware acceptance are outside this case. Test inputs and transcripts stay in an owner-only tmpfs directory. The canary assertions cover complete draws and word sequences regardless of ASCII case or whitespace in the public exchange files and holder exports, plus writes to the GUI clipboard adapter.
+
+
+### Nightly Owner and heir spend
+
+Scheduled and manually dispatched Fresh wallet recovery runs add the Brian and Liz journey. The production GUI approves the Owner and heir preset, launches the sitting and reopens the accepted wallet. The TUI verifies the QR records optically decoded from the creator and personal kit screenshots. The funder uses the public account keys from the accepted handback to fund receive index 1 and change index 1 on Bitcoin Core 31.1 regtest.
+
+Brian and Liz each receive a fresh network and filesystem namespace, their personal screenshot and a public payment request. Each reconstructs the wallet with `mr member`, locates the funded script and signs using only the private material in that photo. Brian spends immediately. Liz must fail to sign the immediate path. Her signed delayed payment must be refused for block 1,260,000 and confirmed unchanged in block 1,260,001. The test mines the preset’s actual height lock and keeps photographs, private inputs and Core state in temporary RAM storage. A control then hands each person the other's photograph; the signer must refuse before signing, with the wrong-holder error and no output.
+
+Replay the wallet surface from a clean checkout on the private Linux runner:
+
+```sh
+DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" \
+  nix develop .#fresh-recovery -c ci/fresh-recovery/ci-fresh.sh nightly wallet
+```
+
+
+### Blind CLI discovery from Liz’s kit
+
+Selecting `nightly cli` or `nightly wallet` runs the personal-kit journey once. A separate issuer funds a random change index from 1,000 through 1,999 and retains the expected outpoint. Liz receives only her freshly captured kit photo and a clean copy of the public chain at that block. She runs `mr export` for the Refugium wallet. Both the main scan and its end-of-window probe must finish empty before the drill follows the printed next-window instruction. The heir derives the matching signing descriptor, builds a payment from the discovered coin, and signs it. The issuing node compares the outpoint, amount, change address and index to its own record and confirms the payment after the heir lock matures.
+
+The test exercises one additional 1,000-address window. An empty window can also precede funds farther away. The scenario excludes auxiliary BIP85 child wallets.

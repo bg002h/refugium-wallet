@@ -1,5 +1,6 @@
 """Drive the production Linux wallet and OS folder picker on a private X11 display."""
 
+import ast
 import json
 import os
 import shutil
@@ -29,6 +30,7 @@ class Desktop:
             xenv,
             HOME=str(self.home),
             GTK_A11Y="always",
+            GSETTINGS_BACKEND="memory",
             XDG_RUNTIME_DIR=str(work),
             XDG_CONFIG_HOME=str(work / "config"),
             XDG_DATA_HOME=str(work / "data"),
@@ -39,7 +41,10 @@ class Desktop:
         # Keep the test terminal executable outside tmpfs mounts configured with noexec.
         termdir = Path(
             cleanup.enter_context(
-                tempfile.TemporaryDirectory(prefix="refugium-terminal-")
+                tempfile.TemporaryDirectory(
+                    prefix="refugium-terminal-",
+                    dir=os.environ.get("REFUGIUM_JOURNEY_EXEC_TMP"),
+                )
             )
         )
         terminal = termdir / "x-terminal-emulator"
@@ -55,7 +60,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
 """)
         terminal.chmod(0o700)
         self.env["PATH"] = os.pathsep.join(
-            (str(binaries), str(termdir), self.env["PATH"])
+            (str(termdir), str(binaries), self.env["PATH"])
         )
         prefs = work / "config" / "refugium" / "app-settings"
         prefs.parent.mkdir(parents=True)
@@ -85,8 +90,12 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             cleanup.callback(stop)
             return proc
 
+        config = (
+            Path(shutil.which("dbus-daemon")).resolve().parents[1]
+            / "share/dbus-1/session.conf"
+        )
         bus = process(
-            ["dbus-daemon", "--session", "--nofork", "--print-address=1"],
+            ["dbus-daemon", f"--config-file={config}", "--nofork", "--print-address=1"],
             subprocess.PIPE,
         )
         address = bus.stdout.readline().decode().strip()
@@ -143,6 +152,24 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
                 "<true>",
             ]
         )
+        # libatspi and the wallet must register with the same private bus,
+        # including on runners with a desktop session of their own.
+        (a11y,) = ast.literal_eval(
+            self.command(
+                [
+                    "gdbus",
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.a11y.Bus",
+                    "--object-path",
+                    "/org/a11y/bus",
+                    "--method",
+                    "org.a11y.Bus.GetAddress",
+                ]
+            )
+        )
+        self.env["AT_SPI_BUS_ADDRESS"] = os.environ["AT_SPI_BUS_ADDRESS"] = a11y
         registry = shutil.which("at-spi2-registryd") or "/usr/lib/at-spi2-registryd"
         process([registry])
         GLib.log_set_handler("atspi", GLib.LogLevelFlags.LEVEL_WARNING, lambda *_: None)
@@ -299,7 +326,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.wait(
             lambda: click_text("sittingfolder"), "test sitting folder in OS chooser", 8
         )
-        self.wait(lambda: click_text("select"), "Select button in OS chooser", 8)
+        self.wait(
+            lambda: click_text("select") or click_text("open") or click_text("ok"),
+            "Select button in OS chooser",
+            8,
+        )
         self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
         self.tool("windowfocus", self.window)
 
@@ -368,6 +399,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "200000",
         )
         self.write(self.find("Median block time", ("entry",))[0], "1700000000")
+
         def diagram_shown():
             return self.find("Seed family tree and public key connections")
 
@@ -375,7 +407,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.press("Next")
         self.wait(diagram_shown, "diagram during wallet approval")
         self.press("View as text")
-        self.wait(lambda: self.find("Your seeds, keys and refuges"), "text during approval")
+        self.wait(
+            lambda: self.find("Your seeds, keys and refuges"), "text during approval"
+        )
         assert not diagram_shown()
         self.press("View diagram")
         self.wait(diagram_shown, "restored diagram during approval")

@@ -228,8 +228,17 @@
         fresh-recovery = pkgs.mkShell (defaultShellAttrs // {
           packages = [
             pkgs.go_1_26 pkgs.zbar pkgs.ripgrep pkgs.git pkgs.bubblewrap
-            (pkgs.python3.withPackages (ps: [ ps.cryptography ]))
+            pkgs.xorg-server pkgs.xauth pkgs.xdotool pkgs.tmux pkgs.alacritty
+            pkgs.imagemagick pkgs.zenity pkgs.tesseract pkgs.glib pkgs.dbus
+            pkgs.at-spi2-core pkgs.gobject-introspection
+            (pkgs.python3.withPackages (ps: [ ps.cryptography ps.pexpect ps.pygobject3 ]))
           ];
+          inherit (self.devShells.${system}.xvfb) LD_LIBRARY_PATH FONTCONFIG_FILE
+            XKB_CONFIG_ROOT LIBGL_DRIVERS_PATH GBM_BACKENDS_PATH __EGL_VENDOR_LIBRARY_FILENAMES;
+          shellHook = ''
+            export PATH=${pkgs.at-spi2-core}/libexec:$PATH
+            export XDG_DATA_DIRS=${pkgs.at-spi2-core}/share:${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.gtk3}/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+          '';
         });
 
         # The G-13 job (scripts/ci-fetch.sh --nix, scripts/g13-repro.sh and

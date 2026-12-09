@@ -45,6 +45,26 @@ if ! (cd "$wallet" && cargo build --locked --offline -p refugium-view --bin mr-f
 fi
 install -m700 "$helper" "$bin/mr-sitting"
 install -m700 "$CARGO_TARGET_DIR/debug/mr-finalize-sitting" "$bin/mr-finalize-sitting"
+run_personal_kits() {
+    (cd "$wallet" && cargo build --locked --offline -p mr-gui --bin mr-gui)
+    ln -s "$CARGO_TARGET_DIR/debug/mr-gui" "$bin/mr-gui"
+    # The journey needs an executable terminal shim. Its private photos,
+    # scanner input and signing processes stay in fresh RAM directories.
+    if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
+            "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
+        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log" || true
+        echo 'FAIL approved owner/heir personal-photo spending drill' >&2
+        exit 1
+    fi
+    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log") == 5 ]]
+    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log"
+    grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
+}
+case ${1:-all} in
+    --personal-kits-only) run_personal_kits; exit 0 ;;
+    --wallet-cases-only|all) ;;
+    *) echo 'Unknown wallet drill selection' >&2; exit 2 ;;
+esac
 run_case() {
     local case_name=$1 ignored=$2
     if ! (cd "$wallet" && cargo nextest run --locked --offline -p mr-gui --test gui_tests \
@@ -81,3 +101,7 @@ if ! python3 "$here/compare_receipts.py" "$scratch/oracle.json" "$RW_PUBLIC_KIT_
     exit 1
 fi
 echo 'PASS wallet GUI: clean-profile Restore reproduced both funded index-1 addresses and both index-0 controls'
+
+if [[ ${FRESH_MODE:-pr} == nightly && ${1:-all} == all ]]; then
+    run_personal_kits
+fi
