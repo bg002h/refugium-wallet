@@ -1127,6 +1127,7 @@ const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 
+#[allow(dead_code)]
 fn plan_id_of(p: &std::path::Path) -> String {
     let n = p.file_name().unwrap().to_str().unwrap();
     n.strip_prefix("refugium-plan-")
@@ -1295,10 +1296,14 @@ fn w2p_command_quote() {
 
 // ---- reading the hand-back (phase A, step A5) --------------------------------
 
+#[allow(dead_code)]
 const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+#[allow(dead_code)]
 const W2_HB_02: &str =
     "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+#[allow(dead_code)]
 const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+#[allow(dead_code)]
 const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
 const W2_HB_05: &str = "Public keys received from the sitting.";
 const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
@@ -1749,7 +1754,7 @@ fn fixture_records() -> Vec<String> {
 /// Export, write and read the fixture hand-back.
 fn read_example(ex: &mut Ex) -> (TempDir, PathBuf) {
     let (dir, _bytes, hb) = exported(ex);
-    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    put_hb(ex, &hb, HANDBACK_FIXTURE);
     assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, hb)
 }
@@ -2870,7 +2875,7 @@ fn hot_read(
         h
     });
     put_hb(
-        &ex,
+        ex,
         &hb,
         &with_hot(&handback_for(&bytes, brought, false), hot),
     );
@@ -5863,6 +5868,7 @@ fn rv_import_refuses_incomplete_receipt() {
     assert!(RF_G4.ends_with(
         "Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
     ));
+    #[allow(clippy::type_complexity)]
     let cases: Vec<(&str, Box<dyn Fn(&mut serde_json::Value)>)> = vec![
         (
             "item n-1 missing",

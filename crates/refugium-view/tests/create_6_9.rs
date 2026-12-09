@@ -3015,6 +3015,7 @@ fn wsets(v: &[&[u8]]) -> mr_codec::paths::Quorum {
 fn wpath(v: &[&[u8]], locked: bool) -> WalkPath {
     WalkPath {
         quorum: wsets(v),
+        keys: v.iter().flat_map(|s| s.iter().copied()).collect(),
         locked,
     }
 }
@@ -3023,6 +3024,7 @@ fn wrefuge(name: &str, letters: &str, paths: Vec<WalkPath>) -> WalkRefuge {
     WalkRefuge {
         name: name.to_owned(),
         epoch: 0,
+        first_address: format!("tb1q{}0", name.to_lowercase()),
         seat_letters: letters.chars().collect(),
         paths,
     }
@@ -3168,7 +3170,7 @@ fn rv_needed_never_names_phone_seed() {
     );
     assert!(w.needed(0, false).is_empty());
     // The second refuge has a path without the hot seat: its needed set is the other seed.
-    assert_eq!(w.needed(1, false), vec!['B']);
+    assert_eq!(w.needed(1, false), vec!['A', 'B']);
     assert_eq!(
         w.answer_addr('A', 1, true).as_deref(),
         Some(
@@ -3217,7 +3219,9 @@ fn rv_multisig_8_of_16_counts_by_groups() {
         name: "Council".to_owned(),
         epoch: 0,
         seat_letters: letters.clone(),
+        first_address: "tb1qcouncil0".to_owned(),
         paths: vec![WalkPath {
+            keys: (0u8..16).collect(),
             quorum: q,
             locked: false,
         }],
@@ -3312,6 +3316,10 @@ fn rv_open_load_and_register_texts() {
     assert_eq!(
         w.seed_text(SeedScreen::Reg('A', 1)),
         "Register Spare on the device: save the registration file to its card, or show it as a QR code, and accept it on the device. Register it with the Coldcard's Skip Checks setting off."
+    );
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr('A', 0)),
+        "On the device, show the first address of Savings (index 0). Does it show this one? tb1qsavings0"
     );
     // OP-REG once per refuge that has a seat of the seed, not once per seed.
     assert_eq!(
