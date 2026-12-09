@@ -438,7 +438,7 @@ fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
         ctl.sit.chooser_open = true;
         (
             ctl.sit.picker.clone(),
-            ctl.model.sitting_folder().map(std::path::Path::to_path_buf),
+            crate::picker::start_dir(ctl.model.sitting_folder(), &ctl.home),
             ctl.sit.pick_tx.clone(),
             ctl.sit.chooser_gen,
         )
@@ -456,7 +456,7 @@ fn open_chooser(app: &AppWindow, c: &Shared, what: PickFor) {
     redraw(&app.as_weak(), c);
     match what {
         PickFor::Folder | PickFor::ExportFolder => picker.pick_folder(start.as_deref(), reply),
-        PickFor::Handback => picker.pick_file(reply),
+        PickFor::Handback => picker.pick_file(start.as_deref(), reply),
     }
     // A picker that answered inside the call (a stub) is taken up here, not a turn later.
     finish_picks(app, c);

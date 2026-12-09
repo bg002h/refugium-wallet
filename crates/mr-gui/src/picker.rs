@@ -12,13 +12,34 @@ use std::sync::{Arc, Mutex};
 /// The chooser's answer: the path picked, `None` when cancelled. Called once.
 pub type PickReply = Box<dyn FnOnce(Option<PathBuf>) + Send + 'static>;
 
+/// Where a chooser opens when no earlier folder is known: `<home>/sitting` when that
+/// directory exists (an alpha-testing default, Brian 2026-12-08), else `home` itself, so
+/// the chooser never opens on the empty "Recent" view. `None` when `home` is unknown.
+pub fn default_start(home: &Path) -> Option<PathBuf> {
+    if home.as_os_str().is_empty() {
+        return None;
+    }
+    let sitting = home.join("sitting");
+    Some(if sitting.is_dir() {
+        sitting
+    } else {
+        home.to_path_buf()
+    })
+}
+
+/// Where a chooser opens: the last folder chosen, else [`default_start`].
+pub fn start_dir(last: Option<&Path>, home: &Path) -> Option<PathBuf> {
+    last.map(Path::to_path_buf).or_else(|| default_start(home))
+}
+
 /// What the sitting section needs of the OS pickers.
 pub trait Picker {
     /// "Choose the sitting folder…": the OS folder picker, opened at `start` (the last
     /// folder chosen, if any). The answer comes through `reply`; `None`: cancelled.
     fn pick_folder(&self, start: Option<&Path>, reply: PickReply);
-    /// "Read a hand-back from another file…": the OS file picker, answered as above.
-    fn pick_file(&self, reply: PickReply);
+    /// "Read a hand-back from another file…": the OS file picker, opened at `start`,
+    /// answered as above.
+    fn pick_file(&self, start: Option<&Path>, reply: PickReply);
 }
 
 /// The OS pickers (`rfd`), each run on its own thread.
@@ -65,12 +86,15 @@ impl Picker for SystemPicker {
         );
     }
 
-    fn pick_file(&self, reply: PickReply) {
+    fn pick_file(&self, start: Option<&Path>, reply: PickReply) {
+        let start = start.map(Path::to_path_buf);
         on_thread(
-            || {
-                rfd::FileDialog::new()
-                    .set_title("Read a hand-back from another file")
-                    .pick_file()
+            move || {
+                let mut d = rfd::FileDialog::new().set_title("Read a hand-back from another file");
+                if let Some(s) = start {
+                    d = d.set_directory(s);
+                }
+                d.pick_file()
             },
             reply,
         );
@@ -83,6 +107,41 @@ mod tests {
     use super::*;
     use std::sync::mpsc::channel;
     use std::time::Duration;
+
+    fn temp(name: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("picker-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn default_start_prefers_home_sitting_when_it_exists() {
+        let home = temp("has-sitting");
+        std::fs::create_dir_all(home.join("sitting")).unwrap();
+        assert_eq!(default_start(&home), Some(home.join("sitting")));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn default_start_is_home_when_sitting_is_missing() {
+        let home = temp("no-sitting");
+        assert_eq!(default_start(&home), Some(home.clone()));
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn default_start_is_none_without_a_home() {
+        assert_eq!(default_start(Path::new("")), None);
+    }
+
+    #[test]
+    fn start_dir_keeps_the_last_folder() {
+        let last = Path::new("/last");
+        assert_eq!(
+            start_dir(Some(last), Path::new("/h")),
+            Some(PathBuf::from("/last"))
+        );
+    }
 
     /// H-4: `on_thread` returns while the chooser is still open, and the answer arrives
     /// later from another thread.
