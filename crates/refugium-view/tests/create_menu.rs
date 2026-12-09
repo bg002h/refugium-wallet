@@ -6615,3 +6615,43 @@ fn rv_refuges_listed_in_order_added() {
     let at = |name: &str| shapes.find(&format!("name {name}")).unwrap();
     assert!(at("Deep") < at("Family"), "minted in that order:\n{shapes}");
 }
+
+/// Pw05 (SH-3): removing a refuge removes its paths and keeps its people.
+#[test]
+fn rv_remove_refuge_removes_paths_not_people() {
+    let (mut m, alice) = alice_only();
+    let bob = person(&mut m, "Bob", &[Role::Heir]);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    add_path(&mut m, v, &[bob], PathKind::PrimaryHeir);
+    let people = m.people();
+    let paths = m.paths(v);
+    assert_eq!(paths.len(), 2);
+    m.remove_refuge(v);
+    assert!(m.refuges().is_empty(), "the refuge is gone");
+    assert!(m.paths(v).is_empty(), "its paths went with it");
+    assert_eq!(m.people(), people, "no person goes with a refuge");
+    assert_eq!(m.person_name(bob), "Bob");
+}
+
+/// Pw07 (SH-2): page 2's title, and the RF-S2 gate item (17 seeds) keeps its wording.
+#[test]
+fn rv_people_page_title_and_gate_items_kept() {
+    let m = CreateModel::new();
+    assert_eq!(m.page_title(2), "Who is in this Refugium?");
+    let (mut m, a) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    let mut who = vec![a];
+    for i in 0..16 {
+        who.push(person(&mut m, &format!("C{i}"), &[Role::Cosigner]));
+    }
+    for x in &who {
+        add_path(&mut m, v, &[*x], PathKind::Multisig);
+    }
+    let want = "This Refugium needs 17 seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer.";
+    let items = m.refuges_gate_items();
+    assert!(
+        items.iter().any(|i| i.n == 10 && i.text == want),
+        "{items:?}"
+    );
+}
