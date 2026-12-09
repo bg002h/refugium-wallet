@@ -8604,6 +8604,7 @@ fn rv_refuges_gate_refuses_17_paths() {
         .find(|i| i.text.contains("spending paths, and a refuge holds"))
         .expect("RF-S3 at 17 paths");
     assert_eq!(item.text, rf_s3("Vault", 17));
+    assert_eq!(item.n, 14, "RF-S3 is item 14");
     assert_eq!(item.refuge, Some(v), "the item names its refuge");
     assert!(
         !m.refuges_gate().enabled,
@@ -8616,10 +8617,23 @@ fn rv_refuges_gate_refuses_17_paths() {
     let w = m.add_refuge(Band::Middle).unwrap();
     add_path(&mut m, w, &[alice], PathKind::Multisig);
     assert!(texts(&m).iter().all(|t| !t.starts_with("Middle ")));
+    // The gate checks every refuge, not the first: a second oversized refuge is named too.
+    for _ in 0..16 {
+        add_path(&mut m, w, &[alice], PathKind::Multisig);
+    }
+    assert_eq!(m.paths(w).len(), 17);
+    assert!(texts(&m).contains(&rf_s3("Middle", 17)), "{:?}", texts(&m));
+    assert!(texts(&m).contains(&rf_s3("Vault", 18)), "{:?}", texts(&m));
+    // Only the other refuge oversized: back to 16 on the Vault, the Middle is still named alone.
     for p in m.paths(v).into_iter().take(2) {
         m.remove_path(p);
     }
     assert_eq!(m.paths(v).len(), 16);
+    assert!(texts(&m).contains(&rf_s3("Middle", 17)), "{:?}", texts(&m));
+    assert!(texts(&m).iter().all(|t| !t.starts_with("Vault ")), "{:?}", texts(&m));
+    let one = m.paths(w)[0];
+    m.remove_path(one);
+    assert_eq!(m.paths(w).len(), 16);
     assert!(
         texts(&m)
             .iter()
@@ -8653,6 +8667,12 @@ fn rv_add_preset_after_own_refuge() {
     assert_eq!(m.path_people(paths[0]).len(), 3);
     assert_eq!(m.path_kind(paths[1]), Some(PathKind::PrimaryHeir));
     assert_eq!(m.path_people(paths[1]).len(), 1);
+    // The paths carry the catalog's terms (the quorum threshold; the heir's block deadline).
+    assert_eq!(m.catalog_field(paths[0]), Some(("Required signatures", 2)));
+    assert_eq!(
+        m.catalog_field(paths[1]).map(|f| f.0),
+        Some("Earliest spending block at Origin")
+    );
     // The own refuge is untouched, and both are in the plane.
     assert_eq!(m.paths(v).len(), 1);
     assert!(m.refuges().contains(&v) && m.refuges().contains(&id));
@@ -8737,4 +8757,52 @@ fn rv_preset_not_offered_twice() {
     assert_eq!(m.refuge_name(id), "Family");
     m.remove_refuge(id);
     assert_eq!(presets(&m), all);
+}
+
+/// RW-0 (SH-3, review-rw278-s2 I3): a preset refuge added while the slot table is classic is
+/// built on the classic slot table.
+#[test]
+fn rv_add_preset_keeps_slot_table() {
+    use refugium_view::create::SlotTable;
+    let mut m = CreateModel::new();
+    m.set_level(Level::Advanced);
+    assert!(m.choose_build_my_own());
+    assert!(m.choose_slot_table(SlotTable::Classic));
+    let id = m
+        .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .expect("the preset's refuge is added");
+    assert!(m.refuge_classic(id), "the added preset refuge is classic");
+    let own = m.add_refuge_as("Own", StartFrom::BuildMyOwn, Band::Vault).unwrap();
+    assert!(!m.refuge_classic(own), "an own refuge is not made classic by the add");
+}
+
+/// RW-0 (review-rw278-s2 I1): the add refuses a name another refuge has, for Build my own and
+/// for a preset.
+#[test]
+fn rv_add_refuge_refuses_duplicate_name() {
+    let mut m = bmo();
+    m.add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .unwrap();
+    let before = m.refuges();
+    for from in [StartFrom::BuildMyOwn, StartFrom::Preset("owner-heir")] {
+        let err = m
+            .add_refuge_as("Family", from, Band::Vault)
+            .expect_err("a duplicate name is refused");
+        assert!(err.contains("Another refuge is named"), "{err}");
+        assert_eq!(m.refuges(), before, "nothing was added");
+    }
+}
+
+/// RW-0 (review-rw278-s2 M2): a preset draft's own preset is not offered again by the dialog's
+/// list.
+#[test]
+fn rv_preset_draft_does_not_offer_its_preset() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert_eq!(m.entry(), Entry::Preset);
+    assert!(
+        !m.add_choices().contains(&StartFrom::Preset("owner-heir")),
+        "{:?}",
+        m.add_choices()
+    );
 }

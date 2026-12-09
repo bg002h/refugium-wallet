@@ -9773,8 +9773,8 @@ fn fh_add_cap() {
 
 #[test]
 fn fh_add_converts_preset_draft() {
-    // RW-0: a preset draft no longer keeps "+ Add a refuge" disabled with FH-26. Adding converts
-    // the preset to its refuge (as the sitting wizard does) and the new refuge sits beside it.
+    // No preset is expressible by the plane (fh_add_from_preset), so a preset draft keeps
+    // "+ Add a refuge" disabled with FH-26; nothing converts and nothing is written.
     let dir = scratch("fh-add-convert");
     let svc = std_p1b(&dir);
     let p = dir.join("p.dat");
@@ -9782,11 +9782,46 @@ fn fh_add_converts_preset_draft() {
     let (d, ok) = first_save(&svc, &mut s, owner_heir().to_draft(), &p, "pw");
     assert!(ok, "{:?}", d.message());
     s.close();
-    let (mut session, mut create, restore) = open_asked(&svc, &p);
+    let before = fh_bytes(&p);
+    let (mut session, create, _restore) = open_asked(&svc, &p);
     assert_eq!(session.focus(), Focus::Overview);
     assert_eq!(create.entry(), Entry::Preset);
-    assert_eq!(session.add_gate(&create), None);
-    assert_eq!(create.add_gate(), None);
+    assert_eq!(session.add_gate(&create), Some(texts::FH_26.to_owned()));
+    assert_eq!(
+        session.add_start(&create).err(),
+        Some(texts::FH_26.to_owned())
+    );
+    assert_eq!(create.add_gate(), Some(texts::FH_26));
+    assert_eq!(create.entry(), Entry::Preset);
+    assert_eq!(fh_bytes(&p), before);
+    // The one row is named by the preset title; rename is disabled with FH-27.
+    let v = session.overview(&create).unwrap();
+    assert_eq!(v.rows.len(), 1);
+    assert!(!v.rows[0].rename_enabled);
+    assert_eq!(v.rows[0].rename_reason, Some(texts::FH_27));
+}
+
+/// Reviewer-proposed (review-rw278-s1 I1): "+ Add a refuge" on a historical preset draft never
+/// loses what the holder typed: either the add is refused and the file is unchanged, or the
+/// names, key records and kit letters survive the add.
+#[test]
+fn fh_add_on_preset_draft_keeps_holder_data() {
+    let dir = scratch("fh-add-preset-keeps");
+    let svc = std_p1b(&dir);
+    let p = dir.join("p.dat");
+    let mut s = SaveSession::new();
+    let (d, ok) = first_save(&svc, &mut s, example().to_draft(), &p, "pw");
+    assert!(ok, "{:?}", d.message());
+    s.close();
+    let before = fh_bytes(&p);
+    let (mut session, mut create, restore) = open_asked(&svc, &p);
+    assert_eq!(create.entry(), Entry::Preset);
+    if session.add_gate(&create).is_some() {
+        assert!(session.add_start(&create).is_err());
+        assert_eq!(create.entry(), Entry::Preset);
+        assert_eq!(fh_bytes(&p), before, "a refused add writes nothing");
+        return;
+    }
     session.add_start(&create).unwrap();
     session.add_set_name("Spare");
     session.add_next(&mut create, &restore).unwrap();
@@ -9795,11 +9830,56 @@ fn fh_add_converts_preset_draft() {
     session.add_set_band(Band::Middle);
     let job = session.add_next(&mut create, &restore).unwrap();
     fh_run(&mut session, job);
-    assert_eq!(create.entry(), Entry::BuildMyOwn);
-    let ids = fh_ids(&create);
-    assert_eq!(ids.len(), 2, "the preset's refuge and the new one");
-    assert!(ids.iter().any(|id| create.refuge_is_preset(*id)));
-    assert!(ids.iter().any(|id| create.refuge_name(*id) == "Spare"));
+    let names: Vec<String> = create
+        .people()
+        .iter()
+        .map(|i| create.person_name(*i))
+        .collect();
+    assert!(
+        names.contains(&"Ann".to_owned()) && names.contains(&"Ben".to_owned()),
+        "typed names kept: {names:?}"
+    );
+    assert_eq!(create.cleared_notice(), None, "no key record cleared");
+    let rows: Vec<String> = create
+        .overview_rows()
+        .iter()
+        .map(|r| r.name.clone())
+        .collect();
+    assert!(
+        rows.contains(&"Owner and heir".to_owned()),
+        "the preset row keeps the name shown: {rows:?}"
+    );
+}
+
+/// RW-0 (SH-3, review-rw278-s2 I1): a preset draft's add is refused with FH-26 whatever the
+/// typed name, and nothing changes (the model-level path past the dialog).
+#[test]
+fn fh_add_refuge_as_on_preset_draft_refused() {
+    let mut m = CreateModel::new();
+    assert!(m.choose_preset("owner-heir"));
+    assert_eq!(m.entry(), Entry::Preset);
+    let rows = m.overview_rows();
+    for (name, from) in [
+        ("owner-heir", StartFrom::BuildMyOwn),
+        ("Spare", StartFrom::BuildMyOwn),
+        ("Spare", StartFrom::Preset("2of3-heir")),
+    ] {
+        assert_eq!(
+            m.add_refuge_as(name, from, Band::Middle),
+            Err(texts::FH_26.to_owned()),
+            "{name} {from:?}"
+        );
+        assert_eq!(m.entry(), Entry::Preset, "nothing converts");
+        assert_eq!(m.overview_rows(), rows, "nothing changes");
+    }
+}
+
+/// RW-0 (SH-3, review-rw278-s2 M4): the add dialog's first pick is Build my own.
+#[test]
+fn fh_add_start_defaults_to_build_my_own() {
+    let (mut session, create, _restore, _path) = fh_open("fh-add-default");
+    session.add_start(&create).unwrap();
+    assert_eq!(session.add_chosen(), Some(StartFrom::BuildMyOwn));
 }
 
 #[test]
