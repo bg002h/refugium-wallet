@@ -455,12 +455,10 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
     def accept(self):
         self.scroll()
         self.scroll()
-        self.wait(
-            lambda: self.find("Confirm the other-cards check"),
-            "unacknowledged handback refusal",
-        )
         assert not self.find("Result SHA-256", ("entry",)), "no typed result field"
-        self.press("No other mr1")
+        # SH-4: no seed here is Brought, so the other-cards check is not asked and the
+        # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
+        assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
         # mr-gui now reads a result delivered by this computer's mr-sitting without a press
         # (rw#269/mr#299) and moves on to Backup kits; a result without that mark shows one
         # compare button instead. Never a typed hash.
@@ -474,6 +472,6 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "the driver never confirms a result check by hand"
         )
         print(
-            "Actual GUI refused the unacknowledged handback and accepted the verified wallet after acknowledgment.",
+            "Actual GUI accepted the verified wallet with no other-cards check asked.",
             flush=True,
         )
