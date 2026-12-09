@@ -10,6 +10,15 @@ pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here 
 const INVALID: &str =
     "The offline sitting approval is incomplete or differs from the wallet configuration.";
 
+/// Spec 4.4's import checks on a result's receipt (RED stub).
+pub fn check_sitting_receipt(
+    _core: &Value,
+    _receipt: &Value,
+    _plan_network: &str,
+) -> Result<usize, String> {
+    unimplemented!("RW-2 B: check_sitting_receipt")
+}
+
 pub(super) fn digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
 }
@@ -778,6 +787,26 @@ impl CreateModel {
     pub(super) fn forget_result_check(&mut self) {
         self.sitting.matched = None;
         self.sitting.pending = None;
+    }
+
+    /// OP-OK or OP-SKIP: the banner after a successful v2 import (RED stub).
+    pub fn import_banner(&self) -> Option<String> {
+        unimplemented!("RW-2 B: import banner")
+    }
+
+    /// OP-SKIP's per-seat line (RED stub).
+    pub fn import_seat_line(&self) -> Option<String> {
+        unimplemented!("RW-2 B: import seat line")
+    }
+
+    /// The OP-0 compare note for the plan's network line (RED stub).
+    pub fn compare_note(_network: &str) -> String {
+        unimplemented!("RW-2 B: compare note")
+    }
+
+    /// The network line of the approval's plan (RED stub).
+    pub fn offline_network(&self) -> Option<String> {
+        unimplemented!("RW-2 B: offline network")
     }
 
     /// Reproduce the wallet from the locally retained authorization before accepting a return.

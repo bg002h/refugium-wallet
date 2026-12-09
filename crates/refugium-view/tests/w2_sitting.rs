@@ -4413,21 +4413,21 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
             .contains("same signing public key")
     );
     assert!(ex.m.minted().is_none());
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
+    let packet = v2_result(&a, &h);
     assert_eq!(
         ex.m.import_offline_result(&packet),
         Err(RESULT_CHECK_ASK.to_owned())
     );
     ex.m.confirm_offline_result_check();
     let mut changed = packet.clone();
-    changed["holders"] = serde_json::json!("[]");
+    changed["core"]["holders"] = serde_json::json!("[]");
     assert!(ex.m.import_offline_result(&changed).is_err());
     assert!(ex.m.import_offline_result(&changed).is_err());
     assert!(ex.m.minted().is_none());
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
     ex.m.import_offline_result(&packet).unwrap();
     assert!(ex.m.import_offline_result(&changed).is_err());
@@ -4719,7 +4719,7 @@ fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
     ex.m.accept_offline_preview(&v).unwrap();
     let a = ex.m.retained_offline_approval().unwrap().clone();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
+    let packet = v2_result(&a, &h);
     ex.m.set_sibling_tick(true);
     ex.m.set_person_name(ex.b, "Robert");
     let err = ex.m.import_offline_result(&packet).unwrap_err();
@@ -4909,7 +4909,7 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
+    let packet = v2_result(&a, &h);
     (ex, dir, packet)
 }
 
@@ -4937,7 +4937,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         "holders",
     ] {
         let mut changed = packet.clone();
-        changed[key] = match &packet[key] {
+        changed["core"][key] = match &packet["core"][key] {
             serde_json::Value::Array(v) => {
                 let mut v = v.clone();
                 v.reverse();
@@ -4961,7 +4961,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         "verified_seats",
     ] {
         let mut extra = packet.clone();
-        extra[key] = serde_json::json!("abandon abandon about");
+        extra["core"][key] = serde_json::json!("abandon abandon about");
         assert!(
             try_import(&mut ex.m, &extra).is_err(),
             "extra {key} was accepted"
@@ -4969,7 +4969,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         assert!(ex.m.minted().is_none(), "{key}");
     }
     let mut dropped = packet.clone();
-    dropped.as_object_mut().unwrap().remove("inventory");
+    dropped["core"].as_object_mut().unwrap().remove("inventory");
     assert!(try_import(&mut ex.m, &dropped).is_err());
     try_import(&mut ex.m, &packet).unwrap();
 }
@@ -4978,7 +4978,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
 fn offline_import_refuses_another_wallets_result() {
     let (mut ex, _d, _own) = import_rig(200000);
     let (_other, _d2, theirs) = import_rig(200001);
-    assert_ne!(_own["approval"], theirs["approval"]);
+    assert_ne!(_own["core"]["approval"], theirs["core"]["approval"]);
     assert!(try_import(&mut ex.m, &theirs).is_err());
     assert!(ex.m.minted().is_none());
 }
@@ -4988,7 +4988,7 @@ fn offline_import_refuses_another_wallets_result() {
 fn offline_request_refuses_a_changed_approval() {
     let (ex, _d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     for (key, value) in [
         ("network", json!("testnet4")),
         ("network", json!("main")),
@@ -5016,7 +5016,10 @@ const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and 
 /// The result check of `packet`: the first 16 hex of SHA-256 of its JSON, in four groups.
 fn result_check_of(packet: &serde_json::Value) -> String {
     use sha2::Digest;
-    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    let id = format!(
+        "{:x}",
+        sha2::Sha256::digest(packet["core"].to_string().as_bytes())
+    );
     format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
 }
 
@@ -5048,7 +5051,7 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
     assert_eq!(ex.m.offline_result_check(), None);
 }
@@ -5059,10 +5062,10 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
 fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
     let (mut ex, _d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
     assert_ne!(h2, h);
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap()["core"].clone();
+    let other = v2_result(&a, &h2);
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     assert!(ex.m.import_offline_result(&packet).is_err());
     ex.m.confirm_offline_result_check();
@@ -5090,7 +5093,7 @@ fn private_run(d: &TempDir) -> PathBuf {
 fn mark_delivered(run: &std::path::Path, ex: &CreateModel, packet: &serde_json::Value) {
     use sha2::Digest;
     let name = ex.offline_return_path().unwrap().with_extension("sha256");
-    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
     std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
 }
 
@@ -5108,7 +5111,7 @@ fn rc3_a_result_delivered_here_is_read_by_itself() {
     assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
 }
 
@@ -5156,9 +5159,9 @@ fn rc9_a_failed_read_clears_the_waiting_result_check() {
 fn rc10_a_mark_vouches_only_for_its_own_result() {
     let (mut ex, d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap()["core"].clone();
+    let other = v2_result(&a, &h2);
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     let run = private_run(&d);
     mark_delivered(&run, &ex.m, &other);
@@ -5720,4 +5723,561 @@ fn rv_finalizer_returns_refuges_and_executors() {
     let heir = ex_rows[0]["heir"].as_str().unwrap();
     let executor = ex_rows[0]["executor"].as_str().unwrap();
     assert!(titles.contains(&heir) && titles.contains(&executor) && heir != executor);
+}
+
+// ---- RW-2 group B: the v2 result import (spec 3.3.1, 4.3, 4.4, RF-G1 to RF-G8) ----
+
+/// The v2 result file the sitting delivers (4.3) for `approval` and `handback`, built the way
+/// the architect's contract says (architect-rw2-groupb-1209 Q2): `core` from the finalizer, the
+/// receipt with both hashes computed here by sha2 (never by production code), one `verified`
+/// item per inventory triple.
+fn v2_result(approval: &serde_json::Value, handback: &str) -> serde_json::Value {
+    use sha2::Digest;
+    let core = CreateModel::offline_request(approval, Some(handback)).unwrap()["core"].clone();
+    let hex = |b: &[u8]| format!("{:x}", sha2::Sha256::digest(b));
+    let inventory: serde_json::Value =
+        serde_json::from_str(core["inventory"].as_str().unwrap()).unwrap();
+    let items: Vec<serde_json::Value> = inventory[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let value = t[2].as_str().unwrap();
+            let kind = ["mr1", "mk1", "md1"]
+                .into_iter()
+                .find(|p| value.starts_with(p))
+                .unwrap_or("seed");
+            serde_json::json!({"index":i,"kit":t[0],"label":t[1],"kind":kind,
+                "state":"verified","copies":[{"form":"paper"}]})
+        })
+        .collect();
+    let network = mr_codec::sitting::plan::parse(approval["plan"].as_str().unwrap().as_bytes())
+        .unwrap()
+        .network;
+    let receipt = serde_json::json!({
+        "format":"refugium-sitting-receipt-1",
+        "core_sha256":hex(core.to_string().as_bytes()),
+        "inventory_sha256":hex(core["inventory"].as_str().unwrap().as_bytes()),
+        "network":network,"test_network_skip":false,"wallet_check":"passed",
+        "made_by":"mr-sitting 0.0.0 (00000000)","seeds":[],"items":items,
+        "creator_sheet":"none","bags":[],"seedhammer_cleared":false,"recovery":[]});
+    serde_json::json!({"core":core,"format":"refugium-offline-result-2","receipt":receipt})
+}
+
+const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>.refugium, or copy it from the computer that approved it), then read the result there.";
+const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
+const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
+const RF_G6: &str = "A different result or wallet is already associated with this approval. Keep the plates of the sitting this Refugium shows; destroy every plate and paper of seeds made in any other sitting of this approval, and its recovery sheet if one was made.";
+const RF_G7: &str =
+    "The returned card, public keys or holder kits differ from the locally reproduced wallet.";
+const RF_G8: &str = "The local wallet settings changed after approval.";
+const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
+
+/// A model with an approval, the sitting's hand-back and the v2 result for them.
+fn b_rig() -> (Ex, TempDir, serde_json::Value, String) {
+    let mut ex = example();
+    let (a, h, dir) = approval_and_handback(&mut ex, Make::Draws);
+    (ex, dir, a, h)
+}
+
+/// `file` with one hex digit of the string at `path` changed.
+fn flip_digit(file: &serde_json::Value, key: &str) -> serde_json::Value {
+    let mut f = file.clone();
+    let s = f["receipt"][key].as_str().unwrap().to_owned();
+    let first = if s.starts_with('0') { "1" } else { "0" };
+    f["receipt"][key] = serde_json::json!(format!("{first}{}", &s[1..]));
+    f
+}
+
+/// R18 (RF-G2): a v1 result (the bare packet, or no v2 format or receipt) is refused, whole text.
+#[test]
+fn rv_import_refuses_v1_result() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&file["core"]),
+        Err(RF_G2.to_owned()),
+        "the bare v1 packet"
+    );
+    let mut old = file.clone();
+    old["format"] = serde_json::json!("refugium-offline-result-1");
+    assert_eq!(ex.m.import_offline_result(&old), Err(RF_G2.to_owned()));
+    let mut bare = file.clone();
+    bare.as_object_mut().unwrap().remove("receipt");
+    assert_eq!(ex.m.import_offline_result(&bare), Err(RF_G2.to_owned()));
+    let mut text = file.clone();
+    text["receipt"] = serde_json::json!("no");
+    assert_eq!(ex.m.import_offline_result(&text), Err(RF_G2.to_owned()));
+    assert!(ex.m.minted().is_none());
+    assert!(
+        RF_G2.contains("Destroy every plate and paper")
+            && RF_G2.ends_with("delete every photo of it.")
+    );
+}
+
+/// R19 (RF-G4): an incomplete or wrong receipt is refused with the whole text, ending with the
+/// sheet clause.
+#[test]
+fn rv_import_refuses_incomplete_receipt() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let n = file["receipt"]["items"].as_array().unwrap().len();
+    assert!(n >= 2);
+    assert!(RF_G4.ends_with(
+        "Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
+    ));
+    let cases: Vec<(&str, Box<dyn Fn(&mut serde_json::Value)>)> = vec![
+        (
+            "item n-1 missing",
+            Box::new(|f| {
+                f["receipt"]["items"].as_array_mut().unwrap().pop();
+            }),
+        ),
+        (
+            "first item missing",
+            Box::new(|f| {
+                f["receipt"]["items"].as_array_mut().unwrap().remove(0);
+            }),
+        ),
+        (
+            "wrong kit title",
+            Box::new(|f| {
+                f["receipt"]["items"][0]["kit"] = serde_json::json!("Another kit");
+            }),
+        ),
+        (
+            "wrong label",
+            Box::new(|f| {
+                f["receipt"]["items"][1]["label"] = serde_json::json!("Another label");
+            }),
+        ),
+        (
+            "wrong index",
+            Box::new(|f| {
+                f["receipt"]["items"][1]["index"] = serde_json::json!(7000);
+            }),
+        ),
+        (
+            "wrong network",
+            Box::new(|f| {
+                f["receipt"]["network"] = serde_json::json!("regtest");
+            }),
+        ),
+        (
+            "wallet check failed",
+            Box::new(|f| {
+                f["receipt"]["wallet_check"] = serde_json::json!("failed");
+            }),
+        ),
+        (
+            "an item not verified",
+            Box::new(|f| {
+                f["receipt"]["items"][0]["state"] = serde_json::json!("skipped-test-network");
+            }),
+        ),
+        (
+            "a path not restorable",
+            Box::new(|f| {
+                f["receipt"]["recovery"] =
+                    serde_json::json!([{"refuge":"R","path":"P","holders":[],"restorable":false}]);
+            }),
+        ),
+        (
+            "a skip flag without skipped items",
+            Box::new(|f| {
+                f["receipt"]["test_network_skip"] = serde_json::json!(true);
+            }),
+        ),
+        (
+            "an extra item of another kind",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":"mk1","state":"verified","copies":[]}));
+            }),
+        ),
+        (
+            "an extra item with a gap in its index",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n + 1,"kit":"x","label":"x","kind":"md1","state":"verified","copies":[]}));
+            }),
+        ),
+        (
+            "two md1 items",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                for i in 0..2 {
+                    f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n + i,"kit":"x","label":"x","kind":"md1","state":"verified","copies":[]}));
+                }
+            }),
+        ),
+    ];
+    for (name, edit) in cases {
+        let mut bad = file.clone();
+        edit(&mut bad);
+        assert_eq!(
+            ex.m.import_offline_result(&bad),
+            Err(RF_G4.to_owned()),
+            "{name}"
+        );
+        assert!(ex.m.minted().is_none(), "{name}");
+    }
+}
+
+/// R20 (paired with R19): the complete receipt is accepted and the OP-OK banner counts it.
+#[test]
+fn rv_import_takes_complete_receipt() {
+    let (mut ex, _d, a, h) = b_rig();
+    assert_eq!(ex.m.import_banner(), None, "no banner before an import");
+    let file = v2_result(&a, &h);
+    try_import(&mut ex.m, &file).unwrap();
+    assert!(ex.m.minted().is_some());
+    let items = file["receipt"]["items"].as_array().unwrap();
+    let kits: std::collections::BTreeSet<&str> =
+        items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
+    assert_eq!(
+        ex.m.import_banner(),
+        Some(format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.{OP_KIT_NOTES}",
+            items.len(),
+            kits.len()
+        ))
+    );
+}
+
+/// R21 (RF-G5): a skip on main is refused with RF-G5, not RF-G4.
+#[test]
+fn rv_import_skipped_on_main_refused() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut skipped = file.clone();
+    skipped["receipt"]["network"] = serde_json::json!("main");
+    skipped["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in skipped["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    assert_eq!(ex.m.import_offline_result(&skipped), Err(RF_G5.to_owned()));
+    // One skipped item on main, the flag false: RF-G5 as well.
+    let mut one = file.clone();
+    one["receipt"]["network"] = serde_json::json!("main");
+    one["receipt"]["items"][0]["state"] = serde_json::json!("skipped-test-network");
+    assert_eq!(ex.m.import_offline_result(&one), Err(RF_G5.to_owned()));
+    // The plan's own network main is the same: RF-G5 on the reader.
+    let core = &file["core"];
+    let err = refugium_view::create::sitting::offline::check_sitting_receipt(
+        core,
+        &skipped["receipt"],
+        "main",
+    )
+    .unwrap_err();
+    assert_eq!(err, RF_G5);
+    // Main, nothing skipped, the receipt's network differing from the plan: RF-G4.
+    let mut plain = file.clone();
+    plain["receipt"]["network"] = serde_json::json!("main");
+    assert_eq!(ex.m.import_offline_result(&plain), Err(RF_G4.to_owned()));
+    assert!(ex.m.minted().is_none());
+}
+
+/// R22: neither the other-cards (sibling) confirmation nor a per-seed confirmation is asked.
+#[test]
+fn rv_import_no_sibling_or_seed_confirm() {
+    let (mut ex, _d, a, h) = b_rig();
+    ex.m.set_sibling_tick(false);
+    let file = v2_result(&a, &h);
+    let first = ex.m.import_offline_result(&file).unwrap_err();
+    assert_eq!(first, RESULT_CHECK_ASK, "only the compare is asked");
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&file).unwrap();
+    assert!(ex.m.minted().is_some());
+    for gone in [
+        "Confirm the other-cards check before accepting the verified wallet.",
+        "Confirm the backup and derivation path for each supplied seed before accepting the verified wallet.",
+    ] {
+        assert!(!first.contains(gone));
+    }
+}
+
+/// R23 (RF-G3): a result for another approval is named, not the generic text.
+#[test]
+fn rv_result_for_other_approval_named() {
+    let (mut ex, _d, _own) = import_rig(200000);
+    let (_other, _d2, theirs) = import_rig(200001);
+    assert_eq!(ex.m.import_offline_result(&theirs), Err(RF_G3.to_owned()));
+    assert!(ex.m.minted().is_none());
+}
+
+/// R44: the optional label and md1 items are taken, and OP-OK's `<n>` counts them.
+#[test]
+fn rv_import_takes_receipt_with_optional_items() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    let base = file["receipt"]["items"].as_array().unwrap().len();
+    let kit = file["receipt"]["items"][0]["kit"].clone();
+    for (i, kind) in ["label", "md1"].into_iter().enumerate() {
+        file["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({
+            "index":base + i,"kit":kit,"label":kind,"kind":kind,"state":"verified","copies":[{"form":"paper"}]}));
+    }
+    file["receipt"]["seeds"] = serde_json::json!([{"letter":"root 1","holder":"Alice","origin":"drawn","passphrase":"none"}]);
+    try_import(&mut ex.m, &file).unwrap();
+    let banner = ex.m.import_banner().unwrap();
+    let kits: std::collections::BTreeSet<&str> = file["receipt"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["kit"].as_str().unwrap())
+        .collect();
+    assert!(
+        banner.starts_with(&format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
+            base + 2,
+            kits.len()
+        )),
+        "{banner}"
+    );
+}
+
+/// R51: a testnet4 approval's receipt names the network "testnet" and is accepted.
+#[test]
+fn rv_import_takes_testnet4_receipt() {
+    assert!(refugium_node::node::Network::testnet4().bind_session());
+    let (mut ex, _d, a, h) = b_rig();
+    // The fixture hand-back says signet; the testnet4 plan says testnet.
+    let mut hb = handback::parse(h.as_bytes()).unwrap();
+    hb.network = "testnet".to_owned();
+    let h = String::from_utf8(handback::write(&hb)).unwrap();
+    let file = v2_result(&a, &h);
+    assert_eq!(file["receipt"]["network"], "testnet");
+    assert_eq!(a["network"], "testnet4");
+    try_import(&mut ex.m, &file).unwrap();
+    assert!(ex.m.minted().is_some());
+}
+
+/// Pw20 (3.3.1): RF-G1, RF-G2, RF-G3, RF-G6, the settings and core checks, then the receipt
+/// (RF-G5 before RF-G4), then the compare.
+#[test]
+fn rv_import_check_order() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut bad_receipt = file.clone();
+    bad_receipt["receipt"]["items"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    // RF-G1 before RF-G2: no approval, and the file is a v1 packet.
+    let mut none = example();
+    assert_eq!(
+        none.m.import_offline_result(&file["core"]),
+        Err(RF_G1.to_owned())
+    );
+    // RF-G2 before RF-G3: a v1 packet of another approval.
+    let (_o, _d2, other) = import_rig(200001);
+    assert_eq!(
+        ex.m.import_offline_result(&other["core"]),
+        Err(RF_G2.to_owned())
+    );
+    // RF-G3 before the receipt: another approval's result with a bad receipt.
+    let mut other_bad = other.clone();
+    other_bad["receipt"]["items"].as_array_mut().unwrap().pop();
+    assert_eq!(
+        ex.m.import_offline_result(&other_bad),
+        Err(RF_G3.to_owned())
+    );
+    // RF-G5 before RF-G4: main, skipped, and the items incomplete too.
+    let mut main_skip = bad_receipt.clone();
+    main_skip["receipt"]["network"] = serde_json::json!("main");
+    main_skip["receipt"]["test_network_skip"] = serde_json::json!(true);
+    assert_eq!(
+        ex.m.import_offline_result(&main_skip),
+        Err(RF_G5.to_owned())
+    );
+    // The receipt before the compare: a bad receipt shows RF-G4, a good one asks the compare.
+    assert_eq!(
+        ex.m.import_offline_result(&bad_receipt),
+        Err(RF_G4.to_owned())
+    );
+    assert_eq!(
+        ex.m.import_offline_result(&file),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    // The core check before the receipt: a changed core with a bad receipt shows RF-G7.
+    let mut core_bad = bad_receipt.clone();
+    core_bad["core"]["holders"] = serde_json::json!("[]");
+    assert_eq!(ex.m.import_offline_result(&core_bad), Err(RF_G7.to_owned()));
+    // RF-G6 before the settings, the core and the receipt: accept one result, then another.
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&file).unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let mut second = v2_result(&a, &h2);
+    second["receipt"]["items"].as_array_mut().unwrap().pop();
+    assert_eq!(ex.m.import_offline_result(&second), Err(RF_G6.to_owned()));
+    // RF-G8 before the core and the receipt (a fresh model with the settings changed).
+    let (mut ex2, _d3, a2, h3) = b_rig();
+    let mut bad2 = v2_result(&a2, &h3);
+    bad2["receipt"]["items"].as_array_mut().unwrap().pop();
+    bad2["core"]["holders"] = serde_json::json!("[]");
+    ex2.m.set_person_name(ex2.b, "Robert");
+    assert_eq!(ex2.m.import_offline_result(&bad2), Err(RF_G8.to_owned()));
+}
+
+/// Pw21 (4.3): the accepted id and the delivered-here mark hash `core`, not the whole file;
+/// RF-G6's text carries its PARK-1 sentence.
+#[cfg(unix)]
+#[test]
+fn rv_import_accepted_id_and_marks_hash_core() {
+    let (mut ex, d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    try_import(&mut ex.m, &file).unwrap();
+    // The same core under another receipt is the same result.
+    let mut again = file.clone();
+    again["receipt"]["made_by"] = serde_json::json!("mr-sitting 9.9.9 (ffffffff)");
+    ex.m.import_offline_result(&again).unwrap();
+    // Another core for the same approval is RF-G6, with the PARK-1 sentence.
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let err = ex.m.import_offline_result(&v2_result(&a, &h2)).unwrap_err();
+    assert_eq!(err, RF_G6);
+    assert!(err.ends_with("and its recovery sheet if one was made."));
+    // The mark holds the hash of `core`: a marked result at the return path is read with no
+    // compare; a mark over the whole file vouches for nothing.
+    let (mut fresh, d2, a2, h4) = b_rig();
+    let file2 = v2_result(&a2, &h4);
+    let run = private_run(&d2);
+    mark_delivered(&run, &fresh.m, &file2);
+    fresh.m.set_runtime_dir(Some(run));
+    std::fs::write(fresh.m.offline_return_path().unwrap(), file2.to_string()).unwrap();
+    assert_eq!(fresh.m.read_handback(None), ReadOutcome::Read);
+    let (mut whole, d3, a3, h5) = b_rig();
+    let file3 = v2_result(&a3, &h5);
+    let run = private_run(&d3);
+    {
+        use sha2::Digest;
+        let name = whole
+            .m
+            .offline_return_path()
+            .unwrap()
+            .with_extension("sha256");
+        let id = sha2::Sha256::digest(file3.to_string().as_bytes());
+        std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    }
+    whole.m.set_runtime_dir(Some(run));
+    std::fs::write(whole.m.offline_return_path().unwrap(), file3.to_string()).unwrap();
+    assert_eq!(
+        whole.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    drop((d, d2, d3));
+}
+
+/// Pw22 (3.3.1): the OP-OK and OP-SKIP texts, OP-OK's passphrase line, and no "backed up" for
+/// a skipped seat.
+#[test]
+fn rv_import_banner_ok_and_skip_texts() {
+    // OP-OK with two passphrases: the passphrase line comes before the kit-notes sentence.
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["seeds"] = serde_json::json!([
+        {"letter":"A","holder":"Alice","origin":"drawn","passphrase":"set"},
+        {"letter":"B","holder":"Bob","origin":"drawn","passphrase":"none"},
+        {"letter":"C","holder":"Cy","origin":"brought","passphrase":"set"}]);
+    try_import(&mut ex.m, &file).unwrap();
+    let items = file["receipt"]["items"].as_array().unwrap();
+    let kits: std::collections::BTreeSet<&str> =
+        items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
+    assert_eq!(
+        ex.m.import_banner(),
+        Some(format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits. Seeds A, C also need their passphrases, which no backup holds.{OP_KIT_NOTES}",
+            items.len(),
+            kits.len()
+        ))
+    );
+    assert_eq!(ex.m.import_seat_line(), None);
+    // OP-SKIP: the test-network skip.
+    let (mut sk, _d2, a2, h2) = b_rig();
+    let mut skipped = v2_result(&a2, &h2);
+    skipped["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in skipped["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    try_import(&mut sk.m, &skipped).unwrap();
+    assert_eq!(sk.m.import_banner(), Some(OP_SKIP.to_owned()));
+    let line = sk.m.import_seat_line().unwrap();
+    assert_eq!(line, "Backup: skipped (test network)");
+    assert!(!line.contains("backed up"));
+    assert!(
+        !sk.m
+            .import_banner()
+            .unwrap()
+            .contains("Every backup of this wallet")
+    );
+}
+
+/// Pw23 (3.3.1, E-9): the OP-0 compare note names the plan's network as the mr-sitting flag,
+/// and never testnet4.
+#[test]
+fn rv_import_compare_note_text_with_network() {
+    let want = |n: &str| {
+        format!(
+            "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, compare with the result check you wrote down. If you wrote none down and you made a creator recovery sheet, run mr-sitting restore-sheet --network {n} --photo <photo of the printed sheet> on the offline computer: it shows the result check recorded on the sheet. That photo is a copy of every seed on the sheet: delete it afterwards from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from the drive and from any computer that copied it. With no sheet, run the sitting again from the same approval, then destroy every plate and paper of the seeds made in the first sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
+        )
+    };
+    for n in ["main", "signet", "testnet", "regtest"] {
+        assert_eq!(CreateModel::compare_note(n), want(n));
+    }
+    assert_eq!(CreateModel::compare_note("testnet4"), want("testnet"));
+    assert!(!CreateModel::compare_note("testnet4").contains("testnet4"));
+    let (ex, _d, _a, _h) = b_rig();
+    assert_eq!(ex.m.offline_network().as_deref(), Some("signet"));
+}
+
+/// Pw25: RF-G7 and RF-G8 keep their texts.
+#[test]
+fn rv_import_core_and_settings_refusals_kept() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut core = file.clone();
+    core["core"]["holders"] = serde_json::json!("[]");
+    assert_eq!(ex.m.import_offline_result(&core), Err(RF_G7.to_owned()));
+    ex.m.set_sibling_tick(true);
+    ex.m.set_person_name(ex.b, "Robert");
+    assert_eq!(ex.m.import_offline_result(&file), Err(RF_G8.to_owned()));
+}
+
+/// Pw46 (architect-rw2-groupb-1209 Q1): either receipt hash changed in one hex digit is RF-G4.
+#[test]
+fn rv_import_refuses_altered_receipt_hashes() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    for key in ["core_sha256", "inventory_sha256"] {
+        let bad = flip_digit(&file, key);
+        assert_eq!(
+            ex.m.import_offline_result(&bad),
+            Err(RF_G4.to_owned()),
+            "{key}"
+        );
+        assert_eq!(
+            refugium_view::create::sitting::offline::check_sitting_receipt(
+                &bad["core"],
+                &bad["receipt"],
+                "signet"
+            ),
+            Err(RF_G4.to_owned()),
+            "{key}"
+        );
+    }
+    let n = file["receipt"]["items"].as_array().unwrap().len();
+    assert_eq!(
+        refugium_view::create::sitting::offline::check_sitting_receipt(
+            &file["core"],
+            &file["receipt"],
+            "signet"
+        ),
+        Ok(n)
+    );
+    try_import(&mut ex.m, &file).unwrap();
 }
