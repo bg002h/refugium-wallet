@@ -36,7 +36,7 @@ use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
     CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
     CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge, CrSummaryRow,
-    CrTile, CrWarning, CreateBridge, PanelView,
+    CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -62,6 +62,8 @@ enum SaveTarget {
     Whole,
     Kit(usize),
     Registration,
+    /// "Print kit notes": the imported `core`'s `holders` text (DS-18).
+    Holders,
     /// Payload `x`'s kit payload plan (E6-5).
     Plan(usize),
 }
@@ -108,6 +110,10 @@ pub(crate) struct Ctl {
     drawn: Shownd,
     /// W2 phase A: "The sitting" section's controller state.
     sit: sitting::SittingUi,
+    /// The Open walk's page state: where the holder is inside one seed's screens.
+    walk_ui: create::walk_ui::WalkUi,
+    /// "Print kit notes" saved the text file: the line that says printing is the holder's to do.
+    kit_notes_saved: bool,
     kit_reader: crate::kit_readback::ReadbackHandle,
     public_kit_id: Option<String>,
     public_kit: Option<create::public_kit::PublicKit>,
@@ -275,6 +281,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
         sit: sitting::SittingUi::new(),
+        walk_ui: create::walk_ui::WalkUi::new(),
+        kit_notes_saved: false,
         kit_reader: crate::kit_readback::install(app),
         public_kit_id: None,
         public_kit: None,
@@ -293,6 +301,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_axis_below(create::menu::AXIS_BELOW.into());
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
+    wire_walk(app, &ctl);
+    wire_print_kit_notes(app, &ctl);
     sitting::wire(app, &ctl);
     phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
@@ -937,6 +947,100 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
+/// The Open walk's page (spec 3.3.2 to 3.3.7): shown at step 6 once a result is imported.
+fn draw_walk(
+    b: &crate::ui::CreateBridge<'_>,
+    m: &CreateModel,
+    ui: &create::walk_ui::WalkUi,
+    connected: bool,
+    kit_notes_saved: bool,
+) {
+    let Some(walk) = m.walk() else {
+        b.set_walk_open(false);
+        return;
+    };
+    let mut walk = walk.clone();
+    walk.set_connected(connected);
+    let v = ui.view(&walk, &[]);
+    let strs = |v: &[String]| -> ModelRc<SharedString> {
+        ModelRc::new(VecModel::from(
+            v.iter().map(|s| s.as_str().into()).collect::<Vec<SharedString>>(),
+        ))
+    };
+    b.set_walk_open(true);
+    b.set_print_kit_notes_reason(m.print_kit_notes_reason().unwrap_or_default().into());
+    b.set_print_kit_notes_label(
+        if kit_notes_saved {
+            "Print kit notes again"
+        } else {
+            "Print kit notes"
+        }
+        .into(),
+    );
+    b.set_print_kit_notes_note(
+        if kit_notes_saved {
+            create::texts::PRINT_REASON
+        } else {
+            ""
+        }
+        .into(),
+    );
+    b.set_walk_title(v.title.into());
+    b.set_walk_text(v.text.into());
+    b.set_walk_buttons(strs(&v.buttons));
+    b.set_walk_rows(ModelRc::new(VecModel::from(
+        v.rows
+            .iter()
+            .map(|r| CrWalkRow {
+                text: r.text.as_str().into(),
+                buttons: strs(&r.buttons),
+            })
+            .collect::<Vec<_>>(),
+    )));
+}
+
+/// "Print kit notes" (DS-18, ruling 12-09): printing is not part of this version, so the button
+/// opens the save dialog for the imported `core`'s `holders` text.
+fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>().on_print_kit_notes(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.model.print_kit_notes_reason().is_some() {
+                return;
+            }
+            let path = ctl.home.join(ctl.model.print_kit_notes_name());
+            ctl.save_open = true;
+            ctl.save_target = SaveTarget::Holders;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+}
+
+/// The Open walk's buttons: the press goes to `WalkUi::press`, then the walk's record is kept
+/// with the wallet by the next save.
+fn wire_walk(app: &AppWindow, ctl: &Shared) {
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>().on_walk_press(move |row, button| {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
+            if let (Some(walk), Ok(button)) = (ctl.model.walk_mut(), usize::try_from(button)) {
+                walk.set_connected(connected);
+                ctl.walk_ui
+                    .press(walk, &[], usize::try_from(row).ok(), button);
+            }
+        }
+        redraw(&w, &c);
+    });
+}
+
 /// After an Open (save/load SL-5): the path line call the loaded inputs need.
 pub(crate) fn start_due_path_call(app: &AppWindow, c: &Shared) {
     let due = {
@@ -1195,11 +1299,17 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
                 SaveTarget::Registration => ctl.model.save_registration(Path::new(&path), replace),
+                SaveTarget::Holders => ctl.model.save_holders(Path::new(&path), replace),
                 SaveTarget::Plan(x) => ctl.model.save_plan(x, Path::new(&path), replace),
             }
         };
         match result {
             SaveResult::Saved | SaveResult::NothingToSave => {
+                if matches!(ctl.save_target, SaveTarget::Holders)
+                    && matches!(result, SaveResult::Saved)
+                {
+                    ctl.kit_notes_saved = true;
+                }
                 ctl.save_open = false;
                 ctl.ask_replace = false;
                 ctl.save_message.clear();
@@ -2332,6 +2442,13 @@ fn draw(app: &AppWindow, c: &Shared) {
     let save_state = &ctl.save;
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
+        draw_walk(
+            &b,
+            m,
+            &ctl.walk_ui,
+            node.connected_to().is_some(),
+            ctl.kit_notes_saved,
+        );
         phone::draw(&b, m);
         late::draw(&b, m);
         late::draw_register(&b, m);

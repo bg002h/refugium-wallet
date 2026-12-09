@@ -727,3 +727,63 @@ fn overview_edge_indicators_fill_the_strip_when_it_is_narrow() {
         assert_eq!(b.w > 450.0, stacked, "width {w}: {b:?}");
     }
 }
+
+/// Pw41 (DS-18, ruling 12-09): "Print kit notes" saves the `holders` text of the imported `core`,
+/// byte for byte as `core` holds it, through the save dialog every text save uses, then shows
+/// "Printing is not part of this version: save the text file and print it." With no imported
+/// `core` the button is disabled and says why.
+#[test]
+fn dashboard_print_kit_notes_prints_the_core_holders_text() {
+    use mr_gui::ui::CreateBridge;
+    i_slint_backend_testing::init_no_event_loop();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 3200.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(refugium_node::fake::ScriptedCore::new().factory()),
+        std::rc::Rc::new(mr_gui::clock::InstantClock::new()),
+    );
+    app.show().unwrap();
+    let b = app.global::<CreateBridge>();
+    // The walk of an imported result (the model's own bytes), but no `core` kept.
+    let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(
+        common::walk_test_input(),
+    ));
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    assert_eq!(
+        b.get_print_kit_notes_reason().as_str(),
+        "Import the sitting result first.",
+        "disabled, with its reason, while no core is imported"
+    );
+    b.invoke_print_kit_notes();
+    assert!(!b.get_save_open(), "a disabled button opens nothing");
+    // The imported `core`'s holders text: not a text mr-gui could re-make.
+    let holders = "[\"holders text exactly as core holds it\",\n  {\"kit\": \"alice\"}]";
+    installed
+        .create
+        .with_model(&app, |m| m.keep_imported_holders(holders));
+    assert_eq!(b.get_print_kit_notes_reason().as_str(), "");
+    assert_eq!(b.get_print_kit_notes_label().as_str(), "Print kit notes");
+    b.invoke_print_kit_notes();
+    assert!(b.get_save_open(), "the save dialog opens");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("pw41");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("kit-notes.txt");
+    b.set_save_path(path.display().to_string().into());
+    b.invoke_save();
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        holders.as_bytes(),
+        "the saved bytes are the core's holders text"
+    );
+    assert_eq!(
+        b.get_print_kit_notes_note().as_str(),
+        "Printing is not part of this version: save the text file and print it."
+    );
+    assert!(!b.get_save_open());
+}

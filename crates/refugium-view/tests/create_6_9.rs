@@ -3684,3 +3684,62 @@ fn rv_receive_skip_sentence_added() {
         "under the condition, not instead of it"
     );
 }
+
+/// Ruling 12-09 on builder choice 4 (provisional, parked for Brian): a path with an empty key
+/// set is never counted and never lifts the limit, whatever is registered.
+#[test]
+fn rv_keyless_path_never_counts_and_never_lifts_the_limit() {
+    let keyless = wpath(&[&[]], false);
+    let alone = wrefuge("Alone", "A", vec![keyless.clone()]);
+    let mut w = Walk::new(winput(abc(), vec![alone]));
+    assert!(!w.limit_lifted(0), "nothing registered, nothing lifted");
+    w.answer_fp('A', true);
+    w.answer_addr('A', 0, true);
+    assert!(!w.limit_lifted(0), "a keyless path is not a way to spend");
+    assert!(w.needed(0, false).is_empty(), "and it names nobody needed");
+    // With a real path beside it, only the real path lifts the limit.
+    let both = wrefuge("Both", "AB", vec![keyless, wpath(&[&[1]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![both]));
+    w.answer_fp('A', true);
+    w.answer_addr('A', 0, true);
+    assert!(!w.limit_lifted(0), "seat 0 alone opens only the keyless path");
+    w.answer_fp('B', true);
+    w.answer_addr('B', 0, true);
+    assert!(w.limit_lifted(0), "the real path is covered");
+}
+
+/// The walk's page and its buttons (`WalkUi`): answers go to the walk, Back and Skip move inside
+/// one seed's screens, a refused match leaves them with the walk's own sentence.
+#[test]
+fn rv_walk_ui_buttons_answer_the_walk() {
+    use refugium_view::create::walk_ui::WalkUi;
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    let mut ui = WalkUi::new();
+    let at = |ui: &WalkUi, w: &Walk| ui.view(w, &[]);
+    assert_eq!(at(&ui, &w).title, "Connect your node");
+    let skip = at(&ui, &w).buttons.iter().position(|b| b == "Skip").unwrap();
+    ui.press(&mut w, &[], None, skip);
+    assert_eq!(w.record().node, "skipped");
+    assert_eq!(at(&ui, &w).title, "Signing devices");
+    let load = at(&ui, &w).rows[0]
+        .buttons
+        .iter()
+        .position(|b| b == "Load and register")
+        .unwrap();
+    ui.press(&mut w, &[], Some(0), load);
+    // OP-LOAD, then OP-FP: "It matches" answers the walk and moves on.
+    assert!(at(&ui, &w).buttons.contains(&"Back".to_owned()));
+    ui.press(&mut w, &[], None, 0);
+    assert_eq!(at(&ui, &w).buttons[0], "It matches");
+    ui.press(&mut w, &[], None, 0);
+    assert!(w.record().devices.iter().any(|d| d.letter == 'A' && d.fp_matched));
+    // Back returns one screen, and Back from the first leaves the seed's screens.
+    let back = at(&ui, &w).buttons.iter().position(|b| b == "Back").unwrap();
+    ui.press(&mut w, &[], None, back);
+    assert_eq!(at(&ui, &w).buttons[0], "It matches");
+    // "It does not match" leaves with the walk's own sentence and clears the count.
+    ui.press(&mut w, &[], None, 1);
+    assert!(at(&ui, &w).text.starts_with("This device does not hold seed A"));
+    assert!(!w.record().devices.iter().any(|d| d.fp_matched));
+}

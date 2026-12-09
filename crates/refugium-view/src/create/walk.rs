@@ -821,6 +821,10 @@ impl Walk {
 
     /// The path counts: covered by counted seeds, time locks ignored (D20).
     fn covered(&self, refuge: usize, path: &WalkPath) -> bool {
+        if path.keys.is_empty() {
+            // Ruling 12-09: a keyless path is never counted (provisional, parked for Brian).
+            return false;
+        }
         let c = |s: &u8| self.seat_counted(refuge, *s);
         match &path.quorum {
             Quorum::Sets(v) => v.iter().any(|set| set.iter().all(c)),
@@ -837,6 +841,9 @@ impl Walk {
     /// For each way to complete the path without the phone wallet: the uncounted seeds it still
     /// needs, in seat order. Empty when every way needs the phone wallet.
     fn candidates(&self, refuge: usize, path: &WalkPath) -> Vec<Vec<char>> {
+        if path.keys.is_empty() {
+            return Vec::new();
+        }
         let letters = &self.input.refuges[refuge].seat_letters;
         let uncounted = |seats: &[u8]| -> Vec<char> {
             let mut out: Vec<char> = Vec::new();

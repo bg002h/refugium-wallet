@@ -53,6 +53,12 @@ export struct CrChoice {
     selected: bool,
 }
 
+/// One row of the Open walk page (a device, a phone account): its text and buttons.
+export struct CrWalkRow {
+    text: string,
+    buttons: [string],
+}
+
 export struct CrLetter {
     letter: string,
     on: bool,
@@ -629,6 +635,19 @@ export global CreateBridge {
     callback approve-offline();
     in property <bool> offline-return;
     in property <bool> wallet-sitting;
+    // The Open walk (spec 3.3.2 to 3.3.7): shown at step 6 once a result is imported.
+    in property <bool> walk-open;
+    in property <string> walk-title;
+    in property <string> walk-text;
+    in property <[CrWalkRow]> walk-rows;
+    in property <[string]> walk-buttons;
+    // The row (-1: the page) and the button pressed.
+    callback walk-press(int, int);
+    // "Print kit notes" (DS-18): saves the imported result's holders text; its reason when disabled.
+    in property <string> print-kit-notes-reason;
+    in property <string> print-kit-notes-label;
+    in property <string> print-kit-notes-note;
+    callback print-kit-notes();
     in property <bool> result-present;
     in property <string> result-check;
     callback confirm-result-check();
@@ -2569,6 +2588,46 @@ component HeldApproval inherits VerticalLayout {
     }
 }
 
+// The Open walk's page (spec 3.3.2 to 3.3.7, DS-22): the title, the text, the rows with their
+// buttons, then the page's own buttons. What each button does is `WalkUi::press`.
+component WalkStep inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    SectionTitle { text: CreateBridge.walk-title; }
+    if CreateBridge.walk-text != "": Body { text: CreateBridge.walk-text; }
+    for r[ri] in CreateBridge.walk-rows: VerticalLayout {
+        spacing: Theme.sp-8;
+        Body { text: r.text; }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            for b[bi] in r.buttons: IceButton {
+                label: b;
+                clicked => { CreateBridge.walk-press(ri, bi); }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        alignment: start;
+        IceButton {
+            label: CreateBridge.print-kit-notes-label;
+            enabled: CreateBridge.print-kit-notes-reason == "";
+            clicked => { CreateBridge.print-kit-notes(); }
+        }
+    }
+    if CreateBridge.print-kit-notes-reason != "": Body { text: CreateBridge.print-kit-notes-reason; }
+    if CreateBridge.print-kit-notes-note != "": Body { text: CreateBridge.print-kit-notes-note; }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        alignment: start;
+        for b[bi] in CreateBridge.walk-buttons: IceButton {
+            label: b;
+            primary: bi == 0;
+            clicked => { CreateBridge.walk-press(-1, bi); }
+        }
+    }
+}
+
 component SittingControls inherits VerticalLayout {
         VerticalLayout {
             spacing: Theme.sp-8;
@@ -4148,7 +4207,8 @@ export component CreateScreen inherits Rectangle {
                                 Body { text: "Create and verify your backups in the sitting. When the verified wallet returns, complete the checks below."; }
                                 SittingControls { }
                             }
-                            if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo && !CreateBridge.walk-open: Step5 { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo && CreateBridge.walk-open: WalkStep { }
                             if CreateBridge.step == 6 && !CreateBridge.bmo: EngraveStep { }
                             if CreateBridge.step == 7 && !CreateBridge.bmo: ClosingStep { }
                             if CreateBridge.step == 7 && CreateBridge.bmo: EngraveStep { }

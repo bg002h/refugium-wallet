@@ -1274,3 +1274,47 @@ fn walk1205_p2_kit_file_name_drops_the_repeated_token() {
     assert_eq!(set.len(), 16, "{name}");
     assert_eq!(tail, "creator", "{name}");
 }
+
+/// Pw43 (DS-22, 3.3.3): every walk screen carries Skip; each of a seed's screens carries Back
+/// and Skip. The buttons are the page's own, pressed through the real `walk-press` callback.
+#[test]
+fn open_walk_screens_have_skip_and_back() {
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    let b = app.global::<CreateBridge>();
+    let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(
+        common::walk_test_input(),
+    ));
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    let buttons = |app: &AppWindow| -> Vec<String> {
+        let b = app.global::<CreateBridge>();
+        Model::iter(&b.get_walk_buttons()).map(|s| s.to_string()).collect()
+    };
+    let index = |app: &AppWindow, name: &str| -> i32 {
+        i32::try_from(buttons(app).iter().position(|l| l == name).unwrap_or_else(|| {
+            panic!("no {name} button among {:?}", buttons(app))
+        }))
+        .unwrap()
+    };
+    // The scripted node is connected: the walk starts at Signing devices, which carries Skip.
+    assert_eq!(b.get_walk_title().as_str(), "Signing devices");
+    assert!(buttons(&app).contains(&"Skip".to_owned()), "Signing devices");
+    // Seed A's screens: press the first device row's Load and register, then walk its screens.
+    let load = Model::iter(&b.get_walk_rows())
+        .next()
+        .and_then(|r| Model::iter(&r.buttons).position(|l| l == "Load and register"))
+        .expect("seed A's row offers Load and register");
+    b.invoke_walk_press(0, i32::try_from(load).unwrap());
+    for step in 0..5 {
+        let seen = buttons(&app);
+        assert!(seen.contains(&"Skip".to_owned()), "seed screen {step}: {seen:?}");
+        assert!(seen.contains(&"Back".to_owned()), "seed screen {step}: {seen:?}");
+        b.invoke_walk_press(-1, index(&app, "Skip"));
+    }
+    // Back at Signing devices, Skip moves on: Test receive and spend carries Skip too.
+    b.invoke_walk_press(-1, index(&app, "Skip"));
+    assert_eq!(b.get_walk_title().as_str(), "Test receive and spend");
+    assert!(buttons(&app).contains(&"Skip".to_owned()), "Test receive and spend");
+}

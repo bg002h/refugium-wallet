@@ -961,3 +961,43 @@ pub fn result_for(a: &serde_json::Value, text: &str) -> serde_json::Value {
             "format":"refugium-offline-result-2","receipt":{}})
     }
 }
+
+/// A small card for the Open walk's rows: seeds A, B and C (a phone wallet is not part of it)
+/// and one refuge any one of A and B can spend (RW-2 group C).
+pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
+    use refugium_view::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
+    use mr_codec::paths::Quorum;
+    let seed = |letter: char, person: &str| WalkSeed {
+        letter,
+        person: person.to_owned(),
+        label: format!("Seed {letter}"),
+        fp: "0123abcd".to_owned(),
+        root: None,
+        brought: false,
+        passphrase: false,
+    };
+    WalkInput {
+        seeds: vec![seed('A', "Ann"), seed('B', "Bo"), seed('C', "Cy")],
+        refuges: vec![WalkRefuge {
+            name: "Savings".to_owned(),
+            epoch: 0,
+            seat_letters: vec!['A', 'B', 'C'],
+            first_address: "tb1qexample".to_owned(),
+            paths: vec![WalkPath {
+                quorum: Quorum::Sets(vec![[0u8].into(), [1u8].into()]),
+                keys: [0u8, 1].into(),
+                locked: false,
+            }],
+        }],
+        hot: None,
+        phone_label: None,
+        connected: false,
+        skip: false,
+        network: "signet".to_owned(),
+    }
+}
+
+/// The Open walk as the model keeps it, as saved bytes (input, record).
+pub fn walk_bytes(w: &refugium_view::create::walk::Walk) -> (Vec<u8>, Vec<u8>) {
+    (w.input().to_bytes(), w.record().to_bytes())
+}

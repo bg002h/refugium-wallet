@@ -29,6 +29,8 @@ const RF_G7: &str =
 const RF_G8: &str = "The local wallet settings changed after approval.";
 /// OP-OK's closing sentence (spec 3.3.1), after the counts and the passphrase line.
 const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+/// Why "Print kit notes" is disabled (RW-2 E ruling 12-09: the wording is the builder's).
+pub const PRINT_KIT_NOTES_REASON: &str = "Import the sitting result first.";
 /// OP-SKIP (spec 3.3.1).
 const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
 /// OP-SKIP's line under each seat.
@@ -908,6 +910,51 @@ impl CreateModel {
         self.sitting.import_skipped.then(|| OP_SKIP_SEAT.to_owned())
     }
 
+    /// "Print kit notes" (DS-18): why the button is disabled, `None` when it works. Only an
+    /// imported `core` has the holders text it saves.
+    #[must_use]
+    pub fn print_kit_notes_reason(&self) -> Option<&'static str> {
+        self.sitting
+            .holders
+            .is_none()
+            .then_some(PRINT_KIT_NOTES_REASON)
+    }
+
+    /// The default file name of the dialog "Print kit notes" opens: the card's set id names it.
+    #[must_use]
+    pub fn print_kit_notes_name(&self) -> String {
+        format!(
+            "kit-notes-{}.txt",
+            self.minted().map_or("holders", |m| m.set_id.as_str())
+        )
+    }
+
+    /// A wallet reopened from a saved item keeps no `core`; a caller that holds the imported
+    /// result's `holders` text (the import itself, and the GUI rows that stand in for it) gives
+    /// it here, verbatim.
+    pub fn keep_imported_holders(&mut self, holders: &str) {
+        self.sitting.holders = Some(holders.to_owned());
+    }
+
+    /// "Save" in the Print kit notes dialog: the imported `core`'s `holders` text, byte for byte,
+    /// to `path` through the private-file writer every text save uses. Nothing is written without
+    /// an imported `core`.
+    pub fn save_holders(&mut self, path: &std::path::Path, replace: bool) -> crate::create::SaveResult {
+        let Some(text) = self.sitting.holders.as_deref() else {
+            return crate::create::SaveResult::NothingToSave;
+        };
+        if !replace && path.exists() {
+            return crate::create::SaveResult::AskReplace;
+        }
+        match crate::saveload::file::write_private(path, text.as_bytes()) {
+            Ok(()) => crate::create::SaveResult::Saved,
+            Err(e) => crate::create::SaveResult::Failed(crate::create::save_failed(
+                &path.display().to_string(),
+                &e.to_string(),
+            )),
+        }
+    }
+
     /// The Open walk of an imported result (spec 3.3.2), `None` before an import.
     #[must_use]
     pub fn walk(&self) -> Option<&crate::create::walk::Walk> {
@@ -1189,6 +1236,7 @@ impl CreateModel {
         next.current = next.after_mint_step();
         next.sitting.import_banner = Some(banner);
         next.sitting.import_skipped = skipped;
+        next.sitting.holders = packet["holders"].as_str().map(str::to_owned);
         // The Open walk (spec 3.3.2): a receipt or card the walk cannot be read from leaves no
         // walk; the import itself stands.
         next.sitting.walk = Self::walk_input(

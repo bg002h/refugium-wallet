@@ -2343,3 +2343,43 @@ fn approve_note_names_the_saved_file() {
     );
     assert!(b.get_approve_note().contains("This approval is saved in pw14.refugium. After the sitting, open that file: it finds the result by itself."));
 }
+
+/// R35 (RW-2 C): the Open walk reopens at the first screen neither done nor skipped, never
+/// at screen 1 and never at a skipped screen. The holder answers through the page's own
+/// buttons (`walk-press`); the walk's kept bytes are what a saved wallet holds, and a second
+/// window resumes from them.
+#[test]
+fn rv_open_walk_resumes_after_close() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    let kept = common::kept_create();
+    let (input, record) = common::walk_bytes(&create::walk::Walk::new(common::walk_test_input()));
+    kept.with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    assert!(b.get_walk_open(), "an imported wallet shows the Open walk");
+    // The scripted node is connected, so there is no node screen: the walk starts at Signing devices.
+    assert_eq!(b.get_walk_title().as_str(), "Signing devices", "a new walk starts at screen 1");
+    let press = |name: &str| {
+        let i = slint::Model::iter(&b.get_walk_buttons())
+            .position(|l| l == name)
+            .unwrap_or_else(|| panic!("no {name} button"));
+        b.invoke_walk_press(-1, i32::try_from(i).unwrap());
+    };
+    press("Skip");
+    assert_eq!(b.get_walk_title().as_str(), "Test receive and spend");
+    press("Skip");
+    let third = b.get_walk_title().to_string();
+    assert_eq!(third, "Finish");
+    // Close and reopen: the kept bytes of the walk, in a new window.
+    let bytes = kept.with_model(&app, |m| m.walk_bytes().expect("the walk has bytes"));
+    drop(app);
+    let sc2 = script();
+    let app2 = minted(&sc2);
+    let b2 = app2.global::<CreateBridge>();
+    common::kept_create().with_model(&app2, |m| assert!(m.resume_walk(&bytes.0, &bytes.1)));
+    assert_eq!(
+        b2.get_walk_title().to_string(),
+        third,
+        "not screen 1, and no skipped screen again"
+    );
+}
