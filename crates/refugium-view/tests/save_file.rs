@@ -9788,6 +9788,29 @@ fn sl_old_create_draft_refused_with_text() {
     }
 }
 
+/// SH-0 / RF-G9b (D15, DS-23, PARK-2): a finished setup the old Mint made is not continued; the
+/// question shows RF-G9b with Continue off and "Open in Restore" on, and the file's bytes are
+/// the same after.
+#[test]
+fn sl_old_finished_setup_shows_keep_plates() {
+    assert!(texts::RF_G9B.starts_with("This Refugium was set up by an earlier version"));
+    assert!(texts::RF_G9B.ends_with("open it in Restore to watch it."));
+    let mut m = example();
+    let (svc, path) = minted_file("rf-g9b", &mut m);
+    let before = fs::read(&path).unwrap();
+    let (mut session, mut create, mut restore) = open_asked(&svc, &path);
+    assert_eq!(session.reopen_message(), Some(texts::RF_G9B));
+    let b = session.reopen_buttons();
+    assert!((b.continue_enabled, b.restore_enabled, b.back_enabled) == (false, true, true));
+    assert!(session.press_continue().is_none(), "Continue stays off");
+    assert!(!session.item_open(), "no item is open");
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
+    assert!(session.open_in_restore(&mut restore), "Open in Restore");
+    assert_eq!(restore.current_step(), 3);
+    session.close();
+    assert_eq!(fs::read(&path).unwrap(), before, "the file changed");
+}
+
 // restored imports (RW-1 port)
 use refugium_view::create::Consent;
 use refugium_view::create::Entry;

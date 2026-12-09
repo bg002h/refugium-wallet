@@ -6802,6 +6802,36 @@ fn s4_rail_ten_steps() {
     assert_eq!(p.kicker_spoken(3), "Step 3 of 10");
 }
 
+/// DS-1: the kicker reads "STEP <n> OF 6" and the rail is Start, People and roles, Refuges,
+/// Seeds, Sitting, Open (six steps, every Shape).
+#[test]
+fn rv_kicker_six_steps_and_rail_titles() {
+    for m in [CreateModel::new(), {
+        let mut b = CreateModel::new();
+        assert!(b.choose_build_my_own());
+        b
+    }] {
+        let rail = m.rail();
+        let titles: Vec<&str> = rail.iter().map(|r| r.title).collect();
+        assert_eq!(
+            titles,
+            [
+                "Start",
+                "People and roles",
+                "Refuges",
+                "Seeds",
+                "Sitting",
+                "Open"
+            ]
+        );
+        let numerals: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
+        assert_eq!(numerals, ["1", "2", "3", "4", "5", "6"]);
+        assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 6");
+        assert_eq!(m.kicker(6), "CREATE A REFUGIUM · STEP 6 OF 6");
+        assert_eq!(m.kicker_spoken(3), "Step 3 of 6");
+    }
+}
+
 #[test]
 fn s4_action_bar_texts() {
     let mut m = CreateModel::new();

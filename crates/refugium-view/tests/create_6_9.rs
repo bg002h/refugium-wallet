@@ -3702,7 +3702,10 @@ fn rv_keyless_path_never_counts_and_never_lifts_the_limit() {
     let mut w = Walk::new(winput(abc(), vec![both]));
     w.answer_fp('A', true);
     w.answer_addr('A', 0, true);
-    assert!(!w.limit_lifted(0), "seat 0 alone opens only the keyless path");
+    assert!(
+        !w.limit_lifted(0),
+        "seat 0 alone opens only the keyless path"
+    );
     w.answer_fp('B', true);
     w.answer_addr('B', 0, true);
     assert!(w.limit_lifted(0), "the real path is covered");
@@ -3718,7 +3721,11 @@ fn rv_walk_ui_buttons_answer_the_walk() {
     let mut ui = WalkUi::new();
     let at = |ui: &WalkUi, w: &Walk| ui.view(w, &[]);
     assert_eq!(at(&ui, &w).title, "Connect your node");
-    let skip = at(&ui, &w).buttons.iter().position(|b| b == "Skip").unwrap();
+    let skip = at(&ui, &w)
+        .buttons
+        .iter()
+        .position(|b| b == "Skip")
+        .unwrap();
     ui.press(&mut w, &[], None, skip);
     assert_eq!(w.record().node, "skipped");
     assert_eq!(at(&ui, &w).title, "Signing devices");
@@ -3733,13 +3740,59 @@ fn rv_walk_ui_buttons_answer_the_walk() {
     ui.press(&mut w, &[], None, 0);
     assert_eq!(at(&ui, &w).buttons[0], "It matches");
     ui.press(&mut w, &[], None, 0);
-    assert!(w.record().devices.iter().any(|d| d.letter == 'A' && d.fp_matched));
+    assert!(
+        w.record()
+            .devices
+            .iter()
+            .any(|d| d.letter == 'A' && d.fp_matched)
+    );
     // Back returns one screen, and Back from the first leaves the seed's screens.
-    let back = at(&ui, &w).buttons.iter().position(|b| b == "Back").unwrap();
+    let back = at(&ui, &w)
+        .buttons
+        .iter()
+        .position(|b| b == "Back")
+        .unwrap();
     ui.press(&mut w, &[], None, back);
     assert_eq!(at(&ui, &w).buttons[0], "It matches");
     // "It does not match" leaves with the walk's own sentence and clears the count.
     ui.press(&mut w, &[], None, 1);
-    assert!(at(&ui, &w).text.starts_with("This device does not hold seed A"));
+    assert!(
+        at(&ui, &w)
+            .text
+            .starts_with("This device does not hold seed A")
+    );
     assert!(!w.record().devices.iter().any(|d| d.fp_matched));
+}
+
+/// 3.3.9 (DS-1, D1, D4, D6, D13, D14, D18): the pages dropped after the hand-back are not
+/// reachable. The rail has six steps; steps 7 to 10 do not open, even on a Minted card; no
+/// rail or page title names a dropped page.
+#[test]
+fn rv_dropped_pages_absent() {
+    let dropped = [
+        "Check and mint",
+        "Backup kits",
+        "Plate plan",
+        "Engrave",
+        "Closing sitting",
+        "Backup status",
+        "Register signers",
+        "First address",
+    ];
+    for mut m in [bmo_minted(), preset_minted()] {
+        assert_eq!(m.rail().len(), 6, "six steps");
+        for n in 7..=10u8 {
+            assert!(!m.open_step(n), "step {n} opens");
+        }
+        for item in m.rail() {
+            assert!(!dropped.contains(&item.title), "rail: {}", item.title);
+        }
+        for n in 1..=6u8 {
+            assert!(
+                !dropped.contains(&m.page_title(n)),
+                "page {n}: {}",
+                m.page_title(n)
+            );
+        }
+    }
 }
