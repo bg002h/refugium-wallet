@@ -1,5 +1,5 @@
 //! Build my own's step 3 checks (S4-6): the card warnings A, B and D, and the
-//! refuges gate's items 1 to 13.
+//! refuges gate's items 1 to 14.
 
 use std::collections::HashMap;
 
@@ -16,6 +16,8 @@ use crate::dashboard::format::wait_text;
 pub const MAX_SEEDS: usize = 16;
 /// The most seats one card holds (S4-6 item 13).
 pub const MAX_SEATS: usize = 32;
+/// The most spending paths one refuge holds (RF-S3, item 14).
+pub const MAX_PATHS: usize = 16;
 /// The height items 11 and 12 build their blocks and templates at; neither the
 /// equality nor the path count depends on it (S4-6 item 12, architect s4-build-choices-4 Q3).
 const GATE_HEIGHT: u64 = 0;
@@ -423,6 +425,22 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             None,
             None,
         ));
+    }
+    // RF-S3 (CAP F-1): a refuge holds at most 16 spending paths as the Refuges page lists
+    // them, one unit each; the codec refuses more.
+    for r in &refuges {
+        let n = r.paths.len();
+        if n > MAX_PATHS {
+            v.push(item(
+                14,
+                format!(
+                    "{} has {n} spending paths, and a refuge holds at most 16: remove a spending path, or move some to a new refuge.",
+                    r.name
+                ),
+                Some(r.id),
+                None,
+            ));
+        }
     }
     v.sort_by_key(|i| i.n);
     v

@@ -6,13 +6,11 @@ use super::menu::derive::{Seats, template};
 use super::menu::path::PathKind;
 use super::menu::plane::{MAX_REFUGES, Plane};
 use super::menu::{self, Band, RefugeId};
-use super::{CreateModel, Entry, RowId, preset_entry};
+use super::{CreateModel, Entry, RowId};
 use crate::dashboard::format::Dating;
 use refugium_node::node::{Node, NodeState};
 
-/// WORDING FH-26: add disabled for a preset the plane cannot express (the text lives in
-/// `saveload::texts`; this is the same constant).
-pub use crate::saveload::texts::{FH_18 as DELETE_LAST_REASON, FH_26 as PRESET_CANNOT_ADD};
+pub use crate::saveload::texts::FH_18 as DELETE_LAST_REASON;
 
 /// One row of the overview: a refuge (a preset draft has one row, `id` `None`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -259,39 +257,34 @@ impl CreateModel {
         Some(template(r, &seats, 0, 0, 0))
     }
 
-    /// The presets the plane cannot express exactly: they are not offered in the add dialog.
-    pub fn presets_not_offered(&self) -> Vec<&'static str> {
+    /// The presets the add dialog offers: each preset not yet in the Shape (DS-2).
+    fn presets_to_add(&self) -> Vec<&'static str> {
         self.offered_presets()
             .into_iter()
             .filter(|p| {
-                Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t)
+                !self.plane.refuges.iter().any(|r| r.catalog == Some(*p))
+                    && !(self.entry == Entry::Preset && self.preset_names().any(|n| n == *p))
             })
             .collect()
     }
 
-    /// Why "+ Add a refuge" is disabled, the first that applies: a preset draft whose preset
-    /// the plane cannot express (FH-26), the cap (CAP_REASON).
+    /// Why "+ Add a refuge" is disabled: the cap (CAP_REASON). A preset draft counts the
+    /// refuges its presets make.
     pub fn add_gate(&self) -> Option<&'static str> {
-        if self.entry == Entry::Preset {
-            // A preset draft converts only when its preset is expressible: none is.
-            return self
-                .preset
-                .is_none_or(|p| {
-                    Self::preset_plane_text(p).as_deref() != preset_entry(p).map(|(_, t, _)| *t)
-                })
-                .then_some(PRESET_CANNOT_ADD);
-        }
-        (self.plane.ids().len() >= MAX_REFUGES).then_some(menu::CAP_REASON)
+        let n = if self.entry == Entry::Preset {
+            self.preset_names().count()
+        } else {
+            self.plane.ids().len()
+        };
+        (n >= MAX_REFUGES).then_some(menu::CAP_REASON)
     }
 
-    /// Stage 2's choices: the presets the plane expresses, Build my own, then a copy of each
+    /// Stage 2's choices: each preset not yet in the Shape, Build my own, then a copy of each
     /// refuge in plane order.
     pub fn add_choices(&self) -> Vec<StartFrom> {
-        let not = self.presets_not_offered();
         let mut v: Vec<StartFrom> = self
-            .offered_presets()
+            .presets_to_add()
             .into_iter()
-            .filter(|p| !not.contains(p))
             .map(StartFrom::Preset)
             .collect();
         v.push(StartFrom::BuildMyOwn);
@@ -325,15 +318,15 @@ impl CreateModel {
         if let Some(t) = self.plane.name_check(name, None) {
             return Err(t);
         }
+        if self.entry == Entry::Preset {
+            // A preset draft becomes its refuges first, as the sitting wizard does.
+            self.materialize_preset()
+                .ok_or_else(|| "Unknown preset.".to_owned())?;
+        }
         let id = match from {
             StartFrom::BuildMyOwn => self.plane.add_named(band, name),
             StartFrom::Copy(src) => self.plane.copy_refuge(src, name),
-            StartFrom::Preset(p) => {
-                if self.presets_not_offered().contains(&p) {
-                    return Err(PRESET_CANNOT_ADD.to_owned());
-                }
-                None
-            }
+            StartFrom::Preset(p) => self.add_preset_refuge(p, band, name),
         };
         let id = id.ok_or_else(|| menu::CAP_REASON.to_owned())?;
         self.plane_changed();

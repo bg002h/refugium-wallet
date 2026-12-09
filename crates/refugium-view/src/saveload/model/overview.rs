@@ -684,11 +684,8 @@ impl SaveSession {
         if let Some(why) = self.add_gate(create) {
             return Err(why);
         }
-        let from = create
-            .add_choices()
-            .into_iter()
-            .next()
-            .unwrap_or(StartFrom::BuildMyOwn);
+        // Build my own is the choice shown first picked, as before presets were offered.
+        let from = StartFrom::BuildMyOwn;
         self.add = Some(AddDialog {
             stage: AddStage::Name,
             name: create.default_new_name(),
