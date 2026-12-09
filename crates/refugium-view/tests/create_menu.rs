@@ -8519,7 +8519,6 @@ fn offline_replacement_notice_names_a_preset_lock() {
     );
 }
 
-#[allow(dead_code)]
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;

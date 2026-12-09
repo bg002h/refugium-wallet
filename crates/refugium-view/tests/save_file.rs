@@ -11136,7 +11136,6 @@ fn fh_s1i3_preset_row_no_false_wait() {
     );
 }
 
-#[allow(dead_code)]
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;

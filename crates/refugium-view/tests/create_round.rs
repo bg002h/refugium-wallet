@@ -2803,7 +2803,7 @@ fn same_seed_fixture(preset: &str) -> CreateModel {
     }
     m.set_sibling_tick(true);
     for (seat, word) in ["bacon", "flag", "gas", "zebra"].into_iter().enumerate() {
-        m.edit_key(seat, &menu_records::record(word, seat as u32));
+        m.edit_key(seat, menu_records::record(word, seat as u32));
     }
     m
 }
@@ -5349,7 +5349,6 @@ fn h14_a_refused_re_mint_keeps_mint_offered_after_a_retick() {
     assert_eq!((b.label.as_str(), b.enabled), ("Mint", true));
 }
 
-#[allow(dead_code)]
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
