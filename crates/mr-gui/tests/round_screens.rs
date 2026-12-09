@@ -7371,10 +7371,6 @@ fn create_remint_refused_on_screen() {
 
 // ---- Walk-2 PR 3, S9: step 5's screen and the bar's Save (D24-E28) ---------
 
-const C_HEIR: Color = Color::from_rgb_u8(0xC9, 0xB6, 0xF2);
-const C_LINE: Color = Color::from_rgb_u8(0x16, 0x29, 0x4A);
-const C_TILE_TEXT: Color = Color::from_rgb_u8(0x1D, 0x2A, 0x3C);
-
 /// The kit cards on screen, in reading order.
 fn kit_cards(app: &AppWindow) -> Vec<ElementHandle> {
     let mut v: Vec<ElementHandle> =
@@ -7396,18 +7392,6 @@ fn inside(inner: (f32, f32, f32, f32), outer: (f32, f32, f32, f32)) -> bool {
         && inner.1 >= outer.1 - 0.5
         && inner.0 + inner.2 <= outer.0 + outer.2 + 0.5
         && inner.1 + inner.3 <= outer.1 + outer.3 + 0.5
-}
-
-/// The tiles drawn inside `area`: (x, y, w, h) of each `PlateTile`, in
-/// reading order.
-fn tiles_in(app: &AppWindow, area: (f32, f32, f32, f32)) -> Vec<(f32, f32, f32, f32)> {
-    let mut v: Vec<(f32, f32, f32, f32)> =
-        ElementHandle::find_by_element_type_name(app, "PlateTile")
-            .map(|e| rect_of(&e))
-            .filter(|r| inside(*r, area))
-            .collect();
-    v.sort_by(|a, b| a.0.total_cmp(&b.0));
-    v
 }
 
 /// Step 5 of `app` (Minted), at `width` x `height`.
