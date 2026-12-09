@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(unix)]
 
+use crate::common;
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -540,6 +542,7 @@ fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(&mut m, v, &[a, b], PathKind::Multisig);
     add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    common::grow_non_cosigners(&mut m);
     m.set_platform(platform);
     if phone {
         assert!(m.set_phone_wallet(true));

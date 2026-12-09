@@ -131,6 +131,14 @@ fn example() -> Ex {
     let vault = m.add_refuge(Band::Vault).unwrap();
     add_path(&mut m, vault, &[a, b], PathKind::Multisig);
     add_path(&mut m, vault, &[c], PathKind::PrimaryHeir);
+    // SH-4 makes every seed default to W2_S_01 (drawn in the sitting). These rows are about
+    // the root (grown seeds, `make grown root 1`), so the fixture sets Grown explicitly on the
+    // Creator's seed and the Heir's seed, as the defaults of the earlier Template did.
+    for s in m.build_seeds() {
+        if s.kind != SeedKind::Cosigner {
+            assert!(m.set_seed_make(s, Make::Grown));
+        }
+    }
     Ex { m, a, b, c, vault }
 }
 
@@ -177,11 +185,13 @@ fn w2_make_defaults() {
     add_path(&mut ex.m, vault, &[d], PathKind::SecondaryHeir);
     let m = &ex.m;
     let make = |s| m.seed_make(s);
-    assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
-    assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
+    // SH-4: a seed added after the fixture's own settings starts drawn (W2_S_01), every kind.
     assert_eq!(make(seed(b, SeedKind::Cosigner)), Some(Make::Draws));
     assert_eq!(make(seed(d, SeedKind::Cosigner)), Some(Make::Draws));
-    assert_eq!(make(seed(d, SeedKind::Heir)), Some(Make::Grown));
+    assert_eq!(make(seed(d, SeedKind::Heir)), Some(Make::Draws));
+    // The fixture set these two to Grown by hand and they stay so.
+    assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
+    assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
 }
 
 #[test]
@@ -309,6 +319,7 @@ fn w2_plate_count() {
     let (a, vault) = (ex.a, ex.vault);
     let _ = bob;
     add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
+    assert!(ex.m.set_seed_make(seed(a, SeedKind::Emergency), Make::Grown));
     assert_eq!(
         line(&ex.m),
         "Blank plates for the sitting: 3 (1 root plate, 2 seed plates)."
@@ -689,6 +700,12 @@ fn w2p_brought_moves_onto_a() {
     }
     let h = person(&mut m, "H", &[Role::Heir]);
     add_path(&mut m, v, &[h], PathKind::SecondaryHeir);
+    for s in m.build_seeds() {
+        if s.kind != SeedKind::Cosigner {
+            // The seed holding letter A cannot be grown (STOP-Q1); it stays drawn.
+            let _ = m.set_seed_make(s, Make::Grown);
+        }
+    }
     let seeds = m.build_seeds();
     let on_a = *seeds
         .iter()

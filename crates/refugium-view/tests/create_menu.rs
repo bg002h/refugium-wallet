@@ -746,6 +746,7 @@ fn s4_path_summaries() {
         .iter()
         .map(|(who, k)| add_path(m, v, who, *k))
         .collect();
+    grow_non_cosigners(m);
     let want = [
         "Spending path 1: Multisig: Alice alone, any time. With the applicable root and child passphrases, root 1 (Alice) can sign for Alice. Once this path opens, the root alone meets the threshold.",
         "Spending path 2: Emergency key: Alice's emergency key alone, 61,215 blocks (382 to 468 days) after each deposit. With the applicable root and child passphrases, root 1 (Alice) can sign for Alice. Once this path opens, the root alone meets the threshold.",
@@ -3364,11 +3365,25 @@ fn s2_picker_sanitising_reason_and_editor() {
     assert_eq!(m.editor_open(), None);
 }
 
+/// A row about the root's custody sentences: every seed but a Co-signer's is set to Grown (SH-4
+/// makes the default W2_S_01, so these rows ask for the root).
+fn grow_non_cosigners(m: &mut CreateModel) {
+    for s in m.build_seeds() {
+        if s.kind != SeedKind::Cosigner {
+            assert!(
+                m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Grown),
+                "this row is about grown seeds"
+            );
+        }
+    }
+}
+
 #[test]
 fn s2_second_refuge_rows_numbers_and_templates() {
     let ex = example();
     let (mut m, a, v) = (ex.m, ex.a, ex.vault);
     let before = m.template_text(v, G4_TIP);
+    grow_non_cosigners(&mut m);
     assert_eq!(before, VAULT_TEMPLATE);
     let e = m.add_refuge(Band::Everyday).unwrap();
     let pe = add_path(&mut m, e, &[a], PathKind::Multisig);
@@ -6366,18 +6381,16 @@ fn rv_seed_radios_have_no_record() {
         let choices = ex.m.seed_make_choices(s);
         let labels: Vec<&str> = choices.iter().map(|c| c.label).collect();
         assert_eq!(labels, [tx::W2_S_01, tx::W2_S_02, tx::W2_S_03], "{s:?}");
-        if s.kind == SeedKind::Cosigner {
-            let chosen: Vec<&str> = choices
-                .iter()
-                .filter(|c| c.chosen)
-                .map(|c| c.label)
-                .collect();
-            assert_eq!(
-                chosen,
-                [tx::W2_S_01],
-                "W2_S_01 is the Co-signer seed's default: {s:?}"
-            );
-        }
+        let chosen: Vec<&str> = choices
+            .iter()
+            .filter(|c| c.chosen)
+            .map(|c| c.label)
+            .collect();
+        assert_eq!(
+            chosen,
+            [tx::W2_S_01],
+            "W2_S_01 is every seed's default: {s:?}"
+        );
     }
 }
 
@@ -7673,13 +7686,12 @@ fn s5_page_parts_order() {
         ex.m.step4_page()
             .expect("a Build my own card has the S5 parts");
     assert_eq!(page.intro, STEP4_INTRO);
-    // W2-1 with the example's defaults (every seed made in the sitting).
+    // W2-1 with the example's defaults (SH-4: every seed drawn in the sitting, so no root part).
     assert_eq!(
         page.headings,
         [
             "Letters and key order",
             "Your seeds",
-            "The root",
             "Phone wallet",
             "Plates",
             "The sitting",

@@ -795,6 +795,18 @@ pub fn plane_preset_example_kept(app: &mr_gui::ui::AppWindow) {
     plane_preset_example(app, &kept_create());
 }
 
+/// SH-4 makes every seed default to W2_S_01 (drawn in the sitting). Fixtures whose plan and
+/// hand-back bytes are about the root (`make grown root 1`) set Grown on every seed but a
+/// Co-signer's, as the defaults of the earlier Template did.
+pub fn grow_non_cosigners(m: &mut refugium_view::create::CreateModel) {
+    use refugium_view::create::menu::seeds::{Make, SeedKind};
+    for s in m.build_seeds() {
+        if s.kind != SeedKind::Cosigner {
+            let _ = m.set_seed_make(s, Make::Grown);
+        }
+    }
+}
+
 /// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
 pub const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 pub const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
@@ -811,6 +823,7 @@ pub fn plane_preset_example(
     create.with_model(app, |m| {
         m.start_toggle_preset("owner-heir")
             .expect("the preset is added");
+        grow_non_cosigners(m);
         let p = m.people();
         m.set_person_name(p[0], "Ann");
         m.set_person_name(p[1], "Ben");

@@ -241,13 +241,9 @@ impl Make {
         }
     }
 
-    /// A new seed's choice (W2-2 item 2, STOP-3, kept by SH-4): the Creator's seed, the
-    /// emergency key and an Heir seed start grown; a Co-signer seed starts drawn (W2_S_01).
-    pub fn default_for(kind: SeedKind) -> Make {
-        match kind {
-            SeedKind::Cosigner => Make::Draws,
-            SeedKind::Creator | SeedKind::Emergency | SeedKind::Heir => Make::Grown,
-        }
+    /// A new seed's choice (SH-4, W2_S_01): every seed starts drawn in the sitting.
+    pub fn default_for(_kind: SeedKind) -> Make {
+        Make::Draws
     }
 }
 

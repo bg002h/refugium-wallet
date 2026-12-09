@@ -265,6 +265,7 @@ fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(m, v, &[a, b], PathKind::Multisig);
     add_path(m, v, &[c], PathKind::PrimaryHeir);
+    common::grow_non_cosigners(m);
     (a, b, c)
 }
 
@@ -345,6 +346,7 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
     r.create.with_model(&r.app, |m| {
         m.start_toggle_preset("2of3-heir")
             .expect("the preset is added");
+        common::grow_non_cosigners(m);
     });
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(2));
