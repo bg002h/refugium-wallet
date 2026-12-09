@@ -39,15 +39,33 @@ export TMPDIR="$scratch/tmp" XDG_RUNTIME_DIR="$scratch/runtime" XDG_CONFIG_HOME=
 export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-${FRESH_BUILD_ROOT:-$work/.build}/audit-rw-1205}"
 # mr-sitting starts mr-finalize-sitting from its own directory (mr offline.rs), and a
 # symlinked helper resolves to the original's directory, so copy both executables.
-if ! (cd "$wallet" && cargo build --locked --offline -p refugium-view --bin mr-finalize-sitting) >"$scratch/finalizer.log" 2>&1; then
+source "$drill/bin-cache.sh"
+bin_cache_root=${FRESH_BUILD_ROOT:-$work/.build}/bin-cache
+# build_wallet_bin <package> <binary> <cache|link>: unchanged wallet code is never rebuilt (see
+# bin-cache.sh). A cache hit copies the executable into $bin; a miss builds, stores it and
+# leaves $bin/<binary> to the caller as before.
+build_wallet_bin() {
+    local pkg=$1 name=$2 key=
+    if key=$(bin_cache_key "$wallet" build --locked --offline -p "$pkg" --bin "$name") &&
+            bin_cache_restore "$bin_cache_root" "$key" "$bin" "$name"; then
+        chmod 700 "$bin/$name"
+        echo "reused $name ${key:0:8}" >&2
+        return 0
+    fi
+    echo "built $name $([[ -n $key ]] && echo "${key:0:8}" || echo uncacheable)" >&2
+    (cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name") || return 1
+    if [[ -n ${key:-} ]]; then bin_cache_store "$bin_cache_root" "$key" "$CARGO_TARGET_DIR/debug" "$name"; fi
+    cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$bin/$name"
+}
+if ! build_wallet_bin refugium-view mr-finalize-sitting >"$scratch/finalizer.log" 2>&1; then
     echo 'FAIL building the wallet offline finalizer' >&2
     exit 1
 fi
+grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
-install -m700 "$CARGO_TARGET_DIR/debug/mr-finalize-sitting" "$bin/mr-finalize-sitting"
+chmod 700 "$bin/mr-finalize-sitting"
 run_personal_kits() {
-    (cd "$wallet" && cargo build --locked --offline -p mr-gui --bin mr-gui)
-    ln -s "$CARGO_TARGET_DIR/debug/mr-gui" "$bin/mr-gui"
+    build_wallet_bin mr-gui mr-gui
     # The journey needs an executable terminal shim. Its private photos,
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
@@ -62,8 +80,7 @@ run_personal_kits() {
 }
 case ${1:-all} in
     --visible-wallet-only)
-        (cd "$wallet" && cargo build --locked --offline -p mr-gui --bin mr-gui)
-        ln -s "$CARGO_TARGET_DIR/debug/mr-gui" "$bin/mr-gui"
+        build_wallet_bin mr-gui mr-gui
         rc=0
         REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
