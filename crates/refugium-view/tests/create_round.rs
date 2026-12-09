@@ -391,9 +391,6 @@ fn owner_heir() -> CreateModel {
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
     m
 }
 
@@ -433,9 +430,6 @@ fn same_seed_fixture(preset: &str) -> CreateModel {
         assert!(m.choose_seat_seed(seat, l));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
     for (seat, k) in [REC0, SS1, SS2, SS3].iter().enumerate() {
         m.edit_key(seat, k);
     }
@@ -1510,7 +1504,6 @@ fn step2_glance() {
 // ---- walk-2 PR 2, S2: steps 3 and 4's model, Mint's gate (D24-E24, D24-E25) ---
 
 const OTHER_CARDS_WAIT: &str = "Mint waits for your answer about other cards (step 3).";
-const FIRST_WORDS_WAIT: &str = "Mint waits until you tick each seed's first-word check.";
 
 #[test]
 fn step3_seat_path_parse() {
@@ -2116,12 +2109,8 @@ fn mint_gate_order() {
     sc.clear();
     // No job, the tick unticked.
     assert_eq!(reason(&m, &node).as_deref(), Some(OTHER_CARDS_WAIT));
-    // Ticked, one first-word check unticked.
+    // Ticked, seat 1's key field empty.
     m.set_sibling_tick(true);
-    m.set_first_word_tick('P', false);
-    assert_eq!(reason(&m, &node).as_deref(), Some(FIRST_WORDS_WAIT));
-    // Both ticked, seat 1's key field empty.
-    m.set_first_word_tick('P', true);
     m.edit_key(1, "");
     assert_eq!(reason(&m, &node), Some(waits("Synced")));
     // All given.
@@ -2521,86 +2510,6 @@ fn create_step1_change_clears_shown() {
     );
 }
 
-#[test]
-fn first_word_checks_rule() {
-    let (mut m, ids) = build(
-        "2of3-heir",
-        Level::Advanced,
-        &[
-            (Some(Role::Creator), "Ann", "BC"),
-            (Some(Role::Cosigner), "Cy", "D"),
-            (Some(Role::Heir), "Ben", "OP"),
-        ],
-        &[Some('C'), Some('B'), Some('C'), Some('P')],
-    );
-    let view = |m: &CreateModel| -> Vec<(char, String, bool)> {
-        m.first_word_checks()
-            .into_iter()
-            .map(|c| (c.letter, c.label, c.ticked))
-            .collect()
-    };
-    let c_ann = "Seed C (Ann): its first word is between cactus and copper";
-    let b_ann = "Seed B (Ann): its first word is between avoid and cable";
-    let p_ben = "Seed P (Ben): its first word is between useless and zoo";
-    assert_eq!(
-        view(&m),
-        [
-            ('C', c_ann.to_owned(), false),
-            ('B', b_ann.to_owned(), false),
-            ('P', p_ben.to_owned(), false)
-        ]
-    );
-    m.set_first_word_tick('C', true);
-    m.set_first_word_tick('P', true);
-    assert!(m.choose_seat_seed(3, 'O'));
-    let o = m.first_word_checks()[2].clone();
-    assert_eq!(o.letter, 'O');
-    assert!(
-        o.label
-            .starts_with("Seed O (Ben): its first word is between ")
-    );
-    let ticks: Vec<(char, bool)> = view(&m).into_iter().map(|(l, _, t)| (l, t)).collect();
-    assert_eq!(ticks, [('C', true), ('B', false), ('O', false)]);
-    assert!(m.choose_seat_seed(3, 'P'));
-    let p = m
-        .first_word_checks()
-        .into_iter()
-        .find(|c| c.letter == 'P')
-        .unwrap();
-    assert!(!p.ticked, "P comes back unticked");
-    m.set_name(ids[0], "Anne");
-    let c = m.first_word_checks()[0].clone();
-    assert!(c.ticked);
-    assert_eq!(
-        c.label,
-        "Seed C (Anne): its first word is between cactus and copper"
-    );
-    m.one_toggle(ids[1], 'C');
-    let c = m.first_word_checks()[0].clone();
-    assert!(c.ticked);
-    assert_eq!(
-        c.label,
-        "Seed C (Anne, Cy): its first word is between cactus and copper"
-    );
-}
-
-#[test]
-fn first_word_ticks_no_change() {
-    let (mut node, sc) = connected(100);
-    let api = Recorder::default();
-    let mut m = example();
-    mint(&mut m, &mut node, &sc, &api);
-    assert!(m.open_step(5));
-    let calls = api.calls().len();
-    m.set_first_word_tick('B', false);
-    assert!(m.minted().is_some(), "the card kept");
-    assert!(m.step_open(5));
-    assert!(m.save_gate().enabled);
-    assert_eq!(api.calls().len(), calls, "no call");
-    assert_eq!(m.mint_gate(&node).reason.as_deref(), Some(FIRST_WORDS_WAIT));
-    assert!(!m.mint_gate(&node).enabled);
-}
-
 // ---- walk-2 PR 2, S3: numerals, heads, rail, bar, cards: model ---------------
 
 fn spec_folded() -> String {
@@ -2711,10 +2620,6 @@ fn create_texts_are_the_specs() {
         "OTHER_CARDS_TITLE",
         "OTHER_CARDS_TEXT",
         "SIBLING_TICK",
-        "MINT_WAITS_OTHER_CARDS",
-        "FIRST_WORD_TEXT",
-        "FIRST_WORD_LABEL",
-        "MINT_WAITS_FIRST_WORDS",
     ];
     let named = |n: &str| {
         create::WALK2_SPEC.iter().any(|(at, _)| {
@@ -2880,9 +2785,6 @@ fn create_rail_statuses() {
     assert_eq!(st(&m)[1..3], [No, No], "step 3 not reached");
     m.one_toggle(ben, 'P');
     assert!(m.choose_seat_seed(1, 'P'));
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
     assert_eq!(st(&m)[2], Attention, "the Cleared text shows");
     m.edit_key(1, REC1);
     let (mut node, sc) = connected(100);
@@ -6637,9 +6539,6 @@ fn pm_item4_role_count() {
 /// Answer step 3's question about other cards, then every seat's key field.
 fn pm_ready(m: &mut CreateModel) {
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     for seat in 0..m.seat_count() {
         let word = ["bacon", "slice", "flag", "summer", "they", "gas", "zebra"][seat];
         m.edit_key(seat, menu_records::record(word, seat as u32));

@@ -2283,68 +2283,6 @@ fn create_step3_tick_keeps_card_on_screen() {
     );
 }
 
-#[test]
-fn create_step4_first_words_on_screen() {
-    let sc = script();
-    let app = open_create(&sc);
-    let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = row_at(&b, 0);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    assert!(b.invoke_open_step(3));
-    settle(&app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
-    settle(&app);
-    let checks = [
-        "Seed B (Ann): its first word is between avoid and cable",
-        "Seed P (Ben): its first word is between useless and zoo",
-    ];
-    let intro = of_type(&app, "PageIntro")
-        .first()
-        .map(rect)
-        .expect("the intro");
-    let text = top_of_text(&app, create::FIRST_WORD_TEXT);
-    let ticks: Vec<Option<f32>> = checks
-        .iter()
-        .map(|c| by_role(&app, AccessibleRole::Checkbox, c).map(|e| e.absolute_position().y))
-        .collect();
-    match (text, &ticks[..]) {
-        (Some(t), [Some(b0), Some(p0)]) if t >= intro.1 + intro.3 && t < *b0 && b0 < p0 => {}
-        other => panic!("the first-word text and ticks: {other:?}"),
-    }
-    let mint = || by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
-    assert_eq!(mint().accessible_enabled(), Some(false));
-    assert_eq!(
-        mint().accessible_description().unwrap_or_default().as_str(),
-        "Mint waits until you tick each seed's first-word check."
-    );
-    let calls = sc.calls().len();
-    for c in checks {
-        by_role(&app, AccessibleRole::Checkbox, c)
-            .unwrap()
-            .invoke_accessible_default_action();
-        settle(&app);
-        assert_eq!(
-            app.global::<RoundBridge>().get_mr_running(),
-            0,
-            "an mr call"
-        );
-    }
-    assert_eq!(sc.calls().len(), calls, "a Core call by a tick");
-    assert_eq!(mint().accessible_enabled(), Some(true));
-}
-
 // ---- Walk-2 PR 3, S6: step 1's and step 3's screens (D24-E20, D24-E29) --------
 
 const C_MUTED: slint::Color = slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
@@ -2807,10 +2745,6 @@ fn create_step4_order_on_screen() {
     let tops = [
         ("the intro", first("PageIntro")),
         ("What Mint makes", top(&|t| t.text == "What Mint makes")),
-        (
-            "the first-word text",
-            top(&|t| t.text == create::FIRST_WORD_TEXT),
-        ),
         ("the lead", top(&|t| t.text == lead)),
         (
             "the failure line",
@@ -2911,6 +2845,7 @@ fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWin
         Rc::new(InstantClock::new()),
     );
     installed.create.set_clock(clock.clone());
+    common::keep_create(&installed.create);
     std::mem::forget(installed);
     app.show().unwrap();
     shell::start_up_connect(&app);

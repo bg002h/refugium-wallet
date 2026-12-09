@@ -676,9 +676,18 @@ impl OpenDialog {
                 let rows = items::rows(file.body(), file.clock());
                 match rows.as_slice() {
                     // T14: the file is dropped, so its lock is released.
-                    [] => items::foreign_network(file.body()).map_or_else(|| T14.to_owned(), |network| {
-                        format!("This file contains {network} work. Open a {network} window from Start, then open this file there.")
-                    }),
+                    [] => items::foreign_network(file.body()).map_or_else(
+                        || {
+                            if items::old_create_draft(file.body()) {
+                                super::texts::RF_G9.to_owned()
+                            } else {
+                                T14.to_owned()
+                            }
+                        },
+                        |network| {
+                            format!("This file contains {network} work. Open a {network} window from Start, then open this file there.")
+                        },
+                    ),
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {

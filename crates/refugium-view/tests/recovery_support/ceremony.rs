@@ -548,9 +548,6 @@ pub(crate) fn walk_via(paper: bool, layout: Option<drill::Layout>, gui: Option<&
     } else {
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let (mut node, sc) = synced_pair();
         let mut core = sc.clone();
         big(|| {

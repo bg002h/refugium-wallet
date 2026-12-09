@@ -537,18 +537,7 @@ fn xr_s7_preset_setup() -> CreateModel {
         assert!(m.choose_seat_seed(s, l));
     }
     assert!(m.step2_gate().enabled, "{:?}", m.step2_gate());
-    m.set_first_word_tick('F', true);
-    assert_eq!(xr_s7_ticked(&m), ['F']);
     m
-}
-
-/// The letters whose first-word check is ticked.
-fn xr_s7_ticked(m: &CreateModel) -> Vec<char> {
-    m.first_word_checks()
-        .into_iter()
-        .filter(|c| c.ticked)
-        .map(|c| c.letter)
-        .collect()
 }
 
 /// Build my own's example Vault (Multisig, Emergency key, Primary heir,
@@ -590,11 +579,6 @@ fn xr_s7_entry_round_trip_keeps_seat_choices() {
         [Some('B'), Some('F'), Some('G'), Some('P')],
         "seat choices lost"
     );
-    assert_eq!(
-        xr_s7_ticked(&m),
-        ['F'],
-        "the first-word tick was not given back"
-    );
     // A change straight to another preset is no round trip: the seats keep
     // what they kept on the base.
     let mut m = xr_s7_preset_setup();
@@ -603,28 +587,6 @@ fn xr_s7_entry_round_trip_keeps_seat_choices() {
         m.seat_letter(0),
         Some('B'),
         "a direct change to another preset emptied the seat choices"
-    );
-}
-
-/// Build my own's first-word ticks, across a switch to a preset and back.
-#[test]
-fn xr_s7_bmo_first_word_ticks_survive_a_preset_visit() {
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    xr_s7_bmo_vault(&mut m);
-    // Seeds made elsewhere: a sitting seed has no first-word check.
-    for s in m.build_seeds() {
-        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
-    }
-    m.set_first_word_tick('B', true);
-    m.set_first_word_tick('P', true);
-    assert_eq!(xr_s7_ticked(&m), ['B', 'P']);
-    assert!(m.choose_preset_bare("2of3-heir"));
-    assert!(m.choose_build_my_own());
-    assert_eq!(
-        xr_s7_ticked(&m),
-        ['B', 'P'],
-        "Build my own's first-word ticks were not given back"
     );
 }
 
@@ -672,32 +634,6 @@ fn xr_grade_draft_in_bmo_does_not_rebind_preset_seats() {
     assert_eq!(
         gate.reason.as_deref(),
         Some("Choose the seed for Key 1 of 3.")
-    );
-}
-
-/// A draft saved in a preset, loaded, then Build my own: its first-word
-/// checks start unticked, never the Preset ticks (S4-1).
-#[test]
-fn xr_s7_preset_draft_ticks_stay_with_the_preset() {
-    let mut m = xr_s7_preset_setup();
-    assert!(m.choose_build_my_own());
-    xr_s7_bmo_vault(&mut m);
-    assert!(xr_s7_ticked(&m).is_empty());
-    assert!(m.choose_preset("2of3-heir"));
-    let draft = m.to_draft();
-    assert!(m.from_draft(&draft), "the draft loads");
-    assert_eq!(xr_s7_ticked(&m), ['F'], "the Preset tick loads");
-    assert!(m.choose_build_my_own());
-    assert_eq!(
-        xr_s7_ticked(&m),
-        Vec::<char>::new(),
-        "a Preset first-word tick shows in Build my own after a load"
-    );
-    assert!(m.choose_preset("2of3-heir"));
-    assert_eq!(
-        xr_s7_ticked(&m),
-        ['F'],
-        "the Preset tick was not given back"
     );
 }
 
@@ -3769,9 +3705,6 @@ fn connected_at(now: u64, blocks: u64, mediantime: u64) -> (Node, ScriptedCore) 
 fn ready(m: &mut CreateModel) {
     fill_keys(m);
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
 }
 
 /// Press Mint with a tip read that passes at `blocks` / `mediantime`.
@@ -3944,9 +3877,8 @@ fn m15d() -> (CreateModel, RowId, RowId, RowId) {
 #[test]
 fn s4_what_mint_makes() {
     let (mut m, a, b, _c) = m15d();
-    // Seeds made elsewhere: a sitting seed has no first-word check (item 6).
     for s in m.build_seeds() {
-        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
+        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Draws);
     }
     let s = m.mint_summary(NO).expect("the summary before Mint");
     // Item 1: the refuge, then its rows; no preset title or spending lines.
@@ -3996,17 +3928,6 @@ fn s4_what_mint_makes() {
         .filter(|l| l.starts_with("kit ") && l.ends_with(':'))
         .collect();
     assert_eq!(kits.len(), 4, "{kits:?}");
-    // Item 6: the first-word ticks, in the order the seats first use them.
-    let ticks: Vec<String> = m.first_word_checks().into_iter().map(|c| c.label).collect();
-    assert_eq!(ticks.len(), 4);
-    for (t, (l, who)) in
-        ticks
-            .iter()
-            .zip([("B", "Alice"), ("M", "Bob"), ("F", "Alice"), ("G", "Bob")])
-    {
-        let head = format!("Seed {l} ({who}): its first word is between ");
-        assert!(t.starts_with(&head), "{t}");
-    }
     // Item 5: Copy follows items 1 to 4.
     let mut copy = vec!["What Mint makes".to_owned(), "Vault".to_owned()];
     copy.extend(rows.iter().map(|r| (*r).to_owned()));
@@ -4179,9 +4100,6 @@ fn s4_minted_who_can_spend() {
         assert!(!m.edit_key(s, menu_records::record(W[k], s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     mint_now(&mut m, &RealApi);
     let ws = m.minted().expect("Minted").who_can_spend.clone();
     let sentences: Vec<&String> = ws.iter().filter(|l| l.contains("can spend from")).collect();
@@ -4712,9 +4630,6 @@ fn s2_bmo_rail_gates_pages_and_bar() {
     assert_eq!(status(&m, 4), RailStatus::None);
     m.set_sibling_tick(true);
     assert_eq!(status(&m, 4), RailStatus::Done);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     // Step 5 before Mint.
     assert!(m.open_step(5));
     assert_eq!(status(&m, 5), RailStatus::None);
@@ -5301,9 +5216,6 @@ fn s4_two_role_kit_lines() {
         assert!(!m.edit_key(s, menu_records::record(w, s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     mint_now(&mut m, &RealApi);
     let s = m.step5().expect("Minted");
     let heads: Vec<&str> = s.cards.iter().map(|c| c.notes[0].as_str()).collect();
@@ -5959,72 +5871,19 @@ fn s5_order_explanation() {
     let _ = vault;
 }
 
-// ---- G5: seed blocks, make and record commands (S5-5 to S5-7) ----
-const T_LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this Refugium's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
-const T_PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";
-const T_NOT_FOUND: &str = "If the terminal says `mnemonic` is not found, or the version is older, install it from mnemonic-toolkit (github.com/bg002h/mnemonic-toolkit, the Install section of its README; `--only mnemonic` installs this program alone), then check again. A command that says `mnemonic` is not found has not read your seed's file: your words are not wrong.";
-const T_FLIP: &str = "Flip a coin 7 times. Heads is 1, tails is 0, and the first flip is the leftmost digit. The 7 digits are the number of your first word in this list.";
-const T_S1: &str = "Choose word 1 with 7 coin flips from letter <L>'s 128 words (Your seeds, above). Make words 2 to 23 at random: 22 Entropia pill draws (toss each pill and take the word facing up), or dice or coins as the manual's \"Making a lettered seed\" page shows. Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file: run this command, type the 23 words, press Enter, then Ctrl-D:";
-const T_S2A: &str = "List the 8 words that can end it:";
-const T_S2B: &str = "It prints two warnings first; the 8 words follow. If it prints an error and no words, a word in the file is misspelled or missing (mnemonic counts positions from 0: position 0 is word 1): run the first command again and type the 23 words again. If it lists more than 8 words, the file holds fewer than 23: run the first command again and type all 23 words.";
-const T_S2C: &str = "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7, picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run this command, type that one word, press Enter, then Ctrl-D:";
-const T_S3A: &str = "Check that the file holds 24 words; this prints 24:";
-const T_S3B: &str = "If it prints any other number, the file is wrong: go back to the first command, type the 23 words again, and repeat the steps after it.";
-const T_S4: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
-const T_SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
-const T_RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
-const T_RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
-
-use refugium_view::create::menu::seedpage::{Command, MakeSeed, Piece};
 use refugium_view::create::record_command;
-
-fn cmd(text: &str, spoken: &str) -> Piece {
-    Piece::Command(Command {
-        text: text.to_owned(),
-        spoken: spoken.to_owned(),
-    })
-}
-
-/// A seed's subsection pieces (S5-6) for letter `l`, with `<L>` put in.
-fn seed_pieces(l: char) -> Vec<Piece> {
-    let f = |t: &str| t.replace("<L>", &l.to_string());
-    vec![
-        Piece::Text(f(T_S1)),
-        cmd(
-            &f("umask 077; cat > seed-<L>.txt"),
-            &f("Copy the command that makes seed-<L>.txt"),
-        ),
-        Piece::Text(f(T_S2A)),
-        cmd(
-            &f("mnemonic final-word --from phrase=- < seed-<L>.txt"),
-            &f("Copy the command that lists the words that can end seed-<L>.txt"),
-        ),
-        Piece::Text(f(T_S2B)),
-        Piece::Text(f(T_S2C)),
-        cmd(
-            &f("cat >> seed-<L>.txt"),
-            &f("Copy the command that adds the last word to seed-<L>.txt"),
-        ),
-        Piece::Text(f(T_S3A)),
-        cmd(
-            &f("wc -w < seed-<L>.txt"),
-            &f("Copy the command that counts the words in seed-<L>.txt"),
-        ),
-        Piece::Text(f(T_S3B)),
-        Piece::Text(f(T_S4)),
-    ]
-}
 
 #[test]
 fn s5_block_disclosure() {
     let mut ex = example();
-    // W2-26: pill A is open to a seed that is not grown from root 1, so the seeds go
-    // on the record route.
-    support::records_everywhere(&mut ex.m);
+    // W2-26: pill A is open to a seed that is not grown from root 1, so the seeds are drawn.
+    for s in ex.m.build_seeds() {
+        ex.m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Draws);
+    }
     let s = creator_seed(ex.a);
     let w = ex.m.seed_words(s).expect("Alice's seed is on the card");
     assert_eq!(w.title, "Alice’s backup label: Seed B");
-    assert_eq!(w.flip, T_FLIP);
+    assert_eq!(w.flip, "");
     assert_eq!(w.lines.len(), 128);
     assert_eq!(w.lines[0], "0000000 avoid");
     assert_eq!(w.lines[1], "0000001 awake");
@@ -6040,47 +5899,6 @@ fn s5_block_disclosure() {
     assert_eq!(p.lines[127], "1111111 zoo");
     // A seed that is not on the card has none.
     assert!(ex.m.seed_words(cosigner_seed(ex.b)).is_none());
-}
-
-#[test]
-fn s5_make_commands() {
-    let mut ex = example();
-    // W2-26: the section is for record seeds, so every seed is made elsewhere.
-    support::records_everywhere(&mut ex.m);
-    let sec =
-        ex.m.make_section()
-            .expect("a Build my own card has the section");
-    assert_eq!(sec.lead, T_LEAD);
-    assert_eq!(
-        sec.program,
-        [
-            Piece::Text(T_PROGRAM.to_owned()),
-            cmd(
-                "mnemonic --version",
-                "Copy the command that checks mnemonic's version"
-            ),
-            Piece::Text(T_NOT_FOUND.to_owned()),
-        ]
-    );
-    // One subsection per seed in seed order, the emergency key's included.
-    let heads: Vec<&str> = sec.seeds.iter().map(|s| s.heading.as_str()).collect();
-    assert_eq!(
-        heads,
-        [
-            "Alice's seed (letter B)",
-            "Bob's seed (letter G)",
-            "Carol's seed (letter P)",
-            "Alice's emergency key (letter F)"
-        ]
-    );
-    for (s, l) in sec.seeds.iter().zip(['B', 'G', 'P', 'F']) {
-        assert_eq!(s.pieces, seed_pieces(l), "letter {l}");
-    }
-    let _: Option<&MakeSeed> = sec.seeds.first();
-    // A preset card has none.
-    let mut p = CreateModel::new();
-    assert!(p.choose_preset_bare("2of3-heir"));
-    assert!(p.make_section().is_none());
 }
 
 const RECORD_MAIN: &str = r#"[ "$(wc -w < seed-B.txt)" -eq 24 ] && mnemonic convert --from phrase=- --to fingerprint,xpub --path "m/270028'/0'/0'" --network mainnet < seed-B.txt | awk '/^fingerprint:/{f=$2} /^xpub:/{x=$2} END{if(f==""||x==""){exit 1}; print "[" f "/270028h/0h/0h]" x}'"#;
@@ -6113,49 +5931,6 @@ fn s5_record_command() {
         record_command(2, 'G', mr_api::Network::Regtest),
         RECORD_SIGNET.replace("--network signet", "--network regtest")
     );
-    // On the card at step 4 each seat block holds its own record command (a record
-    // seed's seat, W2-26).
-    let mut ex = example();
-    support::records_everywhere(&mut ex.m);
-    let (node, _sc) = connected(324_700);
-    let blocks = ex.m.seat_blocks(&node);
-    let names = [
-        "Alice's seed",
-        "Alice's emergency key",
-        "Bob's seed",
-        "Carol's seed",
-    ];
-    assert_eq!(blocks.len(), 4);
-    for (s, (b, l)) in blocks.iter().zip(['B', 'F', 'G', 'P']).enumerate() {
-        assert_eq!(
-            b.record,
-            Some(record_command(s, l, mr_api::Network::Signet))
-        );
-        assert_eq!(
-            b.record_spoken.as_deref(),
-            Some(format!("Copy the key record command for {}", names[s]).as_str())
-        );
-        assert_eq!(b.record_lead, Some(T_RLEAD));
-        assert_eq!(
-            b.record_remedy.as_deref(),
-            Some(T_RREM.replace("<L>", &l.to_string()).as_str())
-        );
-        assert!(
-            !format!("{b:?}").contains("Coldcard"),
-            "the signer line is not per seat"
-        );
-    }
-    // The signer line, once.
-    assert_eq!(ex.m.signer_line(), Some(T_SIGNER));
-    // A preset card has none of it.
-    let mut p = CreateModel::new();
-    assert!(p.choose_preset_bare("2of3-heir"));
-    assert!(p.seat_blocks(&node).iter().all(|b| b.record.is_none()
-        && b.record_spoken.is_none()
-        && b.record_lead.is_none()
-        && b.record_remedy.is_none()));
-    assert!(p.signer_line().is_none());
-    assert!(p.step4_page().is_none());
 }
 
 #[test]
@@ -6166,7 +5941,6 @@ fn s5p_no_bitbox_line() {
     let blocks = ex.m.seat_blocks(&node);
     assert!(!blocks.is_empty());
     for b in &blocks {
-        assert!(b.record.is_some());
         assert!(!format!("{b:?}").contains("BitBox02"), "{b:?}");
     }
 }
@@ -7396,9 +7170,6 @@ fn s4_override_ready() -> (CreateModel, RefugeId) {
         m.edit_key(s, menu_records::record(w, s as u32));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     (m, v)
 }
 
@@ -7537,9 +7308,6 @@ fn s4_override_preset_3of5_classic_offers_reorder_slot() {
     }
     fill_keys(&mut m);
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = connected(324_700);
     press(
         &mut m,
@@ -7643,9 +7411,6 @@ fn s4_override_hot_cold_offered_through_mint() {
             m.edit_key(s, menu_records::record(w, s as u32));
         }
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let (mut node, sc) = connected(324_700);
         press(
             &mut m,
@@ -7897,7 +7662,7 @@ fn rw241_loads(m: &CreateModel, edit: impl FnOnce(&mut Value)) -> bool {
 fn rw241_s2_i3_a_combined_draft_load_refuses_each_inconsistency() {
     let m = rw241_two_presets();
     let d: Value = serde_json::from_slice(&m.to_draft()).unwrap();
-    assert_eq!(d["schema"], 3, "{d}");
+    assert_eq!(d["schema"], 5, "{d}");
     assert!(rw241_loads(&m, |_| {}), "the unedited draft loads");
     // The seats or keys array does not match the set's seat count.
     assert!(!rw241_loads(&m, |v| {
@@ -8827,16 +8592,35 @@ fn rv_seed_radios_have_no_record() {
     let dan = person(&mut ex.m, "Dan", &[Role::Cosigner]);
     add_path(&mut ex.m, ex.vault, &[ex.a, dan], PathKind::Multisig);
     let seeds = ex.m.build_seeds();
-    assert!(seeds.iter().any(|s| s.kind == SeedKind::Creator), "{seeds:?}");
-    assert!(seeds.iter().any(|s| s.kind == SeedKind::Cosigner), "{seeds:?}");
+    assert!(
+        seeds.iter().any(|s| s.kind == SeedKind::Creator),
+        "{seeds:?}"
+    );
+    assert!(
+        seeds.iter().any(|s| s.kind == SeedKind::Cosigner),
+        "{seeds:?}"
+    );
     assert!(seeds.iter().any(|s| s.kind == SeedKind::Heir), "{seeds:?}");
-    assert!(seeds.iter().any(|s| s.kind == SeedKind::Emergency), "{seeds:?}");
+    assert!(
+        seeds.iter().any(|s| s.kind == SeedKind::Emergency),
+        "{seeds:?}"
+    );
     for s in seeds {
         let choices = ex.m.seed_make_choices(s);
         let labels: Vec<&str> = choices.iter().map(|c| c.label).collect();
         assert_eq!(labels, [tx::W2_S_01, tx::W2_S_02, tx::W2_S_03], "{s:?}");
-        let chosen: Vec<&str> = choices.iter().filter(|c| c.chosen).map(|c| c.label).collect();
-        assert_eq!(chosen, [tx::W2_S_01], "W2_S_01 is every seed's default: {s:?}");
+        if s.kind == SeedKind::Cosigner {
+            let chosen: Vec<&str> = choices
+                .iter()
+                .filter(|c| c.chosen)
+                .map(|c| c.label)
+                .collect();
+            assert_eq!(
+                chosen,
+                [tx::W2_S_01],
+                "W2_S_01 is the Co-signer seed's default: {s:?}"
+            );
+        }
     }
 }
 

@@ -2781,9 +2781,6 @@ fn combined_minted() -> CreateModel {
         assert!(!m.edit_key(s, menu_records::record(w, s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     c69::mint_now(&mut m);
     assert!(m.minted().is_some(), "the combined set mints");
     m

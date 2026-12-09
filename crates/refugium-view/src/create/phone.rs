@@ -9,8 +9,8 @@ use super::keys::KeyField;
 use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::{
     CreateModel, Entry, RowId, W2_C_01, W2_C_02, W2_C_03, W2_C_04, W2_C_05, W2_C_06, W2_C_07,
-    W2_C_08, W2_C_09, W2_H_01, W2_H_05, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06, w2_h_02,
-    w2_h_03, w2_h_06, w2_h_07, w2_h_08, w2_w_04,
+    W2_C_08, W2_C_09, W2_H_01, W2_H_05, W2_H_06, W2_W_01, W2_W_02, W2_W_03, W2_W_05, W2_W_06,
+    w2_h_02, w2_h_03, w2_h_07, w2_h_08, w2_w_04,
 };
 use crate::wizard::texts::fill;
 
@@ -89,8 +89,6 @@ pub const PHONE_WHOSE: &str = "Whose";
 pub const PHONE_FROM: &str = "From which seed";
 /// The "Words" select's label (§W2-12).
 pub const PHONE_WORDS: &str = "Words";
-/// The plate tick's label (§W2-12).
-pub const PHONE_PLATE: &str = "A plate for it";
 /// The one action of W2-H-03 and W2-H-07 (§W2-12, STOP-9).
 pub const HOT_DECLINE: &str = "Make the card without a phone wallet";
 
@@ -236,8 +234,6 @@ pub struct PhoneSection {
     pub parents: Vec<Pick<SeedId>>,
     /// "Words": 24 and 12; empty for a brought parent or with the answer No.
     pub words: Vec<Pick<u8>>,
-    /// The plate tick.
-    pub plate: bool,
     /// W2-H-06; empty with the answer No.
     pub plate_hint: String,
     /// W2-H-02, or W2-H-08 for a brought parent; empty with the answer No.
@@ -254,7 +250,7 @@ impl CreateModel {
         self.build_seeds()
             .into_iter()
             .filter(|s| s.kind != SeedKind::Heir)
-            .filter(|s| self.makes.get(*s).is_some_and(Make::is_sitting))
+            .filter(|s| self.makes.get(*s).is_some())
             .collect()
     }
 
@@ -344,7 +340,7 @@ impl CreateModel {
                     Some(l) => w2_h_02(&title, l, h.words),
                     None => w2_h_08(&self.people.title(holder), &title),
                 },
-                w2_h_06(&title, letter),
+                W2_H_06.to_owned(),
             )
         };
         Some(PhoneSection {
@@ -353,7 +349,6 @@ impl CreateModel {
             whose,
             parents,
             words,
-            plate: h.plate,
             plate_hint,
             hint,
         })
@@ -411,16 +406,6 @@ impl CreateModel {
             return false;
         }
         self.sitting.hot.words = w;
-        self.changed(false);
-        true
-    }
-
-    /// Tick or untick the phone wallet's plate; whether it changed.
-    pub fn set_phone_plate(&mut self, on: bool) -> bool {
-        if on == self.sitting.hot.plate {
-            return false;
-        }
-        self.sitting.hot.plate = on;
         self.changed(false);
         true
     }
@@ -988,7 +973,10 @@ impl CreateModel {
                 24 => 24,
                 _ => return None,
             };
-            h.plate = o.get("plate")?.as_bool()?;
+            // SH-4 (DS-13): the phone wallet's plate is always made.
+            if !o.get("plate")?.as_bool()? {
+                return None;
+            }
             h.declined = o.get("declined")?.as_bool()?;
             h.closing = match o.get("closing")? {
                 Value::Null => None,

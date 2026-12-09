@@ -7035,10 +7035,6 @@ fn create_minted_section_on_screen() {
             "Show details",
             by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
         ),
-        (
-            "the first-word text",
-            label(refugium_view::create::FIRST_WORD_TEXT),
-        ),
     ]);
     in_order("Minted", &tops, &mut failures);
     for (t, sans15) in [(set_line, true), (who, true)] {
@@ -7210,10 +7206,6 @@ fn create_minted_details_on_screen() {
         }
         tops.push((l.clone(), top_where(&items, |t| &t.text == l)));
     }
-    tops.push((
-        "the first-word text".to_owned(),
-        top_where(&items, |t| t.text == refugium_view::create::FIRST_WORD_TEXT),
-    ));
     let tops: Vec<(&str, Option<f32>)> = tops.iter().map(|(n, y)| (n.as_str(), *y)).collect();
     in_order("Minted's details", &tops, &mut failures);
     if let (Some(p), Some(Some(first))) = (panels.first(), tops.first().map(|t| t.1))

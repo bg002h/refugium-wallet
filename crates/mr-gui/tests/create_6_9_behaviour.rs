@@ -19,7 +19,6 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::create::menu::path::PathKind;
-use refugium_view::create::menu::seeds::Make;
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::fixtures;
@@ -176,16 +175,11 @@ fn bmo_ready(m: &mut CreateModel) {
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(m, v, &[a], PathKind::Multisig);
     add_path(m, v, &[b], PathKind::PrimaryHeir);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, Make::Record);
-    }
+    m.type_keys_by_hand();
     for s in 0..m.seat_count() {
         assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
 }
 
 // ---- phase B rows ----------------------------------------------------------------

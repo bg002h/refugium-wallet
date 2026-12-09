@@ -4227,9 +4227,7 @@ fn fh_keys_draft() -> Vec<u8> {
         m.picker_choose(PathKind::Multisig);
         m.picker_add().unwrap();
     }
-    for s in m.build_seeds() {
-        m.set_seed_make(s, create::menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     let seeds = m.build_seeds();
     m.set_seed_letter(seeds[0], 'H');
     m.set_seed_letter(seeds[1], 'I');

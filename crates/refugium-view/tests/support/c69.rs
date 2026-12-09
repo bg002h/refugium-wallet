@@ -105,9 +105,6 @@ pub fn preset_example() -> CreateModel {
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
     m.edit_key(0, REC0);
     m.edit_key(1, REC1);
     m
@@ -129,9 +126,6 @@ fn ready(m: &mut CreateModel) {
         assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
 }
 
 fn add_path(

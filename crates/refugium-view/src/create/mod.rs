@@ -546,8 +546,6 @@ pub struct BroughtLetter {
     pub choices: Vec<BroughtChoice>,
     /// W2-S-12 while not known yet (with a clash to name).
     pub warning: Option<String>,
-    /// W2-S-13 while not known yet (with a record seed to name).
-    pub record_warning: Option<String>,
 }
 
 /// One radio of a brought seed's letter question.
@@ -745,6 +743,9 @@ pub struct CreateModel {
     cleared: Option<ClearedNotice>,
     /// The first-word checks ticked, by letter (§8.3 "First-word checks").
     first_words: BTreeSet<char>,
+    /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
+    /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
+    keys_by_hand: bool,
     keys: Vec<KeyField>,
     /// Build my own: each seat's seed and letter as its key field was last
     /// synced; a field is kept only while its seat's entry is unchanged (S4-7).
@@ -893,6 +894,7 @@ impl CreateModel {
             cleared: None,
             key_ids: Vec::new(),
             first_words: BTreeSet::new(),
+            keys_by_hand: false,
             keys: Vec::new(),
             current: 1,
             path: None,
@@ -2203,16 +2205,13 @@ impl CreateModel {
         }
         let st = menu::derive::seats(&self.people, &self.plane);
         let mut headings = vec![sp::heading::LETTERS, sp::heading::SEEDS];
-        if self.any_make(|m| m == menu::seeds::Make::Record) {
-            headings.push(sp::heading::MAKE);
-        }
         if self.any_make(|m| m == menu::seeds::Make::Grown) {
             headings.push(sp::heading::ROOT);
         }
         if self.phone_section().is_some() {
             headings.push(sp::heading::PHONE);
         }
-        if self.any_make(menu::seeds::Make::is_sitting) {
+        if self.any_make(|_| true) {
             headings.push(sp::heading::PLATES);
             headings.push(sp::heading::SITTING);
         }
@@ -2230,17 +2229,16 @@ impl CreateModel {
 
     /// A planned wallet sitting collects private material before returning its wallet.
     pub fn needs_wallet_sitting(&self) -> bool {
-        self.entry == Entry::BuildMyOwn
-            && self.any_make(menu::seeds::Make::is_sitting)
-            && self.sitting.read.is_none()
-            && self.minted.is_none()
+        self.waits_for_handback() && self.minted.is_none()
     }
 
     fn any_make(&self, f: impl Fn(menu::seeds::Make) -> bool) -> bool {
-        self.build_seeds()
-            .into_iter()
-            .filter_map(|s| self.makes.get(s))
-            .any(f)
+        !self.keys_by_hand
+            && self
+                .build_seeds()
+                .into_iter()
+                .filter_map(|s| self.makes.get(s))
+                .any(f)
     }
 
     /// How a seed is made (W2-2 item 2).
@@ -2260,12 +2258,10 @@ impl CreateModel {
             self.letter_moved = None;
             // W2-8: a sitting seed's seats hold no typed record (the hand-back fills
             // them); emptied with no "paste again" text, as the field is read-only.
-            if m.is_sitting() {
-                let st = menu::derive::seats(&self.people, &self.plane).seats;
-                for (k, sd) in self.keys.iter_mut().zip(st) {
-                    if sd == s {
-                        *k = KeyField::default();
-                    }
+            let st = menu::derive::seats(&self.people, &self.plane).seats;
+            for (k, sd) in self.keys.iter_mut().zip(st) {
+                if sd == s {
+                    *k = KeyField::default();
                 }
             }
             self.changed(false);
@@ -2326,7 +2322,7 @@ impl CreateModel {
                 refusal: self.brought_refusal(s, l),
             });
         }
-        let (mut warning, mut record_warning) = (None, None);
+        let mut warning = None;
         if !known {
             let join = |v: Vec<String>| -> String {
                 match v.len() {
@@ -2337,7 +2333,6 @@ impl CreateModel {
             };
             let mut lettered: Vec<(char, String)> = Vec::new();
             let mut unknown: Vec<String> = Vec::new();
-            let mut records: Vec<(char, String)> = Vec::new();
             for o in self.build_seeds() {
                 if o == s {
                     continue;
@@ -2347,13 +2342,11 @@ impl CreateModel {
                 };
                 let t = self.seed_title(o);
                 match m {
-                    Make::Record => records.push((l, t)),
                     Make::Existing if !self.brought_known.contains(&o) => unknown.push(t),
                     _ => lettered.push((l, t)),
                 }
             }
             lettered.sort();
-            records.sort();
             let mut items: Vec<String> =
                 lettered.iter().map(|(l, t)| format!("{l} ({t})")).collect();
             if !items.is_empty() {
@@ -2367,18 +2360,12 @@ impl CreateModel {
             if !items.is_empty() {
                 warning = Some(w2_s_12(&join(items)));
             }
-            let mut r: Vec<String> = records.iter().map(|(l, t)| format!("{l} ({t})")).collect();
-            if !r.is_empty() {
-                r[0] = format!("block {}", r[0]);
-                record_warning = Some(w2_s_13(&join(r)));
-            }
         }
         Some(BroughtLetter {
             label: W2_S_08,
             hint: W2_S_11,
             choices,
             warning,
-            record_warning,
         })
     }
 
@@ -2389,7 +2376,6 @@ impl CreateModel {
             Some(Make::Existing) if self.brought_known.contains(&o) => {
                 Some(w2_s_15(l, &self.seed_title(o)))
             }
-            Some(Make::Record) => Some(w2_s_16(l, &self.seed_title(o))),
             _ => None,
         }
     }
@@ -2490,7 +2476,7 @@ impl CreateModel {
     /// "Plates" (W2-4): the seed plates the sitting engraves, exactly (W1 §11.1).
     pub fn plates_section(&self) -> Option<PlatesSection> {
         use menu::seeds::{Make, SeedKind};
-        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(|_| true) {
             return None;
         }
         let root = usize::from(self.any_make(|m| m == Make::Grown));
@@ -2530,40 +2516,6 @@ impl CreateModel {
         })
     }
 
-    /// The "Make each seed" section (S5-6); `None` on a preset card.
-    pub fn make_section(&self) -> Option<menu::seedpage::MakeSection> {
-        use menu::seedpage as sp;
-        if self.entry != Entry::BuildMyOwn {
-            return None;
-        }
-        let seeds: Vec<sp::MakeSeed> = self
-            .build_seeds()
-            .into_iter()
-            .filter(|s| self.makes.get(*s) == Some(menu::seeds::Make::Record))
-            .filter_map(|s| {
-                let l = self.letters.get(s)?;
-                Some(sp::MakeSeed {
-                    heading: format!("{} (letter {l})", self.seed_title(s)),
-                    pieces: sp::seed_pieces(l),
-                })
-            })
-            .collect();
-        if seeds.is_empty() {
-            return None;
-        }
-        Some(sp::MakeSection {
-            lead: sp::LEAD,
-            program: sp::program(),
-            seeds,
-        })
-    }
-
-    /// The signer line (S5-7), once on the page; `None` on a preset card.
-    pub fn signer_line(&self) -> Option<&'static str> {
-        (self.entry == Entry::BuildMyOwn && self.any_make(|m| m == menu::seeds::Make::Record))
-            .then_some(menu::seedpage::SIGNER)
-    }
-
     /// A seed block's word-list disclosure (S5-5); `None` for a seed not on the card.
     pub fn seed_words(&self, s: menu::seeds::SeedId) -> Option<menu::seedpage::SeedWords> {
         if self.makes.get(s) == Some(menu::seeds::Make::Existing) {
@@ -2572,11 +2524,7 @@ impl CreateModel {
         let l = self.letters.get(s)?;
         Some(menu::seedpage::SeedWords {
             title: format!("{}’s backup label: Seed {l}", self.person_title(s.person)),
-            flip: if self.seed_make(s) == Some(menu::seeds::Make::Record) {
-                menu::seedpage::FLIP
-            } else {
-                ""
-            },
+            flip: "",
             lines: menu::seedpage::words_lines(l),
         })
     }
@@ -3589,14 +3537,37 @@ impl CreateModel {
         refused
     }
 
+    /// Test seam (RW-1, removed with the Mint page in RW-2): let `edit_key` take a typed record
+    /// for every seat, as the hand-back read fills it. Never saved in a draft.
+    #[doc(hidden)]
+    pub fn type_keys_by_hand(&mut self) {
+        self.keys_by_hand = true;
+    }
+
+    /// Test seam: undo [`CreateModel::type_keys_by_hand`].
+    #[doc(hidden)]
+    pub fn keys_by_sitting(&mut self) {
+        self.keys_by_hand = false;
+    }
+
+    /// W2-9: a sitting seed with no hand-back read waits, unless every key field already holds
+    /// the record a hand-back filled (a saved draft keeps those until the Mint page goes, RW-2).
+    fn waits_for_handback(&self) -> bool {
+        self.entry == Entry::BuildMyOwn
+            && self.any_make(|_| true)
+            && self.sitting.read.is_none()
+            && !self.all_records()
+    }
+
     /// Whether seat `seat`'s seed is a sitting seed (W2-8).
     fn seat_is_sitting(&self, seat: usize) -> bool {
-        self.entry == Entry::BuildMyOwn
+        !self.keys_by_hand
+            && self.entry == Entry::BuildMyOwn
             && menu::derive::seats(&self.people, &self.plane)
                 .seats
                 .get(seat)
                 .and_then(|sd| self.makes.get(*sd))
-                .is_some_and(menu::seeds::Make::is_sitting)
+                .is_some()
     }
 
     /// `keys.keys`: one `@<j>=<record>` per seat that has one, in seat order.
@@ -4359,7 +4330,7 @@ impl CreateModel {
                         .seats
                         .get(s)
                         .and_then(|sd| self.makes.get(*sd))
-                        .is_some_and(menu::seeds::Make::is_sitting);
+                        .is_some();
                 let record = if bmo && !sitting {
                     self.seat_letter(s)
                         .map(|l| record_command(s, l, crate::restore::session_network()))
@@ -4416,10 +4387,7 @@ impl CreateModel {
         }
         // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
         // today's reasons.
-        if self.entry == Entry::BuildMyOwn
-            && self.any_make(menu::seeds::Make::is_sitting)
-            && self.sitting.read.is_none()
-        {
+        if self.waits_for_handback() {
             return Gate::off(W2_M_01);
         }
         // Step 4 shows no wallet-file buttons: the node's own line, which names Restore's step 6.
@@ -4435,9 +4403,6 @@ impl CreateModel {
             } else {
                 MINT_WAITS_OTHER_CARDS
             });
-        }
-        if self.first_word_checks().iter().any(|c| !c.ticked) {
-            return Gate::off(MINT_WAITS_FIRST_WORDS);
         }
         if !self.all_records() || node.state() != &NodeState::Synced {
             return Gate::off(mint_waits(node.state().name()));
@@ -4963,47 +4928,10 @@ impl CreateModel {
         })
     }
 
-    /// Step 4's first-word checks: one per distinct seat letter, in the
-    /// order the seats first use them (P-13).
-    pub fn first_word_checks(&self) -> Vec<FirstWordCheck> {
-        let mut seen = Vec::new();
-        for l in self.seats.iter().flatten() {
-            if !seen.contains(l) && !self.sitting_letter(*l) {
-                seen.push(*l);
-            }
-        }
-        seen.into_iter()
-            .map(|l| {
-                let (first, last) = block_words(l);
-                FirstWordCheck {
-                    letter: l,
-                    label: fill(
-                        FIRST_WORD_LABEL,
-                        &[
-                            ("<L>", &l.to_string()),
-                            (
-                                "<the row titles of the kits that hold L, joined by ', '>",
-                                &self.holders(l),
-                            ),
-                            ("<first>", &first),
-                            ("<last>", &last),
-                        ],
-                    ),
-                    ticked: self.first_words.contains(&l),
-                }
-            })
-            .collect()
-    }
-
     /// Acknowledgments for material supplied by the user, after an approved sitting.
     pub fn return_seed_checks(&self) -> Vec<FirstWordCheck> {
-        let mut checks = self.first_word_checks();
+        let mut checks = Vec::new();
         if self.retained_offline_approval().is_some() {
-            for check in &mut checks {
-                check
-                    .label
-                    .push_str(" I have a backup of the external seed and its key derivation path.");
-            }
             for seed in self.build_seeds() {
                 if self.makes.get(seed) == Some(menu::seeds::Make::Existing)
                     && let Some(letter) = self.letters.get(seed)
@@ -5013,30 +4941,6 @@ impl CreateModel {
             }
         }
         checks
-    }
-
-    /// Build my own: whether `letter` is a seed's that the sitting makes (drawn,
-    /// grown or brought). The sitting sets or reads that letter from the seed's
-    /// own words and checks its plate against them, so it has no first-word check.
-    fn sitting_letter(&self, letter: char) -> bool {
-        self.entry == Entry::BuildMyOwn
-            && self.build_seeds().into_iter().any(|s| {
-                self.letters.get(s) == Some(letter)
-                    && self.makes.get(s).is_some_and(menu::seeds::Make::is_sitting)
-            })
-    }
-
-    /// Tick or untick seed `letter`'s first-word check: no call, and no
-    /// change after Minted (mr never sees these ticks).
-    pub fn set_first_word_tick(&mut self, letter: char, ticked: bool) {
-        if !self.seats.contains(&Some(letter)) {
-            return;
-        }
-        if ticked {
-            self.first_words.insert(letter);
-        } else {
-            self.first_words.remove(&letter);
-        }
     }
 
     /// The Minted state.
@@ -5487,19 +5391,6 @@ impl CreateModel {
             }),
         })
     }
-}
-
-/// The first and last words of seed letter `l`'s block
-/// (`mr_codec::seeds::block_table()`, "L: <first> … <last>").
-fn block_words(l: char) -> (String, String) {
-    mr_codec::seeds::block_table()
-        .into_iter()
-        .find_map(|line| {
-            let rest = line.strip_prefix(&format!("{l}: "))?;
-            let (first, last) = rest.split_once(" … ")?;
-            Some((first.to_owned(), last.to_owned()))
-        })
-        .unwrap_or_default()
 }
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {

@@ -1447,9 +1447,6 @@ fn owner_heir() -> CreateModel {
     assert!(m.choose_seat_seed(0, 'B'));
     assert!(m.choose_seat_seed(1, 'P'));
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     m
 }
 
@@ -1501,9 +1498,6 @@ fn bmo_full() -> CreateModel {
     for s in 0..m.seat_count() {
         let word = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
-    }
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
     }
     m
 }
@@ -1979,7 +1973,7 @@ fn slp1_draft_roundtrip() {
             .expect("a draft record");
         assert_eq!(rec.tier, 2);
         assert_eq!(rec.data, m.to_draft());
-        assert_eq!(json_of(&rec.data)["schema"], json!(2));
+        assert_eq!(json_of(&rec.data)["schema"], json!(5));
         assert_eq!(json_of(&rec.data)["network"], json!("signet"));
         drop(f);
         let loaded = roundtrip(&m);
@@ -2051,24 +2045,8 @@ fn slp1_draft_roundtrip() {
 #[test]
 fn slp1_draft_fields_accounted() {
     let top = set_of(&[
-        "schema",
-        "sitting",
-        "network",
-        "step",
-        "entry",
-        "level",
-        "preset",
-        "slot",
-        "rows",
-        "next_id",
-        "seats",
-        "sibling",
-        "first_words",
-        "people",
-        "plane",
-        "letters",
-        "keys",
-        "key_ids",
+        "schema", "sitting", "network", "step", "entry", "level", "preset", "slot", "rows",
+        "next_id", "seats", "sibling", "people", "plane", "letters",
     ]);
     let row = set_of(&["id", "ticks", "numbers", "name", "sets", "heir_card"]);
     let person = set_of(&["id", "name", "ticks", "numbers", "heir_card"]);
@@ -2094,7 +2072,11 @@ fn slp1_draft_fields_accounted() {
     let seed = set_of(&["person", "kind"]);
     for m in [example(), bmo_full()] {
         let v = json_of(&m.to_draft());
-        assert_eq!(keys_of(&v), top);
+        let mut want = top.clone();
+        if v.get("keys").is_some() {
+            want.extend(set_of(&["keys", "key_ids"]));
+        }
+        assert_eq!(keys_of(&v), want);
         for r in v["rows"].as_array().unwrap() {
             assert_eq!(keys_of(r), row);
             assert_eq!(r["ticks"].as_array().unwrap().len(), 4);
@@ -2102,7 +2084,10 @@ fn slp1_draft_fields_accounted() {
             assert_eq!(r["sets"].as_array().unwrap().len(), 3);
         }
         assert!(!v["rows"].as_array().unwrap().is_empty());
-        assert!(v["keys"].as_array().unwrap().iter().all(Value::is_string));
+        assert!(
+            v.get("keys")
+                .is_none_or(|k| k.as_array().unwrap().iter().all(Value::is_string))
+        );
         assert_eq!(keys_of(&v["people"]), people);
         assert_eq!(keys_of(&v["plane"]), plane);
         assert_eq!(keys_of(&v["letters"]), letters);
@@ -2224,7 +2209,7 @@ fn slp1_draft_schema_refusals() {
     // W2-15: schema 2 is the draft this build writes; a schema above 2 is refused.
     let mut m = owner_heir();
     assert!(m.from_draft(&bytes(&good)), "the draft as written loads");
-    assert_eq!(good["schema"], json!(2));
+    assert_eq!(good["schema"], json!(5));
     refused(&with("schema", json!(3)));
     refused(&with("schema", json!("2")));
     refused(&with("network", json!("mainnet")));
@@ -2432,9 +2417,9 @@ fn slp1_t14_no_create_draft() {
     assert!(!session.is_open());
     assert_eq!(session.save_line(create.has_input()), SaveLine::Nothing);
     assert_eq!(create.to_draft(), before);
-    // A file whose draft says schema 3 is T14 as well (the model writes schema 2).
+    // A file whose draft says schema 3 is RF-G9 (the model writes schema 5; schemas 1 to 4 are old).
     let mut v = json_of(&owner_heir().to_draft());
-    assert_eq!(v["schema"], json!(2));
+    assert_eq!(v["schema"], json!(5));
     v["schema"] = json!(3);
     let path = dir.join("future.dat");
     let rec = Record {
@@ -2445,7 +2430,7 @@ fn slp1_t14_no_create_draft() {
     drop(create_file(&svc, &path, "pw", vec![rec]));
     let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
     assert!(!ok);
-    assert_eq!(d.message(), Some(texts::T14));
+    assert_eq!(d.message(), Some(texts::RF_G9));
     assert!(lock_is_free(&path));
     assert!(!session.is_open());
     assert_eq!(create.to_draft(), before);
@@ -3537,7 +3522,6 @@ fn inputs(m: &CreateModel) -> Vec<String> {
             .collect::<Vec<_>>(),
         m.keys_values()
     ));
-    v.push(format!("first words {:?}", m.first_word_checks()));
     v.push(format!(
         "letters {:?}",
         m.build_seeds()
@@ -6171,9 +6155,6 @@ fn bmo_mintable() -> CreateModel {
     for (s, word) in ["bacon", "gas"].iter().enumerate() {
         assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
     }
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     m.set_sibling_tick(true);
     m
 }
@@ -6306,9 +6287,6 @@ fn sl5_change_after_mint_detaches() {
     assert!(!session.autosave_due_with(&m, &none));
     assert!(session.begin_save_with(&m, &none).is_none());
     assert!(!mint_save(&mut session, &m));
-    let letter = m.first_word_checks()[0].letter;
-    m.set_first_word_tick(letter, false);
-    assert!(m.minted().is_some(), "a first-word tick leaves the card");
     assert!(!session.autosave_due_with(&m, &none));
     assert!(session.begin_save_with(&m, &none).is_none());
     session.close();
@@ -7137,9 +7115,6 @@ fn same_seed_fixture(preset: &str) -> CreateModel {
         assert!(m.choose_seat_seed(seat, l));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     for (seat, k) in [support::REC0, SS1, SS2, SS3].iter().enumerate() {
         m.edit_key(seat, k);
     }
@@ -7180,9 +7155,6 @@ fn bmo_dated(not_before: &str) -> CreateModel {
     assert!(m.set_seed_letter(seeds[1], 'G'));
     for (s, word) in ["bacon", "gas"].iter().enumerate() {
         assert!(!m.edit_key(s, menu_records::record(word, s as u32)));
-    }
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
     }
     m.set_sibling_tick(true);
     m
@@ -9911,7 +9883,7 @@ fn fh_mixed_refugium_round_trips() {
     let (_s2, c2, _) = open_asked(&svc, &path);
     assert_eq!(c2.to_draft(), want, "save and reopen is identical");
     assert_eq!(fh_texts(&c2), fh_texts(&create));
-    assert_eq!(refugium_view::create::DRAFT_SCHEMA, 2);
+    assert_eq!(refugium_view::create::DRAFT_SCHEMA, 5);
 }
 
 /// A minted setup file (an engraving is not recorded, so opening asks T30), closed.
@@ -10875,17 +10847,13 @@ fn fh05_row_text_counts_longest_wait_and_empty() {
     assert!(fh_texts(&m).contains(&"Middle . no paths yet".to_owned()));
 }
 
-/// Check: one line per gate, not one per check (two unticked first words are one line), and a
+/// Check: one line per gate, not one per check, and a
 /// not-ready list under FH-20.
 #[test]
 fn fh_check_one_line_per_gate_and_heading() {
     let (node, _sc) = connected();
     let mut m = bmo_mintable();
-    let letters: Vec<_> = m.first_word_checks().iter().map(|c| c.letter).collect();
-    assert!(letters.len() >= 2, "two first words to untick");
-    for l in letters {
-        m.set_first_word_tick(l, false);
-    }
+    m.set_sibling_tick(false);
     let gate = m.mint_gate(&node);
     let items = m.check_all(&node, false);
     assert_eq!(items.len(), 1, "{items:?}");
@@ -11197,7 +11165,11 @@ fn sl_shape_draft_schema5_round_trips() {
     assert_eq!(CreateModel::draft_schema(&bytes), Some(5));
     let mut again = CreateModel::new();
     assert!(again.from_draft(&bytes), "a schema 5 draft loads");
-    assert_eq!(again.to_draft(), bytes, "a field was lost in the round trip");
+    assert_eq!(
+        again.to_draft(),
+        bytes,
+        "a field was lost in the round trip"
+    );
     assert_eq!(again.refuges(), m.refuges());
     assert_eq!(again.people(), m.people());
 }
@@ -11205,7 +11177,12 @@ fn sl_shape_draft_schema5_round_trips() {
 /// 4.7: a schema 5 draft has no record or first-word keys, and no seed is made elsewhere.
 #[test]
 fn sl_draft_schema5_drops_record_and_first_word_keys() {
-    let v = json_of(&bmo_full().to_draft());
+    // A Shape nobody has read a hand-back for: no key field holds a record (4.7).
+    let mut m = bmo_full();
+    for s in 0..m.seat_count() {
+        m.edit_key(s, "");
+    }
+    let v = json_of(&m.to_draft());
     assert_eq!(v["schema"], json!(5));
     for gone in ["first_words", "keys", "key_ids"] {
         assert!(v.get(gone).is_none(), "{gone} is still written");

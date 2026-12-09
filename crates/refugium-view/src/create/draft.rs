@@ -16,10 +16,9 @@ use super::menu::seeds::{Letters, Make, SeedId, SeedKind};
 use super::menu::{Band, RefugeId};
 use super::{CreateModel, Entry, HeirCard, Level, Row, RowId, SlotTable, preset_entry};
 
-/// Schema for single-preset and Build my own drafts.
-pub(super) const SCHEMA: u64 = 2;
-const PRESET_SET_SCHEMA: u64 = 3;
-const SHARED_PRESET_SCHEMA: u64 = 4;
+/// The Shape draft's schema (4.7): schema 4 minus `Make::Record`, key records the holder typed
+/// and first-word ticks. Schemas 1 to 4 are refused (SH-0, RF-G9).
+pub(super) const SCHEMA: u64 = 5;
 
 // ---- writing ---------------------------------------------------------------
 
@@ -58,7 +57,6 @@ pub(super) fn make_word(m: Make) -> &'static str {
         Make::Draws => "draws",
         Make::Grown => "grown",
         Make::Existing => "existing",
-        Make::Record => "elsewhere",
     }
 }
 
@@ -67,7 +65,6 @@ fn make_of_word(w: &str) -> Option<Make> {
         "draws" => Make::Draws,
         "grown" => Make::Grown,
         "existing" => Make::Existing,
-        "elsewhere" => Make::Record,
         _ => return None,
     })
 }
@@ -124,6 +121,17 @@ fn heir_card_value(h: HeirCard) -> Value {
 pub(super) fn seed_value(s: SeedId) -> Value {
     let SeedId { person, kind } = s;
     json!({ "person": person.0, "kind": kind_word(kind) })
+}
+
+fn key_text(k: &KeyField) -> &str {
+    // `refusal` and `record` are derived on load; `cleared` is a notice.
+    let KeyField {
+        text,
+        refusal: _,
+        cleared: _,
+        record: _,
+    } = k;
+    text
 }
 
 fn tagged(seed: SeedId, l: Value) -> Value {
@@ -267,17 +275,6 @@ fn letters_value(l: &Letters) -> Value {
     })
 }
 
-fn key_text(k: &KeyField) -> &str {
-    // `refusal` and `record` are derived on load; `cleared` is a notice.
-    let KeyField {
-        text,
-        refusal: _,
-        cleared: _,
-        record: _,
-    } = k;
-    text
-}
-
 impl CreateModel {
     /// The draft record's bytes: the UTF-8 of the D-6 JSON.
     pub fn to_draft(&self) -> Vec<u8> {
@@ -301,7 +298,8 @@ impl CreateModel {
             seats,
             sibling,
             cleared: _,
-            first_words,
+            first_words: _,
+            keys_by_hand: _,
             keys,
             key_ids,
             current,
@@ -348,20 +346,27 @@ impl CreateModel {
             "next_id": next_id,
             "seats": seats.iter().map(|c| opt_letter(*c)).collect::<Vec<_>>(),
             "sibling": sibling,
-            "first_words": first_words.iter().map(|c| letter(*c)).collect::<Vec<_>>(),
             "people": people_value(people),
             "plane": plane_value(plane),
             "letters": letters_value(letters),
-            "keys": keys.iter().map(key_text).collect::<Vec<_>>(),
-            "key_ids": key_ids.iter().map(|(s, c)| tagged(*s, opt_letter(*c))).collect::<Vec<_>>(),
             "sitting": self.sitting_value(),
         });
+        // Schema 5 has no key records of its own (4.7). Interim, until the Mint page goes in RW-2:
+        // a key field the sitting's hand-back filled (or the Preset entry's typed one, until
+        // RW-1-B drops that entry) is still kept, so a reloaded card can still be minted.
+        if self.entry == Entry::Preset || keys.iter().any(|k| !key_text(k).is_empty()) {
+            v["keys"] = json!(keys.iter().map(key_text).collect::<Vec<_>>());
+            v["key_ids"] = json!(
+                key_ids
+                    .iter()
+                    .map(|(s, c)| tagged(*s, opt_letter(*c)))
+                    .collect::<Vec<_>>()
+            );
+        }
         if self.entry == Entry::Preset && !extra_presets.is_empty() {
-            v["schema"] = json!(PRESET_SET_SCHEMA);
             v["extra_presets"] = json!(extra_presets);
         }
         if *sitting_preset || self.plane.refuges.iter().any(|r| r.catalog.is_some()) {
-            v["schema"] = json!(SHARED_PRESET_SCHEMA);
             v["sitting_preset"] = json!(sitting_preset);
             if *sitting_preset && self.entry == Entry::Preset {
                 v["extra_presets"] = json!(extra_presets);
@@ -370,13 +375,13 @@ impl CreateModel {
         v.to_string().into_bytes()
     }
 
-    /// Whether Create has input (SL-0): step 1 has a card chosen.
     /// The schema number a Create draft says it is (4.7); `None` when it is no draft at all.
     pub fn draft_schema(draft: &[u8]) -> Option<u64> {
-        let _ = draft;
-        unimplemented!("RW-1-A: draft_schema")
+        let v: Value = serde_json::from_slice(draft).ok()?;
+        v.as_object()?.get("schema")?.as_u64()
     }
 
+    /// Whether Create has input (SL-0): step 1 has a card chosen.
     pub fn has_input(&self) -> bool {
         self.entry == Entry::BuildMyOwn || self.preset.is_some()
     }
@@ -399,7 +404,7 @@ impl CreateModel {
         let v: Value = serde_json::from_str(text).ok()?;
         let top = v.as_object()?;
         let schema = top.get("schema")?.as_u64()?;
-        if !(1..=SHARED_PRESET_SCHEMA).contains(&schema)
+        if schema != SCHEMA
             || top.get("network")?.as_str()? != refugium_node::node::Network::session().chain()
         {
             return None;
@@ -431,19 +436,14 @@ impl CreateModel {
                 Some(preset_entry(x.as_str()?)?.0)
             };
         }
-        if schema == SHARED_PRESET_SCHEMA {
-            m.sitting_preset = top.get("sitting_preset")?.as_bool()?;
-        } else if top.contains_key("sitting_preset") {
-            return None;
+        if let Some(x) = top.get("sitting_preset") {
+            m.sitting_preset = x.as_bool()?;
         }
         let pending = m.sitting_preset && m.entry == Entry::Preset;
         if pending && top.get("step")?.as_u64()? != 1 {
             return None;
         }
-        if schema == PRESET_SET_SCHEMA
-            || pending
-            || (schema == SHARED_PRESET_SCHEMA && top.contains_key("extra_presets"))
-        {
+        if pending || top.contains_key("extra_presets") {
             if m.entry != Entry::Preset || !m.offered_presets().contains(&m.preset?) {
                 return None;
             }
@@ -485,9 +485,6 @@ impl CreateModel {
         if let Some(x) = top.get("sibling") {
             m.sibling = x.as_bool()?;
         }
-        if let Some(x) = top.get("first_words") {
-            m.first_words = read_letters(x)?;
-        }
         if let Some(x) = top.get("people") {
             m.people = read_people(x)?;
         }
@@ -495,9 +492,6 @@ impl CreateModel {
             m.plane = read_plane(x)?;
         }
         let has_catalog = m.plane.refuges.iter().any(|r| r.catalog.is_some());
-        if (schema == SHARED_PRESET_SCHEMA) != (has_catalog || m.sitting_preset) {
-            return None;
-        }
         if has_catalog {
             let people = m.people.ids();
             if m.plane
@@ -526,31 +520,33 @@ impl CreateModel {
                 lost: Vec::new(),
             };
         }
-        if let Some(x) = top.get("keys") {
-            m.keys = x
-                .as_array()?
-                .iter()
-                .enumerate()
-                .map(|(seat, t)| {
-                    let mut k = KeyField::default();
-                    let _ = k.edit(seat, t.as_str()?);
-                    Some(k)
-                })
-                .collect::<Option<_>>()?;
+        {
+            if let Some(x) = top.get("keys") {
+                m.keys = x
+                    .as_array()?
+                    .iter()
+                    .enumerate()
+                    .map(|(seat, t)| {
+                        let mut k = KeyField::default();
+                        let _ = k.edit(seat, t.as_str()?);
+                        Some(k)
+                    })
+                    .collect::<Option<_>>()?;
+            }
+            if let Some(x) = top.get("key_ids") {
+                m.key_ids = x
+                    .as_array()?
+                    .iter()
+                    .map(|h| {
+                        Some((
+                            read_seed(field(h, "seed")?)?,
+                            read_opt_letter(field(h, "letter")?)?,
+                        ))
+                    })
+                    .collect::<Option<_>>()?;
+            }
         }
-        if let Some(x) = top.get("key_ids") {
-            m.key_ids = x
-                .as_array()?
-                .iter()
-                .map(|h| {
-                    Some((
-                        read_seed(field(h, "seed")?)?,
-                        read_opt_letter(field(h, "letter")?)?,
-                    ))
-                })
-                .collect::<Option<_>>()?;
-        }
-        if (schema == PRESET_SET_SCHEMA || pending)
+        if (!m.extra_presets.is_empty() || pending)
             && (m.seats.len() != m.seat_count() || m.keys.len() != m.seat_count())
         {
             return None;
@@ -579,28 +575,18 @@ impl CreateModel {
                 .filter(|n| (1..=6).contains(n))?;
             m.current = n;
         }
-        // W2-15: a schema-1 draft is today's Build my own, where every seed is made
-        // elsewhere (W2-S-00); its letters and key fields stay as saved. Schema 2 keeps
-        // each seed's make in `sitting`.
+        // W2-15: each seed's make is kept in `sitting`.
         let seeds = m.build_seeds();
         m.makes.sync(&seeds);
-        if schema == 1 {
-            for s in &seeds {
-                m.makes.set(*s, Make::Record);
-            }
-        } else {
-            for e in field(top.get("sitting")?, "make")?.as_array()? {
-                let s = read_seed(field(e, "seed")?)?;
-                let make = make_of_word(field(e, "make")?.as_str()?)?;
-                if seeds.contains(&s) {
-                    m.makes.set(s, make);
-                }
+        for e in field(top.get("sitting")?, "make")?.as_array()? {
+            let s = read_seed(field(e, "seed")?)?;
+            let make = make_of_word(field(e, "make")?.as_str()?)?;
+            if seeds.contains(&s) {
+                m.makes.set(s, make);
             }
         }
         // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
-        if schema >= 2
-            && let Some(k) = top.get("sitting")?.get("known")
-        {
+        if let Some(k) = top.get("sitting")?.get("known") {
             for e in k.as_array()? {
                 let s = read_seed(e)?;
                 if seeds.contains(&s)
@@ -611,16 +597,8 @@ impl CreateModel {
                 }
             }
         }
-        // A record seed holding no letter lost it to a brought seed's (§W2-7).
-        for s in &seeds {
-            if m.makes.get(*s) == Some(Make::Record) && m.letters.get(*s).is_none() {
-                m.letters.lose(*s);
-            }
-        }
         m.fall_back();
-        if schema >= 2 {
-            m.load_sitting(top.get("sitting")?)?;
-        }
+        m.load_sitting(top.get("sitting")?)?;
         Some(m)
     }
 }

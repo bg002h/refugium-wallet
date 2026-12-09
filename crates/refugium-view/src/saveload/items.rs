@@ -303,6 +303,18 @@ pub(super) fn foreign_network(body: &Body) -> Option<&'static str> {
         .then_some(other.label())
 }
 
+/// Whether `body` holds a Create draft saved by an earlier version (schema 1 to 4, SH-0): the
+/// Open dialog says RF-G9 and nothing in the file changes.
+pub(super) fn old_create_draft(body: &Body) -> bool {
+    use crate::create::CreateModel;
+    body.items.iter().any(|item| {
+        item.kind == ITEM_KIND_CREATE
+            && only_record(item, KIND_CREATE_DRAFT)
+                .and_then(|r| CreateModel::draft_schema(&r.data))
+                .is_some_and(|n| (1..=4).contains(&n))
+    })
+}
+
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
     body.items

@@ -1378,9 +1378,6 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         big(|| {
             m.mint(
@@ -1880,9 +1877,6 @@ fn mint_lines(r: &Rig, lines: Vec<String>) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         let api = CardApi { lines };
         big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), &api)).unwrap();
@@ -1928,15 +1922,11 @@ fn w2_wire_phone_question() {
     press(&r, "Phone wallet: Yes");
     let s = sec(&r);
     assert!(s.on);
-    assert!(shows_line(&r.app, &s.hint) && shows_line(&r.app, &s.plate_hint));
+    assert!(shows_line(&r.app, &s.hint));
     // Words: 24 is chosen; 12 is pressed.
     assert!(s.words.iter().any(|w| w.id == 24 && w.chosen));
     press(&r, "Words: 12 words");
     assert!(sec(&r).words.iter().any(|w| w.id == 12 && w.chosen));
-    // A plate for it: on by default; the tick is pressed.
-    assert!(s.plate);
-    press(&r, "A plate for it");
-    assert!(!sec(&r).plate);
     // Whose: Bob is pressed; his seed is the parent.
     let bob = s.whose.iter().find(|p| !p.chosen).unwrap().clone();
     press(&r, &format!("Whose: {}", bob.label));
@@ -2279,9 +2269,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     let (r, d) = exported();
     on_create(&r);
     r.create.with_model(&r.app, |m| {
-        for s in m.build_seeds() {
-            assert!(m.set_seed_make(s, Make::Record));
-        }
+        m.type_keys_by_hand();
     });
     settle(&r.app);
     let b = r.app.global::<CreateBridge>();
@@ -2290,9 +2278,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     run_until(&r.app, 3, read_shown);
     // Show the section again: an unseen read would have left the stale line (W2-HB-06).
     r.create.with_model(&r.app, |m| {
-        for s in m.build_seeds() {
-            assert!(m.set_seed_make(s, Make::Draws));
-        }
+        m.keys_by_sitting();
     });
     settle(&r.app);
     assert!(b.get_sitting_exported());
@@ -2652,9 +2638,6 @@ fn real_mint(r: &Rig, spy: &Arc<Spy>) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         let out = big(|| {
             m.mint(

@@ -371,11 +371,7 @@ impl CreateModel {
     pub fn check_all(&self, node: &Node, minted: bool) -> Vec<CheckItem> {
         let mut v = Vec::new();
         let bmo = self.entry == Entry::BuildMyOwn;
-        if !minted
-            && bmo
-            && self.any_make(menu::seeds::Make::is_sitting)
-            && self.sitting.read.is_none()
-        {
+        if !minted && bmo && self.waits_for_handback() {
             v.push(CheckItem {
                 text: super::W2_M_01.to_owned(),
                 goes_to: GoesTo::Refugium(5),
@@ -393,12 +389,6 @@ impl CreateModel {
                     super::MINT_WAITS_OTHER_CARDS
                 }
                 .to_owned(),
-                goes_to: GoesTo::Refugium(5),
-            });
-        }
-        if self.first_word_checks().iter().any(|c| !c.ticked) {
-            v.push(CheckItem {
-                text: super::MINT_WAITS_FIRST_WORDS.to_owned(),
                 goes_to: GoesTo::Refugium(5),
             });
         }

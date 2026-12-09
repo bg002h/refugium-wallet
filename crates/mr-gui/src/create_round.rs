@@ -34,9 +34,9 @@ use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
-    CrLetter, CrMakeSeed, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker,
-    CrPiece, CrPreset, CrRail, CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice,
-    CrSet, CrSummaryRefuge, CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
+    CrLetter, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail,
+    CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge,
+    CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -749,22 +749,6 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_first_word(move |l| {
-        // A step 4 tick: no call, no change after Minted (D24-E25); not one
-        // of steps 1 to 3's inputs, so a Mint does not disable it (R-7).
-        if let Some(l) = l.chars().next() {
-            let ticked = c
-                .borrow()
-                .model
-                .return_seed_checks()
-                .iter()
-                .any(|f| f.letter == l && f.ticked);
-            c.borrow_mut().model.set_first_word_tick(l, !ticked);
-            sitting::watch_again(&c);
-        }
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_job_ended(move || {
         if let Some(app) = w.upgrade() {
             mint_ended(&app, &c);
@@ -1282,7 +1266,6 @@ fn set_texts(b: &CreateBridge) {
     );
     b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
     b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());
-    b.set_first_word_text(create::FIRST_WORD_TEXT.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_help(create::LETTER_HELP.into());
@@ -2269,36 +2252,11 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .and_then(|q| q.warning.clone())
                     .unwrap_or_default()
                     .into(),
-                brought_record_warning: brought
-                    .as_ref()
-                    .and_then(|q| q.record_warning.clone())
-                    .unwrap_or_default()
-                    .into(),
+                brought_record_warning: "".into(),
                 letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
             }
         })
         .collect()
-}
-
-/// A make-section piece as the screen takes it.
-fn pieces(v: &[create::menu::seedpage::Piece]) -> ModelRc<CrPiece> {
-    use create::menu::seedpage::Piece;
-    ModelRc::new(VecModel::from(
-        v.iter()
-            .map(|p| match p {
-                Piece::Text(t) => CrPiece {
-                    text: t.as_str().into(),
-                    command: false,
-                    spoken: SharedString::new(),
-                },
-                Piece::Command(c) => CrPiece {
-                    text: c.text.as_str().into(),
-                    command: true,
-                    spoken: c.spoken.as_str().into(),
-                },
-            })
-            .collect::<Vec<_>>(),
-    ))
 }
 
 /// The seed blocks, synced in place so a pressed pill keeps the focus.
@@ -2550,22 +2508,6 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_plates_line(plates.as_ref().map_or("", |r| r.line.as_str()).into());
             b.set_plates_hint(plates.as_ref().map_or("", |r| r.hint.as_str()).into());
         }
-        let make = m.make_section();
-        b.set_make_lead(make.as_ref().map_or("", |s| s.lead).into());
-        b.set_make_program(make.as_ref().map_or_else(
-            || ModelRc::new(VecModel::from(Vec::new())),
-            |s| pieces(&s.program),
-        ));
-        b.set_make_seeds(ModelRc::new(VecModel::from(make.map_or(Vec::new(), |s| {
-            s.seeds
-                .into_iter()
-                .map(|x| CrMakeSeed {
-                    heading: x.heading.into(),
-                    pieces: pieces(&x.pieces),
-                })
-                .collect()
-        }))));
-        b.set_signer_line(m.signer_line().unwrap_or_default().into());
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
         let glance = m.glance(create::cards::dating(node));

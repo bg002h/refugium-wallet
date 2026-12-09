@@ -566,13 +566,23 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
 /// route (W2-S-00, "Made elsewhere") through the screen's own radios, so a test
 /// that types key records keeps doing so; call it with step 4 open.
 pub fn records_everywhere(app: &mr_gui::ui::AppWindow) {
-    use slint::ComponentHandle;
-    let b = app.global::<mr_gui::ui::CreateBridge>();
-    let n = slint::Model::row_count(&b.get_seed_blocks());
-    for k in 1..=i32::try_from(n).unwrap() {
-        // The radios' order is W2-S-01, -02, -03, -00: the fourth, index 3, is the record route.
-        b.invoke_set_seed_make(k, 3);
-    }
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .with_model(app, |m| m.type_keys_by_hand());
+    });
+}
+
+thread_local! {
+    static CREATE: std::cell::RefCell<Option<mr_gui::create_round::CreateHandle>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// RW-1 interim seam: keep the round's Create handle so `records_everywhere` can reach the
+/// model (the radios no longer have a record route; removed with the Mint page in RW-2).
+pub fn keep_create(h: &mr_gui::create_round::CreateHandle) {
+    CREATE.with(|c| *c.borrow_mut() = Some(h.clone()));
 }
 
 /// One `Opacity` item (an element whose `opacity` is not a constant 1): its

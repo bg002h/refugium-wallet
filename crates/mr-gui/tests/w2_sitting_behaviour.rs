@@ -614,9 +614,6 @@ fn w2_mint_real() {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| {
@@ -812,9 +809,6 @@ fn minted_model(api: &dyn CreateApi) -> (CreateModel, TempDir) {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), api)).unwrap();
@@ -1077,9 +1071,6 @@ fn w2_hot_mint_real() {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| {

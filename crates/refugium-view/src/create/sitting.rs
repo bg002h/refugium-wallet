@@ -15,10 +15,9 @@ use super::menu::seeds::{Make, SeedId, SeedKind};
 use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
-    W2_HB_05, W2_HB_06, W2_HB_07, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02,
-    W2_SI_03, W2_SI_04, W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04,
-    W2_V_04_HINT, W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu,
-    seats,
+    W2_HB_05, W2_HB_06, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03,
+    W2_SI_04, W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT,
+    W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;
@@ -598,7 +597,7 @@ impl CreateModel {
                 .build_seeds()
                 .into_iter()
                 .find(|s| {
-                    self.makes.get(*s).is_some_and(Make::is_sitting)
+                    self.makes.get(*s).is_some()
                         && self
                             .plan_person(*s)
                             .is_some_and(|(p, r)| p == hk.person && r == hk.role)
@@ -1302,7 +1301,6 @@ impl CreateModel {
                 .push(W2_HB_W1.replace("signet", refugium_node::node::Network::session().chain()));
         }
         let mut read = Vec::new();
-        let mut clashes = Vec::new();
         let mut moved = Vec::new();
         for (pk, hk) in plan.keys.iter().zip(&hb.keys) {
             if pk.letter.is_some() {
@@ -1315,40 +1313,16 @@ impl CreateModel {
             };
             read.push((s, hk.letter));
             self.letters.force(s, hk.letter);
-            // A record seed with this letter loses it (§W2-7); any other seed holding it
+            // Any other seed holding it
             // (one lettered since the export) takes a new letter by §W2-2's Defaults,
             // as an answer moves it, so no two seeds share a letter.
             for r in self.build_seeds() {
                 if r == s || self.letters.get(r) != Some(hk.letter) {
                     continue;
                 }
-                if self.makes.get(r) == Some(Make::Record) {
-                    self.letters.lose(r);
-                    clashes.push((r, hk.letter, s));
-                } else {
-                    self.letters.held.retain(|(h, _)| *h != r);
-                    moved.push((r, hk.letter, s));
-                }
+                self.letters.held.retain(|(h, _)| *h != r);
+                moved.push((r, hk.letter, s));
             }
-        }
-        let seat_seeds = self.seat_seeds();
-        for (j, sd) in seat_seeds.iter().enumerate() {
-            if clashes.iter().any(|(r, _, _)| r == sd)
-                && let Some(k) = self.keys.get_mut(j)
-            {
-                *k = KeyField::default();
-                k.cleared = true;
-            }
-        }
-        for (r, l, b) in &clashes {
-            notice.push(fill(
-                W2_HB_07,
-                &[
-                    ("<record seed title>", &self.seed_title(*r)),
-                    ("<L>", &l.to_string()),
-                    ("<brought seed title>", &self.seed_title(*b)),
-                ],
-            ));
         }
         // A hand-back whose bytes differ from the kept one clears every plate's state.
         if self.sitting.plates.for_bytes != bytes {
@@ -1401,7 +1375,7 @@ impl CreateModel {
 
     /// "The sitting" (W2-6); `None` while no seed is a sitting seed.
     pub fn sitting_section(&self, node: &Node) -> Option<SittingSection> {
-        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(|_| true) {
             return None;
         }
         let warning = (node.state() != &NodeState::Synced && self.minted.is_none())
@@ -1486,7 +1460,7 @@ impl CreateModel {
         self.seat_seeds()
             .iter()
             .enumerate()
-            .filter(|(_, s)| self.makes.get(**s).is_some_and(Make::is_sitting))
+            .filter(|(_, s)| self.makes.get(**s).is_some())
             .map(|(j, _)| j)
             .collect()
     }
@@ -1714,7 +1688,7 @@ impl CreateModel {
         let mut keys = Vec::new();
         let mut mask = Vec::new();
         for s in self.build_seeds() {
-            let Some(make) = self.makes.get(s).filter(|m| m.is_sitting()) else {
+            let Some(make) = self.makes.get(s) else {
                 continue;
             };
             let missing = |what: &str| {
@@ -1826,7 +1800,7 @@ impl CreateModel {
     }
 
     fn export_inner(&mut self, node: &Node, api: &dyn CreateApi) -> ExportOutcome {
-        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+        if self.entry != Entry::BuildMyOwn || !self.any_make(|_| true) {
             return ExportOutcome::Refused(Vec::new());
         }
         let line = match self.export_line(node, api) {
