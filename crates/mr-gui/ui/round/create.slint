@@ -3463,7 +3463,7 @@ component Step5 inherits VerticalLayout {
         spacing: Theme.sp-14;
         if CreateBridge.closing-lines.length > 0: ClosingBlock { }
         for line in CreateBridge.backup-progress: Body { text: line; }
-        if CreateBridge.bmo: PlateBlock { }
+        if CreateBridge.bmo && (CreateBridge.photo-status != "" || CreateBridge.photo-offer != "" || CreateBridge.plates.length > 0): PlateBlock { }
         if CreateBridge.label-offer-body != "" || CreateBridge.label-refusal != "" || CreateBridge.label-added-text != "": LabelBlock { }
         if CreateBridge.plates-total != "": create-plate-total := SelectableText {
             text: CreateBridge.plates-total;

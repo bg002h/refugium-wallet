@@ -31,6 +31,8 @@ pub struct Node {
     pub w: f32,
     pub h: f32,
     pub type_name: String,
+    /// The element's accessible-enabled flag (a disabled input takes no focus).
+    pub enabled: bool,
 }
 
 /// Every visible element with an accessible role other than `none`.
@@ -53,6 +55,7 @@ pub fn dump(root: &impl i_slint_backend_testing::ElementRoot) -> Vec<Node> {
                 w: size.width,
                 h: size.height,
                 type_name: e.type_name().unwrap_or_default().to_string(),
+                enabled: e.accessible_enabled().unwrap_or(true),
             });
         }
         std::ops::ControlFlow::<()>::Continue(())
@@ -888,8 +891,13 @@ impl refugium_view::create::CreateApi for SameSeedGate {
             );
             o
         } else {
+            // mr checks the tip before it meets the seats, so its tip warnings (if any) are in the
+            // refusal's report: the real mint of the same request gives them.
+            let mut with = req;
+            with.same_seed = true;
+            let o = refugium_view::create::RealApi.create(with, network, io);
             mr_codec::api::Outcome {
-                report: mr_codec::api::Report::default(),
+                report: o.report,
                 result: Err(mr_codec::api::Failure::invalid(SAME_SEED_LINE)),
             }
         }

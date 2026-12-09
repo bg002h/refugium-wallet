@@ -2271,6 +2271,8 @@ fn sync_seed_blocks(m: &VecModel<CrSeedBlock>, want: Vec<CrSeedBlock>) {
         .map(|(i, mut w)| {
             if let Some(old) = m.row_data(i) {
                 w.choices = keep(&old.choices, &w.choices);
+                // The "How it is made" pills too: a pressed make keeps the focus (walk1 M-1).
+                w.makes = keep(&old.makes, &w.makes);
             }
             w
         })
