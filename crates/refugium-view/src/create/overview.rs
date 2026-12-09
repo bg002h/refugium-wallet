@@ -262,8 +262,9 @@ impl CreateModel {
         self.offered_presets()
             .into_iter()
             .filter(|p| {
-                !self.plane.refuges.iter().any(|r| r.catalog == Some(*p))
-                    && !(self.entry == Entry::Preset && self.preset_names().any(|n| n == *p))
+                let in_plane = self.plane.refuges.iter().any(|r| r.catalog == Some(*p));
+                let in_draft = self.entry == Entry::Preset && self.preset_names().any(|n| n == *p);
+                !(in_plane || in_draft)
             })
             .collect()
     }
