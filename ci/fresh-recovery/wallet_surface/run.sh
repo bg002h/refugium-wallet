@@ -41,14 +41,14 @@ export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-${FRESH_BUILD_ROO
 # symlinked helper resolves to the original's directory, so copy both executables.
 source "$drill/bin-cache.sh"
 bin_cache_root=${FRESH_BUILD_ROOT:-$work/.build}/bin-cache
-# build_wallet_bin <package> <binary>: unchanged wallet code is never rebuilt (see
-# bin-cache.sh). A cache hit copies the executable into $bin; a miss builds, stores it and
-# leaves $bin/<binary> to the caller as before.
+# build_wallet_bin <package> <binary> [dest-dir]: unchanged wallet code is never rebuilt (see
+# bin-cache.sh). A cache hit copies the executable into dest-dir (default $bin); a miss builds,
+# stores it and leaves dest-dir/<binary> to the caller as before.
 build_wallet_bin() {
-    local pkg=$1 name=$2 key=
+    local pkg=$1 name=$2 dest=${3:-$bin} key=
     if key=$(bin_cache_key "$wallet" build --locked --offline -p "$pkg" --bin "$name") &&
-            bin_cache_restore "$bin_cache_root" "$key" "$bin" "$name"; then
-        chmod 700 "$bin/$name"
+            bin_cache_restore "$bin_cache_root" "$key" "$dest" "$name"; then
+        chmod 700 "$dest/$name"
         echo "reused $name ${key:0:8}" >&2
         return 0
     fi
@@ -58,9 +58,18 @@ build_wallet_bin() {
     # the shared dir across the build AND the copy into this run's private $bin (as prepare.sh does
     # with .five-tool-<target>.lock), and store into the cache only from that private copy.
     (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" &&
-        cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$bin/$name") \
+        cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$dest/$name") \
         9>"$(dirname -- "$CARGO_TARGET_DIR")/.wallet-target-$(basename -- "$CARGO_TARGET_DIR").lock" || return 1
-    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$bin" "$name"; fi
+    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name"; fi
+}
+# mr-gui looks for mr-sitting and x-terminal-emulator first in its own executable's directory
+# (sitting_spawn.rs, "paired install"). Keep it in a directory of its own and link it into $bin,
+# as the unlinked target-dir binary was before rw#273: a copy beside $bin's x-terminal-emulator
+# (the line-terminal transport) makes the GUI launch that instead of the journey's terminal.
+install_gui() {
+    mkdir -m700 -p "$bin/gui"
+    build_wallet_bin mr-gui mr-gui "$bin/gui"
+    ln -sf "$bin/gui/mr-gui" "$bin/mr-gui"
 }
 if ! build_wallet_bin refugium-view mr-finalize-sitting >"$scratch/finalizer.log" 2>&1; then
     echo 'FAIL building the wallet offline finalizer' >&2
@@ -70,7 +79,7 @@ grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
 chmod 700 "$bin/mr-finalize-sitting"
 run_personal_kits() {
-    build_wallet_bin mr-gui mr-gui
+    install_gui
     # The journey needs an executable terminal shim. Its private photos,
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
@@ -85,7 +94,7 @@ run_personal_kits() {
 }
 case ${1:-all} in
     --visible-wallet-only)
-        build_wallet_bin mr-gui mr-gui
+        install_gui
         rc=0
         REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
