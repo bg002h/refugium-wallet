@@ -61,6 +61,16 @@ run_personal_kits() {
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
 case ${1:-all} in
+    --visible-wallet-only)
+        (cd "$wallet" && cargo build --locked --offline -p mr-gui --bin mr-gui)
+        ln -s "$CARGO_TARGET_DIR/debug/mr-gui" "$bin/mr-gui"
+        rc=0
+        REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
+            "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
+        # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
+        grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$scratch/visible.log" || true
+        if ((rc)); then echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2; fi
+        exit "$rc" ;;
     --personal-kits-only) run_personal_kits; exit 0 ;;
     --wallet-cases-only|all) ;;
     *) echo 'Unknown wallet drill selection' >&2; exit 2 ;;

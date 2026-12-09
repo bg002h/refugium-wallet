@@ -257,7 +257,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             )
         time.sleep(0.15)
         self.tool("key", "ctrl+a")
-        self.tool("type", value)
+        self.tool("type", "--", value)
         self.wait(
             lambda: self.atspi.Text.get_text(obj, 0, -1) == value, "edited field", 3
         )

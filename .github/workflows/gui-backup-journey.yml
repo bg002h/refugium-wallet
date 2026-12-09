@@ -1,0 +1,31 @@
+name: GUI backup journey
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gui-backup-journey-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  visible-wallet:
+    name: Create, restore, Receive and heir payment
+    runs-on: [self-hosted, Linux, pool]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Walk the GUI with fresh optical kits
+        env:
+          DRILL_FETCH_LOCKED: '1'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: |
+          set -euo pipefail
+          export FRESH_BUILD_ROOT="$RUNNER_TEMP/gui-journey-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'rm -rf -- "$FRESH_BUILD_ROOT"' EXIT
+          export DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$GITHUB_WORKSPACE"
+          nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c \
+            ci/fresh-recovery/ci-fresh.sh nightly gui-journey
