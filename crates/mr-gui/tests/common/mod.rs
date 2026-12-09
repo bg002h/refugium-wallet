@@ -779,3 +779,36 @@ pub fn quiet_settings_at(dir: std::path::PathBuf) {
     mr_gui::grid_round::set_settings_dir(Some(dir));
     mr_gui::app_settings::mark_explained(FIXTURE_SET_ID);
 }
+
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+pub const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+pub const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+
+/// RW-1 port fixture: UI §8.3's example on the plane (the Template route is gone, SH-1a). The
+/// `owner-heir` preset is added on Start, its two people are named Ann and Ben, the heir's seed
+/// plate is "P", the keys are typed by hand (the two key records), and the other-cards tick is
+/// set. Mint is then one click on the Mint page (step 5).
+pub fn plane_preset_example(
+    app: &mr_gui::ui::AppWindow,
+    create: &mr_gui::create_round::CreateHandle,
+) {
+    use refugium_view::create::menu::seeds::{SeedId, SeedKind};
+    create.with_model(app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+        let p = m.people();
+        m.set_person_name(p[0], "Ann");
+        m.set_person_name(p[1], "Ben");
+        m.set_seed_letter(
+            SeedId {
+                person: p[1],
+                kind: SeedKind::Heir,
+            },
+            'P',
+        );
+        m.type_keys_by_hand();
+        m.set_sibling_tick(true);
+        m.edit_key(0, REC0);
+        m.edit_key(1, REC1);
+    });
+}
