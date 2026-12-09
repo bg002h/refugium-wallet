@@ -619,7 +619,8 @@ export global CreateBridge {
     in property <bool> offline-return;
     in property <bool> wallet-sitting;
     in property <bool> result-present;
-    callback offline-comparison(string);
+    in property <string> result-check;
+    callback confirm-result-check();
     callback read-handback();
     callback read-handback-other();
     // "Copy the command" (W2-6): puts the command shown on the clipboard.
@@ -2555,13 +2556,23 @@ component SittingControls inherits VerticalLayout {
                 command: CreateBridge.sitting-command;
                 copy => { CreateBridge.copy-sit-command(); }
             }
-            if CreateBridge.result-present: OtherCards { }
-            if CreateBridge.result-present: VerticalLayout {
+            if CreateBridge.offline-return: OtherCards { }
+            if CreateBridge.offline-return: VerticalLayout {
                 for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
             }
-            if CreateBridge.result-present: GuardedField {
-                label: "Result SHA-256 from the verified offline screen or print";
-                edited(value) => { CreateBridge.offline-comparison(value); }
+            if CreateBridge.result-check != "": VerticalLayout {
+                spacing: Theme.sp-8;
+                Body { text: CreateBridge.handback-refusal; }
+                Body { text: "Result check: " + CreateBridge.result-check; }
+                HorizontalLayout {
+                    alignment: start;
+                    IceButton {
+                        label: "The result check matches";
+                        primary: true;
+                        clicked => { CreateBridge.confirm-result-check(); }
+                    }
+                }
+                Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;
@@ -2577,7 +2588,7 @@ component SittingControls inherits VerticalLayout {
                     clicked => { CreateBridge.read-handback-other(); }
                 }
             }
-            if CreateBridge.handback-refusal != "": SelectableNotice { text: CreateBridge.handback-refusal; }
+            if CreateBridge.handback-refusal != "" && CreateBridge.result-check == "": SelectableNotice { text: CreateBridge.handback-refusal; }
             for l in CreateBridge.handback-notice: VerticalLayout {
                 if !l.warning: Body { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
@@ -4235,7 +4246,7 @@ export component SittingGuide inherits Modal {
             }
             if CreateBridge.offline-notice != "": SelectableNotice { text: CreateBridge.offline-notice; }
             if CreateBridge.offline-review != "": Body { text: CreateBridge.offline-review; }
-            if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft and compare the public result fingerprint from the offline display."; }
+            if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check."; }
             if CreateBridge.offline-message != "" && CreateBridge.offline-doubt: SelectableNotice { text: CreateBridge.offline-message; }
             if CreateBridge.offline-message != "" && !CreateBridge.offline-doubt: Body { text: CreateBridge.offline-message; }
             if CreateBridge.offline-doubt: HorizontalLayout {

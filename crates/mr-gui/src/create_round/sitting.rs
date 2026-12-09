@@ -405,9 +405,12 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             check(&app, &c, plate);
         }
     });
-    let c = ctl.clone();
-    b.on_offline_comparison(move |v| {
-        c.borrow_mut().model.compare_offline_result(&v);
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_confirm_result_check(move || {
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().model.confirm_offline_result_check();
+            read(&app, &c, false);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_read_handback(move || {
@@ -776,6 +779,13 @@ pub(crate) fn arm_watch(app: &AppWindow, c: &Shared) {
         });
 }
 
+/// A tick the import needs changed: the watch may read the same file again.
+pub(crate) fn watch_again(c: &Shared) {
+    if let Some(w) = c.borrow_mut().sit.watch.as_mut() {
+        w.failed = None;
+    }
+}
+
 /// One look of the watch: stat the path (no read unless a file is there that was not
 /// already refused), and read it as the button does.
 fn watch_tick(app: &AppWindow, c: &Shared) {
@@ -1020,6 +1030,8 @@ fn read_from(app: &AppWindow, c: &Shared, from: Option<PathBuf>) {
     } else {
         from
     };
+    let run = guard.sit.env.runtime_dir();
+    guard.model.set_runtime_dir(run);
     let model = &mut guard.model;
     let out = std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -1186,6 +1198,7 @@ pub(super) fn draw(
                 .is_some_and(|p| p.is_file() || sit.selected_return.is_some()),
     );
     b.set_offline_return(m.offline_return_path().is_some() && m.minted().is_none());
+    b.set_result_check(m.offline_result_check().unwrap_or_default().into());
     // The retained approval's chain reference, and the notice after it was set aside.
     b.set_held_reference(
         m.retained_offline_approval()

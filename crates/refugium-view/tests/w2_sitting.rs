@@ -4989,7 +4989,6 @@ fn cx1205_rwa3_handback_cap_edge() {
 #[test]
 fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
     use refugium_view::create::RealApi;
-    use sha2::Digest;
     let mut ex = example();
     all_to(&mut ex.m, Make::Draws);
     ex.m.set_sibling_tick(true);
@@ -5019,24 +5018,16 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
     );
     assert!(ex.m.minted().is_none());
     let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
-    assert!(ex.m.import_offline_result(&packet).is_err());
-    ex.m.compare_offline_result(&format!(
-        "{:x}",
-        sha2::Sha256::digest(packet.to_string().as_bytes())
-    ));
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
     let mut changed = packet.clone();
     changed["holders"] = serde_json::json!("[]");
     assert!(ex.m.import_offline_result(&changed).is_err());
-    ex.m.compare_offline_result(&format!(
-        "{:x}",
-        sha2::Sha256::digest(changed.to_string().as_bytes())
-    ));
     assert!(ex.m.import_offline_result(&changed).is_err());
     assert!(ex.m.minted().is_none());
-    ex.m.compare_offline_result(&format!(
-        "{:x}",
-        sha2::Sha256::digest(packet.to_string().as_bytes())
-    ));
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(
         ex.m.minted().unwrap().digest,
@@ -5161,6 +5152,15 @@ fn offline_sitting_journey() {
         assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         assert!(m.minted().is_none());
         let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
+        // The holder compares the result check shown on both screens and presses (no typing).
+        let confirm = |m: &mut CreateModel| {
+            assert_eq!(
+                m.read_handback(None),
+                ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+            );
+            assert_eq!(m.offline_result_check().unwrap(), comparison.trim());
+            m.confirm_offline_result_check();
+        };
         if layout == "draws" {
             // Interrupt local publication, then reopen the saved approval and retry.
             let (input, _) = m.sit_command().unwrap().closing.unwrap();
@@ -5168,7 +5168,7 @@ fn offline_sitting_journey() {
             let retained = dir.join("original-holders.json");
             std::fs::rename(&inventory, &retained).unwrap();
             std::fs::create_dir(&inventory).unwrap();
-            m.compare_offline_result(&comparison);
+            confirm(&mut m);
             assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
             assert!(m.minted().is_none());
             assert!(m.plate_states().is_empty());
@@ -5177,13 +5177,13 @@ fn offline_sitting_journey() {
             m = CreateModel::new();
             assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         }
-        m.compare_offline_result(&comparison);
         if layout == "brian-liz" {
             assert!(!m.sibling_tick());
             assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
             assert!(m.minted().is_none());
             m.set_sibling_tick(true);
         }
+        confirm(&mut m);
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         let result: serde_json::Value =
             serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
@@ -5599,7 +5599,6 @@ fn edit_after_offline_approval_does_not_silently_drop_it() {
 
 #[test]
 fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
-    use sha2::Digest;
     let (mut ex, _dir) = offline_rig();
     let tip = tip_at(200_000, NOW - 600);
     let v = ex.m.preview_offline_sitting(tip).unwrap();
@@ -5607,10 +5606,6 @@ fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
     let a = ex.m.retained_offline_approval().unwrap().clone();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
     let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
-    ex.m.compare_offline_result(&format!(
-        "{:x}",
-        sha2::Sha256::digest(packet.to_string().as_bytes())
-    ));
     ex.m.set_sibling_tick(true);
     ex.m.set_person_name(ex.b, "Robert");
     let err = ex.m.import_offline_result(&packet).unwrap_err();
@@ -5620,8 +5615,13 @@ fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
     let err = ex.m.preview_offline_sitting(tip).unwrap_err();
     assert!(err.contains("changed after"), "{err}");
     assert_eq!(ex.m.retained_offline_approval(), Some(&a));
-    // Undone: the same result imports.
+    // Undone: the same result imports once the holder compared its result check.
     ex.m.set_person_name(ex.b, "Bob");
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
     ex.m.import_offline_result(&packet).unwrap();
     assert!(ex.m.minted().is_some());
 }
@@ -5800,12 +5800,13 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
 }
 
 fn try_import(ex: &mut CreateModel, packet: &serde_json::Value) -> Result<(), String> {
-    use sha2::Digest;
-    ex.compare_offline_result(&format!(
-        "{:x}",
-        sha2::Sha256::digest(packet.to_string().as_bytes())
-    ));
-    ex.import_offline_result(packet)
+    match ex.import_offline_result(packet) {
+        Err(e) if e == RESULT_CHECK_ASK => {
+            ex.confirm_offline_result_check();
+            ex.import_offline_result(packet)
+        }
+        other => other,
+    }
 }
 
 #[test]
@@ -5892,4 +5893,193 @@ fn offline_request_refuses_a_changed_approval() {
         );
     }
     assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
+}
+
+// ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
+
+const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+
+/// The result check of `packet`: the first 16 hex of SHA-256 of its JSON, in four groups.
+fn result_check_of(packet: &serde_json::Value) -> String {
+    use sha2::Digest;
+    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
+}
+
+/// RC-1: a result that passes every automatic check waits for the holder's comparison (a
+/// press, no typing), and the import then runs.
+#[test]
+fn rc1_offline_result_waits_for_the_compared_result_check() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    assert_eq!(ex.m.offline_result_check(), None);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    let (cin, _) = ex.m.sit_command().unwrap().closing.unwrap();
+    for f in [
+        cin.with_extension("kits.json"),
+        cin.with_extension("holder-kits.json"),
+        cin.clone(),
+    ] {
+        assert!(
+            !f.exists(),
+            "{} was published before the comparison",
+            f.display()
+        );
+    }
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
+}
+
+/// RC-2: a confirmation covers only the result it was shown for: another self-consistent
+/// result for the same approval asks again, with its own check.
+#[test]
+fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
+    let (mut ex, _d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    assert_ne!(h2, h);
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    assert_ne!(result_check_of(&other), result_check_of(&packet));
+    assert!(ex.m.import_offline_result(&packet).is_err());
+    ex.m.confirm_offline_result_check();
+    assert_eq!(
+        ex.m.import_offline_result(&other),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&other)));
+    // A later import refused for another reason leaves no check on screen.
+    ex.m.set_sibling_tick(false);
+    assert!(
+        ex.m.import_offline_result(&other)
+            .unwrap_err()
+            .starts_with("Confirm the other-cards check")
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
+}
+
+/// A private folder standing for `$XDG_RUNTIME_DIR`.
+#[cfg(unix)]
+fn private_run(d: &TempDir) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let run = d.0.join("run");
+    std::fs::create_dir(&run).unwrap();
+    std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o700)).unwrap();
+    run
+}
+
+/// The mark mr-sitting leaves in the runtime folder when it delivers `packet` on this computer:
+/// `refugium-result-<approval>.sha256` holding the result's SHA-256.
+#[cfg(unix)]
+fn mark_delivered(run: &std::path::Path, ex: &CreateModel, packet: &serde_json::Value) {
+    use sha2::Digest;
+    let name = ex.offline_return_path().unwrap().with_extension("sha256");
+    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+}
+
+/// RC-3: a result mr-sitting delivered on this computer (its mark in this session's private
+/// runtime folder names this approval and this exact result) is read at the return path with no
+/// comparison: one computer, one source.
+#[cfg(unix)]
+#[test]
+fn rc3_a_result_delivered_here_is_read_by_itself() {
+    let (mut ex, d, packet) = import_rig(200000);
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    assert_eq!(
+        ex.m.minted().unwrap().digest,
+        packet["digest"].as_str().unwrap()
+    );
+}
+
+/// RC-4: a result file the holder chose elsewhere is compared even when marked delivered here.
+#[cfg(unix)]
+#[test]
+fn rc4_a_chosen_result_file_is_still_compared() {
+    let (mut ex, d, packet) = import_rig(200000);
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
+    let chosen = d.0.join("copied-result.json");
+    std::fs::write(&chosen, packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&chosen)),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+}
+
+/// RC-9 (s1 M-2): a read that fails before the import clears the waiting result check, so step 5
+/// never shows an earlier file's check and button beside another refusal.
+#[test]
+fn rc9_a_failed_read_clears_the_waiting_result_check() {
+    let (mut ex, d, packet) = import_rig(200000);
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
+    let broken = d.0.join("broken-result.json");
+    std::fs::write(&broken, "{").unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&broken)),
+        ReadOutcome::Refused("Expected the complete offline result JSON file.".to_owned())
+    );
+    assert_eq!(ex.m.offline_result_check(), None);
+}
+
+/// RC-10 (in place of s2 I-2's row): a mark vouches for its one result only: another result for
+/// the same approval (the sitting run again on another computer, a swapped drive) is compared.
+#[cfg(unix)]
+#[test]
+fn rc10_a_mark_vouches_only_for_its_own_result() {
+    let (mut ex, d, packet) = import_rig(200000);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = packet["handback"].as_str().unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    assert_ne!(result_check_of(&other), result_check_of(&packet));
+    let run = private_run(&d);
+    mark_delivered(&run, &ex.m, &other);
+    ex.m.set_runtime_dir(Some(run));
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&packet)));
+}
+
+/// RC-11: a mark in a folder other users can write proves nothing about this computer's sitting.
+#[cfg(unix)]
+#[test]
+fn rc11_a_mark_in_a_shared_folder_is_not_trusted() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut ex, d, packet) = import_rig(200000);
+    let run = private_run(&d);
+    std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o1777)).unwrap();
+    mark_delivered(&run, &ex.m, &packet);
+    ex.m.set_runtime_dir(Some(run));
+    std::fs::write(ex.m.offline_return_path().unwrap(), packet.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
 }

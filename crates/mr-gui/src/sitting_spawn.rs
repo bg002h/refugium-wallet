@@ -79,6 +79,15 @@ impl EnvSnapshot {
             })
             .unwrap_or_default()
     }
+
+    /// `XDG_RUNTIME_DIR` when absolute: the session's private folder the terminal also gets, where
+    /// mr-sitting marks a result it delivered on this computer.
+    pub fn runtime_dir(&self) -> Option<PathBuf> {
+        self.vars
+            .get("XDG_RUNTIME_DIR")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    }
 }
 
 /// What starting the sitting came to.

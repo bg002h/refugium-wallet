@@ -2945,3 +2945,267 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
 }
+
+// ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
+
+const TYPED_FIELD: &str = "Result SHA-256 from the verified offline screen or print";
+const MATCHES: &str = "The result check matches";
+
+fn result_check_of(packet: &serde_json::Value) -> String {
+    use sha2::Digest;
+    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
+}
+
+/// The approved packet for the rig's retained approval, written where the watch looks.
+fn write_result(r: &Rig) -> serde_json::Value {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let hb = handback_for(&plan, &[]);
+    let packet = CreateModel::offline_request(&a, Some(&hb)).unwrap();
+    std::fs::write(&path, packet.to_string()).unwrap();
+    packet
+}
+
+/// RC-5: the sitting ran elsewhere (no local start): the ticks show while the sitting runs,
+/// the watch reads the result by itself, shows its result check and one button; no typed field.
+#[test]
+fn w2_wire_rc5_result_check_is_compared_not_typed() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    assert!(
+        common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
+        "the other-cards tick shows before the result is there"
+    );
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    let packet = write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "no result check offered: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    assert!(!common::has_label(&r.app, TYPED_FIELD));
+    assert!(common::has_label(
+        &r.app,
+        &format!("Result check: {}", result_check_of(&packet))
+    ));
+    assert!(!b.get_minted());
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+}
+
+/// RC-6: the sitting ran on this computer: mr-sitting marked the result it delivered in the
+/// session's runtime folder (mr-gui's `XDG_RUNTIME_DIR`), so the result is read and the wallet
+/// made with no press at all.
+#[test]
+fn w2_wire_rc6_a_result_delivered_here_finds_the_wallet_by_itself() {
+    let (r, dirs) = launched_rig(TERMINAL);
+    let b = r.app.global::<CreateBridge>();
+    write_marked_result(&r, &dirs[2].0);
+    assert!(
+        run_until(&r.app, 8, |a| a.global::<CreateBridge>().get_minted()),
+        "the watch did not make the wallet by itself: {}",
+        b.get_handback_refusal()
+    );
+}
+
+/// RC-7: the result arrives before the ticks: the watch says what is missing, and the last tick
+/// lets it read the same, unchanged file again by itself.
+#[test]
+fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_result(&r);
+    assert!(
+        run_until(&r.app, 8, |a| a
+            .global::<CreateBridge>()
+            .get_handback_refusal()
+            .starts_with("Confirm the other-cards check")),
+        "{}",
+        b.get_handback_refusal()
+    );
+    // run_until may leave one quit queued (it has no guard, unlike settle): absorb it.
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    assert!(b.get_sibling(), "the tick was not taken");
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "the watch did not read the file again after the tick: {}",
+        b.get_handback_refusal()
+    );
+}
+
+// ---- architect-handback-c1-1208: no launch vouches for a result (rw#269 review C-1) ----
+
+/// A terminal stub that runs the sitting command, then stays open `secs` seconds and leaves
+/// `term.done` when it closes.
+fn terminal_open_for(secs: u32) -> String {
+    format!(
+        r#"d=$(dirname "$0")
+printf '%s\n' "$@" > "$d/term.argv"
+shift
+printf '\n' | "$@" > "$d/term.out" 2>/dev/null
+s=$?
+sleep {secs}
+: > "$d/term.done"
+exit $s"#
+    )
+}
+
+/// A private folder, as `$XDG_RUNTIME_DIR` is.
+fn private_run() -> TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    let d = TempDir::new();
+    std::fs::set_permissions(&d.0, std::fs::Permissions::from_mode(0o700)).unwrap();
+    d
+}
+
+/// `stub_env` plus the session's private runtime folder, which mr-gui passes on to the terminal.
+fn stub_env_run(stubs: &Path, run: &Path) -> EnvSnapshot {
+    let _ = stub_env(stubs);
+    EnvSnapshot::from_pairs([
+        (
+            "PATH".to_owned(),
+            OsString::from(format!("{}:/usr/bin:/bin", stubs.display())),
+        ),
+        ("XDG_RUNTIME_DIR".to_owned(), run.as_os_str().to_owned()),
+    ])
+}
+
+/// A Linux export and approval whose sitting mr-gui launched in the stub `terminal` (the launch
+/// has been handled), with every tick the import needs set. Returns the rig and its folders
+/// (export, stubs, runtime).
+fn launched_rig(terminal: &str) -> (Rig, [TempDir; 3]) {
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs, run) = (TempDir::new(), TempDir::new(), private_run());
+    script(&stubs.0, "x-terminal-emulator", terminal);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env_run(&stubs.0, &run.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    b.invoke_approve_offline();
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let sat = stubs.0.join("sit.argv");
+    assert!(
+        run_until(&r.app, 8, move |_| sat.is_file()),
+        "the stub sitting did not start"
+    );
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    (r, [d, stubs, run])
+}
+
+/// The result was compared, not imported: its check and the one button show, nothing minted.
+fn assert_compared(r: &Rig, packet: &serde_json::Value, why: &str) {
+    let b = r.app.global::<CreateBridge>();
+    assert!(
+        run_until(&r.app, 8, |a| {
+            common::has_label(a, MATCHES) || a.global::<CreateBridge>().get_minted()
+        }),
+        "the watch did not read the result: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    assert!(!b.get_minted(), "{why}");
+    assert!(common::has_label(
+        &r.app,
+        &format!("Result check: {}", result_check_of(packet))
+    ));
+}
+
+/// What mr-sitting does when it delivers on this computer: the mark in the runtime folder
+/// first, then the result where the watch looks.
+fn write_marked_result(r: &Rig, run: &Path) -> serde_json::Value {
+    use sha2::Digest;
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let packet = CreateModel::offline_request(&a, Some(&handback_for(&plan, &[]))).unwrap();
+    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let mark = path.with_extension("sha256");
+    std::fs::write(run.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    std::fs::write(&path, packet.to_string()).unwrap();
+    packet
+}
+
+/// RC-8 (C-1): mr-gui launched this approval's sitting in a local terminal, which ended; the
+/// result that then arrives at the same return path (a drive the offline computer wrote,
+/// remounted at the same path) is compared, not imported.
+#[test]
+fn w2_wire_rc8_a_launched_terminal_does_not_vouch_for_a_result() {
+    let (r, _dirs) = launched_rig(TERMINAL);
+    let packet = write_result(&r);
+    assert_compared(
+        &r,
+        &packet,
+        "a result that arrived after a local launch was imported with no comparison",
+    );
+}
+
+/// RC-12 (C-1, s1's option (a)): the local terminal is still open when the result arrives;
+/// that proves nothing about where the result was made, so it is compared too.
+#[test]
+fn w2_wire_rc12_an_open_local_terminal_does_not_vouch_for_a_result() {
+    let (r, dirs) = launched_rig(&terminal_open_for(20));
+    let packet = write_result(&r);
+    assert_compared(
+        &r,
+        &packet,
+        "a result that arrived while a local terminal was open was imported with no comparison",
+    );
+    assert!(
+        !dirs[1].0.join("term.done").exists(),
+        "the terminal was still open when the result was read"
+    );
+}

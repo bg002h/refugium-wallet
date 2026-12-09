@@ -29,10 +29,17 @@ PASSWORD = "public offline journey passphrase"
 # mr-sitting (mr#296) waits for Enter after the finalize result with this prompt.
 # Older mr-sitting builds never show it, so every use below tolerates its absence.
 FINALIZE_PROMPT = "Press Enter to write the hand-back and check the wallet."
+HANDBACK_PROMPT = "Press Enter to check the wallet."
+# mr#299: the offline TUI holds the delivered-result screen until Enter.
+DELIVERED_PROMPT = "Press Enter to continue."
 
 
 def finalize_prompt_shown(state):
-    return FINALIZE_PROMPT in state
+    return (
+        FINALIZE_PROMPT in state
+        or HANDBACK_PROMPT in state
+        or DELIVERED_PROMPT in state
+    )
 
 
 def executable(name, store_glob):
@@ -356,6 +363,7 @@ def run(
                 "Enter  Continue",
                 "verify: passed",
                 FINALIZE_PROMPT,
+                HANDBACK_PROMPT,
             )
         ):
             keys("Enter")
@@ -646,7 +654,7 @@ def run(
     # Read the independent comparison from the TUI, never from the returned packet.
     verified = screen()
     identity = re.search(
-        r"Public result SHA-256 for desktop import:\s*([0-9a-f]{64})", verified
+        r"Result check for the desktop:\s*([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})", verified
     )
     assert identity
     (work / "offline-comparison.txt").write_text(identity[1])
@@ -751,7 +759,7 @@ def run(
                 [
                     "press Enter to go on",
                     r"Passphrase for (root \d+|key [A-P])",
-                    r"Public result SHA-256 recorded on this sheet: ([0-9a-f]{64})",
+                    r"Result check recorded on this sheet: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})",
                     pexpect.EOF,
                 ]
             )
