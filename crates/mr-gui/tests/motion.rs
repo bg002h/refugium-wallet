@@ -317,6 +317,7 @@ fn card(selected: bool) -> CrPreset {
         heir_note: "".into(),
         spoken: "".into(),
         selected,
+        disabled: "".into(),
     }
 }
 

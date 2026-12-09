@@ -915,7 +915,7 @@ fn round_screens_contrast() {
         ("amber-pressed", &["on-amber"]),
         // TickBox's checked box: its tick.
         ("ice", &["on-frost"]),
-        // Step 1's "Selected" chip (D24-E22).
+        // Step 1's "Added" chip (D24-E22).
         ("ice-light", &["on-frost"]),
         ("network-ground", &["network-text"]),
     ];

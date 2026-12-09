@@ -35,8 +35,8 @@ use crate::ui::RoundBridge;
 use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
     CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
-    CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge, CrSummaryRow, CrTile,
-    CrWarning, CreateBridge, PanelView,
+    CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge, CrSummaryRow,
+    CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -99,6 +99,7 @@ pub(crate) struct Ctl {
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
     extra_choices: Rc<VecModel<CrChoice>>,
+    start_refuges: Rc<VecModel<CrStartRefuge>>,
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
     bands: Rc<VecModel<CrBand>>,
@@ -238,6 +239,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (first_tx, first_rx) = channel();
     let (path_tx, path_rx) = channel();
     let extra_choices = Rc::new(VecModel::default());
+    let start_refuges = Rc::new(VecModel::default());
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
     let bands = Rc::new(VecModel::default());
@@ -265,6 +267,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         path_tx,
         path_rx,
         extra_choices: extra_choices.clone(),
+        start_refuges: start_refuges.clone(),
         rows: rows.clone(),
         people: people.clone(),
         bands: bands.clone(),
@@ -279,6 +282,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let b = app.global::<CreateBridge>();
     public_kit::install(app, &ctl);
     b.set_extra_choices(ModelRc::from(extra_choices));
+    b.set_start_refuges(ModelRc::from(start_refuges));
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
     b.set_bands(ModelRc::from(bands));
@@ -2409,8 +2413,19 @@ fn draw(app: &AppWindow, c: &Shared) {
         app.global::<RoundBridge>().set_covered(overview_up);
         b.set_inputs_reason(reason.unwrap_or_default().into());
         // Step 1's cards, dated from the session tip (R-9).
-        let presets: Vec<CrPreset> = m
-            .step1_cards(create::cards::dating(node))
+        let cards = m.step1_cards(create::cards::dating(node));
+        // SH-1: "Add another preset" offers the presets not yet added (the Build my own card is
+        // its own control).
+        let extra: Vec<CrChoice> = cards
+            .iter()
+            .filter(|c| c.name != create::menu::BMO_CARD && !c.selected)
+            .map(|c| CrChoice {
+                label: c.title.as_str().into(),
+                value: c.name.into(),
+                selected: false,
+            })
+            .collect();
+        let presets: Vec<CrPreset> = cards
             .into_iter()
             .map(|c| CrPreset {
                 name: c.name.into(),
@@ -2428,11 +2443,28 @@ fn draw(app: &AppWindow, c: &Shared) {
                 heir_note: c.heir_note.unwrap_or_default().into(),
                 spoken: c.spoken.into(),
                 selected: c.selected,
+                disabled: c.disabled.unwrap_or_default().into(),
             })
             .collect();
         b.set_manual_preset(false);
         b.set_primary_preset(SharedString::new());
-        sync(&ctl.extra_choices, Vec::<CrChoice>::new());
+        sync(&ctl.extra_choices, extra);
+        b.set_start_list_title(m.start_list_title().into());
+        let start_refuges: Vec<CrStartRefuge> = m
+            .refuges()
+            .into_iter()
+            .map(|r| CrStartRefuge {
+                id: id_i32(r.0),
+                name: m.refuge_name(r).into(),
+                remove_spoken: m.remove_refuge_spoken(r).into(),
+                remove_lock: save_state
+                    .refuge_lock(m, r)
+                    .or_else(|| save_state.refuge_remove_reason(m).map(str::to_owned))
+                    .unwrap_or_default()
+                    .into(),
+            })
+            .collect();
+        sync(&ctl.start_refuges, start_refuges);
         b.set_presets(ModelRc::new(VecModel::from(presets)));
         b.set_step1_details(strings(&m.step1_details()));
         b.set_step1_details_open(m.details_open(&Disclosure::Step1));

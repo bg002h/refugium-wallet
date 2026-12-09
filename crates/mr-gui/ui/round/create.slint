@@ -33,6 +33,17 @@ export struct CrPreset {
     // The card's accessible description (D24-E33 (7), D24-E20).
     spoken: string,
     selected: bool,
+    // RF-S1 (SH-1): why this card cannot add a refuge now; empty when it can.
+    disabled: string,
+}
+
+// One refuge of Start's list "Refuges in this Refugium" (SH-1).
+export struct CrStartRefuge {
+    id: int,
+    name: string,
+    remove-spoken: string,
+    // FH-18: why "Remove" is off; empty when it may be removed.
+    remove-lock: string,
 }
 
 export struct CrChoice {
@@ -822,6 +833,9 @@ export global CreateBridge {
     in property <bool> advanced;
     in property <string> manual-reason;
     in property <[CrPreset]> presets;
+    // SH-1: the list under the cards, with its title.
+    in property <string> start-list-title;
+    in property <[CrStartRefuge]> start-refuges;
     in property <[CrChoice]> slot-tables;
     // Step 1's details (D24-E20, P-7b) and the disclosures' states (P-23).
     in property <[string]> step1-details;
@@ -1184,13 +1198,12 @@ export component ShapeCard inherits Rectangle {
                         padding-left: Theme.sp-8;
                         padding-right: Theme.sp-8;
                         Text {
-                            text: "Selected";
+                            text: "Added";
                             font-family: Theme.body;
                             font-size: Theme.tag-min;
                             font-weight: 600;
                             letter-spacing: 0.72px;
                             color: Theme.on-frost;
-                            accessible-role: none;
                         }
                     }
                 }
@@ -1324,8 +1337,8 @@ component Step1 inherits VerticalLayout {
                         if here: ShapeCard {
                             card-width: card-rows.card-width;
                             card: p;
-                            enabled: CreateBridge.inputs-enabled;
-                            reason: CreateBridge.inputs-reason;
+                            enabled: CreateBridge.inputs-enabled && p.disabled == "";
+                            reason: p.disabled != "" ? p.disabled : CreateBridge.inputs-reason;
                             picked => {
                                 if CreateBridge.manual-preset {
                                     CreateBridge.choose-preset(p.name);
@@ -1338,11 +1351,35 @@ component Step1 inherits VerticalLayout {
                 }
             }
         }
-        if !CreateBridge.bmo && CreateBridge.primary-preset != "": preset-additions := VerticalLayout {
+        // SH-1: every refuge added so far, presets and own, each with Remove.
+        if CreateBridge.start-refuges.length > 0: VerticalLayout {
+            spacing: Theme.sp-8;
+            SectionTitle { text: CreateBridge.start-list-title; }
+            for r in CreateBridge.start-refuges: HorizontalLayout {
+                spacing: Theme.sp-12;
+                alignment: start;
+                Text {
+                    text: r.name;
+                    font-family: Theme.body;
+                    font-size: Theme.body-min;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                IceButton {
+                    label: "Remove";
+                    spoken: r.remove-spoken;
+                    enabled: CreateBridge.inputs-enabled && r.remove-lock == "";
+                    clicked => { CreateBridge.remove-refuge(r.id); }
+                }
+            }
+        }
+        // RF-S1: at 8 refuges every add control is off, and the page says why.
+        if CreateBridge.cap-reason != "": Muted { text: CreateBridge.cap-reason; }
+        if CreateBridge.start-refuges.length > 0: preset-additions := VerticalLayout {
             property <bool> expanded;
             IceButton {
                 label: "Add another preset";
-                enabled: CreateBridge.inputs-enabled;
+                enabled: CreateBridge.inputs-enabled && CreateBridge.cap-reason == "";
                 clicked => { preset-additions.expanded = !preset-additions.expanded; }
             }
             if preset-additions.expanded: Muted { text: "Each checked preset adds a refuge. Solo and quorum owners have separate seats. Quorums share corresponding keys, and heirs share a key when their spending condition matches."; }
@@ -1350,8 +1387,9 @@ component Step1 inherits VerticalLayout {
                 if preset-additions.expanded || p.selected: TickBox {
                     label: p.label;
                     checked: p.selected;
-                    enabled: CreateBridge.inputs-enabled;
-                    toggled => { CreateBridge.toggle-extra-preset(p.value); }
+                    enabled: CreateBridge.inputs-enabled && CreateBridge.cap-reason == "";
+                    reason: CreateBridge.cap-reason;
+                    toggled => { CreateBridge.start-preset(p.value); }
                 }
             }
         }

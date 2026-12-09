@@ -821,7 +821,7 @@ fn create_step1_cards_on_screen() {
     let title = items
         .iter()
         .find(|t| inside(t) && t.text == "2-of-3 and heir");
-    let chip = items.iter().find(|t| inside(t) && t.text == "Selected");
+    let chip = items.iter().find(|t| inside(t) && t.text == "Added");
     match (title, chip) {
         (Some(t), Some(ch)) => {
             if t.family.as_deref() != Some("Cinzel") || t.size != Some(19.0) {

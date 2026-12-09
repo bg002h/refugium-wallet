@@ -7,7 +7,7 @@ use crate::common;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::by_label;
+use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
@@ -113,4 +113,49 @@ fn approve_without_save_file_titles_the_dialog() {
     let sl = app.global::<SaveLoadBridge>();
     assert!(sl.get_save_open());
     assert_eq!(sl.get_save_intro().as_str(), "Save this Refugium first");
+}
+
+/// rw#279 s1 I1 (SH-1): a preset card added shows the pill "Added", the list "Refuges in this
+/// Refugium" holds its refuge with a Remove button, and "Add another preset" is drawn; Remove
+/// empties the list.
+#[test]
+fn start_added_pill_list_and_remove() {
+    let sc = script();
+    let app = open_start(&sc);
+    assert!(!has_label(&app, "Added"));
+    assert!(!has_label(&app, "Refuges in this Refugium"));
+    assert!(!has_label(&app, "Add another preset"));
+    click_card(&app, "Owner and heir");
+    assert!(has_label(&app, "Added"), "no Added pill");
+    assert!(has_label(&app, "Refuges in this Refugium"), "no list");
+    assert!(
+        has_label(&app, "Add another preset"),
+        "no Add another preset"
+    );
+    by_label(&app, "Remove Owner and heir").invoke_accessible_default_action();
+    assert!(!has_label(&app, "Added"));
+    assert!(!has_label(&app, "Refuges in this Refugium"));
+}
+
+/// rw#279 s1 I1 (SH-1, RF-S1): after 8 refuges every add control is off and the page says why.
+#[test]
+fn start_rf_s1_at_8_refuges() {
+    let sc = script();
+    let app = open_start(&sc);
+    let reason = "A Refugium holds at most 8 refuges.";
+    for _ in 0..8 {
+        assert!(!has_label(&app, reason));
+        click_card(&app, "Build my own");
+    }
+    assert!(has_label(&app, reason), "RF-S1 is not on the page");
+    for card in ["Build my own", "Owner and heir"] {
+        let e = ElementHandle::find_by_accessible_label(&app, card)
+            .find(|e| e.accessible_role() == Some(AccessibleRole::RadioButton))
+            .unwrap();
+        assert_eq!(e.accessible_enabled(), Some(false), "{card}");
+    }
+    assert_eq!(
+        by_label(&app, "Add another preset").accessible_enabled(),
+        Some(false)
+    );
 }
