@@ -22,8 +22,8 @@ use crate::{diag, worker};
 
 /// "Read the hand-back" (§W2-7).
 pub(super) const READ_LABEL: &str = "Read the hand-back";
-/// "Read a hand-back from another file…" (§W2-7).
-pub(super) const READ_OTHER_LABEL: &str = "Read a hand-back from another file…";
+/// "Read the sitting's result from a file…" (§W2-7, B-14).
+pub(super) const READ_OTHER_LABEL: &str = "Read the sitting's result from a file…";
 /// "Copy the command" (§W2-6).
 pub(super) const COPY_LABEL: &str = "Copy the command";
 /// "Check this plate" (§W2-10).
@@ -105,7 +105,7 @@ enum PickFor {
     Folder,
     /// Export, which found no folder chosen yet.
     ExportFolder,
-    /// "Read a hand-back from another file…".
+    /// "Read the sitting's result from a file…".
     Handback,
 }
 

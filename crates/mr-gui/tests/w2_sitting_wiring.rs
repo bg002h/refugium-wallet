@@ -839,7 +839,7 @@ fn w2_wire_handback_reads() {
     assert_eq!(b.get_sitting_read_label(), "Read the hand-back");
     assert_eq!(
         b.get_sitting_read_other_label(),
-        "Read a hand-back from another file…"
+        "Read the sitting's result from a file…"
     );
     b.invoke_read_handback();
     settle(&r.app);
@@ -2251,9 +2251,11 @@ fn on_create(r: &Rig) {
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
 }
 
+/// PORT w2_wire_autoread_reads_when_appears: the result is read on its own; the import makes
+/// the card and the page moves to step 6 (3.3.1: the walk starts); Back to step 4 stays there.
 #[test]
 fn w2_wire_autoread_reads_when_appears() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
@@ -2269,9 +2271,8 @@ fn w2_wire_autoread_reads_when_appears() {
     );
     assert_eq!(b.get_handback_refusal(), "");
     assert!(b.get_seats().iter().all(|s| s.key_readonly));
-    assert_eq!(b.get_step(), 5);
-    assert!(!b.get_minted());
-    assert!(common::has_label(&r.app, b.get_sibling_label().as_str()));
+    assert_eq!(b.get_step(), 6);
+    assert!(b.get_minted(), "the import made the card");
     assert!(b.invoke_open_step(4));
     settle(&r.app);
     assert_eq!(b.get_step(), 4, "Back stays on the seed page");
@@ -2306,13 +2307,19 @@ fn w2_wire_autoread_waits_while_guide_open() {
     );
 }
 
+/// PORT w2_wire_autoread_bad_file_once: the refused file is not read again. Redraws (the
+/// autosave of the exported fixture) restore the stored refusal, so the bridge property cannot
+/// show a second read; instead the file is made unreadable with its size and mtime unchanged:
+/// a second read would refuse with a different text.
 #[test]
 fn w2_wire_autoread_bad_file_once() {
-    let (r, d) = exported();
+    use std::os::unix::fs::PermissionsExt;
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
-    std::fs::write(hb_path(&r), "not a hand-back\n").unwrap();
+    let p = hb_path(&r);
+    std::fs::write(&p, "not a hand-back\n").unwrap();
     assert!(
         run_until(&r.app, 8, |a| !a
             .global::<CreateBridge>()
@@ -2322,14 +2329,15 @@ fn w2_wire_autoread_bad_file_once() {
     );
     let shown = b.get_handback_refusal().to_string();
     assert_eq!(b.get_step(), 4);
-    // RW-2 (architect-rw2-groupb Q3): the parser's refusal alone, with no path.
     assert_eq!(shown, "Expected the complete offline result JSON file.");
-    // A second read would show it again: clear it and watch two ticks pass.
-    b.set_handback_refusal("".into());
-    assert!(!run_until(&r.app, 3, |a| !a
-        .global::<CreateBridge>()
-        .get_handback_refusal()
-        .is_empty()));
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
+    assert!(
+        std::fs::read(&p).is_err(),
+        "the probe needs a file this user cannot read (not root)"
+    );
+    run_until(&r.app, 3, |_| false);
+    assert_eq!(b.get_handback_refusal().to_string(), shown, "not read again");
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
     // A changed file is read again.
     put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "the changed file is read");
@@ -2457,8 +2465,8 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     }
     assert!(
-        r.app.global::<CreateBridge>().invoke_open_step(4),
-        "step 4 opens"
+        r.app.global::<CreateBridge>().invoke_open_step(if button == "file" { 5 } else { 4 }),
+        "the button's step opens"
     );
     let (tx, rx) = std::sync::mpsc::channel();
     let calls = Arc::new(AtomicUsize::new(0));
@@ -2493,7 +2501,7 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
             let label = match button {
                 "folder" => "Choose the sitting folder…",
                 "export" => "Export the plan and start the sitting",
-                _ => "Read a hand-back from another file…",
+                _ => "Read the sitting's result from a file…",
             };
             *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
             press(&b);
@@ -2565,8 +2573,12 @@ fn h4_handback_file_keeps_event_loop_running() {
     let (r, _d) = exported();
     let other = TempDir::new();
     let f = other.0.join("brought-from-elsewhere.txt");
-    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    let a = r
+        .create
+        .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+    std::fs::write(&f, common::result_for(&a, HANDBACK_FIXTURE).to_string()).unwrap();
     let h = run_held(&r, "file", Some(f));
+    confirm_if_asked(&r);
     assert!(
         h.ticks_at_release >= 3,
         "the event loop stopped while the chooser was open: {} turns",
@@ -2677,7 +2689,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
             let label = match button {
                 "folder" => "Choose the sitting folder…",
                 "export" => "Export the plan and start the sitting",
-                _ => "Read a hand-back from another file…",
+                _ => "Read the sitting's result from a file…",
             };
             let _ = (label, &en2);
             press(&b);

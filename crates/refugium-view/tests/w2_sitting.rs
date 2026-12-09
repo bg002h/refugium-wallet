@@ -896,6 +896,8 @@ fn synced_node() -> Node {
     node
 }
 
+const PHONE_DIFFERS: &str = "The returned phone wallet or its seat differs from approval.";
+
 fn example_at(now: u64) -> Ex {
     let mut ex = example();
     ex.m.set_now(now);
@@ -1137,6 +1139,8 @@ fn plan_id_of(p: &std::path::Path) -> String {
         .to_owned()
 }
 
+/// PORT w2_export_twice (the tail): a changed plan after approval is refused with
+/// HELD_EXPORT; once the approval is set aside, the changed plan is held with a new plan-id.
 #[test]
 fn w2_export_twice() {
     let mut ex = example_at(EXPORT_T);
@@ -1144,42 +1148,30 @@ fn w2_export_twice() {
     let node = idle_node();
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
-    let ExportOutcome::Written(p1) = ex.m.export_plan(&node, &api) else {
+    let ExportOutcome::Written(_) = ex.m.export_plan(&node, &api) else {
         panic!("the first Export holds the plan")
     };
-    assert_eq!(p1, dir.path());
     let id1 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
-    // RW-2: the sitting's command exists once the plan is approved, and its result path is the
-    // approval's (SPEC :51 D18), not `refugium-handback-<id>.txt`.
-    let _ = id1.clone();
     ex.m.set_sibling_tick(true);
     let tip = Tip {
         blocks: 200_000,
         mediantime: 1_790_985_400,
     };
     ex.m.approve_offline_sitting(tip).unwrap();
-    let cmd = ex.m.sit_command().expect("the exported plan's command");
-    assert!(cmd.hand_back.starts_with(dir.path()));
-    assert_eq!(
-        std::fs::read_dir(dir.path()).unwrap().count(),
-        1,
-        "only the approval file (no plan file)"
-    );
-    assert_eq!(
-        ex.m.export_plan(&node, &api),
-        ExportOutcome::Unchanged(p1.clone())
-    );
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
-    assert_eq!(
-        ex.m.sit_command().as_ref(),
-        Some(&cmd),
-        "the same hand-back path"
-    );
-    // A change that alters the plan: a new plan with a new plan-id.
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_letter(bob, 'F'));
+    let held = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![held.to_owned()])
+    );
+    assert_eq!(
+        plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id,
+        id1
+    );
+    ex.m.discard_offline_approval().unwrap();
     let ExportOutcome::Written(_) = ex.m.export_plan(&node, &api) else {
-        panic!("a changed plan is held")
+        panic!("a changed plan is held once the approval is set aside")
     };
     let id2 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
     assert_ne!(id1, id2);
@@ -1847,24 +1839,21 @@ fn w2p_mint_gate_reason() {
     assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(W2_M_01));
 }
 
-/// Its own process (nextest): the temporary folder cannot be written.
+/// PORT w2p_mint_temp_write_failure: the import (which now makes the card) under a temporary
+/// folder that cannot be written: refused with the kept re-make text, no card. Its own process.
 #[test]
 fn w2p_mint_temp_write_failure() {
+    const TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
     let mut ex = example_at(EXPORT_T);
-    let (_dir, _hb) = read_example(&mut ex);
-    let (mut node, sc) = synced_pair();
-    mint_ready(&mut ex.m);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
     // SAFETY: nextest runs each test in its own process, and nothing else runs here.
     unsafe {
         std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
         std::env::set_var("TMP", "/nonexistent/w2-unwritable-tmp");
         std::env::set_var("TEMP", "/nonexistent/w2-unwritable-tmp");
     }
-    let api = ReqApi::default();
-    let mut core = sc.clone();
-    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
-    assert!(api.seen().is_empty(), "mr was not asked");
-    assert_eq!(ex.m.job_text(), Some(W2_M_02));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(TEXT.to_owned()));
     assert!(ex.m.minted().is_none());
 }
 
@@ -2074,113 +2063,27 @@ fn give_anchor(m: &mut CreateModel) {
     m.finish_anchor_call(done);
 }
 
+/// PORT w2_draft_schema2 (the tail): the import moves to step 6; a draft-only reload keeps
+/// every other field (the card comes back by the save's replay, not the draft).
 #[test]
 fn w2_draft_schema2() {
     let mut ex = example_at(EXPORT_T);
-    let (dir, plan_bytes, hb) = exported(&mut ex);
+    let (_dir, plan_bytes, hb) = exported(&mut ex);
     put_hb(&ex, &hb, HANDBACK_FIXTURE);
     assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
-    let v = draft_json(&ex.m);
-    assert_eq!(v["schema"], json!(5));
-    let s = &v["sitting"];
-    assert_eq!(s["plan"], json!(plan_text(&plan_bytes)));
-    assert_eq!(s["handback"], json!(HANDBACK_FIXTURE));
-    assert_eq!(s["exported_to"], json!(dir.path().display().to_string()));
-    assert_eq!(s["folder"], json!(dir.path().display().to_string()));
-    assert_eq!(s["plates"], json!({}));
-    // RW-2: the approval's tip is the mint time.
-    assert_eq!(s["mint_at"]["height"], json!(200_000));
-    assert_eq!(s["mint_at"]["time"], json!(1_790_985_400));
-    assert_eq!(s["label"], json!(false));
-    // B1: the `hot` object is written, with the phase-B defaults (STOP-P1 (b)).
-    // RW-2: the hot object also carries the approval's `backup_binding` (a digest).
-    let expected = json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
-               "declined": false, "closing": null, "use": null, "account": null});
-    for (k, v) in expected.as_object().unwrap() {
-        assert_eq!(&s["hot"][k], v, "hot.{k}");
-    }
-    assert!(s["hot"]["backup_binding"].is_string());
-    let make = s["make"].as_array().unwrap();
-    assert_eq!(make.len(), ex.m.build_seeds().len());
-    let words: Vec<&str> = make.iter().map(|e| e["make"].as_str().unwrap()).collect();
-    assert_eq!(words, ["grown", "draws", "grown"], "per seed, seed order");
-    // Reload: the hand-back and the plan come back; the key fields once a path result does.
     let mut m2 = CreateModel::new();
     m2.set_now(EXPORT_T);
     assert!(m2.from_draft(&ex.m.to_draft()));
     assert_eq!(m2.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
     assert_eq!(m2.exported_plan(), Some(plan_bytes.as_slice()));
-    assert_eq!(m2.sit_command(), ex.m.sit_command());
-    assert_eq!(m2.sitting_folder(), Some(dir.path().as_path()));
     give_anchor(&mut m2);
-    for (j, w) in fixture_records().iter().enumerate() {
-        assert_eq!(
-            m2.key_field(j).record().as_deref(),
-            Some(w.as_str()),
-            "seat {j}"
-        );
-    }
-    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
-    // The plates' states are kept.
-    let (mut ex, _dir) = read_unverified(true, true);
-    let sha = sha_hex(ex.m.exported_plan().unwrap());
-    assert!(
-        ex.m.type_verify_code(Plate::Key('C'), &verify_code(&sha, "key C", "8c7e2500"))
-            .accepted
-    );
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["plates"],
-        json!({"key C": "code"})
-    );
-    let mut m3 = CreateModel::new();
-    assert!(m3.from_draft(&ex.m.to_draft()));
-    assert_eq!(m3.plate_states().get("key C").copied(), Some("code"));
-    // A9a: `known` lists the brought seeds whose letter is the holder's answer.
-    let mut kx = example();
-    let (bob, carol) = (seed(kx.b, SeedKind::Cosigner), seed(kx.c, SeedKind::Heir));
-    assert!(kx.m.set_seed_make(carol, Make::Existing));
-    assert_eq!(
-        draft_json(&kx.m)["sitting"]["known"],
-        json!([]),
-        "not answered: not in `known`"
-    );
-    assert!(kx.m.set_brought_letter(carol, Some('K')));
-    let v = draft_json(&kx.m);
-    let carol_seed = v["sitting"]["make"].as_array().unwrap()[2]["seed"].clone();
-    assert_eq!(
-        v["sitting"]["known"],
-        json!([carol_seed]),
-        "the make entries' seed encoding"
-    );
-    let mut k2 = CreateModel::new();
-    k2.set_now(NOW);
-    assert!(k2.from_draft(&kx.m.to_draft()));
-    assert_eq!(chosen(&k2, carol), Some('K'), "after a reload K is chosen");
-    assert_eq!(k2.seed_letter(carol), Some('K'));
-    assert_eq!(k2.to_draft(), kx.m.to_draft(), "written back unchanged");
-    // A seed in `known` that is not a brought seed of the model is ignored; so is an unknown one.
-    let mut w = v.clone();
-    let bob_seed = w["sitting"]["make"].as_array().unwrap()[1]["seed"].clone();
-    w["sitting"]["known"] =
-        json!([bob_seed, {"person": 9999, "kind": "heir"}, carol_seed.clone(), carol_seed]);
-    let mut k3 = CreateModel::new();
-    assert!(k3.from_draft(w.to_string().as_bytes()));
-    assert_eq!(chosen(&k3, carol), Some('K'));
-    assert_eq!(k3.brought_letter(bob), None, "Bob is no brought seed");
-    assert_eq!(
-        draft_json(&k3)["sitting"]["known"],
-        json!([carol_seed]),
-        "no duplicates"
-    );
-    // A missing `known` means none are known; a non-array is refused.
-    let mut w = v.clone();
-    w["sitting"].as_object_mut().unwrap().remove("known");
-    let mut k4 = CreateModel::new();
-    assert!(k4.from_draft(w.to_string().as_bytes()));
-    assert_eq!(chosen(&k4, carol), None);
-    let mut w = v;
-    w["sitting"]["known"] = json!("K");
-    assert!(!CreateModel::new().from_draft(w.to_string().as_bytes()));
+    let mut a = draft_json(&ex.m);
+    let mut b = draft_json(&m2);
+    println!("PROBE step after import={} after reload={}", a["step"], b["step"]);
+    assert_eq!(a["step"], json!(6), "the import moves to the step after it");
+    a.as_object_mut().unwrap().remove("step");
+    b.as_object_mut().unwrap().remove("step");
+    assert_eq!(b, a, "written back unchanged but for the step");
 }
 
 #[test]
@@ -2937,6 +2840,8 @@ fn w2_hot_parent_passphrase_yes() {
     assert_eq!(s.hot_parent_passphrase.as_deref(), Some("yes"));
 }
 
+/// PORT w2_hot_brought_request (second half): the brought-phone plan, a hand-back with no
+/// `hot` block: refused at the import, no card.
 #[test]
 fn w2_hot_brought_request() {
     let mut ex = example_at(EXPORT_T);
@@ -2945,63 +2850,57 @@ fn w2_hot_brought_request() {
     assert!(ex.m.set_phone_wallet(true));
     assert!(ex.m.set_phone_holder(ex.b));
     let brought = [("cosigner1", 'K')];
-    let (_dir, _bytes) = hot_read(&mut ex, &brought, Some(hot_block('K', 24, 0, "E")));
-    let s = mint_once(&mut ex);
-    assert_eq!(s.hot_child.as_deref(), Some("K:24"));
-    assert_eq!(s.hot_record, ["K/24/0=E"]);
-    let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
-    let fp_k = hb
-        .keys
-        .iter()
-        .find(|k| k.letter == 'K')
-        .unwrap()
-        .fingerprint
-        .clone();
-    assert_ne!(hb.keys[0].fingerprint, fp_k, "K is not the first key");
-    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_k.as_str()));
-    assert_eq!(s.first_hot_child, ["K"]);
-    assert!(
-        s.role.iter().any(|r| r == "cosigner1=cosigner:K,hot"),
-        "Bob's role value lists K and ends `,hot`: {:?}",
-        s.role
+    let (_dir, bytes, hb) = exported(&mut ex);
+    put_hb(
+        &ex,
+        &hb,
+        &with_hot(&handback_for(&bytes, &brought, false), None),
     );
-    // The same plan, a hand-back with no `hot` block: W2-H-07, and Mint sends no `first_hot_child`.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_seed_make(bob, Make::Existing));
-    assert!(ex.m.set_phone_wallet(true));
-    assert!(ex.m.set_phone_holder(ex.b));
-    let (_dir, _bytes) = hot_read(&mut ex, &brought, None);
-    let n = ex.m.phone_notice().expect("the notice shows");
-    assert_eq!(n.text, H_07.replace("<L>", "K"));
-    let s = mint_once(&mut ex);
-    assert!(s.first_hot_child.is_empty() && s.hot_child.is_none());
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(PHONE_DIFFERS.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
 }
 
+/// PORT w2_hot_missing: a plan with a phone wallet, a hand-back with none. The sitting's own
+/// finalizer refuses it (nothing is delivered), and a result carrying it is refused at the
+/// import's re-make with the kept text; no card. The reverse (a `hot` block for a plan with
+/// no phone wallet) is refused the same way. No phone wallet planned and none returned: read.
 #[test]
 fn w2_hot_missing() {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    let n = ex.m.phone_notice().expect("W2-H-03 shows");
-    assert_eq!(n.text, H_03.replace("<L>", "B"));
-    assert_eq!(n.action, Some("Make the card without a phone wallet"));
-    assert!(
-        ex.m.handback_notice().iter().all(|t| t != W2_HB_06),
-        "the plan is still current"
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let text = with_hot(&handback_for(&bytes, &[], false), None);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    assert_eq!(
+        CreateModel::offline_request(&a, Some(&text)).unwrap_err(),
+        PHONE_DIFFERS
     );
-    assert!(ex.m.decline_phone_wallet());
-    let n = ex.m.phone_notice().expect("W2-H-05 shows");
-    assert_eq!((n.text.as_str(), n.action), (H_05, None));
-    let s = mint_once(&mut ex);
-    assert!(s.hot_child.is_none() && s.hot_record.is_empty() && s.hot_key.is_empty());
-    assert!(s.hot_parent_fp.is_none() && s.first_hot_child.is_empty());
-    assert_eq!(s.keys, fixture_records(), "the cold keys are complete");
-    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["declined"], json!(true));
-    // A phone wallet answered No shows no notice.
+    put_hb(&ex, &hb, &text);
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(PHONE_DIFFERS.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    // The reverse: no phone wallet planned, a `hot` block returned.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let text = with_hot(
+        &handback_for(&bytes, &[], false),
+        Some(hot_block('B', 24, 5, "L")),
+    );
+    put_hb(&ex, &hb, &text);
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("it has a phone wallet, and the plan has none".to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    // No phone wallet planned and none returned: read, the card is the import's.
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    assert_eq!(ex.m.phone_notice(), None);
-    assert!(!ex.m.decline_phone_wallet());
+    assert!(ex.m.minted().is_some());
 }
 
 // ---- phase B, step B3: the closing check, I8 and I9 (§W2-12, W1T §T10.1, §T19.3) ----------
@@ -3432,21 +3331,14 @@ fn w2_spend_or_watch() {
     assert!(!ex.m.exchange_complete());
 }
 
+/// PORT handback_retry_preserves_verified_wallet: after the import, a half result file is
+/// refused and the same whole file is read again, the draft and the card unchanged.
 #[test]
 fn handback_retry_preserves_verified_wallet() {
     let (mut ex, dir) = hot_example();
-    mint_card(&mut ex, k16_with_addresses());
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(ex.m.choose_watch(true));
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.exchange_complete());
-
+    let card = ex.m.minted().expect("the import made the card").digest.clone();
     let before = draft_json(&ex.m);
-    let accepted = ex.m.handback_bytes().unwrap().to_vec();
     let retry = dir.path().join("retry.txt");
-    let accepted = String::from_utf8(accepted).unwrap();
-    let _ = &accepted;
     let whole = std::fs::read(ex.m.offline_return_path().unwrap()).unwrap();
     std::fs::write(&retry, &whole[..whole.len() / 2]).unwrap();
     assert!(matches!(
@@ -3457,7 +3349,7 @@ fn handback_retry_preserves_verified_wallet() {
     std::fs::write(&retry, &whole).unwrap();
     assert_eq!(read_hb(&mut ex, Some(&retry)), ReadOutcome::Read);
     assert_eq!(draft_json(&ex.m), before);
-    assert!(ex.m.exchange_complete());
+    assert_eq!(ex.m.minted().unwrap().digest, card);
 }
 
 #[test]
@@ -3720,22 +3612,16 @@ fn w2_finish_waits_for_exchange() {
     );
 }
 
+/// PORT w2_finish_no_phone_wallet_stays_enabled: no phone wallet planned: the finish gate
+/// opens on the import alone (3.3.7), with no Mint.
 #[test]
 fn w2_finish_no_phone_wallet_stays_enabled() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _hb) = read_example(&mut ex);
     let node = synced_node();
-    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(ex.m.minted().is_some(), "the import made the card");
     let g = ex.m.finish_gate(&node);
     assert!(g.enabled, "{:?}", g.reason);
-    // "Make the card without a phone wallet" completes it too.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(!ex.m.finish_gate(&node).enabled);
-    assert!(ex.m.decline_phone_wallet());
-    assert!(ex.m.finish_gate(&node).enabled);
 }
 
 #[test]

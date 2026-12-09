@@ -4207,8 +4207,8 @@ export component CreateScreen inherits Rectangle {
                                 Body { text: "Create and verify your backups in the sitting. When the verified wallet returns, complete the checks below."; }
                                 SittingControls { }
                             }
-                            if CreateBridge.step == 6 && CreateBridge.bmo && !CreateBridge.walk-open: Step5 { }
                             if CreateBridge.step == 6 && CreateBridge.bmo && CreateBridge.walk-open: WalkStep { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo: Step5 { }
                             if CreateBridge.step == 6 && !CreateBridge.bmo: EngraveStep { }
                             if CreateBridge.step == 7 && !CreateBridge.bmo: ClosingStep { }
                             if CreateBridge.step == 7 && CreateBridge.bmo: EngraveStep { }
