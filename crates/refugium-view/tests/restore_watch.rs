@@ -1291,3 +1291,36 @@ fn a_loaded_draft_drops_the_setups_names_and_roles() {
     let (_, refuges) = kept_refuges(m);
     assert_eq!(refuges, ["Owner and heir or emergency key"]);
 }
+
+// ---- restored from 12e93ea5 (RW-1 port) ----
+
+#[test]
+fn setup_names_reach_kept() {
+    use refugium_view::create::CreateModel;
+    // A finished setup whose kit notes name refuge 0: its name.
+    let notes = "  refuge 0 \"Savings\" (shape 0, id 3f2a9c01): 1 spending path";
+    let mut m = RestoreModel::new();
+    assert!(m.from_setup(&setup_records(Some(notes), None)));
+    let (mut m, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Savings"]);
+    // A card edit drops the name; roles are not known: the words, W-a.
+    assert!(!m.edit_card(""));
+    assert!(!m.edit_card(CARD));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+    // W7: a preset-made finished setup with no names: its shape in words,
+    // the heirs' own (S-W2 (a)).
+    let mut m = RestoreModel::new();
+    let mut preset_made = CreateModel::new();
+    assert!(preset_made.start_toggle_preset("owner-heir").is_ok());
+    let draft = preset_made.to_draft();
+    assert!(m.from_setup(&setup_records(None, Some(draft))));
+    let (mut m, refuges) = kept_refuges(m);
+    // RW-1 (SH-1a): a Shape has no preset entry, so no draft knows its roles (restore/draft.rs
+    // sets roles_known false): the words of the unknown-roles case, not "Owner and heir".
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+    assert!(!m.edit_card(""));
+    assert!(!m.edit_card(CARD));
+    let (_, refuges) = kept_refuges(m);
+    assert_eq!(refuges, ["Owner and heir or emergency key"]);
+}
