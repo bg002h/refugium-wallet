@@ -75,6 +75,8 @@ pub const KIND_MINT_REPLAY: u16 = 0x000A;
 pub const KIND_STEP_RECORD: u16 = 0x000D;
 /// Exact Core chain (absent in legacy Signet records).
 pub const KIND_NETWORK: u16 = 0x000E;
+/// Record kind: a Create-made setup's Open walk record (home tier 2, UTF-8 JSON), spec 4.8.
+pub const KIND_WALK_RECORD: u16 = 0x000F;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

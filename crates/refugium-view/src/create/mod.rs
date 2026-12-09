@@ -46,6 +46,7 @@ pub mod sitting;
 mod start;
 pub mod summary;
 pub mod texts;
+pub mod walk;
 pub mod warnings;
 
 use std::collections::{BTreeMap, BTreeSet};

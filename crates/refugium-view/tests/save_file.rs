@@ -11155,3 +11155,58 @@ fn fh_s1i3_preset_row_no_false_wait() {
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
+
+// ---- RW-2 group C: the Open walk record (spec 4.8) ---------------------------------------
+
+#[test]
+fn sl_open_walk_record_round_trips() {
+    use refugium_view::create::walk::{CountRecord, DeviceRecord, WalkRecord};
+    assert_eq!(
+        format::KIND_WALK_RECORD,
+        0x000F,
+        "the next free kind after KIND_NETWORK"
+    );
+    let rec = WalkRecord {
+        node: "skipped".to_owned(),
+        devices: vec![
+            DeviceRecord {
+                letter: 'A',
+                fp_matched: true,
+                counts: vec![
+                    CountRecord {
+                        refuge: 0,
+                        epoch: 0,
+                    },
+                    CountRecord {
+                        refuge: 2,
+                        epoch: 3,
+                    },
+                ],
+            },
+            DeviceRecord {
+                letter: 'C',
+                fp_matched: false,
+                counts: vec![],
+            },
+        ],
+        phone: "matched BIP 86".to_owned(),
+        test: "done".to_owned(),
+        screen: "finish".to_owned(),
+    };
+    let back = WalkRecord::from_bytes(&rec.to_bytes()).expect("the bytes are a record");
+    assert_eq!(back, rec, "counts and done/skipped marks survive a reload");
+    // The bytes are UTF-8 JSON with the spec's keys.
+    let v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    assert_eq!(v["v"], 1);
+    assert_eq!(v["node"], "skipped");
+    assert_eq!(v["phone"], "matched BIP 86");
+    assert_eq!(v["test"], "done");
+    assert_eq!(v["screen"], "finish");
+    assert_eq!(v["devices"][0]["letter"], "A");
+    assert_eq!(v["devices"][0]["fp_matched"], true);
+    assert_eq!(v["devices"][0]["counts"][1]["refuge"], 2);
+    assert_eq!(v["devices"][0]["counts"][1]["epoch"], 3);
+    // Not a record: refused, never guessed.
+    assert!(WalkRecord::from_bytes(b"not json").is_none());
+    assert!(WalkRecord::from_bytes(b"{\"v\":2}").is_none());
+}

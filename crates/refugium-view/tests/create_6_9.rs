@@ -13,6 +13,10 @@ mod port_compat;
 mod support;
 
 use c69::{bmo_minted, connected, preset_example, preset_minted};
+use refugium_view::create::walk::{
+    CountRecord, DeviceRecord, Screen, SeedScreen, Walk, WalkInput, WalkPath, WalkRecord,
+    WalkRefuge, WalkSeed,
+};
 use refugium_view::create::{CreateModel, RailStatus};
 
 // ---- phase A ------------------------------------------------------------------
@@ -2989,3 +2993,572 @@ fn rw241_i1_one_checked_wallet_releases_the_whole_card() {
         "refuge 1's check releases every hand-out on the card, refuge 0's included"
     );
 }
+
+// ---- RW-2 group C: the Open walk (spec 3.3.2 to 3.3.7, counting rule 3.3.4) -----------
+
+fn wseed(letter: char, person: &str) -> WalkSeed {
+    WalkSeed {
+        letter,
+        person: person.to_owned(),
+        label: format!("SEED {letter}"),
+        fp: "0a1b2c3d".to_owned(),
+        root: None,
+        brought: false,
+        passphrase: false,
+    }
+}
+
+fn wsets(v: &[&[u8]]) -> mr_codec::paths::Quorum {
+    mr_codec::paths::Quorum::Sets(v.iter().map(|s| s.iter().copied().collect()).collect())
+}
+
+fn wpath(v: &[&[u8]], locked: bool) -> WalkPath {
+    WalkPath {
+        quorum: wsets(v),
+        locked,
+    }
+}
+
+fn wrefuge(name: &str, letters: &str, paths: Vec<WalkPath>) -> WalkRefuge {
+    WalkRefuge {
+        name: name.to_owned(),
+        epoch: 0,
+        seat_letters: letters.chars().collect(),
+        paths,
+    }
+}
+
+fn winput(seeds: Vec<WalkSeed>, refuges: Vec<WalkRefuge>) -> WalkInput {
+    WalkInput {
+        seeds,
+        refuges,
+        hot: None,
+        phone_label: None,
+        connected: false,
+        skip: false,
+        network: "signet".to_owned(),
+    }
+}
+
+fn abc() -> Vec<WalkSeed> {
+    vec![wseed('A', "Ann"), wseed('B', "Bo"), wseed('C', "Cy")]
+}
+
+/// Answers OP-FP and OP-ADDR "matches" for seed `l` at refuge `k`.
+fn wcount(w: &mut Walk, l: char, k: usize) {
+    assert!(w.answer_fp(l, true).is_none());
+    assert!(w.answer_addr(l, k, true).is_some());
+}
+
+#[test]
+fn rv_locked_heir_alone_lifts_owner_heir() {
+    let r = wrefuge(
+        "Family",
+        "AB",
+        vec![wpath(&[&[0]], false), wpath(&[&[1]], true)],
+    );
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    assert!(!w.limit_lifted(0));
+    wcount(&mut w, 'B', 0);
+    assert!(
+        w.limit_lifted(0),
+        "the heir's locked path counts alone (D20, DS-11)"
+    );
+}
+
+#[test]
+fn rv_fp_mismatch_not_counted() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    assert_eq!(
+        w.answer_fp('A', false).as_deref(),
+        Some(
+            "This device does not hold seed A with its passphrase, so it is not counted. Check the words against the backup SEED A and the passphrase, then load it again."
+        )
+    );
+    assert!(w.answer_addr('A', 0, true).is_none());
+    assert!(!w.is_counted('A', 0));
+    assert!(!w.limit_lifted(0), "the address match alone counts nothing");
+}
+
+#[test]
+fn rv_open_address_differs_not_counted() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    w.answer_fp('A', true);
+    assert_eq!(
+        w.answer_addr('A', 0, false).as_deref(),
+        Some(
+            "This device's address for Savings differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of Savings made just now (not an older one, and on signet), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+        )
+    );
+    assert!(
+        !w.is_counted('A', 0),
+        "\"No, it is different\" counts nothing"
+    );
+    assert!(!w.limit_lifted(0));
+    // A brought seed adds its sentence.
+    let mut seeds = abc();
+    seeds[0].brought = true;
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(seeds, vec![r]));
+    w.answer_fp('A', true);
+    let t = w.answer_addr('A', 0, false).unwrap();
+    assert!(t.ends_with(
+        " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup."
+    ));
+}
+
+#[test]
+fn rv_open_address_match_counts() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    w.answer_fp('A', true);
+    assert!(!w.is_counted('A', 0), "not before the address answer");
+    assert!(w.answer_addr('A', 0, true).is_some());
+    assert!(w.is_counted('A', 0), "counted on Yes");
+    assert!(w.limit_lifted(0));
+}
+
+#[test]
+fn rv_open_load_texts_after_skip() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut input = winput(abc(), vec![r]);
+    let plain = Walk::new(input.clone());
+    let t = plain.seed_text(SeedScreen::Load('A'));
+    assert!(t.contains("from its backup SEED A."), "{t}");
+    input.skip = true;
+    let w = Walk::new(input);
+    assert_eq!(
+        w.seed_text(SeedScreen::Load('A')),
+        "Load seed A into Ann's signing device from the words written down at the sitting (shown once there, never checked). If seed A has a passphrase, set it on the device too. Type the words only on the device."
+    );
+    assert!(!w.seed_text(SeedScreen::Load('A')).contains("backup"));
+    assert!(w.devices_intro().starts_with(
+        "Backups were skipped in the sitting (test network): load each seed from the words written down there."
+    ));
+}
+
+#[test]
+fn rv_needed_never_names_phone_seed() {
+    let mut seeds = abc();
+    seeds.push(wseed('D', "Di"));
+    let hot_only = wrefuge("Hot", "AD", vec![wpath(&[&[0, 1]], false)]);
+    let mixed = wrefuge(
+        "Mixed",
+        "ADB",
+        vec![wpath(&[&[0, 1]], false), wpath(&[&[0, 2]], false)],
+    );
+    let mut input = winput(seeds, vec![hot_only, mixed]);
+    input.hot = Some('D');
+    let mut w = Walk::new(input);
+    wcount(&mut w, 'A', 0);
+    assert!(!w.limit_lifted(0));
+    assert_eq!(
+        w.answer_addr('A', 0, true).as_deref(),
+        Some(
+            "Seed A's device is registered for Hot. Every way to spend from Hot also needs the phone wallet's key, which Refugium Wallet cannot check as a signing device: send only to the first address Receive shows."
+        )
+    );
+    assert_eq!(
+        w.receive_hot_text(0).as_deref(),
+        Some(
+            "Only the first address is shown: every way to spend from Hot needs the phone wallet's key, and Refugium Wallet cannot check a phone wallet as a signing device for Hot. Send only to this first address."
+        )
+    );
+    assert!(w.needed(0, false).is_empty());
+    // The second refuge has a path without the hot seat: its needed set is the other seed.
+    assert_eq!(w.needed(1, false), vec!['B']);
+    assert_eq!(
+        w.answer_addr('A', 1, true).as_deref(),
+        Some(
+            "Seed A's device is registered for Mixed. Not enough to spend from Mixed yet: also register seed B (Bo)."
+        )
+    );
+    assert!(w.receive_hot_text(1).is_none());
+}
+
+#[test]
+fn rv_counted_text_names_lock_when_only_locked_path_counts() {
+    let r = wrefuge(
+        "Vault",
+        "ABC",
+        vec![wpath(&[&[0, 1]], false), wpath(&[&[2]], true)],
+    );
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    w.answer_fp('C', true);
+    assert_eq!(
+        w.answer_addr('C', 0, true).as_deref(),
+        Some(
+            "Seed C's device is registered for Vault. The registered devices can spend from Vault only after its time lock: Receive shows new addresses. To spend sooner, also register seed A (Ann) and seed B (Bo)."
+        )
+    );
+    // Nothing unlocked is left to name: the last sentence is dropped.
+    let r = wrefuge("Vault", "C", vec![wpath(&[&[0]], true)]);
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    w.answer_fp('C', true);
+    assert_eq!(
+        w.answer_addr('C', 0, true).as_deref(),
+        Some(
+            "Seed C's device is registered for Vault. The registered devices can spend from Vault only after its time lock: Receive shows new addresses."
+        )
+    );
+}
+
+#[test]
+fn rv_multisig_8_of_16_counts_by_groups() {
+    let letters: Vec<char> = ('A'..='P').collect();
+    let seeds: Vec<WalkSeed> = letters.iter().map(|c| wseed(*c, "Pat")).collect();
+    let q = mr_codec::paths::Quorum::Groups {
+        mand: Default::default(),
+        groups: vec![(8, (0u8..16).collect())],
+    };
+    let r = WalkRefuge {
+        name: "Council".to_owned(),
+        epoch: 0,
+        seat_letters: letters.clone(),
+        paths: vec![WalkPath {
+            quorum: q,
+            locked: false,
+        }],
+    };
+    let mut w = Walk::new(winput(seeds, vec![r]));
+    for l in &letters[..7] {
+        wcount(&mut w, *l, 0);
+    }
+    assert!(!w.limit_lifted(0), "7 counted seeds keep the limit");
+    wcount(&mut w, letters[7], 0);
+    assert!(w.limit_lifted(0), "8 lift it");
+}
+
+#[test]
+fn rv_open_node_screen_hidden_when_connected() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut input = winput(abc(), vec![r]);
+    let w = Walk::new(input.clone());
+    assert_eq!(w.screens()[0], Screen::Node);
+    assert_eq!(
+        w.node_screen(),
+        Some((
+            "Connect your node".to_owned(),
+            vec!["Connect".to_owned(), "Skip".to_owned()]
+        ))
+    );
+    input.connected = true;
+    let w = Walk::new(input);
+    assert!(!w.screens().contains(&Screen::Node));
+    assert_eq!(w.screens()[0], Screen::Devices);
+    assert_eq!(w.screen(), Screen::Devices);
+    assert!(w.node_screen().is_none());
+}
+
+#[test]
+fn rv_open_signing_devices_rows_three_states() {
+    let mut seeds = abc();
+    seeds[1].brought = true;
+    seeds.push(wseed('D', "Di"));
+    seeds.push(WalkSeed {
+        root: Some(1),
+        ..wseed('E', "Ed")
+    });
+    let r = wrefuge("Savings", "ABCE", vec![wpath(&[&[0, 1], &[2, 3]], false)]);
+    let mut input = winput(seeds, vec![r]);
+    input.hot = Some('D');
+    let mut w = Walk::new(input);
+    wcount(&mut w, 'C', 0);
+    let rows = w.device_rows();
+    let letters: Vec<char> = rows.iter().map(|r| r.letter).collect();
+    assert_eq!(
+        letters,
+        vec!['A', 'B', 'C', 'E'],
+        "no phone wallet, no root rows"
+    );
+    assert_eq!(rows[0].text, "Seed A, Ann: not on a device yet");
+    assert_eq!(rows[0].buttons, vec!["Load and register"]);
+    assert_eq!(
+        rows[1].text,
+        "Seed B, Bo: typed in at the sitting. If its own device still holds it, choose Register."
+    );
+    assert_eq!(rows[1].buttons, vec!["Register", "Load and register"]);
+    assert_eq!(
+        rows[2].text,
+        "Seed C, Cy: on a device, registered for Savings"
+    );
+    assert_eq!(
+        rows[2].buttons,
+        vec![
+            "Register another refuge",
+            "This device no longer holds seed C"
+        ]
+    );
+}
+
+#[test]
+fn rv_open_load_and_register_texts() {
+    let mut seeds = abc();
+    seeds[2].root = Some(2);
+    seeds[2].passphrase = true;
+    let r0 = wrefuge("Savings", "AB", vec![wpath(&[&[0, 1]], false)]);
+    let r1 = wrefuge("Spare", "AC", vec![wpath(&[&[0]], false)]);
+    let w = Walk::new(winput(seeds, vec![r0, r1]));
+    assert_eq!(
+        w.seed_text(SeedScreen::Load('A')),
+        "Load seed A into Ann's signing device from its backup SEED A. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+    );
+    assert_eq!(
+        w.seed_text(SeedScreen::Load('C')),
+        "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run mr-sitting child --network signet --letters C, type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
+    );
+    assert_eq!(
+        w.seed_text(SeedScreen::Reg('A', 1)),
+        "Register Spare on the device: save the registration file to its card, or show it as a QR code, and accept it on the device. Register it with the Coldcard's Skip Checks setting off."
+    );
+    // OP-REG once per refuge that has a seat of the seed, not once per seed.
+    assert_eq!(
+        w.seed_screens('A', false),
+        vec![
+            SeedScreen::Load('A'),
+            SeedScreen::Fp('A'),
+            SeedScreen::Reg('A', 0),
+            SeedScreen::Addr('A', 0),
+            SeedScreen::Counted('A', 0),
+            SeedScreen::Reg('A', 1),
+            SeedScreen::Addr('A', 1),
+            SeedScreen::Counted('A', 1),
+        ]
+    );
+    assert_eq!(
+        w.seed_screens('B', true),
+        vec![
+            SeedScreen::Fp('B'),
+            SeedScreen::Reg('B', 0),
+            SeedScreen::Addr('B', 0),
+            SeedScreen::Counted('B', 0),
+        ]
+    );
+    let mut w = w;
+    w.answer_fp('A', true);
+    let t = w.reg_refused_text('A', 1);
+    assert!(t.starts_with("The signer refused it."), "{t}");
+    assert!(t.ends_with(
+        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold Spare: register Spare on another type of device."
+    ));
+}
+
+#[test]
+fn rv_open_counted_text_forms_one_and_three() {
+    let r = wrefuge(
+        "Savings",
+        "ABC",
+        vec![wpath(&[&[0, 1], &[0, 2], &[1, 2]], false)],
+    );
+    let mut w = Walk::new(winput(abc(), vec![r]));
+    w.answer_fp('A', true);
+    assert_eq!(
+        w.answer_addr('A', 0, true).as_deref(),
+        Some(
+            "Seed A's device is registered for Savings. Not enough to spend from Savings yet: also register seed B (Bo)."
+        ),
+        "form three"
+    );
+    w.answer_fp('B', true);
+    assert_eq!(
+        w.answer_addr('B', 0, true).as_deref(),
+        Some(
+            "Seed B's device is registered for Savings. The registered devices can now spend from Savings: Receive shows new addresses."
+        ),
+        "form one"
+    );
+}
+
+#[test]
+fn rv_needed_names_first_path_first_set_by_seat_order() {
+    // Two paths tie at two seeds: the first path wins.
+    let r = wrefuge(
+        "Tie",
+        "ABCD",
+        vec![wpath(&[&[0, 1]], false), wpath(&[&[2, 3]], false)],
+    );
+    let mut seeds = abc();
+    seeds.push(wseed('D', "Di"));
+    let w = Walk::new(winput(seeds.clone(), vec![r]));
+    assert_eq!(w.needed(0, false), vec!['A', 'B']);
+    assert_eq!(w.needed_text(&['A', 'B']), "seed A (Ann) and seed B (Bo)");
+    assert_eq!(
+        w.needed_text(&['A', 'B', 'C']),
+        "seed A (Ann), seed B (Bo) and seed C (Cy)"
+    );
+    assert_eq!(w.needed_text(&['A']), "seed A (Ann)");
+    // Within one path the first minimal set by seat order wins; a shorter set of a later path
+    // beats a longer set of an earlier one.
+    let r = wrefuge(
+        "Order",
+        "ABCD",
+        vec![wpath(&[&[0, 2], &[1, 2]], false), wpath(&[&[3]], false)],
+    );
+    let w = Walk::new(winput(seeds.clone(), vec![r]));
+    assert_eq!(w.needed(0, false), vec!['D']);
+    let r = wrefuge("Order", "ABCD", vec![wpath(&[&[0, 2], &[1, 2]], false)]);
+    let w = Walk::new(winput(seeds, vec![r]));
+    assert_eq!(w.needed(0, false), vec!['A', 'C']);
+}
+
+#[test]
+fn rv_device_no_longer_holds_clears_counts() {
+    let r0 = wrefuge("One", "A", vec![wpath(&[&[0]], false)]);
+    let r1 = wrefuge("Two", "A", vec![wpath(&[&[0]], false)]);
+    let mut w = Walk::new(winput(abc(), vec![r0, r1]));
+    w.answer_fp('A', true);
+    w.answer_addr('A', 0, true);
+    w.answer_addr('A', 1, true);
+    assert!(w.limit_lifted(0) && w.limit_lifted(1));
+    w.clear_device('A');
+    assert!(!w.is_counted('A', 0) && !w.is_counted('A', 1));
+    assert!(
+        !w.limit_lifted(0) && !w.limit_lifted(1),
+        "every refuge, not one"
+    );
+    assert!(
+        w.record()
+            .devices
+            .iter()
+            .all(|d| d.letter != 'A' || d.counts.is_empty())
+    );
+}
+
+#[test]
+fn rv_phone_step_text_and_rows() {
+    let mut input = winput(abc(), vec![]);
+    assert!(Walk::new(input.clone()).phone_screen(&[]).is_none());
+    input.hot = Some('D');
+    input.phone_label = Some("HOT SEED L".to_owned());
+    let rows: Vec<String> = [86, 84, 49, 44]
+        .iter()
+        .map(|a| format!("BIP {a}: tb1qexample{a}"))
+        .collect();
+    let mut w = Walk::new(input.clone());
+    let p = w.phone_screen(&rows).unwrap();
+    assert_eq!(p.title, "Phone wallet");
+    assert_eq!(
+        p.text,
+        "Type the words from the backup titled HOT SEED L into your phone wallet app, as a restored wallet. Which of these does the app show as its first receive address?"
+    );
+    assert_eq!(p.rows, rows);
+    assert_eq!(p.none_label, "None of these");
+    assert_eq!(p.buttons, vec!["Skip"]);
+    assert!(!p.text.contains("Where do they go?"), "W2_W_01 removed");
+    assert!(!p.text.contains("waits for"), "the T_EN_03 gate is removed");
+    assert_eq!(
+        w.answer_phone(None),
+        "Then the app uses another account or address type: set it to one of the four above, or type the words again."
+    );
+    assert_eq!(
+        w.answer_phone(Some(86)),
+        "Watching the phone wallet: its first address matches BIP 86."
+    );
+    assert_eq!(w.record().phone, "matched BIP 86");
+    input.skip = true;
+    let p = Walk::new(input).phone_screen(&rows).unwrap();
+    assert_eq!(
+        p.text,
+        "Type the phone wallet's words written down at the sitting into your phone wallet app, as a restored wallet. Which of these does the app show as its first receive address?"
+    );
+}
+
+#[test]
+fn rv_test_receive_spend_three_states() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut input = winput(abc(), vec![r]);
+    let mut w = Walk::new(input.clone());
+    let t = w.test_screen();
+    assert_eq!(t.title, "Test receive and spend");
+    assert_eq!(
+        t.text,
+        "Available once the registered devices can spend from a refuge. Register them first."
+    );
+    assert_eq!(t.buttons, vec!["Skip"]);
+    wcount(&mut w, 'A', 0);
+    let t = w.test_screen();
+    assert_eq!(t.text, "Connect a node first.");
+    assert_eq!(t.buttons, vec!["Connect your node", "Skip"]);
+    input.connected = true;
+    let mut w = Walk::new(input.clone());
+    wcount(&mut w, 'A', 0);
+    let t = w.test_screen();
+    assert_eq!(
+        t.text,
+        "Send a small amount to Savings's first address from another wallet, then spend it back with your signing devices: that checks the whole way before a real deposit. On signet, get test coins from a faucet."
+    );
+    assert_eq!(t.buttons, vec!["Open Receive", "Open Send", "Done", "Skip"]);
+    input.network = "main".to_owned();
+    let mut w = Walk::new(input);
+    wcount(&mut w, 'A', 0);
+    assert!(!w.test_screen().text.contains("faucet"));
+}
+
+#[test]
+fn rv_finish_button_and_ready_note() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let w = Walk::new(winput(abc(), vec![r]));
+    // Nothing of the walk is done: the finish gate is the import alone.
+    let f = w.finish_screen(true);
+    assert_eq!(f.button, "Open your Refugium");
+    assert_eq!(f.ready_note, "Your Refugium is ready");
+    assert!(f.enabled);
+    assert!(!w.finish_screen(false).enabled);
+}
+
+#[test]
+fn open_walk_screens_have_skip_and_back_model() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let w = Walk::new(winput(abc(), vec![r]));
+    for s in w.seed_screens('A', false) {
+        let b = w.seed_buttons(s);
+        assert!(b.contains(&"Skip".to_owned()), "{s:?}: {b:?}");
+        assert!(b.contains(&"Back".to_owned()), "{s:?}: {b:?}");
+    }
+    assert_eq!(
+        w.seed_buttons(SeedScreen::Fp('A')),
+        vec!["It matches", "It does not match", "Skip", "Back"]
+    );
+    assert_eq!(
+        w.seed_buttons(SeedScreen::Addr('A', 0)),
+        vec!["Yes, it matches", "No, it is different", "Skip", "Back"]
+    );
+}
+
+#[test]
+fn walk_resumes_at_first_screen_not_done_or_skipped() {
+    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let mut seeds = abc();
+    seeds.push(wseed('D', "Di"));
+    let mut input = winput(seeds, vec![r]);
+    input.hot = Some('D');
+    input.phone_label = Some("HOT SEED L".to_owned());
+    let mut w = Walk::new(input.clone());
+    assert_eq!(
+        w.screens(),
+        vec![
+            Screen::Node,
+            Screen::Devices,
+            Screen::Phone,
+            Screen::Test,
+            Screen::Finish
+        ]
+    );
+    w.skip();
+    w.done();
+    assert_eq!(w.screen(), Screen::Phone);
+    assert_eq!(w.record().node, "skipped");
+    let kept = WalkRecord::from_bytes(&w.record().to_bytes()).unwrap();
+    let w2 = Walk::resume(input, kept);
+    assert_eq!(
+        w2.screen(),
+        Screen::Phone,
+        "not screen 1, and no skipped screen again"
+    );
+}
+
+// Keeps the record types used by the save-file row in scope for this file.
+#[allow(dead_code)]
+fn _walk_types(_: CountRecord, _: DeviceRecord) {}
