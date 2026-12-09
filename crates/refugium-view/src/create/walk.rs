@@ -819,19 +819,75 @@ impl Walk {
 
     /// The refuge moved to another epoch (a new lock period): counts of the earlier epoch no
     /// longer count.
-    pub fn set_epoch(&mut self, _refuge: usize, _epoch: u64) {
-        unimplemented!()
+    pub fn set_epoch(&mut self, refuge: usize, epoch: u64) {
+        if let Some(r) = self.input.refuges.get_mut(refuge) {
+            r.epoch = epoch;
+        }
     }
 
     /// How many addresses of the refuge Receive shows while its limit holds: `Some(1)` (index 0
     /// only), `None` once the limit lifts.
-    pub fn receive_limit(&self, _refuge: usize) -> Option<usize> {
-        unimplemented!()
+    pub fn receive_limit(&self, refuge: usize) -> Option<usize> {
+        (!self.limit_lifted(refuge)).then_some(1)
     }
 
     /// What Receive shows under the refuge while its limit holds (3.3.8); `None` once it lifts.
-    pub fn receive_note(&self, _refuge: usize) -> Option<ReceiveNote> {
-        unimplemented!()
+    /// When more than one condition holds, the first of OP-RCV-HOT, OP-RCV-EPOCH, OP-RCV-NONE
+    /// and OP-RCV-PART is shown.
+    pub fn receive_note(&self, refuge: usize) -> Option<ReceiveNote> {
+        let r = self.input.refuges.get(refuge)?;
+        if self.limit_lifted(refuge) {
+            return None;
+        }
+        let name = &r.name;
+        let counted: Vec<char> = self
+            .input
+            .seeds
+            .iter()
+            .map(|s| s.letter)
+            .filter(|l| self.is_counted(*l, refuge))
+            .collect();
+        let earlier = self.record.devices.iter().any(|d| {
+            d.fp_matched
+                && d.counts
+                    .iter()
+                    .any(|c| c.refuge == refuge && c.epoch < r.epoch)
+        });
+        let (condition, text) = if let Some(t) = self.receive_hot_text(refuge) {
+            (RcvCondition::Hot, t)
+        } else if earlier {
+            (
+                RcvCondition::Epoch,
+                format!(
+                    "{name} moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
+                ),
+            )
+        } else if counted.is_empty() {
+            (
+                RcvCondition::None,
+                format!(
+                    "Only the first address is shown: no signing device is registered for {name} yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+                ),
+            )
+        } else {
+            let needed = self.needed(refuge, false);
+            (
+                RcvCondition::Part,
+                format!(
+                    "Only the first address is shown: the devices registered for {name} so far ({}) cannot spend from it on their own. Also register {}.",
+                    self.needed_text(&counted),
+                    self.needed_text(&needed)
+                ),
+            )
+        };
+        Some(ReceiveNote {
+            condition,
+            text,
+            skip_note: self
+                .input
+                .skip
+                .then(|| "Backups were skipped in the sitting (test network).".to_owned()),
+        })
     }
 
     /// OP-RCV-HOT's text, when every path of the refuge needs the phone wallet's key.
