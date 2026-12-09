@@ -345,7 +345,12 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if self.find("Back to start", ("button",)):
             self.press("Back to start")
         self.press("Create a Refugium")
+        # SH-1: a preset card adds its refuge and stays on Start, which lists it.
         self.press("Owner and heir")
+        self.wait(
+            lambda: self.find("Refuges in this Refugium"),
+            "the added refuge listed on Start",
+        )
         self.press("Continue to People and roles")
 
         def name_fields():
@@ -360,10 +365,8 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.find("Spending path 1") and self.find("Spending path 2"),
             "both preset spending paths",
         )
-        edits = self.find("Edit", ("button",))
-        assert len(edits) >= 2, "Missing preset spending path edit controls"
-        assert edits[0].do_action(0)
-        self.press("Cancel")
+        # SH-3: a preset refuge's spending paths stay read-only.
+        assert not self.find("Edit", ("button",)), "A preset spending path is editable"
         self.press("Continue to Seeds and keys")
         assert not self.find("Continue to Check and mint", ("button",))
         self.scroll()
@@ -414,13 +417,14 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.press("View diagram")
         self.wait(diagram_shown, "restored diagram during approval")
         self.press("Approve and start sitting")
-        self.wait(
-            lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
+        # SH-5: with no save file open the save dialog opens first; the approval finishes
+        # (and the terminal opens) only after the save succeeds.
+        assert not (self.work / "helper-args.json").exists(), (
+            "the sitting launched before the Refugium was saved"
         )
-        # The normal flow asks the creator to save the draft before leaving the GUI.
         destination = self.work / "gui-wallet"
         field = self.wait(
-            lambda: self.find("Save to", ("entry",)), "approved-draft save dialog"
+            lambda: self.find("Save to", ("entry",)), "Save this Refugium first dialog"
         )[0]
         self.write(field, str(destination))
         save = [o for o in self.find("Save", ("button",)) if o.get_name() == "Save"]
@@ -429,8 +433,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: destination.is_file() and not self.find("Save to", ("entry",)),
             "saved approved draft",
         )
+        self.wait(
+            lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
+        )
         print(
-            "Actual GUI selected Owner and heir, named Brian and Liz, opened a path editor and launched the approved sitting.",
+            "Actual GUI added Owner and heir on Start, named Brian and Liz, saved the Refugium and launched the approved sitting.",
             flush=True,
         )
 
