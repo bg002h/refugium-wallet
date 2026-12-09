@@ -8564,3 +8564,177 @@ fn s5_seed_file_owner_only() {
         & 0o777;
     assert_eq!(mode, 0o600, "`{make}` made seed-B.txt {mode:o}");
 }
+
+// ---- RW-0 (backup workflow, SH-1a, SH-3, RF-S3) -----------------------------------------------
+
+use refugium_view::create::StartFrom;
+
+/// RF-S3 (spec 5): "<refuge> has <n> spending paths, and a refuge holds at most 16: remove a
+/// spending path, or move some to a new refuge."
+fn rf_s3(refuge: &str, n: usize) -> String {
+    format!(
+        "{refuge} has {n} spending paths, and a refuge holds at most 16: remove a spending path, or move some to a new refuge."
+    )
+}
+
+/// R24: the gate lists RF-S3 for a refuge of 17 or more spending paths, and not for 16.
+#[test]
+fn rv_refuges_gate_refuses_17_paths() {
+    let (mut m, alice) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    for _ in 0..16 {
+        add_path(&mut m, v, &[alice], PathKind::Multisig);
+    }
+    assert_eq!(m.paths(v).len(), 16);
+    let texts = |m: &CreateModel| -> Vec<String> {
+        m.refuges_gate_items().into_iter().map(|i| i.text).collect()
+    };
+    assert!(
+        texts(&m)
+            .iter()
+            .all(|t| !t.contains("spending paths, and a refuge holds")),
+        "16 paths pass: {:?}",
+        texts(&m)
+    );
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    assert_eq!(m.paths(v).len(), 17);
+    let item = m
+        .refuges_gate_items()
+        .into_iter()
+        .find(|i| i.text.contains("spending paths, and a refuge holds"))
+        .expect("RF-S3 at 17 paths");
+    assert_eq!(item.text, rf_s3("Vault", 17));
+    assert_eq!(item.refuge, Some(v), "the item names its refuge");
+    assert!(
+        !m.refuges_gate().enabled,
+        "Next waits while the item is listed"
+    );
+    // The count follows the paths: 18 says 18; back to 16 the item goes.
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    assert!(texts(&m).contains(&rf_s3("Vault", 18)), "{:?}", texts(&m));
+    // A second, small refuge is not named.
+    let w = m.add_refuge(Band::Middle).unwrap();
+    add_path(&mut m, w, &[alice], PathKind::Multisig);
+    assert!(texts(&m).iter().all(|t| !t.starts_with("Middle ")));
+    for p in m.paths(v).into_iter().take(2) {
+        m.remove_path(p);
+    }
+    assert_eq!(m.paths(v).len(), 16);
+    assert!(
+        texts(&m)
+            .iter()
+            .all(|t| !t.contains("spending paths, and a refuge holds")),
+        "{:?}",
+        texts(&m)
+    );
+}
+
+/// R25: a preset is added after an own refuge (FH-26 removed), with its paths.
+#[test]
+fn rv_add_preset_after_own_refuge() {
+    let (mut m, alice) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    assert!(
+        m.add_choices().contains(&StartFrom::Preset("2of3-heir")),
+        "{:?}",
+        m.add_choices()
+    );
+    assert_eq!(m.add_gate(), None);
+    let id = m
+        .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .expect("the preset's refuge is added");
+    assert_eq!(m.refuge_name(id), "Family");
+    assert!(m.refuge_is_preset(id));
+    assert_eq!(m.refuge_band(id), Some(Band::Middle));
+    let paths = m.paths(id);
+    assert_eq!(paths.len(), 2, "the preset's two paths");
+    assert_eq!(m.path_kind(paths[0]), Some(PathKind::Multisig));
+    assert_eq!(m.path_people(paths[0]).len(), 3);
+    assert_eq!(m.path_kind(paths[1]), Some(PathKind::PrimaryHeir));
+    assert_eq!(m.path_people(paths[1]).len(), 1);
+    // The own refuge is untouched, and both are in the plane.
+    assert_eq!(m.paths(v).len(), 1);
+    assert!(m.refuges().contains(&v) && m.refuges().contains(&id));
+}
+
+/// R47: signers by first use across the catalog refuges (SH-1a).
+#[test]
+fn rv_second_preset_reuses_signers_by_first_use() {
+    let (mut m, alice) = alice_only();
+    let v = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, v, &[alice], PathKind::Multisig);
+    let a = m
+        .add_refuge_as("Two of three", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .unwrap();
+    let a_paths = m.paths(a);
+    let a_owners = m.path_people(a_paths[0]);
+    // The creator takes Quorum key 1, not the own refuge's path.
+    assert_eq!(a_owners[0], alice, "the creator holds Quorum key 1");
+    assert_eq!(m.person_roles(alice), vec![Role::Creator]);
+    assert_eq!(m.people().len(), 4, "Alice and three new people");
+    // Typed names are kept through the next add.
+    m.set_person_name(a_owners[1], "Bea");
+    m.set_person_name(m.path_people(a_paths[1])[0], "Hal");
+    let b = m
+        .add_refuge_as("Five", StartFrom::Preset("3of5-2heirs"), Band::Vault)
+        .unwrap();
+    let b_paths = m.paths(b);
+    assert_eq!(b_paths.len(), 3);
+    let b_owners = m.path_people(b_paths[0]);
+    assert_eq!(b_owners.len(), 5);
+    assert_eq!(
+        b_owners[..3],
+        a_owners[..3],
+        "Quorum key n is the same person"
+    );
+    assert_eq!(
+        m.path_people(b_paths[2]),
+        m.path_people(a_paths[1]),
+        "the epoch-deadline heir is the same person"
+    );
+    assert_eq!(m.path_people(b_paths[1]).len(), 1);
+    assert!(
+        !a_owners.contains(&m.path_people(b_paths[1])[0]),
+        "the relative heir is new"
+    );
+    assert_eq!(m.person_name(a_owners[1]), "Bea");
+    assert_eq!(m.person_name(m.path_people(a_paths[1])[0]), "Hal");
+    // Alice and the three of the first preset, plus Quorum keys 4 and 5 and the relative heir.
+    assert_eq!(m.people().len(), 7);
+    assert!(m.person_roles(b_owners[3]).contains(&Role::Cosigner));
+    assert!(
+        m.person_roles(m.path_people(b_paths[1])[0])
+            .contains(&Role::Heir)
+    );
+    // Nobody but the creator is a Creator.
+    assert_eq!(m.person_roles(b_owners[0]), vec![Role::Creator]);
+}
+
+/// Pw01: the add dialog lists only presets not yet in the Shape (DS-2).
+#[test]
+fn rv_preset_not_offered_twice() {
+    let mut m = bmo();
+    let presets = |m: &CreateModel| -> Vec<&'static str> {
+        m.add_choices()
+            .into_iter()
+            .filter_map(|c| match c {
+                StartFrom::Preset(p) => Some(p),
+                _ => None,
+            })
+            .collect()
+    };
+    let all = m.offered_presets();
+    assert!(!all.is_empty());
+    assert_eq!(presets(&m), all, "every offered preset before any is added");
+    m.add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
+        .unwrap();
+    let want: Vec<&str> = all.iter().copied().filter(|p| *p != "2of3-heir").collect();
+    assert_eq!(presets(&m), want, "the added preset is gone");
+    assert!(m.add_choices().contains(&StartFrom::BuildMyOwn));
+    // Removing the refuge offers it again.
+    let id = m.refuges()[0];
+    assert_eq!(m.refuge_name(id), "Family");
+    m.remove_refuge(id);
+    assert_eq!(presets(&m), all);
+}

@@ -9656,30 +9656,30 @@ fn fh_add_name_first() {
 
 #[test]
 fn fh_add_from_preset() {
+    // RW-0 (SH-3): the add dialog offers every preset not yet in the Shape, and adding one makes
+    // that preset's refuge with its paths (FH-26 is gone).
     let m = CreateModel::new();
     let offered = m.offered_presets();
-    let mut failing: Vec<&str> = Vec::new();
-    for p in &offered {
-        let want = mr_codec::app::create::TEMPLATE_PRESETS
-            .iter()
-            .find(|(n, _, _)| n == p)
-            .map(|(_, t, _)| *t)
-            .unwrap();
-        if CreateModel::preset_plane_text(p).as_deref() != Some(want) {
-            failing.push(p);
-        }
-    }
-    // The builder-reported "not offered" list: the plane joins branches with or_i and has no
-    // tr(...) form, and every preset uses or_d or tr(...), so none is expressible.
-    assert_eq!(failing, offered, "no preset is expressible exactly");
+    assert!(!offered.is_empty());
     let mut bmo = CreateModel::new();
     assert!(bmo.choose_build_my_own());
     let choices = bmo.add_choices();
-    assert!(
-        choices.iter().all(|c| !matches!(c, StartFrom::Preset(_))),
-        "a preset the plane cannot express is not offered: {choices:?}"
-    );
+    for p in &offered {
+        assert!(
+            choices.contains(&StartFrom::Preset(p)),
+            "{p} is offered: {choices:?}"
+        );
+    }
     assert!(choices.contains(&StartFrom::BuildMyOwn));
+    let id = bmo
+        .add_refuge_as("Family", StartFrom::Preset("owner-heir"), Band::Middle)
+        .expect("a preset is added");
+    assert!(bmo.refuge_is_preset(id));
+    assert_eq!(bmo.paths(id).len(), 2);
+    assert!(
+        !bmo.add_choices().contains(&StartFrom::Preset("owner-heir")),
+        "a preset in the Shape is not offered again"
+    );
 }
 
 #[test]
@@ -9773,8 +9773,8 @@ fn fh_add_cap() {
 
 #[test]
 fn fh_add_converts_preset_draft() {
-    // No preset is expressible by the plane (fh_add_from_preset), so a preset draft keeps
-    // "+ Add a refuge" disabled with FH-26; nothing converts and nothing is written.
+    // RW-0: a preset draft no longer keeps "+ Add a refuge" disabled with FH-26. Adding converts
+    // the preset to its refuge (as the sitting wizard does) and the new refuge sits beside it.
     let dir = scratch("fh-add-convert");
     let svc = std_p1b(&dir);
     let p = dir.join("p.dat");
@@ -9782,32 +9782,33 @@ fn fh_add_converts_preset_draft() {
     let (d, ok) = first_save(&svc, &mut s, owner_heir().to_draft(), &p, "pw");
     assert!(ok, "{:?}", d.message());
     s.close();
-    let before = fh_bytes(&p);
-    let (mut session, create, _restore) = open_asked(&svc, &p);
+    let (mut session, mut create, restore) = open_asked(&svc, &p);
     assert_eq!(session.focus(), Focus::Overview);
     assert_eq!(create.entry(), Entry::Preset);
-    assert_eq!(session.add_gate(&create), Some(texts::FH_26.to_owned()));
-    assert_eq!(
-        session.add_start(&create).err(),
-        Some(texts::FH_26.to_owned())
-    );
-    assert_eq!(create.add_gate(), Some(texts::FH_26));
-    assert_eq!(create.entry(), Entry::Preset);
-    assert_eq!(fh_bytes(&p), before);
-    // The one row is named by the preset title; rename is disabled with FH-27.
-    let v = session.overview(&create).unwrap();
-    assert_eq!(v.rows.len(), 1);
-    assert!(!v.rows[0].rename_enabled);
-    assert_eq!(v.rows[0].rename_reason, Some(texts::FH_27));
+    assert_eq!(session.add_gate(&create), None);
+    assert_eq!(create.add_gate(), None);
+    session.add_start(&create).unwrap();
+    session.add_set_name("Spare");
+    session.add_next(&mut create, &restore).unwrap();
+    session.add_choose(StartFrom::BuildMyOwn);
+    assert!(session.add_next(&mut create, &restore).unwrap().is_none());
+    session.add_set_band(Band::Middle);
+    let job = session.add_next(&mut create, &restore).unwrap();
+    fh_run(&mut session, job);
+    assert_eq!(create.entry(), Entry::BuildMyOwn);
+    let ids = fh_ids(&create);
+    assert_eq!(ids.len(), 2, "the preset's refuge and the new one");
+    assert!(ids.iter().any(|id| create.refuge_is_preset(*id)));
+    assert!(ids.iter().any(|id| create.refuge_name(*id) == "Spare"));
 }
 
 #[test]
 fn fh_mixed_refugium_round_trips() {
     let (mut session, mut create, restore, path) = fh_open("fh-mixed");
-    // A hand-built refuge and a copied one beside the original two (a preset-made one
-    // cannot exist: fh_add_from_preset).
+    // A hand-built refuge, a preset's and a copied one beside the original two.
     for (name, from) in [
         ("Built", StartFrom::BuildMyOwn),
+        ("Family", StartFrom::Preset("2of3-heir")),
         ("Copied", StartFrom::Copy(fh_ids(&create)[0])),
     ] {
         session.add_start(&create).unwrap();
@@ -9823,7 +9824,7 @@ fn fh_mixed_refugium_round_trips() {
         assert!(session.press_done(&mut create, &restore).is_none());
         assert_eq!(session.focus(), Focus::Overview);
     }
-    assert_eq!(fh_ids(&create).len(), 4);
+    assert_eq!(fh_ids(&create).len(), 5);
     let want = create.to_draft();
     session.close();
     let (svc, _) = (std_p1b(path.parent().unwrap()), ());
