@@ -306,11 +306,11 @@ fn testnet4_sitting_plan_names_testnet() {
         PathBuf::from("/nonexistent/testnet4/.cookie"),
     );
     let api = PathApi(Mutex::new(Vec::new()));
-    let ExportOutcome::Written(p) = m.export_plan(&node, &api) else {
-        panic!("Export wrote no file")
+    let ExportOutcome::Written(_) = m.export_plan(&node, &api) else {
+        panic!("Export made no plan")
     };
-    let text = String::from_utf8(std::fs::read(&p).unwrap()).unwrap();
-    let _ = std::fs::remove_file(&p);
+    // RW-2 (spec 4.1): the plan is held for the approval; no text plan file is written.
+    let text = String::from_utf8(m.exported_plan().unwrap().to_vec()).unwrap();
     let _ = std::fs::remove_dir(&dir);
     assert_eq!(
         text.lines().nth(1),

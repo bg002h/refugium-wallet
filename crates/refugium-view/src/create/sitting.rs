@@ -1182,8 +1182,11 @@ impl CreateModel {
             Platform::Linux if !found.terminal => (W2_SI_04, cmd.quoted_text()),
             Platform::Linux => return None,
         };
+        // `<id>` is the approval digest (spec 3.1 SH-5), as in `refugium-approval-<id>.json`.
+        // Without an approval there is no command to show: it passes the approval (DS-16).
+        let id = offline::digest(self.sitting.exported.as_ref()?.approval.as_ref()?);
         Some(StartText {
-            lines: vec![lead.to_owned()],
+            lines: vec![lead.replace("<id>", &id)],
             command: Some(command),
         })
     }
@@ -1814,7 +1817,28 @@ impl CreateModel {
         let Some(folder) = self.sitting.folder.clone() else {
             return ExportOutcome::PickFolder;
         };
-        let path_of = |id: &str| folder.join(format!("refugium-plan-{id}.txt"));
+        // RW-2 (spec 4.1, SH-5): no text plan file is written; the plan lives in the
+        // approval (`plan`), and the folder is where the approval goes. A folder the approval
+        // could not be written to is refused here, as the plan file's write was (W2-X-03).
+        let probe = folder.join(format!(".refugium-write-probe-{}", std::process::id()));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&probe)
+        {
+            Ok(_) => {
+                let _ = std::fs::remove_file(&probe);
+            }
+            Err(e) => {
+                return ExportOutcome::Refused(vec![fill(
+                    W2_X_03,
+                    &[
+                        ("<folder>", &folder.display().to_string()),
+                        ("<os error>", &e.to_string()),
+                    ],
+                )]);
+            }
+        }
         // The plan as it would be exported now, with the exported plan's plan-id: the
         // same bytes in the same folder write nothing (§W2-6).
         let unchanged = self
@@ -1825,7 +1849,7 @@ impl CreateModel {
             .and_then(|e| {
                 let mut p = self.build_plan(&line, &e.plan_id).ok()?;
                 p.plan_id.clone_from(&e.plan_id);
-                (plan::write(&p) == e.bytes).then(|| path_of(&e.plan_id))
+                (plan::write(&p) == e.bytes).then(|| folder.clone())
             });
         if let Some(p) = unchanged {
             return ExportOutcome::Unchanged(p);
@@ -1843,61 +1867,31 @@ impl CreateModel {
         // A card whose Mint sent `hot_*` fields: its exchange reads the hand-back this export
         // makes obsolete (§W2-9), so the card goes as at a change at steps 1 to 4.
         let phone_card = self.minted.is_some() && self.hot_request().is_some();
-        for k in 0..1000 {
-            let (bytes, id) = match self.plan_at(&line, self.now + k) {
-                Ok(v) => v,
-                Err(l) => return ExportOutcome::Refused(l),
-            };
-            let path = path_of(&id);
-            let made = std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
-                .and_then(|mut f| std::io::Write::write_all(&mut f, &bytes));
-            match made {
-                Ok(()) => {
-                    self.forget_result_check();
-                    self.sitting.exported = Some(Exported {
-                        approval: None,
-                        accepted: None,
-                        bytes,
-                        plan_id: id,
-                        exported_to: folder,
-                    });
-                    // A hand-back of an earlier plan is obsolete (§W2-9).
-                    self.sitting.read = None;
-                    self.sitting.stale = false;
-                    if phone_card {
-                        self.clear_card();
-                        self.fall_back();
-                    }
-                    for j in self.sitting_seats() {
-                        if let Some(k) = self.keys.get_mut(j) {
-                            *k = KeyField::default();
-                        }
-                    }
-                    return ExportOutcome::Written(path);
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
-                Err(e) => {
-                    let _ = std::fs::remove_file(&path);
-                    return ExportOutcome::Refused(vec![fill(
-                        W2_X_03,
-                        &[
-                            ("<folder>", &folder.display().to_string()),
-                            ("<os error>", &e.to_string()),
-                        ],
-                    )]);
-                }
+        let (bytes, id) = match self.plan_at(&line, self.now) {
+            Ok(v) => v,
+            Err(l) => return ExportOutcome::Refused(l),
+        };
+        self.forget_result_check();
+        self.sitting.exported = Some(Exported {
+            approval: None,
+            accepted: None,
+            bytes,
+            plan_id: id,
+            exported_to: folder.clone(),
+        });
+        // A hand-back of an earlier plan is obsolete (§W2-9).
+        self.sitting.read = None;
+        self.sitting.stale = false;
+        if phone_card {
+            self.clear_card();
+            self.fall_back();
+        }
+        for j in self.sitting_seats() {
+            if let Some(k) = self.keys.get_mut(j) {
+                *k = KeyField::default();
             }
         }
-        ExportOutcome::Refused(vec![fill(
-            W2_X_03,
-            &[
-                ("<folder>", &folder.display().to_string()),
-                ("<os error>", "a file of every name is there"),
-            ],
-        )])
+        ExportOutcome::Written(folder)
     }
 }
 

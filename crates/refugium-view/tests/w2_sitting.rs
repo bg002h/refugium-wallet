@@ -764,7 +764,7 @@ const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was expor
 const W2_X_03: &str =
     "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
 const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
-const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
 const BTN_FOLDER: &str = "Choose the sitting folder…";
 const BTN_EXPORT: &str = "Export the plan and start the sitting";
 /// The export time of the fixture rows.
@@ -906,10 +906,11 @@ fn example_at(now: u64) -> Ex {
 fn export_bytes(ex: &mut Ex, node: &Node, api: &PathApi) -> (TempDir, Vec<u8>) {
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
-    let ExportOutcome::Written(p) = ex.m.export_plan(node, api) else {
-        panic!("Export wrote no file")
+    let ExportOutcome::Written(_) = ex.m.export_plan(node, api) else {
+        panic!("Export made no plan")
     };
-    let bytes = std::fs::read(&p).unwrap();
+    // RW-2 (spec 4.1): the plan is held for the approval; no text plan file is written.
+    let bytes = ex.m.exported_plan().unwrap().to_vec();
     (dir, bytes)
 }
 
@@ -926,7 +927,9 @@ fn w2_plan_bytes() {
     let (dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
     assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
     plan::parse(&bytes).expect("mr-sitting parses what mr-gui wrote");
-    assert!(dir.path().join("refugium-plan-2290d2c2.txt").is_file());
+    // RW-2 (4.1): the plan is held for the approval; no text plan file is written.
+    assert!(!dir.path().join("refugium-plan-2290d2c2.txt").exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     assert_eq!(ex.m.exported_plan(), Some(bytes.as_slice()));
     assert_eq!(ex.m.exported_to(), Some(dir.path().as_path()));
 }
@@ -1122,7 +1125,7 @@ fn w2p_unsynced_warning_scope() {
 
 const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 
 fn plan_id_of(p: &std::path::Path) -> String {
     let n = p.file_name().unwrap().to_str().unwrap();
@@ -1141,79 +1144,90 @@ fn w2_export_twice() {
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
     let ExportOutcome::Written(p1) = ex.m.export_plan(&node, &api) else {
-        panic!("the first Export writes")
+        panic!("the first Export holds the plan")
     };
+    assert_eq!(p1, dir.path());
+    let id1 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
     let cmd = ex.m.sit_command().expect("the exported plan's command");
-    assert_eq!(cmd.plan, p1);
     assert_eq!(
         cmd.hand_back,
-        dir.path()
-            .join(format!("refugium-handback-{}.txt", plan_id_of(&p1)))
+        dir.path().join(format!("refugium-handback-{id1}.txt"))
     );
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "no plan file");
     assert_eq!(
         ex.m.export_plan(&node, &api),
         ExportOutcome::Unchanged(p1.clone())
     );
-    assert_eq!(
-        std::fs::read_dir(dir.path()).unwrap().count(),
-        1,
-        "no second file"
-    );
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     assert_eq!(
         ex.m.sit_command().as_ref(),
         Some(&cmd),
-        "the same plan and hand-back paths"
+        "the same hand-back path"
     );
-    // A change that alters the plan: a new plan file with a new plan-id.
+    // A change that alters the plan: a new plan with a new plan-id.
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_letter(bob, 'F'));
-    let ExportOutcome::Written(p2) = ex.m.export_plan(&node, &api) else {
-        panic!("a changed plan is written")
+    let ExportOutcome::Written(_) = ex.m.export_plan(&node, &api) else {
+        panic!("a changed plan is held")
     };
-    assert_ne!(plan_id_of(&p1), plan_id_of(&p2));
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
-    assert_eq!(ex.m.sit_command().unwrap().plan, p2);
+    let id2 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    assert_ne!(id1, id2);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+/// RW-2: approve the exported example at the fixed tip; the approval's id and its file name.
+fn approve_exported(ex: &mut Ex) -> (String, PathBuf) {
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let id = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    (id, path)
 }
 
 #[test]
 fn w2_not_linux_text() {
+    let found = Found {
+        terminal: true,
+        mr_sitting: true,
+    };
     let mut ex = example_at(EXPORT_T);
     ex.m.set_platform(Platform::Other);
     let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    let t =
-        ex.m.sitting_start_text(Found {
-            terminal: true,
-            mr_sitting: true,
-        })
-        .expect("not Linux shows the command");
-    assert_eq!(t.lines, [W2_SI_05]);
+    // RW-2: before the approval there is no command to show (it names the approval).
+    assert!(ex.m.sitting_start_text(found).is_none());
+    let (id, _) = approve_exported(&mut ex);
+    let t = ex.m.sitting_start_text(found).expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
-        t.command.as_deref(),
-        Some(
-            "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
-             --hand-back ./refugium-handback-2290d2c2.txt \
-             --closing-in ./refugium-closing-in-2290d2c2.txt \
-             --closing-out ./refugium-closing-out-2290d2c2.txt"
-        )
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan ./refugium-approval-{id}.json --hand-back ./refugium-handback-{id}.txt \
+             --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
+        ))
     );
     // B1 (W1T §T19.3 item 2): every plan gets the closing pair; a plan with a `hot` block too.
     let mut ex = example_at(EXPORT_T);
     ex.m.set_platform(Platform::Other);
     assert!(ex.m.set_phone_wallet(true));
     let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    let t =
-        ex.m.sitting_start_text(Found {
-            terminal: true,
-            mr_sitting: true,
-        })
-        .expect("not Linux shows the command");
-    assert_eq!(t.lines, [W2_SI_05]);
-    let id = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    let (id, _) = approve_exported(&mut ex);
+    let t = ex.m.sitting_start_text(found).expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
         t.command,
         Some(format!(
-            "mr-sitting sit --plan ./refugium-plan-{id}.txt --hand-back ./refugium-handback-{id}.txt \
+            "mr-sitting sit --plan ./refugium-approval-{id}.json --hand-back ./refugium-handback-{id}.txt \
              --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
         ))
     );
@@ -1227,11 +1241,11 @@ fn w2p_command_quote() {
     let folder = base.path().join("it's here");
     std::fs::create_dir_all(&folder).unwrap();
     ex.m.choose_sitting_folder(folder.clone());
-    let ExportOutcome::Written(plan_path) =
-        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    let ExportOutcome::Written(_) = ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
     else {
         panic!("exports")
     };
+    let (id, plan_path) = approve_exported(&mut ex);
     let t =
         ex.m.sitting_start_text(Found {
             terminal: false,
@@ -1240,15 +1254,15 @@ fn w2p_command_quote() {
         .expect("no terminal: the command to run");
     assert_eq!(t.lines, [W2_SI_04]);
     let q = |p: &std::path::Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
-    let hb = folder.join("refugium-handback-2290d2c2.txt");
+    let hb = folder.join(format!("refugium-handback-{id}.txt"));
     assert_eq!(
         t.command,
         Some(format!(
             "mr-sitting sit --plan {} --hand-back {} --closing-in {} --closing-out {}",
             q(&plan_path),
             q(&hb),
-            q(&folder.join("refugium-closing-in-2290d2c2.txt")),
-            q(&folder.join("refugium-closing-out-2290d2c2.txt"))
+            q(&folder.join(format!("refugium-closing-in-{id}.txt"))),
+            q(&folder.join(format!("refugium-closing-out-{id}.txt")))
         ))
     );
     assert!(
@@ -2180,14 +2194,14 @@ fn w2_texts_unique() {
         ("W2-X-03", tx::W2_X_03.into()),
         ("W2-X-04", tx::W2_X_04.into()),
         ("W2-X-05", tx::W2_X_05.into()),
-        ("W2-SI-01", tx::W2_SI_01.into()),
-        ("W2-SI-02", tx::W2_SI_02.into()),
+        // RW-2: W2-SI-01 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
+        // RW-2: W2-SI-02 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-SI-03", tx::W2_SI_03.into()),
         ("W2-SI-04", tx::W2_SI_04.into()),
-        ("W2-SI-05", tx::W2_SI_05.into()),
+        // RW-2: W2-SI-05 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-SI-06", tx::W2_SI_06.into()),
         ("W2-SI-07", tx::W2_SI_07.into()),
-        ("W2-SI-08", tx::W2_SI_08.into()),
+        // RW-2: W2-SI-08 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-HB-01", tx::W2_HB_01.into()),
         ("W2-HB-02", tx::W2_HB_02.into()),
         ("W2-HB-03", tx::W2_HB_03.into()),
@@ -4391,7 +4405,7 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
             .contains("same signing public key")
     );
     assert!(ex.m.minted().is_none());
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
     assert_eq!(
         ex.m.import_offline_result(&packet),
         Err(RESULT_CHECK_ASK.to_owned())
@@ -4697,7 +4711,7 @@ fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
     ex.m.accept_offline_preview(&v).unwrap();
     let a = ex.m.retained_offline_approval().unwrap().clone();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
     ex.m.set_sibling_tick(true);
     ex.m.set_person_name(ex.b, "Robert");
     let err = ex.m.import_offline_result(&packet).unwrap_err();
@@ -4843,7 +4857,7 @@ fn finalized_at(tip: Tip) -> serde_json::Value {
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    CreateModel::offline_request(&a, Some(&h)).unwrap()
+    CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone()
 }
 
 #[test]
@@ -4887,7 +4901,7 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone();
     (ex, dir, packet)
 }
 
@@ -5040,7 +5054,7 @@ fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
     let h = packet["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
     assert_ne!(h2, h);
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap()["core"].clone();
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     assert!(ex.m.import_offline_result(&packet).is_err());
     ex.m.confirm_offline_result_check();
@@ -5136,7 +5150,7 @@ fn rc10_a_mark_vouches_only_for_its_own_result() {
     let a = ex.m.retained_offline_approval().unwrap().clone();
     let h = packet["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap()["core"].clone();
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     let run = private_run(&d);
     mark_delivered(&run, &ex.m, &other);

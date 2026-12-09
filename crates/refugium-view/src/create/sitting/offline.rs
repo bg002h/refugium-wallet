@@ -4,7 +4,7 @@ use crate::create::RealApi;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-const FORMAT: &str = "refugium-offline-sitting-1";
+const FORMAT: &str = "refugium-offline-sitting-2";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
 pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
 const INVALID: &str =
@@ -554,7 +554,11 @@ impl CreateModel {
         Ok((m, tip))
     }
 
-    fn finalize_approved(a: &Value, hb: &str) -> Result<(Self, Value), String> {
+    /// The v1 packet (`core`, spec 4.3) and the typed kits of the minting call.
+    fn finalize_core(
+        a: &Value,
+        hb: &str,
+    ) -> Result<(Self, Value, Vec<mr_codec::api::typed::KitView>), String> {
         let (mut m, tip) = Self::from_approval(a)?;
         let e = m.sitting.exported.clone().ok_or(INVALID)?;
         let p = plan::parse(&e.bytes).map_err(|_| INVALID)?;
@@ -613,7 +617,7 @@ impl CreateModel {
             }
         }
         let inputs = m.inputs();
-        let result = run::mint_at_tip(&inputs, tip, &RealApi)?;
+        let (result, kits) = run::mint_typed_at_tip(&inputs, tip)?;
         if result.code != 0 || result.card.is_none() {
             return Err(result
                 .panel
@@ -632,18 +636,91 @@ impl CreateModel {
             "digest":view.digest,"card":view.strings,"closing":output_text(m.sitting.closing.bytes.clone())?,
             "inventory":output_text(m.inventory_bytes().ok_or("Incomplete engraving inventory.")?)?,
             "holders":output_text(m.holder_inventory_bytes().map_err(|e|e.to_string())?)?});
-        Ok((m, packet))
+        Ok((m, packet, kits))
+    }
+
+    /// The finalizer's response to an approval `-2` (spec 4.3): `{core, labels, refuges,
+    /// executors}`. `label_api` makes the label run (the minting call is always the real codec).
+    fn finalize_approved(
+        a: &Value,
+        hb: &str,
+        label_api: &dyn CreateApi,
+    ) -> Result<Value, String> {
+        let (mut m, core, kits) = Self::finalize_core(a, hb)?;
+        // The kit titles as the inventory names them (RV create/backups.rs `backup_inventory`).
+        let groups = m.engrave_list().ok_or(INVALID)?.map_err(|_| INVALID.to_owned())?;
+        let title_of = |kit: usize| -> Result<String, String> {
+            groups
+                .iter()
+                .find(|g| g.kit == Some(kit))
+                .map(|g| g.title.clone())
+                .ok_or_else(|| INVALID.to_owned())
+        };
+        let mut executors = Vec::new();
+        for (i, k) in kits.iter().enumerate() {
+            if let Some(mr_codec::api::typed::CardModeView::Executor(who)) = &k.card_mode {
+                let j = kits.iter().position(|o| &o.name == who).ok_or(INVALID)?;
+                executors.push(json!({"heir":title_of(i)?, "executor":title_of(j)?}));
+            }
+        }
+        let refuges: Vec<Value> = kits
+            .first()
+            .map(|k| k.refuges.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .map(|r| {
+                let paths: Vec<Value> = r
+                    .paths
+                    .iter()
+                    .map(|p| {
+                        let seats: Vec<u8> = p.seats.iter().map(|(s, _)| *s).collect();
+                        let opens: Vec<Value> = p
+                            .opens
+                            .iter()
+                            .map(|o| match o {
+                                mr_codec::api::typed::Opens::Band { block, early, late } => {
+                                    json!({"band":{"block":block,"early":early,"late":late}})
+                                }
+                                mr_codec::api::typed::Opens::TimeLock(t) => json!({"time_lock":t}),
+                                mr_codec::api::typed::Opens::AfterEachDeposit(t) => {
+                                    json!({"after_each_deposit":t})
+                                }
+                            })
+                            .collect();
+                        json!({"seats":seats,"opens":opens})
+                    })
+                    .collect();
+                json!({"shape":r.shape,"name":r.name,"epoch":r.epoch,"paths":paths})
+            })
+            .collect();
+        // The label run, on this model's own copy, after `core` is made (4.3).
+        let mut labels = Vec::new();
+        if m.label_offer().is_some() {
+            match m.add_label_plate(label_api) {
+                LabelOutcome::Added => {}
+                LabelOutcome::Refused(text) => return Err(text),
+                LabelOutcome::NotOffered => return Err(INVALID.into()),
+            }
+            let roots = crate::create::late::label_roots(&m.minted.as_ref().ok_or(INVALID)?.stdout);
+            let groups = m.engrave_list().ok_or(INVALID)?.map_err(|_| INVALID.to_owned())?;
+            let rows: Vec<_> = groups
+                .into_iter()
+                .flat_map(|g| g.rows)
+                .filter(|r| r.label)
+                .collect();
+            if rows.len() != roots.len() {
+                return Err(INVALID.into());
+            }
+            for (root, row) in roots.into_iter().zip(rows) {
+                labels.push(json!({"root":root,"strings":row.strings}));
+            }
+        }
+        Ok(json!({"core":core,"labels":labels,"refuges":refuges,"executors":executors}))
     }
 
     /// Validate the approval before seed collection, or finalize from public records only.
     pub fn offline_request(a: &Value, hb: Option<&str>) -> Result<Value, String> {
-        match hb {
-            None => {
-                Self::from_approval(a)?;
-                Ok(json!("ready"))
-            }
-            Some(h) => Ok(Self::finalize_approved(a, h)?.1),
-        }
+        Self::offline_request_with(a, hb, &RealApi)
     }
 
     /// [`Self::offline_request`] with `label_api` making the label run (the test seam of 4.3's
@@ -653,8 +730,13 @@ impl CreateModel {
         hb: Option<&str>,
         label_api: &dyn CreateApi,
     ) -> Result<Value, String> {
-        let _ = (a, hb, label_api);
-        unimplemented!("RW-2 A: finalizer v2")
+        match hb {
+            None => {
+                Self::from_approval(a)?;
+                Ok(json!("ready"))
+            }
+            Some(h) => Self::finalize_approved(a, h, label_api),
+        }
     }
 
     /// The result watched by the desktop. The legacy I2 is private to the offline workflow until finalization succeeds.
@@ -738,8 +820,8 @@ impl CreateModel {
         {
             return Err("The local wallet settings changed after approval.".into());
         }
-        let (mut next, expected) =
-            Self::finalize_approved(a, packet["handback"].as_str().ok_or(INVALID)?)?;
+        let (mut next, expected, _) =
+            Self::finalize_core(a, packet["handback"].as_str().ok_or(INVALID)?)?;
         if expected != *packet {
             return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
         }
