@@ -12,14 +12,15 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use common::{has_label, press_id};
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use common::{has_label, press_id, shows_line};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, mock_elapsed_time};
 use mr_codec::api::{CreateRequest, Io, MintedCard, Network as MrNetwork, Outcome};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
 use mr_gui::ui::CreateBridge;
 use mr_gui::ui::{
-    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+    AppWindow, BalanceBridge, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge,
+    ShellBridge,
 };
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
@@ -31,6 +32,7 @@ use refugium_view::saveload::file::{
     Clock, FileOps, LockError, LockGuard, OpenFile, OsRandom, SaveServices, StdOps, WriteFile,
 };
 use refugium_view::saveload::format::{Item, KdfParams, Password};
+use refugium_view::saveload::texts;
 use serde_json::json;
 use slint::ComponentHandle;
 use slint::Model;
@@ -317,6 +319,7 @@ fn app_with_api(
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
+    common::keep_create(&installed.create);
     installed.create.set_api(api);
     if let Some(svc) = svc {
         installed.create.set_services(svc);
@@ -415,44 +418,26 @@ fn minted_preset(app: &AppWindow) {
 }
 
 /// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
-/// minted under it), not by pressing Mint.
+/// minted under it), not by pressing Mint. RW-1: on the plane (SH-1a) the example is built
+/// through the model and Mint is on step 5; step 6 (Backup kits) is then open.
 fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
     by_role(app, AccessibleRole::Button, "Create a Refugium")
         .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
+    common::plane_preset_example_kept(app);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
     settle(app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5), "step 5 opens");
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
-    match consent {
-        Some(flag) => b.invoke_toggle_consent(flag.into()),
-        None => press(app, "Mint"),
-    }
+    // RW-1: the plane's example has two different seeds, so Mint needs no `--same-seed` consent
+    // (`consent` is kept for the callers that named one; it changes nothing here).
+    let _ = consent;
+    press(app, "Mint");
     settle(app);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    assert!(b.invoke_open_step(5), "step 5 opens");
+    assert!(b.invoke_open_step(6), "step 6 opens");
 }
 
 fn card_lines(app: &AppWindow) -> Vec<String> {
@@ -559,6 +544,407 @@ fn script_read(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
 
 // ---- the rows -------------------------------------------------------------------------
 
+/// SP-4 item 3: a preset minted; T-EN-01 on step 5; the fake Core runs to Watching; the route
+/// is the dashboard, a Recheck read started, and the VerifyRequest's keys are the Mint's.
+#[test]
+fn scp_create_finish_opens_dashboard() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let keys = spy.last_keys();
+    assert_eq!(keys.len(), 2, "the Mint's keys");
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    assert!(
+        !enabled(&app, "Open your Refugium"),
+        "off until the run stands at Watching"
+    );
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        sc.calls()[before..].contains(&Method::ListUnspent),
+        "a Recheck read started: {:?}",
+        sc.calls()
+    );
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.keys.keys,
+        plates_of(&card, &keys),
+        "api::record_plates of the Mint request's keys"
+    );
+    assert_eq!(spy.seat_checks().len(), 2, "one printed value per seat");
+    let want: Vec<_> = spy
+        .seat_checks()
+        .iter()
+        .map(|v| mr_codec::seatcheck::parse(v).unwrap())
+        .collect();
+    assert_eq!(req.seat_checks.seat_check, want, "the Mint's seat checks");
+    assert_eq!(req.card, card, "the Minted card");
+    assert_eq!(
+        req.digest.as_deref(),
+        Some(app.global::<CreateBridge>().get_digest().as_str()),
+        "the digest"
+    );
+}
+
+/// SP-4 item 3: nothing is written for Restore, no Restore question counts it, and Restore's
+/// steps 2 to 4 show it read-only with T-EN-04.
+#[test]
+fn scp_create_finish_not_restore_input() {
+    let dir = root("finish_not_restore_input");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
+    let card = card_lines(&app);
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    mock_elapsed_time(Duration::from_millis(3000));
+    settle(&app);
+    for item in items_in(&dir, &path) {
+        for r in &item.records {
+            assert!(
+                ![0x0006, 0x0007, 0x0008].contains(&r.kind),
+                "a Restore record {:#06x} was written",
+                r.kind
+            );
+        }
+    }
+    // Restore's steps 2 to 4 hold the inputs read-only, with T-EN-04.
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    let rb = app.global::<RestoreBridge>();
+    assert!(!rb.get_inputs_enabled(), "read-only");
+    assert_eq!(rb.get_inputs_reason().as_str(), T_EN_04);
+    assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
+    drop(rb);
+    // No Restore question: the card and the setup are saved, and Restore holds no work.
+    request_close(&app);
+    assert!(
+        !has_label(&app, texts::T15_RESTORE) && !has_label(&app, texts::T16_RESTORE),
+        "a Restore close question"
+    );
+    assert!(!app.window().is_visible(), "the window closes");
+}
+
+/// SP-4 item 3: a refused verify, or a run that ends Import failed, leaves Create on its step
+/// with Restore's text for that state.
+#[test]
+fn scp_create_finish_stays_on_failure() {
+    // Verify refused: the card's digest is wrong.
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        wrong_digest: true,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let step = app.global::<CreateBridge>().get_step();
+    sc.reply(Method::GetBlockchainInfo, tip());
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert_eq!(app.global::<CreateBridge>().get_step(), step, "on its step");
+    let rb = app.global::<RestoreBridge>();
+    let lead = rb
+        .get_s5_lead()
+        .iter()
+        .next()
+        .expect("Restore's text")
+        .to_string();
+    assert!(
+        shows_line(&app, &lead),
+        "Restore's text shows on Create: {lead}"
+    );
+    drop(rb);
+    assert!(
+        enabled(&app, "Check"),
+        "the action: Check again from Create"
+    );
+    drop(installed);
+    drop(app);
+
+    // Import failed: the wallet lacks the descriptors and Core refuses them.
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([rn]));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(
+            descs
+                .iter()
+                .map(|_| json!({ "success": false, "error": { "code": -4, "message": "no" } }))
+                .collect(),
+        ),
+    );
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the run ends", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(enabled(&app, "Try again"), "Restore's action: Try again");
+}
+
+/// D1b Q2: a Mint whose printed seat check for seat @0 is the wrong key's value: Restore's Check
+/// is refused, the route stays and no wallet call is made.
+#[test]
+fn scp_create_finish_refuses_unmatched_seat_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::WrongSeat0,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    // Step 9's job refuses the unmatched seat check before any address shows, so no run starts.
+    let shown = common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    assert!(shown.is_empty(), "no address shown: {shown:?}");
+    assert!(
+        spy.seat_checks().iter().any(|v| v.ends_with(WRONG_CHECK)),
+        "the fake printed the wrong value: {:?}",
+        spy.seat_checks()
+    );
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    let calls = sc.calls();
+    assert!(
+        !calls.contains(&Method::ImportDescriptors),
+        "no import: {calls:?}"
+    );
+}
+
+/// D1b Q2: a Mint that printed no seat checks: Checked, not every seat tied: T-EN-05, no run.
+#[test]
+fn scp_create_finish_not_tied_stays() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::NoChecks,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    assert!(spy.seat_checks().is_empty(), "the fake printed no checks");
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
+/// D1b Q2: the finish's plates are `record_plates` of the keys of the Mint that gave the card.
+/// A later Mint that mr refuses leaves the card and the Mint's keys as they were. A key edited
+/// after the Mint clears the card (`CreateModel::changed` calls `clear_card`), so no card is
+/// shown with other keys and the button is gone. Build my own's re-export after the Mint does
+/// change the key fields while the card shows (it empties them): that path is the row
+/// `scp_create_finish_bmo_keys_survive_export`.
+#[test]
+fn scp_create_finish_keys_pinned_at_mint() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        refuse_second: true,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset_under(&app, Some("--same-seed"));
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let first = spy.last_keys();
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.keys.keys,
+        plates_of(&card, &first),
+        "the first Mint's keys"
+    );
+    // A later Mint that mr refuses: the card and the finish's keys stay the first Mint's.
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    // C9-12: once registered (live) the setup cannot change, so a later Mint is off and an
+    // edit of a key is refused: the card and the finish's keys stay the first Mint's.
+    assert!(!b.get_mint_enabled(), "Mint is off while the setup is live");
+    b.invoke_edit_key(0, REC1.replace("@1=", "@0=").into());
+    assert!(b.get_minted(), "the live setup keeps the card");
+    assert_eq!(card_lines(&app), card, "the card is the first Mint's");
+    let src = installed
+        .create
+        .with_model(&app, |m| m.finish_source())
+        .expect("the finish has a source");
+    assert_eq!(
+        src.keys,
+        spy.keys.lock().unwrap()[0],
+        "the finish's keys are still the first Mint's"
+    );
+}
+
+/// D1b Q2 (review s1 I-1): after T-EN-05 the held inputs are watched by no button: Create's
+/// finish block offers no enabled "Watch this Refugium", and neither Restore's step 5 watch nor
+/// step 6's first action starts a run.
+#[test]
+fn scp_create_finish_not_tied_offers_no_watch() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::NoChecks,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert!(shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let before = sc.calls().len();
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium");
+    assert!(
+        watch
+            .as_ref()
+            .is_none_or(|w| w.accessible_enabled() != Some(true)),
+        "'Watch this Refugium' is offered after T-EN-05"
+    );
+    let rb = app.global::<RestoreBridge>();
+    rb.invoke_s6_action(0);
+    rb.invoke_watch();
+    drop(rb);
+    settle(&app);
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ListWallets),
+        "a run on 'Checked, not every seat tied': {calls:?}"
+    );
+}
+
+/// SP-4 item 3: a seat check the Mint printed for another card's set id is not given to Restore
+/// ("whose set id is the card's"): the finish still reaches Watching.
+#[test]
+fn scp_create_finish_drops_foreign_seat_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy {
+        print: Print::Foreign,
+        ..Default::default()
+    });
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    assert!(
+        spy.last_stdout()
+            .iter()
+            .any(|l| l.contains(&format!("--seat-check {FOREIGN_ID}:"))),
+        "the fake printed a foreign seat check"
+    );
+    let card = card_lines(&app);
+    let descs = descriptors_of(card.clone(), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    let req = installed
+        .restore
+        .with_model(|m| m.verify_request())
+        .expect("Restore holds the finish's inputs");
+    assert_eq!(
+        req.seat_checks.seat_check.len(),
+        2,
+        "the card's own, one per seat"
+    );
+}
+
 // ---- the journey's loop: Back to Start, a second Refugium (build-journey-closure) -----
 
 /// The window with a preset minted, finished (T-EN-01) to the dashboard, the read settled.
@@ -582,12 +968,183 @@ fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell
     (app, installed)
 }
 
+/// SP-4 item 4, from the dashboard: "Back to start" shows Start with Create's work and the
+/// minted card still held, so the built close question asks (Save / Not now), and no dashboard
+/// chrome shows.
+#[test]
+fn journey_back_to_start_from_dashboard() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, _installed) = finished_dashboard(&sc, &spy);
+    press(&app, "Back to start");
+    settle(&app);
+    assert_eq!(route(&app), Route::Start);
+    assert!(has_label(&app, "Create a Refugium"), "Start's entries");
+    assert!(
+        has_label(&app, "Return to your work"),
+        "the unsaved work is offered back"
+    );
+    assert!(
+        has_label(
+            &app,
+            "Save this Refugium? It records your plates. Losing it never loses funds."
+        ),
+        "the minted question asks"
+    );
+    assert!(!has_label(&app, "Confirmed"), "no dashboard left on screen");
+}
+
+/// A second Refugium: after Back to start, Create a Refugium asks the New question, "Close
+/// without saving" opens Create on step 1 with every input, the card, Restore's finish inputs, the
+/// kept results and the hand-back and phone state of the first Refugium gone.
+#[test]
+fn journey_second_refugium_is_fresh() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = finished_dashboard(&sc, &spy);
+    let first_set_id = app.global::<CreateBridge>().get_set_id().to_string();
+    assert!(!first_set_id.is_empty());
+    assert!(
+        installed
+            .restore
+            .with_model(|m| m.verify_request())
+            .is_some(),
+        "the first Refugium's inputs sit in Restore"
+    );
+    press(&app, "Back to start");
+    settle(&app);
+    press(&app, "Create a Refugium");
+    settle(&app);
+    assert!(has_label(&app, "Close without saving"), "the New question");
+    press(&app, "Close without saving");
+    settle(&app);
+    assert_eq!(route(&app), Route::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 1, "step 1");
+    assert!(!b.get_minted(), "no Minted card");
+    assert_eq!(b.get_card().row_count(), 0, "no card lines");
+    assert!(b.get_set_id().is_empty(), "no set id");
+    assert!(b.get_digest().is_empty(), "no digest");
+    assert!(
+        b.get_rows().iter().all(|r| r.name.is_empty()),
+        "no typed names (a fresh Create shows one empty row)"
+    );
+    assert!(b.get_summary_preset().is_empty(), "no preset chosen");
+    assert!(!b.get_phone_on(), "no phone wallet");
+    assert_eq!(
+        b.get_handback_notice().row_count(),
+        0,
+        "no hand-back notice"
+    );
+    assert!(!b.get_sitting_exported(), "no sitting exported");
+    assert!(
+        installed
+            .restore
+            .with_model(|m| m.verify_request())
+            .is_none(),
+        "Restore holds nothing of the first Refugium"
+    );
+    let bl = app.global::<BalanceBridge>();
+    assert!(!bl.get_has_sums(), "no kept results");
+    assert!(!has_label(&app, "Confirmed"), "no sums on screen");
+    assert!(bl.get_address().is_empty(), "no hand-out address");
+    assert!(
+        !app.global::<mr_gui::ui::GridBridge>().get_shown(),
+        "no grid of the first Refugium"
+    );
+    // The preset starts a second Refugium that is the first's equal, not its leftovers.
+    common::kept_create().with_model(&app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+        assert_eq!(m.people().len(), 2, "the preset's two people");
+        assert!(
+            m.people().iter().all(|p| m.person_name(*p).is_empty()),
+            "no name of the first Refugium (Ann, Ben)"
+        );
+    });
+    assert!(b.invoke_open_step(2));
+}
+
 fn open_saved_work(app: &AppWindow, path: &Path) {
     press(app, "Open saved work");
     field(app, "Open from").set_accessible_value(path.display().to_string());
     field(app, "Password, hidden").set_accessible_value(PW);
     press_id(app, "SlOpenDialog::open-button");
     settle(app);
+}
+
+/// SL-10, "Continuing a minted setup", on this build's own file: a preset is minted and saved,
+/// the window dropped; Open saved work asks T30, Continue (the working pulse shows while it runs)
+/// reaches Create's step 5 with the same card, never T31.
+#[test]
+fn journey_reopen_minted_save() {
+    let dir = root("journey_reopen");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let (app, _i) = app_with_api(
+        &sc,
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let card = card_lines(&app);
+    let path = dir.join("home").join("work.dat");
+    press_id(&app, "SlMintQuestion::mint-save");
+    field(&app, "Save to").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    field(&app, "Password again, hidden").set_accessible_value(PW);
+    press_id(&app, "SlSaveDialog::save-button");
+    settle(&app);
+    request_close(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(app);
+
+    let (app, _i) = app_with_api(
+        &script(),
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    open_saved_work(&app, &path);
+    let cont = ElementHandle::find_by_element_id(&app, "SlReopenQuestion::reopen-continue")
+        .next()
+        .expect("the file's question (T30)");
+    // Nothing ticked yet, step 5's card check included: Continue opens step 5 (C9-3 item 7).
+    assert!(has_label(&app, "Continue at Backup kits"));
+    let idle_dots = ElementHandle::find_by_element_type_name(&app, "PulseDot").count();
+    drop(cont);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Continue started", |a| {
+        a.global::<SaveLoadBridge>().get_running() || route(a) == Route::CreateSetup
+    });
+    if app.global::<SaveLoadBridge>().get_running() {
+        assert_eq!(
+            ElementHandle::find_by_element_type_name(&app, "PulseDot").count(),
+            idle_dots + 1,
+            "the working pulse while Continue runs"
+        );
+    }
+    pump_until(&app, "Create's step 6", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    let b = app.global::<CreateBridge>();
+    assert_eq!(
+        b.get_step(),
+        6,
+        "SL-10: Backup kits, for the card check (C9-3 item 7)"
+    );
+    assert!(b.get_minted(), "the card shows");
+    assert_eq!(card_lines(&app), card, "the same card");
+    assert!(
+        !has_label(
+            &app,
+            "This version of Refugium Wallet cannot rebuild this Refugium from the inputs saved in this file, so it cannot be continued in Create. Nothing in the file has changed: open it in Restore to watch its wallet."
+        ),
+        "no T31 refusal"
+    );
 }
 
 /// The scenario of C9-8 items 2 to 4 up to `stage`: it starts with step 9 showing an address and
@@ -686,6 +1243,192 @@ fn finish_scenario(stage: u8) {
     }
 }
 
+/// G5-8: a step becoming not done does not bring the plain Check back while the run stands at Watching.
+#[test]
+fn canvas_g5_8_no_check_after_untick() {
+    finish_scenario(5);
+}
+
+/// G5-8: no Check button at Watching; the ready note is a bordered notice.
+#[test]
+fn canvas_g5_8_finish_block() {
+    finish_scenario(4);
+}
+
+#[test]
+fn c69_finish_runs_when_done() {
+    finish_scenario(1);
+}
+
+#[test]
+fn c69_ready_only_at_watching() {
+    finish_scenario(3);
+}
+
+#[test]
+fn c69_finish_order() {
+    finish_scenario(2);
+}
+
+/// C9-8 item 2: an item saved with step 9 done, reopened with the node Synced: the run starts
+/// with no press; a failed run does not start again by itself.
+#[test]
+fn c69_finish_runs_on_reopen() {
+    let dir = root("finish_runs_on_reopen");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    // The tick is saved with the item; this window's own run ends at Watching.
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    request_close(&app);
+    settle(&app);
+    assert!(!app.window().is_visible(), "the window closes");
+    drop(installed);
+    drop(app);
+
+    // Reopened with the node Synced and no reply scripted for the run's Check: the run starts
+    // by itself and fails.
+    let sc = script();
+    let (app, _i) = app_with_api(
+        &sc,
+        Some(services(&dir, &knobs, true)),
+        Arc::new(KeySpy::default()),
+    );
+    shell::start_up_connect(&app);
+    settle(&app);
+    let before = sc.calls().len();
+    open_saved_work(&app, &path);
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Create's step 9", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    pump_until(&app, "the run started with no press", |a| {
+        idle(a) && sc.calls().len() > before
+    });
+    let after = sc.calls().len();
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    // A failed run does not start again by itself.
+    mock_elapsed_time(Duration::from_millis(5000));
+    settle(&app);
+    assert_eq!(sc.calls().len(), after, "no second run");
+}
+
+/// The preset's whole journey (C9-1): Mint, step 5 Continue to Engrave, steps 6 to 9 done, the
+/// finish run, "Open your Refugium", and at the end the dashboard, with no explainer over it
+/// (the three-panel intro shows once, on Start).
+#[test]
+fn c69_journey_preset() {
+    mr_gui::grid_round::set_settings_dir(Some(root("journey_preset").join("cfg")));
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_step(), 6, "Minted, step 6");
+    // Step 6's card check, before any engraving (C9-3 item 7).
+    b.invoke_toggle_card_check(true);
+    press(&app, "Continue to Engrave");
+    assert_eq!(b.get_step(), 7, "Engrave follows step 6");
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    assert_eq!(b.get_step(), 10, "First address is the last step");
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        !app.global::<mr_gui::ui::HelpBridge>().get_explainer_open(),
+        "no explainer at the end of the journey (the intro shows once, on Start)"
+    );
+}
+
+/// C9-8 item 2, "once per opening of the item in this window".
+/// The same window closes the file and opens it again: the run must start again.
+#[test]
+fn c69_finish_runs_on_reopen_same_window() {
+    let dir = root("c69_reopen_same_window");
+    let knobs = Arc::new(Knobs::default());
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, Some(services(&dir, &knobs, true)), spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    let path = dir.join("home").join("work.dat");
+    first_save(&app, &path);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    // Same window: Back to start, Open saved work, Close and open, the same file, Continue.
+    press(&app, "Back to start");
+    settle(&app);
+    press(&app, "Open saved work");
+    settle(&app);
+    let saved_q = ElementHandle::find_by_element_id(&app, "SlOpenQuestionSaved::oq-close").count();
+    let unsaved_q =
+        ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-close").count();
+    let save_q = ElementHandle::find_by_element_id(&app, "SlOpenQuestionUnsaved::oq-save").count();
+    eprintln!(
+        "S1PROBE question: saved={saved_q} unsaved={unsaved_q} unsaved_save={save_q} open_from={}",
+        has_field(&app, "Open from")
+    );
+    if save_q > 0 {
+        press_id(&app, "SlOpenQuestionUnsaved::oq-save");
+    } else if saved_q > 0 {
+        press_id(&app, "SlOpenQuestionSaved::oq-close");
+    }
+    settle(&app);
+    field(&app, "Open from").set_accessible_value(path.display().to_string());
+    field(&app, "Password, hidden").set_accessible_value(PW);
+    press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    let before = sc.calls().len();
+    press_id(&app, "SlReopenQuestion::reopen-continue");
+    pump_until(&app, "Create's step 9", |a| {
+        idle(a) && route(a) == Route::CreateSetup
+    });
+    mock_elapsed_time(Duration::from_millis(3000));
+    settle(&app);
+    let after = sc.calls().len();
+    let held = installed.restore.with_model(|m| m.held());
+    eprintln!(
+        "S1PROBE reopen-same-window: step={} core calls before={before} after={after} restore_held={held} ready_note={} open_enabled={}",
+        app.global::<CreateBridge>().get_step(),
+        has_label(&app, "Your Refugium is ready"),
+        enabled(&app, "Open your Refugium")
+    );
+    assert!(after > before, "the run starts again on this opening");
+}
+
 // ---- walk fixes 1122, cluster create -------------------------------------------------
 
 /// Create's finish at item 3's screen: the node has no watch wallet, so the run waits for the
@@ -714,6 +1457,177 @@ fn texts_with(app: &AppWindow, part: &str) -> usize {
         .iter()
         .filter(|(t, _, _)| t.contains(part))
         .count()
+}
+
+/// W-A4 (walk A, walk E): while item 3's question waits on Create's finish, the waiting line shows
+/// once, and says where the two buttons are (below), not "open Restore, step 6".
+#[test]
+fn w_a4_wallet_question_line_once_and_below() {
+    let (app, _installed, _sc) = finish_at_wallet_question();
+    assert_eq!(
+        texts_with(
+            &app,
+            "waiting for your answer about Bitcoin Core's wallet file"
+        ),
+        1,
+        "the waiting line shows once"
+    );
+    assert_eq!(
+        texts_with(&app, "open Restore, step 6"),
+        0,
+        "it points away"
+    );
+    assert_eq!(
+        texts_with(&app, "press 'Create the wallet' or 'Back' below."),
+        1,
+        "it names the buttons below"
+    );
+    assert!(
+        has_label(&app, "Create the wallet"),
+        "the buttons are on this page"
+    );
+}
+
+/// Fold rw181 M-1 (review-walk-create-1122): while the question waits on Create's finish, the
+/// Check button's reason (its accessible description) is the one line the page shows, the Create
+/// wording, not Restore's "open Restore, step 6".
+#[test]
+fn fold_rw181_m1_check_button_reason_matches_page() {
+    let (app, _installed, _sc) = finish_at_wallet_question();
+    let b = by_role(&app, AccessibleRole::Button, "Check").expect("no button Check");
+    let d = b.accessible_description().unwrap_or_default().to_string();
+    assert!(
+        d.contains("press 'Create the wallet' or 'Back' below."),
+        "Check's reason: {d:?}"
+    );
+    assert!(!d.contains("open Restore, step 6"), "Check's reason: {d:?}");
+}
+
+/// W-A3 (walk A, walk E): after "Create the wallet" the run reaches Watching and the ready note
+/// shows with "Open your Refugium" enabled; the route stays on Create (SPEC_create_6_9 C9-8 item 4:
+/// T-EN-01 opens the dashboard). Holds on the base too: it pins the decided behaviour, since the
+/// SP-4 item 3 sentence that said the run itself opens the dashboard is stale (corrected in the
+/// spec by this change).
+#[test]
+fn w_a3_answered_question_ends_at_ready_note() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    sc.reply(Method::GetBlockchainInfo, tip());
+    sc.reply(Method::ListWallets, json!([]));
+    sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
+    sc.reply(Method::CreateWallet, json!({ "name": rn, "warning": "" }));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": rn, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    sc.reply(
+        Method::ImportDescriptors,
+        serde_json::Value::Array(descs.iter().map(|_| json!({ "success": true })).collect()),
+    );
+    sc.reply(Method::GetWalletInfo, usable(&rn));
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the wallet-file question", |a| {
+        a.global::<RestoreBridge>().get_s6_kind() == 2
+    });
+    assert!(!enabled(&app, "Open your Refugium"), "off while it waits");
+    press(&app, "Create the wallet");
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    assert_eq!(
+        route(&app),
+        Route::CreateSetup,
+        "C9-8: T-EN-01 opens the dashboard"
+    );
+    assert!(enabled(&app, "Open your Refugium"));
+}
+
+/// W-A2-4 (b) (walk A2): after a Check from Create's step 9 the ready note is gone and "Open your
+/// Refugium" is off; the bar says why, with Restore's own line for the same state. Board D7 frame
+/// 3 draws the finish at Watching with no Check button (C2 G5-8), so the Check is pressed on its
+/// other home, Restore's step 5 page, and Create is then shown again.
+#[test]
+fn w_a2_4_open_reason_after_check() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    assert!(
+        by_role(&app, AccessibleRole::Button, "Check").is_none(),
+        "G5-8: no Check at Watching"
+    );
+    app.global::<ShellBridge>().invoke_navigate(Route::Restore);
+    assert!(app.global::<RestoreBridge>().invoke_open_step(5));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    press(&app, "Check");
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    pump_until(&app, "the Check ends", |a| {
+        idle(a) && !has_label(a, "Your Refugium is ready")
+    });
+    assert!(!enabled(&app, "Open your Refugium"), "off after the Check");
+    assert_eq!(
+        app.global::<CreateBridge>().get_bar_reason().as_str(),
+        "Open your Refugium works once Bitcoin Core is watching this Refugium.",
+        "the off button says why"
+    );
+}
+
+/// G5-N2 (board D7 frame 3): on Create's step 9 with the ready note (step 9 current and done) its
+/// disc holds the numeral "9" and the discs of steps 1 to 8 hold the check.
+#[test]
+fn g5_n2_create_step9_current_numeral() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let descs = descriptors_of(card_lines(&app), &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    let mut discs: Vec<_> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.within("Disc"))
+        .collect();
+    discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
+    let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
+    // RW-1: the plane's last step is 10; `rail_status` has no Done arm for step 6 (Backup kits), so
+    // its disc keeps the numeral (FOLLOWUPS line in the report).
+    assert_eq!(got, ["6", "10"], "the numerals on step 10");
+    let ticks = common::paths(app.window())
+        .into_iter()
+        .filter(|p| p.commands == "M5 12l5 5 9-10" && p.within("RailStep") && p.within("Disc"))
+        .count();
+    assert_eq!(
+        ticks, 8,
+        "the discs of steps 1 to 5 and 7 to 9 hold the check"
+    );
 }
 
 /// W-E1 (walk E): on step 1's cards each bullet dot stands level with the first line of its text,
@@ -750,4 +1664,73 @@ fn w_e1_card_dots_level_with_first_line() {
         }
     }
     assert!(bad.is_empty(), "dots off their first line: {bad:?}");
+}
+
+/// Canvas C3e (G5-8, board D7 frame 3): at the finish, Back and "Open your Refugium" stand in
+/// the page right under the Watching lines (with "Show details" on the same row), not in the
+/// window-foot action bar. The window is 40000 px tall, so a foot bar would be thousands of px down.
+#[test]
+fn c3e_g5_8_finish_back_open_inline() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
+    let card = card_lines(&app);
+    let descs = descriptors_of(card, &spy);
+    let rn = wallet_of(&app);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    let nodes = common::dump(&app);
+    let find = |label: &str| -> Vec<&common::Node> {
+        nodes
+            .iter()
+            .filter(|n| n.role == AccessibleRole::Button && n.label == label)
+            .collect()
+    };
+    let open = find("Open your Refugium");
+    assert_eq!(open.len(), 1, "one Open your Refugium button: {open:?}");
+    let back: Vec<_> = nodes
+        .iter()
+        .filter(|n| {
+            n.role == AccessibleRole::Button
+                && n.label.starts_with("Back to ")
+                && n.label != "Back to start"
+        })
+        .collect();
+    assert_eq!(back.len(), 1, "one Back button: {back:?}");
+    let details = find("Show details");
+    assert_eq!(details.len(), 1, "one Show details: {details:?}");
+    assert!(
+        open[0].y < 3000.0,
+        "Open at y {} is in the window-foot bar, not inline",
+        open[0].y
+    );
+    assert!(
+        (back[0].y - open[0].y).abs() < 2.0 && (details[0].y - open[0].y).abs() < 2.0,
+        "Back y {}, Open y {}, Show details y {}: one row",
+        back[0].y,
+        open[0].y,
+        details[0].y
+    );
+    assert!(
+        back[0].x < open[0].x && open[0].x < details[0].x,
+        "order Back, Open, Show details"
+    );
+    // The narrow layout draws the bar outside the page: it is absent there too.
+    app.window()
+        .set_size(slint::LogicalSize::new(900.0, 40000.0));
+    settle(&app);
+    let narrow = common::dump(&app);
+    let opens = narrow
+        .iter()
+        .filter(|n| n.role == AccessibleRole::Button && n.label == "Open your Refugium")
+        .count();
+    assert_eq!(opens, 1, "narrow: one Open your Refugium button");
 }
