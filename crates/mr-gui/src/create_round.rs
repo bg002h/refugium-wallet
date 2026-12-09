@@ -321,7 +321,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_start_preset(move |p| {
         act(&w, &c, |model| {
-            let _ = model.start_toggle_preset(&p);
+            let _ = if p.as_str() == create::menu::BMO_CARD {
+                model.start_build_my_own().map(|_| ())
+            } else {
+                model.start_toggle_preset(&p)
+            };
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());

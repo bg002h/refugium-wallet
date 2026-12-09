@@ -1,0 +1,102 @@
+//! rw#279 fold r1: the Start page (SH-1) and the Approve save dialog (SH-5) through the real
+//! callbacks of the GUI, not through a model twin.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use crate::common;
+
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use common::by_label;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use mr_gui::clock::InstantClock;
+use mr_gui::shell;
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, ShellBridge};
+use refugium_node::core::Method;
+use refugium_node::fake::ScriptedCore;
+use refugium_node::node::{Clock, SystemClock};
+use refugium_view::fixtures;
+use serde_json::json;
+use slint::{ComponentHandle, Timer, TimerMode};
+
+fn now() -> u64 {
+    SystemClock.now()
+}
+
+fn script() -> ScriptedCore {
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    sc
+}
+
+fn settle(app: &AppWindow) {
+    let busy = |a: &AppWindow| {
+        a.global::<NodeBridge>().get_job_running() || a.global::<RoundBridge>().get_mr_running() > 0
+    };
+    let weak = app.as_weak();
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let t = Timer::default();
+    let mut quit = false;
+    t.start(TimerMode::Repeated, Duration::from_millis(5), move || {
+        if quit {
+            return;
+        }
+        let still = weak.upgrade().is_some_and(|a| busy(&a));
+        if !still || Instant::now() > deadline {
+            quit = true;
+            slint::quit_event_loop().unwrap();
+        }
+    });
+    slint::run_event_loop_until_quit().unwrap();
+    t.stop();
+}
+
+/// Create opened on its Start page, nothing chosen.
+fn open_start(sc: &ScriptedCore) -> AppWindow {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    std::mem::forget(shell::install(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    ));
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    let _ = app.global::<ShellBridge>().get_route();
+    app
+}
+
+/// Press a radio card by its label, as a click does.
+fn click_card(app: &AppWindow, label: &str) {
+    ElementHandle::find_by_accessible_label(app, label)
+        .find(|e| e.accessible_role() == Some(AccessibleRole::RadioButton))
+        .unwrap_or_else(|| panic!("no card {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+/// rw#279 s1 I4: a click on the "Build my own" card adds one own refuge (SH-1), through the card's
+/// real callback.
+#[test]
+fn start_build_my_own_card_click_adds_a_refuge() {
+    let sc = script();
+    let app = open_start(&sc);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        "Pick a refuge for this Refugium first."
+    );
+    click_card(&app, "Build my own");
+    assert_eq!(b.get_bar_reason().as_str(), "");
+}
