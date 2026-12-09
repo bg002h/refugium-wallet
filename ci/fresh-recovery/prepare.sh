@@ -72,13 +72,25 @@ vars=(MD MK MS MNEMONIC MR MT)
 # Keep each prepared environment immutable even when another run builds a different HEAD.
 # Rust target caches may be reused. Install each finished executable into this run's own directory.
 mkdir "$src/bin"
+source "$root/bin-cache.sh"
 for i in "${!targets[@]}"; do
     target=$build/${targets[i]}
     opts=(-p "${packages[i]}" --bin "${names[i]}")
-    if [[ ${names[i]} == mr ]]; then opts=(-p mr-cli -p mr-sitting); fi
-    (flock -x 9 && cd "$src/${build_repos[i]}" && cargo build --offline --locked --target-dir "$target" "${opts[@]}" &&
-        cp --reflink=auto "$target/debug/${names[i]}" "$src/bin/${names[i]}" &&
-        if [[ ${names[i]} == mr ]]; then cp --reflink=auto "$target/debug/mr-sitting" "$src/bin/mr-sitting"; fi) 9>"$build/.five-tool-${targets[i]}.lock"
+    outs=("${names[i]}")
+    if [[ ${names[i]} == mr ]]; then opts=(-p mr-cli -p mr-sitting); outs=(mr mr-sitting); fi
+    # Unchanged code is never rebuilt: the key is the checkout's git tree, the toolchain and the cargo
+    # arguments (not the target dir, a path or a time). A dirty tree has no key and always builds.
+    (flock -x 9 && cd "$src/${build_repos[i]}" &&
+        if key=$(bin_cache_key "$PWD" build --offline --locked "${opts[@]}") &&
+                bin_cache_restore "$build/bin-cache" "$key" "$src/bin" "${outs[@]}"; then
+            for o in "${outs[@]}"; do echo "reused $o ${key:0:8}"; done
+        else
+            label=${key:0:8}
+            for o in "${outs[@]}"; do echo "built $o ${label:-uncacheable}"; done
+            cargo build --offline --locked --target-dir "$target" "${opts[@]}" &&
+            for o in "${outs[@]}"; do cp --reflink=auto "$target/debug/$o" "$src/bin/$o"; done &&
+            if [[ -n $key ]]; then bin_cache_store "$build/bin-cache" "$key" "$src/bin" "${outs[@]}"; fi
+        fi) 9>"$build/.five-tool-${targets[i]}.lock"
     printf 'export %s=%q\n' "${vars[i]}" "$src/bin/${names[i]}" >> "$manifest"
 done
 for pair in "MR_SITTING:bin/mr-sitting" "MS_SRC:mnemonic-secret" "TOOLKIT_SRC:mnemonic-toolkit" \
