@@ -443,9 +443,17 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         )
         assert not self.find("Result SHA-256", ("entry",)), "no typed result field"
         self.press("No other mr1")
+        # mr-gui now reads a result delivered by this computer's mr-sitting without a press
+        # (rw#269/mr#299) and moves on to Backup kits; a result without that mark shows one
+        # compare button instead. Never a typed hash.
         self.wait(
-            lambda: self.find("Public keys received from the sitting"),
-            "accepted handback",
+            lambda: self.find("The result check matches", ("button",))
+            or self.find("Step 6, Backup kits, current step"),
+            "accepted handback or its result check",
+        )
+        assert not self.find("The result check matches", ("button",)), (
+            "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
+            "the driver never confirms a result check by hand"
         )
         print(
             "Actual GUI refused the unacknowledged handback and accepted the verified wallet after acknowledgment.",
