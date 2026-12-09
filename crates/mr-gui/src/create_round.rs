@@ -33,7 +33,7 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrKit, CrLetter,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter,
     CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge,
     CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrSummaryRefuge, CrSummaryRow,
     CrTile, CrWarning, CreateBridge, PanelView,
@@ -2572,16 +2572,6 @@ fn draw(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_consents(ModelRc::new(VecModel::from(consents)));
-        let words: Vec<CrFirstWord> = m
-            .return_seed_checks()
-            .into_iter()
-            .map(|f| CrFirstWord {
-                letter: f.letter.to_string().into(),
-                label: f.label.into(),
-                ticked: f.ticked,
-            })
-            .collect();
-        b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
         // "What Mint makes" (D24-E25): from the inputs only, at the session
         // tip; none while Minted.

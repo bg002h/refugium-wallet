@@ -251,9 +251,9 @@ pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at 
 its seed, so mr asks whether you already have another mr1 or md1 card on these \
 paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
 holds the plates may recover one card's funds and never learn of the other. This version cannot \
-take a list of your other cards, so it can mint this card only when you have none.";
-/// §8.3 "Gating this round" [D24-E24]: Mint waits for the tick.
-pub const MINT_WAITS_OTHER_CARDS: &str = "Mint waits for your answer about other cards (step 3).";
+take a list of your other cards, so it can make this card only when you have none.";
+/// RF-S4: Next waits for the other-cards tick while a seed is Brought.
+pub const RF_S4_OTHER_CARDS: &str = "The sitting waits for your answer about other cards (step 4).";
 
 /// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
 pub const KEY_RECORD_TEXT: &str = "A key record looks like `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` marks each hardened step), then the extended public key (tpub on signet). Export it from the hardware wallet that holds the seat's seed, at the seat's path. Refugium Wallet cannot talk to a hardware wallet in this version.";
@@ -368,7 +368,7 @@ pub fn save_failed(path: &str, error: &str) -> String {
 pub const PAGE_TITLES: [&str; 5] = [
     "Who can spend, and when?",
     "Who holds each seat?",
-    "Bring each seat's public key",
+    "How each seed is made",
     "Check, then mint the Refugium",
     "What each kit gets",
 ];
@@ -496,7 +496,7 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 OTHER_CARDS_TITLE", OTHER_CARDS_TITLE),
     ("§8.3 OTHER_CARDS_TEXT", OTHER_CARDS_TEXT),
     ("§8.3 SIBLING_TICK", SIBLING_TICK),
-    ("§8.3 MINT_WAITS_OTHER_CARDS", MINT_WAITS_OTHER_CARDS),
+    ("§8.3 RF_S4_OTHER_CARDS", RF_S4_OTHER_CARDS),
 ];
 
 /// The kicker of Create's step `n`: "STEP 2 OF 9".
@@ -812,7 +812,7 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
 // function that takes each fill. Phase A step A1 uses these.
 
 /// W2-P-01 (body): the text under step 4's title.
-pub const W2_P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
+pub const W2_P_01: &str = "Here you choose how each seed this Refugium needs is made. Every seed is made, or typed in, at the sitting: mr-sitting, a program that runs in a terminal on the offline computer, makes or reads it there. Refugium Wallet never sees a seed's words.";
 /// W2-P-02 (body): the explanation's closing paragraph.
 pub const W2_P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
 /// W2-S-01 (radio): drawn in the sitting.

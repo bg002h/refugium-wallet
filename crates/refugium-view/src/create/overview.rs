@@ -346,15 +346,10 @@ impl CreateModel {
         if minted {
             return v;
         }
-        if !self.sibling {
+        if self.other_cards_waits() {
             v.push(CheckItem {
-                text: if bmo {
-                    menu::BMO_MINT_WAITS_OTHER_CARDS
-                } else {
-                    super::MINT_WAITS_OTHER_CARDS
-                }
-                .to_owned(),
-                goes_to: GoesTo::Refugium(5),
+                text: super::RF_S4_OTHER_CARDS.to_owned(),
+                goes_to: GoesTo::Refugium(4),
             });
         }
         // Key records and a synced node share one text in the gate; one line says it, where the

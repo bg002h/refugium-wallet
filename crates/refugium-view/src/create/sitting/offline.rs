@@ -716,17 +716,6 @@ impl CreateModel {
             };
         }
         self.sitting.pending = None;
-        if !self.sibling {
-            return Err(
-                "Confirm the other-cards check before accepting the verified wallet.".into(),
-            );
-        }
-        if self.return_seed_checks().iter().any(|c| !c.ticked) {
-            return Err(
-                "Confirm the backup and derivation path for each supplied seed before accepting the verified wallet."
-                    .into(),
-            );
-        }
         // Acknowledgments belong to the returning creator. All policy and key fields
         // still have to match the exact approved draft.
         let mut configuration = self.approval_configuration()?;
@@ -750,7 +739,6 @@ impl CreateModel {
             return Err(RESULT_CHECK_ASK.into());
         }
         next.sibling = self.sibling;
-        next.first_words.clone_from(&self.first_words);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),

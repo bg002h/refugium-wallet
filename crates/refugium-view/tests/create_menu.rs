@@ -6660,7 +6660,7 @@ fn rv_people_page_title_and_gate_items_kept() {
 /// line and no "Mint waits" line.
 #[test]
 fn rv_seeds_page_intro_title_and_no_first_word_lines() {
-    const INTRO: &str = "Here you choose how each seed this Refugium needs is made. Every seed is made, or typed in, at the sitting: mr-sitting, a program that runs in a terminal on the offline computer, makes or reads it there. Refugium Wallet never sees a seed\u{2019}s words.";
+    const INTRO: &str = "Here you choose how each seed this Refugium needs is made. Every seed is made, or typed in, at the sitting: mr-sitting, a program that runs in a terminal on the offline computer, makes or reads it there. Refugium Wallet never sees a seed's words.";
     let mut ex = example();
     assert_eq!(ex.m.page_title(4), "How each seed is made");
     assert_eq!(ex.m.step4_page().unwrap().intro, INTRO);
@@ -6668,7 +6668,7 @@ fn rv_seeds_page_intro_title_and_no_first_word_lines() {
     let b = creator_seed(ex.a);
     assert!(ex.m.set_seed_make(b, refugium_view::create::menu::seeds::Make::Existing));
     let items = ex.m.check_all(&node, false);
-    assert!(items.iter().all(|i| !i.text.contains("Mint waits") && !i.text.contains("backup of the seed I supplied")), "{items:?}");
+    assert!(items.iter().all(|i| !i.text.contains("backup of the seed I supplied") && !i.text.contains("Mint waits for your answer")), "{items:?}");
 }
 
 /// Pw09 (SH-4, DS-14, DS-15): the other-cards question only when a seed is Brought; RF-S4 is its text.

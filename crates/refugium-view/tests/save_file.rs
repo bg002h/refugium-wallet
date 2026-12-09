@@ -8161,14 +8161,14 @@ fn fh_check_matches_mint_gate() {
     assert_eq!(fh_bytes(&path), bytes);
     assert_eq!(session.focus(), Focus::Overview);
     assert!(!session.is_due_with(&create, &restore));
-    // The order: a refuge item, then the other-cards tick (both at once).
+    // The order: a refuge item, then the key-record line (both at once).
     let mut m = bmo_mintable();
     let r = m.add_refuge(Band::Middle).unwrap();
-    m.set_sibling_tick(false);
+    assert!(!m.edit_key(0, ""));
     let items = m.check_all(&node, false);
     assert!(items.len() >= 2);
     assert_eq!(items[0].goes_to, GoesTo::Refuge(r));
-    assert_eq!(items.last().unwrap().goes_to, GoesTo::Refugium(5));
+    assert_eq!(items.last().unwrap().goes_to, GoesTo::Refugium(4));
 }
 
 #[test]
@@ -8189,7 +8189,6 @@ fn fh_check_ready_text() {
     let items = m.check_all(&node, false);
     assert!(items.iter().any(|i| i.goes_to == GoesTo::Refuge(refuge)));
     assert!(items.iter().any(|i| i.goes_to == GoesTo::Refugium(4)));
-    assert!(items.iter().any(|i| i.goes_to == GoesTo::Refugium(5)));
     // A people item goes to the Refugium row's step 2.
     let mut m = bmo_mintable();
     let who = m.people()[1];
@@ -9401,7 +9400,7 @@ fn fh05_row_text_counts_longest_wait_and_empty() {
 fn fh_check_one_line_per_gate_and_heading() {
     let (node, _sc) = connected();
     let mut m = bmo_mintable();
-    m.set_sibling_tick(false);
+    assert!(!m.edit_key(0, ""));
     let gate = m.mint_gate(&node);
     let items = m.check_all(&node, false);
     assert_eq!(items.len(), 1, "{items:?}");

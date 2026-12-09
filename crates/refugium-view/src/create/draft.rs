@@ -294,7 +294,6 @@ impl CreateModel {
             seats,
             sibling,
             cleared: _,
-            first_words: _,
             keys_by_hand: _,
             keys,
             key_ids,

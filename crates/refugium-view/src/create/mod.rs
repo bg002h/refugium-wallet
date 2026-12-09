@@ -580,16 +580,6 @@ pub struct PlatesSection {
     pub hint: String,
 }
 
-/// One first-word check of step 4 (§8.3 "First-word checks" [D24-E25]).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FirstWordCheck {
-    /// The seed's letter.
-    pub letter: char,
-    /// "Seed <L> (<row titles>): its first word is between … and …".
-    pub label: String,
-    /// Ticked.
-    pub ticked: bool,
-}
 
 #[derive(Clone, Debug)]
 struct Row {
@@ -727,8 +717,6 @@ pub struct CreateModel {
     seats: Vec<Option<char>>,
     sibling: bool,
     cleared: Option<ClearedNotice>,
-    /// The first-word checks ticked, by letter (§8.3 "First-word checks").
-    first_words: BTreeSet<char>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
     keys_by_hand: bool,
@@ -854,7 +842,6 @@ impl CreateModel {
             sibling: false,
             cleared: None,
             key_ids: Vec::new(),
-            first_words: BTreeSet::new(),
             keys_by_hand: false,
             keys: Vec::new(),
             current: 1,
@@ -907,10 +894,6 @@ impl CreateModel {
                 self.shown = None;
             }
         }
-        // A first-word tick belongs to its letter: it goes when the letter
-        // fills no seat any longer.
-        let seats = self.seats.clone();
-        self.first_words.retain(|l| seats.contains(&Some(*l)));
         self.generation += 1;
         if paths {
             self.path_generation += 1;
@@ -2137,6 +2120,17 @@ impl CreateModel {
         self.waits_for_handback() && self.minted.is_none()
     }
 
+    /// DS-14: the other-cards question is asked only when a seed is Brought; a phone wallet made
+    /// from a brought seed is such a seed.
+    pub fn other_cards_asked(&self) -> bool {
+        self.entry == Entry::BuildMyOwn && self.any_make(|m| m == menu::seeds::Make::Existing)
+    }
+
+    /// RF-S4: the question is asked and the tick is not set.
+    fn other_cards_waits(&self) -> bool {
+        self.other_cards_asked() && !self.sibling
+    }
+
     fn any_make(&self, f: impl Fn(menu::seeds::Make) -> bool) -> bool {
         !self.keys_by_hand
             && self
@@ -3336,6 +3330,7 @@ impl CreateModel {
             4 => self.people.gate().enabled && self.refuges_gate().enabled,
             5 => {
                 self.step_open(4)
+                    && !self.other_cards_waits()
                     && (!self.needs_wallet_sitting() || self.retained_offline_approval().is_some())
             }
             6 => self.step_open(5) && self.minted.is_some(),
@@ -3566,10 +3561,10 @@ impl CreateModel {
                         Some(BarButton {
                             label: sitting::EXPORT_BUTTON.into(),
                             opens: None,
-                            enabled: self.inputs_gate(node).enabled,
+                            enabled: self.inputs_gate(node).enabled && !self.other_cards_waits(),
                         }),
                         None,
-                        None,
+                        self.other_cards_waits().then(|| RF_S4_OTHER_CARDS.to_owned()),
                     )
                 }
             }
@@ -3591,7 +3586,11 @@ impl CreateModel {
                 };
                 (Some(b), None, reason)
             }
-            3 => (Some(nx(4)), None, None),
+            3 => (
+                Some(nx(4)),
+                None,
+                self.other_cards_waits().then(|| RF_S4_OTHER_CARDS.to_owned()),
+            ),
             4 => {
                 let gate = self.mint_gate(node);
                 if self.minted.is_some() {
@@ -3952,12 +3951,8 @@ impl CreateModel {
         if let Some(g) = self.step3_gate_off() {
             return g;
         }
-        if !self.sibling {
-            return Gate::off(if self.entry == Entry::BuildMyOwn {
-                menu::BMO_MINT_WAITS_OTHER_CARDS
-            } else {
-                MINT_WAITS_OTHER_CARDS
-            });
+        if self.other_cards_waits() {
+            return Gate::off(RF_S4_OTHER_CARDS);
         }
         if !self.all_records() || node.state() != &NodeState::Synced {
             return Gate::off(mint_waits(node.state().name()));
@@ -4468,20 +4463,6 @@ impl CreateModel {
         })
     }
 
-    /// Acknowledgments for material supplied by the user, after an approved sitting.
-    pub fn return_seed_checks(&self) -> Vec<FirstWordCheck> {
-        let mut checks = Vec::new();
-        if self.retained_offline_approval().is_some() {
-            for seed in self.build_seeds() {
-                if self.makes.get(seed) == Some(menu::seeds::Make::Existing)
-                    && let Some(letter) = self.letters.get(seed)
-                {
-                    checks.push(FirstWordCheck { letter, label: format!("I have a backup of the seed I supplied for {letter} and its key derivation path."), ticked: self.first_words.contains(&letter) });
-                }
-            }
-        }
-        checks
-    }
 
     /// The Minted state.
     pub fn minted(&self) -> Option<&MintedView> {

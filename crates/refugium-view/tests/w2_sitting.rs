@@ -84,7 +84,7 @@ fn w2_sitting_deleted() {
 const NOW: u64 = 1_790_986_000;
 
 /// The spec's text of §W2-17, verbatim, by id (the oracle of the rows).
-const P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
+const P_01: &str = "Here you choose how each seed this Refugium needs is made. Every seed is made, or typed in, at the sitting: mr-sitting, a program that runs in a terminal on the offline computer, makes or reads it there. Refugium Wallet never sees a seed's words.";
 const P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
 const S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
 const S_06: &str = "Letter: read from the seed in the sitting.";
@@ -2142,7 +2142,6 @@ fn w2_texts_unique() {
     ids.dedup();
     assert_eq!(ids.len(), 80, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
-        ("W2-P-01", tx::W2_P_01.into()),
         ("W2-P-02", tx::W2_P_02.into()),
         ("W2-S-01", tx::W2_S_01.into()),
         ("W2-S-02", tx::W2_S_02.into()),
@@ -5034,14 +5033,6 @@ fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
     );
     assert!(ex.m.minted().is_none());
     assert_eq!(ex.m.offline_result_check(), Some(result_check_of(&other)));
-    // A later import refused for another reason leaves no check on screen.
-    ex.m.set_sibling_tick(false);
-    assert!(
-        ex.m.import_offline_result(&other)
-            .unwrap_err()
-            .starts_with("Confirm the other-cards check")
-    );
-    assert_eq!(ex.m.offline_result_check(), None);
 }
 
 /// A private folder standing for `$XDG_RUNTIME_DIR`.
