@@ -11,7 +11,7 @@ use common::by_label;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, ShellBridge};
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, SaveLoadBridge, ShellBridge};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
@@ -99,4 +99,18 @@ fn start_build_my_own_card_click_adds_a_refuge() {
     );
     click_card(&app, "Build my own");
     assert_eq!(b.get_bar_reason().as_str(), "");
+}
+
+/// rw#279 s1 I2: Approve with no save file open opens the Save dialog titled "Save this Refugium
+/// first" (SH-5).
+#[test]
+fn approve_without_save_file_titles_the_dialog() {
+    let sc = script();
+    let app = open_start(&sc);
+    click_card(&app, "Build my own");
+    let b = app.global::<CreateBridge>();
+    b.invoke_approve_offline();
+    let sl = app.global::<SaveLoadBridge>();
+    assert!(sl.get_save_open());
+    assert_eq!(sl.get_save_intro().as_str(), "Save this Refugium first");
 }

@@ -579,7 +579,9 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
         b.set_work_held(holds_work(&ctl.model, r, &ctl.save.session));
     });
     b.set_save_intro(
-        if ctl.save.save_as && ctl.save.save_dialog.is_some() {
+        if ctl.save.approve_after_save && ctl.save.save_dialog.is_some() {
+            texts::SAVE_FIRST_TITLE.to_owned()
+        } else if ctl.save.save_as && ctl.save.save_dialog.is_some() {
             ctl.save.session.save_as_intro()
         } else {
             String::new()

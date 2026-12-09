@@ -247,6 +247,8 @@ pub const FH_25: &str = "Add a refuge (addendum)";
 /// RF-G9).
 pub const FH_26: &str =
     "To combine named presets, edit The Refugium itself and choose Add another preset on Start.";
+/// SH-5: the Save dialog's title when Approve opened it with no file open.
+pub const SAVE_FIRST_TITLE: &str = "Save this Refugium first";
 /// RF-G10 (SH-5): Approve on the sitting page, the save cancelled.
 pub const RF_G10: &str = "Not approved: save the Refugium to a file to approve it.";
 /// RF-G9: an old Create draft (schema 1 to 4) is not loaded (SH-0, D15); the Open dialog shows
