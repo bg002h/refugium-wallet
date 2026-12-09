@@ -344,8 +344,9 @@ impl CreateModel {
             "sitting": self.sitting_value(),
         });
         // Schema 5 has no key records of its own (4.7). Interim, until the Mint page goes in RW-2:
-        // a key field the sitting's hand-back filled (or the Preset entry's typed one, until
-        // RW-1-B drops that entry) is still kept, so a reloaded card can still be minted.
+        // a key field the sitting's hand-back filled is still kept (public keys only), so a
+        // reloaded card can still be minted. Pinned by `sl_draft_schema5_keeps_handback_keys_interim`:
+        // delete the test and this block together.
         if keys.iter().any(|k| !key_text(k).is_empty()) {
             v["keys"] = json!(keys.iter().map(key_text).collect::<Vec<_>>());
             v["key_ids"] = json!(

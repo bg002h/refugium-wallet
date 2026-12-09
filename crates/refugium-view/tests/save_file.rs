@@ -9740,6 +9740,22 @@ fn sl_draft_schema5_drops_record_and_first_word_keys() {
     assert!(!v.to_string().contains("elsewhere"));
 }
 
+/// Interim pin (RW-1, rw#279 s2 I2): after a hand-back filled the key fields, the schema 5 draft
+/// still writes `keys` and `key_ids` (draft.rs, the block before `to_string`), so a reloaded
+/// card can still be minted. Delete this test and that block together when RW-2 removes the
+/// Mint-page keys; the removal then fails here, loudly.
+#[test]
+fn sl_draft_schema5_keeps_handback_keys_interim() {
+    let mut m = bmo_full();
+    m.type_keys_by_hand();
+    m.edit_key(0, support::REC0);
+    let v = json_of(&m.to_draft());
+    assert_eq!(v["schema"], json!(5));
+    assert!(v.get("keys").is_some(), "keys is not written");
+    assert!(v.get("key_ids").is_some(), "key_ids is not written");
+    assert_eq!(v["keys"][0], json!(support::REC0));
+}
+
 /// SH-0 / RF-G9 (D15): a draft of schema 1 to 4 is not loaded; the dialog says RF-G9 and the
 /// file's bytes are the same after.
 #[test]
