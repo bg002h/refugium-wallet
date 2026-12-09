@@ -8630,7 +8630,11 @@ fn rv_refuges_gate_refuses_17_paths() {
     }
     assert_eq!(m.paths(v).len(), 16);
     assert!(texts(&m).contains(&rf_s3("Middle", 17)), "{:?}", texts(&m));
-    assert!(texts(&m).iter().all(|t| !t.starts_with("Vault ")), "{:?}", texts(&m));
+    assert!(
+        texts(&m).iter().all(|t| !t.starts_with("Vault ")),
+        "{:?}",
+        texts(&m)
+    );
     let one = m.paths(w)[0];
     m.remove_path(one);
     assert_eq!(m.paths(w).len(), 16);
@@ -8772,8 +8776,13 @@ fn rv_add_preset_keeps_slot_table() {
         .add_refuge_as("Family", StartFrom::Preset("2of3-heir"), Band::Middle)
         .expect("the preset's refuge is added");
     assert!(m.refuge_classic(id), "the added preset refuge is classic");
-    let own = m.add_refuge_as("Own", StartFrom::BuildMyOwn, Band::Vault).unwrap();
-    assert!(!m.refuge_classic(own), "an own refuge is not made classic by the add");
+    let own = m
+        .add_refuge_as("Own", StartFrom::BuildMyOwn, Band::Vault)
+        .unwrap();
+    assert!(
+        !m.refuge_classic(own),
+        "an own refuge is not made classic by the add"
+    );
 }
 
 /// RW-0 (review-rw278-s2 I1): the add refuses a name another refuge has, for Build my own and

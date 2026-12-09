@@ -180,7 +180,7 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
 /// One thing that stops step 3's Continue (S4-6 "Step 3's gate").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
-    /// The item's number, 1 to 13.
+    /// The item's number, 1 to 14.
     pub n: u8,
     /// The text.
     pub text: String,

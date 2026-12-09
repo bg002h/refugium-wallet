@@ -269,15 +269,14 @@ impl CreateModel {
             .collect()
     }
 
-    /// Why "+ Add a refuge" is disabled: the cap (CAP_REASON). A preset draft counts the
-    /// refuges its presets make.
+    /// Why "+ Add a refuge" is disabled, the first that applies: a preset draft (made before
+    /// the Shape; RW-1 refuses these with RF-G9) keeps it disabled with FH-26 until RW-1, and
+    /// nothing converts and nothing is written; else the cap (CAP_REASON).
     pub fn add_gate(&self) -> Option<&'static str> {
-        let n = if self.entry == Entry::Preset {
-            self.preset_names().count()
-        } else {
-            self.plane.ids().len()
-        };
-        (n >= MAX_REFUGES).then_some(menu::CAP_REASON)
+        if self.entry == Entry::Preset {
+            return Some(crate::saveload::texts::FH_26);
+        }
+        (self.plane.ids().len() >= MAX_REFUGES).then_some(menu::CAP_REASON)
     }
 
     /// Stage 2's choices: each preset not yet in the Shape, Build my own, then a copy of each
@@ -318,11 +317,6 @@ impl CreateModel {
         }
         if let Some(t) = self.plane.name_check(name, None) {
             return Err(t);
-        }
-        if self.entry == Entry::Preset {
-            // A preset draft becomes its refuges first, as the sitting wizard does.
-            self.materialize_preset()
-                .ok_or_else(|| "Unknown preset.".to_owned())?;
         }
         let id = match from {
             StartFrom::BuildMyOwn => self.plane.add_named(band, name),
