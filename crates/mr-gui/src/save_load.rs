@@ -308,6 +308,12 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_in_restore(move || {
+        if let Some(app) = w.upgrade() {
+            open_press_as(&app, &c, true);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_open_cancel(move || {
         if let Some(app) = w.upgrade() {
             c.borrow_mut().save.open_dialog = None;
@@ -659,7 +665,10 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     }
     if let Some(d) = &ctl.save.open_dialog {
         b.set_open_message(d.message().unwrap_or_default().into());
-        b.set_open_old_draft(d.message() == Some(texts::RF_G9));
+        b.set_open_old_draft(
+            d.message() == Some(texts::RF_G9) || d.message() == Some(texts::RF_G9B),
+        );
+        b.set_open_restore_offered(d.restore_offered());
         b.set_open_busy(d.busy());
         open_busy = d.busy();
     }
@@ -1220,6 +1229,11 @@ fn install_open_dialog(app: &AppWindow, ctl: &mut Ctl, dialog: OpenDialog) {
 }
 
 fn open_press(app: &AppWindow, c: &Shared) {
+    open_press_as(app, c, false);
+}
+
+/// "Open", or with `in_restore` RF-G9b's "Open in Restore".
+fn open_press_as(app: &AppWindow, c: &Shared, in_restore: bool) {
     let b = app.global::<SaveLoadBridge>();
     let job = {
         let mut guard = c.borrow_mut();
@@ -1230,7 +1244,11 @@ fn open_press(app: &AppWindow, c: &Shared) {
         };
         d.set_path(b.get_open_from().as_str());
         d.set_password(b.get_open_password().as_str());
-        d.press_open(&svc)
+        if in_restore {
+            d.press_open_in_restore(&svc)
+        } else {
+            d.press_open(&svc)
+        }
     };
     if let Some(job) = job
         && !spawn(app, c, move || JobDone::Open(job.run()))

@@ -321,6 +321,20 @@ pub(super) fn old_create_draft(body: &Body) -> bool {
     })
 }
 
+/// Whether item `id` of `body` is a finished setup whose Create draft was saved by an earlier
+/// version (schema 1 to 4, SH-0, DS-23): it is not continued; the Open dialog says RF-G9b and
+/// offers Open in Restore.
+pub(super) fn old_setup(body: &Body, id: [u8; 16]) -> bool {
+    use crate::create::CreateModel;
+    body.items.iter().any(|item| {
+        item.id == id
+            && item.kind == ITEM_KIND_SETUP
+            && only_record(item, KIND_CREATE_DRAFT)
+                .and_then(|r| CreateModel::draft_schema(&r.data))
+                .is_some_and(|n| (1..=4).contains(&n))
+    })
+}
+
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
     body.items

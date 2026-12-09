@@ -2227,7 +2227,11 @@ fn w2_wire_autoread_bad_file_once() {
         "the probe needs a file this user cannot read (not root)"
     );
     run_until(&r.app, 3, |_| false);
-    assert_eq!(b.get_handback_refusal().to_string(), shown, "not read again");
+    assert_eq!(
+        b.get_handback_refusal().to_string(),
+        shown,
+        "not read again"
+    );
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
     // A changed file is read again.
     put_hb(&r, HANDBACK_FIXTURE);
@@ -2356,7 +2360,9 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     }
     assert!(
-        r.app.global::<CreateBridge>().invoke_open_step(if button == "file" { 5 } else { 4 }),
+        r.app
+            .global::<CreateBridge>()
+            .invoke_open_step(if button == "file" { 5 } else { 4 }),
         "the button's step opens"
     );
     let (tx, rx) = std::sync::mpsc::channel();

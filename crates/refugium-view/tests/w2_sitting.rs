@@ -1853,7 +1853,10 @@ fn w2p_mint_temp_write_failure() {
         std::env::set_var("TMP", "/nonexistent/w2-unwritable-tmp");
         std::env::set_var("TEMP", "/nonexistent/w2-unwritable-tmp");
     }
-    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(TEXT.to_owned()));
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(TEXT.to_owned())
+    );
     assert!(ex.m.minted().is_none());
 }
 
@@ -2079,7 +2082,10 @@ fn w2_draft_schema2() {
     give_anchor(&mut m2);
     let mut a = draft_json(&ex.m);
     let mut b = draft_json(&m2);
-    println!("PROBE step after import={} after reload={}", a["step"], b["step"]);
+    println!(
+        "PROBE step after import={} after reload={}",
+        a["step"], b["step"]
+    );
     assert_eq!(a["step"], json!(6), "the import moves to the step after it");
     a.as_object_mut().unwrap().remove("step");
     b.as_object_mut().unwrap().remove("step");
@@ -3221,7 +3227,11 @@ fn w2_spend_or_watch() {
 #[test]
 fn handback_retry_preserves_verified_wallet() {
     let (mut ex, dir) = hot_example();
-    let card = ex.m.minted().expect("the import made the card").digest.clone();
+    let card =
+        ex.m.minted()
+            .expect("the import made the card")
+            .digest
+            .clone();
     let before = draft_json(&ex.m);
     let retry = dir.path().join("retry.txt");
     let whole = std::fs::read(ex.m.offline_return_path().unwrap()).unwrap();

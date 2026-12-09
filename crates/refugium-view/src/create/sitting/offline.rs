@@ -939,7 +939,11 @@ impl CreateModel {
     /// "Save" in the Print kit notes dialog: the imported `core`'s `holders` text, byte for byte,
     /// to `path` through the private-file writer every text save uses. Nothing is written without
     /// an imported `core`.
-    pub fn save_holders(&mut self, path: &std::path::Path, replace: bool) -> crate::create::SaveResult {
+    pub fn save_holders(
+        &mut self,
+        path: &std::path::Path,
+        replace: bool,
+    ) -> crate::create::SaveResult {
         let Some(text) = self.sitting.holders.as_deref() else {
             return crate::create::SaveResult::NothingToSave;
         };

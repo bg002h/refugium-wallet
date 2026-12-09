@@ -2358,7 +2358,11 @@ fn rv_open_walk_resumes_after_close() {
     kept.with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
     assert!(b.get_walk_open(), "an imported wallet shows the Open walk");
     // The scripted node is connected, so there is no node screen: the walk starts at Signing devices.
-    assert_eq!(b.get_walk_title().as_str(), "Signing devices", "a new walk starts at screen 1");
+    assert_eq!(
+        b.get_walk_title().as_str(),
+        "Signing devices",
+        "a new walk starts at screen 1"
+    );
     let press = |name: &str| {
         let i = slint::Model::iter(&b.get_walk_buttons())
             .position(|l| l == name)

@@ -965,8 +965,8 @@ pub fn result_for(a: &serde_json::Value, text: &str) -> serde_json::Value {
 /// A small card for the Open walk's rows: seeds A, B and C (a phone wallet is not part of it)
 /// and one refuge any one of A and B can spend (RW-2 group C).
 pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
-    use refugium_view::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
     use mr_codec::paths::Quorum;
+    use refugium_view::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
     let seed = |letter: char, person: &str| WalkSeed {
         letter,
         person: person.to_owned(),

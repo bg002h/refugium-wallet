@@ -535,6 +535,8 @@ pub struct OpenDialog {
     busy: bool,
     resolved: PathBuf,
     typed: PathBuf,
+    /// "Open in Restore" was pressed on RF-G9b: a finished setup opens in Restore.
+    restore_forced: bool,
 }
 
 impl OpenDialog {
@@ -548,6 +550,7 @@ impl OpenDialog {
             busy: false,
             resolved: PathBuf::new(),
             typed: PathBuf::new(),
+            restore_forced: false,
         }
     }
 
@@ -593,12 +596,20 @@ impl OpenDialog {
 
     /// Whether the dialog shows RF-G9b and offers "Open in Restore".
     pub fn restore_offered(&self) -> bool {
-        false
+        !self.busy && self.message.as_deref() == Some(super::texts::RF_G9B)
     }
 
     /// Press "Open in Restore" on RF-G9b: the same open, with the setup loaded into Restore.
-    pub fn press_open_in_restore(&mut self, _svc: &SaveServices) -> Option<OpenJob> {
-        None
+    pub fn press_open_in_restore(&mut self, svc: &SaveServices) -> Option<OpenJob> {
+        if !self.restore_offered() {
+            return None;
+        }
+        self.restore_forced = true;
+        let job = self.press_open(svc);
+        if job.is_none() {
+            self.restore_forced = false;
+        }
+        job
     }
 
     /// Press "Open": SL-5's checks 1 and 2 at once.
@@ -680,6 +691,7 @@ impl OpenDialog {
         session: &mut SaveSession,
     ) -> bool {
         self.busy = false;
+        let forced = std::mem::take(&mut self.restore_forced);
         let path = self.resolved.clone();
         let text = match done {
             Ok(file) => {
@@ -698,6 +710,12 @@ impl OpenDialog {
                             format!("This file contains {network} work. Open a {network} window from Start, then open this file there.")
                         },
                     ),
+                    // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
+                    [row]
+                        if !forced && items::old_setup(file.body(), row.id) =>
+                    {
+                        super::texts::RF_G9B.to_owned()
+                    }
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {

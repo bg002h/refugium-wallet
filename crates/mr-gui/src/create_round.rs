@@ -964,7 +964,9 @@ fn draw_walk(
     let v = ui.view(&walk, &[]);
     let strs = |v: &[String]| -> ModelRc<SharedString> {
         ModelRc::new(VecModel::from(
-            v.iter().map(|s| s.as_str().into()).collect::<Vec<SharedString>>(),
+            v.iter()
+                .map(|s| s.as_str().into())
+                .collect::<Vec<SharedString>>(),
         ))
     };
     b.set_walk_open(true);
@@ -1026,19 +1028,20 @@ fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
 /// with the wallet by the next save.
 fn wire_walk(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
-    app.global::<CreateBridge>().on_walk_press(move |row, button| {
-        {
-            let mut guard = c.borrow_mut();
-            let ctl = &mut *guard;
-            let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
-            if let (Some(walk), Ok(button)) = (ctl.model.walk_mut(), usize::try_from(button)) {
-                walk.set_connected(connected);
-                ctl.walk_ui
-                    .press(walk, &[], usize::try_from(row).ok(), button);
+    app.global::<CreateBridge>()
+        .on_walk_press(move |row, button| {
+            {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
+                if let (Some(walk), Ok(button)) = (ctl.model.walk_mut(), usize::try_from(button)) {
+                    walk.set_connected(connected);
+                    ctl.walk_ui
+                        .press(walk, &[], usize::try_from(row).ok(), button);
+                }
             }
-        }
-        redraw(&w, &c);
-    });
+            redraw(&w, &c);
+        });
 }
 
 /// After an Open (save/load SL-5): the path line call the loaded inputs need.

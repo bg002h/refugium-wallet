@@ -349,13 +349,19 @@ fn seat_set(v: &serde_json::Value) -> Option<BTreeSet<u8>> {
 fn quorum_from(v: &serde_json::Value) -> Option<Quorum> {
     if let Some(sets) = v.get("sets") {
         return Some(Quorum::Sets(
-            sets.as_array()?.iter().map(seat_set).collect::<Option<_>>()?,
+            sets.as_array()?
+                .iter()
+                .map(seat_set)
+                .collect::<Option<_>>()?,
         ));
     }
     if let Some(mand) = v.get("mand") {
         let mut groups = Vec::new();
         for g in v.get("groups")?.as_array()? {
-            groups.push((usize::try_from(g.get(0)?.as_u64()?).ok()?, seat_set(g.get(1)?)?));
+            groups.push((
+                usize::try_from(g.get(0)?.as_u64()?).ok()?,
+                seat_set(g.get(1)?)?,
+            ));
         }
         return Some(Quorum::Groups {
             mand: seat_set(mand)?,
