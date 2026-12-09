@@ -6324,3 +6324,31 @@ fn rv_import_refuses_altered_receipt_hashes() {
     );
     try_import(&mut ex.m, &file).unwrap();
 }
+
+/// The golden result of mnemonic-refugium f50553f1 (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
+/// copied byte for byte; sha256 dde56f4d3bd54cc7eea698d745b50ad401903056d7d4aa716788db6a68cb37c3).
+const MR_GOLDEN: &str = include_str!("fixtures/receipt-v1.golden.json");
+
+#[test]
+fn rv_import_takes_mr_golden_receipt() {
+    use refugium_view::create::sitting::offline::check_sitting_receipt;
+    let file: serde_json::Value = serde_json::from_str(MR_GOLDEN).unwrap();
+    let count = file["receipt"]["items"].as_array().unwrap().len();
+    assert_eq!(count, 73, "the golden's item count");
+    assert_eq!(
+        check_sitting_receipt(&file["core"], &file["receipt"], "signet"),
+        Ok(count),
+        "reader and writer agree on every field (PD-6)"
+    );
+    for key in ["core_sha256", "inventory_sha256"] {
+        let mut bad = file.clone();
+        let h = bad["receipt"][key].as_str().unwrap().to_owned();
+        let first = if h.starts_with('0') { '1' } else { '0' };
+        bad["receipt"][key] = serde_json::Value::String(format!("{first}{}", &h[1..]));
+        assert_eq!(
+            check_sitting_receipt(&bad["core"], &bad["receipt"], "signet"),
+            Err(RF_G4.to_owned()),
+            "{key} changed in one hex digit"
+        );
+    }
+}
