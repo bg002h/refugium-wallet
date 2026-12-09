@@ -29,10 +29,17 @@ PASSWORD = "public offline journey passphrase"
 # mr-sitting (mr#296) waits for Enter after the finalize result with this prompt.
 # Older mr-sitting builds never show it, so every use below tolerates its absence.
 FINALIZE_PROMPT = "Press Enter to write the hand-back and check the wallet."
+HANDBACK_PROMPT = "Press Enter to check the wallet."
+# mr#299: the offline TUI holds the delivered-result screen until Enter.
+DELIVERED_PROMPT = "Press Enter to continue."
 
 
 def finalize_prompt_shown(state):
-    return FINALIZE_PROMPT in state
+    return (
+        FINALIZE_PROMPT in state
+        or HANDBACK_PROMPT in state
+        or DELIVERED_PROMPT in state
+    )
 
 
 def executable(name, store_glob):
@@ -347,6 +354,7 @@ def run(work, binaries, layout, cleanup, public_demo=None, gui=False):
                 "Enter  Continue",
                 "verify: passed",
                 FINALIZE_PROMPT,
+                HANDBACK_PROMPT,
             )
         ):
             keys("Enter")
