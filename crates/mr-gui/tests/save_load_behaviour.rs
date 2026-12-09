@@ -1643,3 +1643,28 @@ fn c3e_g5_7_open_saved_work_row_layout() {
 }
 
 // ---- rw#248 review s2 I4, I5: the saved public kits follow the open wallet ----
+
+/// Pw15 (SH-0): the RF-G9 dialog has the button "Start a new Refugium", which opens Create at Start
+/// and leaves the file unchanged.
+#[test]
+fn sl_old_draft_dialog_start_new_refugium_button() {
+    let dir = root("pw15");
+    let knobs = Arc::new(Knobs::default());
+    let svc = services(&dir, &knobs, true);
+    let path = dir.join("home").join("old.dat");
+    let mut v: serde_json::Value = serde_json::from_slice(&draft_of("owner-heir")).unwrap();
+    v["schema"] = json!(3);
+    let rec = Record { kind: KIND_CREATE_DRAFT, tier: 2, data: v.to_string().into_bytes() };
+    drop(OpenFile::create(&svc, &path, Password::new(PW), 1, vec![rec]).unwrap());
+    let before = std::fs::read(&path).unwrap();
+    let app = start_window(&dir, &knobs);
+    assert!(!has_field(&app, "Open from"));
+    open_saved_work(&app, &path);
+    assert!(has_field(&app, "Open from"), "the dialog stays open");
+    assert_eq!(app.global::<SaveLoadBridge>().get_open_message().as_str(), texts::RF_G9);
+    press(&app, "Start a new Refugium");
+    settle(&app);
+    assert!(!has_field(&app, "Open from"), "the dialog goes");
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the file changed");
+}

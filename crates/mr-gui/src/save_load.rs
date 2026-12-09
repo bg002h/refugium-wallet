@@ -68,7 +68,7 @@ pub(crate) struct SaveState {
     /// Shared with the bridge's pure callback, which may run while the
     /// controller is borrowed.
     svc: Rc<RefCell<SaveServices>>,
-    session: SaveSession,
+    pub(crate) session: SaveSession,
     save_dialog: Option<SaveDialog>,
     open_dialog: Option<OpenDialog>,
     /// The overview's per-refuge state: the refuge whose Delete asked FH-17, and the rows,
@@ -110,6 +110,9 @@ pub(crate) struct SaveState {
     /// The close question was asked by a failed header Close (SL-9): its Save and Close without
     /// saving end the item, never the window. The window's own close clears it.
     from_header: bool,
+    /// SH-5: "Approve and start sitting" was pressed with no save file open: the Save dialog came
+    /// first, and the approval goes on once the save succeeds (RF-G10 when it is cancelled).
+    pub(crate) approve_after_save: bool,
 }
 
 impl SaveState {
@@ -154,6 +157,7 @@ impl SaveState {
             save_as_waiting: false,
             question_message: String::new(),
             from_header: false,
+            approve_after_save: false,
         }
     }
 
@@ -278,6 +282,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_save_cancel(move || {
         if let Some(app) = w.upgrade() {
+            let cancelled_approve;
             {
                 let mut ctl = c.borrow_mut();
                 ctl.save.save_dialog = None;
@@ -285,9 +290,13 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
                 ctl.save.save_as_waiting = false;
                 // A question's Save was cancelled: the question shows again, nothing written.
                 ctl.save.after = None;
+                cancelled_approve = std::mem::take(&mut ctl.save.approve_after_save);
             }
             clear_save_fields(&app);
             app.global::<SaveLoadBridge>().set_save_open(false);
+            if cancelled_approve {
+                app.global::<CreateBridge>().set_offline_message(texts::RF_G10.into());
+            }
             refresh(&app, &c);
         }
     });
@@ -304,6 +313,17 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
             clear_open_fields(&app);
             app.global::<SaveLoadBridge>().set_open_open(false);
             refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_open_start_new(move || {
+        // SH-0: the RF-G9 dialog's "Start a new Refugium": the dialog goes, Create opens at Start.
+        if let Some(app) = w.upgrade() {
+            c.borrow_mut().save.open_dialog = None;
+            clear_open_fields(&app);
+            app.global::<SaveLoadBridge>().set_open_open(false);
+            refresh(&app, &c);
+            app.global::<SaveLoadBridge>().invoke_start_create();
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
@@ -636,6 +656,7 @@ fn push_state(app: &AppWindow, c: &Shared, ctl: &mut Ctl) {
     }
     if let Some(d) = &ctl.save.open_dialog {
         b.set_open_message(d.message().unwrap_or_default().into());
+        b.set_open_old_draft(d.message() == Some(texts::RF_G9));
         b.set_open_busy(d.busy());
         open_busy = d.busy();
     }
@@ -940,6 +961,12 @@ fn header_save(app: &AppWindow, c: &Shared) {
 }
 
 /// Save for Restore's work (`on_restore`) or Create's.
+/// SH-5: open the Save dialog for Create's work before an approval (no save file is open).
+pub(crate) fn save_first_for_approval(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.approve_after_save = true;
+    header_save_for(app, c, false);
+}
+
 fn header_save_for(app: &AppWindow, c: &Shared, on_restore: bool) {
     let (open, other, save_as) = {
         let guard = c.borrow();
@@ -1218,6 +1245,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let mut opened = false;
     let mut closed = false;
     let mut failed_close = false;
+    let mut approve_resume = false;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1235,6 +1263,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     ctl.save.save_as_waiting = false;
                     b.set_save_open(false);
                     clear_save_fields(app);
+                    approve_resume = std::mem::take(&mut ctl.save.approve_after_save)
+                        && ctl.save.session.is_open();
                 }
             }
             JobDone::Open(result) => {
@@ -1324,6 +1354,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
         save_press(app, c);
     }
     advance(app, c);
+    if approve_resume {
+        // SH-5: the save went through, so the approval goes on.
+        app.global::<CreateBridge>().invoke_approve_offline();
+    }
 }
 
 // ---- the close request ---------------------------------------------------------------

@@ -980,3 +980,35 @@ fn c3d_item1_g5_n9_create_rail_compact() {
         assert!(*h < 60.0, "rail item {h} px tall is stretched");
     }
 }
+
+// ---- RW-1 group E: SH-5 ----------------------------------------------------------
+
+/// Pw14 (SH-5): once the Refugium is saved, the sitting page's note names the saved file.
+#[test]
+fn approve_note_names_the_saved_file() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_approve_note().as_str(), "", "no file, no note");
+    let dir = std::env::temp_dir().join(format!("pw14-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let sl = app.global::<mr_gui::ui::SaveLoadBridge>();
+    sl.invoke_header_save();
+    sl.set_save_to(dir.join("pw14.refugium").display().to_string().into());
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    sl.invoke_save_press();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_save_open() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!sl.get_save_open(), "{}", sl.get_save_message());
+    let _ = dir;
+    assert_eq!(
+        b.get_approve_note().as_str(),
+        create::approve_saved_note("pw14.refugium"),
+    );
+    assert!(b.get_approve_note().contains("This approval is saved in pw14.refugium. After the sitting, open that file: it finds the result by itself."));
+}

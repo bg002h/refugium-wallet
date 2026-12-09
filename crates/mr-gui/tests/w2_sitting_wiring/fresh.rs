@@ -47,6 +47,7 @@ impl GuiIssuer for WindowIssuer<'_> {
         let b = r.app.global::<CreateBridge>();
         b.invoke_export_plan();
         assert!(b.get_sitting_guide_open());
+        let _sf;
         match self.2 {
             Start::Approved => {
                 b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
@@ -55,6 +56,7 @@ impl GuiIssuer for WindowIssuer<'_> {
                     "{}",
                     b.get_offline_message()
                 );
+                _sf = save_to_file(r);
                 common::by_label(&r.app, "Approve and start sitting")
                     .invoke_accessible_default_action();
             }

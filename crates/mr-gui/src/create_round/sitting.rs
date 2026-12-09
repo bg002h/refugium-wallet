@@ -282,6 +282,13 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             return;
         };
         let b = app.global::<CreateBridge>();
+        if !c.borrow().save.session.is_open() {
+            // SH-5: with no save file open, the Save dialog opens first; the approval goes on
+            // once the save succeeds.
+            b.set_offline_message("".into());
+            crate::save_load::save_first_for_approval(&app, &c);
+            return;
+        }
         let mut guard = c.borrow_mut();
         let Some(v) = guard.sit.offline_preview.clone() else {
             return;

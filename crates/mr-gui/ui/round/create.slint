@@ -597,6 +597,7 @@ export global CreateBridge {
     in-out property <string> offline-height;
     in-out property <string> offline-time;
     in-out property <string> offline-review;
+    in property <string> approve-note;
     in property <string> offline-message;
     // "Is this a typing mistake?": the typed height and date contradict the synced node.
     in-out property <bool> offline-doubt;
@@ -4246,7 +4247,7 @@ export component SittingGuide inherits Modal {
             }
             if CreateBridge.offline-notice != "": SelectableNotice { text: CreateBridge.offline-notice; }
             if CreateBridge.offline-review != "": Body { text: CreateBridge.offline-review; }
-            if CreateBridge.offline-review != "": Body { text: "Save the approved desktop draft before closing the wallet. After the sitting, reopen that draft: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check."; }
+            if CreateBridge.approve-note != "": Body { text: CreateBridge.approve-note; }
             if CreateBridge.offline-message != "" && CreateBridge.offline-doubt: SelectableNotice { text: CreateBridge.offline-message; }
             if CreateBridge.offline-message != "" && !CreateBridge.offline-doubt: Body { text: CreateBridge.offline-message; }
             if CreateBridge.offline-doubt: HorizontalLayout {

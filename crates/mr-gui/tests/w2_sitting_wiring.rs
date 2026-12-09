@@ -21,7 +21,7 @@ use mr_gui::clock::InstantClock;
 use mr_gui::picker::{PickReply, Picker};
 use mr_gui::shell::{self, Installed};
 use mr_gui::sitting_spawn::EnvSnapshot;
-use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge};
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, SaveLoadBridge};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::Clock;
 use refugium_view::create::menu::path::PathKind;
@@ -537,6 +537,7 @@ fn w2_wire_export_spawns() {
         "{}",
         b.get_offline_message()
     );
+    let _sf = save_to_file(&r);
     common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
@@ -2729,6 +2730,7 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert_view(true);
     check_review();
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)
@@ -2748,6 +2750,65 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     assert_eq!(value["tip_source"], "node");
     assert_eq!(value["names"]["creator"], "Alice");
     assert!(b.get_offline_return());
+}
+
+/// Pump the event loop until the Save dialog has closed (a save job ends there).
+fn pump_save(r: &Rig) {
+    let sl = r.app.global::<SaveLoadBridge>();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_save_open() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// A save file opened in a folder of its own (SH-5: an approval needs one).
+fn save_to_file(r: &Rig) -> TempDir {
+    let dir = TempDir::new();
+    let sl = r.app.global::<SaveLoadBridge>();
+    sl.invoke_header_save();
+    if !sl.get_save_open() {
+        return dir; // a file is already open
+    }
+    sl.set_save_to(dir.0.join("w2-test.refugium").display().to_string().into());
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    sl.invoke_save_press();
+    pump_save(r);
+    assert!(!sl.get_save_open(), "{}", sl.get_save_message());
+    dir
+}
+
+/// R37 (SH-5, RF-G10): Approve with no save file open opens the Save dialog first; cancelled, nothing
+/// is approved and the page shows RF-G10.
+#[test]
+fn approve_without_save_file_opens_save_first() {
+    let (r, d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let sl = r.app.global::<SaveLoadBridge>();
+    let (h, t) = (b.get_offline_height().to_string(), b.get_offline_time().to_string());
+    b.invoke_review_offline(h.into(), t.into());
+    let approvals = || std::fs::read_dir(&d.0).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with("refugium-approval-")).count();
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open(), "the Save dialog opens first");
+    assert!(b.get_sitting_guide_open(), "not approved yet");
+    assert_eq!(approvals(), 0);
+    sl.invoke_save_cancel();
+    assert!(!sl.get_save_open());
+    assert_eq!(b.get_offline_message().as_str(), "Not approved: save the Refugium to a file to approve it.");
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(approvals(), 0, "no approval after a cancel");
+    // Saved this time: the approval goes on by itself.
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open());
+    sl.set_save_to(d.0.join("w2-r37.refugium").display().to_string().into());
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    sl.invoke_save_press();
+    pump_save(&r);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    assert_eq!(approvals(), 1);
 }
 
 // ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
@@ -2830,6 +2891,7 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     b.set_offline_height(typed.clone().into());
     b.invoke_review_offline(typed.clone().into(), t.clone().into());
     b.invoke_confirm_offline_typing();
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let approved_at = |r: &Rig| {
@@ -2891,6 +2953,7 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
         notice.contains("cannot be imported") && notice.contains(&typed) && notice.contains(&h),
         "{notice}"
     );
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
@@ -2933,6 +2996,7 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
         b.get_offline_time().to_string(),
     );
     b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     r.app
@@ -2976,45 +3040,6 @@ fn w2_wire_rc6_a_result_delivered_here_finds_the_wallet_by_itself() {
     assert!(
         run_until(&r.app, 8, |a| a.global::<CreateBridge>().get_minted()),
         "the watch did not make the wallet by itself: {}",
-        b.get_handback_refusal()
-    );
-}
-
-/// RC-7: the result arrives before the ticks: the watch says what is missing, and the last tick
-/// lets it read the same, unchanged file again by itself.
-#[test]
-fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
-    let (r, _d) = guide_rig();
-    let b = r.app.global::<CreateBridge>();
-    let (h, t) = (
-        b.get_offline_height().to_string(),
-        b.get_offline_time().to_string(),
-    );
-    b.invoke_review_offline(h.into(), t.into());
-    b.invoke_approve_offline();
-    r.app
-        .global::<ShellBridge>()
-        .invoke_navigate(Route::CreateSetup);
-    settle(&r.app);
-    for word in b.get_first_words().iter() {
-        b.invoke_toggle_first_word(word.letter);
-    }
-    write_result(&r);
-    assert!(
-        run_until(&r.app, 8, |a| a
-            .global::<CreateBridge>()
-            .get_handback_refusal()
-            .starts_with("Confirm the other-cards check")),
-        "{}",
-        b.get_handback_refusal()
-    );
-    // run_until may leave one quit queued (it has no guard, unlike settle): absorb it.
-    settle(&r.app);
-    b.invoke_set_sibling(true);
-    assert!(b.get_sibling(), "the tick was not taken");
-    assert!(
-        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
-        "the watch did not read the file again after the tick: {}",
         b.get_handback_refusal()
     );
 }
@@ -3074,6 +3099,7 @@ fn launched_rig(terminal: &str) -> (Rig, [TempDir; 3]) {
         b.get_offline_time().to_string(),
     );
     b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     r.app

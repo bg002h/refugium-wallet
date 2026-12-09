@@ -1133,3 +1133,8 @@ pub fn job_line_on_create(node: &refugium_node::node::Node, buttons_below: bool)
         }
     })
 }
+
+/// SH-5: the note on the sitting page, naming the saved file.
+pub fn approve_saved_note(file_name: &str) -> String {
+    format!("This approval is saved in {file_name}. After the sitting, open that file: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check.")
+}

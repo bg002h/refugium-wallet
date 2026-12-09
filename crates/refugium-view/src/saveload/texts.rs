@@ -247,6 +247,8 @@ pub const FH_25: &str = "Add a refuge (addendum)";
 /// RF-G9).
 pub const FH_26: &str =
     "To combine named presets, edit The Refugium itself and choose Add another preset on Start.";
+/// RF-G10 (SH-5): Approve on the sitting page, the save cancelled.
+pub const RF_G10: &str = "Not approved: save the Refugium to a file to approve it.";
 /// RF-G9: an old Create draft (schema 1 to 4) is not loaded (SH-0, D15); the Open dialog shows
 /// this text and the file is not changed.
 pub const RF_G9: &str = "This Create draft was saved by an earlier version of Refugium Wallet, which made wallets another way. This version does not continue it, and nothing in the file has changed. Start a new Refugium in Create. If a sitting was already run for this draft, its wallet is never used: destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";

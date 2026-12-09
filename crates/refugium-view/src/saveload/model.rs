@@ -994,6 +994,11 @@ impl SaveSession {
             .and_then(|f| crate::balance::receive_wait(f.body(), card))
     }
 
+    /// The open file's name (the last path part), empty before a file is open.
+    pub fn file_name(&self) -> &str {
+        &self.file_name
+    }
+
     /// Whether a file is open (true while a save runs).
     pub fn is_open(&self) -> bool {
         self.file.is_some() || self.running

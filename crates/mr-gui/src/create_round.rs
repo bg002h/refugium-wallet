@@ -2309,6 +2309,14 @@ fn draw(app: &AppWindow, c: &Shared) {
     let b = app.global::<CreateBridge>();
     public_kit::close_stale(app, ctl);
     let m = &ctl.model;
+    b.set_approve_note(
+        if ctl.save.session.is_open() && !ctl.save.session.file_name().is_empty() {
+            create::approve_saved_note(ctl.save.session.file_name())
+        } else {
+            String::new()
+        }
+        .into(),
+    );
     let drawn = &mut ctl.drawn;
     let sit = &ctl.sit;
     let save_state = &ctl.save;
