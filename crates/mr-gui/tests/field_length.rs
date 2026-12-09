@@ -92,12 +92,14 @@ fn app_on(route: ViewRoute) -> AppWindow {
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
     let sc = ScriptedCore::new();
-    std::mem::forget(shell::install_round(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
     app.show().unwrap();
     app.global::<ShellBridge>()
         .invoke_navigate(shell::to_ui(route));
@@ -202,6 +204,28 @@ fn length_rule_seed_rule_wins_on_a_text_both_refuse() {
         PlatformClipboard.text().is_none_or(|t| t.is_empty()),
         "the seed rule still clears the clipboard"
     );
+}
+
+#[test]
+fn length_rule_create_names_take_200() {
+    let app = app_on(ViewRoute::CreateSetup);
+    let b = app.global::<CreateBridge>();
+    // RW-1: the owner-heir preset card is added on the Start page (SH-1a).
+    common::kept_create().with_model(&app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+    });
+    assert!(b.invoke_open_step(2));
+    assert_eq!(
+        fields(&app, "Name").len(),
+        2,
+        "two participants' Name fields"
+    );
+    for nth in 0..2 {
+        takes_at_most(&app, "Name", nth, 200, "a", NAME_TEXT);
+        let name = common::kept_create().with_model(&app, |m| m.person_name(m.people()[nth]));
+        assert_eq!(name, "", "the refused name does not reach the model");
+    }
 }
 
 #[test]
