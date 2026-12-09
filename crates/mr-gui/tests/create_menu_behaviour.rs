@@ -529,7 +529,7 @@ fn two_seeds(app: &AppWindow, m: &mut CreateModel) {
     m.tick_role(h, Role::Heir, true);
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
-    common::drop_empty_refuges(&app);
+    common::drop_empty_refuges(app);
     for r in m.refuges() {
         if m.paths(r).is_empty() {
             m.remove_refuge(r);
@@ -614,11 +614,11 @@ fn s4p_seeds_on_screen() {
 fn one_seed_state(app: &AppWindow) -> CreateModel {
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(3));
-    common::drop_empty_refuges(&app);
+    common::drop_empty_refuges(app);
     b.invoke_press_offer(0);
     let mut m = twin();
     assert!(m.open_step(3));
-    common::drop_empty_refuges(&app);
+    common::drop_empty_refuges(app);
     for r in m.refuges() {
         if m.paths(r).is_empty() {
             m.remove_refuge(r);
@@ -1213,7 +1213,7 @@ fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view:
     m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
-    common::drop_empty_refuges(&app);
+    common::drop_empty_refuges(app);
     for r in m.refuges() {
         if m.paths(r).is_empty() {
             m.remove_refuge(r);
