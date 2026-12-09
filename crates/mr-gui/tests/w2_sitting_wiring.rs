@@ -76,6 +76,7 @@ struct StubPicker {
     files: RefCell<Vec<Option<PathBuf>>>,
     folder_starts: RefCell<Vec<Option<PathBuf>>>,
     file_calls: RefCell<u32>,
+    file_starts: RefCell<Vec<Option<PathBuf>>>,
 }
 
 impl Picker for StubPicker {
@@ -86,7 +87,10 @@ impl Picker for StubPicker {
         let mut f = self.folders.borrow_mut();
         reply(if f.is_empty() { None } else { f.remove(0) });
     }
-    fn pick_file(&self, reply: PickReply) {
+    fn pick_file(&self, start: Option<&Path>, reply: PickReply) {
+        self.file_starts
+            .borrow_mut()
+            .push(start.map(Path::to_path_buf));
         *self.file_calls.borrow_mut() += 1;
         let mut f = self.files.borrow_mut();
         reply(if f.is_empty() { None } else { f.remove(0) });
@@ -416,7 +420,8 @@ fn w2_wire_section_shown() {
 #[test]
 fn w2_wire_folder_picker() {
     let r = rig_with_example(Platform::Other);
-    let (d1, d2) = (TempDir::new(), TempDir::new());
+    let (home, d1, d2) = (TempDir::new(), TempDir::new(), TempDir::new());
+    r.create.set_home(home.0.clone());
     r.picker
         .folders
         .borrow_mut()
@@ -427,12 +432,40 @@ fn w2_wire_folder_picker() {
     b.invoke_choose_sitting_folder();
     assert_eq!(
         *r.picker.folder_starts.borrow(),
-        [None, Some(d1.0.clone()), Some(d2.0.clone())],
-        "the picker opens at the last folder chosen; cancelling keeps it"
+        [Some(home.0.clone()), Some(d1.0.clone()), Some(d2.0.clone())],
+        "the picker opens at the home folder at first (no ~/sitting), then at the last folder chosen; cancelling keeps it"
     );
     r.create.with_model(&r.app, |m| {
         assert_eq!(m.sitting_folder(), Some(d2.0.as_path()));
     });
+}
+
+#[test]
+fn w2_wire_folder_picker_starts_in_home_sitting_when_it_exists() {
+    let r = rig_with_example(Platform::Other);
+    let home = TempDir::new();
+    std::fs::create_dir_all(home.0.join("sitting")).unwrap();
+    r.create.set_home(home.0.clone());
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_choose_sitting_folder();
+    assert_eq!(
+        *r.picker.folder_starts.borrow(),
+        [Some(home.0.join("sitting"))],
+        "the first pick opens in <home>/sitting when it exists"
+    );
+}
+
+#[test]
+fn w2_wire_handback_picker_start() {
+    let (r, d) = exported();
+    r.create.set_home(TempDir::new().0.clone());
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_read_handback_other();
+    assert_eq!(
+        r.picker.file_starts.borrow().last(),
+        Some(&Some(d.0.clone())),
+        "the file chooser opens at the sitting folder"
+    );
 }
 
 #[test]
@@ -2476,7 +2509,7 @@ impl Picker for HeldPicker {
     fn pick_folder(&self, _start: Option<&Path>, reply: PickReply) {
         self.open(reply);
     }
-    fn pick_file(&self, reply: PickReply) {
+    fn pick_file(&self, _start: Option<&Path>, reply: PickReply) {
         self.open(reply);
     }
 }
