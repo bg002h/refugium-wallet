@@ -4,6 +4,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(unix)]
 
+use crate::common;
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -532,7 +534,6 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
 /// The same, with the phone wallet question answered Yes when `phone`.
 fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
@@ -541,6 +542,7 @@ fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(&mut m, v, &[a, b], PathKind::Multisig);
     add_path(&mut m, v, &[c], PathKind::PrimaryHeir);
+    common::grow_non_cosigners(&mut m);
     m.set_platform(platform);
     if phone {
         assert!(m.set_phone_wallet(true));
@@ -614,9 +616,6 @@ fn w2_mint_real() {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| {
@@ -812,9 +811,6 @@ fn minted_model(api: &dyn CreateApi) -> (CreateModel, TempDir) {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), api)).unwrap();
@@ -1077,9 +1073,6 @@ fn w2_hot_mint_real() {
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
     let (mut node, sc) = synced_pair();
     let mut core = sc.clone();
     big(|| {

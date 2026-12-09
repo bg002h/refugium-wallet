@@ -19,7 +19,7 @@ use refugium_node::core::{Failure, Method};
 use refugium_node::fake::{Event, ScriptedCore};
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{Clock, Network, Node, NodeState};
-use refugium_view::create::{CreateModel, Gate, Role};
+use refugium_view::create::{CreateModel, Gate};
 use refugium_view::restore::{self, Progress, RealApi, RestoreApi, RestoreModel, RunCall, RunDone};
 use serde_json::{Value, json};
 
@@ -570,22 +570,13 @@ pub const FAKE_JOBS: [JobKind; 3] = [JobKind::BalanceRead, JobKind::ReceiveRead,
 /// UI §8.3's example with its two key records (D23-3's `example()`).
 pub fn create_example() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    let a = m.participants()[0];
-    assert!(m.roles(a).contains(&Role::Creator));
-    m.set_name(a, "Ann");
-    m.toggle_kit_letter(a, Role::Creator, 'B');
-    // H-11: the preset already filled the Heir row.
-    let b = m.participants()[1];
-    assert!(m.roles(b).contains(&Role::Heir));
-    m.set_name(b, "Ben");
-    m.toggle_kit_letter(b, Role::Heir, 'P');
-    assert!(m.choose_seat_seed(0, 'B'));
-    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_now(NOW);
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    let p = m.people();
+    m.set_person_name(p[0], "Ann");
+    m.set_person_name(p[1], "Ben");
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
+    m.type_keys_by_hand();
     m.edit_key(0, REC0);
     m.edit_key(1, REC1);
     m

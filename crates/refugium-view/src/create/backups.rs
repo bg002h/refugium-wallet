@@ -165,32 +165,13 @@ impl CreateModel {
                 .get()
                 .is_some_and(|(id, len)| id == &report.0 && *len == report.2.len())
             && report.4.len() == report.2.len()
-            && self.holder_word_rows_ok(&report.4)
+            && Self::holder_word_rows_ok(&report.4)
     }
 
-    /// The holder's word stands only on a record seed's own row (`seed <L>` of a seed made
-    /// elsewhere); on any other row the report is refused.
-    fn holder_word_rows_ok(&self, attested: &[bool]) -> bool {
-        if !attested.iter().any(|a| *a) {
-            return true;
-        }
-        let Some(items) = self.backup_inventory() else {
-            return false;
-        };
-        let record_slots: Vec<String> = if self.entry == super::Entry::BuildMyOwn {
-            self.build_seeds()
-                .into_iter()
-                .filter(|s| self.makes.get(*s) == Some(super::menu::seeds::Make::Record))
-                .filter_map(|s| self.seed_letter(s))
-                .map(|l| format!("seed {l}"))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        items
-            .iter()
-            .zip(attested)
-            .all(|((_, _, slot), a)| !*a || record_slots.contains(slot))
+    /// The holder's word stood only on a record seed's own row; no seed is made elsewhere now
+    /// (SH-4), so a report that carries one is refused.
+    fn holder_word_rows_ok(attested: &[bool]) -> bool {
+        !attested.iter().any(|a| *a)
     }
 
     fn current_backup_report(&self) -> Option<&Receipt> {

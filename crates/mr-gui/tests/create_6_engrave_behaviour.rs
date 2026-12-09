@@ -20,9 +20,6 @@ use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
-/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
-const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
-const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
 
 fn now() -> u64 {
@@ -109,29 +106,10 @@ fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<Element
 /// UI §8.3's example, minted through the screens' callbacks.
 fn minted_preset(sc: &ScriptedCore) -> (AppWindow, Installed) {
     let (app, installed) = open_create(sc);
+    common::plane_preset_example(&app, &installed.create);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
     settle(&app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5));
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
     by_role(&app, AccessibleRole::Button, "Mint")
         .unwrap()
@@ -149,14 +127,14 @@ fn seed_rows(b: &CreateBridge) -> Vec<(String, String)> {
         .collect()
 }
 
-/// UI §8.3's example, Minted, and step 6 open.
+// UI §8.3's example, Minted, and Engrave (step 7) open.
 fn step6(sc: &ScriptedCore) -> (AppWindow, Installed) {
     let (app, installed) = minted_preset(sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     // Step 5's card check, before any engraving (C9-3 item 7).
     b.invoke_toggle_card_check(true);
-    assert!(b.invoke_open_step(6));
+    assert!(b.invoke_open_step(7));
     settle(&app);
     (app, installed)
 }
@@ -185,11 +163,11 @@ fn c6e_seed_rows_preset() {
         [
             (
                 "Seed B plate, Ann's kit".to_owned(),
-                "engraved by Ann".to_owned()
+                "engraved in the seed sitting".to_owned()
             ),
             (
                 "Seed P plate, Ben's kit".to_owned(),
-                "engraved by Ben".to_owned()
+                "engraved in the seed sitting".to_owned()
             ),
         ]
     );
@@ -519,7 +497,7 @@ fn c6ep_payload_blocks_screen() {
     installed.create.with_model(&app, |m| {
         m.set_plate_source(std::sync::Arc::new(many_plates(150)));
     });
-    app.global::<CreateBridge>().invoke_open_step(6);
+    app.global::<CreateBridge>().invoke_open_step(7);
     settle(&app);
     let b = app.global::<CreateBridge>();
     let blocks: Vec<_> = b.get_engrave_payloads().iter().collect();

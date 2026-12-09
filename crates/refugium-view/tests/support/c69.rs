@@ -93,21 +93,21 @@ fn one_toggle(m: &mut CreateModel, id: RowId, letter: char) {
 /// heir (P), seat map `B,P`, the sibling tick, with its two key records.
 pub fn preset_example() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    let a = m.participants()[0];
-    assert_eq!(m.roles(a), [Role::Creator]);
-    m.set_name(a, "Ann");
-    one_toggle(&mut m, a, 'B');
-    let b = m.participants()[1];
-    assert_eq!(m.roles(b), [Role::Heir]);
-    m.set_name(b, "Ben");
-    one_toggle(&mut m, b, 'P');
-    assert!(m.choose_seat_seed(0, 'B'));
-    assert!(m.choose_seat_seed(1, 'P'));
+    m.set_now(NOW);
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    let p = m.people();
+    m.set_person_name(p[0], "Ann");
+    m.set_person_name(p[1], "Ben");
+    // The Template example gave the heir the first-word label P; keep it so the ported rows read the same.
+    m.set_seed_letter(
+        refugium_view::create::menu::seeds::SeedId {
+            person: p[1],
+            kind: refugium_view::create::menu::seeds::SeedKind::Heir,
+        },
+        'P',
+    );
+    support::records_everywhere(&mut m);
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true)
-    }
     m.edit_key(0, REC0);
     m.edit_key(1, REC1);
     m
@@ -122,16 +122,13 @@ pub fn preset_minted() -> CreateModel {
 }
 
 /// Fill every key, tick the other-cards answer and every first-word check.
-fn ready(m: &mut CreateModel) {
+pub fn ready(m: &mut CreateModel) {
     const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
     support::records_everywhere(m);
     for s in 0..m.seat_count() {
         assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
 }
 
 fn add_path(
@@ -152,7 +149,6 @@ fn add_path(
 /// Alice's Multisig and Bob as Primary heir (a one-refuge card).
 pub fn bmo_minted() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(NOW);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
@@ -172,7 +168,6 @@ pub fn bmo_minted() -> CreateModel {
 /// `bmo_minted`.
 pub fn bmo_two_refuges_minted() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(NOW);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
@@ -313,7 +308,6 @@ pub fn extras_minted() -> CreateModel {
     use refugium_view::create::menu::path::Field;
     use refugium_view::create::menu::seeds::{SeedId, SeedKind};
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(NOW);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");

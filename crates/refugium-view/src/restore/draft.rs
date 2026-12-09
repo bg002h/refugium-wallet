@@ -7,11 +7,10 @@ use refugium_node::node::Node;
 
 use super::watch::Step6State;
 use super::{Entry, RestoreModel};
-use crate::create::{CreateModel, Entry as CreateEntry};
 use crate::field_guard::GuardedText;
 use crate::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
-    KIND_SEAT_CHECK, KIND_STEP, Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP,
+    Record,
 };
 
 /// A text record's text, when it is UTF-8 and the seed rule keeps it.
@@ -46,17 +45,6 @@ fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>
         entries(KIND_PLATE)?,
         entries(KIND_SEAT_CHECK)?,
     ))
-}
-
-/// Whether `records` hold exactly one Create draft that loads and was made
-/// from a preset: its one-key paths are the heirs' (SPEC_preset_multi_role PM-1).
-fn preset_made(records: &[Record]) -> bool {
-    let mut drafts = records.iter().filter(|r| r.kind == KIND_CREATE_DRAFT);
-    let (Some(draft), None) = (drafts.next(), drafts.next()) else {
-        return false;
-    };
-    let mut model = CreateModel::new();
-    model.from_draft(&draft.data) && model.entry() == CreateEntry::Preset
 }
 
 impl RestoreModel {
@@ -172,7 +160,8 @@ impl RestoreModel {
                     .collect(),
             },
         }));
-        self.roles_known = preset_made(records);
+        // A Shape has no preset entry, so no card is known to hold heirs alone (SH-1a).
+        self.roles_known = false;
         true
     }
 

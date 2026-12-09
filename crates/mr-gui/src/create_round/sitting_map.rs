@@ -2,7 +2,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use mr_codec::sitting::plan::{HotParent, Make, Plan};
-use refugium_view::create::{CreateModel, menu::seeds};
+use refugium_view::create::CreateModel;
 use std::fmt::Write;
 
 const GREEN: &str = "#286253";
@@ -88,18 +88,6 @@ pub(super) fn draw(model: &CreateModel, plan: &Plan, kits: &[(String, Vec<usize>
         })
         .collect();
     seeds.sort_by_key(|s| (s.root.is_none(), s.root));
-    for (j, id) in model.seat_seeds().into_iter().enumerate() {
-        if model.seed_make(id) == Some(seeds::Make::Record) {
-            seeds.push(Seed {
-                holder: model.person_title(id.person),
-                title: "External signer".into(),
-                kind: "KEY RECORD",
-                root: None,
-                plate: "",
-                seats: vec![j],
-            });
-        }
-    }
     let refuges = model.sitting_refuge_seats();
     let top = 112usize;
     let mut cursor = top;
@@ -308,7 +296,6 @@ mod tests {
     #[test]
     fn sitting_map_counts_kits_per_seat_and_lists_every_kit() {
         let mut m = CreateModel::new();
-        assert!(m.choose_build_my_own());
         let a = m.people()[0];
         m.set_person_name(a, "Alice");
         let b = person(&mut m, "Bob", Role::Cosigner);

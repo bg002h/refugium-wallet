@@ -105,12 +105,6 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_set_phone_plate(move |on| {
-        act(&w, &c, |m| {
-            m.set_phone_plate(on);
-        });
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_decline_phone(move || {
         after_mint(&w, &c, |m| {
             m.decline_phone_wallet();
@@ -170,7 +164,6 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
     b.set_phone_whose_label(phone::PHONE_WHOSE.into());
     b.set_phone_from_label(phone::PHONE_FROM.into());
     b.set_phone_words_label(phone::PHONE_WORDS.into());
-    b.set_phone_plate_label(phone::PHONE_PLATE.into());
     let s = m.phone_section();
     b.set_phone_on(s.as_ref().is_some_and(|s| s.on));
     b.set_phone_whose(picks(
@@ -185,8 +178,6 @@ pub(super) fn draw(b: &CreateBridge, m: &CreateModel) {
         s.as_ref().map_or(&[][..], |s| s.words.as_slice()),
         phone::PHONE_WORDS,
     ));
-    b.set_phone_plate(s.as_ref().is_some_and(|s| s.plate));
-    b.set_phone_plate_hint(s.as_ref().map_or("", |s| s.plate_hint.as_str()).into());
     b.set_phone_hint(s.as_ref().map_or("", |s| s.hint.as_str()).into());
     let n = m.phone_notice();
     b.set_phone_notice(n.as_ref().map_or("", |n| n.text.as_str()).into());

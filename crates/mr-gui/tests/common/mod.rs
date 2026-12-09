@@ -31,6 +31,8 @@ pub struct Node {
     pub w: f32,
     pub h: f32,
     pub type_name: String,
+    /// The element's accessible-enabled flag (a disabled input takes no focus).
+    pub enabled: bool,
 }
 
 /// Every visible element with an accessible role other than `none`.
@@ -53,6 +55,7 @@ pub fn dump(root: &impl i_slint_backend_testing::ElementRoot) -> Vec<Node> {
                 w: size.width,
                 h: size.height,
                 type_name: e.type_name().unwrap_or_default().to_string(),
+                enabled: e.accessible_enabled().unwrap_or(true),
             });
         }
         std::ops::ControlFlow::<()>::Continue(())
@@ -566,13 +569,23 @@ pub fn last_control_errors<T: slint::ComponentHandle>(
 /// route (W2-S-00, "Made elsewhere") through the screen's own radios, so a test
 /// that types key records keeps doing so; call it with step 4 open.
 pub fn records_everywhere(app: &mr_gui::ui::AppWindow) {
-    use slint::ComponentHandle;
-    let b = app.global::<mr_gui::ui::CreateBridge>();
-    let n = slint::Model::row_count(&b.get_seed_blocks());
-    for k in 1..=i32::try_from(n).unwrap() {
-        // The radios' order is W2-S-01, -02, -03, -00: the fourth, index 3, is the record route.
-        b.invoke_set_seed_make(k, 3);
-    }
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .with_model(app, |m| m.type_keys_by_hand());
+    });
+}
+
+thread_local! {
+    static CREATE: std::cell::RefCell<Option<mr_gui::create_round::CreateHandle>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// RW-1 interim seam: keep the round's Create handle so `records_everywhere` can reach the
+/// model (the radios no longer have a record route; removed with the Mint page in RW-2).
+pub fn keep_create(h: &mr_gui::create_round::CreateHandle) {
+    CREATE.with(|c| *c.borrow_mut() = Some(h.clone()));
 }
 
 /// One `Opacity` item (an element whose `opacity` is not a constant 1): its
@@ -768,4 +781,132 @@ pub fn quiet_settings_at(dir: std::path::PathBuf) {
     SETTINGS_GIVEN.with(|g| g.set(true));
     mr_gui::grid_round::set_settings_dir(Some(dir));
     mr_gui::app_settings::mark_explained(FIXTURE_SET_ID);
+}
+
+/// The Create handle `keep_create` kept.
+pub fn kept_create() -> mr_gui::create_round::CreateHandle {
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .clone()
+    })
+}
+
+/// `plane_preset_example` through the Create handle `keep_create` kept.
+pub fn plane_preset_example_kept(app: &mr_gui::ui::AppWindow) {
+    plane_preset_example(app, &kept_create());
+}
+
+/// SH-4 makes every seed default to W2_S_01 (drawn in the sitting). Fixtures whose plan and
+/// hand-back bytes are about the root (`make grown root 1`) set Grown on every seed but a
+/// Co-signer's, as the defaults of the earlier Template did.
+pub fn grow_non_cosigners(m: &mut refugium_view::create::CreateModel) {
+    use refugium_view::create::menu::seeds::{Make, SeedKind};
+    for s in m.build_seeds() {
+        if s.kind != SeedKind::Cosigner {
+            let _ = m.set_seed_make(s, Make::Grown);
+        }
+    }
+}
+
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+pub const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+pub const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
+
+/// RW-1 port fixture: UI §8.3's example on the plane (the Template route is gone, SH-1a). The
+/// `owner-heir` preset is added on Start, its two people are named Ann and Ben, the heir's seed
+/// plate is "P", the keys are typed by hand (the two key records), and the other-cards tick is
+/// set. Mint is then one click on the Mint page (step 5).
+pub fn plane_preset_example(
+    app: &mr_gui::ui::AppWindow,
+    create: &mr_gui::create_round::CreateHandle,
+) {
+    use refugium_view::create::menu::seeds::{SeedId, SeedKind};
+    create.with_model(app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+        grow_non_cosigners(m);
+        let p = m.people();
+        m.set_person_name(p[0], "Ann");
+        m.set_person_name(p[1], "Ben");
+        m.set_seed_letter(
+            SeedId {
+                person: p[1],
+                kind: SeedKind::Heir,
+            },
+            'P',
+        );
+        m.type_keys_by_hand();
+        m.set_sibling_tick(true);
+        m.edit_key(0, REC0);
+        m.edit_key(1, REC1);
+    });
+}
+
+/// RW-1 port seam: the Start page's Build my own card adds one empty refuge (SH-1). The old
+/// Build my own tests began with none, so a holder who wants none removes it; this does that
+/// through the kept Create handle (`keep_create`): every refuge with no spending path goes.
+pub fn drop_empty_refuges(app: &mr_gui::ui::AppWindow) {
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .with_model(app, |m| {
+                for r in m.refuges() {
+                    if m.paths(r).is_empty() {
+                        m.remove_refuge(r);
+                    }
+                }
+            });
+    });
+}
+
+/// mr's refusal of a quorum whose seats hold one seed (refugium-view's `SAME_SEED_LINE`).
+pub const SAME_SEED_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) \
+inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
+quorum is weaker than it looks; pass `--same-seed` to accept";
+
+/// A `CreateApi` that refuses with mr's same-seed line until the request carries `--same-seed`,
+/// then passes it to the real one. RW-1: the plane gives each seat its own seed, so the real mr
+/// never meets two seats of one seed; the gate stands in for it.
+pub struct SameSeedGate;
+
+impl refugium_view::create::CreateApi for SameSeedGate {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        if req.same_seed {
+            // The real mint of a request whose seats share no seed; mr's two `--same-seed` warnings
+            // are added, as mr prints them for seats of one seed.
+            let mut o = refugium_view::create::RealApi.create(req, network, io);
+            o.report.warn(
+                "seats @0 and @1 hold one seed (equal master fingerprints) inside one `thresh`: one seed then supplies several of the signatures the path requires, so the quorum is weaker than it looks",
+            );
+            o.report.warn(
+                "seats @0 and @1 hold one seed (equal master fingerprints), which alone meets the quorum 2 of @0, @1, @2: whoever holds that seed spends there with no other signer",
+            );
+            o
+        } else {
+            // mr checks the tip before it meets the seats, so its tip warnings (if any) are in the
+            // refusal's report: the real mint of the same request gives them.
+            let mut with = req;
+            with.same_seed = true;
+            let o = refugium_view::create::RealApi.create(with, network, io);
+            mr_codec::api::Outcome {
+                report: o.report,
+                result: Err(mr_codec::api::Failure::invalid(SAME_SEED_LINE)),
+            }
+        }
+    }
+}
+
+/// RW-1 port fixture: UI §8.3's example on the plane, with mr's same-seed gate in front of the
+/// real mint (`SameSeedGate`), so Mint is refused until the `--same-seed` tick.
+pub fn same_seed_ready(app: &mr_gui::ui::AppWindow) {
+    kept_create().set_api(std::sync::Arc::new(SameSeedGate));
+    plane_preset_example_kept(app);
 }

@@ -303,6 +303,18 @@ pub(super) fn foreign_network(body: &Body) -> Option<&'static str> {
         .then_some(other.label())
 }
 
+/// Whether `body` holds a Create draft saved by an earlier version (schema 1 to 4, SH-0): the
+/// Open dialog says RF-G9 and nothing in the file changes.
+pub(super) fn old_create_draft(body: &Body) -> bool {
+    use crate::create::CreateModel;
+    body.items.iter().any(|item| {
+        item.kind == ITEM_KIND_CREATE
+            && only_record(item, KIND_CREATE_DRAFT)
+                .and_then(|r| CreateModel::draft_schema(&r.data))
+                .is_some_and(|n| (1..=4).contains(&n))
+    })
+}
+
 /// The rows of `body`'s items this build opens, in file order.
 pub fn rows(body: &Body, clock: &dyn Clock) -> Vec<ItemRow> {
     body.items
@@ -370,7 +382,18 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
 pub fn create_entry(draft: &[u8]) -> String {
     let v: serde_json::Value = serde_json::from_slice(draft).unwrap_or_default();
     if v.get("entry").and_then(|e| e.as_str()) == Some("build_my_own") {
-        return crate::create::menu::BMO_CARD_TITLE.to_owned();
+        // A Shape has no entry (SH-1a): the name follows the first refuge when it is a preset's
+        // (triage Q-2, provisional), else "Build my own".
+        let first = v
+            .pointer("/plane/refuges/0/catalog")
+            .and_then(|c| c.as_str())
+            .and_then(|p| {
+                crate::create::cards::preset_card(p, crate::dashboard::format::Dating::Unknown)
+            });
+        return first.map_or_else(
+            || crate::create::menu::BMO_CARD_TITLE.to_owned(),
+            |c| c.title,
+        );
     }
     v.get("preset")
         .and_then(|p| p.as_str())

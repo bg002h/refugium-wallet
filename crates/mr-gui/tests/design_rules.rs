@@ -95,6 +95,7 @@ fn r7_every_selected_card_glows_24px_ice_at_25_percent() {
         heir_note: "".into(),
         spoken: "".into(),
         selected: true,
+        disabled: "".into(),
     });
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(500));
     for ty in ["ShapeCard", "PresetCard", "EpochColumn"] {

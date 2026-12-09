@@ -47,6 +47,7 @@ impl GuiIssuer for WindowIssuer<'_> {
         let b = r.app.global::<CreateBridge>();
         b.invoke_export_plan();
         assert!(b.get_sitting_guide_open());
+        let _sf;
         match self.2 {
             Start::Approved => {
                 b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
@@ -55,6 +56,7 @@ impl GuiIssuer for WindowIssuer<'_> {
                     "{}",
                     b.get_offline_message()
                 );
+                _sf = save_to_file(r);
                 common::by_label(&r.app, "Approve and start sitting")
                     .invoke_accessible_default_action();
             }
@@ -99,9 +101,6 @@ impl GuiIssuer for WindowIssuer<'_> {
         read_it(r);
         let b = r.app.global::<CreateBridge>();
         b.invoke_set_sibling(true);
-        for word in b.get_first_words().iter() {
-            b.invoke_toggle_first_word(word.letter);
-        }
         // Creation stamps the same scripted tip used by the issued-kit oracle.
         r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
         b.invoke_mint();

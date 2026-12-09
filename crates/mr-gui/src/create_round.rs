@@ -33,10 +33,10 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrFirstWord, CrGlanceRow, CrKit,
-    CrLetter, CrMakeSeed, CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker,
-    CrPiece, CrPreset, CrRail, CrRefuge, CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice,
-    CrSet, CrSummaryRefuge, CrSummaryRow, CrTile, CrWarning, CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
+    CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
+    CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge, CrSummaryRow,
+    CrTile, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -99,6 +99,7 @@ pub(crate) struct Ctl {
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
     extra_choices: Rc<VecModel<CrChoice>>,
+    start_refuges: Rc<VecModel<CrStartRefuge>>,
     rows: Rc<VecModel<CrRow>>,
     people: Rc<VecModel<CrPerson>>,
     bands: Rc<VecModel<CrBand>>,
@@ -238,6 +239,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (first_tx, first_rx) = channel();
     let (path_tx, path_rx) = channel();
     let extra_choices = Rc::new(VecModel::default());
+    let start_refuges = Rc::new(VecModel::default());
     let rows = Rc::new(VecModel::default());
     let people = Rc::new(VecModel::default());
     let bands = Rc::new(VecModel::default());
@@ -265,6 +267,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         path_tx,
         path_rx,
         extra_choices: extra_choices.clone(),
+        start_refuges: start_refuges.clone(),
         rows: rows.clone(),
         people: people.clone(),
         bands: bands.clone(),
@@ -279,6 +282,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let b = app.global::<CreateBridge>();
     public_kit::install(app, &ctl);
     b.set_extra_choices(ModelRc::from(extra_choices));
+    b.set_start_refuges(ModelRc::from(start_refuges));
     b.set_rows(ModelRc::from(rows));
     b.set_people(ModelRc::from(people));
     b.set_bands(ModelRc::from(bands));
@@ -309,26 +313,27 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             redraw(&w, &c);
             return;
         }
-        if p.as_str() == create::menu::BMO_CARD {
-            c.borrow_mut().model.choose_build_my_own();
+        // SH-1: a card adds (or, for an added preset, removes) a refuge and stays on Start;
+        // a refused add (RF-S1) is the card's own disabled reason, shown on the card.
+        let _ = if p.as_str() == create::menu::BMO_CARD {
+            c.borrow_mut().model.start_build_my_own().map(|_| ())
         } else {
-            c.borrow_mut().model.choose_preset(&p);
-        }
+            c.borrow_mut().model.start_toggle_preset(&p)
+        };
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_start_preset(move |p| {
         act(&w, &c, |model| {
-            model.select_preset_for_sitting(&p);
+            let _ = if p.as_str() == create::menu::BMO_CARD {
+                model.start_build_my_own().map(|_| ())
+            } else {
+                model.start_toggle_preset(&p)
+            };
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_extra_preset(move |p| {
-        if editable(&c) {
-            c.borrow_mut().model.toggle_extra_preset(&p);
-        }
-        redraw(&w, &c);
-    });
+    b.on_toggle_extra_preset(move |_| redraw(&w, &c));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_choose_slot(move |s| {
         if !editable(&c) {
@@ -745,22 +750,6 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             c.borrow_mut()
                 .model
                 .set_spot_whole_text(kit, &string, &text);
-        }
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_first_word(move |l| {
-        // A step 4 tick: no call, no change after Minted (D24-E25); not one
-        // of steps 1 to 3's inputs, so a Mint does not disable it (R-7).
-        if let Some(l) = l.chars().next() {
-            let ticked = c
-                .borrow()
-                .model
-                .return_seed_checks()
-                .iter()
-                .any(|f| f.letter == l && f.ticked);
-            c.borrow_mut().model.set_first_word_tick(l, !ticked);
-            sitting::watch_again(&c);
         }
         redraw(&w, &c);
     });
@@ -1282,7 +1271,6 @@ fn set_texts(b: &CreateBridge) {
     );
     b.set_other_cards_title(create::OTHER_CARDS_TITLE.into());
     b.set_other_cards_text(create::OTHER_CARDS_TEXT.into());
-    b.set_first_word_text(create::FIRST_WORD_TEXT.into());
     b.set_manual_reason(create::MANUAL_REASON.into());
     b.set_sibling_label(create::SIBLING_TICK.into());
     b.set_letter_help(create::LETTER_HELP.into());
@@ -2126,7 +2114,7 @@ fn rows(model: &CreateModel) -> Vec<CrRow> {
 }
 
 fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
-    let dating = create::cards::dating(node);
+    let _dating = create::cards::dating(node);
     let blocks = model.seat_blocks(node);
     (0..model.seat_count())
         .map(|s| {
@@ -2141,7 +2129,6 @@ fn seats(model: &CreateModel, node: &Node) -> Vec<CrSeat> {
                 name: model.seat_name_of(s).into(),
                 spends: block
                     .and_then(|b| b.spends.clone())
-                    .or_else(|| model.preset_spends(s, dating))
                     .unwrap_or_default()
                     .into(),
                 choices: ModelRc::new(VecModel::from(
@@ -2269,36 +2256,11 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .and_then(|q| q.warning.clone())
                     .unwrap_or_default()
                     .into(),
-                brought_record_warning: brought
-                    .as_ref()
-                    .and_then(|q| q.record_warning.clone())
-                    .unwrap_or_default()
-                    .into(),
+                brought_record_warning: "".into(),
                 letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
             }
         })
         .collect()
-}
-
-/// A make-section piece as the screen takes it.
-fn pieces(v: &[create::menu::seedpage::Piece]) -> ModelRc<CrPiece> {
-    use create::menu::seedpage::Piece;
-    ModelRc::new(VecModel::from(
-        v.iter()
-            .map(|p| match p {
-                Piece::Text(t) => CrPiece {
-                    text: t.as_str().into(),
-                    command: false,
-                    spoken: SharedString::new(),
-                },
-                Piece::Command(c) => CrPiece {
-                    text: c.text.as_str().into(),
-                    command: true,
-                    spoken: c.spoken.as_str().into(),
-                },
-            })
-            .collect::<Vec<_>>(),
-    ))
 }
 
 /// The seed blocks, synced in place so a pressed pill keeps the focus.
@@ -2309,6 +2271,8 @@ fn sync_seed_blocks(m: &VecModel<CrSeedBlock>, want: Vec<CrSeedBlock>) {
         .map(|(i, mut w)| {
             if let Some(old) = m.row_data(i) {
                 w.choices = keep(&old.choices, &w.choices);
+                // The "How it is made" pills too: a pressed make keeps the focus (walk1 M-1).
+                w.makes = keep(&old.makes, &w.makes);
             }
             w
         })
@@ -2355,6 +2319,14 @@ fn draw(app: &AppWindow, c: &Shared) {
     let b = app.global::<CreateBridge>();
     public_kit::close_stale(app, ctl);
     let m = &ctl.model;
+    b.set_approve_note(
+        if ctl.save.session.is_open() && !ctl.save.session.file_name().is_empty() {
+            create::approve_saved_note(ctl.save.session.file_name())
+        } else {
+            String::new()
+        }
+        .into(),
+    );
     let drawn = &mut ctl.drawn;
     let sit = &ctl.sit;
     let save_state = &ctl.save;
@@ -2443,8 +2415,19 @@ fn draw(app: &AppWindow, c: &Shared) {
         app.global::<RoundBridge>().set_covered(overview_up);
         b.set_inputs_reason(reason.unwrap_or_default().into());
         // Step 1's cards, dated from the session tip (R-9).
-        let presets: Vec<CrPreset> = m
-            .step1_cards(create::cards::dating(node))
+        let cards = m.step1_cards(create::cards::dating(node));
+        // SH-1: "Add another preset" offers the presets not yet added (the Build my own card is
+        // its own control).
+        let extra: Vec<CrChoice> = cards
+            .iter()
+            .filter(|c| c.name != create::menu::BMO_CARD && !c.selected)
+            .map(|c| CrChoice {
+                label: c.title.as_str().into(),
+                value: c.name.into(),
+                selected: false,
+            })
+            .collect();
+        let presets: Vec<CrPreset> = cards
             .into_iter()
             .map(|c| CrPreset {
                 name: c.name.into(),
@@ -2462,22 +2445,28 @@ fn draw(app: &AppWindow, c: &Shared) {
                 heir_note: c.heir_note.unwrap_or_default().into(),
                 spoken: c.spoken.into(),
                 selected: c.selected,
+                disabled: c.disabled.unwrap_or_default().into(),
             })
             .collect();
-        b.set_manual_preset(m.is_manual_preset());
-        b.set_primary_preset(m.preset().unwrap_or_default().into());
-        sync(
-            &ctl.extra_choices,
-            presets
-                .iter()
-                .filter(|p| p.name != create::menu::BMO_CARD && Some(p.name.as_str()) != m.preset())
-                .map(|p| CrChoice {
-                    label: p.title.clone(),
-                    value: p.name.clone(),
-                    selected: m.includes_extra_preset(&p.name),
-                })
-                .collect::<Vec<_>>(),
-        );
+        b.set_manual_preset(false);
+        b.set_primary_preset(SharedString::new());
+        sync(&ctl.extra_choices, extra);
+        b.set_start_list_title(m.start_list_title().into());
+        let start_refuges: Vec<CrStartRefuge> = m
+            .refuges()
+            .into_iter()
+            .map(|r| CrStartRefuge {
+                id: id_i32(r.0),
+                name: m.refuge_name(r).into(),
+                remove_spoken: m.remove_refuge_spoken(r).into(),
+                remove_lock: save_state
+                    .refuge_lock(m, r)
+                    .or_else(|| save_state.refuge_remove_reason(m).map(str::to_owned))
+                    .unwrap_or_default()
+                    .into(),
+            })
+            .collect();
+        sync(&ctl.start_refuges, start_refuges);
         b.set_presets(ModelRc::new(VecModel::from(presets)));
         b.set_step1_details(strings(&m.step1_details()));
         b.set_step1_details_open(m.details_open(&Disclosure::Step1));
@@ -2550,38 +2539,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             b.set_plates_line(plates.as_ref().map_or("", |r| r.line.as_str()).into());
             b.set_plates_hint(plates.as_ref().map_or("", |r| r.hint.as_str()).into());
         }
-        let make = m.make_section();
-        b.set_make_lead(make.as_ref().map_or("", |s| s.lead).into());
-        b.set_make_program(make.as_ref().map_or_else(
-            || ModelRc::new(VecModel::from(Vec::new())),
-            |s| pieces(&s.program),
-        ));
-        b.set_make_seeds(ModelRc::new(VecModel::from(make.map_or(Vec::new(), |s| {
-            s.seeds
-                .into_iter()
-                .map(|x| CrMakeSeed {
-                    heading: x.heading.into(),
-                    pieces: pieces(&x.pieces),
-                })
-                .collect()
-        }))));
-        b.set_signer_line(m.signer_line().unwrap_or_default().into());
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
-        let glance = m.glance(create::cards::dating(node));
-        let grows: Vec<CrGlanceRow> = glance
-            .rows
-            .into_iter()
-            .map(|[seat, spends, seed, held_by]| CrGlanceRow {
-                seat: seat.into(),
-                spends: spends.into(),
-                seed: seed.into(),
-                held_by: held_by.into(),
-            })
-            .collect();
-        b.set_glance_rows(ModelRc::new(VecModel::from(grows)));
-        b.set_glance_sentence(glance.sentence.into());
-        b.set_glance_copy(glance.copy_text.into());
         b.set_sibling(m.sibling_tick());
 
         // Step 3's path line.
@@ -2659,16 +2618,6 @@ fn draw(app: &AppWindow, c: &Shared) {
             })
             .collect();
         b.set_consents(ModelRc::new(VecModel::from(consents)));
-        let words: Vec<CrFirstWord> = m
-            .return_seed_checks()
-            .into_iter()
-            .map(|f| CrFirstWord {
-                letter: f.letter.to_string().into(),
-                label: f.label.into(),
-                ticked: f.ticked,
-            })
-            .collect();
-        b.set_first_words(ModelRc::new(VecModel::from(words)));
         b.set_guided_consent(m.guided_consent_text().unwrap_or_default().into());
         // "What Mint makes" (D24-E25): from the inputs only, at the session
         // tip; none while Minted.

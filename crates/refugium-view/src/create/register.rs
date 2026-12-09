@@ -282,36 +282,19 @@ impl CreateModel {
     }
 
     fn refuge_count(&self) -> usize {
-        match self.entry {
-            Entry::Preset => 1 + self.extra_presets.len(),
-            Entry::BuildMyOwn => self.plane.ordered().len().max(1),
-        }
+        self.plane.ordered().len().max(1)
     }
 
     pub(super) fn refuge_label(&self, k: usize) -> String {
-        match self.entry {
-            Entry::Preset if !self.extra_presets.is_empty() => {
-                self.preset_names().nth(k).unwrap_or_default().to_owned()
-            }
-            Entry::Preset => String::new(),
-            Entry::BuildMyOwn => self
-                .plane
-                .ordered()
-                .get(k)
-                .map(|r| self.plane.name(r.id))
-                .unwrap_or_default(),
-        }
+        self.plane
+            .ordered()
+            .get(k)
+            .map(|r| self.plane.name(r.id))
+            .unwrap_or_default()
     }
 
     /// The seats of refuge `k` (shape order), in seat order.
     fn refuge_seats(&self, k: usize) -> Vec<usize> {
-        if self.entry == Entry::Preset {
-            return if self.extra_presets.is_empty() {
-                (0..self.seat_count()).collect()
-            } else {
-                self.layout().shape_seats(k)
-            };
-        }
         let st = menu::derive::seats(&self.people, &self.plane);
         let ordered = self.plane.ordered();
         let first: usize = ordered.iter().take(k).map(|r| r.paths.len()).sum();
@@ -429,10 +412,7 @@ impl CreateModel {
 
     /// Choose a refuge for registration in a multi-refuge set.
     pub fn choose_refuge(&mut self, k: usize) -> bool {
-        if (self.entry == Entry::Preset && self.extra_presets.is_empty())
-            || k >= self.refuge_count()
-            || self.is_live()
-        {
+        if k >= self.refuge_count() || self.is_live() {
             return false;
         }
         let Some(tip) = self.kept_tip() else {

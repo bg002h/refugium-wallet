@@ -222,22 +222,6 @@ fn testnet4_first_address_job_asks_mr_on_testnet() {
     );
 }
 
-/// `create/mod.rs` `seat_blocks`: a Build my own seat's record command names the session's
-/// network, `testnet`, not `signet`.
-#[test]
-fn testnet4_seat_record_commands_name_testnet() {
-    bind();
-    let m = c69::extras_minted();
-    let (node, _sc) = connected(324_700);
-    let blocks = m.seat_blocks(&node);
-    let records: Vec<String> = blocks.into_iter().filter_map(|b| b.record).collect();
-    assert!(!records.is_empty());
-    for r in &records {
-        assert!(r.contains("--network testnet <"), "{r}");
-        assert!(!r.contains("--network signet"), "{r}");
-    }
-}
-
 /// The Build my own example of the sitting rows: Alice Creator, Bob Co-signer, Carol Heir; one
 /// vault with Alice and Bob's Multisig path and Carol's Primary heir path.
 fn sitting_example() -> CreateModel {
@@ -264,7 +248,6 @@ fn sitting_example() -> CreateModel {
         m.picker_add().expect("the path is added");
     }
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");

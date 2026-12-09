@@ -251,9 +251,9 @@ pub const OTHER_CARDS_TEXT: &str = "Every Refugium card puts each seat's key at 
 its seed, so mr asks whether you already have another mr1 or md1 card on these \
 paths, from any seeds. A second card on keys that are already backed up can be lost: whoever \
 holds the plates may recover one card's funds and never learn of the other. This version cannot \
-take a list of your other cards, so it can mint this card only when you have none.";
-/// §8.3 "Gating this round" [D24-E24]: Mint waits for the tick.
-pub const MINT_WAITS_OTHER_CARDS: &str = "Mint waits for your answer about other cards (step 3).";
+take a list of your other cards, so it can make this card only when you have none.";
+/// RF-S4: Next waits for the other-cards tick while a seed is Brought.
+pub const RF_S4_OTHER_CARDS: &str = "The sitting waits for your answer about other cards (step 4).";
 
 /// §8.3 "The path for each seat" [D24-E24]: the key-record text (P-12).
 pub const KEY_RECORD_TEXT: &str = "A key record looks like `[9a6a2580/270028h/1h/0h]tpubDCCa6we…`: the seed's master fingerprint, the path (`h` or `'` marks each hardened step), then the extended public key (tpub on signet). Export it from the hardware wallet that holds the seat's seed, at the seat's path. Refugium Wallet cannot talk to a hardware wallet in this version.";
@@ -266,14 +266,6 @@ pub const PATH_LABEL: &str = "Path:";
 /// A seat block's first line at step 3.
 pub const SEAT_BLOCK_LINE: &str =
     "<seat name> · seed <L> · <the row titles of the kits that hold L, joined by ', '>";
-
-/// §8.3 "First-word checks" [D24-E25]: the text above the ticks (P-13).
-pub const FIRST_WORD_TEXT: &str = "Refugium Wallet cannot see your seeds, so it cannot check their letters. Tick each line once that seed's holder has checked that its first word falls between the two words shown:";
-/// §8.3 "First-word checks": one tick's label (P-13).
-pub const FIRST_WORD_LABEL: &str = "Seed <L> (<the row titles of the kits that hold L, joined by \
-', '>): its first word is between <first> and <last>";
-/// §8.3 "Gating this round" [D24-E25]: Mint waits for the ticks.
-pub const MINT_WAITS_FIRST_WORDS: &str = "Mint waits until you tick each seed's first-word check.";
 
 /// §8.3 "The path for each seat": the heading over any other result.
 pub const PATH_OTHER_HEADING: &str = "Correct what mr names before the paths can be shown.";
@@ -376,15 +368,13 @@ pub fn save_failed(path: &str, error: &str) -> String {
 pub const PAGE_TITLES: [&str; 5] = [
     "Who can spend, and when?",
     "Who holds each seat?",
-    "Bring each seat's public key",
+    "How each seed is made",
     "Check, then mint the Refugium",
     "What each kit gets",
 ];
 /// Each step's page intro, steps 1 to 5 (P-6).
 pub const PAGE_INTROS: [&str; 5] = [
-    "Pick a ready-made refuge, or build your own from the people who will hold keys. Refugium can \
-     make a setup only while you have no other Refugium card: another card puts its keys on the \
-     same paths (\"Other Refugium cards\", at Seeds and keys).",
+    "Pick a ready-made refuge, or build your own. One Refugium can hold several, mixed: each refuge has its own addresses and its own rules for who can spend. Up to 8 refuges in one Refugium.",
     "Each seat of this refuge is filled by a seed phrase. Each holder makes their seed phrase on their own hardware wallet, outside Refugium Wallet. Add the people who keep the seeds, then choose which seed fills each seat. Names stay on this computer and never go on a plate.",
     "Each holder exports a key record from the hardware wallet that holds their seed, at the path shown for their seat, and gives it to you. A key record holds no secret and cannot spend: Refugium Wallet builds the wallet from it.",
     "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 3. Nothing is engraved, and nothing is sent to anyone.",
@@ -506,10 +496,7 @@ pub const WALK2_SPEC: &[(&str, &str)] = &[
     ("§8.3 OTHER_CARDS_TITLE", OTHER_CARDS_TITLE),
     ("§8.3 OTHER_CARDS_TEXT", OTHER_CARDS_TEXT),
     ("§8.3 SIBLING_TICK", SIBLING_TICK),
-    ("§8.3 MINT_WAITS_OTHER_CARDS", MINT_WAITS_OTHER_CARDS),
-    ("§8.3 FIRST_WORD_TEXT", FIRST_WORD_TEXT),
-    ("§8.3 FIRST_WORD_LABEL", FIRST_WORD_LABEL),
-    ("§8.3 MINT_WAITS_FIRST_WORDS", MINT_WAITS_FIRST_WORDS),
+    ("§8.3 RF_S4_OTHER_CARDS", RF_S4_OTHER_CARDS),
 ];
 
 /// The kicker of Create's step `n`: "STEP 2 OF 9".
@@ -825,11 +812,9 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
 // function that takes each fill. Phase A step A1 uses these.
 
 /// W2-P-01 (body): the text under step 4's title.
-pub const W2_P_01: &str = "Here you plan every seed this Refugium needs. Seeds made in the sitting are made with mr-sitting, a program that runs in a terminal on the offline computer; it hands each seat's public key back to this page. Refugium Wallet never sees a seed's words.";
+pub const W2_P_01: &str = "Here you choose how each seed this Refugium needs is made. Every seed is made, or typed in, at the sitting: mr-sitting, a program that runs in a terminal on the offline computer, makes or reads it there. Refugium Wallet never sees a seed's words.";
 /// W2-P-02 (body): the explanation's closing paragraph.
 pub const W2_P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
-/// W2-S-00 (radio): the record route.
-pub const W2_S_00: &str = "Made elsewhere: its holder brings its key record";
 /// W2-S-01 (radio): drawn in the sitting.
 pub const W2_S_01: &str = "Drawn in the sitting";
 /// W2-S-02 (radio): grown from root 1.
@@ -861,10 +846,6 @@ pub const W2_S_11: &str = "The BIP-39 word list is in alphabetical order, and ea
 pub fn w2_s_12(list: &str) -> String {
     "Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.".replace("<list>", list)
 }
-/// W2-S-13 (warning): a brought seed not known yet, with record seeds; `list` is `<list>`.
-pub fn w2_s_13(list: &str) -> String {
-    "If it is in <list>, that seed, already made, must be made again after the sitting to fit another letter.".replace("<list>", list)
-}
 /// W2-S-14 (hint): a seed's letter moved for a brought seed's answer.
 pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
     "Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word."
@@ -875,10 +856,6 @@ pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
 /// W2-S-15 (description): a letter another brought seed's answer holds.
 pub fn w2_s_15(l: char, other: &str) -> String {
     "<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.".replace("<L>", &l.to_string()).replace("<other seed title>", other)
-}
-/// W2-S-16 (description): a letter a seed made elsewhere holds.
-pub fn w2_s_16(l: char, record: &str) -> String {
-    "<L> is <record seed title>'s letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block <L>, choose another letter for <record seed title> first, and make that seed again to fit it.".replace("<L>", &l.to_string()).replace("<record seed title>", record)
 }
 /// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
 pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
@@ -951,8 +928,6 @@ pub const W2_HB_05: &str = "Public keys received from the sitting.";
 pub const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 /// W2-HB-W1 (warning).
 pub const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
-/// W2-HB-07 (warning).
-pub const W2_HB_07: &str = "<record seed title>'s letter <L> is also <brought seed title>'s, read in the sitting, and two seeds of one Refugium cannot share a letter. Choose another letter for <record seed title>, make that seed again to fit it, and type its new key record.";
 /// W2-K-01 (hint).
 pub const W2_K_01: &str = "Filled in from the sitting's hand-back.";
 /// T-EN-03 (SPEC_screens_plan SP-4 item 3, architect D1): Create's finish, disabled reason.
@@ -1004,13 +979,9 @@ pub fn w2_h_02(parent_title: &str, l: char, len: u8) -> String {
         .replace("<L>", &l.to_string())
         .replace("<len>", &len.to_string())
 }
-/// W2-H-06 (hint); `l` is `None` for a brought parent (no ` (seed <L>)`).
-pub fn w2_h_06(parent_title: &str, l: Option<char>) -> String {
-    let seed = l.map_or(String::new(), |l| format!(" (seed {l})"));
-    format!(
-        "The phone wallet's plate is optional: its seed can be made again from {parent_title}'s plate{seed} and the index the sitting records on the card."
-    )
-}
+/// W2-H-06 (hint, SH-4, DS-13): the phone wallet's words always go on a backup.
+pub const W2_H_06: &str =
+    "The phone wallet's words go on a backup made and checked in the sitting, like every seed's.";
 /// W2-H-08 (hint).
 pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
     "<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
@@ -1161,4 +1132,11 @@ pub fn job_line_on_create(node: &refugium_node::node::Node, buttons_below: bool)
             l.to_owned()
         }
     })
+}
+
+/// SH-5: the note on the sitting page, naming the saved file.
+pub fn approve_saved_note(file_name: &str) -> String {
+    format!(
+        "This approval is saved in {file_name}. After the sitting, open that file: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check."
+    )
 }

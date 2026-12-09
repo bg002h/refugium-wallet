@@ -182,14 +182,6 @@ impl Letters {
         self.held.push((s, l));
     }
 
-    /// `s` loses its letter and takes none until its holder picks one (§W2-7).
-    pub(in crate::create) fn lose(&mut self, s: SeedId) {
-        self.held.retain(|(h, _)| *h != s);
-        if !self.lost.contains(&s) {
-            self.lost.push(s);
-        }
-    }
-
     /// A seed's letter.
     pub fn get(&self, s: SeedId) -> Option<char> {
         self.held.iter().find(|(h, _)| *h == s).map(|(_, l)| *l)
@@ -224,7 +216,7 @@ impl Letters {
     }
 }
 
-/// How a seed is made (W2-2 item 2): the four radio choices.
+/// How a seed is made (W2-2 item 2, SH-4): the three radio choices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Make {
     /// Drawn in the sitting (`make draws`).
@@ -233,37 +225,25 @@ pub enum Make {
     Grown,
     /// Brought: its holder types an existing seed in the sitting (`make existing`).
     Existing,
-    /// Made elsewhere: its holder brings its key record (a record seed).
-    Record,
 }
 
 impl Make {
-    /// The radio choices in their fixed order (W2-S-01, -02, -03, -00).
-    pub const RADIOS: [Make; 4] = [Make::Draws, Make::Grown, Make::Existing, Make::Record];
+    /// The radio choices in their fixed order (W2-S-01, -02, -03).
+    pub const RADIOS: [Make; 3] = [Make::Draws, Make::Grown, Make::Existing];
 
-    /// The radio's label (W2-S-01, -02, -03, -00).
+    /// The radio's label (W2-S-01, -02, -03).
     pub fn label(self) -> &'static str {
         use crate::create::texts as t;
         match self {
             Make::Draws => t::W2_S_01,
             Make::Grown => t::W2_S_02,
             Make::Existing => t::W2_S_03,
-            Make::Record => t::W2_S_00,
         }
     }
 
-    /// Whether a seed made this way is a sitting seed (every choice but the record route).
-    pub fn is_sitting(self) -> bool {
-        self != Make::Record
-    }
-
-    /// A new seed's choice (W2-2 item 2, STOP-3): the Creator's seed, the emergency
-    /// key and an Heir seed start grown; a Co-signer seed starts drawn.
-    pub fn default_for(kind: SeedKind) -> Make {
-        match kind {
-            SeedKind::Cosigner => Make::Draws,
-            SeedKind::Creator | SeedKind::Emergency | SeedKind::Heir => Make::Grown,
-        }
+    /// A new seed's choice (SH-4, W2_S_01): every seed starts drawn in the sitting.
+    pub fn default_for(_kind: SeedKind) -> Make {
+        Make::Draws
     }
 }
 

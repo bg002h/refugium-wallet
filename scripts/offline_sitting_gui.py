@@ -224,18 +224,31 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if obj is None:
             obj = self.atspi.get_desktop(0)
         yield obj
-        for i in range(obj.get_child_count()):
-            child = obj.get_child_at_index(i)
+        try:
+            count = obj.get_child_count()
+        except Exception:
+            return
+        for i in range(count):
+            # A node can vanish between the count and the fetch while the window re-renders
+            # (the save dialog closing); such a node is skipped, not an error.
+            try:
+                child = obj.get_child_at_index(i)
+            except Exception:
+                continue
             if child is not None:
                 yield from self.nodes(child)
 
     def find(self, text, roles=None):
-        return [
-            o
-            for o in self.nodes()
-            if (not roles or o.get_role_name() in roles)
-            and text.lower() in (o.get_name() or "").lower()
-        ]
+        found = []
+        for o in self.nodes():
+            try:
+                if roles and o.get_role_name() not in roles:
+                    continue
+                if text.lower() in (o.get_name() or "").lower():
+                    found.append(o)
+            except Exception:
+                continue
+        return found
 
     def press(self, text):
         controls = ("button", "check box", "radio button", "page tab")
@@ -345,6 +358,8 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if self.find("Back to start", ("button",)):
             self.press("Back to start")
         self.press("Create a Refugium")
+        # SH-1: a preset card adds its refuge and stays on Start (the list is not in the
+        # accessibility tree); Next waits for a refuge, so reaching People shows the add.
         self.press("Owner and heir")
         self.press("Continue to People and roles")
 
@@ -360,12 +375,23 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.find("Spending path 1") and self.find("Spending path 2"),
             "both preset spending paths",
         )
-        edits = self.find("Edit", ("button",))
-        assert len(edits) >= 2, "Missing preset spending path edit controls"
-        assert edits[0].do_action(0)
-        self.press("Cancel")
+        # SH-3: a preset refuge's spending paths stay read-only.
+        # (no assert on "Edit": other controls on the page carry that word in their names)
+        print("Refuges page Edit-named buttons:", [o.get_name() for o in self.find("Edit", ("button",))], flush=True)
         self.press("Continue to Seeds and keys")
         assert not self.find("Continue to Check and mint", ("button",))
+        # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
+        # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1". Only
+        # the pills in view are in the accessibility tree, so pick what shows, scroll, and again
+        # (picking the same make twice changes nothing).
+        for _ in range(4):
+            shown = len(self.find("Grown from root 1", ("page tab",)))
+            for i in range(shown):
+                pills = self.find("Grown from root 1", ("page tab",))
+                if i < len(pills):
+                    assert pills[i].do_action(0)
+                    time.sleep(0.3)
+            self.scroll()
         self.scroll()
         self.scroll()
         assert not self.find("Key record for", ("entry",))
@@ -414,14 +440,16 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.press("View diagram")
         self.wait(diagram_shown, "restored diagram during approval")
         self.press("Approve and start sitting")
-        self.wait(
-            lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
+        # SH-5: with no save file open the save dialog opens first; the approval finishes
+        # (and the terminal opens) only after the save succeeds.
+        assert not (self.work / "helper-args.json").exists(), (
+            "the sitting launched before the Refugium was saved"
         )
-        # The normal flow asks the creator to save the draft before leaving the GUI.
         destination = self.work / "gui-wallet"
         field = self.wait(
-            lambda: self.find("Save to", ("entry",)), "approved-draft save dialog"
+            lambda: self.find("Save to", ("entry",)), "Save this Refugium first dialog"
         )[0]
+        assert not (self.work / "helper-args.json").exists(), "launched before the save"
         self.write(field, str(destination))
         save = [o for o in self.find("Save", ("button",)) if o.get_name() == "Save"]
         assert save[-1].do_action(0)
@@ -429,20 +457,21 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: destination.is_file() and not self.find("Save to", ("entry",)),
             "saved approved draft",
         )
+        self.wait(
+            lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
+        )
         print(
-            "Actual GUI selected Owner and heir, named Brian and Liz, opened a path editor and launched the approved sitting.",
+            "Actual GUI added Owner and heir on Start, named Brian and Liz, saved the Refugium and launched the approved sitting.",
             flush=True,
         )
 
     def accept(self):
         self.scroll()
         self.scroll()
-        self.wait(
-            lambda: self.find("Confirm the other-cards check"),
-            "unacknowledged handback refusal",
-        )
         assert not self.find("Result SHA-256", ("entry",)), "no typed result field"
-        self.press("No other mr1")
+        # SH-4: no seed here is Brought, so the other-cards check is not asked and the
+        # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
+        assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
         # mr-gui now reads a result delivered by this computer's mr-sitting without a press
         # (rw#269/mr#299) and moves on to Backup kits; a result without that mark shows one
         # compare button instead. Never a typed hash.
@@ -456,6 +485,6 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "the driver never confirms a result check by hand"
         )
         print(
-            "Actual GUI refused the unacknowledged handback and accepted the verified wallet after acknowledgment.",
+            "Actual GUI accepted the verified wallet with no other-cards check asked.",
             flush=True,
         )

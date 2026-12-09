@@ -321,7 +321,6 @@ pub(crate) trait GuiIssuer {
 }
 
 pub(crate) fn configure_model(m: &mut CreateModel, layout: Option<drill::Layout>) {
-    assert!(m.choose_build_my_own());
     m.set_now(1_790_985_704);
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
@@ -548,9 +547,6 @@ pub(crate) fn walk_via(paper: bool, layout: Option<drill::Layout>, gui: Option<&
     } else {
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let (mut node, sc) = synced_pair();
         let mut core = sc.clone();
         big(|| {

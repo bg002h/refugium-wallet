@@ -282,6 +282,13 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             return;
         };
         let b = app.global::<CreateBridge>();
+        if !c.borrow().save.session.is_open() {
+            // SH-5: with no save file open, the Save dialog opens first; the approval goes on
+            // once the save succeeds.
+            b.set_offline_message("".into());
+            crate::save_load::save_first_for_approval(&app, &c);
+            return;
+        }
         let mut guard = c.borrow_mut();
         let Some(v) = guard.sit.offline_preview.clone() else {
             return;
@@ -711,22 +718,6 @@ fn guide_paths(
     }
     // The current exporter omits externally made seeds from the helper's job.
     // Their seats still participate in the wallet. Use only the record's presence.
-    for (j, seed) in model.seat_seeds().into_iter().enumerate() {
-        if model.seed_make(seed) == Some(create::menu::seeds::Make::Record) {
-            let status = if model.key_field(j).record().is_some() {
-                "Public record supplied"
-            } else {
-                "Public record needed"
-            };
-            rows.push(GuidePath {
-                holder: model.person_title(seed.person).into(),
-                source: "Seed managed outside this sitting.".into(),
-                key: status.into(),
-                plate: "No private plate made here.".into(),
-                destination: usage(j).into(),
-            });
-        }
-    }
     if let Some(hot) = plan.hot {
         let source = match hot.parent {
             HotParent::Letter { letter, .. } => format!("Derive from seed {letter}."),

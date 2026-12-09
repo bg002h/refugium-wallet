@@ -21,7 +21,7 @@ use mr_gui::clock::InstantClock;
 use mr_gui::picker::{PickReply, Picker};
 use mr_gui::shell::{self, Installed};
 use mr_gui::sitting_spawn::EnvSnapshot;
-use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge};
+use mr_gui::ui::{AppWindow, CreateBridge, NodeBridge, RoundBridge, SaveLoadBridge};
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::Clock;
 use refugium_view::create::menu::path::PathKind;
@@ -258,7 +258,6 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 
 /// S4's example: Alice (Creator), Bob (Co-signer), Carol (Heir); the plan of the fixtures.
 fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
-    assert!(m.choose_build_my_own());
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
     let b = person(m, "Bob", &[Role::Cosigner]);
@@ -266,6 +265,7 @@ fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(m, v, &[a, b], PathKind::Multisig);
     add_path(m, v, &[c], PathKind::PrimaryHeir);
+    common::grow_non_cosigners(m);
     (a, b, c)
 }
 
@@ -341,12 +341,16 @@ fn plan_files(dir: &Path) -> Vec<String> {
 fn w2_wire_preset_reaches_sitting_with_root_children() {
     let r = rig();
     r.create.set_api(Arc::new(refugium_view::create::RealApi));
-    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
-    common::by_label(&r.app, "2-of-3 and heir").invoke_accessible_default_action();
+    // RW-1: the 2-of-3 and heir card is added on the Start page (SH-1a); the sitting section
+    // follows the plane's Create page.
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+        common::grow_non_cosigners(m);
+    });
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(2));
     assert_eq!(b.get_people().row_count(), 4);
-    assert!(b.invoke_open_step(3));
     assert!(b.get_show_sitting());
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
@@ -363,13 +367,16 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
     );
     r.create.with_model(&r.app, |m| {
         let plan = std::str::from_utf8(m.exported_plan().unwrap()).unwrap();
-        assert!(plan.contains("letters B,C,D,E"));
-        assert_eq!(plan.matches("make grown root 1").count(), 4);
+        // RW-1: on the plane the two cosigner seats are drawn; the creator's and the heir's
+        // seeds are the root's children.
+        assert!(plan.contains("letters B,E"), "{plan}");
+        assert_eq!(plan.matches("make grown root 1").count(), 2);
+        assert_eq!(plan.matches("make draws").count(), 2);
         for (i, role) in ["creator", "cosigner", "cosigner", "heir"]
             .into_iter()
             .enumerate()
         {
-            let letter = char::from(b'B' + i as u8);
+            let letter = char::from(b"BCDE"[i]);
             let key = plan
                 .split(&format!("key {letter}\n"))
                 .nth(1)
@@ -388,6 +395,7 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
         "{}",
         b.get_offline_message()
     );
+    let _sf = save_to_file(&r);
     common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
@@ -603,6 +611,7 @@ fn w2_wire_export_spawns() {
         "{}",
         b.get_offline_message()
     );
+    let _sf = save_to_file(&r);
     common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
@@ -1378,9 +1387,6 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         big(|| {
             m.mint(
@@ -1880,9 +1886,6 @@ fn mint_lines(r: &Rig, lines: Vec<String>) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         let api = CardApi { lines };
         big(|| m.mint(&mut node, &mut core, &FixedClock(1_790_986_000), &api)).unwrap();
@@ -1928,15 +1931,11 @@ fn w2_wire_phone_question() {
     press(&r, "Phone wallet: Yes");
     let s = sec(&r);
     assert!(s.on);
-    assert!(shows_line(&r.app, &s.hint) && shows_line(&r.app, &s.plate_hint));
+    assert!(shows_line(&r.app, &s.hint));
     // Words: 24 is chosen; 12 is pressed.
     assert!(s.words.iter().any(|w| w.id == 24 && w.chosen));
     press(&r, "Words: 12 words");
     assert!(sec(&r).words.iter().any(|w| w.id == 12 && w.chosen));
-    // A plate for it: on by default; the tick is pressed.
-    assert!(s.plate);
-    press(&r, "A plate for it");
-    assert!(!sec(&r).plate);
     // Whose: Bob is pressed; his seed is the parent.
     let bob = s.whose.iter().find(|p| !p.chosen).unwrap().clone();
     press(&r, &format!("Whose: {}", bob.label));
@@ -2279,9 +2278,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     let (r, d) = exported();
     on_create(&r);
     r.create.with_model(&r.app, |m| {
-        for s in m.build_seeds() {
-            assert!(m.set_seed_make(s, Make::Record));
-        }
+        m.type_keys_by_hand();
     });
     settle(&r.app);
     let b = r.app.global::<CreateBridge>();
@@ -2290,9 +2287,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     run_until(&r.app, 3, read_shown);
     // Show the section again: an unseen read would have left the stale line (W2-HB-06).
     r.create.with_model(&r.app, |m| {
-        for s in m.build_seeds() {
-            assert!(m.set_seed_make(s, Make::Draws));
-        }
+        m.keys_by_sitting();
     });
     settle(&r.app);
     assert!(b.get_sitting_exported());
@@ -2652,9 +2647,6 @@ fn real_mint(r: &Rig, spy: &Arc<Spy>) {
     sc.reply(Method::GetBlockchainInfo, info);
     r.create.with_model(&r.app, |m| {
         m.set_sibling_tick(true);
-        for c in m.first_word_checks() {
-            m.set_first_word_tick(c.letter, true);
-        }
         let mut core = sc.clone();
         let out = big(|| {
             m.mint(
@@ -2812,6 +2804,7 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert_view(true);
     check_review();
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)
@@ -2831,6 +2824,81 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
     assert_eq!(value["tip_source"], "node");
     assert_eq!(value["names"]["creator"], "Alice");
     assert!(b.get_offline_return());
+}
+
+/// Pump the event loop until the Save dialog has closed (a save job ends there).
+fn pump_save(r: &Rig) {
+    let sl = r.app.global::<SaveLoadBridge>();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_save_open() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// A save file opened in a folder of its own (SH-5: an approval needs one).
+fn save_to_file(r: &Rig) -> TempDir {
+    let dir = TempDir::new();
+    let sl = r.app.global::<SaveLoadBridge>();
+    sl.invoke_header_save();
+    if !sl.get_save_open() {
+        return dir; // a file is already open
+    }
+    sl.set_save_to(dir.0.join("w2-test.refugium").display().to_string().into());
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    sl.invoke_save_press();
+    pump_save(r);
+    assert!(!sl.get_save_open(), "{}", sl.get_save_message());
+    dir
+}
+
+/// R37 (SH-5, RF-G10): Approve with no save file open opens the Save dialog first; cancelled, nothing
+/// is approved and the page shows RF-G10.
+#[test]
+fn approve_without_save_file_opens_save_first() {
+    let (r, d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let sl = r.app.global::<SaveLoadBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    let approvals = || {
+        std::fs::read_dir(&d.0)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("refugium-approval-")
+            })
+            .count()
+    };
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open(), "the Save dialog opens first");
+    assert!(b.get_sitting_guide_open(), "not approved yet");
+    assert_eq!(approvals(), 0);
+    sl.invoke_save_cancel();
+    assert!(!sl.get_save_open());
+    assert_eq!(
+        b.get_offline_message().as_str(),
+        "Not approved: save the Refugium to a file to approve it."
+    );
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(approvals(), 0, "no approval after a cancel");
+    // Saved this time: the approval goes on by itself.
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open());
+    sl.set_save_to(d.0.join("w2-r37.refugium").display().to_string().into());
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    sl.invoke_save_press();
+    pump_save(&r);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    assert_eq!(approvals(), 1);
 }
 
 // ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
@@ -2913,6 +2981,7 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     b.set_offline_height(typed.clone().into());
     b.invoke_review_offline(typed.clone().into(), t.clone().into());
     b.invoke_confirm_offline_typing();
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let approved_at = |r: &Rig| {
@@ -2974,6 +3043,7 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
         notice.contains("cannot be imported") && notice.contains(&typed) && notice.contains(&h),
         "{notice}"
     );
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
@@ -3016,6 +3086,7 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
         b.get_offline_time().to_string(),
     );
     b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     r.app
@@ -3059,45 +3130,6 @@ fn w2_wire_rc6_a_result_delivered_here_finds_the_wallet_by_itself() {
     assert!(
         run_until(&r.app, 8, |a| a.global::<CreateBridge>().get_minted()),
         "the watch did not make the wallet by itself: {}",
-        b.get_handback_refusal()
-    );
-}
-
-/// RC-7: the result arrives before the ticks: the watch says what is missing, and the last tick
-/// lets it read the same, unchanged file again by itself.
-#[test]
-fn w2_wire_rc7_a_tick_lets_the_watch_read_the_same_file_again() {
-    let (r, _d) = guide_rig();
-    let b = r.app.global::<CreateBridge>();
-    let (h, t) = (
-        b.get_offline_height().to_string(),
-        b.get_offline_time().to_string(),
-    );
-    b.invoke_review_offline(h.into(), t.into());
-    b.invoke_approve_offline();
-    r.app
-        .global::<ShellBridge>()
-        .invoke_navigate(Route::CreateSetup);
-    settle(&r.app);
-    for word in b.get_first_words().iter() {
-        b.invoke_toggle_first_word(word.letter);
-    }
-    write_result(&r);
-    assert!(
-        run_until(&r.app, 8, |a| a
-            .global::<CreateBridge>()
-            .get_handback_refusal()
-            .starts_with("Confirm the other-cards check")),
-        "{}",
-        b.get_handback_refusal()
-    );
-    // run_until may leave one quit queued (it has no guard, unlike settle): absorb it.
-    settle(&r.app);
-    b.invoke_set_sibling(true);
-    assert!(b.get_sibling(), "the tick was not taken");
-    assert!(
-        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
-        "the watch did not read the file again after the tick: {}",
         b.get_handback_refusal()
     );
 }
@@ -3157,6 +3189,7 @@ fn launched_rig(terminal: &str) -> (Rig, [TempDir; 3]) {
         b.get_offline_time().to_string(),
     );
     b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
     b.invoke_approve_offline();
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     r.app

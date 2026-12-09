@@ -31,11 +31,9 @@ pub struct Plane {
 }
 
 impl Plane {
-    /// The refuges in plane order: by band, then the order added.
+    /// The refuges in plane order: the order added (SH-1a, Pw44).
     pub fn ordered(&self) -> Vec<&Refuge> {
-        let mut v: Vec<&Refuge> = self.refuges.iter().collect();
-        v.sort_by_key(|r| r.band);
-        v
+        self.refuges.iter().collect()
     }
 
     /// The ids in plane order.

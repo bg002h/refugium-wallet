@@ -72,12 +72,14 @@ fn open_bmo(sc: &ScriptedCore) -> AppWindow {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    std::mem::forget(shell::install(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
@@ -90,7 +92,7 @@ fn open_bmo(sc: &ScriptedCore) -> AppWindow {
 
 fn twin() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
+    m.start_build_my_own().unwrap();
     m
 }
 
@@ -138,8 +140,15 @@ fn s4_plane_on_screen() {
     let app = open_bmo(&sc);
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
     let mut m = twin();
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     let mut want: Vec<String> = vec![
         menu::AXIS_ABOVE.into(),
         menu::AXIS_BELOW.into(),
@@ -238,6 +247,12 @@ fn s4_editor_on_screen() {
     // Step 3: Everyday's path, its editor open.
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_press_offer(0);
     let r = m.offer_press(Offer::Everyday).unwrap();
     let p = m.paths(r)[0];
@@ -487,8 +502,8 @@ fn seeds_drawn(app: &AppWindow, m: &CreateModel, node: &Node) {
         }
     }
     let mut want = Vec::new();
-    for (seed, blk) in m.seat_seeds().into_iter().zip(m.seat_blocks(node)) {
-        if m.needs_wallet_sitting() && m.seed_make(seed) != Some(menu::seeds::Make::Record) {
+    for (_seed, blk) in m.seat_seeds().into_iter().zip(m.seat_blocks(node)) {
+        if m.needs_wallet_sitting() {
             assert!(
                 !has_label(app, &blk.key_spoken),
                 "sitting-owned seat has a desktop key input"
@@ -514,6 +529,12 @@ fn two_seeds(app: &AppWindow, m: &mut CreateModel) {
     m.tick_role(h, Role::Heir, true);
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_press_offer(0);
     m.offer_press(Offer::Everyday).unwrap();
     click(app, menu::ADD_REFUGE_HERE, 2);
@@ -589,193 +610,20 @@ fn s4p_seeds_on_screen() {
     let _ = b;
 }
 
-#[derive(Clone, Default)]
-struct Clip {
-    sets: Rc<std::cell::RefCell<Vec<(&'static str, String)>>>,
-}
-
-impl mr_gui::clipboard::Clipboard for Clip {
-    fn text(&self) -> Option<String> {
-        self.sets.borrow().last().map(|(_, t)| t.clone())
-    }
-    fn set_text(&self, text: &str) {
-        self.sets.borrow_mut().push(("set_text", text.to_owned()));
-    }
-    fn set_text_excluded(&self, text: &str) {
-        self.sets
-            .borrow_mut()
-            .push(("set_text_excluded", text.to_owned()));
-    }
-    fn clear(&self) {}
-}
-
-/// Press the Copy button spoken `spoken` and check the clipboard got `line` by `set_text`.
-fn copied(app: &AppWindow, clip: &Clip, spoken: &str, line: &str) {
-    assert_eq!(count(app, spoken), 1, "one Copy button spoken {spoken:?}");
-    click(app, spoken, 0);
-    assert_eq!(
-        clip.sets.borrow().last(),
-        Some(&("set_text", line.to_owned())),
-        "{spoken}"
-    );
-}
-
-#[test]
-fn s5_seeds_page_on_screen() {
-    use refugium_view::create::menu::seedpage::Piece;
-    let sc = script();
-    let app = open_bmo(&sc);
-    let clip = Clip::default();
-    mr_gui::round_fields::install(&app, Rc::new(clip.clone()));
-    let node = Node::new(
-        Network::signet(),
-        std::path::PathBuf::from("/nonexistent/.cookie"),
-    );
-    let mut m = twin();
-    two_seeds(&app, &mut m);
-    // W2-26: the sections below are for record seeds, so every seed is made elsewhere.
-    common::records_everywhere(&app);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, menu::seeds::Make::Record);
-    }
-    parts_drawn(&app, &m);
-    // "Make each seed": the lead once, the program text once, each seed's heading and pieces.
-    let sec = m.make_section().unwrap();
-    assert_eq!(count(&app, sec.lead), 1);
-    let mut lines: Vec<(String, String)> = Vec::new();
-    let mut all: Vec<&Piece> = sec.program.iter().collect();
-    for s in &sec.seeds {
-        assert_eq!(count(&app, &s.heading), 1);
-        all.extend(s.pieces.iter());
-    }
-    for p in all {
-        match p {
-            Piece::Text(t) => assert!(has_label(&app, t), "no text {t:?}"),
-            Piece::Command(c) => {
-                assert!(has_label(&app, &c.text), "no command {:?}", c.text);
-                lines.push((c.spoken.clone(), c.text.clone()));
-            }
-        }
-    }
-    // The signer line once, above the first seat block; each seat's record command.
-    let signer = m.signer_line().unwrap();
-    assert_eq!(count(&app, signer), 1);
-    let blocks = m.seat_blocks(&node);
-    assert!(top(&app, signer) < top(&app, &blocks[0].line));
-    for b in &blocks {
-        let (rec, spoken) = (b.record.clone().unwrap(), b.record_spoken.clone().unwrap());
-        assert!(has_label(&app, &rec), "no record {rec:?}");
-        assert!(has_label(&app, b.record_lead.unwrap()));
-        assert!(has_label(&app, b.record_remedy.as_ref().unwrap()));
-        lines.push((spoken, rec));
-    }
-    // Every Copy puts exactly its line on the clipboard by set_text.
-    for (spoken, line) in &lines {
-        copied(&app, &clip, spoken, line);
-    }
-    assert!(clip.sets.borrow().iter().all(|(m, _)| *m == "set_text"));
-    // A preset card draws none of it (S5-9): the same window, a preset chosen.
-    let lead = sec.lead;
-    app.global::<CreateBridge>()
-        .invoke_choose_preset("owner-heir".into());
-    for n in 1..=6 {
-        let _ = app.global::<CreateBridge>().invoke_open_step(n);
-        for t in [
-            lead,
-            signer,
-            "Letters and key order",
-            "Your seeds",
-            "Make each seed",
-            "Each seat's key",
-        ] {
-            assert!(!has_label(&app, t), "step {n} draws {t:?}");
-        }
-    }
-}
-
-#[test]
-fn s5p_seed_block_on_screen() {
-    let sc = script();
-    let app = open_bmo(&sc);
-    let node = Node::new(
-        Network::signet(),
-        std::path::PathBuf::from("/nonexistent/.cookie"),
-    );
-    let mut m = twin();
-    two_seeds(&app, &mut m);
-    let seeds = m.build_seeds();
-    let words: Vec<String> = seeds
-        .iter()
-        .map(|s| m.seed_words(*s).unwrap().title)
-        .collect();
-    all_shown(&app, &words);
-    let titles: Vec<String> = seeds.iter().map(|s| m.seed_title(*s)).collect();
-    // Each block, in order: title, Letter, pills, help, the words disclosure.
-    for (i, s) in seeds.iter().enumerate() {
-        assert_eq!(count(&app, &words[i]), 1);
-        let w = m.seed_words(*s).unwrap();
-        // Closed at first: the flip text and the lines are not drawn.
-        assert!(!has_label(&app, m.seed_letter_help()), "open at first");
-        assert!(!has_label(&app, &w.lines[0]));
-        assert!(top(&app, &titles[i]) < top(&app, &words[i]));
-    }
-    // The letter table once, under the first block, after its disclosure.
-    assert_eq!(count(&app, "Show the letter table"), 1);
-    assert!(top(&app, &words[0]) < top(&app, "Show the letter table"));
-    assert!(top(&app, "Show the letter table") < top(&app, &titles[1]));
-    // Open: the flip text and 128 lines; a letter change redraws it, still open.
-    click(&app, &format!("How seed labels work — {}", words[0]), 0);
-    let w = m.seed_words(seeds[0]).unwrap();
-    assert!(has_label(&app, m.seed_letter_help()));
-    assert_eq!(w.lines.len(), 128);
-    all_shown(&app, &w.lines);
-    by_role(&app, "D", AccessibleRole::Tab)[0].invoke_accessible_default_action();
-    assert!(m.set_seed_letter(seeds[0], 'D'));
-    let w = m.seed_words(seeds[0]).unwrap();
-    assert_eq!(
-        w.title,
-        format!("{}’s backup label: Seed D", m.person_title(seeds[0].person))
-    );
-    assert!(has_label(&app, &w.title));
-    assert!(has_label(&app, m.seed_letter_help()));
-    all_shown(&app, &w.lines);
-    click(&app, &format!("How seed labels work — {}", w.title), 0);
-    assert!(!has_label(&app, m.seed_letter_help()));
-    assert!(!has_label(&app, &w.lines[0]));
-    seeds_drawn(&app, &m, &node);
-    // W2-2 to W2-4: each block's four radios, the root and the plates (the new
-    // sections), and a radio pressed makes the seed another way.
-    for make in menu::seeds::Make::RADIOS {
-        assert_eq!(count(&app, make.label()), 2, "{}", make.label());
-    }
-    let (root, plates) = (m.root_section().unwrap(), m.plates_section().unwrap());
-    all_shown(
-        &app,
-        &[root.line.clone(), root.hint, plates.line, plates.hint],
-    );
-    // No seed is made elsewhere yet, so "Make each seed" is not drawn.
-    assert!(
-        !has_label(&app, "Make each seed"),
-        "drawn with no record seed"
-    );
-    click(&app, menu::seeds::Make::Record.label(), 0);
-    assert!(m.set_seed_make(seeds[0], menu::seeds::Make::Record));
-    let root = m.root_section().unwrap();
-    seeds_drawn(&app, &m, &node);
-    all_shown(&app, &[root.line.clone(), "Make each seed".to_owned()]);
-    assert_eq!(
-        root.line,
-        "Root 1 (Creator, Creator) grows the seeds with letters C."
-    );
-}
-
 /// Alice's Everyday refuge on both sides: a seed with one seat.
 fn one_seed_state(app: &AppWindow) -> CreateModel {
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(app);
     b.invoke_press_offer(0);
     let mut m = twin();
     assert!(m.open_step(3));
+    common::drop_empty_refuges(app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     m.offer_press(Offer::Everyday).unwrap();
     m
 }
@@ -792,9 +640,7 @@ fn s4p_mint_on_screen() {
     );
     assert!(b.invoke_open_step(4));
     common::records_everywhere(&app);
-    for seed in m.build_seeds() {
-        m.set_seed_make(seed, menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     assert!(b.invoke_open_step(5));
     assert!(m.open_step(5));
     let sum = m
@@ -932,6 +778,12 @@ fn s2_editor_values_on_screen() {
     }
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_press_offer(0);
     let r = m.offer_press(Offer::Everyday).unwrap();
     let e = m.paths(r)[0];
@@ -1054,6 +906,12 @@ fn s4c_path_buttons_spoken() {
     m.tick_role(h, Role::Heir, true);
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_press_offer(0);
     let r1 = m.offer_press(Offer::Everyday).unwrap();
     b.invoke_press_offer(1);
@@ -1112,6 +970,12 @@ fn s4c_stepper_buttons_spoken() {
     }
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     // A Decaying multisig of all three people, in a Vault.
     click(&app, menu::ADD_REFUGE_HERE, 2);
     let v = m.add_refuge(Band::Vault).unwrap();
@@ -1267,6 +1131,7 @@ fn s4_close_bmo_seat_step_path_line() {
     let app = open_bmo(&sc);
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
     b.invoke_press_offer(0);
     assert!(b.invoke_open_step(4));
     settle(&app);
@@ -1348,6 +1213,12 @@ fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view:
     m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_add_refuge(0);
     let e = m.add_refuge(Band::Everyday).unwrap();
     s6_path(app, &mut m, e, &[a], PathKind::Multisig, None);
@@ -1359,9 +1230,7 @@ fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view:
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
     common::records_everywhere(app);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
@@ -1599,6 +1468,12 @@ fn hot_cold_tick_on_screen_mints() {
     m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     b.invoke_add_refuge(0);
     let e = m.add_refuge(Band::Everyday).unwrap();
     s6_path(&app, &mut m, e, &[a], PathKind::Multisig, None);
@@ -1617,9 +1492,7 @@ fn hot_cold_tick_on_screen_mints() {
     assert!(b.invoke_open_step(4));
     assert!(m.open_step(4));
     common::records_everywhere(&app);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
@@ -1750,6 +1623,7 @@ fn stop_8_bmo_editor_field_during_mint() {
     assert!(!b.get_inputs_enabled(), "inputs editable during the Mint");
     // Back to step 3 while the Mint runs: the editor is still open.
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
     let input = || {
         ElementHandle::find_by_accessible_label(&app, LABEL)
             .find(|e| e.type_name().as_deref() == Some("TextInput"))
@@ -1898,6 +1772,7 @@ fn refuge_name_fields_follow_their_rows() {
     let app = open_bmo(&sc);
     let b = app.global::<CreateBridge>();
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
     for _ in 0..3 {
         b.invoke_add_refuge(0);
     }
@@ -1981,6 +1856,7 @@ fn stop_8_bmo_sweep() {
     assert!(!b.get_inputs_enabled(), "inputs editable during the Mint");
     // Back to step 3 while the Mint runs: the editor is still open.
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
 
     let live_now = |app: &AppWindow| {
         let mut live = Vec::new();
@@ -2040,6 +1916,12 @@ fn unit_switch_empties_typed_decay_wait() {
     }
     assert!(b.invoke_open_step(3));
     assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
     click(&app, menu::ADD_REFUGE_HERE, 2);
     let v = m.add_refuge(Band::Vault).unwrap();
     click(&app, menu::ADD_FIRST_PATH, 0);
@@ -2076,9 +1958,7 @@ fn unit_switch_empties_typed_decay_wait() {
     assert!(m.open_step(4));
     settle(&app);
     common::records_everywhere(&app);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     for s in 0..m.seat_count() {
         let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
         b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
@@ -2095,6 +1975,7 @@ fn unit_switch_empties_typed_decay_wait() {
     assert!(app.global::<NodeBridge>().get_job_running(), "no Mint job");
     // Back to step 3 while the Mint runs: the editor is still open.
     assert!(b.invoke_open_step(3));
+    common::drop_empty_refuges(&app);
     let enabled = ElementHandle::find_by_accessible_label(&app, LABEL)
         .find(|e| e.type_name().as_deref() == Some("TextInput"))
         .unwrap()
@@ -2341,17 +2222,17 @@ fn bmo_steps_texts_do_not_overlap_narrow() {
 #[test]
 fn add_another_named_preset_from_the_start_screen() {
     use slint::Model;
+    // SH-1: a second preset card adds its refuge to the Start page beside the first (the old
+    // "Add another preset" disclosure is gone); pressing an added card takes its refuge off.
     let app = open_bmo(&script());
     let b = app.global::<CreateBridge>();
+    common::drop_empty_refuges(&app);
     b.invoke_choose_preset("owner-heir".into());
-    by_label(&app, "Add another preset").invoke_accessible_default_action();
-    let choice = b.get_extra_choices().row_data(0).unwrap();
-    let check = || by_role(&app, &choice.label, AccessibleRole::Checkbox)[0].clone();
-    check().invoke_accessible_default_action();
-    assert_eq!(check().accessible_checked(), Some(true));
+    b.invoke_choose_preset("2of3-heir".into());
     assert!(b.invoke_open_step(2));
     assert_eq!(b.get_seats().row_count(), 5);
     assert!(b.invoke_open_step(1));
-    check().invoke_accessible_default_action();
+    b.invoke_choose_preset("2of3-heir".into());
+    assert!(b.invoke_open_step(2));
     assert_eq!(b.get_seats().row_count(), 2);
 }

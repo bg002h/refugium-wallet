@@ -142,14 +142,11 @@ pub fn address_restore_set_index0() -> AddressRequest {
     }
 }
 
-/// W2-26 (class rule): make every seed of the Build my own model on the record
-/// route (W2-S-00, "Made elsewhere"), so a test that types key records keeps
-/// doing so; call it after the people and paths are in place.
+/// RW-1 (SH-4): no seed is made elsewhere now; the call opens the key fields to typed records (the
+/// test seam standing for the hand-back read) so a test of the Mint page keeps its shape.
 #[allow(dead_code)]
 pub fn records_everywhere(m: &mut refugium_view::create::CreateModel) {
-    for s in m.build_seeds() {
-        m.set_seed_make(s, refugium_view::create::menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
 }
 
 /// H-11: `choose_preset` now fills step 2's People (one row per participant
@@ -164,7 +161,7 @@ pub trait BarePreset {
 
 impl BarePreset for refugium_view::create::CreateModel {
     fn choose_preset_bare(&mut self, name: &str) -> bool {
-        let ok = self.choose_preset(name);
+        let ok = self.start_toggle_preset(name).is_ok();
         for id in self.participants().into_iter().skip(1) {
             self.remove_participant(id);
         }

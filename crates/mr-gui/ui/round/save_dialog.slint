@@ -40,6 +40,7 @@ export global SaveLoadBridge {
     in-out property <string> open-from;
     in-out property <string> open-password;
     in property <string> open-message;
+    in property <bool> open-old-draft;
     in property <bool> open-busy;
     // H-2: Continue's rebuild runs (T30's buttons wait): the working line shows.
     in property <bool> reopen-busy;
@@ -76,6 +77,7 @@ export global SaveLoadBridge {
     callback save-cancel();
     callback open-press();
     callback open-cancel();
+    callback open-start-new();
     // A job ended on its worker thread (Rust drains its channel).
     callback job-ended();
     // The shell left the start screen: a closed list's T20 goes (SL-5).
@@ -302,6 +304,10 @@ export component SlOpenDialog inherits Modal {
                 label: "Go back";
                 enabled: !SaveLoadBridge.open-busy;
                 clicked => { SaveLoadBridge.open-cancel(); }
+            }
+            if SaveLoadBridge.open-old-draft: open-start-new := IceButton {
+                label: "Start a new Refugium";
+                clicked => { SaveLoadBridge.open-start-new(); }
             }
         }
         if SaveLoadBridge.open-message != "": SelectableNotice { text: SaveLoadBridge.open-message; in-page: false; }

@@ -474,13 +474,9 @@ impl CreateModel {
         Some(v)
     }
 
-    /// Whether the entry's step 9 is the one shown: preset step 9, Build my own step 10 hold the
-    /// same page after Register signers.
+    /// The step that holds the first address page, after Register signers.
     pub fn first_address_step(&self) -> u8 {
-        match self.entry {
-            Entry::Preset => 9,
-            Entry::BuildMyOwn => 10,
-        }
+        10
     }
 }
 

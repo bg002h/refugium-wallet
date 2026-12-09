@@ -19,16 +19,12 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::create::menu::path::PathKind;
-use refugium_view::create::menu::seeds::Make;
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::fixtures;
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
-/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
-const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
-const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
 
 fn now() -> u64 {
@@ -115,29 +111,10 @@ fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<Element
 /// UI §8.3's example, minted through the screens' callbacks.
 fn minted_preset(sc: &ScriptedCore) -> (AppWindow, Installed) {
     let (app, installed) = open_create(sc);
+    common::plane_preset_example(&app, &installed.create);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
     settle(&app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5));
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
     by_role(&app, AccessibleRole::Button, "Mint")
         .unwrap()
@@ -169,23 +146,17 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 /// Multisig and Bob as Primary heir, every key a record.
 fn bmo_ready(m: &mut CreateModel) {
     const W: [&str; 7] = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"];
-    assert!(m.choose_build_my_own());
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
     let b = person(m, "Bob", &[Role::Heir]);
     let v = m.add_refuge(Band::Vault).unwrap();
     add_path(m, v, &[a], PathKind::Multisig);
     add_path(m, v, &[b], PathKind::PrimaryHeir);
-    for s in m.build_seeds() {
-        m.set_seed_make(s, Make::Record);
-    }
+    m.type_keys_by_hand();
     for s in 0..m.seat_count() {
         assert!(!m.edit_key(s, menu_records::record(W[s % 7], s as u32)));
     }
     m.set_sibling_tick(true);
-    for c in m.first_word_checks() {
-        m.set_first_word_tick(c.letter, true);
-    }
 }
 
 // ---- phase B rows ----------------------------------------------------------------
@@ -195,11 +166,11 @@ fn c69_engrave_list() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
-    b.invoke_toggle_card_check(true);
     assert!(b.invoke_open_step(6));
+    b.invoke_toggle_card_check(true);
+    assert!(b.invoke_open_step(7));
     settle(&app);
-    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 6 OF 9");
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 7 OF 10");
     assert_eq!(b.get_page_title(), "Engrave");
     assert!(shows_line(&app, b.get_page_intro().as_str()));
     // One group per kit, in kit order; a row per MR1 and MK1 card (E6-3 item 5); none for MS1.
@@ -268,7 +239,7 @@ fn c69_engrave_list() {
     )
     .unwrap();
     assert_eq!(again.accessible_checked(), Some(true));
-    assert!(!b.invoke_open_step(7), "step 7 waits for the other ticks");
+    assert!(!b.invoke_open_step(8), "step 7 waits for the other ticks");
     // Step 7 opens only after every counted tick and a Part 4 choice.
     for g in b.get_engrave_groups().iter() {
         for r in g.rows.iter() {
@@ -278,10 +249,10 @@ fn c69_engrave_list() {
     for r in b.get_engrave_seed_rows().iter() {
         b.invoke_toggle_seed(r.kit, r.name.clone(), true);
     }
-    assert!(!b.invoke_open_step(7), "step 7 waits for the Part 4 choice");
+    assert!(!b.invoke_open_step(8), "step 7 waits for the Part 4 choice");
     b.invoke_choose_end(1);
     assert!(
-        b.invoke_open_step(7),
+        b.invoke_open_step(8),
         "every counted tick and a Part 4 choice"
     );
 }
@@ -354,7 +325,7 @@ fn c69_step5_card_check_shown() {
         .create
         .with_model(&app, |m| m.step5().unwrap().card_check)
         .expect("a card check");
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     settle(&app);
     assert!(b.get_card_check_shown());
     assert_eq!(b.get_card_check_heading().as_str(), cc.heading);
@@ -371,13 +342,13 @@ fn c69_step5_card_check_shown() {
         assert!(shows_line(&app, l), "role table line not shown: {l}");
     }
     assert!(shows_line(&app, refugium_view::create::CARD_CHECK_NOTE));
-    assert!(!b.invoke_open_step(6), "Engrave waits for the card check");
+    assert!(!b.invoke_open_step(7), "Engrave waits for the card check");
     by_role(&app, AccessibleRole::Checkbox, &cc.tick_name)
         .expect("the card-check tick")
         .invoke_accessible_default_action();
     settle(&app);
     assert!(b.get_card_check_ticked());
-    assert!(b.invoke_open_step(6), "the tick opens Engrave");
+    assert!(b.invoke_open_step(7), "the tick opens Engrave");
 }
 
 #[test]
@@ -404,7 +375,7 @@ fn c69_card_check_row_shown() {
             .expect("a card-check row");
         (row.role_table, row.line)
     });
-    assert!(b.invoke_open_step(7));
+    assert!(b.invoke_open_step(8));
     settle(&app);
     assert_eq!(b.get_page_title(), "Closing sitting");
     let rows: Vec<_> = b.get_closing_rows().iter().collect();
@@ -440,7 +411,7 @@ fn open_step8(app: &AppWindow, installed: &Installed) {
             m.set_seed_ticked(r.kit, &r.name, true);
         }
         m.set_end_choice(late::EndChoice::Wiped);
-        assert!(m.open_step(7));
+        assert!(m.open_step(8));
         for row in m.spot_rows() {
             for (i, rg) in row.ranges.iter().enumerate() {
                 let want = late::range_chars(&row.string, rg.first);
@@ -450,7 +421,7 @@ fn open_step8(app: &AppWindow, installed: &Installed) {
         for r in m.closing_checklist().0 {
             m.set_closing_tick(&r.line, true);
         }
-        assert!(m.open_step(8), "step 8 opens");
+        assert!(m.open_step(9), "Register signers opens");
     });
 }
 
@@ -668,8 +639,8 @@ fn c69_ticks_saved_reopen() {
         m.apply_step_record(Some(&bytes));
         assert!(m.open_step(m.continue_step(Some(&bytes))));
     });
-    assert_eq!(b.get_step(), 8);
-    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 8 OF 9");
+    assert_eq!(b.get_step(), 9);
+    assert_eq!(b.get_kicker(), "CREATE A REFUGIUM · STEP 9 OF 10");
     let seats: Vec<(bool, bool)> = b
         .get_register_seats()
         .iter()
@@ -678,11 +649,11 @@ fn c69_ticks_saved_reopen() {
     assert_eq!(seats, [(true, false), (false, true)]);
     assert_eq!(b.get_register_wallet_line().to_string(), name, "e is kept");
     // Part 1's ticks and the Part 4 choice are as saved.
-    assert!(b.invoke_open_step(6));
+    assert!(b.invoke_open_step(7));
     assert!(b.get_engrave_seed_rows().iter().all(|r| r.ticked));
     assert_eq!(b.get_engrave_end(), 1);
     // Steps 1 to 5 are read-only and show T-CE-25 at their top.
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     assert!(!b.get_inputs_enabled());
     assert_eq!(
         b.get_live_note(),
@@ -773,7 +744,7 @@ fn open_step9(sc: &ScriptedCore) -> (AppWindow, Installed, Recording) {
     }
     installed
         .create
-        .with_model(&app, |m| assert!(m.open_step(9)));
+        .with_model(&app, |m| assert!(m.open_step(10)));
     sc.reply(
         Method::GetBlockchainInfo,
         json!({
@@ -1074,7 +1045,7 @@ fn u10_physical_scanner_keeps_focus_and_counts_only_readback() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let read = app.global::<KitReadbackBridge>();
@@ -1130,7 +1101,7 @@ fn readback_hides_screen_qr() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let read = app.global::<KitReadbackBridge>();
@@ -1154,7 +1125,7 @@ fn readback_shows_hint_line() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let read = app.global::<KitReadbackBridge>();
@@ -1172,7 +1143,7 @@ fn readback_hides_an_already_open_screen_qr() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let read = app.global::<KitReadbackBridge>();
@@ -1196,7 +1167,7 @@ fn s2_red_kit_qr_encodes_the_record_text() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let rows = b.get_public_kit_rows();
@@ -1242,7 +1213,7 @@ fn s2_red_leaving_create_closes_the_open_kit_and_its_readback() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let read = app.global::<KitReadbackBridge>();
@@ -1267,7 +1238,7 @@ fn s2_red_editing_the_wallet_closes_the_open_kit() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     assert!(b.get_public_kit_open());
@@ -1286,7 +1257,7 @@ fn walk1205_p2_kit_file_name_drops_the_repeated_token() {
     let sc = script();
     let (app, _installed) = minted_preset(&sc);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(5));
+    assert!(b.invoke_open_step(6));
     b.invoke_open_public_kit(0);
     settle(&app);
     let path = b.get_public_kit_file();

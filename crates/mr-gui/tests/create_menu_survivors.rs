@@ -202,6 +202,6 @@ fn gui_surv_bmo_executor_mode_line() {
 }
 fn twin() -> CreateModel {
     let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
+    m.start_build_my_own().unwrap();
     m
 }

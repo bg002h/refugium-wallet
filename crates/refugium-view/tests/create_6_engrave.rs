@@ -35,8 +35,8 @@ fn extras_minted() -> CreateModel {
     checked(extras_unchecked())
 }
 use refugium_view::create::late::{
-    CutCard, EndChoice, EngraveRow, PlateSource, SeedRow, cut_payloads, engrave_groups,
-    kit_complete_line, payload_digest, plan_text, seed_rows,
+    EndChoice, EngraveRow, PlateSource, SeedRow, engrave_groups, kit_complete_line, payload_digest,
+    plan_text, seed_rows,
 };
 use refugium_view::create::{CreateModel, RailStatus};
 
@@ -48,77 +48,6 @@ fn card_rows(m: &CreateModel) -> Vec<EngraveRow> {
         .into_iter()
         .flat_map(|g| g.rows)
         .collect()
-}
-
-#[test]
-fn c6e_rows_per_card() {
-    let mut m = preset_minted();
-    let rows = card_rows(&m);
-    let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
-    assert_eq!(
-        titles,
-        [
-            "Ann's kit, the card",
-            "Ann's kit, key P",
-            "Ben's kit, the card",
-            "Ben's kit, key B",
-        ]
-    );
-    // Key P's two strings are one row; ticking it adds both to "engraved".
-    let key_p = &rows[1];
-    assert_eq!(
-        key_p.strings.iter().map(String::len).collect::<Vec<_>>(),
-        [111, 108]
-    );
-    assert_eq!(key_p.string, key_p.strings[0]);
-    assert!(!m.row_ticked(key_p));
-    m.set_card_engraved(key_p.kit, &key_p.string, true);
-    assert!(m.row_ticked(key_p));
-    let saved = m.step_record().unwrap().engraved;
-    for s in &key_p.strings {
-        assert!(saved.contains(&(key_p.kit, s.clone())), "{s}");
-    }
-    assert_eq!(saved.len(), 2, "only the card's strings are ticked");
-    // One tick each: ticking one row leaves the others unticked.
-    for r in rows.iter().filter(|r| r.string != key_p.string) {
-        assert!(!m.row_ticked(r), "{}", r.title);
-    }
-    // No Part 3 title holds the word "plate".
-    assert!(rows.iter().all(|r| !r.title.contains("plate")));
-    assert_eq!(
-        rows[1].tick_name(),
-        "Ann's kit, key P, Engraved",
-        "the tick's accessible name"
-    );
-}
-
-#[test]
-fn c6e_card_copies() {
-    let mut m = preset_minted();
-    let rows = card_rows(&m);
-    let numbers: Vec<(usize, usize)> = rows.iter().map(|r| (r.card_no, r.of)).collect();
-    assert_eq!(numbers, [(1, 4), (2, 4), (3, 4), (4, 4)]);
-    let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
-    assert_eq!(
-        titles,
-        [
-            "Ann's kit, the card",
-            "Ann's kit, key P",
-            "Ben's kit, the card",
-            "Ben's kit, key B",
-        ]
-    );
-    // The two card copies are cards 1 and 3: the same strings, each its own row and tick.
-    assert_eq!(rows[0].strings, rows[2].strings);
-    assert_ne!(rows[0].kit, rows[2].kit);
-    m.set_card_engraved(rows[0].kit, &rows[0].string, true);
-    assert!(m.row_ticked(&rows[0]));
-    assert!(!m.row_ticked(&rows[2]), "Ben's copy is its own tick");
-    m.set_card_engraved(rows[2].kit, &rows[2].string, true);
-    assert!(m.row_ticked(&rows[2]));
-    m.set_card_engraved(rows[0].kit, &rows[0].string, false);
-    assert!(!m.row_ticked(&rows[0]));
-    assert!(m.row_ticked(&rows[2]));
 }
 
 /// Tick every counted row of Parts 1 and 3 of `m` (the helper tick_all of E6-15 does this and
@@ -227,43 +156,6 @@ fn c6ep_hint_no_holder() {
 }
 
 #[test]
-fn c6e_seed_rows_count() {
-    let mut m = preset_minted();
-    assert_eq!(
-        refugium_view::create::END_WIPED,
-        "wipe payload written; SeedHammer unplugged and in your custody"
-    );
-    let seeds = m.seed_rows();
-    assert_eq!(
-        seeds.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(),
-        ["Seed B plate, Ann's kit", "Seed P plate, Ben's kit"]
-    );
-    for r in card_rows(&m) {
-        m.set_card_engraved(r.kit, &r.string, true);
-    }
-    m.set_end_choice(EndChoice::Wiped);
-    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
-    // Every Part 3 row ticked and T-KE-27 chosen, no Part 1 row ticked: not done.
-    assert_eq!(m.rail()[5].status, RailStatus::None);
-    // One Part 1 row unticked: step 6 not done and step 7 locked.
-    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, true);
-    assert!(m.seed_rows()[0].ticked && !m.seed_rows()[1].ticked);
-    assert_ne!(m.rail()[5].status, RailStatus::Done);
-    assert!(!m.open_step(7), "step 7 is locked");
-    // Ticking it makes step 6 done.
-    m.set_seed_ticked(seeds[1].kit, &seeds[1].name, true);
-    assert_eq!(m.rail()[5].status, RailStatus::Done);
-    assert!(m.open_step(7));
-    // No Part 4 choice: not done.
-    let mut m2 = preset_minted();
-    tick_counted(&mut m2);
-    assert_eq!(m2.end_choice(), None);
-    assert_ne!(m2.rail()[5].status, RailStatus::Done, "no Part 4 choice");
-    m2.set_end_choice(EndChoice::Failed);
-    assert_eq!(m2.rail()[5].status, RailStatus::Done);
-}
-
-#[test]
 fn c6e_extra_plates_listed() {
     let mut m = extras_minted();
     let groups = m.engrave_list().unwrap().unwrap();
@@ -301,101 +193,6 @@ fn c6e_extra_plates_listed() {
     assert_eq!(
         m.rail()[m.first_late_step() as usize - 1].status,
         RailStatus::Done
-    );
-}
-
-#[test]
-fn c6e_untick_clears_end() {
-    let mut m = preset_minted();
-    tick_counted(&mut m);
-    m.set_end_choice(EndChoice::Wiped);
-    assert_eq!(m.rail()[5].status, RailStatus::Done);
-    // A Part 3 row unticked: no Part 4 choice, step 6 not done.
-    let rows = card_rows(&m);
-    m.set_card_engraved(rows[3].kit, &rows[3].string, false);
-    assert_eq!(m.end_choice(), None);
-    assert_ne!(m.rail()[5].status, RailStatus::Done);
-    // T-KE-27 chosen with card 4 unticked, then card 4 ticked: no Part 4 choice.
-    m.set_end_choice(EndChoice::Wiped);
-    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
-    m.set_card_engraved(rows[3].kit, &rows[3].string, true);
-    assert_eq!(m.end_choice(), None);
-    assert_ne!(m.rail()[5].status, RailStatus::Done);
-    // A Part 1 row unticked keeps the choice.
-    m.set_end_choice(EndChoice::Wiped);
-    let seeds = m.seed_rows();
-    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, false);
-    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
-    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, true);
-    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
-}
-
-#[test]
-fn c6e_step_record_keys() {
-    let mut m = preset_minted();
-    m.set_md1(true);
-    assert!(m.md1_on(), "no Part 3 row is ticked: the switch turns on");
-    tick_counted(&mut m);
-    m.set_end_choice(EndChoice::Failed);
-    let rec = m.step_record().unwrap();
-    assert_eq!(
-        rec.seeds,
-        [
-            (Some(0), "seed B".to_owned()),
-            (Some(1), "seed P".to_owned())
-        ]
-    );
-    assert!(rec.md1);
-    assert_eq!(rec.end, Some(EndChoice::Failed));
-    let v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
-    assert_eq!(
-        v["seeds"],
-        serde_json::json!([[0, "seed B"], [1, "seed P"]])
-    );
-    assert_eq!(v["md1"], serde_json::json!(true));
-    assert_eq!(v["end"], serde_json::json!("failed"));
-    // The record reads back.
-    let back = refugium_view::create::late::StepRecord::from_bytes(&rec.to_bytes()).unwrap();
-    assert_eq!(back, rec);
-    // "wiped" is T-KE-27's key; a phone wallet seed's plate is [null, "hot <C>"].
-    let mut m = preset_minted();
-    m.set_end_choice(EndChoice::Wiped);
-    let v: serde_json::Value =
-        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
-    assert_eq!(v["end"], serde_json::json!("wiped"));
-    // A record without the three keys reopens with Part 1 unticked, md1 off, no choice and
-    // step 6 not done.
-    let mut v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
-    for k in ["seeds", "md1", "end"] {
-        v.as_object_mut().unwrap().remove(k);
-    }
-    let old = serde_json::to_vec(&v).unwrap();
-    let mut m2 = preset_minted();
-    m2.apply_step_record(Some(&old));
-    assert!(m2.seed_rows().iter().all(|r| !r.ticked));
-    assert!(!m2.md1_on());
-    assert_eq!(m2.end_choice(), None);
-    assert_ne!(m2.rail()[5].status, RailStatus::Done);
-    // And the record with the keys reopens as saved.
-    let mut m3 = preset_minted();
-    m3.apply_step_record(Some(&rec.to_bytes()));
-    assert!(m3.seed_rows().iter().all(|r| r.ticked));
-    assert!(m3.md1_on());
-    assert_eq!(m3.end_choice(), Some(EndChoice::Failed));
-}
-
-#[test]
-fn c6e_handshake_line() {
-    let m = preset_minted();
-    let got: Vec<String> = card_rows(&m).into_iter().map(|r| r.handshake).collect();
-    assert_eq!(
-        got,
-        [
-            "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s",
-            "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq",
-            "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s",
-            "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq",
-        ]
     );
 }
 
@@ -594,6 +391,344 @@ fn c6e_payload_digest() {
     );
 }
 
+/// The k-th distinct public string of 96 characters: `mk1` and bech32 characters only.
+fn s96(prefix: &str, k: usize) -> String {
+    const CHARSET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let mut tail = String::new();
+    let mut n = k;
+    for _ in 0..4 {
+        tail.push(char::from(CHARSET[n % 32]));
+        n /= 32;
+    }
+    format!("{prefix}{tail}{}", "q".repeat(96 - prefix.len() - 4))
+}
+
+/// A plate source with `n` distinct mk1 strings of 96 characters for each seat.
+fn many_plates(n: usize, seat1: usize) -> Plates {
+    let seat = |j: usize, n: usize| {
+        let strings: Vec<String> = (0..n).map(|i| s96("mk1", j * 1000 + i)).collect();
+        format!("@{j}={}", strings.join(" "))
+    };
+    Plates(vec![seat(0, n), seat(1, seat1)])
+}
+
+#[test]
+fn c6ep_resume_line_y_gt1() {
+    use std::sync::Arc;
+    let mut m = preset_minted();
+    m.set_plate_source(Arc::new(many_plates(150, 150)));
+    let rows = card_rows(&m);
+    for r in &rows[..2] {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    assert_eq!(
+        m.resume_line().as_deref(),
+        Some(
+            "Next: kit payload 2, card 1 of 2, Ben's kit, the card. On the SeedHammer, with kit payload 2 loaded, start at card 1."
+        )
+    );
+}
+
+/// Step 7 opened on `m` with every counted row ticked and T-KE-27 chosen.
+fn open_step7(m: &mut CreateModel) {
+    tick_counted(m);
+    m.set_end_choice(EndChoice::Wiped);
+    assert!(m.open_step(m.first_late_step() + 1), "step 7 opens");
+}
+
+#[test]
+fn c6e_spot_blocks_per_string() {
+    // One block per string of each Part 3 card, in engraving order; an extra mk1 card's titled
+    // "Extra mk1 plate for seat @0, string 1 of <m>".
+    let mut m = extras_minted();
+    let cards = card_rows(&m);
+    open_step7(&mut m);
+    let blocks = m.spot_rows();
+    let want: Vec<(usize, String)> = cards
+        .iter()
+        .flat_map(|r| r.strings.iter().map(|s| (r.kit, s.clone())))
+        .collect();
+    let got: Vec<(usize, String)> = blocks.iter().map(|v| (v.kit, v.string.clone())).collect();
+    assert_eq!(got, want);
+    for (i, seat) in [0usize, 1].iter().enumerate() {
+        let extra = cards
+            .iter()
+            .find(|r| r.title == format!("Extra mk1 plate for seat @{seat}"))
+            .unwrap();
+        let n = extra.strings.len();
+        for (j, s) in extra.strings.iter().enumerate() {
+            let v = blocks.iter().find(|v| &v.string == s).unwrap();
+            assert_eq!(
+                v.title,
+                format!("Extra mk1 plate for seat @{seat}, string {} of {n}", j + 1),
+                "extra {i}"
+            );
+        }
+    }
+    // The md1 card unticked has none.
+    let mut m = preset_minted();
+    m.set_md1(true);
+    open_step7(&mut m);
+    let md1 = card_rows(&m).pop().unwrap();
+    assert!(md1.md1);
+    let blocks = m.spot_rows();
+    assert_eq!(blocks.len(), 6);
+    assert!(blocks.iter().all(|v| !md1.strings.contains(&v.string)));
+}
+
+#[test]
+fn c6ep_md1_string_title() {
+    // The md1 card ticked has a block per string, titled T-KE-33.
+    let mut m = preset_minted();
+    m.set_md1(true);
+    tick_counted(&mut m);
+    let md1 = card_rows(&m).pop().unwrap();
+    m.set_card_engraved(md1.kit, &md1.string, true);
+    m.set_end_choice(EndChoice::Wiped);
+    assert!(m.open_step(m.first_late_step() + 1));
+    let n = md1.strings.len();
+    for (i, s) in md1.strings.iter().enumerate() {
+        let v = m.spot_rows().into_iter().find(|v| &v.string == s).unwrap();
+        assert_eq!(
+            v.title,
+            format!("The (0, 0) md1 card, string {} of {n}", i + 1)
+        );
+    }
+}
+
+#[test]
+fn c6e_plan_saved_line_stale() {
+    // T-KE-12 shows only while the saved plan's digest still equals the payload's.
+    let dir = std::env::temp_dir().join(format!("c6e-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("plan.txt");
+    let mut m = preset_minted();
+    assert_eq!(
+        m.save_plan(1, &path, false),
+        refugium_view::create::SaveResult::Saved
+    );
+    assert!(m.payloads()[0].saved.is_some(), "T-KE-12 after the save");
+    m.set_md1(true);
+    assert!(m.md1_on());
+    assert!(
+        m.payloads()[0].saved.is_none(),
+        "the md1 card changed the records: the saved plan is stale"
+    );
+    m.set_md1(false);
+    assert!(m.payloads()[0].saved.is_some(), "same digest again");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// restored imports (RW-1 port)
+use refugium_view::create::late::CutCard;
+use refugium_view::create::late::cut_payloads;
+
+// ---- restored from 12e93ea5 (RW-1 port) ----
+
+#[test]
+fn c6e_rows_per_card() {
+    let mut m = preset_minted();
+    let rows = card_rows(&m);
+    let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Ann's kit, the card",
+            "Ann's kit, key P",
+            "Ben's kit, the card",
+            "Ben's kit, key B",
+        ]
+    );
+    // Key P's two strings are one row; ticking it adds both to "engraved".
+    let key_p = &rows[1];
+    assert_eq!(
+        key_p.strings.iter().map(String::len).collect::<Vec<_>>(),
+        [111, 108]
+    );
+    assert_eq!(key_p.string, key_p.strings[0]);
+    assert!(!m.row_ticked(key_p));
+    m.set_card_engraved(key_p.kit, &key_p.string, true);
+    assert!(m.row_ticked(key_p));
+    let saved = m.step_record().unwrap().engraved;
+    for s in &key_p.strings {
+        assert!(saved.contains(&(key_p.kit, s.clone())), "{s}");
+    }
+    assert_eq!(saved.len(), 2, "only the card's strings are ticked");
+    // One tick each: ticking one row leaves the others unticked.
+    for r in rows.iter().filter(|r| r.string != key_p.string) {
+        assert!(!m.row_ticked(r), "{}", r.title);
+    }
+    // No Part 3 title holds the word "plate".
+    assert!(rows.iter().all(|r| !r.title.contains("plate")));
+    assert_eq!(
+        rows[1].tick_name(),
+        "Ann's kit, key P, Engraved",
+        "the tick's accessible name"
+    );
+}
+
+#[test]
+fn c6e_card_copies() {
+    let mut m = preset_minted();
+    let rows = card_rows(&m);
+    let numbers: Vec<(usize, usize)> = rows.iter().map(|r| (r.card_no, r.of)).collect();
+    assert_eq!(numbers, [(1, 4), (2, 4), (3, 4), (4, 4)]);
+    let titles: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Ann's kit, the card",
+            "Ann's kit, key P",
+            "Ben's kit, the card",
+            "Ben's kit, key B",
+        ]
+    );
+    // The two card copies are cards 1 and 3: the same strings, each its own row and tick.
+    assert_eq!(rows[0].strings, rows[2].strings);
+    assert_ne!(rows[0].kit, rows[2].kit);
+    m.set_card_engraved(rows[0].kit, &rows[0].string, true);
+    assert!(m.row_ticked(&rows[0]));
+    assert!(!m.row_ticked(&rows[2]), "Ben's copy is its own tick");
+    m.set_card_engraved(rows[2].kit, &rows[2].string, true);
+    assert!(m.row_ticked(&rows[2]));
+    m.set_card_engraved(rows[0].kit, &rows[0].string, false);
+    assert!(!m.row_ticked(&rows[0]));
+    assert!(m.row_ticked(&rows[2]));
+}
+
+#[test]
+fn c6e_seed_rows_count() {
+    let mut m = preset_minted();
+    assert_eq!(
+        refugium_view::create::END_WIPED,
+        "wipe payload written; SeedHammer unplugged and in your custody"
+    );
+    let seeds = m.seed_rows();
+    assert_eq!(
+        seeds.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(),
+        ["Seed B plate, Ann's kit", "Seed P plate, Ben's kit"]
+    );
+    for r in card_rows(&m) {
+        m.set_card_engraved(r.kit, &r.string, true);
+    }
+    m.set_end_choice(EndChoice::Wiped);
+    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
+    // Every Part 3 row ticked and T-KE-27 chosen, no Part 1 row ticked: not done.
+    assert_eq!(m.rail()[6].status, RailStatus::None);
+    // One Part 1 row unticked: step 6 not done and step 7 locked.
+    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, true);
+    assert!(m.seed_rows()[0].ticked && !m.seed_rows()[1].ticked);
+    assert_ne!(m.rail()[6].status, RailStatus::Done);
+    assert!(!m.open_step(8), "step 7 is locked");
+    // Ticking it makes step 6 done.
+    m.set_seed_ticked(seeds[1].kit, &seeds[1].name, true);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    assert!(m.open_step(8));
+    // No Part 4 choice: not done.
+    let mut m2 = preset_minted();
+    tick_counted(&mut m2);
+    assert_eq!(m2.end_choice(), None);
+    assert_ne!(m2.rail()[6].status, RailStatus::Done, "no Part 4 choice");
+    m2.set_end_choice(EndChoice::Failed);
+    assert_eq!(m2.rail()[6].status, RailStatus::Done);
+}
+
+#[test]
+fn c6e_untick_clears_end() {
+    let mut m = preset_minted();
+    tick_counted(&mut m);
+    m.set_end_choice(EndChoice::Wiped);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
+    // A Part 3 row unticked: no Part 4 choice, step 6 not done.
+    let rows = card_rows(&m);
+    m.set_card_engraved(rows[3].kit, &rows[3].string, false);
+    assert_eq!(m.end_choice(), None);
+    assert_ne!(m.rail()[6].status, RailStatus::Done);
+    // T-KE-27 chosen with card 4 unticked, then card 4 ticked: no Part 4 choice.
+    m.set_end_choice(EndChoice::Wiped);
+    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
+    m.set_card_engraved(rows[3].kit, &rows[3].string, true);
+    assert_eq!(m.end_choice(), None);
+    assert_ne!(m.rail()[6].status, RailStatus::Done);
+    // A Part 1 row unticked keeps the choice.
+    m.set_end_choice(EndChoice::Wiped);
+    let seeds = m.seed_rows();
+    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, false);
+    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
+    m.set_seed_ticked(seeds[0].kit, &seeds[0].name, true);
+    assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
+}
+
+#[test]
+fn c6e_step_record_keys() {
+    let mut m = preset_minted();
+    m.set_md1(true);
+    assert!(m.md1_on(), "no Part 3 row is ticked: the switch turns on");
+    tick_counted(&mut m);
+    m.set_end_choice(EndChoice::Failed);
+    let rec = m.step_record().unwrap();
+    assert_eq!(
+        rec.seeds,
+        [
+            (Some(0), "seed B".to_owned()),
+            (Some(1), "seed P".to_owned())
+        ]
+    );
+    assert!(rec.md1);
+    assert_eq!(rec.end, Some(EndChoice::Failed));
+    let v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    assert_eq!(
+        v["seeds"],
+        serde_json::json!([[0, "seed B"], [1, "seed P"]])
+    );
+    assert_eq!(v["md1"], serde_json::json!(true));
+    assert_eq!(v["end"], serde_json::json!("failed"));
+    // The record reads back.
+    let back = refugium_view::create::late::StepRecord::from_bytes(&rec.to_bytes()).unwrap();
+    assert_eq!(back, rec);
+    // "wiped" is T-KE-27's key; a phone wallet seed's plate is [null, "hot <C>"].
+    let mut m = preset_minted();
+    m.set_end_choice(EndChoice::Wiped);
+    let v: serde_json::Value =
+        serde_json::from_slice(&m.step_record().unwrap().to_bytes()).unwrap();
+    assert_eq!(v["end"], serde_json::json!("wiped"));
+    // A record without the three keys reopens with Part 1 unticked, md1 off, no choice and
+    // step 6 not done.
+    let mut v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    for k in ["seeds", "md1", "end"] {
+        v.as_object_mut().unwrap().remove(k);
+    }
+    let old = serde_json::to_vec(&v).unwrap();
+    let mut m2 = preset_minted();
+    m2.apply_step_record(Some(&old));
+    assert!(m2.seed_rows().iter().all(|r| !r.ticked));
+    assert!(!m2.md1_on());
+    assert_eq!(m2.end_choice(), None);
+    assert_ne!(m2.rail()[6].status, RailStatus::Done);
+    // And the record with the keys reopens as saved.
+    let mut m3 = preset_minted();
+    m3.apply_step_record(Some(&rec.to_bytes()));
+    assert!(m3.seed_rows().iter().all(|r| r.ticked));
+    assert!(m3.md1_on());
+    assert_eq!(m3.end_choice(), Some(EndChoice::Failed));
+}
+
+#[test]
+fn c6e_handshake_line() {
+    let m = preset_minted();
+    let got: Vec<String> = card_rows(&m).into_iter().map(|r| r.handshake).collect();
+    assert_eq!(
+        got,
+        [
+            "Card 1 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 2 of 4: mk1, begins mk1qplq0, ends 8pfq",
+            "Card 3 of 4: mr1, begins mr1q2qyy, ends 3q0s",
+            "Card 4 of 4: mk1, begins mk1qpe88, ends yfdq",
+        ]
+    );
+}
+
 #[test]
 fn c6e_plan_refuses_non_public() {
     use refugium_view::create::SaveResult;
@@ -639,18 +774,6 @@ fn c6e_plan_refuses_non_public() {
     mode600(&path);
     assert_eq!(m.save_plan(1, &path, false), SaveResult::AskReplace);
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// The k-th distinct public string of 96 characters: `mk1` and bech32 characters only.
-fn s96(prefix: &str, k: usize) -> String {
-    const CHARSET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
-    let mut tail = String::new();
-    let mut n = k;
-    for _ in 0..4 {
-        tail.push(char::from(CHARSET[n % 32]));
-        n /= 32;
-    }
-    format!("{prefix}{tail}{}", "q".repeat(96 - prefix.len() - 4))
 }
 
 fn cut_card(kit: usize, kind: &'static str, n: usize, len: usize, tail: bool) -> CutCard {
@@ -778,35 +901,9 @@ fn c6e_payload_split() {
     m.set_card_engraved(rows[0].kit, &rows[0].string, true);
     assert_eq!(m.resume_line(), None, "no resume line");
     tick_counted(&mut m);
-    assert_ne!(m.rail()[5].status, RailStatus::Done, "no Part 4 choice yet");
+    assert_ne!(m.rail()[6].status, RailStatus::Done, "no Part 4 choice yet");
     m.set_end_choice(EndChoice::Wiped);
-    assert_eq!(m.rail()[5].status, RailStatus::Done);
-}
-
-/// A plate source with `n` distinct mk1 strings of 96 characters for each seat.
-fn many_plates(n: usize, seat1: usize) -> Plates {
-    let seat = |j: usize, n: usize| {
-        let strings: Vec<String> = (0..n).map(|i| s96("mk1", j * 1000 + i)).collect();
-        format!("@{j}={}", strings.join(" "))
-    };
-    Plates(vec![seat(0, n), seat(1, seat1)])
-}
-
-#[test]
-fn c6ep_resume_line_y_gt1() {
-    use std::sync::Arc;
-    let mut m = preset_minted();
-    m.set_plate_source(Arc::new(many_plates(150, 150)));
-    let rows = card_rows(&m);
-    for r in &rows[..2] {
-        m.set_card_engraved(r.kit, &r.string, true);
-    }
-    assert_eq!(
-        m.resume_line().as_deref(),
-        Some(
-            "Next: kit payload 2, card 1 of 2, Ben's kit, the card. On the SeedHammer, with kit payload 2 loaded, start at card 1."
-        )
-    );
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
 }
 
 #[test]
@@ -852,12 +949,12 @@ fn c6e_md1_switch() {
     // Done does not wait for its tick.
     tick_counted(&mut m);
     m.set_end_choice(EndChoice::Wiped);
-    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
     // Ticking the md1 row changes nothing else (it is not counted).
     let md1_row = card_rows(&m).pop().unwrap();
     m.set_card_engraved(md1_row.kit, &md1_row.string, true);
     assert_eq!(m.end_choice(), Some(EndChoice::Wiped));
-    assert_eq!(m.rail()[5].status, RailStatus::Done);
+    assert_eq!(m.rail()[6].status, RailStatus::Done);
     // With a Part 3 row ticked the switch is disabled with T-KE-26, and pressing it changes nothing.
     let sw = m.md1_switch().unwrap();
     assert!(!sw.enabled);
@@ -876,97 +973,6 @@ fn c6e_md1_switch() {
     assert!(!m.md1_switch().unwrap().enabled);
     m.set_md1(true);
     assert!(!m.md1_on(), "pressing the disabled switch leaves it off");
-}
-
-/// Step 7 opened on `m` with every counted row ticked and T-KE-27 chosen.
-fn open_step7(m: &mut CreateModel) {
-    tick_counted(m);
-    m.set_end_choice(EndChoice::Wiped);
-    assert!(m.open_step(m.first_late_step() + 1), "step 7 opens");
-}
-
-#[test]
-fn c6e_spot_blocks_per_string() {
-    // One block per string of each Part 3 card, in engraving order; an extra mk1 card's titled
-    // "Extra mk1 plate for seat @0, string 1 of <m>".
-    let mut m = extras_minted();
-    let cards = card_rows(&m);
-    open_step7(&mut m);
-    let blocks = m.spot_rows();
-    let want: Vec<(usize, String)> = cards
-        .iter()
-        .flat_map(|r| r.strings.iter().map(|s| (r.kit, s.clone())))
-        .collect();
-    let got: Vec<(usize, String)> = blocks.iter().map(|v| (v.kit, v.string.clone())).collect();
-    assert_eq!(got, want);
-    for (i, seat) in [0usize, 1].iter().enumerate() {
-        let extra = cards
-            .iter()
-            .find(|r| r.title == format!("Extra mk1 plate for seat @{seat}"))
-            .unwrap();
-        let n = extra.strings.len();
-        for (j, s) in extra.strings.iter().enumerate() {
-            let v = blocks.iter().find(|v| &v.string == s).unwrap();
-            assert_eq!(
-                v.title,
-                format!("Extra mk1 plate for seat @{seat}, string {} of {n}", j + 1),
-                "extra {i}"
-            );
-        }
-    }
-    // The md1 card unticked has none.
-    let mut m = preset_minted();
-    m.set_md1(true);
-    open_step7(&mut m);
-    let md1 = card_rows(&m).pop().unwrap();
-    assert!(md1.md1);
-    let blocks = m.spot_rows();
-    assert_eq!(blocks.len(), 6);
-    assert!(blocks.iter().all(|v| !md1.strings.contains(&v.string)));
-}
-
-#[test]
-fn c6ep_md1_string_title() {
-    // The md1 card ticked has a block per string, titled T-KE-33.
-    let mut m = preset_minted();
-    m.set_md1(true);
-    tick_counted(&mut m);
-    let md1 = card_rows(&m).pop().unwrap();
-    m.set_card_engraved(md1.kit, &md1.string, true);
-    m.set_end_choice(EndChoice::Wiped);
-    assert!(m.open_step(m.first_late_step() + 1));
-    let n = md1.strings.len();
-    for (i, s) in md1.strings.iter().enumerate() {
-        let v = m.spot_rows().into_iter().find(|v| &v.string == s).unwrap();
-        assert_eq!(
-            v.title,
-            format!("The (0, 0) md1 card, string {} of {n}", i + 1)
-        );
-    }
-}
-
-#[test]
-fn c6e_plan_saved_line_stale() {
-    // T-KE-12 shows only while the saved plan's digest still equals the payload's.
-    let dir = std::env::temp_dir().join(format!("c6e-stale-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("plan.txt");
-    let mut m = preset_minted();
-    assert_eq!(
-        m.save_plan(1, &path, false),
-        refugium_view::create::SaveResult::Saved
-    );
-    assert!(m.payloads()[0].saved.is_some(), "T-KE-12 after the save");
-    m.set_md1(true);
-    assert!(m.md1_on());
-    assert!(
-        m.payloads()[0].saved.is_none(),
-        "the md1 card changed the records: the saved plan is stale"
-    );
-    m.set_md1(false);
-    assert!(m.payloads()[0].saved.is_some(), "same digest again");
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[cfg(unix)]

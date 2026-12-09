@@ -190,18 +190,11 @@ impl CreateModel {
     }
 
     fn check_offline_choices(&self) -> Result<(), String> {
-        if self.entry != Entry::BuildMyOwn || !self.any_make(Make::is_sitting) {
+        if !self.any_make(|_| true) {
             return Err("Choose the people, seats and seed sources first.".into());
         }
         if let Some(g) = self.step3_gate_off() {
             return Err(g.reason.unwrap_or_else(|| INVALID.into()));
-        }
-        for (i, k) in self.keys.iter().enumerate() {
-            if !self.seat_is_sitting(i) && k.record().is_none() {
-                return Err(format!(
-                    "Supply a valid public record for external seat @{i}."
-                ));
-            }
         }
         Ok(())
     }
@@ -723,23 +716,10 @@ impl CreateModel {
             };
         }
         self.sitting.pending = None;
-        if !self.sibling {
-            return Err(
-                "Confirm the other-cards check before accepting the verified wallet.".into(),
-            );
-        }
-        if self.return_seed_checks().iter().any(|c| !c.ticked) {
-            return Err(
-                "Confirm the backup and derivation path for each supplied seed before accepting the verified wallet."
-                    .into(),
-            );
-        }
         // Acknowledgments belong to the returning creator. All policy and key fields
         // still have to match the exact approved draft.
         let mut configuration = self.approval_configuration()?;
-        for field in ["sibling", "first_words"] {
-            configuration[field] = a["configuration"][field].clone();
-        }
+        configuration["sibling"] = a["configuration"]["sibling"].clone();
         if self.minted.is_some()
             || self.sitting.read.is_some()
             || configuration != a["configuration"]
@@ -759,7 +739,6 @@ impl CreateModel {
             return Err(RESULT_CHECK_ASK.into());
         }
         next.sibling = self.sibling;
-        next.first_words.clone_from(&self.first_words);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),

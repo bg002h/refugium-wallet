@@ -61,7 +61,6 @@ pub(crate) struct Inputs {
     pub(crate) creator_letters: Option<(Option<char>, Option<char>)>,
     /// Build my own: what the shapes file is written from at the call's tip.
     pub(crate) shapes: Option<ShapesSource>,
-    pub(super) named_shapes: Option<(super::preset_set::Layout, super::SlotTable)>,
     /// W2: the hand-back's bytes when it has a `root` block (§W2-9 `root_record`).
     pub(crate) root_record: Option<Vec<u8>>,
     /// W2: a Co-signer seed is grown (§W2-9 `accept_grown_cosigner`).
@@ -258,7 +257,7 @@ impl Inputs {
     }
 
     fn needs_shapes(&self) -> bool {
-        self.shapes.is_some() || self.named_shapes.is_some()
+        self.shapes.is_some()
     }
 
     /// The request at `tip`; with `keys` false, `keys.keys` stays empty
@@ -276,9 +275,6 @@ impl Inputs {
             };
             r.root_record = Some(path);
             r.root_first_card = true;
-        }
-        if let Some((layout, slot)) = &self.named_shapes {
-            r.shapes = layout.file(*slot).and_then(|text| write_shapes(&text));
         }
         if let Some(s) = &self.shapes {
             let height = tip.map_or(0, |t| t.blocks);

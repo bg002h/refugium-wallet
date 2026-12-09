@@ -35,8 +35,6 @@ use slint::ComponentHandle;
 use slint::winit_030::winit::event::WindowEvent as WEv;
 use slint::winit_030::{EventResult, WinitWindowAccessor};
 
-const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
-const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
 
 fn now() -> u64 {
@@ -131,12 +129,14 @@ fn w38_real_x11_shift_tab_on_minted() {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 700.0));
-    std::mem::forget(shell::install(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
     let log: Arc<Mutex<Vec<String>>> = Arc::default();
     let l = log.clone();
     app.window().on_winit_window_event(move |_, ev| {
@@ -162,36 +162,17 @@ fn w38_real_x11_shift_tab_on_minted() {
     });
     app.show().unwrap();
 
-    // The walk to Create step 4 Minted, as round_screens' minted_example.
+    // The walk to Create step 6 Minted on the plane, as round_screens' minted_example.
     shell::start_up_connect(&app);
     pump_until(&app, "start-up", idle);
-    let b = app.global::<CreateBridge>();
     if app.global::<ShellBridge>().get_route() != Route::Start {
         common::by_label(&app, "Back to start").invoke_accessible_default_action();
     }
+    let b = app.global::<CreateBridge>();
     common::by_label(&app, "Create a Refugium").invoke_accessible_default_action();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
-    pump_until(&app, "step 3", idle);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    common::plane_preset_example_kept(&app);
+    pump_until(&app, "the example", idle);
+    assert!(b.invoke_open_step(5));
     sc.reply(Method::GetBlockchainInfo, tip());
     ElementHandle::find_by_accessible_label(&app, "Mint")
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
@@ -280,32 +261,13 @@ fn w38_real_x11_shift_tab_on_minted() {
     );
 }
 
-/// The walk to Create step 4 Minted, as `w38_real_x11_shift_tab_on_minted`.
+/// The walk to Create step 6 Minted on the plane (RW-1; SH-1a), as `w38_real_x11_shift_tab_on_minted`.
 fn walk_to_minted(app: &AppWindow, sc: &ScriptedCore) {
     let b = app.global::<CreateBridge>();
     common::by_label(app, "Create a Refugium").invoke_accessible_default_action();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
-    pump_until(app, "step 3", idle);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    common::plane_preset_example_kept(app);
+    pump_until(app, "the example", idle);
+    assert!(b.invoke_open_step(5));
     sc.reply(Method::GetBlockchainInfo, tip());
     ElementHandle::find_by_accessible_label(app, "Mint")
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
@@ -339,12 +301,14 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 700.0));
-    std::mem::forget(shell::install(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
     mr_gui::child::arm_first_frame_signal(&app, false);
     app.show().unwrap();
     shell::start_up_connect(&app);

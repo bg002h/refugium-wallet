@@ -77,7 +77,7 @@ fn zf_zxcvbn_frees_no_password() {
 #[test]
 fn zf_create_draft_frees_no_name() {
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
     let a = m.participants()[0];
     m.set_name(a, "Qz7Lw2Vx-Ann");
     let left = freed_with_mark(|| drop(std::hint::black_box(m.to_draft())));
@@ -86,7 +86,6 @@ fn zf_create_draft_frees_no_name() {
         "blocks freed holding the name after a draft: {left}"
     );
 }
-
 struct TestClock(AtomicU64);
 
 impl Clock for TestClock {
@@ -128,9 +127,9 @@ fn zf_later_save_frees_no_name() {
     drop(d);
 
     let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
+    assert!(m.start_toggle_preset("owner-heir").is_ok());
     for (i, name) in ["Qz7Lw2Vx-Ann", "Qz7Lw2Vx-Ben"].into_iter().enumerate() {
-        let who = m.participants()[i];
+        let who = m.people()[i];
         m.set_name(who, name);
     }
     let first = m.to_draft();

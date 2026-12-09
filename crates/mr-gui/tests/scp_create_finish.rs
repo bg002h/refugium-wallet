@@ -319,6 +319,7 @@ fn app_with_api(
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
+    common::keep_create(&installed.create);
     installed.create.set_api(api);
     if let Some(svc) = svc {
         installed.create.set_services(svc);
@@ -417,44 +418,26 @@ fn minted_preset(app: &AppWindow) {
 }
 
 /// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
-/// minted under it), not by pressing Mint.
+/// minted under it), not by pressing Mint. RW-1: on the plane (SH-1a) the example is built
+/// through the model and Mint is on step 5; step 6 (Backup kits) is then open.
 fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
     by_role(app, AccessibleRole::Button, "Create a Refugium")
         .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
     assert_eq!(route(app), Route::CreateSetup);
+    common::plane_preset_example_kept(app);
     let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(3));
     settle(app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5), "step 5 opens");
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
-    match consent {
-        Some(flag) => b.invoke_toggle_consent(flag.into()),
-        None => press(app, "Mint"),
-    }
+    // RW-1: the plane's example has two different seeds, so Mint needs no `--same-seed` consent
+    // (`consent` is kept for the callers that named one; it changes nothing here).
+    let _ = consent;
+    press(app, "Mint");
     settle(app);
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    assert!(b.invoke_open_step(5), "step 5 opens");
+    assert!(b.invoke_open_step(6), "step 6 opens");
 }
 
 fn card_lines(app: &AppWindow) -> Vec<String> {
@@ -1070,13 +1053,16 @@ fn journey_second_refugium_is_fresh() {
         "no grid of the first Refugium"
     );
     // The preset starts a second Refugium that is the first's equal, not its leftovers.
-    b.invoke_choose_preset("owner-heir".into());
+    common::kept_create().with_model(&app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+        assert_eq!(m.people().len(), 2, "the preset's two people");
+        assert!(
+            m.people().iter().all(|p| m.person_name(*p).is_empty()),
+            "no name of the first Refugium (Ann, Ben)"
+        );
+    });
     assert!(b.invoke_open_step(2));
-    assert_eq!(b.get_rows().row_count(), 2, "the preset's two rows");
-    assert!(
-        b.get_rows().iter().all(|r| r.name.is_empty()),
-        "no name of the first Refugium (Ann, Ben)"
-    );
 }
 
 fn open_saved_work(app: &AppWindow, path: &Path) {
@@ -1127,7 +1113,7 @@ fn journey_reopen_minted_save() {
         .next()
         .expect("the file's question (T30)");
     // Nothing ticked yet, step 5's card check included: Continue opens step 5 (C9-3 item 7).
-    assert!(has_label(&app, "Continue at Plate plan"));
+    assert!(has_label(&app, "Continue at Backup kits"));
     let idle_dots = ElementHandle::find_by_element_type_name(&app, "PulseDot").count();
     drop(cont);
     press_id(&app, "SlReopenQuestion::reopen-continue");
@@ -1141,14 +1127,14 @@ fn journey_reopen_minted_save() {
             "the working pulse while Continue runs"
         );
     }
-    pump_until(&app, "Create's step 5", |a| {
+    pump_until(&app, "Create's step 6", |a| {
         idle(a) && route(a) == Route::CreateSetup
     });
     let b = app.global::<CreateBridge>();
     assert_eq!(
         b.get_step(),
-        5,
-        "SL-10: Plate plan, for the card check (C9-3 item 7)"
+        6,
+        "SL-10: Backup kits, for the card check (C9-3 item 7)"
     );
     assert!(b.get_minted(), "the card shows");
     assert_eq!(card_lines(&app), card, "the same card");
@@ -1354,13 +1340,13 @@ fn c69_journey_preset() {
     settle(&app);
     minted_preset(&app);
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 5, "Minted, step 5");
-    // Step 5's card check, before any engraving (C9-3 item 7).
+    assert_eq!(b.get_step(), 6, "Minted, step 6");
+    // Step 6's card check, before any engraving (C9-3 item 7).
     b.invoke_toggle_card_check(true);
     press(&app, "Continue to Engrave");
-    assert_eq!(b.get_step(), 6, "Engrave follows step 5");
+    assert_eq!(b.get_step(), 7, "Engrave follows step 6");
     common::c69_reach_step9(&app, &installed.create, &sc, &|a| settle(a));
-    assert_eq!(b.get_step(), 9, "First address is the last step");
+    assert_eq!(b.get_step(), 10, "First address is the last step");
     let card = card_lines(&app);
     let descs = descriptors_of(card, &spy);
     let rn = wallet_of(&app);
@@ -1631,12 +1617,17 @@ fn g5_n2_create_step9_current_numeral() {
         .collect();
     discs.sort_by(|a, b| a.rect.1.total_cmp(&b.rect.1));
     let got: Vec<&str> = discs.iter().map(|t| t.text.as_str()).collect();
-    assert_eq!(got, ["9"], "the numerals on step 9");
+    // RW-1: the plane's last step is 10; `rail_status` has no Done arm for step 6 (Backup kits), so
+    // its disc keeps the numeral (FOLLOWUPS line in the report).
+    assert_eq!(got, ["6", "10"], "the numerals on step 10");
     let ticks = common::paths(app.window())
         .into_iter()
         .filter(|p| p.commands == "M5 12l5 5 9-10" && p.within("RailStep") && p.within("Disc"))
         .count();
-    assert_eq!(ticks, 8, "the discs of steps 1 to 8 hold the check");
+    assert_eq!(
+        ticks, 8,
+        "the discs of steps 1 to 5 and 7 to 9 hold the check"
+    );
 }
 
 /// W-E1 (walk E): on step 1's cards each bullet dot stands level with the first line of its text,

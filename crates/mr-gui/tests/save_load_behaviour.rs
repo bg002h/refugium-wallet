@@ -43,8 +43,6 @@ use serde_json::json;
 use slint::ComponentHandle;
 use slint::platform::WindowEvent;
 
-const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
-const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
 const PW: &str = "correct horse";
 
@@ -227,6 +225,7 @@ fn app_with_api(
     if let Some(api) = api {
         installed.create.set_api(api);
     }
+    common::keep_create(&installed.create);
     std::mem::forget(installed);
     app.show().unwrap();
     app
@@ -294,37 +293,19 @@ fn open_create(sc: &ScriptedCore, svc: SaveServices) -> AppWindow {
     app
 }
 
-/// Steps 1 and 2 of UI §8.3's example, through the screens' callbacks.
+/// UI §8.3's example on the plane (RW-1, SH-1a): the `owner-heir` preset, Ann and Ben named, the
+/// heir's seed plate "P", the keys typed by hand (REC0, REC1) and the other-cards tick set.
 fn fill_steps_1_and_2(app: &AppWindow) {
-    let b = app.global::<CreateBridge>();
-    b.invoke_choose_preset("owner-heir".into());
-    assert!(b.invoke_open_step(2));
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_tick_row_role(a, common::role_index("creator"), true);
-    b.invoke_set_name(a, "Ann".into());
-    b.invoke_toggle_row_letter(a, common::role_index("creator"), "B".into());
-    let h = slint::Model::row_data(&b.get_rows(), 1).unwrap().id;
-    b.invoke_tick_row_role(h, common::role_index("heir"), true);
-    b.invoke_set_name(h, "Ben".into());
-    b.invoke_toggle_row_letter(h, common::role_index("heir"), "P".into());
-    b.invoke_choose_seed(0, "B".into());
-    b.invoke_choose_seed(1, "P".into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
+    common::plane_preset_example_kept(app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(2));
 }
 
-/// The example, minted.
+/// The example, minted (Mint is step 5 on the plane).
 fn minted(app: &AppWindow) {
     fill_steps_1_and_2(app);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(3));
     settle(app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5));
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
     press(app, "Mint");
     settle(app);
@@ -344,9 +325,10 @@ fn first_save(app: &AppWindow, path: &Path) {
 
 /// A change to the first participant's name.
 fn rename(app: &AppWindow, name: &str) {
-    let b = app.global::<CreateBridge>();
-    let a = slint::Model::row_data(&b.get_rows(), 0).unwrap().id;
-    b.invoke_set_name(a, name.into());
+    common::kept_create().with_model(app, |m| {
+        let a = m.people()[0];
+        m.set_person_name(a, name);
+    });
 }
 
 /// A window with Create filled to step 2 and saved to `<dir>/home/work.dat`.
@@ -731,7 +713,7 @@ fn slp1_gui_reopen_runs_calls() {
     let app = open_create(&script(), services(&dir, &knobs, true));
     fill_steps_1_and_2(&app);
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(3));
+    assert!(b.invoke_open_step(4));
     settle(&app);
     assert_eq!(b.get_path_state(), 1, "before save: {}", b.get_path_text());
     let path = dir.join("home").join("work.dat");
@@ -747,7 +729,7 @@ fn slp1_gui_reopen_runs_calls() {
     press_id(&app, "SlOpenDialog::open-button");
     settle(&app);
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 3);
+    assert_eq!(b.get_step(), 4);
     assert_eq!(
         b.get_path_state(),
         1,
@@ -1095,7 +1077,7 @@ fn slp7_gui_t26_on_screen() {
 /// The draft of `preset` on step 2.
 fn draft_of(preset: &str) -> Vec<u8> {
     let mut m = create::CreateModel::new();
-    assert!(m.choose_preset(preset));
+    assert!(m.start_toggle_preset(preset).is_ok());
     assert!(m.open_step(2));
     m.to_draft()
 }
@@ -1667,12 +1649,10 @@ fn sl4_open_refused_restore_input() {
 
 /// From steps 1 and 2 filled: the keys on step 3, then step 4 (Check and mint).
 fn reach_mint(app: &AppWindow) {
+    // RW-1: the plane's keys are typed with the example (`fill_steps_1_and_2`); Mint is step 5.
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(3));
     settle(app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(4));
+    assert!(b.invoke_open_step(5));
     assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
 }
 
@@ -2281,7 +2261,7 @@ fn sl5_gui_reopen_question() {
     assert_eq!(
         labels,
         [
-            Some("Continue at Plate plan".to_owned()),
+            Some("Continue at Backup kits".to_owned()),
             Some("Open wallet".to_owned()),
             Some("Close".to_owned())
         ]
@@ -2302,17 +2282,17 @@ fn sl5_gui_reopen_question() {
     assert!(!lock_held(&dir, &path), "the lock is released");
     drop(app);
 
-    // Continue: Create on step 5, where the card check waits (C9-3 item 7); step 6 opens once
+    // Continue: Create on step 6, where the card check waits (C9-3 item 7); step 7 opens once
     // it is ticked (c69_step5_card_check_shown), a tick being work due like the others.
     let app = fresh();
     press_id(&app, ids[0]);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
-    assert_eq!(b.get_step(), 5);
+    assert_eq!(b.get_step(), 6);
     assert!(b.get_card_check_shown(), "the card check shows");
-    let step6 = slint::Model::row_data(&b.get_rail(), 5).unwrap();
-    assert!(!step6.open, "step 6 waits for the card check");
+    let step7 = slint::Model::row_data(&b.get_rail(), 6).unwrap();
+    assert!(!step7.open, "step 7 waits for the card check");
     drop(b);
     request_close(&app);
     assert!(
@@ -2976,7 +2956,7 @@ fn g2_modal_keyboard_t30() {
         &[
             "Add a refuge (addendum)",
             "Check",
-            "Continue at Plate plan",
+            "Continue at Backup kits",
             "Open wallet",
             "Save as…",
             "Close",
@@ -3750,6 +3730,7 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
+    common::keep_create(&installed.create);
     installed.create.set_services(services(&dir, &knobs, true));
     let held = Rc::new(HoldPicker::default());
     installed.create.set_picker(held.clone());
@@ -3792,6 +3773,7 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
+    common::keep_create(&installed.create);
     installed.create.set_services(services(&dir, &knobs, true));
     let held = Rc::new(HoldPicker::default());
     installed.create.set_picker(held.clone());
@@ -3834,6 +3816,7 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
+    common::keep_create(&installed.create);
     installed.create.set_services(services(&dir, &knobs, true));
     let held = Rc::new(HoldPicker::default());
     installed.create.set_picker(held.clone());
@@ -3893,7 +3876,6 @@ fn fh_bmo_draft() -> Vec<u8> {
     use create::menu::Band;
     use create::menu::path::PathKind;
     let mut m = create::CreateModel::new();
-    assert!(m.choose_build_my_own());
     let alice = m.people()[0];
     m.set_person_name(alice, "Alice");
     for band in [Band::Everyday, Band::Vault] {
@@ -4214,7 +4196,6 @@ fn fh_keys_draft() -> Vec<u8> {
     use create::menu::Band;
     use create::menu::path::PathKind;
     let mut m = create::CreateModel::new();
-    assert!(m.choose_build_my_own());
     let alice = m.people()[0];
     m.set_person_name(alice, "Alice");
     let bob = m.add_person();
@@ -4227,9 +4208,7 @@ fn fh_keys_draft() -> Vec<u8> {
         m.picker_choose(PathKind::Multisig);
         m.picker_add().unwrap();
     }
-    for s in m.build_seeds() {
-        m.set_seed_make(s, create::menu::seeds::Make::Record);
-    }
+    m.type_keys_by_hand();
     let seeds = m.build_seeds();
     m.set_seed_letter(seeds[0], 'H');
     m.set_seed_letter(seeds[1], 'I');
@@ -4499,4 +4478,36 @@ fn s2_red_saved_kits_show_the_all_seats_fallback_only_without_mint_notes() {
     want.sort();
     got.sort();
     assert_eq!(got, want);
+}
+
+/// Pw15 (SH-0): the RF-G9 dialog has the button "Start a new Refugium", which opens Create at Start
+/// and leaves the file unchanged.
+#[test]
+fn sl_old_draft_dialog_start_new_refugium_button() {
+    let dir = root("pw15");
+    let knobs = Arc::new(Knobs::default());
+    let svc = services(&dir, &knobs, true);
+    let path = dir.join("home").join("old.dat");
+    let mut v: serde_json::Value = serde_json::from_slice(&draft_of("owner-heir")).unwrap();
+    v["schema"] = json!(3);
+    let rec = Record {
+        kind: KIND_CREATE_DRAFT,
+        tier: 2,
+        data: v.to_string().into_bytes(),
+    };
+    drop(OpenFile::create(&svc, &path, Password::new(PW), 1, vec![rec]).unwrap());
+    let before = std::fs::read(&path).unwrap();
+    let app = start_window(&dir, &knobs);
+    assert!(!has_field(&app, "Open from"));
+    open_saved_work(&app, &path);
+    assert!(has_field(&app, "Open from"), "the dialog stays open");
+    assert_eq!(
+        app.global::<SaveLoadBridge>().get_open_message().as_str(),
+        texts::RF_G9
+    );
+    press(&app, "Start a new Refugium");
+    settle(&app);
+    assert!(!has_field(&app, "Open from"), "the dialog goes");
+    assert_eq!(route(&app), Route::CreateSetup);
+    assert_eq!(std::fs::read(&path).unwrap(), before, "the file changed");
 }
