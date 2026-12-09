@@ -2490,7 +2490,11 @@ fn duplicate_signing_key_under_another_origin_refuses_handback() {
         original.seat, other.seat
     );
     other.xpub = original.xpub;
-    put_hb(&ex, &path, &String::from_utf8(handback::write(&hb)).unwrap());
+    put_hb(
+        &ex,
+        &path,
+        &String::from_utf8(handback::write(&hb)).unwrap(),
+    );
     assert!(
         matches!(read_hb(&mut ex, None), ReadOutcome::Refused(reason) if reason.to_lowercase().contains(&expected))
     );
@@ -2517,7 +2521,11 @@ fn w2_read_skips_seed_no_longer_brought() {
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_make(bob, Make::Existing));
     let (_dir, bytes, hb) = exported(&mut ex);
-    put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", 'K')], false));
+    put_hb(
+        &ex,
+        &hb,
+        &handback_for(&bytes, &[("cosigner1", 'K')], false),
+    );
     assert!(ex.m.set_seed_make(bob, Make::Draws));
     let _ = ex.m.read_handback(None);
     assert_ne!(
@@ -2861,7 +2869,11 @@ fn hot_read(
         }
         h
     });
-    put_hb(&ex, &hb, &with_hot(&handback_for(&bytes, brought, false), hot));
+    put_hb(
+        &ex,
+        &hb,
+        &with_hot(&handback_for(&bytes, brought, false), hot),
+    );
     assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, bytes)
 }

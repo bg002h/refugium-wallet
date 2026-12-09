@@ -551,6 +551,11 @@ fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
 
 /// The same, with the phone wallet question answered Yes when `phone`.
 fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
+    exported_model_open(platform, phone, true)
+}
+
+/// The same; the sitting is approved only when `approve` (RW-2: an approved plan is not changed).
+fn exported_model_open(platform: Platform, phone: bool, approve: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
     m.set_now(1_790_985_704);
     let a = m.people()[0];
@@ -573,12 +578,39 @@ fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir
     );
     let out = m.export_plan(&node, &PathApi(Mutex::new(())));
     assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    if approve {
+        approve_example(&mut m);
+    }
+    (m, dir)
+}
+
+fn approve_example(m: &mut CreateModel) {
     m.approve_offline_sitting(refugium_node::node::Tip {
         blocks: 200_000,
         mediantime: 1_790_985_704 - 600,
     })
     .expect("RW-2: the sitting runs from an approval");
-    (m, dir)
+}
+
+/// RW-2: the sitting's v2 result for hand-back `text` at `path`.
+fn put_result(m: &CreateModel, path: &std::path::Path, text: &str) {
+    let a = m.retained_offline_approval().unwrap();
+    std::fs::write(path, common::result_for(a, text).to_string()).unwrap();
+}
+
+/// RW-2: read the result; the compare note (RESULT_CHECK_ASK) is confirmed, as the holder does.
+fn read_confirmed(
+    m: &mut CreateModel,
+    from: Option<&std::path::Path>,
+) -> refugium_view::create::sitting::ReadOutcome {
+    use refugium_view::create::sitting::ReadOutcome;
+    match m.read_handback(from) {
+        ReadOutcome::Refused(t) if t.starts_with("The wallet from the offline sitting is here") => {
+            m.confirm_offline_result_check();
+            m.read_handback(from)
+        }
+        other => other,
+    }
 }
 
 // ---- Mint with the real api::create (phase A, step A6) --------------------------------
@@ -632,10 +664,10 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 #[test]
 fn w2_mint_real() {
     let (mut m, dir) = exported_model(Platform::Linux);
-    let hb = m.sit_command().unwrap().hand_back;
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    let hb = m.offline_return_path().unwrap();
+    put_result(&m, &hb, HANDBACK_FIXTURE);
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
@@ -675,9 +707,9 @@ fn read_from_elsewhere() -> (CreateModel, TempDir, TempDir) {
     h.keys[1].verified = false;
     let bytes = mr_codec::sitting::handback::write(&h);
     let elsewhere = other.0.join("hb.txt");
-    std::fs::write(&elsewhere, &bytes).unwrap();
-    assert!(!m.sit_command().unwrap().hand_back.exists());
-    assert_eq!(m.read_handback(Some(&elsewhere)), ReadOutcome::Read);
+    put_result(&m, &elsewhere, &String::from_utf8(bytes).unwrap());
+    assert!(!m.offline_return_path().unwrap().exists());
+    assert_eq!(read_confirmed(&mut m, Some(&elsewhere)), ReadOutcome::Read);
     (m, dir, other)
 }
 
@@ -827,10 +859,10 @@ impl CreateApi for Changing {
 /// The example exported, its hand-back read and a card Minted by the real api.
 fn minted_model(api: &dyn CreateApi) -> (CreateModel, TempDir) {
     let (mut m, dir) = exported_model(Platform::Linux);
-    let hb = m.sit_command().unwrap().hand_back;
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    let hb = m.offline_return_path().unwrap();
+    put_result(&m, &hb, HANDBACK_FIXTURE);
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
@@ -1054,7 +1086,7 @@ fn w2_handback_plan_coverage_mr267() {
 fn w2_hot_mint_real() {
     use mr_codec::sitting::{closing, handback};
     use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
-    let (mut m, dir) = exported_model_with(Platform::Linux, false);
+    let (mut m, dir) = exported_model_open(Platform::Linux, false, false);
     // Every seed drawn, Carol's seed on letter E (child 24/5's letter is D, which a seat's
     // letter must not be), a phone wallet for Alice's seed.
     for s in m.build_seeds() {
@@ -1090,9 +1122,11 @@ fn w2_hot_mint_real() {
         keys: HOT_KEYS.map(str::to_owned).to_vec(),
         verified: Some(true),
     });
-    std::fs::write(m.sit_command().unwrap().hand_back, handback::write(&h)).unwrap();
+    approve_example(&mut m);
+    let at = m.offline_return_path().unwrap();
+    put_result(&m, &at, &String::from_utf8(handback::write(&h)).unwrap());
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);

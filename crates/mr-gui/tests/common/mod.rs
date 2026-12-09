@@ -910,3 +910,54 @@ pub fn same_seed_ready(app: &mr_gui::ui::AppWindow) {
     kept_create().set_api(std::sync::Arc::new(SameSeedGate));
     plane_preset_example_kept(app);
 }
+
+// ---- RW-2: the sitting's v2 result file (spec 4.3, 4.4), as the offline sitting writes it ----
+
+pub fn v2_result(approval: &serde_json::Value, handback: &str) -> serde_json::Value {
+    use sha2::Digest;
+    let core = refugium_view::create::CreateModel::offline_request(approval, Some(handback))
+        .unwrap()["core"]
+        .clone();
+    let hex = |b: &[u8]| format!("{:x}", sha2::Sha256::digest(b));
+    let inventory: serde_json::Value =
+        serde_json::from_str(core["inventory"].as_str().unwrap()).unwrap();
+    let items: Vec<serde_json::Value> = inventory[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let value = t[2].as_str().unwrap();
+            let kind = ["mr1", "mk1", "md1"]
+                .into_iter()
+                .find(|p| value.starts_with(p))
+                .unwrap_or("seed");
+            serde_json::json!({"index":i,"kit":t[0],"label":t[1],"kind":kind,
+                "state":"verified","copies":[{"form":"paper"}]})
+        })
+        .collect();
+    let network = mr_codec::sitting::plan::parse(approval["plan"].as_str().unwrap().as_bytes())
+        .unwrap()
+        .network;
+    let receipt = serde_json::json!({
+        "format":"refugium-sitting-receipt-1",
+        "core_sha256":hex(core.to_string().as_bytes()),
+        "inventory_sha256":hex(core["inventory"].as_str().unwrap().as_bytes()),
+        "network":network,"test_network_skip":false,"wallet_check":"passed",
+        "made_by":"mr-sitting 0.0.0 (00000000)","seeds":[],"items":items,
+        "creator_sheet":"none","bags":[],"seedhammer_cleared":false,"recovery":[]});
+    serde_json::json!({"core":core,"format":"refugium-offline-result-2","receipt":receipt})
+}
+
+pub fn result_for(a: &serde_json::Value, text: &str) -> serde_json::Value {
+    if refugium_view::create::CreateModel::offline_request(a, Some(text)).is_ok() {
+        v2_result(a, text)
+    } else {
+        // The finalizer refuses `text`: a v2 file of this approval whose `core.handback` is
+        // `text`; the import re-makes the core from it and refuses before any receipt check.
+        use sha2::Digest;
+        let approval = format!("{:x}", sha2::Sha256::digest(a.to_string().as_bytes()));
+        serde_json::json!({"core":{"approval":approval,"handback":text},
+            "format":"refugium-offline-result-2","receipt":{}})
+    }
+}

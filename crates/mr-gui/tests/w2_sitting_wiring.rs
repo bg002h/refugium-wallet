@@ -834,7 +834,7 @@ fn planted_text_plan_without_approval_launches_nothing() {
 #[test]
 fn w2_wire_handback_reads() {
     let (r, d) = exported();
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     let b = r.app.global::<CreateBridge>();
     assert_eq!(b.get_sitting_read_label(), "Read the hand-back");
     assert_eq!(
@@ -843,6 +843,7 @@ fn w2_wire_handback_reads() {
     );
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(
         texts(b.get_handback_notice()),
         [(W2_HB_05.to_owned(), false)]
@@ -866,14 +867,10 @@ fn w2_wire_handback_missing() {
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     let shown = b.get_handback_refusal().to_string();
-    let path = d.0.join("refugium-handback-2290d2c2.txt");
-    assert!(
-        shown.starts_with(&format!(
-            "The hand-back {} could not be read (",
-            path.display()
-        )),
-        "{shown}"
-    );
+    let _ = &d;
+    // RW-2 (architect-rw2-groupb Q3): the read error alone.
+    let os = std::fs::read(hb_path(&r)).unwrap_err().to_string();
+    assert_eq!(shown, os);
     assert_eq!(texts(b.get_handback_notice()), []);
 }
 
@@ -882,7 +879,12 @@ fn w2_wire_handback_other_file() {
     let (r, _d) = exported();
     let other = TempDir::new();
     let f = other.0.join("brought-from-elsewhere.txt");
-    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    {
+        let a = r
+            .create
+            .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+        std::fs::write(&f, common::result_for(&a, HANDBACK_FIXTURE).to_string()).unwrap();
+    }
     r.picker.files.borrow_mut().extend([None, Some(f)]);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback_other();
@@ -894,6 +896,7 @@ fn w2_wire_handback_other_file() {
     );
     b.invoke_read_handback_other();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(*r.picker.file_calls.borrow(), 2);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -1080,29 +1083,14 @@ fn w2_wire_brought_letter_read() {
     );
     approve_in_ui(&r);
     assert!(b.get_sitting_exported());
-    let plan = std::fs::read_dir(&d.0)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("refugium-plan-")
-        })
-        .unwrap();
-    let id = plan
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace("refugium-plan-", "");
-    let bytes = std::fs::read(&plan).unwrap();
-    std::fs::write(
-        d.0.join(format!("refugium-handback-{id}.txt")),
-        handback_for(&bytes, &[("heir1", 'K')]),
-    )
-    .unwrap();
+    let _ = &d;
+    let bytes = r
+        .create
+        .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec());
+    put_hb(&r, &handback_for(&bytes, &[("heir1", 'K')]));
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(b.get_handback_refusal(), "");
     let carol = &blocks(&r.app)[2];
     assert_eq!(
@@ -1129,13 +1117,13 @@ fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
     b.invoke_export_plan();
     approve_in_ui(&r);
     settle(&r.app);
-    std::fs::write(
-        d.0.join("refugium-handback-2290d2c2.txt"),
-        HANDBACK_FIXTURE.replacen("verified yes", "verified no", 1),
-    )
-    .unwrap();
+    put_hb(
+        &r,
+        &HANDBACK_FIXTURE.replacen("verified yes", "verified no", 1),
+    );
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(b.get_handback_refusal(), "");
     (r, d)
 }
@@ -1166,7 +1154,7 @@ fn w2_wire_plate_check_not_linux() {
         "{cmd}"
     );
     assert!(cmd.ends_with("--root 1"), "{cmd}");
-    assert!(d.0.join("refugium-handback-2290d2c2.txt").is_file());
+    assert!(hb_path(&r).is_file());
     b.invoke_copy_plate_command();
     assert_eq!(r.clip.0.borrow().last(), Some(&cmd));
 }
@@ -1213,8 +1201,11 @@ const W2_V_05_ROOT: &str = "Plate KEEP; DO NOT LOAD: checked by its holder's wor
 const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
 
 /// The root plate's verify code for the exported plan in `d`.
-fn root_code(d: &TempDir) -> String {
-    let plan = std::fs::read(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+fn root_code(r: &Rig) -> String {
+    // RW-2: no plan file is written beside the plan (SPEC :51 D18); the model holds the plan.
+    let plan = r
+        .create
+        .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec());
     mr_codec::sitting::verify_code(&sha_hex(&plan), "root 1", ROOT_FP)
 }
 
@@ -1296,7 +1287,7 @@ fn w2_wire_plate_code_check() {
     );
     assert_eq!(row.code_text, "ZZZZ-ZZZZ", "the typed text is kept");
     // The right code, lower case without the hyphen: W2-V-02, the warning goes.
-    let typed = root_code(&d).replace('-', "").to_lowercase();
+    let typed = root_code(&r).replace('-', "").to_lowercase();
     b.invoke_check_code("root".into(), typed.into());
     let row = root_row(&r);
     assert!(row.done);
@@ -1353,7 +1344,7 @@ fn w2_wire_plate_enter_is_check() {
     );
     // The right code through Enter, as "Check" would take it.
     let field = by_label(&r.app, "Verify code");
-    field.set_accessible_value(root_code(&d));
+    field.set_accessible_value(root_code(&r));
     let (p, s) = (field.absolute_position(), field.size());
     let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
     w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
@@ -1392,7 +1383,7 @@ fn w2_wire_plate_check_button() {
     by_label(&r.app, "Holder's check").set_accessible_value("it matched");
     checks()[1].invoke_accessible_default_action();
     assert_eq!(root_row(&r).holder_result, W2_V_06);
-    by_label(&r.app, "Verify code").set_accessible_value(root_code(&d));
+    by_label(&r.app, "Verify code").set_accessible_value(root_code(&r));
     checks()[0].invoke_accessible_default_action();
     assert!(root_row(&r).done);
 }
@@ -1464,10 +1455,11 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     use refugium_node::core::Method;
     let (r, d) = exported();
     r.create.set_api(spy.clone());
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), handback).unwrap();
+    put_hb(&r, handback);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     let info = serde_json::json!({
         "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
         "mediantime": 1_790_985_000u64, "initialblockdownload": false,
@@ -1843,10 +1835,11 @@ fn w2_receive_warns_reread() {
         handback_d_unchecked(),
         "only the made-by build id changes"
     );
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), &rewritten).unwrap();
+    put_hb(&r, &rewritten);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(
         r.create.receive_warnings(&card),
         ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
@@ -1946,15 +1939,15 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let mut h = handback::parse(handback_for(&bytes, &[]).as_bytes()).unwrap();
     h.hot = hot.then(|| handback::Hot {
         letter,
-        words: 12,
-        index: 3,
+        words: 24,
+        index: 5,
         word1: "L".to_owned(),
         parent_passphrase: false,
         seat: None,
         keys: HOT_KEYS.map(str::to_owned).to_vec(),
         verified: Some(true),
     });
-    std::fs::write(&path, handback::write(&h)).unwrap();
+    put_hb(&r, &String::from_utf8(handback::write(&h)).unwrap());
     (r, d, path)
 }
 
@@ -1962,6 +1955,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
 fn read_it(r: &Rig) {
     r.app.global::<CreateBridge>().invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
 }
 
 /// Mint through the model with `lines` printed; a node a Connect gave Synced.
@@ -2218,11 +2212,36 @@ fn run_until(app: &AppWindow, secs: u64, done: impl Fn(&AppWindow) -> bool + 'st
 }
 
 fn read_shown(a: &AppWindow) -> bool {
+    // RW-2: a result read stops at the compare note until the holder confirms it.
     a.global::<CreateBridge>().get_handback_notice().row_count() > 0
+        || a.global::<CreateBridge>().get_handback_refusal().as_str() == RESULT_CHECK_ASK
 }
 
-fn hb_path(d: &TempDir) -> PathBuf {
-    d.0.join("refugium-handback-2290d2c2.txt")
+/// RW-2: where the sitting's result file lands (the approval's, spec 3.3.1).
+fn hb_path(r: &Rig) -> PathBuf {
+    r.create
+        .with_model(&r.app, |m| m.offline_return_path().unwrap())
+}
+
+const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+
+/// RW-2: a result read that stops at the compare note (RESULT_CHECK_ASK) is confirmed, as the
+/// holder presses "The result check matches"; the callback reads again.
+fn confirm_if_asked(r: &Rig) {
+    let b = r.app.global::<CreateBridge>();
+    if b.get_handback_refusal().as_str() == RESULT_CHECK_ASK {
+        b.set_handback_refusal("".into());
+        b.invoke_confirm_result_check();
+        settle(&r.app);
+    }
+}
+
+/// RW-2: the sitting's v2 result for hand-back `text`, written where the model looks for it.
+fn put_hb(r: &Rig, text: &str) {
+    let a = r
+        .create
+        .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+    std::fs::write(hb_path(r), common::result_for(&a, text).to_string()).unwrap();
 }
 
 fn on_create(r: &Rig) {
@@ -2240,8 +2259,9 @@ fn w2_wire_autoread_reads_when_appears() {
     assert!(b.invoke_open_step(4));
     assert!(!run_until(&r.app, 2, read_shown), "nothing to read yet");
     assert_eq!(b.get_step(), 4);
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "read on its own");
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -2266,7 +2286,7 @@ fn w2_wire_autoread_waits_while_guide_open() {
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(
         !run_until(&r.app, 3, read_shown),
         "no read while the guide is open"
@@ -2278,6 +2298,7 @@ fn w2_wire_autoread_waits_while_guide_open() {
         run_until(&r.app, 8, read_shown),
         "read after Continue arms the watch"
     );
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -2291,7 +2312,7 @@ fn w2_wire_autoread_bad_file_once() {
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
-    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    std::fs::write(hb_path(&r), "not a hand-back\n").unwrap();
     assert!(
         run_until(&r.app, 8, |a| !a
             .global::<CreateBridge>()
@@ -2301,10 +2322,8 @@ fn w2_wire_autoread_bad_file_once() {
     );
     let shown = b.get_handback_refusal().to_string();
     assert_eq!(b.get_step(), 4);
-    assert!(
-        shown.starts_with(&format!("The hand-back {}", hb_path(&d).display())),
-        "{shown}"
-    );
+    // RW-2 (architect-rw2-groupb Q3): the parser's refusal alone, with no path.
+    assert_eq!(shown, "Expected the complete offline result JSON file.");
     // A second read would show it again: clear it and watch two ticks pass.
     b.set_handback_refusal("".into());
     assert!(!run_until(&r.app, 3, |a| !a
@@ -2312,8 +2331,9 @@ fn w2_wire_autoread_bad_file_once() {
         .get_handback_refusal()
         .is_empty()));
     // A changed file is read again.
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "the changed file is read");
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(b.get_handback_refusal(), "");
 }
@@ -2323,13 +2343,14 @@ fn w2_wire_autoread_button_first() {
     let (r, d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert!(read_shown(&r.app));
     // A second read of a now-bad file would refuse and show text: it does not happen.
     assert!(b.invoke_open_step(4));
-    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    std::fs::write(hb_path(&r), "not a hand-back\n").unwrap();
     assert!(!run_until(&r.app, 3, |a| !a
         .global::<CreateBridge>()
         .get_handback_refusal()
@@ -2341,6 +2362,7 @@ fn w2_wire_autoread_button_first() {
 fn w2_wire_autoread_new_export_new_path() {
     let (r, d) = exported();
     on_create(&r);
+    let old_path = hb_path(&r);
     let b = r.app.global::<CreateBridge>();
     let d2 = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
@@ -2348,23 +2370,26 @@ fn w2_wire_autoread_new_export_new_path() {
     b.invoke_export_plan();
     approve_in_ui(&r);
     assert!(b.get_sitting_exported());
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    let _ = &d;
+    std::fs::write(&old_path, "stale").unwrap();
     assert!(
         !run_until(&r.app, 3, read_shown),
         "the old folder is not watched"
     );
-    std::fs::write(hb_path(&d2), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "the new folder is");
+    confirm_if_asked(&r);
 }
 
 #[test]
 fn w2_wire_autoread_waits_off_create() {
     let (r, d) = exported();
     r.app.global::<ShellBridge>().invoke_navigate(Route::Node);
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(!run_until(&r.app, 3, read_shown), "not on Create: no read");
     on_create(&r);
     assert!(run_until(&r.app, 8, read_shown), "back on Create: read");
+    confirm_if_asked(&r);
 }
 
 #[test]
@@ -2377,7 +2402,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     settle(&r.app);
     let b = r.app.global::<CreateBridge>();
     assert!(!b.get_sitting_exported(), "section hidden: no read button");
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     run_until(&r.app, 3, read_shown);
     // Show the section again: an unseen read would have left the stale line (W2-HB-06).
     r.create.with_model(&r.app, |m| {
@@ -2815,7 +2840,7 @@ fn rwa3_handback_read_is_bounded() {
     assert_eq!(texts(b.get_handback_notice()), []);
     let refusal = b.get_handback_refusal().to_string();
     assert!(
-        refusal.contains("(file is larger than 1,048,576 bytes)"),
+        refusal.contains("file is larger than 1,048,576 bytes"),
         "W2-HB-01 names the size: {refusal}"
     );
 }
@@ -3158,7 +3183,11 @@ const MATCHES: &str = "The result check matches";
 
 fn result_check_of(packet: &serde_json::Value) -> String {
     use sha2::Digest;
-    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    // RW-2: the result check hashes `core` (spec 3.3.1), not the whole file.
+    let id = format!(
+        "{:x}",
+        sha2::Sha256::digest(packet["core"].to_string().as_bytes())
+    );
     format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
 }
 
@@ -3172,7 +3201,7 @@ fn write_result(r: &Rig) -> serde_json::Value {
         )
     });
     let hb = handback_for(&plan, &[]);
-    let packet = CreateModel::offline_request(&a, Some(&hb)).unwrap();
+    let packet = common::v2_result(&a, &hb);
     std::fs::write(&path, packet.to_string()).unwrap();
     packet
 }
@@ -3339,8 +3368,8 @@ fn write_marked_result(r: &Rig, run: &Path) -> serde_json::Value {
             m.offline_return_path().unwrap(),
         )
     });
-    let packet = CreateModel::offline_request(&a, Some(&handback_for(&plan, &[]))).unwrap();
-    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let packet = common::v2_result(&a, &handback_for(&plan, &[]));
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
     let mark = path.with_extension("sha256");
     std::fs::write(run.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
     std::fs::write(&path, packet.to_string()).unwrap();
