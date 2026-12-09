@@ -133,6 +133,12 @@ impl CreateHandle {
         self.ctl.borrow_mut().clock = clock;
     }
 
+    /// The home directory the choosers and save dialogs start from: tests give a temp
+    /// one; the app keeps the holder's.
+    pub fn set_home(&self, home: PathBuf) {
+        self.ctl.borrow_mut().home = home;
+    }
+
     /// The epoch seam of Register signers (C9-6 item 8): tests give a scripted one; the app
     /// keeps mr.
     pub fn set_epoch_api(&self, api: Arc<dyn refugium_view::balance::AddressApi>) {

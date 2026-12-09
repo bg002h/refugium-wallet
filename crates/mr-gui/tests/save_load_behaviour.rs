@@ -3727,7 +3727,7 @@ impl mr_gui::picker::Picker for HoldPicker {
     fn pick_folder(&self, _start: Option<&Path>, reply: mr_gui::picker::PickReply) {
         *self.reply.borrow_mut() = Some(reply);
     }
-    fn pick_file(&self, reply: mr_gui::picker::PickReply) {
+    fn pick_file(&self, _start: Option<&Path>, reply: mr_gui::picker::PickReply) {
         *self.reply.borrow_mut() = Some(reply);
     }
 }

@@ -90,13 +90,15 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
         b.set_scan_epoch(epoch);
         let reply = w.clone();
         let tx = tx.clone();
+        let start = crate::picker::default_start(&std::env::home_dir().unwrap_or_default());
         let started = std::thread::Builder::new()
             .name("public-kit-import".into())
             .spawn(move || {
-                let Some(path) = rfd::FileDialog::new()
-                    .set_title("Import a public recovery kit")
-                    .pick_file()
-                else {
+                let mut d = rfd::FileDialog::new().set_title("Import a public recovery kit");
+                if let Some(s) = start {
+                    d = d.set_directory(s);
+                }
+                let Some(path) = d.pick_file() else {
                     return;
                 };
                 if tx.send((epoch, read_kit(&path))).is_ok() {
