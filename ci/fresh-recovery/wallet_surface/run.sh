@@ -100,6 +100,8 @@ case ${1:-all} in
             "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
         # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
         grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$scratch/visible.log" || true
+        # TEMPORARY DEBUG (rw#279, reverted in the next commit): the failing driver frame and error line.
+        if ((rc)); then grep -E 'offline_sitting_gui.py", line|^(RuntimeError|AssertionError)' "$scratch/visible.log" | tail -n 3 | cut -c1-900 | sed -E 's|^.*/scripts/|DEBUG-RW1 |' || true; fi
         if ((rc)); then echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2; fi
         exit "$rc" ;;
     --personal-kits-only) run_personal_kits; exit 0 ;;
