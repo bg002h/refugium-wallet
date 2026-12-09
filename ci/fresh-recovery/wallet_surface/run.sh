@@ -41,7 +41,7 @@ export RUSTC_WRAPPER= CARGO_TARGET_DIR="${FRESH_WALLET_TARGET:-${FRESH_BUILD_ROO
 # symlinked helper resolves to the original's directory, so copy both executables.
 source "$drill/bin-cache.sh"
 bin_cache_root=${FRESH_BUILD_ROOT:-$work/.build}/bin-cache
-# build_wallet_bin <package> <binary> <cache|link>: unchanged wallet code is never rebuilt (see
+# build_wallet_bin <package> <binary>: unchanged wallet code is never rebuilt (see
 # bin-cache.sh). A cache hit copies the executable into $bin; a miss builds, stores it and
 # leaves $bin/<binary> to the caller as before.
 build_wallet_bin() {
@@ -53,9 +53,14 @@ build_wallet_bin() {
         return 0
     fi
     echo "built $name $([[ -n $key ]] && echo "${key:0:8}" || echo uncacheable)" >&2
-    (cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name") || return 1
-    if [[ -n ${key:-} ]]; then bin_cache_store "$bin_cache_root" "$key" "$CARGO_TARGET_DIR/debug" "$name"; fi
-    cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$bin/$name"
+    # RACE: $CARGO_TARGET_DIR is shared by every run, so another run building a different tree can
+    # overwrite $CARGO_TARGET_DIR/debug/<name> between our build and our read of it. Hold a lock on
+    # the shared dir across the build AND the copy into this run's private $bin (as prepare.sh does
+    # with .five-tool-<target>.lock), and store into the cache only from that private copy.
+    (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" &&
+        cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$bin/$name") \
+        9>"$(dirname -- "$CARGO_TARGET_DIR")/.wallet-target-$(basename -- "$CARGO_TARGET_DIR").lock" || return 1
+    if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$bin" "$name"; fi
 }
 if ! build_wallet_bin refugium-view mr-finalize-sitting >"$scratch/finalizer.log" 2>&1; then
     echo 'FAIL building the wallet offline finalizer' >&2
