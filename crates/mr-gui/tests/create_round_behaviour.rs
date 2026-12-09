@@ -7,10 +7,11 @@
 
 use crate::common;
 
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::by_label;
+use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
@@ -19,11 +20,18 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::create;
+use refugium_view::create::menu::seeds::{SeedId, SeedKind};
 use refugium_view::fixtures;
+use refugium_view::saveload::texts;
 use serde_json::json;
+use slint::platform::WindowEvent;
 use slint::{ComponentHandle, Timer, TimerMode};
 
+/// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
+const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
+const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
+const PRINT_REASON: &str = "Printing is not part of this version: save the text file and print it.";
 
 fn now() -> u64 {
     SystemClock.now()
@@ -54,12 +62,14 @@ fn app_with(sc: &ScriptedCore) -> AppWindow {
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
-    std::mem::forget(shell::install(
+    let installed = shell::install_round(
         &app,
         fixtures::profiles(),
         Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
-    ));
+    );
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
     app.show().unwrap();
     app
 }
@@ -106,14 +116,593 @@ fn open_create(sc: &ScriptedCore) -> AppWindow {
     app
 }
 
+/// Steps 1 and 2 of UI §8.3's example, through the screens' callbacks.
+fn fill_steps_1_and_2(app: &AppWindow) {
+    common::plane_preset_example_kept(app);
+}
+
+/// The example, minted.
+fn minted(sc: &ScriptedCore) -> AppWindow {
+    let app = open_create(sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(5));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    by_role(&app, AccessibleRole::Button, "Mint")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    app
+}
+
 fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
     ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
+}
+
+/// The accessible labels of every element with `role` (for a failing lookup's message).
+fn labels_of(app: &AppWindow, role: AccessibleRole) -> Vec<String> {
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role() == Some(role) {
+            out.extend(e.accessible_label().map(|l| l.to_string()));
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
 }
 
 fn press(app: &AppWindow, label: &str) {
     by_role(app, AccessibleRole::Button, label)
         .unwrap_or_else(|| panic!("no button {label:?}"))
         .invoke_accessible_default_action();
+}
+
+fn request_close(app: &AppWindow) {
+    app.window().dispatch_event(WindowEvent::CloseRequested);
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("create_round_behaviour")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[test]
+fn create_close_question_unsaved() {
+    let sc = script();
+    let app = minted(&sc);
+    // Closing with a Minted card and unsaved Create input asks T16 (SL-6).
+    request_close(&app);
+    assert!(app.window().is_visible(), "closed without asking");
+    assert!(has_label(&app, texts::T16));
+    assert!(by_role(&app, AccessibleRole::Button, "Close without saving").is_some());
+    assert!(by_role(&app, AccessibleRole::Button, "Go back").is_some());
+    // "Go back": the question goes, Refugium stays open, the card stays.
+    press(&app, "Go back");
+    assert!(!has_label(&app, texts::T16));
+    assert!(app.window().is_visible());
+    assert!(app.global::<CreateBridge>().get_minted());
+    // "Close without saving": Refugium closes.
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    press(&app, "Close without saving");
+    assert!(!app.window().is_visible(), "Close did not close");
+}
+
+#[test]
+fn create_print_button() {
+    let sc = script();
+    let app = minted(&sc);
+    // "Print…": shown disabled, with its reason.
+    let print = by_role(&app, AccessibleRole::Button, "Print…").expect("Print…");
+    assert!(
+        !print.accessible_enabled().unwrap_or(true),
+        "Print… is enabled"
+    );
+    assert_eq!(print.accessible_description().unwrap(), PRINT_REASON);
+    assert!(has_label(&app, PRINT_REASON));
+    print.invoke_accessible_default_action();
+    // The close question counts only Save: still asked (T16: a card and
+    // unsaved input).
+    request_close(&app);
+    assert!(has_label(&app, texts::T16));
+    press(&app, "Go back");
+    // Save, at a scratch path in place of the home directory's.
+    let dir = scratch("print");
+    let path = dir.join("kit-notes.txt");
+    press(&app, "Save as text file…");
+    let field = by_role(&app, AccessibleRole::TextInput, "Save to").expect("the path field");
+    assert!(
+        field
+            .accessible_value()
+            .unwrap()
+            .ends_with("kit-notes-881b843e8775d317.txt"),
+        "{:?}",
+        field.accessible_value()
+    );
+    field.set_accessible_value(path.display().to_string());
+    // Two buttons are labelled Save (the header's and the dialog's): the
+    // dialog's by its element id (save/load r1-m10).
+    common::press_id(&app, "CreateScreen::kit-notes-save");
+    assert!(path.is_file(), "nothing saved");
+    let b = app.global::<CreateBridge>();
+    assert!(!b.get_save_open(), "the dialog stays open");
+    // The card is saved but the draft is not: closing asks T15 (SL-6).
+    request_close(&app);
+    assert!(has_label(&app, texts::T15));
+    assert!(app.window().is_visible());
+}
+
+#[test]
+fn create_screens_render_model() {
+    let sc = script();
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    // Step 1: the presets, the header switch, Manual disabled with its reason.
+    for p in ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"] {
+        assert!(common::shows_line(&app, p), "{p}");
+    }
+    assert!(
+        !common::shows_line(&app, "Owner and heir (taproot)"),
+        "Guided shows no -tr form"
+    );
+    assert!(common::shows_line(&app, "Guided"));
+    assert!(common::shows_line(&app, "Advanced"));
+    assert!(common::shows_line(
+        &app,
+        "Manual (your own template) is not part of this version."
+    ));
+    // Steps 6 to 9 on the rail, locked (C9-16 row 3): Q-6's line is not shown; T-CE-40 shows in
+    // the rail's reason line, naming the first step not done (nothing is chosen: Start).
+    assert!(!common::shows_line(
+        &app,
+        "Engraving, the closing sitting, signer registration and the first address \
+         are not part of this version."
+    ));
+    assert!(common::shows_line(&app, "Finish Refuges first."));
+    // The letter table (the plane draws it on the seed page, step 4), verbatim, and its hint.
+    fill_steps_1_and_2(&app);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    press(&app, "Show the letter table");
+    assert!(common::shows_line(
+        &app,
+        "seed letters (a seed's letter is its word 1's block of 128 in the English list):"
+    ));
+    assert!(common::shows_line(&app, "  A: abandon … avocado"));
+    assert!(common::shows_line(&app, "  P: useless … zoo"));
+    assert!(common::shows_line(
+        &app,
+        create::menu::seedpage::PARAGRAPHS[0]
+    ));
+    // Step 3: the path call's panel under "Show details", with Create's
+    // --keys legend (D24-E20, D24-E29); the key-record text and the
+    // other-cards tick (D24-E24).
+    settle(&app);
+    assert!(common::shows_line(&app, create::KEY_RECORD_TEXT));
+    assert!(common::shows_line(
+        &app,
+        "No other mr1 or md1 card of mine is on these paths"
+    ));
+    assert!(!common::shows_line(
+        &app,
+        "Export each seat's key at this path"
+    ));
+    press(&app, "Show details");
+    settle(&app);
+    let line = b.get_path_text().to_string();
+    assert!(
+        line.starts_with("mr: create needs a key for every seat:"),
+        "{line}"
+    );
+    assert!(common::shows_line(&app, &line));
+    assert!(common::shows_line(
+        &app,
+        "`--keys` is the Key record field of each seat at step 3."
+    ));
+    // A key in another wallet's form: its refusal under the field.
+    b.invoke_edit_key(0, "vpubXYZ".into());
+    assert!(common::shows_line(
+        &app,
+        "This key is in a wallet-specific form (vpub…). Export it from your signer as a plain \
+         tpub key record, `[fingerprint/path]tpub…`, at this seat's path."
+    ));
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    // Step 4: Mint, then the Minted state's texts; mr's text under
+    // Minted's "Show details" (D24-E27).
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted());
+    press(&app, "Show details");
+    settle(&app);
+    for t in [
+        "Set id",
+        "Refugium digest",
+        "Refugium plate",
+        "What mr printed",
+    ] {
+        assert!(common::shows_line(&app, t), "{t}");
+    }
+    assert!(common::shows_line(&app, "881b843e8775d317"));
+    assert!(common::shows_line(&app, "e453a45deb8c4ca4"));
+    assert!(common::shows_line(
+        &app,
+        "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s"
+    ));
+    let todos: Vec<String> = slint::Model::iter(&b.get_todos())
+        .map(|s| s.to_string())
+        .collect();
+    assert_eq!(todos.len(), 4, "{todos:?}");
+    // Each to-do is spoken "To do: <text>"; its text is drawn as it is.
+    let items = common::text_items(app.window());
+    for t in &todos {
+        assert!(items.iter().any(|i| &i.text == t), "{t}");
+    }
+    // Step 5 (D24-E28): the plate total, the kit cards, the mk encode note
+    // and the closing checklist under its disclosure.
+    assert!(b.invoke_open_step(6));
+    settle(&app);
+    for t in [
+        "Kits",
+        "Closing checklist",
+        "creator: Ann",
+        "heir1: Ben",
+        "kit creator (creator):",
+    ] {
+        assert!(!common::shows_line(&app, t), "{t} shown");
+    }
+    for t in [
+        "Plates to engrave: 6",
+        "Ann's kit",
+        "Ben's kit",
+        "Creator · creator in mr's text",
+        "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
+         computer.",
+    ] {
+        assert!(common::shows_line(&app, t), "{t}");
+    }
+    press(&app, "Show the closing checklist");
+    settle(&app);
+    assert!(common::shows_line(&app, "closing checklist:"));
+}
+
+/// Added by the implementer (FOLLOWUPS gui-d23-2-whole-diff-deferred-minors
+/// M-3): the Node screen gates its fields, Connect and its job line on any
+/// job (UI §4.2.1 "One Core job at a time"), here a Mint, not on a Connect
+/// only.
+#[test]
+fn node_screen_gated_during_mint() {
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    // The Mint's tip read is held: the job runs.
+    let nb = app.global::<NodeBridge>();
+    assert!(nb.get_job_running());
+    assert!(!nb.get_connecting());
+    app.global::<ShellBridge>().invoke_navigate(Route::Node);
+    assert_eq!(route(&app), Route::Node);
+    assert_eq!(
+        nb.get_job_line(),
+        "Refugium Wallet is minting the Refugium."
+    );
+    assert!(has_label(&app, "Refugium Wallet is minting the Refugium."));
+    for field in ["Port", "Cookie file"] {
+        let f = by_role(&app, AccessibleRole::TextInput, field).unwrap();
+        assert_eq!(f.accessible_enabled(), Some(false), "{field}");
+    }
+    let connect = by_role(&app, AccessibleRole::Button, "Connect").unwrap();
+    assert_eq!(connect.accessible_enabled(), Some(false));
+    // The Mint ends: everything enabled again.
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(!nb.get_job_running());
+    assert!(!has_label(&app, "Refugium Wallet is minting the Refugium."));
+    let f = by_role(&app, AccessibleRole::TextInput, "Port").unwrap();
+    assert_eq!(f.accessible_enabled(), Some(true));
+    assert!(b.get_minted());
+}
+
+/// D23-3 STOP 8 (option C; `design/agent-reports/
+/// gui-d23-3-stops-decided.md`): while a Mint job runs, steps 1 to 3's
+/// inputs are disabled with Mint's line and a change is refused; the Mint's
+/// card is shown when it ends.
+#[test]
+fn stop_8_inputs_disabled_during_mint() {
+    const MINT_LINE: &str = "Refugium Wallet is minting the Refugium.";
+    let sc = ScriptedCore::new().synced(now());
+    let go = sc.hold();
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.get_inputs_enabled());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    assert!(app.global::<NodeBridge>().get_job_running());
+    assert!(!b.get_inputs_enabled());
+    assert_eq!(b.get_inputs_reason(), MINT_LINE);
+    let disabled = |role: AccessibleRole, label: &str| {
+        let e = by_role(&app, role, label)
+            .unwrap_or_else(|| panic!("no {label:?} in {:?}", labels_of(&app, role)));
+        assert_eq!(e.accessible_enabled(), Some(false), "{label} enabled");
+    };
+    // Step 1 (Start): the switch.
+    assert!(b.invoke_open_step(1));
+    assert!(has_label(&app, MINT_LINE), "step 1 shows Mint's line");
+    disabled(AccessibleRole::Tab, "Guided");
+    disabled(AccessibleRole::Tab, "Advanced");
+    // Step 2 (People): names.
+    assert!(b.invoke_open_step(2));
+    assert!(has_label(&app, MINT_LINE), "step 2 shows Mint's line");
+    disabled(AccessibleRole::TextInput, "Name");
+    // Step 4 (Seeds): the key fields and the other-cards tick (R-7).
+    assert!(b.invoke_open_step(4));
+    assert!(has_label(&app, MINT_LINE), "step 4 shows Mint's line");
+    disabled(AccessibleRole::TextInput, "Key record for Ann's seed");
+    // A change pressed anyway is refused.
+    b.invoke_set_name(0, "Anne".into());
+    // The Mint ends: its card, for the inputs it was pressed with.
+    go.send(()).unwrap();
+    settle(&app);
+    assert!(b.get_inputs_enabled());
+    assert_eq!(b.get_inputs_reason(), "");
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    assert_eq!(b.get_set_id(), "881b843e8775d317");
+    assert!(b.invoke_open_step(1));
+    let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
+    assert_eq!(guided.accessible_enabled(), Some(true));
+}
+/// mr's refusal of a quorum whose seats hold one seed (refugium-view's `SAME_SEED_LINE`).
+const SAME_SEED_LINE: &str = "seats @0 and @1 hold one seed (equal master fingerprints) \
+inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
+quorum is weaker than it looks; pass `--same-seed` to accept";
+
+/// A `CreateApi` that refuses with mr's same-seed line until the request carries `--same-seed`,
+/// then passes it to the real one. RW-1: the plane gives each seat its own seed, so the real mr
+/// never meets two seats of one seed; the gate stands in for it.
+struct SameSeedGate;
+
+impl create::CreateApi for SameSeedGate {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        if req.same_seed {
+            create::RealApi.create(req, network, io)
+        } else {
+            mr_codec::api::Outcome {
+                report: mr_codec::api::Report::default(),
+                result: Err(mr_codec::api::Failure::invalid(SAME_SEED_LINE)),
+            }
+        }
+    }
+}
+
+/// RW-1 port fixture: UI §8.3's example on the plane, with mr's same-seed gate in front of the
+/// real mint (`SameSeedGate`), so Mint is refused until the `--same-seed` tick.
+fn same_seed_ready(app: &AppWindow) {
+    common::kept_create().set_api(std::sync::Arc::new(SameSeedGate));
+    common::plane_preset_example_kept(app);
+    settle(app);
+}
+
+/// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
+/// a card minted under it keeps the card, and "Save as text file…" is
+/// disabled with "Tick the consent again to save this Refugium." beside and
+/// under it; the re-tick enables it again with no Core call.
+#[test]
+fn stop_2_save_waits_on_screen() {
+    const WAITS: &str = "Tick the consent again to save this Refugium.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    same_seed_ready(&app);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(!b.get_minted(), "minted without the consent");
+    let tick = || {
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+            .unwrap_or_else(|| {
+                panic!(
+                    "no --same-seed tick: {:?}",
+                    common::text_items(app.window())
+                        .iter()
+                        .map(|t| t.text.clone())
+                        .filter(|t| t.contains("--") || t.contains("same") || t.contains("refus"))
+                        .collect::<Vec<_>>()
+                )
+            })
+            .invoke_accessible_default_action();
+    };
+    tick();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+    // The untick: the card stays, Save waits.
+    let core_calls = sc.calls().len();
+    tick();
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        !save().accessible_enabled().unwrap_or(true),
+        "Save enabled while the consent is unticked"
+    );
+    assert_eq!(save().accessible_description().unwrap(), WAITS);
+    assert!(has_label(&app, WAITS), "no gate text under Save");
+    // The re-tick: Save enabled, no job.
+    tick();
+    assert!(
+        !app.global::<NodeBridge>().get_job_running(),
+        "the re-tick started a job"
+    );
+    settle(&app);
+    assert_eq!(sc.calls().len(), core_calls, "the re-tick called Core");
+    assert!(b.get_minted());
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save still disabled"
+    );
+    assert!(!has_label(&app, WAITS));
+}
+
+/// Ratification batch item 34 (erratum D24-E12): after Advanced to Guided
+/// drops the consent a Minted card was minted under, Guided (which shows no
+/// consent tick) disables "Save as text file…" with "Switch to Advanced and
+/// tick the consent again to save this card."; back in Advanced, with the
+/// tick shown, the text is "Tick the consent again to save this Refugium.".
+#[test]
+fn ratify_item_34_guided_consent_text() {
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this Refugium.";
+    const ADVANCED: &str = "Tick the consent again to save this Refugium.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    same_seed_ready(&app);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+        .expect("the --same-seed tick")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
+    assert!(
+        save().accessible_enabled().unwrap_or(false),
+        "Save disabled"
+    );
+    // Advanced to Guided drops the tick: the card stays, Save waits with
+    // the Guided text.
+    b.invoke_set_advanced(false);
+    assert!(b.get_minted(), "the card is cleared");
+    assert!(
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed").is_none(),
+        "Guided shows a consent tick"
+    );
+    assert!(!save().accessible_enabled().unwrap_or(true), "Save enabled");
+    assert_eq!(save().accessible_description().unwrap(), GUIDED);
+    assert!(has_label(&app, GUIDED), "no Guided gate text under Save");
+    assert!(!has_label(&app, ADVANCED));
+    // Back in Advanced, the tick is shown again (unticked): the Advanced
+    // text.
+    b.invoke_set_advanced(true);
+    assert!(
+        by_role(&app, AccessibleRole::Checkbox, "--same-seed").is_some(),
+        "Advanced shows no consent tick"
+    );
+    assert!(!save().accessible_enabled().unwrap_or(true), "Save enabled");
+    assert_eq!(save().accessible_description().unwrap(), ADVANCED);
+    assert!(
+        has_label(&app, ADVANCED),
+        "no Advanced gate text under Save"
+    );
+    assert!(!has_label(&app, GUIDED));
+}
+
+/// Ratification batch item 34, STOP 2 ruling (Brian 2026-10-21): the save
+/// dialog's own wait text (`SaveResult::Waits`), when "Save" is pressed in
+/// the dialog after the consent dropped, is the Guided text in Guided and
+/// "Tick the consent again to save this Refugium." in Advanced; nothing is
+/// written.
+#[test]
+fn ratify_item_34_save_dialog_waits_guided_text() {
+    const GUIDED: &str = "Switch to Advanced and tick the consent again to save this Refugium.";
+    const ADVANCED: &str = "Tick the consent again to save this Refugium.";
+    let sc = script();
+    // The tick's Mint job reads the tip too.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let app = open_create(&sc);
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_advanced(true);
+    same_seed_ready(&app);
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    by_role(&app, AccessibleRole::Checkbox, "--same-seed")
+        .expect("the --same-seed tick")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // The dialog opens while Save is enabled.
+    press(&app, "Save as text file…");
+    assert!(b.get_save_open(), "the dialog did not open");
+    let path = scratch("ratify-34-dialog").join("kit-notes.txt");
+    let _ = std::fs::remove_file(&path);
+    b.set_save_path(path.display().to_string().into());
+    // Advanced to Guided drops the tick; "Save" in the dialog waits.
+    b.invoke_set_advanced(false);
+    b.invoke_save();
+    assert_eq!(b.get_save_message(), GUIDED);
+    assert!(has_label(&app, GUIDED), "the dialog's Guided wait text");
+    assert!(!path.exists(), "written while the consent is unticked");
+    // In Advanced (tick shown, unticked): the Advanced text.
+    b.invoke_set_advanced(true);
+    b.invoke_save();
+    assert_eq!(b.get_save_message(), ADVANCED);
+    assert!(has_label(&app, ADVANCED), "the dialog's Advanced wait text");
+    assert!(!path.exists(), "written while the consent is unticked");
 }
 
 // ---- Walk-2 PR 2, S6: step 1's cards (D24-E22) -------------------------------
@@ -600,6 +1189,7 @@ fn create_step1_pills_on_screen() {
 
 // ---- Walk-2 PR 2, S7: step 2's page (D24-E23) ---------------------------------
 
+const C_AMBER: slint::Color = slint::Color::from_rgb_u8(0xF2, 0xB3, 0x5B);
 /// An element's rect: x, y, width, height.
 fn rect(e: &ElementHandle) -> (f32, f32, f32, f32) {
     let (p, s) = (e.absolute_position(), e.size());
@@ -621,7 +1211,269 @@ fn of_type(app: &AppWindow, ty: &str) -> Vec<ElementHandle> {
     v
 }
 
+/// The example with its two records, back at step 2.
+fn example_at_step2(sc: &ScriptedCore) -> AppWindow {
+    let app = open_create(sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    settle(&app);
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    app
+}
+
+#[test]
+fn create_cleared_notice_on_screen() {
+    let sc = script();
+    let app = example_at_step2(&sc);
+    let b = app.global::<CreateBridge>();
+    // Plane: a seed that takes another letter loses its key field, and the amber notice names it.
+    let h = common::kept_create();
+    let ben_seed = h.with_model(&app, |m| SeedId {
+        person: m.people()[1],
+        kind: SeedKind::Heir,
+    });
+    assert!(h.with_model(&app, |m| m.set_seed_letter(ben_seed, 'O')));
+    let notice = h
+        .with_model(&app, |m| m.cleared_notice())
+        .expect("the change clears Ben's key record");
+    settle(&app);
+    let shows_under_intro = |app: &AppWindow| {
+        let intro = of_type(app, "PageIntro").first().map(rect);
+        common::text_items(app.window()).iter().any(|t| {
+            t.input
+                && t.text == notice
+                && t.color == C_AMBER
+                && intro.is_some_and(|i| t.rect.1 >= i.1 + i.3)
+        })
+    };
+    assert!(shows_under_intro(&app), "step 2: no notice under the intro");
+    assert!(b.invoke_open_step(1));
+    settle(&app);
+    assert!(shows_under_intro(&app), "step 1: no notice under the intro");
+    assert!(b.invoke_open_step(2));
+    h.with_model(&app, |m| m.set_seed_letter(ben_seed, 'P'));
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    for n in [1, 2] {
+        assert!(b.invoke_open_step(n));
+        settle(&app);
+        assert!(
+            !common::text_items(app.window())
+                .iter()
+                .any(|t| t.text == notice),
+            "step {n}: the notice after step 3 opened"
+        );
+    }
+}
+
 // ---- Walk-2 PR 2, S8: steps 3 and 4's pages (D24-E24, D24-E25) -----------------
+
+const TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+#[test]
+fn create_step3_page_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let mut failures = Vec::new();
+    let items = common::text_items(app.window());
+    let top = |t: &str| {
+        items
+            .iter()
+            .filter(|i| i.text == t && i.color.alpha() > 0)
+            .map(|i| i.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
+    let key_field = |spoken: &str| {
+        ElementHandle::find_by_accessible_label(&app, spoken)
+            .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+            .map(|e| e.absolute_position().y)
+    };
+    let tops = [
+        ("kicker", first("StepKicker")),
+        ("title", first("PageTitle")),
+        ("intro", first("PageIntro")),
+        ("Owner's line", top("Ann's seed · seed B · Ann")),
+        ("Owner's path", top("m/270028'/1'/0'")),
+        ("Owner's key field", key_field("Key record for Ann's seed")),
+        ("Heir's line", top("Ben's seed · seed P · Ben")),
+        ("Heir's key field", key_field("Key record for Ben's seed")),
+        ("the key-record text", top(create::KEY_RECORD_TEXT)),
+        (
+            "Show details",
+            by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
+        ),
+        ("Other Refugium cards", top("Other Refugium cards")),
+        ("its text", top(create::OTHER_CARDS_TEXT)),
+        ("the tick", tick),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 3: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    // Owner's block: its line, its Path line, its field.
+    match items.iter().find(|t| t.text == "Ann's seed · seed B · Ann") {
+        Some(t)
+            if t.family.as_deref() == Some("IBM Plex Sans")
+                && t.size == Some(15.0)
+                && t.weight == Some(600) => {}
+        other => failures.push(format!("Owner's line: {other:?}")),
+    }
+    let label = items.iter().find(|t| t.text == "Path:" && !t.input);
+    let path = items
+        .iter()
+        .find(|t| t.text == "m/270028'/1'/0'" && t.input);
+    match (label, path) {
+        (Some(l), Some(p)) => {
+            if l.family.as_deref() != Some("IBM Plex Sans")
+                || l.size != Some(14.0)
+                || l.color != slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4)
+            {
+                failures.push(format!("\"Path:\" look: {l:?}"));
+            }
+            if p.family.as_deref() != Some("IBM Plex Mono") || p.size != Some(14.0) {
+                failures.push(format!("the path's look: {p:?}"));
+            }
+            if (p.rect.0 - (l.rect.0 + l.rect.2) - 8.0).abs() > 0.5
+                || (p.rect.1 - l.rect.1).abs() > 4.0
+            {
+                failures.push(format!(
+                    "the path not 8 px right of \"Path:\" on its line: {:?} {:?}",
+                    l.rect, p.rect
+                ));
+            }
+        }
+        other => failures.push(format!("Owner's Path line: {other:?}")),
+    }
+    if items.iter().any(|t| t.input && t.text.contains("Path:")) {
+        failures.push("\"Path:\" inside a block".to_owned());
+    }
+    if !items.iter().any(|t| t.text == "Key record" && !t.input) {
+        failures.push("no field labelled \"Key record\"".to_owned());
+    }
+    match items.iter().find(|t| t.text == "Other Refugium cards") {
+        Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
+        other => failures.push(format!("the title's look: {other:?}")),
+    }
+    // The node lost: no Path line, the waiting text, then the other cards last.
+    sc.clear();
+    sc.fail(
+        Method::GetNetworkInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert_ne!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    let items = common::text_items(app.window());
+    if items.iter().any(|t| t.text == "Path:") {
+        failures.push("a Path line while waiting".to_owned());
+    }
+    let wait = items
+        .iter()
+        .find(|t| {
+            t.text
+                .starts_with("The path for each seat's key shows once your node is synced")
+        })
+        .map(|t| t.rect.1);
+    let title = items
+        .iter()
+        .find(|t| t.text == "Other Refugium cards")
+        .map(|t| t.rect.1);
+    let text = items
+        .iter()
+        .find(|t| t.text == create::OTHER_CARDS_TEXT)
+        .map(|t| t.rect.1);
+    let tick_el = by_role(&app, AccessibleRole::Checkbox, TICK);
+    let tick = tick_el.as_ref().map(|e| e.absolute_position().y);
+    // Nothing of the step below the tick's bottom (its own check mark is
+    // inside it).
+    let tick_bottom = tick_el
+        .as_ref()
+        .map_or(0.0, |e| e.absolute_position().y + e.size().height);
+    match (wait, title, text, tick) {
+        (Some(w), Some(a), Some(c), Some(t)) if w < a && a < c && c < t => {
+            let page = of_type(&app, "RoundPage");
+            let below: Vec<String> = common::text_items(app.window())
+                .into_iter()
+                .filter(|i| {
+                    i.within("Step3") && i.rect.1 > tick_bottom + 0.5 && i.color.alpha() > 0
+                })
+                .map(|i| i.text)
+                .collect();
+            if !below.is_empty() || page.is_empty() {
+                failures.push(format!("below the tick while waiting: {below:?}"));
+            }
+        }
+        other => failures.push(format!("waiting: {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn create_step3_tick_keeps_card_on_screen() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_minted());
+    press(&app, "Back to Seeds and keys");
+    settle(&app);
+    assert_eq!(b.get_step(), 4);
+    by_role(&app, AccessibleRole::Checkbox, TICK)
+        .expect("the tick at step 3")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_minted(), "the card cleared");
+    assert!(has_label(&app, "881b843e8775d317"));
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Save as text file…")
+            .and_then(|e| e.accessible_enabled()),
+        Some(true)
+    );
+    let label = |n: u32| {
+        let head = format!("Step {n}, ");
+        let mut found = None;
+        app.root_element().visit_descendants(|e| {
+            if found.is_none()
+                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
+                && matches!(
+                    e.accessible_role(),
+                    Some(AccessibleRole::Tab | AccessibleRole::Text)
+                )
+            {
+                found = e.accessible_label().map(|l| l.to_string());
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        found.unwrap_or_default()
+    };
+    assert_eq!(label(5), "Step 5, Check and mint, current step, done");
+    assert_eq!(label(4), "Step 4, Seeds and keys, reached");
+    let mint = by_role(&app, AccessibleRole::Button, "Minted").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(false));
+    assert_eq!(
+        mint.accessible_description().unwrap_or_default().as_str(),
+        // DS-14: with no Brought seed the question is not asked, so the tick is no wait.
+        "Minted. Change the setup to mint again."
+    );
+}
 
 // ---- Walk-2 PR 3, S6: step 1's and step 3's screens (D24-E20, D24-E29) --------
 
@@ -759,11 +1611,375 @@ fn create_step1_details_on_screen() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+#[test]
+fn create_step3_details_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let mut failures = Vec::new();
+    for t in ["Export each seat's key at this path", "What mr printed"] {
+        if !plain_texts(&app, t).is_empty() {
+            failures.push(format!("{t:?} shown while closed"));
+        }
+    }
+    let items = common::text_items(app.window());
+    let path_labels = items
+        .iter()
+        .filter(|t| t.text == "Path:" && !t.input)
+        .count();
+    let paths: Vec<&str> = items
+        .iter()
+        .filter(|t| t.input && t.text.starts_with("m/270028'/1'/"))
+        .map(|t| t.text.as_str())
+        .collect();
+    if path_labels != 2 || paths != ["m/270028'/1'/0'", "m/270028'/1'/1'"] {
+        failures.push(format!("the Path lines: {path_labels} labels, {paths:?}"));
+    }
+    let show = buttons(&app, "Show details");
+    assert_eq!(show.len(), 1, "one \"Show details\" on step 3");
+    let heir_field = ElementHandle::find_by_accessible_label(&app, "Key record for Ben's seed")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+        .map(|e| e.absolute_position().y + e.size().height)
+        .unwrap();
+    let other = plain_texts(&app, "Other Refugium cards")
+        .first()
+        .map(|t| t.rect.1)
+        .unwrap();
+    let y = show[0].absolute_position().y;
+    if y < heir_field || y > other {
+        failures.push(format!(
+            "\"Show details\" at {y}, not between Heir's field ({heir_field}) and Other Refugium \
+             cards ({other})"
+        ));
+    }
+    show[0].invoke_accessible_default_action();
+    settle(&app);
+    let panels = of_type(&app, "MrPanel");
+    if panels.len() != 1 || plain_texts(&app, "What mr printed").is_empty() {
+        failures.push(format!("open: {} panels", panels.len()));
+    }
+    let line = b.get_path_text().to_string();
+    // The panel's one block (its lines' bands are transparent copies).
+    let block = common::text_items(app.window()).into_iter().find(|t| {
+        t.input
+            && t.color.alpha() > 0
+            && t.text.contains(
+                "template preset owner-heir, in the stored numbering: \
+                 wsh(or_d(pk(@0),and_v(v:pkh(@1),after(1260000))))",
+            )
+    });
+    match block {
+        Some(t) if t.text.contains("privacy: every preset's lock") && t.text.contains(&line) => {}
+        other => failures.push(format!("the panel's lines: {other:?}")),
+    }
+    let legend = "`--keys` is the Key record field of each seat at step 3.";
+    match plain_texts(&app, legend).first() {
+        Some(t) if muted_14(t) && !t.input => {
+            let panel_top = panels.first().map_or(f32::MAX, |p| p.absolute_position().y);
+            if t.rect.1 < panel_top {
+                failures.push("the legend above the panel".to_owned());
+            }
+        }
+        other => failures.push(format!("Create's legend: {other:?}")),
+    }
+    if !plain_texts(&app, "`--keys` is the field Plates and key records.").is_empty() {
+        failures.push("the Default --keys line shown".to_owned());
+    }
+    // "Path: see Show details" on a seat mr's line gives no path for.
+    let seats = b.get_seats();
+    let mut heir = slint::Model::row_data(&seats, 1).unwrap();
+    heir.see_details = true;
+    heir.path = "".into();
+    slint::Model::set_row_data(&seats, 1, heir);
+    let see = plain_texts(&app, "Path: see Show details");
+    match see.first() {
+        Some(t) if muted_14(t) && !see.iter().any(|t| t.input) => {}
+        other => failures.push(format!("\"Path: see Show details\": {other:?}")),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 // ---- Walk-2 PR 3, S7: step 4 before Mint (D24-E25, D24-E26) -----------------
+
+#[test]
+fn create_step4_order_on_screen() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC1.trim_start_matches("@1=").into());
+    b.invoke_edit_key(1, REC0.trim_start_matches("@0=").into());
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_has_shown(), "no refusal");
+    let mut failures = Vec::new();
+    let lead = "mr refused to mint this Refugium. Ann's seed, Ben's seed: the key record is not at the seat's \
+                path. Export each again from its seed's hardware wallet, at the path step 4 shows \
+                for its seat, and paste it there.";
+    let reason = "Correct it at step 4, then press Mint again.";
+    let items: Vec<common::TextItem> = common::text_items(app.window())
+        .into_iter()
+        .filter(|t| t.color.alpha() > 0)
+        .collect();
+    let top = |f: &dyn Fn(&common::TextItem) -> bool| {
+        items
+            .iter()
+            .filter(|t| f(t))
+            .map(|t| t.rect.1)
+            .reduce(f32::min)
+    };
+    let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
+    let show =
+        by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y);
+    let tops = [
+        ("the intro", first("PageIntro")),
+        ("What Mint makes", top(&|t| t.text == "What Mint makes")),
+        ("the lead", top(&|t| t.text == lead)),
+        (
+            "the failure line",
+            top(&|t| t.text.starts_with("mr: seat @0: record 1 is at")),
+        ),
+        ("the reason", top(&|t| t.text == reason)),
+        ("Show details", show),
+    ];
+    let missing: Vec<&str> = tops
+        .iter()
+        .filter(|(_, y)| y.is_none())
+        .map(|(n, _)| *n)
+        .collect();
+    if !missing.is_empty() {
+        failures.push(format!("not on step 4: {missing:?}"));
+    } else {
+        for w in tops.windows(2) {
+            if w[0].1.unwrap() >= w[1].1.unwrap() {
+                failures.push(format!("{} not above {}", w[0].0, w[1].0));
+            }
+        }
+    }
+    match items.iter().find(|t| t.text == lead) {
+        Some(t)
+            if t.input
+                && t.within("SelectableNotice")
+                && t.color == C_AMBER
+                && t.size == Some(14.0) => {}
+        other => failures.push(format!("the lead: {other:?}")),
+    }
+    let reasons: Vec<&common::TextItem> = items.iter().filter(|t| t.text == reason).collect();
+    if reasons.is_empty() || reasons.iter().any(|t| t.input || !muted_14(t)) {
+        failures.push(format!("the reason: {reasons:?}"));
+    }
+    if items.iter().any(|t| t.text == "What mr printed") {
+        failures.push("\"What mr printed\" while closed".to_owned());
+    }
+    match by_role(&app, AccessibleRole::Button, "Show details") {
+        Some(b) => b.invoke_accessible_default_action(),
+        None => failures.push("no \"Show details\"".to_owned()),
+    }
+    settle(&app);
+    let panels = of_type(&app, "MrPanel");
+    if panels.len() != 1 {
+        failures.push(format!("open: {} panels", panels.len()));
+    } else if show.is_some_and(|y| panels[0].absolute_position().y < y) {
+        failures.push("the panel above its button".to_owned());
+    }
+    let view = b.get_shown_panel();
+    let legend: Vec<String> = slint::Model::iter(&view.legend)
+        .map(|s| s.to_string())
+        .collect();
+    let create_legend: Vec<String> = refugium_view::mr_panel::legend(
+        view.copy_text.as_str(),
+        refugium_view::mr_panel::LegendContext::Create,
+    )
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    if legend != create_legend
+        || legend
+            .iter()
+            .any(|l| l == "`--keys` is the field Plates and key records.")
+    {
+        failures.push(format!("the legend: {legend:?}"));
+    }
+    match by_role(&app, AccessibleRole::Button, "Mint") {
+        Some(m) if m.accessible_enabled() == Some(true) => {}
+        other => failures.push(format!("Mint: {:?}", other.map(|m| m.accessible_enabled()))),
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
 
 // ---- S4 close (FIX_w14s2_s4_close): Create's wall clock, `CreateHandle::set_clock` ----------
 
+/// A wall clock the row moves.
+struct MovedClock(std::sync::atomic::AtomicU64);
+
+impl Clock for MovedClock {
+    fn now(&self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// Build my own over `clock`, at step 5 with Mint enabled: Alice's Everyday
+/// path with Not before the date of tomorrow (by `clock`), its seat's key
+/// entered and step 4's ticks given.
+fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWindow {
+    use refugium_view::create::menu::{self, Offer, path};
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    installed.create.set_clock(clock.clone());
+    common::keep_create(&installed.create);
+    std::mem::forget(installed);
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    let b = app.global::<CreateBridge>();
+    b.invoke_choose_preset(menu::BMO_CARD.into());
+    let mut m = create::CreateModel::new();
+    m.start_build_my_own().unwrap();
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
+    b.invoke_press_offer(0);
+    let r = m.offer_press(Offer::Everyday).unwrap();
+    let p = i32::try_from(m.paths(r)[0].0).unwrap();
+    let tomorrow = i64::try_from(clock.now() / 86_400).unwrap() + 1;
+    b.invoke_set_nb_on(p, true);
+    b.invoke_set_nb_mode(p, 1);
+    b.invoke_set_path_field(p, 2, path::date_text(tomorrow).into());
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    common::records_everywhere(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_set_sibling(true);
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    app
+}
+
+/// Step 3's gate reason once Alice's Everyday Not before date is today.
+const DATE_GONE: &str = "Spending path 1 of Everyday: Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+
+/// choices15 / r2 I-1 (S4-9 "Step 3's gate at steps 4 and 5"): the clock
+/// moves a day while step 5 is open and nothing redraws; Mint reads the
+/// clock first, so it refuses with step 3's reason and makes no Mint job.
+#[test]
+fn s4c_mint_reads_the_clock() {
+    let sc = script();
+    let clock = std::sync::Arc::new(MovedClock(now().into()));
+    let app = bmo_at_step5(&sc, &clock);
+    let b = app.global::<CreateBridge>();
+    let jobs = sc.made_jobs().len();
+    clock
+        .0
+        .fetch_add(86_400, std::sync::atomic::Ordering::SeqCst);
+    // Mint, the step 5 bar's button on screen.
+    press(&app, "Mint");
+    settle(&app);
+    assert_eq!(
+        sc.made_jobs().len(),
+        jobs,
+        "Mint made a job: {}",
+        b.get_job_text()
+    );
+    assert!(!b.get_minted());
+    assert!(!b.get_mint_enabled());
+    assert_eq!(b.get_mint_reason().as_str(), DATE_GONE);
+}
+
+/// choices15 (refresh half): the clock moves a day while step 5 is open, and
+/// a redraw (step 5 opened again) reads it: Mint is disabled with step 3's
+/// reason before any press.
+#[test]
+fn s4c_redraw_reads_the_clock() {
+    let sc = script();
+    let clock = std::sync::Arc::new(MovedClock(now().into()));
+    let app = bmo_at_step5(&sc, &clock);
+    let b = app.global::<CreateBridge>();
+    clock
+        .0
+        .fetch_add(86_400, std::sync::atomic::Ordering::SeqCst);
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    assert!(!b.get_mint_enabled());
+    assert_eq!(b.get_mint_reason().as_str(), DATE_GONE);
+    // The shown bar text too (s4-close-fix-r1-n5).
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|t| t.text == DATE_GONE && t.within("ActionBar")),
+        "the bar does not show {DATE_GONE:?}"
+    );
+}
+
+/// Guided's step 5 bar primary is still "Save as text file…" and opens the
+/// save dialog (item 8 keys Save on the mode's Save step); it makes no job.
+#[test]
+fn s4c_guided_step5_primary_opens_save() {
+    let sc = script();
+    let app = minted(&sc);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(6));
+    settle(&app);
+    let mut saves: Vec<ElementHandle> =
+        ElementHandle::find_by_accessible_label(&app, create::SAVE_LABEL)
+            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+            .collect();
+    saves.sort_by(|x, y| x.absolute_position().y.total_cmp(&y.absolute_position().y));
+    let jobs = sc.made_jobs().len();
+    // The lowest is the action bar's.
+    saves
+        .last()
+        .expect("a Save button")
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
+    assert!(b.get_save_open(), "the save dialog did not open");
+}
+
 // ---- Preset multi-role, G7: the mr-gui bridge and Slint ----
+
+/// An app through `install_round`, so the test can reach the Create handle.
+fn app_with_handle(sc: &ScriptedCore) -> (AppWindow, mr_gui::create_round::CreateHandle) {
+    init();
+    let app = AppWindow::new().unwrap();
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    let installed = shell::install_round(
+        &app,
+        fixtures::profiles(),
+        Box::new(sc.factory()),
+        Rc::new(InstantClock::new()),
+    );
+    let create = installed.create.clone();
+    common::keep_create(&create);
+    std::mem::forget(installed);
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    (app, create)
+}
 
 /// Whether the one visible focus ring surrounds the first element with this
 /// role and label (a ring sits 4 px outside its control).
@@ -856,6 +2072,80 @@ fn pmp_gui_sync_bands_identity() {
     );
 }
 
+/// A `CreateApi` that counts the `create` calls and passes each to the real
+/// one.
+struct CountingApi(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+
+impl create::CreateApi for CountingApi {
+    fn create(
+        &self,
+        req: mr_codec::api::CreateRequest,
+        network: mr_codec::api::Network,
+        io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<mr_codec::api::MintedCard>> {
+        self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        create::RealApi.create(req, network, io)
+    }
+}
+
+/// Kill row (`s4-close-wd-m1`): the path call runs at the seat step alone.
+#[test]
+fn pmp_gui_path_call_seat_step_only() {
+    let sc = script();
+    let (app, handle) = app_with_handle(&sc);
+    let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    handle.set_api(std::sync::Arc::new(CountingApi(calls.clone())));
+    let b = app.global::<CreateBridge>();
+    fill_steps_1_and_2(&app);
+    let count = || calls.load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(count(), 0, "filling steps 1 and 2");
+    assert!(b.invoke_open_step(1));
+    settle(&app);
+    assert_eq!(count(), 0, "opening step 1");
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    assert_eq!(count(), 0, "opening step 2");
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert_eq!(count(), 1, "opening step 3");
+}
+
+/// Kill row (`s4-close-wd-m2`): the Mint worker reads the Create handle's
+/// clock, not the system's.
+#[test]
+fn pmp_gui_mint_worker_clock() {
+    let moved = now() - 86_400;
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": moved,
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    let (app, handle) = app_with_handle(&sc);
+    handle.set_clock(std::sync::Arc::new(MovedClock(moved.into())));
+    let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    handle.set_api(std::sync::Arc::new(CountingApi(calls.clone())));
+    let b = app.global::<CreateBridge>();
+    fill_steps_1_and_2(&app);
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
+    let before = calls.load(std::sync::atomic::Ordering::SeqCst);
+    press(&app, "Mint");
+    settle(&app);
+    assert_eq!(
+        calls.load(std::sync::atomic::Ordering::SeqCst) - before,
+        1,
+        "Mint made one create call: {}",
+        b.get_job_text()
+    );
+}
+
 /// Survivor `rows` (create_round.rs): each set a row shows carries the
 /// bridge index of its own role, and its ticked letters (SPEC §PM-1: one
 /// set per ticked seat-holding role, in the order Creator, Co-signer, Heir).
@@ -893,6 +2183,42 @@ fn survivor_row_sets_carry_their_role_index() {
             (common::role_index("heir"), vec!["G".to_owned()]),
         ]
     );
+}
+
+/// Every step of the guided Create (UI §8.3's example), at 1440 x 900 and
+/// 1440 x 700: the wheel brings the step's last control inside the page.
+#[test]
+fn create_every_step_last_control_reachable() {
+    let hs = [900.0f32, 700.0];
+    let mut errs = Vec::new();
+    let sc = script();
+    let app = open_create(&sc);
+    errs.extend(common::last_control_errors(&app, "step 1", &hs));
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(2));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 2", &hs));
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 4", &hs));
+    assert!(b.invoke_open_step(5));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5", &hs));
+    by_role(&app, AccessibleRole::Button, "Mint")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    if let Some(n) = by_role(&app, AccessibleRole::Button, "Not now") {
+        n.invoke_accessible_default_action();
+        settle(&app);
+    }
+    errs.extend(common::last_control_errors(&app, "step 4 Minted", &hs));
+    assert!(b.invoke_open_step(6));
+    settle(&app);
+    errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
+    assert!(errs.is_empty(), "{errs:#?}");
 }
 
 /// Every button's (label, y) and the focus rings: what Page keys would move.
@@ -950,6 +2276,47 @@ fn page_keys_stay_in_create_save_dialog() {
 
 // ---- H-14: the Mint button reads Minted until a change needs a new Mint -----------
 
+#[test]
+fn h14_gui_minted_button_reads_minted_then_mint_again() {
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    press(&app, "Mint");
+    settle(&app);
+    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
+    // Minted: disabled, with its reason; no button "Mint" any more.
+    let minted = by_role(&app, AccessibleRole::Button, "Minted").expect("Minted");
+    assert_eq!(minted.accessible_enabled(), Some(false));
+    assert_eq!(
+        minted.accessible_description().unwrap_or_default().as_str(),
+        "Minted. Change the setup to mint again."
+    );
+    assert!(by_role(&app, AccessibleRole::Button, "Mint").is_none());
+    // Show details keeps it.
+    press(&app, "Show details");
+    settle(&app);
+    assert_eq!(
+        by_role(&app, AccessibleRole::Button, "Minted")
+            .expect("Minted after details")
+            .accessible_enabled(),
+        Some(false)
+    );
+    // A change that clears the card: Mint again, enabled.
+    b.invoke_edit_key(1, "x".into());
+    b.invoke_edit_key(1, REC1.into());
+    settle(&app);
+    assert!(!b.get_minted());
+    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
+    assert_eq!(mint.accessible_enabled(), Some(true));
+    assert!(by_role(&app, AccessibleRole::Button, "Minted").is_none());
+}
+
 /// The visible step-rail tabs ("Step N, ..."), top to bottom, as (y, height).
 fn rail_tabs(app: &AppWindow) -> Vec<(f32, f32)> {
     let mut v: Vec<(f32, f32)> = common::dump(app)
@@ -980,9 +2347,6 @@ fn c3d_item1_g5_n9_create_rail_compact() {
         assert!(*h < 60.0, "rail item {h} px tall is stretched");
     }
 }
-
-// ---- RW-1 group E: SH-5 ----------------------------------------------------------
-
 /// Pw14 (SH-5): once the Refugium is saved, the sitting page's note names the saved file.
 #[test]
 fn approve_note_names_the_saved_file() {

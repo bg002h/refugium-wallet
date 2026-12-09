@@ -780,6 +780,21 @@ pub fn quiet_settings_at(dir: std::path::PathBuf) {
     mr_gui::app_settings::mark_explained(FIXTURE_SET_ID);
 }
 
+/// The Create handle `keep_create` kept.
+pub fn kept_create() -> mr_gui::create_round::CreateHandle {
+    CREATE.with(|c| {
+        c.borrow()
+            .as_ref()
+            .expect("the test kept its Create handle (`keep_create`)")
+            .clone()
+    })
+}
+
+/// `plane_preset_example` through the Create handle `keep_create` kept.
+pub fn plane_preset_example_kept(app: &mr_gui::ui::AppWindow) {
+    plane_preset_example(app, &kept_create());
+}
+
 /// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
 pub const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 pub const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
