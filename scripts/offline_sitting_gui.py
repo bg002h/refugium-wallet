@@ -437,6 +437,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         field = self.wait(
             lambda: self.find("Save to", ("entry",)), "Save this Refugium first dialog"
         )[0]
+        assert not (self.work / "helper-args.json").exists(), "launched before the save"
         self.write(field, str(destination))
         save = [o for o in self.find("Save", ("button",)) if o.get_name() == "Save"]
         assert save[-1].do_action(0)
