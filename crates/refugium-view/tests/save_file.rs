@@ -11186,3 +11186,64 @@ fn slx_save_file_marked_for_backup_exclusion() {
         ]
     );
 }
+
+// ---- RW-1 group A: draft schema 5 (spec 4.7) and the refusal of old drafts (RF-G9) ----------
+
+/// 4.7 / SH-0: a Shape draft is schema 5 and round trips whole.
+#[test]
+fn sl_shape_draft_schema5_round_trips() {
+    let m = bmo_full();
+    let bytes = m.to_draft();
+    assert_eq!(CreateModel::draft_schema(&bytes), Some(5));
+    let mut again = CreateModel::new();
+    assert!(again.from_draft(&bytes), "a schema 5 draft loads");
+    assert_eq!(again.to_draft(), bytes, "a field was lost in the round trip");
+    assert_eq!(again.refuges(), m.refuges());
+    assert_eq!(again.people(), m.people());
+}
+
+/// 4.7: a schema 5 draft has no record or first-word keys, and no seed is made elsewhere.
+#[test]
+fn sl_draft_schema5_drops_record_and_first_word_keys() {
+    let v = json_of(&bmo_full().to_draft());
+    assert_eq!(v["schema"], json!(5));
+    for gone in ["first_words", "keys", "key_ids"] {
+        assert!(v.get(gone).is_none(), "{gone} is still written");
+    }
+    for e in v["sitting"]["make"].as_array().unwrap() {
+        assert_ne!(e["make"], json!("elsewhere"), "{e}");
+    }
+    assert!(!v.to_string().contains("elsewhere"));
+}
+
+/// SH-0 / RF-G9 (D15): a draft of schema 1 to 4 is not loaded; the dialog says RF-G9 and the
+/// file's bytes are the same after.
+#[test]
+fn sl_old_create_draft_refused_with_text() {
+    assert!(texts::RF_G9.starts_with("This Create draft was saved by an earlier version"));
+    assert!(texts::RF_G9.ends_with("and delete every photo of it."));
+    let dir = scratch("rf-g9");
+    let svc = std_p1b(&dir);
+    for schema in 1..=4u64 {
+        let mut v = json_of(&bmo_full().to_draft());
+        v["schema"] = json!(schema);
+        let path = dir.join(format!("old{schema}.dat"));
+        let rec = Record {
+            kind: KIND_CREATE_DRAFT,
+            tier: 2,
+            data: v.to_string().into_bytes(),
+        };
+        drop(create_file(&svc, &path, "pw", vec![rec]));
+        let before = fs::read(&path).unwrap();
+        let mut create = CreateModel::new();
+        let blank = create.to_draft();
+        let mut session = SaveSession::new();
+        let (d, ok) = open_saved(&svc, &mut session, &mut create, &path, "pw");
+        assert!(!ok, "schema {schema}: the dialog stays open");
+        assert_eq!(d.message(), Some(texts::RF_G9), "schema {schema}");
+        assert!(!session.is_open());
+        assert!(lock_is_free(&path), "the lock is released");
+        assert_eq!(create.to_draft(), blank, "nothing was loaded");
+        assert_eq!(fs::read(&path).unwrap(), before, "the file changed");
+    }
+}

@@ -6083,3 +6083,33 @@ fn rc11_a_mark_in_a_shared_folder_is_not_trusted() {
     );
     assert!(ex.m.minted().is_none());
 }
+
+/// 4.1: the approval's configuration is a schema 5 draft; its plan has no `record-seed` block;
+/// the phone wallet's plate is on (`hot-plate yes`).
+#[test]
+fn rv_approval_embeds_schema5_without_record_seed() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    assert!(ex.m.set_phone_wallet(true));
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    assert_eq!(a["configuration"]["schema"], json!(5));
+    let plan = a["plan"].as_str().unwrap();
+    assert!(!plan.contains("record-seed"), "{plan}");
+    assert!(plan.contains("hot-plate yes"), "{plan}");
+    assert_eq!(a["configuration"]["sitting"]["hot"]["plate"], json!(true));
+    assert!(!a["configuration"].to_string().contains("elsewhere"));
+}

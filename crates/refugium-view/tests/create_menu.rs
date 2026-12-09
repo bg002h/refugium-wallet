@@ -8815,3 +8815,49 @@ fn rv_preset_draft_does_not_offer_its_preset() {
         m.add_choices()
     );
 }
+
+// ---- RW-1 group A: the Shape's seeds (SH-4), draft schema 5 (4.7) --------------------------
+
+/// SH-4: every seed has three radios (W2_S_01, W2_S_02, W2_S_03), W2_S_01 the default; the
+/// record radio W2_S_00 is gone with `Make::Record`.
+#[test]
+fn rv_seed_radios_have_no_record() {
+    use refugium_view::create::texts as tx;
+    let mut ex = example();
+    let dan = person(&mut ex.m, "Dan", &[Role::Cosigner]);
+    add_path(&mut ex.m, ex.vault, &[ex.a, dan], PathKind::Multisig);
+    let seeds = ex.m.build_seeds();
+    assert!(seeds.iter().any(|s| s.kind == SeedKind::Creator), "{seeds:?}");
+    assert!(seeds.iter().any(|s| s.kind == SeedKind::Cosigner), "{seeds:?}");
+    assert!(seeds.iter().any(|s| s.kind == SeedKind::Heir), "{seeds:?}");
+    assert!(seeds.iter().any(|s| s.kind == SeedKind::Emergency), "{seeds:?}");
+    for s in seeds {
+        let choices = ex.m.seed_make_choices(s);
+        let labels: Vec<&str> = choices.iter().map(|c| c.label).collect();
+        assert_eq!(labels, [tx::W2_S_01, tx::W2_S_02, tx::W2_S_03], "{s:?}");
+        let chosen: Vec<&str> = choices.iter().filter(|c| c.chosen).map(|c| c.label).collect();
+        assert_eq!(chosen, [tx::W2_S_01], "W2_S_01 is every seed's default: {s:?}");
+    }
+}
+
+/// SH-4 (DS-13): the phone wallet's plate is always made; W2_H_06 is replaced by the spec's
+/// text, and a draft whose plate setting is off is not a Shape draft.
+#[test]
+fn rv_phone_plate_always_on_and_w2_h_06_replaced() {
+    let mut ex = example();
+    assert!(ex.m.set_phone_wallet(true));
+    let s = ex.m.phone_section().expect("the phone section is shown");
+    assert_eq!(
+        s.plate_hint,
+        "The phone wallet's words go on a backup made and checked in the sitting, like every seed's."
+    );
+    let v: Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    assert_eq!(v["sitting"]["hot"]["plate"], json!(true));
+    let mut off = v.clone();
+    off["sitting"]["hot"]["plate"] = json!(false);
+    let mut m = CreateModel::new();
+    assert!(
+        !m.from_draft(off.to_string().as_bytes()),
+        "a draft with the phone plate off is refused"
+    );
+}

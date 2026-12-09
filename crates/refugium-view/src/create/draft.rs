@@ -371,6 +371,12 @@ impl CreateModel {
     }
 
     /// Whether Create has input (SL-0): step 1 has a card chosen.
+    /// The schema number a Create draft says it is (4.7); `None` when it is no draft at all.
+    pub fn draft_schema(draft: &[u8]) -> Option<u64> {
+        let _ = draft;
+        unimplemented!("RW-1-A: draft_schema")
+    }
+
     pub fn has_input(&self) -> bool {
         self.entry == Entry::BuildMyOwn || self.preset.is_some()
     }
