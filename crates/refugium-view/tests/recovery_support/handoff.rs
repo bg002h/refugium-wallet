@@ -225,6 +225,7 @@ pub(super) fn issuer_receipts(
 /// PD-3 (route 2): the wallet-side files of one A or B wallet the window imported, written under
 /// `out` (`issued.json`, `phone-accounts.json`, and `<who>/public-kit.txt` for alice, bob and
 /// carol from `public_kit(i)`). The helper-side seed files come from the PTY driver.
+#[allow(dead_code)] // used by the mr-gui same-window case only; regtest_recovery shares this module
 pub(crate) fn wallet_files(m: &CreateModel, result: &std::path::Path, out: &std::path::Path) {
     let file: serde_json::Value = serde_json::from_slice(&std::fs::read(result).unwrap()).unwrap();
     assert_eq!(file["format"], "refugium-offline-result-2");
