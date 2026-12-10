@@ -51,8 +51,12 @@ fn now() -> u64 {
 }
 
 fn tip() -> serde_json::Value {
+    tip_at(324_700)
+}
+
+fn tip_at(blocks: u64) -> serde_json::Value {
     json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": now(),
         "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
     })
 }
@@ -112,6 +116,46 @@ fn script(a0: &str) -> ScriptedCore {
 /// [`script`] with the Receive read's Core replies: for each `(address, received)` the
 /// derivation of an index and its received amount, in index order.
 pub fn script_receive(reads: &[(String, &str)]) -> ScriptedCore {
+    script_receive_at(324_700, DESCRIPTORS, reads)
+}
+
+/// The restore set's export at `height`: how many descriptors mr gives.
+pub fn descriptors_at(height: u32) -> usize {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
+            let req = ExportRequest {
+                card: vec![CARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(SC0).unwrap(),
+                        mr_codec::seatcheck::parse(SC1).unwrap(),
+                    ],
+                },
+                height: Some(height),
+                time: Some(TIP_TIME as u32),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+                .len()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// [`script_receive`] with the chain at `blocks` and `n` descriptors imported.
+pub fn script_receive_at(blocks: u64, n: usize, reads: &[(String, &str)]) -> ScriptedCore {
+    let tip = || tip_at(blocks);
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::ListWallets, json!([N]));
@@ -124,11 +168,7 @@ pub fn script_receive(reads: &[(String, &str)]) -> ScriptedCore {
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
-        serde_json::Value::Array(
-            (0..DESCRIPTORS)
-                .map(|_| json!({ "success": true }))
-                .collect(),
-        ),
+        serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
     // Balance read.
