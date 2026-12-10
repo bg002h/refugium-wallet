@@ -2511,6 +2511,138 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
 }
 
+/// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
+/// every item `skipped-test-network` (spec 4.4); `core` is unchanged, so the result check is too.
+fn write_skip_result(r: &Rig) {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let mut packet = common::v2_result(&a, &handback_for(&plan, &[]));
+    packet["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for item in packet["receipt"]["items"].as_array_mut().unwrap() {
+        item["state"] = serde_json::json!("skipped-test-network");
+    }
+    std::fs::write(&path, packet.to_string()).unwrap();
+}
+
+/// The rig after export, approval and the sibling ticks, up to the pressed "The result check
+/// matches" (the same steps as RC-5), with the result `write` made.
+fn imported_rig(write: impl FnOnce(&Rig)) -> (Rig, TempDir) {
+    let (r, d) = guide_rig();
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
+    b.invoke_approve_offline();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write(&r);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "no result check offered: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (r, d)
+}
+
+/// Pw22b (spec 3.3.1, the banner of OP-OK; rows Pw22 and R20 check its text): on success the GUI
+/// shows OP-OK, exactly `import_banner()`'s text, at the top of the Open walk and on the dashboard
+/// header, and it stays.
+#[test]
+fn rw2_gui_import_banner_ok_shows_on_the_walk_and_the_dashboard() {
+    let (r, _d) = imported_rig(|r| {
+        write_result(r);
+    });
+    let banner = r
+        .create
+        .with_model(&r.app, |m| m.import_banner())
+        .expect("an accepted import sets the banner");
+    assert!(
+        banner.starts_with("Every backup of this wallet was read back in the sitting: "),
+        "{banner}"
+    );
+    assert!(
+        r.app.global::<CreateBridge>().get_walk_open(),
+        "the walk starts"
+    );
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the Open walk shows OP-OK: {banner}"
+    );
+    r.app.invoke_open_profile(1);
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the dashboard header keeps OP-OK: {banner}"
+    );
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Overview);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the overview header keeps OP-OK: {banner}"
+    );
+}
+
+/// Pw22c (spec 3.3.1, OP-SKIP): a test-network skip shows OP-SKIP the same way, and each seat's
+/// line "Backup: skipped (test network)" shows on the dashboard; never "backed up".
+#[test]
+fn rw2_gui_import_banner_skip_shows_and_sets_each_seat_line() {
+    let (r, _d) = imported_rig(write_skip_result);
+    let banner = r
+        .create
+        .with_model(&r.app, |m| m.import_banner())
+        .expect("an accepted import sets the banner");
+    assert!(
+        banner.starts_with("Backups were skipped in the sitting (test network)."),
+        "{banner}"
+    );
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the Open walk shows OP-SKIP: {banner}"
+    );
+    r.app.invoke_open_profile(1);
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the dashboard header keeps OP-SKIP: {banner}"
+    );
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Overview);
+    settle(&r.app);
+    assert!(
+        common::has_label(&r.app, "Backup: skipped (test network)"),
+        "a seat line shows"
+    );
+    assert!(!common::has_label(&r.app, "Backup: backed up"));
+}
+
 /// RC-6: the sitting ran on this computer: mr-sitting marked the result it delivered in the
 /// session's runtime folder (mr-gui's `XDG_RUNTIME_DIR`), so the result is read and the wallet
 /// made with no press at all.

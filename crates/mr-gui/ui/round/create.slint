@@ -639,6 +639,8 @@ export global CreateBridge {
     in property <bool> walk-open;
     in property <string> walk-title;
     in property <string> walk-text;
+    // OP-OK or OP-SKIP (spec 3.3.1), the import's banner.
+    in property <string> walk-banner;
     in property <[CrWalkRow]> walk-rows;
     in property <[string]> walk-buttons;
     // The row (-1: the page) and the button pressed.
@@ -2587,6 +2589,8 @@ component HeldApproval inherits VerticalLayout {
 // buttons, then the page's own buttons. What each button does is `WalkUi::press`.
 component WalkStep inherits VerticalLayout {
     spacing: Theme.sp-8;
+    // Spec 3.3.1: OP-OK or OP-SKIP at the top of the walk; empty for none.
+    if CreateBridge.walk-banner != "": Body { text: CreateBridge.walk-banner; }
     SectionTitle { text: CreateBridge.walk-title; }
     if CreateBridge.walk-text != "": Body { text: CreateBridge.walk-text; }
     for r[ri] in CreateBridge.walk-rows: VerticalLayout {

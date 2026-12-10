@@ -802,8 +802,11 @@ fn draw_walk(
 ) {
     let Some(walk) = m.walk().filter(|w| !w.is_left()) else {
         b.set_walk_open(false);
+        b.set_walk_banner(SharedString::new());
         return;
     };
+    // Spec 3.3.1: OP-OK or OP-SKIP, the model's own text, at the top of the walk.
+    b.set_walk_banner(m.import_banner().unwrap_or_default().into());
     let mut walk = walk.clone();
     walk.set_connected(connected);
     let v = ui.view(&walk, &m.walk_phone_accounts());
@@ -2363,6 +2366,12 @@ fn draw(app: &AppWindow, c: &Shared) {
             ctl.kit_notes_saved,
             ctl.walk_qr.as_ref(),
         );
+        // Spec 3.3.1: the banner stays on the dashboard header; OP-SKIP also sets each seat's line.
+        let d = app.global::<crate::ui::DashboardBridge>();
+        d.set_import_banner(m.import_banner().unwrap_or_default().into());
+        app.global::<crate::ui::BalanceBridge>()
+            .set_import_banner(m.import_banner().unwrap_or_default().into());
+        d.set_seat_line(m.import_seat_line().unwrap_or_default().into());
         phone::draw(&b, m);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
