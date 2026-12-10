@@ -6045,6 +6045,91 @@ fn rw2_gap2e_each_answer_is_kept_at_once() {
     assert_ne!(before, after, "the answer changed what is kept");
 }
 
+/// Review s1 I-4 / s2 I-1 ruling: OP-REG offers what it prints. Its screen has the two controls,
+/// and the file they save is mr's policy for (k, e) at the import tip in the Coldcard file form
+/// (`name`, `desc_template`, `keys_info`), named `<set id>-r<k>e<e>s0`.
+#[test]
+fn rw2_op_reg_offers_the_registration_file_and_qr() {
+    use refugium_view::create::walk::SeedScreen;
+    use refugium_view::create::walk_ui::{WalkAction, WalkUi};
+    let mut m = imported_example();
+    let letter = walk_letter_at_refuge0(&m);
+    let mut ui = WalkUi::new();
+    let w = m.walk_mut().unwrap();
+    let buttons = w.seed_buttons(SeedScreen::Reg(letter, 0));
+    assert!(buttons.contains(&"Save the registration file…".to_owned()), "{buttons:?}");
+    assert!(buttons.contains(&"Show it as a QR code".to_owned()), "{buttons:?}");
+    // Open the seed's screens up to OP-REG, then press each control.
+    w.set_connected(false);
+    let skip = ui.view(w, &[]).buttons.iter().position(|b| b == "Skip").unwrap();
+    assert_eq!(ui.press(w, &[], None, skip), None);
+    assert_eq!(w.screen(), refugium_view::create::walk::Screen::Devices);
+    let rows = ui.view(w, &[]).rows;
+    let (row, reg) = rows
+        .iter()
+        .enumerate()
+        .find_map(|(i, r)| r.buttons.iter().position(|b| b.starts_with("Register") || b.starts_with("Load")).map(|b| (i, b)))
+        .expect("a Register button");
+    assert_eq!(ui.press(w, &[], Some(row), reg), None);
+    if let Some(done) = ui.view(w, &[]).buttons.iter().position(|b| b == "Done") {
+        assert_eq!(ui.press(w, &[], None, done), None);
+    }
+    let fp = ui.view(w, &[]).buttons.iter().position(|b| b == "It matches").unwrap();
+    assert_eq!(ui.press(w, &[], None, fp), None);
+    let at_reg = ui.view(w, &[]);
+    let save = at_reg.buttons.iter().position(|b| b == "Save the registration file…").unwrap();
+    let qr = at_reg.buttons.iter().position(|b| b == "Show it as a QR code").unwrap();
+    assert_eq!(ui.press(w, &[], None, save), Some(WalkAction::SaveRegistration(0)));
+    assert_eq!(ui.press(w, &[], None, qr), Some(WalkAction::RegistrationQr(0)));
+}
+
+#[test]
+fn rw2_registration_file_is_mrs_policy_for_the_refuge() {
+    let m = imported_example();
+    let file = m.walk_registration_file(0).expect("the file");
+    let src = m.finish_source().unwrap();
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let e = m.walk().unwrap().input().refuges[0].epoch;
+    let tip = m.minted().unwrap().tip;
+    let req = mr_codec::api::MemberRequest {
+        card: held.card.clone(),
+        epoch: e,
+        shape: None,
+        slot: 0,
+        keys: mr_codec::api::KeyRequest { keys: held.plates.clone(), ..Default::default() },
+        tip: mr_codec::api::TipRequest {
+            height: u32::try_from(tip.blocks).unwrap(),
+            time: u32::try_from(tip.mediantime).unwrap(),
+            accept_tip: false,
+        },
+        guards: mr_codec::api::GuardRequest { min_lead: 180, ..Default::default() },
+        seat_checks: mr_codec::api::SeatCheckRequest {
+            seat_check: held.seat_checks.iter().filter_map(|s| mr_codec::seatcheck::parse(s).ok()).collect(),
+        },
+        ..Default::default()
+    };
+    let policy = std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            let o = mr_codec::api::member_policy(req, refugium_view::restore::check::session_network(), &mut io);
+            let (_, p) = o.result.unwrap();
+            let p = p.unwrap();
+            (p.desc_template, p.keys_info)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let id: String = src.set_id.chars().take(8).collect();
+    let name = format!("{id}-r0e{e}s0");
+    let want = serde_json::to_vec_pretty(&serde_json::json!({
+        "name": name, "desc_template": policy.0, "keys_info": policy.1,
+    }))
+    .unwrap();
+    assert_eq!(file.bytes, want);
+    assert_eq!(file.file_name, format!("{name}.json"));
+}
+
 /// C-1 (the Receive limit): the card the import left limits Receive while the walk has no
 /// count for the refuge, and lifts it once every seed of refuge 0 is counted; another card is
 /// not limited by it.

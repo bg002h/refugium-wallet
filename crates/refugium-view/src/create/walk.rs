@@ -809,7 +809,14 @@ impl Walk {
         match screen {
             SeedScreen::Load(_) => strings(&["Done", "Back", "Skip"]),
             SeedScreen::Fp(_) => strings(&["It matches", "It does not match", "Skip", "Back"]),
-            SeedScreen::Reg(..) => strings(&["Done", "The device refused it", "Back", "Skip"]),
+            SeedScreen::Reg(..) => strings(&[
+                "Done",
+                "Save the registration file…",
+                "Show it as a QR code",
+                "The device refused it",
+                "Back",
+                "Skip",
+            ]),
             SeedScreen::Addr(_, k) => {
                 if self
                     .input

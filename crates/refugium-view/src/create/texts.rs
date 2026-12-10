@@ -1140,3 +1140,10 @@ pub fn approve_saved_note(file_name: &str) -> String {
         "This approval is saved in {file_name}. After the sitting, open that file: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check."
     )
 }
+
+/// OP-REG's QR when no registration file can be made (no epoch or tip is kept).
+pub const REGISTRATION_QR_NONE: &str = "There is no registration file to show yet.";
+
+/// OP-REG's QR when the registration file is longer than one QR code holds.
+pub const REGISTRATION_QR_TOO_LONG: &str =
+    "The registration file is too long for one QR code. Save the file to its card instead.";

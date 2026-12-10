@@ -62,6 +62,8 @@ enum SaveTarget {
     Kit(usize),
     /// "Print kit notes": the imported `core`'s `holders` text (DS-18).
     Holders,
+    /// OP-REG's "Save the registration file…" for refuge `k`.
+    Registration(usize),
 }
 
 impl Ctl {
@@ -79,6 +81,8 @@ pub(crate) struct Ctl {
     home: PathBuf,
     save_open: bool,
     save_target: SaveTarget,
+    /// OP-REG's QR: the registration file's text, or the line that says why there is none.
+    walk_qr: Option<Result<String, String>>,
     ask_replace: bool,
     /// The path the replace question named: "Replace" writes only it.
     asked: Option<String>,
@@ -269,6 +273,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         home: home_dir(),
         save_open: false,
         save_target: SaveTarget::Whole,
+        walk_qr: None,
         finish_started: None,
         finish_held: false,
         ask_replace: false,
@@ -793,6 +798,7 @@ fn draw_walk(
     ui: &create::walk_ui::WalkUi,
     connected: bool,
     kit_notes_saved: bool,
+    qr: Option<&Result<String, String>>,
 ) {
     let Some(walk) = m.walk().filter(|w| !w.is_left()) else {
         b.set_walk_open(false);
@@ -809,6 +815,21 @@ fn draw_walk(
         ))
     };
     b.set_walk_open(true);
+    let (image, note) = match qr {
+        Some(Ok(text)) => {
+            let image = public_kit::qr_image(text);
+            let note = if image.size().width == 0 {
+                create::texts::REGISTRATION_QR_TOO_LONG.to_owned()
+            } else {
+                String::new()
+            };
+            (image, note)
+        }
+        Some(Err(line)) => (slint::Image::default(), line.clone()),
+        None => (slint::Image::default(), String::new()),
+    };
+    b.set_walk_qr(image);
+    b.set_walk_qr_note(note.into());
     b.set_print_kit_notes_reason(m.print_kit_notes_reason().unwrap_or_default().into());
     b.set_print_kit_notes_label(
         if kit_notes_saved {
@@ -873,6 +894,7 @@ fn wire_walk(app: &AppWindow, ctl: &Shared) {
             let action = {
                 let mut guard = c.borrow_mut();
                 let ctl = &mut *guard;
+                ctl.walk_qr = None;
                 let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
                 let accounts = ctl.model.walk_phone_accounts();
                 match (ctl.model.walk_mut(), usize::try_from(button)) {
@@ -884,8 +906,32 @@ fn wire_walk(app: &AppWindow, ctl: &Shared) {
                     _ => None,
                 }
             };
-            if let (Some(create::walk_ui::WalkAction::Connect), Some(app)) = (action, w.upgrade()) {
-                app.global::<crate::ui::NodeBridge>().invoke_connect();
+            match (action, w.upgrade()) {
+                (Some(create::walk_ui::WalkAction::Connect), Some(app)) => {
+                    app.global::<crate::ui::NodeBridge>().invoke_connect();
+                }
+                (Some(create::walk_ui::WalkAction::SaveRegistration(k)), Some(app)) => {
+                    {
+                        let mut ctl = c.borrow_mut();
+                        if let Some(path) = ctl.model.walk_registration_dialog_path(&ctl.home, k) {
+                            ctl.save_open = true;
+                            ctl.save_target = SaveTarget::Registration(k);
+                            ctl.ask_replace = false;
+                            ctl.save_message.clear();
+                            app.global::<CreateBridge>()
+                                .set_save_path(path.display().to_string().into());
+                        }
+                    }
+                }
+                (Some(create::walk_ui::WalkAction::RegistrationQr(k)), Some(_)) => {
+                    let mut ctl = c.borrow_mut();
+                    ctl.walk_qr = Some(match ctl.model.walk_registration_file(k) {
+                        Ok(f) => String::from_utf8(f.bytes).map_err(|e| e.to_string()),
+                        Err(t) if t.is_empty() => Err(create::texts::REGISTRATION_QR_NONE.to_owned()),
+                        Err(t) => Err(t),
+                    });
+                }
+                _ => {}
             }
             redraw(&w, &c);
         });
@@ -1157,6 +1203,9 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
                 SaveTarget::Holders => ctl.model.save_holders(Path::new(&path), replace),
+                SaveTarget::Registration(k) => {
+                    ctl.model.save_walk_registration(k, Path::new(&path), replace)
+                }
             }
         };
         match result {
@@ -2311,6 +2360,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             &ctl.walk_ui,
             node.connected_to().is_some(),
             ctl.kit_notes_saved,
+            ctl.walk_qr.as_ref(),
         );
         phone::draw(&b, m);
         let rail_items = m.rail();

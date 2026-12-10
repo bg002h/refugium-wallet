@@ -643,6 +643,9 @@ export global CreateBridge {
     in property <[string]> walk-buttons;
     // The row (-1: the page) and the button pressed.
     callback walk-press(int, int);
+    // OP-REG's QR of the registration file (empty when none shows) and the line under it.
+    in property <image> walk-qr;
+    in property <string> walk-qr-note;
     // "Print kit notes" (DS-18): saves the imported result's holders text; its reason when disabled.
     in property <string> print-kit-notes-reason;
     in property <string> print-kit-notes-label;
@@ -2606,6 +2609,15 @@ component WalkStep inherits VerticalLayout {
             }
         }
     }
+    if CreateBridge.walk-qr.width > 0: Image {
+        source: CreateBridge.walk-qr;
+        height: min(264px, root.width);
+        image-fit: contain;
+        image-rendering: pixelated;
+        accessible-role: image;
+        accessible-label: "Registration file QR code";
+    }
+    if CreateBridge.walk-qr-note != "": Body { text: CreateBridge.walk-qr-note; }
     HorizontalLayout {
         spacing: Theme.sp-12;
         alignment: start;

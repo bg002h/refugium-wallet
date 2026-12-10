@@ -516,6 +516,93 @@ fn rw2_gap2a_gui_op_addr_reads_the_address_through_the_node() {
     );
 }
 
+/// Review s1 I-4 / s2 I-1: OP-REG's two controls. "Save the registration file…" opens the save
+/// dialog at `<name>.json` and writes mr's policy file (byte-equal to the model's file for the
+/// refuge); "Show it as a QR code" shows a QR that decodes to the same bytes.
+#[test]
+fn rw2_op_reg_gui_saves_the_file_and_shows_its_qr() {
+    use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    let (input, record) = common::walk_bytes(&refugium_view::create::walk::Walk::new(
+        common::walk_test_input(),
+    ));
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    let b = app.global::<CreateBridge>();
+    // Signing devices, then into a seed's screens up to OP-REG.
+    let press = |name: &str| {
+        let i = walk_texts(&app)
+            .1
+            .iter()
+            .position(|l| l == name)
+            .unwrap_or_else(|| panic!("no {name} among {:?}", walk_texts(&app).1));
+        b.invoke_walk_press(-1, i32::try_from(i).unwrap());
+        settle(&app);
+    };
+    let (row, load) = Model::iter(&b.get_walk_rows())
+        .enumerate()
+        .find_map(|(i, r)| {
+            Model::iter(&r.buttons)
+                .position(|l| l.starts_with("Register") || l.starts_with("Load"))
+                .map(|p| (i, p))
+        })
+        .expect("a row offers Register or Load and register");
+    b.invoke_walk_press(i32::try_from(row).unwrap(), i32::try_from(load).unwrap());
+    while !walk_texts(&app)
+        .1
+        .contains(&"Save the registration file…".to_owned())
+    {
+        press("Skip");
+    }
+    let want = installed
+        .create
+        .with_model(&app, |m| m.walk_registration_file(0))
+        .expect("the file");
+    // Save: the dialog opens at the file's name; Save writes the file's bytes.
+    press("Save the registration file…");
+    let path = std::path::PathBuf::from(b.get_save_path().to_string());
+    assert_eq!(
+        path.file_name().unwrap().to_str().unwrap(),
+        want.file_name,
+        "the dialog's name"
+    );
+    let dir = temp_dir("opreg_save");
+    let target = dir.join(&want.file_name);
+    b.set_save_path(target.display().to_string().into());
+    b.invoke_save();
+    settle(&app);
+    assert_eq!(std::fs::read(&target).unwrap(), want.bytes);
+    // QR: modules equal an independent encoding of the same bytes.
+    press("Show it as a QR code");
+    let v = std::str::from_utf8(&want.bytes).unwrap();
+    let mut scratch = vec![0u8; Version::MAX.buffer_len()];
+    scratch[..v.len()].copy_from_slice(v.as_bytes());
+    let mut out = vec![0u8; scratch.len()];
+    let code = QrCode::encode_binary(
+        &mut scratch,
+        v.len(),
+        &mut out,
+        QrCodeEcc::Medium,
+        Version::MIN,
+        Version::MAX,
+        None,
+        true,
+    )
+    .unwrap();
+    let img = b.get_walk_qr();
+    let w = (code.size() + 8) as u32;
+    assert_eq!(img.size().width, w, "QR size");
+    let px = img.to_rgb8().unwrap();
+    for (i, p) in px.as_slice().iter().enumerate() {
+        let x = (i as u32 % w) as i32 - 4;
+        let y = (i as u32 / w) as i32 - 4;
+        let shade = if code.get_module(x, y) { 0 } else { 255 };
+        assert_eq!(p.r, shade, "QR module ({x},{y})");
+    }
+}
+
 /// Gap 2b: "Connect" on the walk's node screen runs the existing node-connect path (the node
 /// sees a connect call); with the node connected the screen is not shown.
 #[test]

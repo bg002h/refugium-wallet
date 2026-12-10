@@ -10,6 +10,10 @@ use super::walk::{Screen, SeedScreen, Walk};
 pub enum WalkAction {
     /// "Connect" on the node screen: the existing node-connect path runs.
     Connect,
+    /// OP-REG "Save the registration file…" on refuge `k`'s screen: the screen opens its save dialog.
+    SaveRegistration(usize),
+    /// OP-REG "Show it as a QR code" on refuge `k`'s screen: the screen shows the file's QR.
+    RegistrationQr(usize),
 }
 
 /// One row of a page (a device row of Signing devices, an account row of the phone wallet).
@@ -169,8 +173,7 @@ impl WalkUi {
         .cloned()?;
         self.notice = None;
         if let Some(s) = self.seed_screen(w) {
-            self.press_seed(w, s, &label);
-            return None;
+            return self.press_seed(w, s, &label);
         }
         match (w.screen(), row, label.as_str()) {
             (Screen::Devices, Some(r), _) => {
@@ -218,10 +221,8 @@ impl WalkUi {
         }
     }
 
-    fn press_seed(&mut self, w: &mut Walk, screen: SeedScreen, label: &str) {
-        let Some((letter, register_only, at)) = self.seed else {
-            return;
-        };
+    fn press_seed(&mut self, w: &mut Walk, screen: SeedScreen, label: &str) -> Option<WalkAction> {
+        let (letter, register_only, at) = self.seed?;
         match (screen, label) {
             (_, "Back") => {
                 if at == 0 {
@@ -238,6 +239,12 @@ impl WalkUi {
                 self.notice = w.answer_fp(l, false);
                 self.seed = None;
             }
+            (SeedScreen::Reg(_, k), "Save the registration file…") => {
+                return Some(WalkAction::SaveRegistration(k));
+            }
+            (SeedScreen::Reg(_, k), "Show it as a QR code") => {
+                return Some(WalkAction::RegistrationQr(k));
+            }
             (SeedScreen::Reg(l, k), "The device refused it") => {
                 self.notice = Some(w.reg_refused_text(l, k));
                 self.seed = None;
@@ -253,5 +260,6 @@ impl WalkUi {
             (_, "Done" | "Skip") => self.forward(w),
             _ => {}
         }
+        None
     }
 }
