@@ -1,5 +1,6 @@
 """Fund the GUI wallet, then spend its receive and change outputs from personal kits."""
 
+import hashlib
 import json
 import os
 import re
@@ -114,6 +115,27 @@ def fund():
             packet["early"] = payment_request(vin, 0)
         Path("/out", name).write_text(json.dumps(packet))
     rpc("generatetodescriptor", 99, "raw(6a)")
+
+
+def sheet_manifest(codes):
+    parts = {}
+    for code in codes:
+        if code.startswith("refugium-sheet-v1 "):
+            header, body = code.split("\n", 1)
+            _, digest, count = header.split()
+            idx, total = map(int, count.split("/"))
+            require(idx not in parts, "duplicate manifest fragment")
+            parts[idx] = (digest, total, body)
+    require(
+        set(parts) == set(range(1, len(parts) + 1)) and parts, "incomplete kit manifest"
+    )
+    raw = "".join(parts[i][2] for i in sorted(parts))
+    digest = hashlib.sha256(raw.encode()).hexdigest()
+    require(
+        all(p[:2] == (digest, len(parts)) for p in parts.values()),
+        "kit manifest checksum",
+    )
+    return json.loads(raw)
 
 
 def read_kit(name):

@@ -313,7 +313,19 @@ class Walk:
         density = (600, 350, 520, 300)[self.rescans - 1]
         out = self.work / f"creator-{density}.png"
         self.rasterize(self.sheet_path, out, density)
+        before = "\n".join(self.pane.lines())
+        self.pane.keys("C-o")  # "Ctrl-O adds a photo"
+        time.sleep(0.5)
         self.pane.paste(str(out))
+        self.pane.keys("Enter")
+        # The decode takes a while: wait for the collected list to change.
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            now = "\n".join(self.pane.lines())
+            if now != before and not re.search(r"JPEG or PNG path|Add a photo|photo path", now):
+                break
+            time.sleep(0.3)
+        time.sleep(2)
         self.pane.keys("Enter")
 
     def sheet_add_missing(self, text):
@@ -337,7 +349,9 @@ class Walk:
     def sheet_open(self, text):
         # "Open <path> in a local offline viewer ...": rasterize the page as a photo would show it.
         m = re.findall(r"Open (\S+\.html) in a local offline viewer", text)
-        self.sheet_path = Path(m[-1])
+        # The helper deletes its page once the sheet is read: keep a copy for later scans.
+        self.sheet_path = self.work / "creator-recovery.html"
+        shutil.copy(Path(m[-1]), self.sheet_path)
         self.rasterize(self.sheet_path, self.work / "creator.png")
         if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
             shutil.copy(self.sheet_path, os.environ["REFUGIUM_JOURNEY_TRACE"] + ".html")
