@@ -124,11 +124,11 @@ fn open_sitting(
         Start::Approved => {
             // The window fills the chain reference in from the retained approval or a synced node;
             // the first sitting's one is reused when the window has none (one chain reference).
-            if b.get_offline_height().is_empty() {
-                if let Some((height, time)) = chain.clone() {
-                    b.set_offline_height(height.into());
-                    b.set_offline_time(time.into());
-                }
+            if b.get_offline_height().is_empty()
+                && let Some((height, time)) = chain.clone()
+            {
+                b.set_offline_height(height.into());
+                b.set_offline_time(time.into());
             }
             b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
             assert!(
@@ -136,7 +136,10 @@ fn open_sitting(
                 "{}",
                 b.get_offline_message()
             );
-            *chain = Some((b.get_offline_height().to_string(), b.get_offline_time().to_string()));
+            *chain = Some((
+                b.get_offline_height().to_string(),
+                b.get_offline_time().to_string(),
+            ));
             _sf = save_to_file(r);
             common::by_label(&r.app, "Approve and start sitting")
                 .invoke_accessible_default_action();
@@ -221,7 +224,10 @@ fn fresh_root_wallets_same_window() {
         while !status.is_file() && Instant::now() < end {
             run_until(&r.app, 5, finished(status.clone()));
         }
-        assert!(status.is_file(), "the helper did not end after the wallet showed");
+        assert!(
+            status.is_file(),
+            "the helper did not end after the wallet showed"
+        );
         assert_eq!(std::fs::read_to_string(&status).unwrap().trim(), "0");
     }
     assert!(

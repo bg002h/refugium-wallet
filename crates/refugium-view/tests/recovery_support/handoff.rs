@@ -228,8 +228,9 @@ pub(super) fn issuer_receipts(
 pub(crate) fn wallet_files(m: &CreateModel, result: &std::path::Path, out: &std::path::Path) {
     let file: serde_json::Value = serde_json::from_slice(&std::fs::read(result).unwrap()).unwrap();
     assert_eq!(file["format"], "refugium-offline-result-2");
-    let hb = mr_codec::sitting::handback::parse(file["core"]["handback"].as_str().unwrap().as_bytes())
-        .expect("the delivered hand-back parses");
+    let hb =
+        mr_codec::sitting::handback::parse(file["core"]["handback"].as_str().unwrap().as_bytes())
+            .expect("the delivered hand-back parses");
     std::fs::create_dir_all(out).unwrap();
     issuer_files(m, out, &hb);
     for (i, who) in ["alice", "bob", "carol"].into_iter().enumerate() {
