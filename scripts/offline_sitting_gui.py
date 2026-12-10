@@ -213,11 +213,13 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             if result:
                 return result
             time.sleep(0.18)
-        controls = [
-            f"{o.get_role_name()} {o.get_name()}"
-            for o in self.nodes()
-            if o.get_role_name() in ("button", "entry", "check box")
-        ]
+        controls = []
+        for o in self.nodes():
+            try:
+                if o.get_role_name() in ("button", "entry", "check box"):
+                    controls.append(f"{o.get_role_name()} {o.get_name()}")
+            except Exception:
+                continue
         raise RuntimeError(f"GUI did not reach {what}. Visible controls: {controls}")
 
     def nodes(self, obj=None):
@@ -291,11 +293,27 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         )
         time.sleep(0.2)
 
+    def press_exact(self, name):
+        """Activate the one button whose accessible name is exactly `name` (portal dialogs)."""
+        for o in self.find(name, ("button",)):
+            if o.get_name() == name:
+                return bool(o.do_action(0))
+        return False
+
+    def portal_picker(self):
+        """The folder chooser of an installed xdg-desktop-portal-gtk: a large unnamed window."""
+        found = []
+        for w in self.command([self.xd, "search", "--class", "Xdg-desktop-portal-gtk"]).split():
+            size = self.tool("getwindowgeometry", w).split("Geometry:")[-1].strip()
+            if int(size.split("x")[0]) > 200:
+                found.append(w)
+        return found
+
     def folder(self):
-        # Production rfd uses the desktop picker; the test host provides zenity.
+        # Production rfd uses the desktop picker; the test host provides zenity or a portal.
         self.press("Choose the sitting folder")
         win = self.wait(
-            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder"),
+            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder") or self.portal_picker(),
             "folder picker",
         )[-1]
         self.tool("windowraise", win)
@@ -340,7 +358,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: click_text("sittingfolder"), "test sitting folder in OS chooser", 8
         )
         self.wait(
-            lambda: click_text("select") or click_text("open") or click_text("ok"),
+            lambda: click_text("select") or click_text("open") or click_text("ok") or self.press_exact("OK"),
             "Select button in OS chooser",
             8,
         )
@@ -378,7 +396,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # SH-3: a preset refuge's spending paths stay read-only.
         # (no assert on "Edit": other controls on the page carry that word in their names)
         print("Refuges page Edit-named buttons:", [o.get_name() for o in self.find("Edit", ("button",))], flush=True)
-        self.press("Continue to Seeds and keys")
+        self.press("Continue to Seeds")
         assert not self.find("Continue to Check and mint", ("button",))
         # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
         # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1". Only
@@ -472,19 +490,19 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # SH-4: no seed here is Brought, so the other-cards check is not asked and the
         # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
         assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
-        # mr-gui now reads a result delivered by this computer's mr-sitting without a press
-        # (rw#269/mr#299) and moves on to Backup kits; a result without that mark shows one
-        # compare button instead. Never a typed hash.
+        # mr-gui reads the result this computer's mr-sitting delivered, by itself (rw#269/mr#299),
+        # and starts the Open walk: the OP-OK banner shows and no result check is offered. Never a
+        # typed hash and never a compare button.
         self.wait(
-            lambda: self.find("The result check matches", ("button",))
-            or self.find("Step 6, Backup kits, current step"),
-            "accepted handback or its result check",
+            lambda: self.find("Every backup of this wallet was read back in the sitting"),
+            "the OP-OK banner after the delivered result",
+            60,
         )
         assert not self.find("The result check matches", ("button",)), (
             "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
             "the driver never confirms a result check by hand"
         )
         print(
-            "Actual GUI accepted the verified wallet with no other-cards check asked.",
+            "Actual GUI imported the delivered wallet by itself and started the Open walk.",
             flush=True,
         )

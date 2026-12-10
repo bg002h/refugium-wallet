@@ -1,45 +1,34 @@
 #!/usr/bin/env python3
-"""Exercise a fresh signet sitting, one real terminal screenshot, and a new desktop importer.
+"""Drive a fresh signet sitting on a real pty (approval route -2, SI-1 to SI-10) and a desktop import.
 
-Usage: offline-sitting-journey.py /path/to/paired/linux/bin [draws|root|external|brian-liz]
-Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, Alacritty, ImageMagick and pexpect.
-Only disposable test secrets are used. The private image exists only in a private tmpfs directory.
+Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
+       [--visible-wallet] [--drill-dir DIR]
+Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, ImageMagick and pexpect.
+Only disposable test secrets are used. Every backup is made and read back (no skip): the
+driver types back, from the screen, what a holder would copy from paper.
+`brian-liz --gui` drives the real wallet window; `ab` walks the interrupt sitting and the
+two fresh sittings of the Rust case fresh_root_wallets_same_window (PD-3) through the pty
+terminal of ci/fresh-recovery/wallet_surface/terminal.py (REFUGIUM_TERMINAL=pty).
 """
 
 import argparse
-import hashlib
 import json
 import os
-import random
 import re
 import secrets
-import shlex
 import shutil
 import subprocess as sp
 import tempfile
 import time
-import xml.etree.ElementTree as ET
 from contextlib import ExitStack
 from pathlib import Path
 
-import pexpect
-
 REPO = Path(__file__).resolve().parents[1]
-PASSWORD = "public offline journey passphrase"
-# mr-sitting (mr#296) waits for Enter after the finalize result with this prompt.
-# Older mr-sitting builds never show it, so every use below tolerates its absence.
-FINALIZE_PROMPT = "Press Enter to write the hand-back and check the wallet."
-HANDBACK_PROMPT = "Press Enter to check the wallet."
-# mr#299: the offline TUI holds the delivered-result screen until Enter.
-DELIVERED_PROMPT = "Press Enter to continue."
-
-
-def finalize_prompt_shown(state):
-    return (
-        FINALIZE_PROMPT in state
-        or HANDBACK_PROMPT in state
-        or DELIVERED_PROMPT in state
-    )
+RAIL = re.compile(r"^.{0,22}│ ?")
+FOOTER = "Enter  Continue"
+HEIGHT_DATE = re.compile(r"block height ([0-9,]+), median block time (\d{4}-\d\d-\d\d)")
+WORDS_LINE = re.compile(r"^(?:\s*\d{1,2} [a-z]+)+\s*$")
+KIT_ITEM = re.compile(r"^(?P<kit>[^·]+?) · (?P<label>.+)$")
 
 
 def executable(name, store_glob):
@@ -49,951 +38,507 @@ def executable(name, store_glob):
     return str(found)
 
 
-def run(
-    work,
-    binaries,
-    layout,
-    cleanup,
-    public_demo=None,
-    gui=False,
-    spend_kits=False,
-    visible_wallet=False,
-):
-    # Only the isolated public drill can export screenshots. The regular drill
-    # keeps its independently generated test secrets inside the temporary directory.
-    preset = layout == "brian-liz"
-    heir = "Liz" if preset else "Robin"
-    choose_roll = secrets.choice
-    if public_demo:
-        public_demo.mkdir(mode=0o700, parents=True, exist_ok=False)
-        choose_roll = random.Random("public Refugium QR gallery 2026-12-06").choice
-    env = dict(
-        os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT=layout
-    )
-    driver = [
-        "cargo",
-        "nextest",
-        "run",
-        "--locked",
-        "-p",
-        "refugium-view",
-        "--test",
-        "w2_sitting",
-        "--run-ignored",
-        "only",
-        "-E",
-        "test(offline_sitting_journey)",
-    ]
-    if executable_driver := env.get("REFUGIUM_JOURNEY_TEST_BINARY"):
-        driver = [executable_driver, "--ignored", "--exact", "offline_sitting_journey"]
+class Interrupted(Exception):
+    pass
 
-    def desktop():
-        sp.run(driver, cwd=REPO, env=env, check=True)
 
-    helper = binaries / "mr-sitting"
-    socket = str(work / "tmux")
-    tm = ["tmux", "-S", socket]
+class Done(Exception):
+    pass
 
-    def command(args, **kwargs):
-        return sp.check_output(args, **kwargs)
 
-    def keys(k):
-        command(tm + ["send-keys", "-t", "walk", k])
+class Pane:
+    """The tmux session `walk` holding mr-sitting's terminal."""
+
+    def __init__(self, socket):
+        self.tm = ["tmux", "-S", str(socket)]
+
+    def run(self, *args, **kwargs):
+        return sp.check_output(self.tm + list(args), **kwargs)
+
+    def keys(self, k):
+        self.run("send-keys", "-t", "walk", k)
         time.sleep(0.18)
 
-    def paste(text):
-        command(tm + ["load-buffer", "-"], input=text.encode())
-        command(tm + ["paste-buffer", "-d", "-t", "walk"])
+    def paste(self, text):
+        self.run("load-buffer", "-", input=text.encode())
+        self.run("paste-buffer", "-d", "-t", "walk")
         time.sleep(0.12)
 
-    def screen():
-        return command(tm + ["capture-pane", "-p", "-t", "walk"]).decode()
+    def raw(self):
+        return self.run("capture-pane", "-p", "-J", "-t", "walk").decode()
 
-    def wait(label, limit=30):
-        deadline = time.monotonic() + limit
-        while time.monotonic() < deadline:
-            state = screen()
-            if "could not be prepared" in state:
-                raise RuntimeError(
-                    next(
-                        line.strip()
-                        for line in state.splitlines()
-                        if "could not be prepared" in line
-                    )
-                )
-            if label in state:
-                return state
-            time.sleep(0.12)
-        raise RuntimeError(f"Did not reach {label!r}; private screen omitted")
-
-    def wait_through_finalize(label, limit=30):
-        """Like wait(), but presses Enter at mr-sitting's finalize prompt when shown."""
-        deadline = time.monotonic() + limit
-        while time.monotonic() < deadline:
-            state = screen()
-            if label in state:
-                return state
-            if finalize_prompt_shown(state):
-                keys("Enter")
-                # Let the screen move on so one prompt takes exactly one Enter.
-                gone = time.monotonic() + 5
-                while time.monotonic() < gone and finalize_prompt_shown(screen()):
-                    time.sleep(0.12)
+    def lines(self):
+        """The visible screen without the step rail, borders and blank lines."""
+        out = []
+        for line in self.raw().splitlines():
+            if line[:1] in ("│", "┌", "└"):  # the input box: what is being typed, not a prompt
                 continue
-            time.sleep(0.12)
-        raise RuntimeError(f"Did not reach {label!r}; private screen omitted")
+            line = RAIL.sub("", line).strip()
+            if line and not re.fullmatch(r"[│─┌└┐┘ ]*", line):
+                out.append(line)
+        return out
 
-    # A private X server for the real terminal; no host clipboard or camera.
+    def exited(self):
+        try:
+            state = self.run(
+                "list-panes", "-t", "walk", "-F", "#{pane_dead}", stderr=sp.DEVNULL
+            ).decode()
+        except sp.CalledProcessError:
+            return True
+        return state.strip() == "1"
+
+
+class Walk:
+    """One sitting: answers each prompt the way a holder would, and records what it typed."""
+
+    def __init__(self, pane, work, interrupt_at=None, desktop_ready=None):
+        self.pane = pane
+        self.work = Path(work)
+        self.interrupt_at = interrupt_at
+        self.desktop_ready = desktop_ready
+        self.rolls = secrets.choice
+        self.items = {}  # label -> typed string, in inventory order
+        self.kits = {}  # kit name -> [labels]
+        self.plates = {}  # "root 1" / "seed C" -> typed phrase
+        self.last_plate = None
+        self.shown = None  # the label of the public item on screen
+        self.identity = None
+        self.saw_skip = False
+        self.log = []
+
+    def fail(self, why):
+        shown = "\n".join(self.pane.lines()[-14:])
+        raise RuntimeError(f"{why}\n--- screen ---\n{shown}")
+
+    def read_inventory(self, lines):
+        start = next(i for i, l in enumerate(lines) if l.startswith("This wallet needs"))
+        for l in lines[start + 1 :]:
+            m = KIT_ITEM.match(l)
+            if not m or l.startswith(("Make ", "Also ")):
+                break
+            self.kits.setdefault(m["kit"], []).append(m["label"])
+
+    def record_plate(self, lines):
+        title = next(
+            l for i, l in enumerate(lines) if i and lines[i - 1] == "Record the seed backup"
+        )
+        grid = [l for l in lines if WORDS_LINE.match(l)]
+        words = [w for l in grid for _, w in re.findall(r"(\d{1,2}) ([a-z]+)", l)]
+        if len(words) not in (12, 24):
+            self.fail(f"cannot read the seed words ({len(words)})")
+        key = "root " + re.search(r"Root (\d+)", title)[1] if title.startswith("Root") else (
+            "seed " + re.search(r"Seed ([A-Z])", title)[1]
+            if title.startswith("Seed")
+            else title
+        )
+        self.plates[key] = " ".join(words)
+        self.last_plate = key
+
+    def triggers(self):
+        """(regex, handler) pairs. The newest prompt on screen (the last match) is answered."""
+        p = self.pane
+
+        def enter(_t):
+            p.keys("Enter")
+
+        def skip(_t):
+            self.saw_skip = True
+            p.keys("Enter")
+
+        def height(t):
+            self.height = HEIGHT_DATE.search(t)
+            p.paste(self.height[1].replace(",", ""))
+            p.keys("Enter")
+
+        def date(_t):
+            p.paste(self.height[2])
+            p.keys("Enter")
+
+        def keep(_t):
+            p.paste("KEEP APPROVED LOCKS")
+            p.keys("Enter")
+
+        def dice(_t):
+            p.paste("".join(self.rolls("123456") for _ in range(230)))
+            time.sleep(0.5)
+
+        def no(_t):
+            p.keys("n")
+
+        def inventory(t):
+            if not self.kits:
+                self.read_inventory(t.splitlines())
+
+        def shown(t):
+            if "the ms1 string on paper under the title" in "\n".join(t.splitlines()[-3:]):
+                self.record_plate(t.splitlines())
+                if self.interrupt_at == "secret":
+                    (self.work / "interrupt").write_text("1")
+                    raise Interrupted
+                p.keys("Enter")
+                return
+            m = re.search(r'make backup "(.+?)" for .+? now: (.+?)\. Press Enter when', t, re.S)
+            if not m:
+                self.fail("public backup line not readable")
+            self.shown = m[1]
+            self.items[m[1]] = " ".join(m[2].split())
+            p.keys("Enter")
+
+        def yes(_t):
+            p.paste("y")
+            p.keys("Enter")
+
+        def typed(t):
+            key = re.findall(r"check (seed [A-Z]|root \d+)'s plate", t)
+            p.paste(self.plates[key[-1] if key else self.last_plate] + "\n")
+            p.keys("Enter")
+
+        def scanned(_t):
+            p.paste(self.items[self.shown])
+            p.keys("Enter")
+
+        def sealed(_t):
+            p.paste("sealed")
+            p.keys("Enter")
+
+        def done(t):
+            self.identity = re.search(
+                r"Result check for the desktop: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})", t
+            )
+            raise Done
+
+        return [
+            (r"Type skip to skip them, or press Enter to make and check every backup", skip),
+            (r"Type today's block height", height),
+            (r"Type today's date, UTC, as YYYY-MM-DD:", date),
+            (r"The approved locks stay as approved; this sitting never changes a lock\.", enter),
+            (r"type KEEP APPROVED LOCKS", keep),
+            (r"Press Enter for 1, or type 2, 3 or 4", enter),
+            (r"Roll to bits", lambda t: None if "Dice entry complete" in t else dice(t)),
+            (r"Dice entry complete\. Press Enter to continue", enter),
+            (r"Use a BIP39 passphrase with this seed\?", no),
+            (r"This wallet needs \d+ backups", inventory),
+            (r"\(y/n, Enter = n\)", enter),
+            (r"Paper or steel\? Press Enter for paper", enter),
+            (r"Press Enter when the backup is done", shown),
+            (r"written correctly\? y = yes", yes),
+            (r"type it from the paper, not from memory", typed),
+            (r"its passphrase, as .{0,40} types it to sign", enter),
+            (r"Type seed [A-Z]'s passphrase again", enter),
+            (r"type or scan the strings of", scanned),
+            (r"Type sealed when the bag is sealed", sealed),
+            (r"Type sheet to make it, or press Enter for no", self.sheet_ask),
+            (r"Open \S+\.html in a local offline viewer[^\n]*(?:\npress Enter to go on)?", self.sheet_open),
+            (r"Enter the JPEG or PNG path", self.sheet_photo),
+            (r"The sheet did not read back", self.sheet_failed),
+            (r"Press Enter to deliver the wallet\.", enter),
+            (r"Keep this screen open until the desktop shows the wallet", done),
+            (r"press Enter to go on|Press Enter to (check the wallet|continue)", enter),
+        ]
+
+    def answer(self, lines):
+        """Answer the newest prompt on screen; False when none is shown."""
+        text = "\n".join(lines)
+        best = None
+        for rx, fn in self.triggers():
+            ends = [m.end() for m in re.finditer(rx, text)]
+            if ends and (best is None or ends[-1] > best[0]):
+                best = (ends[-1], fn)
+        if best is None:
+            return False
+        try:
+            best[1](text)
+        except Interrupted:
+            return "interrupted"
+        except Done:
+            return "done"
+        return True
+
+    def sheet_ask(self, _text):
+        # SI-PHOTO: the recovery sheet is an extra copy; type sheet.
+        self.pane.paste("sheet")
+        self.pane.keys("Enter")
+
+    def sheet_photo(self, _text):
+        self.pane.paste(str(self.work / "creator.png"))
+        if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
+            with open(os.environ["REFUGIUM_JOURNEY_TRACE"], "a") as trace:
+                trace.write("==== typed photo path " + repr(os.stat(self.work / "creator.png")) + " " + repr(os.listdir(self.work)) + "\n")
+        self.pane.keys("Enter")
+
+    def sheet_failed(self, _text):
+        self.fail("the recovery sheet did not read back")
+
+    def sheet_open(self, text):
+        # "Open <path> in a local offline viewer ...": rasterize the page as a photo would show it.
+        m = re.findall(r"Open (\S+\.html) in a local offline viewer", text)
+        self.sheet_path = Path(m[-1])
+        self.rasterize(self.sheet_path, self.work / "creator.png")
+        self.pane.keys("Enter")
+
+    @staticmethod
+    def rasterize(html, out):
+        text = html.read_text()
+        svg = re.search(r"<svg.*?</svg>", text, re.S)
+        if not svg:
+            raise RuntimeError("the sheet page holds no SVG")
+        svg_file = out.with_suffix(".svg")
+        svg_file.write_text(svg[0])
+        sp.run(
+            ["magick", "-background", "white", "-density", "220", str(svg_file),
+             "-bordercolor", "white", "-border", "40", str(out)],
+            check=True,
+        )
+
+    def go(self, limit=900):
+        deadline = time.monotonic() + limit
+        previous = None
+        traced = None
+        answered = {}
+        idle = time.monotonic()
+        while time.monotonic() < deadline:
+            lines = self.pane.lines()
+            if self.pane.exited():
+                break
+            if any(bad in " ".join(lines) for bad in ("DID NOT MATCH", "COULD NOT READ", "could not be prepared")):
+                self.fail("a backup did not read back")
+            key = "\n".join(lines)
+            if os.environ.get("REFUGIUM_JOURNEY_TRACE") and key != traced:
+                traced = key
+                with open(os.environ["REFUGIUM_JOURNEY_TRACE"], "a") as trace:
+                    trace.write("==== screen\n" + key + "\n")
+            if key == previous:
+                time.sleep(0.15)
+                continue
+            answered[key] = answered.get(key, 0) + 1
+            if answered[key] > 5:
+                self.fail("the same screen was answered five times without moving on")
+            result = self.answer(lines)
+            if result == "interrupted":
+                return "interrupted"
+            if result == "done":
+                if self.desktop_ready is not None:
+                    self.desktop_ready()
+                self.pane.keys("Enter")
+                return "done"
+            if result:
+                idle = time.monotonic()
+                # Wait for the screen to move on before the next decision (one prompt, one answer).
+                previous = key
+                gone = time.monotonic() + 6
+                while time.monotonic() < gone and "\n".join(self.pane.lines()) == key:
+                    time.sleep(0.12)
+                previous = None
+            else:
+                if time.monotonic() - idle > 30:
+                    self.fail("no known prompt on screen for 30 seconds")
+                time.sleep(0.15)
+        self.fail("the sitting did not reach its end")
+
+    def kit_files(self, directory, person_dirs=True):
+        """Write <Name>-kit.txt per kit (kit name, then label TAB typed string per item)."""
+        for kit, labels in self.kits.items():
+            name = kit.split("'")[0]
+            rows = [f"kit {kit}"]
+            for label in labels:
+                if label in self.items:
+                    rows.append(f"{label}\t{self.items[label]}")
+                else:
+                    key = next(
+                        (k for k in self.plates if label.lower().startswith(k)), None
+                    )
+                    if key:
+                        rows.append(f"{label}\t{self.plates[key]}")
+            path = Path(directory) / f"{name}-kit.txt"
+            path.write_text("\n".join(rows) + "\n")
+            path.chmod(0o600)
+
+
+def start_x(work, env, cleanup):
     xvfb = executable("Xvfb", "*-xorg-server-*/bin/Xvfb")
     xdotool = executable("xdotool", "*-xdotool-*/bin/xdotool")
     n = next(
         i
         for i in range(520, 900)
-        if not Path(f"/tmp/.X{i}-lock").exists()
-        and not Path(f"/tmp/.X11-unix/X{i}").exists()
+        if not Path(f"/tmp/.X{i}-lock").exists() and not Path(f"/tmp/.X11-unix/X{i}").exists()
     )
     display = f":{n}"
     auth = work / "auth"
     auth.touch(mode=0o600)
-    command(["xauth", "-f", auth, "add", display, ".", secrets.token_hex(16)])
-
-    def background(args, runenv):
-        proc = sp.Popen(args, env=runenv, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-
-        def stop():
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except sp.TimeoutExpired:
-                proc.kill()
-                proc.wait()
-
-        cleanup.callback(stop)
-
-    background(
-        [
-            xvfb,
-            display,
-            "-auth",
-            auth,
-            "-screen",
-            "0",
-            "2800x1700x24",
-            "-nolisten",
-            "tcp",
-        ],
-        env,
+    sp.check_output(["xauth", "-f", auth, "add", display, ".", secrets.token_hex(16)])
+    proc = sp.Popen(
+        [xvfb, display, "-auth", auth, "-screen", "0", "2800x1700x24", "-nolisten", "tcp"],
+        env=env, stdout=sp.DEVNULL, stderr=sp.DEVNULL,
     )
-    xenv = dict(
-        env,
-        DISPLAY=display,
-        XAUTHORITY=str(auth),
-        WINIT_UNIX_BACKEND="x11",
-        LIBGL_ALWAYS_SOFTWARE="1",
-    )
+
+    def stop():
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except sp.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+    cleanup.callback(stop)
+    xenv = dict(env, DISPLAY=display, XAUTHORITY=str(auth), WINIT_UNIX_BACKEND="x11",
+                LIBGL_ALWAYS_SOFTWARE="1")
     xenv.pop("WAYLAND_DISPLAY", None)
-    window = None
-    if gui:
-        from offline_sitting_gui import Desktop
+    return xvfb, xdotool, xenv
 
-        window = Desktop(work, binaries, xenv, xdotool, cleanup)
-        window.begin()
-    else:
-        desktop()
+
+def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
+    env = dict(os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT="brian-liz")
+    driver = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--test", "w2_sitting",
+              "--run-ignored", "only", "-E", "test(offline_sitting_journey)"]
+    if executable_driver := env.get("REFUGIUM_JOURNEY_TEST_BINARY"):
+        driver = [executable_driver, "--ignored", "--exact", "offline_sitting_journey"]
+    xvfb, xdotool, xenv = start_x(work, env, cleanup)
+    from offline_sitting_gui import Desktop
+
+    window = Desktop(work, binaries, xenv, xdotool, cleanup)
+    window.begin()
     (approval,) = work.glob("refugium-approval-*.json")
-    assert json.loads(approval.read_text())["network"] == "signet"
+    doc = json.loads(approval.read_text())
+    assert doc["network"] == "signet" and doc["format"] == "refugium-offline-sitting-2"
     assert not list(work.glob("*closing*")) and not list(work.glob("*result*"))
     gui_args = json.loads((work / "helper-args.json").read_text())
     assert Path(gui_args[gui_args.index("--plan") + 1]).samefile(approval)
-    args = [
-        "env",
-        "-u",
-        "NO_COLOR",
-        "TERM=xterm-256color",
-        f"XDG_RUNTIME_DIR={work}",
-        f"XDG_STATE_HOME={work}/state",
-        "LANG=C.UTF-8",
-        str(helper),
-        *gui_args,
-    ]
-    if not gui:
-        command(
-            tm
-            + [
-                "-f",
-                "/dev/null",
-                "new-session",
-                "-d",
-                "-x",
-                "330",
-                "-y",
-                "98",
-                "-s",
-                "walk",
-                shlex.join(args),
-            ]
-        )
+    socket = work / "tmux"
     cleanup.callback(
-        lambda: sp.run(
-            tm + ["kill-server"], check=False, stdout=sp.DEVNULL, stderr=sp.DEVNULL
-        )
+        lambda: sp.run(["tmux", "-S", str(socket), "kill-server"], check=False,
+                       stdout=sp.DEVNULL, stderr=sp.DEVNULL)
     )
-    command(tm + ["set", "status", "off"])
-    command(tm + ["set", "remain-on-exit", "on"])
-    time.sleep(0.4)
-    background(
-        [
-            "alacritty",
-            "--config-file",
-            "/dev/null",
-            "-o",
-            "font.size=6" if public_demo else "font.size=7",
-            "-o",
-            "window.dimensions.columns=330",
-            "-o",
-            "window.dimensions.lines=98",
-            "-T",
-            "Refugium offline journey",
-            "-e",
-            *tm,
-            "attach",
-            "-t",
-            "walk",
-        ],
-        xenv,
-    )
-
-    yes = set()
-    roll_count = 0
-    password_choices = 0
-    saw_brian = False
-    saw_liz = False
-    last_step = None
-    tip_done = False
-    for _ in range(85):
-        state = screen()
-        if preset:
-            saw_brian |= bool(re.search(r"seed b.{0,40}brian", state, re.IGNORECASE))
-            saw_liz |= bool(re.search(r"seed c.{0,40}liz", state, re.IGNORECASE))
-        marker = next(
-            (
-                m
-                for m in (
-                    "Create your backups",
-                    "Enter to continue to mint",
-                    "Confirm seed passphrase",
-                    "Enter seed passphrase",
-                    "Choose seed passphrase",
-                    "Roll one die",
-                    "Choose a randomness source",
-                    "Prepare for the sitting",
-                    "Review the approved wallet",
-                    "press Enter to go on",
-                    "Verify the creator recovery sheet",
-                    "Choose your backup copies",
-                    "try again",
-                    "Enter the second",
-                    "Choose seed passphrase",
-                    "Read the warning",
-                    "Enter dice rolls",
-                )
-                if m in state
-            ),
-            "other",
-        )
-        if marker != last_step:
-            print("Sitting step:", marker, flush=True)
-            last_step = marker
-        if (
-            "create your backups" in state.lower()
-            or "Enter to continue to mint" in state
-            or "Hand back to the wallet" in state
-        ):
+    for _ in range(100):
+        if socket.exists():
             break
-        if "Type today's block height" in state and not tip_done:
-            # mr#278 chain-tip step: confirm the approval's own height and date.
-            approved = re.search(
-                r"block height ([0-9,]+), median block time (\d{4}-\d\d-\d\d)", state
-            )
-            paste(approved[1].replace(",", ""))
-            keys("Enter")
-            wait("Type today's date, UTC, as YYYY-MM-DD:")
-            paste(approved[2])
-            keys("Enter")
-            tip = wait("Chain tip: block height")
-            if "type KEEP APPROVED LOCKS" in tip:
-                paste("KEEP APPROVED LOCKS")
-                keys("Enter")
-            tip_done = True
-            continue
-        if "Roll one die" in state:
-            paste("".join(choose_roll("123456") for _ in range(230)))
-            roll_count += 1
-            wait("100%")
-            keys("Enter")
-            wait("Choose seed passphrase")
-            continue
-        if "Choose seed passphrase" in state:
-            # Equip the first drawn key or the root with a password.
-            if not preset and password_choices == 0:
-                keys("y")
-                yes.add("root 1" if layout == "root" else "key B")
-            else:
-                keys("n")
-            password_choices += 1
-            continue
-        if "Enter seed passphrase" in state or "Confirm seed passphrase" in state:
-            paste(PASSWORD)
-        keys("Enter")
-    else:
-        raise RuntimeError("Seed creation did not reach the creator sheet")
-    assert password_choices and roll_count
-    if preset:
-        assert saw_brian and saw_liz and password_choices == 2 and not yes
-    keys("Enter")
-    title = "EXTERNAL SIGNING KEYS" if layout == "external" else "ALL HOLDERS"
-    for _ in range(80):
-        state = screen()
-        if title in state:
-            break
-        if any(
-            prompt in state
-            for prompt in (
-                "press Enter to go on",
-                "Enter  Continue",
-                "verify: passed",
-                FINALIZE_PROMPT,
-                HANDBACK_PROMPT,
-            )
-        ):
-            keys("Enter")
-        else:
-            time.sleep(0.15)
-    s = wait(title)
-    for name in ("Brian", heir) if layout != "external" else ("Brian",):
-        assert name in s
-    photo = work / "creator.png"
-    wid = (
-        command([xdotool, "search", "--name", "Refugium offline journey"], env=xenv)
-        .splitlines()[-1]
-        .decode()
-    )
-    if public_demo or "Page 1/" in s:
-        # The cold one-photo drill needs every record in its original image.
-        # Larger root layouts carry an extra seed and recovery metadata.
-        size = ["1920", "1080"] if public_demo else ["2750", "1640"]
-        command([xdotool, "windowsize", wid, *size], env=xenv)
-        time.sleep(0.6)
-    s = wait("QR codes are in this frame")
-    time.sleep(0.35)
-    command(["import", "-silent", "-window", wid, str(photo)], env=xenv)
+        time.sleep(0.1)
+    pane = Pane(socket)
+    pane.run("set", "status", "off")
+    pane.run("set", "remain-on-exit", "on")
 
-    photo_sha = hashlib.sha256(photo.read_bytes()).digest()
+    def desktop_shows_wallet():
+        window.accept()
 
-    def native_password(label):
-        match = re.search(r"(?:letter |root-grown key )([A-P])", label)
-        assert match
-        slot = "root 1" if match[1] == "A" else f"key {match[1]}"
-        return PASSWORD if slot in yes else ""
-
-    external_checks = {}
-
-    def verify_photo(wrong=False, source=photo, holder=False):
-        if spend_kits:
-            # Drive the supported multiline scanner with records read from actual
-            # pixels, also on hosts below the helper's locked image-decode budget.
-            xml = command(
-                ["zbarimg", "--quiet", "--xml", str(source)], stderr=sp.DEVNULL
-            )
-            codes = [
-                x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")
-            ]
-            keys("s")
-            wait("Enter ends a record")
-            paste("\n".join(codes) + "\n")
-            keys("Enter")
-        else:
-            keys("f")
-            wait("JPEG or PNG")
-            paste(str(source))
-            keys("Enter")
-        slot_prompt = re.compile(
-            r"Type the passphrase for (root \d+|key [A-P]|scanned MS1 \d+ \(letter [A-P]\)|root-grown key [A-P])"
-        )
-        deadline = time.monotonic() + 30
-        last = None
-        while time.monotonic() < deadline:
-            state = screen()
-            if (
-                "HOLDER KIT NOT VERIFIED" if holder else "CREATOR SHEET NOT VERIFIED"
-            ) in state:
-                return False
-            if ("HOLDER KIT VERIFIED" if holder else "CREATOR SHEET VERIFIED") in state:
-                return True
-            check = re.search(
-                r"Scan the independently confirmed seat check for @(\d+)", state
-            )
-            if check and last != check[0]:
-                last = check[0]
-                paste(external_checks[int(check[1])])
-                keys("Enter")
-                continue
-            prompts = slot_prompt.findall(state)
-            if prompts and prompts[-1] != last:
-                last = prompts[-1]
-                password = (
-                    native_password(last)
-                    if source != photo and not holder
-                    else PASSWORD
-                    if last in yes
-                    else ""
-                )
-                # An empty-password wallet still needs to reject an unrelated password.
-                if wrong or password:
-                    paste("incorrect public test value" if wrong else password)
-                keys("Enter")
-            else:
-                time.sleep(0.1)
-        raise RuntimeError("Photo readback did not finish")
-
-    if preset and not spend_kits:
-        # Decode exactly what the physical creator backup contains. Deliberately
-        # omit one seed and damage another; verification must keep the good input.
-        xml = command(["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL)
-        codes = [x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")]
-        seeds = sorted(code for code in codes if code.startswith("ms1"))
-        assert len(seeds) == 3
-        damaged = seeds[0][:22] + seeds[0][26:]
-        batch = [code for code in reversed(codes) if code not in seeds[:2]]
-        batch.extend([damaged, seeds[2]])
-        keys("s")
-        wait("Enter ends a record")
-        paste("\n".join(batch) + "\n")
-        keys("Enter")
-        wait("CORRECTION NEEDED")
-        assert not list(work.glob("refugium-result-*.json"))
-        paste(seeds[0] + "\n")
-        keys("Enter")
-        wait("Still needed")
-        assert not list(work.glob("refugium-result-*.json"))
-        paste(seeds[1] + "\n")
-        keys("Enter")
-        last_prompt = None
-        for _ in range(120):
-            state = screen()
-            if "CREATOR SHEET VERIFIED" in state:
-                break
-            prompts = re.findall(r"Type the passphrase for (root 1|key [BC])", state)
-            if prompts and last_prompt != prompts[-1]:
-                last_prompt = prompts[-1]
-                keys("Enter")
-            else:
-                time.sleep(0.1)
-        else:
-            raise RuntimeError("Complete reread failed to verify the creator backup")
-        keys("Enter")
-        wait(title)
-        print(
-            "Unordered duplicate scans retained. Correction required a clean reread; missing seed remained pending.",
-            flush=True,
-        )
-
-    if not spend_kits:
-        native = work / "native-plates.png"
-        if layout == "external":
-            assert verify_photo(False)
-            keys("Enter")
-            wait(title)
-            # Oracle for this drill only: take the previously verified checks from the
-            # full backup. Never compute the expected answer from the loose MK1 plate.
-            xml = command(
-                ["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL
-            )
-            parts = sorted(
-                x.text.split("\n", 1)
-                for x in ET.fromstring(xml).iter()
-                if x.tag.endswith("}data") and x.text.startswith("refugium-sheet-v1 ")
-            )
-            records = json.loads("".join(body for _, body in parts))["public_records"]
-            external_checks = {
-                1: next(
-                    line
-                    for line in records
-                    if line.startswith("--seat-check ") and ":@1=" in line
-                )
-            }
-        keys("n")
-        wait("Native plates")
-        wait("QR codes are in this frame")
-        time.sleep(0.35)
-        command(["import", "-silent", "-window", wid, str(native)], env=xenv)
-        # Confirm the screenshot physically contains only the native records.
-        xml = command(["zbarimg", "--quiet", "--xml", str(native)], stderr=sp.DEVNULL)
-        decoded = [x.text for x in ET.fromstring(xml).iter() if x.tag.endswith("}data")]
-        assert decoded and all(s.startswith(("ms1", "mr1", "@")) for s in decoded)
-        assert any(s.startswith("mr1") for s in decoded)
-        assert verify_photo(False, native)
-        keys("Enter")
-        wait("Native plates")
-        keys("n")
-        wait("Recovery data")
-        if public_demo:
-            shutil.copyfile(native, public_demo / "08-native-plates.png")
-
-    def capture(name):
-        time.sleep(0.35)
-        command(
-            ["import", "-silent", "-window", wid, str(public_demo / (name + ".png"))],
-            env=xenv,
-        )
-
-    def answer_scanned_sheet():
-        wait("Type the passphrase for key B")
-        paste(PASSWORD)
-        keys("Enter")
-        wait("Type the passphrase for key C")
-        keys("Enter")
-        wait("CREATOR SHEET VERIFIED")
-
-    if public_demo:
-        geometry = command(
-            [xdotool, "getwindowgeometry", "--shell", wid], env=xenv
-        ).decode()
-        original_width = int(re.search(r"WIDTH=(\d+)", geometry)[1])
-        original_height = int(re.search(r"HEIGHT=(\d+)", geometry)[1])
-        assert "All " in s and "QR codes are in this frame" in s
-        shutil.copyfile(photo, public_demo / "01-creator.png")
-        # Read exactly what the camera sees. No access to the helper's process or seed files.
-        xml = command(["zbarimg", "--quiet", "--xml", str(photo)], stderr=sp.DEVNULL)
-        codes = [
-            elem.text
-            for elem in ET.fromstring(xml).iter()
-            if elem.tag.endswith("}data")
-        ]
-        seeds = sorted(v for v in codes if v.startswith("ms1"))
-        metadata = [v for v in codes if v.startswith("refugium-sheet-v1 ")]
-        public = [v for v in codes if v.startswith(("mr1", "@"))]
-        assert len(seeds) == 2 and metadata and any(v.startswith("mr1") for v in public)
-        assert any("=mk1" in v for v in public)
-        assert len(codes) == int(re.search(r"All (\d+) QR codes", s)[1])
-        keys("s")
-        wait("Ctrl-D")
-        # One missing seed, an exact duplicate, and four omitted seed characters.
-        damaged = seeds[0][:22] + seeds[0][26:]
-        paste("\n".join([*metadata, *public, damaged, damaged]) + "\n")
-        keys("C-d")
-        wait("CORRECTION NEEDED")
-        paste(seeds[0] + "\n")
-        keys("C-d")
-        wait("Still needed:")
-        capture("02-missing")
-        paste(seeds[1] + "\n")
-        keys("C-d")
-        answer_scanned_sheet()
-        capture("03-repaired")
-        keys("Enter")
-        wait(title)
-
-        # Photograph every page at laptop size and submit the first image.
-        command([xdotool, "windowsize", wid, "1220", "775"], env=xenv)
-        pager = wait("Page 1/")
-        pages = int(re.search(r"Page 1/(\d+)", pager)[1])
-        assert 1 < pages <= 40, pages
-        shots = []
-        for index in range(1, pages + 1):
-            wait(f"Page {index}/{pages}")
-            name = f"04-page-{index:02}"
-            capture(name)
-            shots.append(public_demo / (name + ".png"))
-            if index < pages:
-                keys("]")
-        # The first numbered page can already contain a complete native wallet.
-        # Start with a metadata-only page to exercise accumulation of incomplete input.
-        shots = shots[1:] + shots[:1]
-        # The scanner retains the first image and accepts additional photographs.
-        keys("f")
-        wait("JPEG or PNG")
-        paste(str(shots[0]))
-        keys("Enter")
-        wait("Scan recovery codes")
-        for shot in shots[1:]:
-            keys("C-o")
-            wait("JPEG or PNG")
-            paste(str(shot))
-            keys("Enter")
-            wait("Photo added")
-        keys("C-d")
-        answer_scanned_sheet()
-        capture("05-pages-verified")
-        keys("Enter")
-        command(
-            [xdotool, "windowsize", wid, str(original_width), str(original_height)],
-            env=xenv,
-        )
-        wait("QR codes are in this frame")
-        (public_demo / "evidence.json").write_text(
-            json.dumps(
-                {
-                    "pages": pages,
-                    "seeds": len(seeds),
-                    "metadata": len(metadata),
-                    "public": len(public),
-                    "total": len(codes),
-                }
-            )
-        )
-    if not spend_kits:
-        assert not verify_photo(True)
-        if public_demo:
-            capture("06-wrong-password")
-        keys("Enter")
-        wait(title)
-    assert verify_photo(False)
-    if public_demo:
-        capture("06-photo-verified")
-    # Read the independent comparison from the TUI, never from the returned packet.
-    verified = screen()
-    identity = re.search(
-        r"Result check for the desktop:\s*([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})", verified
-    )
-    assert identity
-    (work / "offline-comparison.txt").write_text(identity[1])
-    keys("Enter")
-    wait(title)
-    for name, other in [("Brian", heir), (heir, "Brian")]:
-        print("Opening kit for", name, flush=True)
-        keys("h")
-        wait("Type show")
-        paste("show")
-        keys("Enter")
-        holder = wait(f"Holder kit: {name}")
-        assert other not in holder
-        if public_demo:
-            capture("07-kit-" + name.lower())
-        if preset:
-            holder_photo = work / f"{name}-kit.png"
-            wait("QR codes are in this frame")
-            time.sleep(0.35)
-            command(["import", "-silent", "-window", wid, str(holder_photo)], env=xenv)
-            if name == heir:
-                assert not verify_photo(source=work / "Brian-kit.png", holder=True), (
-                    "Brian's kit passed as Liz's"
-                )
-                keys("Enter")
-                wait(f"Holder kit: {name}")
-            assert verify_photo(source=holder_photo, holder=True), (
-                f"{name}'s kit failed in the sitting"
-            )
-            keys("Enter")
-            wait(f"Holder kit: {name}")
-            if spend_kits:
-                continue
-            check = pexpect.spawn(
-                str(helper),
-                [
-                    "restore-sheet",
-                    "--holder",
-                    "--network",
-                    "signet",
-                    "--photo",
-                    str(holder_photo),
-                ],
-                env=dict(env, XDG_RUNTIME_DIR=str(work)),
-                encoding="utf-8",
-                timeout=45,
-            )
-            verified = False
-            while True:
-                gate = check.expect(
-                    [
-                        "press Enter to go on",
-                        "Passphrase for ",
-                        "all included signing-key records reproduced",
-                        pexpect.EOF,
-                    ]
-                )
-                if gate == 3:
-                    break
-                if gate == 2:
-                    verified = True
-                else:
-                    check.sendline()
-            check.close()
-            assert verified and check.exitstatus == 0, (
-                f"{name}'s individual backup did not verify"
-            )
-    # Block the final public transfer after preparation, then retry with the same wallet.
-    collision = Path(gui_args[gui_args.index("--closing-out") + 1])
-    if layout == "draws":
-        collision.mkdir()
-    keys("Enter")
-    if layout == "draws":
-        wait_through_finalize("Public transfer pending")
-        assert not list(work.glob("refugium-result-*.json"))
-        collision.rmdir()
-        keys("Enter")
-    wait_through_finalize("Press Enter to wipe")
+    walk = Walk(pane, work, desktop_ready=desktop_shows_wallet)
+    assert walk.go() == "done"
+    assert walk.saw_skip, "the SI-SKIP line was not shown"
+    assert walk.identity, "SI-10 did not print the result check"
+    (work / "offline-comparison.txt").write_text(walk.identity[1])
+    walk.kit_files(work)
     assert list(work.glob("refugium-result-*.json"))
-    keys("Enter")
-
-    if not spend_kits:
-        # The original sitting is gone. Recover in a new process from this same image.
-        child = pexpect.spawn(
-            str(helper),
-            [
-                "restore-sheet",
-                "--network",
-                "signet",
-                "--photo",
-                str(photo),
-                "--public-out",
-                str(work / "restored-public.txt"),
-            ],
-            env=dict(env, XDG_RUNTIME_DIR=str(work)),
-            encoding="utf-8",
-            timeout=40,
-        )
-        recovered_identity = None
-        while True:
-            i = child.expect(
-                [
-                    "press Enter to go on",
-                    r"Passphrase for (root \d+|key [A-P])",
-                    r"Result check recorded on this sheet: ([0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4} [0-9a-f]{4})",
-                    pexpect.EOF,
-                ]
-            )
-            if i == 0:
-                child.sendline()
-            elif i == 1:
-                child.sendline(PASSWORD if child.match[1] in yes else "")
-            elif i == 2:
-                recovered_identity = child.match[1]
-            else:
-                break
-        child.close()
-        assert identity[1] == recovered_identity
-        assert photo_sha == hashlib.sha256(photo.read_bytes()).digest()
-        assert (
-            child.exitstatus == 0 and (work / "restored-public.txt").stat().st_size > 0
-        )
-        native_kit = work / "native-public.txt"
-        child = pexpect.spawn(
-            str(helper),
-            [
-                "restore-sheet",
-                "--network",
-                "signet",
-                "--photo",
-                str(native),
-                "--public-out",
-                str(native_kit),
-            ],
-            env=dict(env, XDG_RUNTIME_DIR=str(work)),
-            encoding="utf-8",
-            timeout=40,
-        )
-        while True:
-            idx = child.expect(
-                [
-                    "press Enter to go on",
-                    r"Passphrase for (scanned MS1 \d+ \(letter [A-P]\)|root-grown key [A-P])",
-                    r"Independent seat check for @(\d+) of set",
-                    pexpect.EOF,
-                ]
-            )
-            if idx == 3:
-                break
-            if idx == 2:
-                child.sendline(external_checks[int(child.match[1])])
-                continue
-            child.sendline(native_password(child.match[1]) if idx == 1 else "")
-        child.close()
-        assert child.exitstatus == 0
-        assert native_kit.read_bytes() == (work / "restored-public.txt").read_bytes()
-        print(
-            "Native-only screenshot reproduced the manifest-backed public kit byte for byte."
-        )
-    if public_demo:
-        missing_network = work / "implicit-network.txt"
-        no_net = pexpect.spawn(
-            str(helper),
-            [
-                "restore-sheet",
-                "--photo",
-                str(native),
-                "--public-out",
-                str(missing_network),
-            ],
-            env=dict(env, XDG_RUNTIME_DIR=str(work)),
-            encoding="utf-8",
-            timeout=40,
-        )
-        # The legacy default is main for manifest restores. An online host may
-        # refuse at preflight before the native reader checks the absent network.
-        while True:
-            gate = no_net.expect(
-                [
-                    "press Enter to go on",
-                    "require an explicit --network",
-                    "type the sentence above exactly",
-                    "type this phrase: ACCEPT MEMORY RISK",
-                ]
-            )
-            if gate == 0:
-                no_net.sendline()
-                continue
-            if gate != 1:
-                no_net.sendline("stop")
-            break
-        no_net.expect(pexpect.EOF)
-        no_net.close()
-        assert no_net.exitstatus != 0 and not missing_network.exists()
-        # Trusted checks for the drills come from the separately verified recovery
-        # kit. The production prompt never supplies the answer from the tested plates.
-        trusted = {
-            int(re.search(r"@(\d+)=", line)[1]): line
-            for line in (work / "restored-public.txt").read_text().splitlines()
-            if line.startswith("--seat-check ")
-        }
-        assert len(trusted) == 2
-        for wrong_check in (True, False):
-            output = work / (
-                "wrong-public.txt" if wrong_check else "checked-public.txt"
-            )
-            scan = pexpect.spawn(
-                str(helper),
-                [
-                    "restore-sheet",
-                    "--scan",
-                    "--network",
-                    "signet",
-                    "--public-out",
-                    str(output),
-                ],
-                env=dict(env, XDG_RUNTIME_DIR=str(work)),
-                encoding="utf-8",
-                timeout=40,
-            )
-            while scan.expect(["press Enter to go on", "Scan recovery codes"]) == 0:
-                scan.sendline()
-            scan.send("\r".join([*public, public[0]]) + "\r")
-            scan.sendcontrol("d")
-            seen = set()
-            while True:
-                got = scan.expect(
-                    [
-                        r"Independent seat check for @(\d+) of set",
-                        "Type add to keep these scans",
-                        pexpect.EOF,
-                    ]
-                )
-                if got == 2:
-                    break
-                if got == 1:
-                    assert wrong_check
-                    scan.sendline()
-                else:
-                    seat = int(scan.match[1])
-                    assert seat not in seen
-                    seen.add(seat)
-                    scan.sendline(trusted[1 - seat] if wrong_check else trusted[seat])
-            scan.close()
-            if wrong_check:
-                assert scan.exitstatus != 0 and not output.exists()
-            else:
-                assert seen == set(trusted) and scan.exitstatus == 0
-                assert (
-                    output.read_bytes() == (work / "restored-public.txt").read_bytes()
-                )
-        print(
-            "Public-only scanner required independent checks and refused a mismatched seat without writing a kit."
-        )
     if visible_wallet:
         from visible_wallet_journey import journeys
 
         journeys(window, work, binaries, xvfb, xdotool)
         return
-    if window:
-        window.accept()
-    desktop()
+    sp.run(driver, cwd=REPO, env=env, check=True)
     if spend_kits:
-        sp.run(
-            [
-                os.sys.executable,
-                str(REPO / "ci/fresh-recovery/wallet_surface/kit_spend.py"),
-                str(work),
-            ],
-            env=env,
-            check=True,
-        )
-    if public_demo:
-        assert not list(work.rglob("*.html")), (
-            "Terminal journey unexpectedly created a recovery HTML file"
-        )
-    if window:
-        assert (work / "reopen-wallet").is_file(), (
-            "The desktop test binary did not reopen the saved GUI wallet"
-        )
-        print(
-            f"{layout}: reloaded the saved GUI wallet and matched the minted card and digest; independent cold restore matched."
-        )
-    else:
-        print(
-            f"{layout}: one screenshot verified in both processes; desktop import matched two receive and two change addresses."
-        )
+        sp.run([os.sys.executable, str(REPO / "ci/fresh-recovery/wallet_surface/kit_spend.py"),
+                str(work)], env=env, check=True)
+    assert (work / "reopen-wallet").is_file(), "the desktop test did not reopen the saved GUI wallet"
+    print("brian-liz: every backup read back; the saved GUI wallet reloaded and matched the minted card and digest.")
+
+
+def run_ab(drill, cleanup):
+    """The A/B same-window case (PD-3): the Rust test owns the window; this drives its terminals."""
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    env = dict(os.environ, REFUGIUM_TERMINAL="pty", RW_DRILL_DIR=str(drill))
+    case = ["cargo", "nextest", "run", "--locked", "--offline", "-p", "mr-gui", "--test", "gui_tests",
+            "--run-ignored", "only", "--no-tests=fail", "-E",
+            "test(=w2_sitting_wiring::fresh::fresh_root_wallets_same_window)"]
+    proc = sp.Popen(case, cwd=REPO, env=env)
+    cleanup.callback(lambda: proc.poll() is None and proc.kill())
+    pane = Pane(runtime / "tmux")
+
+    def next_sitting():
+        for _ in range(1200):
+            if (runtime / "tmux").exists() and not pane.exited():
+                try:
+                    pane.raw()
+                    return
+                except sp.CalledProcessError:
+                    pass
+            if proc.poll() is not None:
+                raise RuntimeError("the Rust case ended before its next sitting")
+            time.sleep(0.25)
+        raise RuntimeError("no sitting appeared")
+
+    def wait_status(want):
+        for _ in range(600):
+            status = runtime / "terminal-status"
+            if status.exists():
+                got = status.read_text()
+                status.unlink()
+                assert got in want, f"terminal status {got!r}"
+                return got
+            time.sleep(0.25)
+        raise RuntimeError("terminal-status never appeared")
+
+    def forget_sitting():
+        sp.run(["tmux", "-S", str(runtime / "tmux"), "kill-server"], check=False,
+               stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        (runtime / "tmux").unlink(missing_ok=True)
+
+    # First sitting: interrupted at the first secret show; it leaves no hand-back.
+    next_sitting()
+    walk = Walk(pane, runtime, interrupt_at="secret")
+    assert walk.go() == "interrupted"
+    wait_status({"-15", "143", "130", "1"} | {str(n) for n in range(256)})
+    forget_sitting()
+    for kit in ("a", "b"):
+        next_sitting()
+        ready = runtime / "desktop-shows-wallet"
+
+        def desktop_ready(ready=ready):
+            for _ in range(2400):
+                if ready.exists():
+                    return
+                time.sleep(0.25)
+            raise RuntimeError("the desktop never showed the wallet")
+
+        walk = Walk(pane, runtime, desktop_ready=desktop_ready)
+        assert walk.go() == "done"
+        wait_status({"0"})
+        out = Path(drill) / kit
+        for kit_name, labels in walk.kits.items():
+            person = out / kit_name.split("'")[0].lower()
+            person.mkdir(parents=True, exist_ok=True)
+            for label in labels:
+                for key, phrase in walk.plates.items():
+                    if label.lower().startswith(key):
+                        stem = "root" if key.startswith("root") else key.split()[1]
+                        (person / f"{stem}.txt").write_text(phrase + "\n")
+        ready.unlink(missing_ok=True)
+        forget_sitting()
+    assert proc.wait(timeout=600) == 0, "the same-window case failed"
+    print("ab: interrupted helper left no hand-back; A and B walked SI-1 to SI-10 on the pty.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binaries", type=Path)
-    parser.add_argument(
-        "layout",
-        nargs="?",
-        choices=["draws", "root", "external", "brian-liz"],
-        default="draws",
-    )
-    parser.add_argument(
-        "--public-demo-dir",
-        type=Path,
-        help="Export this disposable, reproducible two-holder signet example to a new directory.",
-    )
-    parser.add_argument(
-        "--gui",
-        action="store_true",
-        help="Run the Brian/Liz journey through the production GUI on a private X11 display (Linux, AT-SPI and Zenity).",
-    )
-    parser.add_argument(
-        "--spend-kits",
-        action="store_true",
-        help="Spend regtest funds from each captured personal kit in isolation.",
-    )
-    parser.add_argument(
-        "--visible-wallet",
-        action="store_true",
-        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.",
-    )
+    parser.add_argument("layout", nargs="?", choices=["brian-liz", "ab"], default="brian-liz")
+    parser.add_argument("--gui", action="store_true",
+                        help="Run the Brian/Liz journey through the production GUI on a private X11 display.")
+    parser.add_argument("--spend-kits", action="store_true",
+                        help="Spend regtest funds from each captured personal kit in isolation.")
+    parser.add_argument("--visible-wallet", action="store_true",
+                        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
+    parser.add_argument("--drill-dir", type=Path, help="ab: where the Rust case writes its kits.")
     args = parser.parse_args()
     if args.visible_wallet:
         args.spend_kits = True
-    if args.spend_kits and not args.gui:
-        parser.error("--spend-kits requires the real --gui journey")
-
-    if args.gui and args.layout != "brian-liz":
-        parser.error("--gui exercises the Brian/Liz owner-and-heir preset")
-    if args.public_demo_dir and args.layout != "draws":
-        parser.error("The public example uses draws.")
-    with (
-        tempfile.TemporaryDirectory(prefix="refugium-offline-", dir="/dev/shm") as tmp,
-        ExitStack() as cleanup,
-    ):
-        run(
-            Path(tmp),
-            args.binaries.resolve(),
-            args.layout,
-            cleanup,
-            args.public_demo_dir.resolve() if args.public_demo_dir else None,
-            args.gui,
-            args.spend_kits,
-            args.visible_wallet,
-        )
+    if args.layout == "ab":
+        if not args.drill_dir:
+            parser.error("ab needs --drill-dir")
+        with ExitStack() as cleanup:
+            run_ab(args.drill_dir, cleanup)
+    else:
+        if not args.gui:
+            parser.error("brian-liz needs the real --gui journey")
+        with (
+            tempfile.TemporaryDirectory(prefix="refugium-offline-", dir="/dev/shm") as tmp,
+            ExitStack() as cleanup,
+        ):
+            run_brian_liz(Path(tmp), args.binaries.resolve(), cleanup, args.spend_kits,
+                          args.visible_wallet)
