@@ -230,7 +230,9 @@ class Walk:
             (r"Type sheet to make it, or press Enter for no", self.sheet_ask),
             (r"Open \S+\.html in a local offline viewer[^\n]*(?:\npress Enter to go on)?", self.sheet_open),
             (r"Enter the JPEG or PNG path", self.sheet_photo),
+            (r"Type the passphrase for (?:root \d+|key [A-Z]) \(empty for none; hidden\)", enter),
             (r"The sheet did not read back", self.sheet_failed),
+            (r"Still needed: [^\n]*\. Matched \d+ seed", self.sheet_add_missing),
             (r"Press Enter to deliver the wallet\.", enter),
             (r"Keep this screen open until the desktop shows the wallet", done),
             (r"press Enter to go on|Press Enter to (check the wallet|continue)", enter),
@@ -246,6 +248,9 @@ class Walk:
                 best = (ends[-1], fn)
         if best is None:
             return False
+        if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
+            with open(os.environ["REFUGIUM_JOURNEY_TRACE"], "a") as trace:
+                trace.write(f"==== answered by {getattr(best[1], '__name__', best[1])}\n")
         try:
             best[1](text)
         except Interrupted:
@@ -265,6 +270,28 @@ class Walk:
             with open(os.environ["REFUGIUM_JOURNEY_TRACE"], "a") as trace:
                 trace.write("==== typed photo path " + repr(os.stat(self.work / "creator.png")) + " " + repr(os.listdir(self.work)) + "\n")
         self.pane.keys("Enter")
+        # The decode takes a while; the typed path stays on screen until it is taken.
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            screen = "\n".join(self.pane.lines())
+            if "Enter the JPEG or PNG path" not in screen or re.search(
+                r"Type the passphrase for|CREATOR SHEET|Still needed", screen
+            ):
+                break
+            time.sleep(0.2)
+
+    def sheet_add_missing(self, text):
+        # The photo decoder (rqrr) reads a scale-dependent subset of a dense sheet. The screen
+        # says what is still needed and asks for more scans: type that record from the printed
+        # page, as a holder with a damaged QR would, then a blank line checks every record.
+        needed = re.findall(r"Still needed: ([^\n]*?)\. Matched", text)[-1]
+        page = re.sub(r"<[^>]*>", "\n", self.sheet_path.read_text())
+        for name in re.split(r", | and ", needed):
+            m = re.search(re.escape(name) + r" · [^\n]*\n\s*(ms1[0-9a-z]+)", page)
+            if not m:
+                self.fail(f"the printed page holds no record for {name}")
+            self.pane.paste(m[1] + "\n")
+        self.pane.keys("Enter")
 
     def sheet_failed(self, _text):
         self.fail("the recovery sheet did not read back")
@@ -274,6 +301,8 @@ class Walk:
         m = re.findall(r"Open (\S+\.html) in a local offline viewer", text)
         self.sheet_path = Path(m[-1])
         self.rasterize(self.sheet_path, self.work / "creator.png")
+        if os.environ.get("REFUGIUM_JOURNEY_TRACE"):
+            shutil.copy(self.sheet_path, os.environ["REFUGIUM_JOURNEY_TRACE"] + ".html")
         self.pane.keys("Enter")
 
     @staticmethod
@@ -285,7 +314,7 @@ class Walk:
         svg_file = out.with_suffix(".svg")
         svg_file.write_text(svg[0])
         sp.run(
-            ["magick", "-background", "white", "-density", "220", str(svg_file),
+            ["magick", "-background", "white", "-density", "450", str(svg_file),
              "-bordercolor", "white", "-border", "40", str(out)],
             check=True,
         )
@@ -310,10 +339,11 @@ class Walk:
             if key == previous:
                 time.sleep(0.15)
                 continue
-            answered[key] = answered.get(key, 0) + 1
-            if answered[key] > 5:
-                self.fail("the same screen was answered five times without moving on")
             result = self.answer(lines)
+            if result:
+                answered[key] = answered.get(key, 0) + 1
+                if answered[key] > 5:
+                    self.fail("the same screen was answered five times without moving on")
             if result == "interrupted":
                 return "interrupted"
             if result == "done":

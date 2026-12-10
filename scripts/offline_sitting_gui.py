@@ -54,6 +54,10 @@ from pathlib import Path
 work = Path(os.environ["XDG_RUNTIME_DIR"])
 args = sys.argv[1:]
 assert args[0] == "-e"
+# PTY mode only: the SI-PHOTO read-back locks about 400 MB, above this host's 8 MiB hard
+# RLIMIT_MEMLOCK and the CI pool's; mr-gui's own argv is unchanged (Q-MEM ruling 12-09).
+at = args.index("sit") + 1
+args = args[:at] + ["--best-effort-memory"] + args[at:]
 (work / "helper-args.json").write_text(json.dumps(args[args.index("sit"):]))
 os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-session",
                   "-d", "-x", "330", "-y", "98", "-s", "walk", *args[1:]])
@@ -218,6 +222,8 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             try:
                 if o.get_role_name() in ("button", "entry", "check box"):
                     controls.append(f"{o.get_role_name()} {o.get_name()}")
+                elif "backup" in (o.get_name() or "").lower():
+                    controls.append(f"{o.get_role_name()} {o.get_name()}")
             except Exception:
                 continue
         raise RuntimeError(f"GUI did not reach {what}. Visible controls: {controls}")
@@ -277,7 +283,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.atspi.Text.get_text(obj, 0, -1) == value, "edited field", 3
         )
 
-    def scroll(self):
+    def scroll(self, button="5"):
         self.tool(
             "mousemove",
             "--window",
@@ -289,7 +295,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "12",
             "--delay",
             "28",
-            "5",
+            button,
         )
         time.sleep(0.2)
 
@@ -493,6 +499,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # mr-gui reads the result this computer's mr-sitting delivered, by itself (rw#269/mr#299),
         # and starts the Open walk: the OP-OK banner shows and no result check is offered. Never a
         # typed hash and never a compare button.
+        self.wait(lambda: self.find("Load and register", ("button",)), "the Open walk", 60)
+        # The banner is at the top of the walk; only the controls in view are in the
+        # accessibility tree.
+        self.scroll("4")
+        self.scroll("4")
         self.wait(
             lambda: self.find("Every backup of this wallet was read back in the sitting"),
             "the OP-OK banner after the delivered result",

@@ -34,8 +34,12 @@ def pty_mode(runtime):
     # A real isolated network view allows the offline helper to enforce its normal transport
     # checks. The helper-args.json file is what the driver reads to learn the plan path.
     args = sys.argv[1:]
+    # PTY mode only: the SI-PHOTO read-back locks about 400 MB, above this host's 8 MiB hard
+    # RLIMIT_MEMLOCK and the CI pool's; the GUI's own argv is unchanged (Q-MEM ruling 12-09).
+    at = args.index("sit") + 1
+    args = [*args[:at], "--best-effort-memory", *args[at:]]
     (runtime / "helper-args.json").write_text(json.dumps(args[args.index("sit"):]))
-    command = ["unshare", "-rnm", "--kill-child=KILL", "sh", "-ec", WRAP, "sh", *sys.argv[2:]]
+    command = ["unshare", "-rnm", "--kill-child=KILL", "sh", "-ec", WRAP, "sh", *args[1:]]
     tmux(runtime, "-f", "/dev/null", "new-session", "-d", "-x", "330", "-y", "98", "-s", "walk",
          *command)
     tmux(runtime, "set", "-g", "status", "off")
