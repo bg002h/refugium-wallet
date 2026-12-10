@@ -32,28 +32,24 @@ pub const BMO_CARD_LINES: [&str; 2] = [
     "Up to 8 refuges in one Refugium.",
 ];
 
-/// Build my own's rail titles, steps 1 to 10 (S4-2).
-pub const BMO_STEP_TITLES: [&str; 10] = [
+/// The rail titles, steps 1 to 6 (DS-1).
+pub const BMO_STEP_TITLES: [&str; 6] = [
     "Start",
     "People and roles",
     "Refuges",
-    "Seeds and keys",
-    "Check and mint",
-    "Backup kits",
-    "Engrave",
-    "Closing sitting",
-    "Register signers",
-    "First address",
+    "Seeds",
+    "Sitting",
+    "Open",
 ];
 
-/// Build my own's page titles, steps 1 to 6 (S4-2); steps 7 to 10 have none.
+/// The page titles, steps 1 to 6 (S4-2, DS-1).
 pub const BMO_PAGE_TITLES: [&str; 6] = [
     "Who can spend, and when?",
     "Who is in this Refugium?",
     "What goes in each refuge?",
     "How each seed is made",
-    "Check, then mint the Refugium",
-    "Backup kits",
+    "Sitting",
+    "Open",
 ];
 
 /// Step 2's instruction (S4-3), in place of today's.
@@ -88,23 +84,33 @@ pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
 pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
 /// Build my own step 6's closing line (T-CE-42, in place of S6-T8).
 pub const KITS_CLOSING_LINE: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
-/// Step 6's intro (S6-T2, walk K1).
-pub const BMO_INTRO_6: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Prepare and check each person’s selected paper or steel copies in the offline sitting before handing over the kit.";
 
-/// The kicker (S4-2): "STEP <n> OF 10".
-pub const BMO_KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 10";
+/// The kicker (S4-2): "STEP <n> OF 6".
+pub const BMO_KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 6";
 
 /// The kicker, spoken (S4-2).
-pub const BMO_KICKER_SPOKEN: &str = "Step <n> of 10";
+pub const BMO_KICKER_SPOKEN: &str = "Step <n> of 6";
 
 /// Build my own's Continue texts for steps 1 to 4 (S4-2).
 pub fn continue_label(to: u8) -> String {
-    format!("Continue to {}", BMO_STEP_TITLES[usize::from(to - 1)])
+    format!(
+        "Continue to {}",
+        BMO_STEP_TITLES
+            .get(usize::from(to - 1))
+            .copied()
+            .unwrap_or_default()
+    )
 }
 
 /// Build my own's Back texts for steps 2 to 5 (S4-2).
 pub fn back_label(to: u8) -> String {
-    super::texts::back_to(to, BMO_STEP_TITLES[usize::from(to - 1)])
+    super::texts::back_to(
+        to,
+        BMO_STEP_TITLES
+            .get(usize::from(to - 1))
+            .copied()
+            .unwrap_or_default(),
+    )
 }
 
 /// One pill of "How this heir's card is kept" (S4-3).

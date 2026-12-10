@@ -10566,7 +10566,7 @@ fn sl3_list() {
             id: [1; 16],
             name: "Owner and heir, started 2026-11-07".to_owned(),
             kind: "Create draft",
-            step: Some("Step 4: Seeds and keys".to_owned()),
+            step: Some("Step 4: Seeds".to_owned()),
             last_saved: "Last saved 2001-09-09 01:46".to_owned(),
             deletable: true,
         },
@@ -10786,7 +10786,7 @@ fn sl4_no_delete_finished() {
             id: [1; 16],
             name: "Owner and heir, started 2026-11-07".to_owned(),
             kind: "Create draft",
-            step: Some("Step 4: Seeds and keys".to_owned()),
+            step: Some("Step 4: Seeds".to_owned()),
             last_saved: "Last saved 2001-09-09 01:46".to_owned(),
             deletable: true,
         },
@@ -10891,66 +10891,6 @@ fn bmo_dated(not_before: &str) -> CreateModel {
 }
 
 #[test]
-fn sl5_step_record_saved_on_tick() {
-    // C9-20 item 6, STOP-7 (a): a tick of steps 6 to 9 is work due. It replaces the open
-    // item's step record (no new item), and Continue on a reopen applies the record and opens
-    // the first of steps 6 to 9 not done.
-    let dir = scratch("c69-tick-saved");
-    let svc = std_p1b(&dir);
-    let path = dir.join("s.dat");
-    let mut m = example();
-    m.set_now(NOW);
-    let mut session = minted_in_file(&svc, &path, &mut m);
-    let restore = RestoreModel::new();
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "nothing due yet"
-    );
-    m.set_card_checked(true);
-    for r in m.engrave_rows() {
-        m.set_engraved(r.kit, &r.string, true);
-    }
-    for r in m.seed_rows() {
-        m.set_seed_ticked(r.kit, &r.name, true);
-    }
-    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
-    assert!(m.open_step(8), "step 8 opens");
-    let job = session
-        .begin_save_with(&m, &restore)
-        .expect("a tick is work due");
-    session.finish_save(job.run());
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "the record is written: nothing more is due"
-    );
-    session.close();
-    let want = m.step_record().unwrap().to_bytes();
-    let items = peek(&svc, &path);
-    assert_eq!(items.len(), 1, "no second item");
-    let r = recs_of(&items[0], 0x000D);
-    assert_eq!(r.len(), 1);
-    assert_eq!((r[0].tier, &r[0].data), (2, &want));
-    // Reopen and Continue.
-    let (mut session, mut create, restore) = open_asked(&svc, &path);
-    assert_eq!(
-        session.reopen_continue_label(),
-        Some("Continue at Closing sitting".to_owned()),
-        "the question names the step the file says"
-    );
-    press_and_run(&mut session, &mut create, &CardApi);
-    assert_eq!(create.step_record().unwrap().to_bytes(), want);
-    assert_eq!(
-        create.current_step(),
-        8,
-        "Closing sitting: step 7's ticks are kept"
-    );
-    assert!(
-        session.begin_save_with(&create, &restore).is_none(),
-        "the reopened item has nothing due"
-    );
-}
-
-#[test]
 fn sl5_reopen_list_row() {
     for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
         let dir = scratch(&format!("fix-reopen-list-{label}"));
@@ -10970,7 +10910,7 @@ fn sl5_reopen_list_row() {
         let rows = list_of(&svc, &path);
         // The card check not ticked: the step before Engrave (C9-3 item 7).
         // On the plane both entries stand before Engrave at Backup kits (step 6).
-        let step = "Step 6: Backup kits";
+        let step = "Step 6: Open";
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
             ("Minted Refugium, engraving not recorded", Some(step), false),
@@ -10991,7 +10931,7 @@ fn sl5_reopen_list_row() {
         assert!(session.reopen_question().is_some(), "{label}");
         // T30 and the button name the step Continue opens: the rail's own title for the entry,
         // the step before Engrave while the card check is not ticked (C9-3 item 7).
-        let at = "Backup kits";
+        let at = "Open";
         assert_eq!(
             session.reopen_question(),
             Some(format!(

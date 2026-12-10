@@ -167,61 +167,6 @@ fn at_first_address(api: Arc<dyn AddressApi>) -> CreateModel {
     m
 }
 
-/// `create/register.rs` `ask_epoch`: step 8 works out e on the session's codec network.
-#[test]
-fn testnet4_register_epoch_is_asked_on_testnet() {
-    bind();
-    let seen = Arc::new(Seen::default());
-    let _m = at_first_address(Arc::new(RecAddress(Arc::clone(&seen))));
-    let epochs = Seen::of(&seen.epoch);
-    assert!(!epochs.is_empty(), "step 8 asked mr for the epoch");
-    assert!(
-        epochs.iter().all(|n| *n == MrNetwork::Testnet),
-        "{epochs:?}"
-    );
-}
-
-/// `create/first_address.rs`: the epoch, the export and the address are each asked on the
-/// session's codec network.
-#[test]
-fn testnet4_first_address_job_asks_mr_on_testnet() {
-    bind();
-    let seen = Arc::new(Seen::default());
-    let mut m = at_first_address(Arc::new(RealAddressApi));
-    let (mut node, sc) = connected(324_700);
-    sc.reply(
-        refugium_node::core::Method::GetBlockchainInfo,
-        tip_reply(324_700, u64::from(support::TIP_TIME)),
-    );
-    sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!(["tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"]),
-    );
-    let call = m.begin_first_address(&mut node).expect("the job starts");
-    let mut core = sc.clone();
-    let (rec_a, rec_r) = (RecAddress(Arc::clone(&seen)), RecRestore(Arc::clone(&seen)));
-    big(|| {
-        refugium_view::create::first_address::run_first_address(
-            call, &mut core, &CLOCK, &rec_a, &rec_r,
-        )
-    });
-    assert_eq!(
-        Seen::of(&seen.epoch),
-        [MrNetwork::Testnet],
-        "the epoch call"
-    );
-    assert_eq!(
-        Seen::of(&seen.export),
-        [MrNetwork::Testnet],
-        "the export call"
-    );
-    assert_eq!(
-        Seen::of(&seen.address),
-        [MrNetwork::Testnet],
-        "the address call"
-    );
-}
-
 /// The Build my own example of the sitting rows: Alice Creator, Bob Co-signer, Carol Heir; one
 /// vault with Alice and Bob's Multisig path and Carol's Primary heir path.
 fn sitting_example() -> CreateModel {

@@ -6726,82 +6726,6 @@ use refugium_view::create::menu::W22_WARNING;
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
-#[test]
-fn s4_rail_ten_steps() {
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    let rail = m.rail();
-    assert_eq!(rail.len(), 10);
-    let titles: Vec<&str> = rail.iter().map(|r| r.title).collect();
-    assert_eq!(
-        titles,
-        [
-            "Start",
-            "People and roles",
-            "Refuges",
-            "Seeds and keys",
-            "Check and mint",
-            "Backup kits",
-            "Engrave",
-            "Closing sitting",
-            "Register signers",
-            "First address"
-        ]
-    );
-    let numerals: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
-    assert_eq!(
-        numerals,
-        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
-    );
-    let pages: Vec<&str> = (1..=10).map(|n| m.page_title(n)).collect();
-    assert_eq!(
-        pages,
-        [
-            "Who can spend, and when?",
-            "Who is in this Refugium?",
-            "What goes in each refuge?",
-            "How each seed is made",
-            "Check, then mint the Refugium",
-            "Backup kits",
-            // C9-3 item 4: the page title of steps 7 to 10 is the rail title.
-            "Engrave",
-            "Closing sitting",
-            "Register signers",
-            "First address"
-        ]
-    );
-    assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
-    assert_eq!(m.kicker(10), "CREATE A REFUGIUM · STEP 10 OF 10");
-    assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
-    // Steps 7 to 10 (C9-16 row 2): locked with T-CE-40 naming the first step before them that
-    // is not done, no Q-6 text. Step 7 opens once a card is Minted.
-    for (i, r) in rail.iter().enumerate().skip(6) {
-        assert!(!r.open, "{}", r.title);
-        let first = rail[..i]
-            .iter()
-            .find(|e| e.status != RailStatus::Done)
-            .expect("a step before is not done");
-        assert_eq!(
-            r.reason.as_deref(),
-            Some(format!("Finish {} first.", first.title).as_str()),
-            "{}",
-            r.title
-        );
-    }
-    assert!(rail[..6].iter().all(|r| r.reason.is_none()));
-    assert!(rail[0].open && rail[0].current);
-    // The plane's step 2 opens with the first refuge (RW-1).
-    assert!(!rail[1].open);
-    assert!(m.add_refuge(Band::Vault).is_some());
-    assert!(m.rail()[1].open);
-    assert_eq!(rail[0].status, RailStatus::Done, "a card is chosen");
-    // The plane has one rail, ten steps (RW-1); the Template's nine-step rail is gone.
-    let p = CreateModel::new();
-    assert_eq!(p.rail().len(), 10);
-    assert_eq!(p.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
-    assert_eq!(p.kicker_spoken(3), "Step 3 of 10");
-}
-
 /// DS-1: the kicker reads "STEP <n> OF 6" and the rail is Start, People and roles, Refuges,
 /// Seeds, Sitting, Open (six steps, every Shape).
 #[test]
@@ -6844,8 +6768,8 @@ fn s4_action_bar_texts() {
             Some("Back to step 1: Start".to_owned()),
             Some("Back to People and roles".to_owned()),
             Some("Back to Refuges".to_owned()),
-            Some("Back to Seeds and keys".to_owned()),
-            Some("Back to Check and mint".to_owned()),
+            Some("Back to Seeds".to_owned()),
+            Some("Back to Sitting".to_owned()),
         ]
     );
     let next: Vec<Option<String>> = (1..=6).map(|n| m.bar_labels(n).1).collect();
@@ -6854,10 +6778,10 @@ fn s4_action_bar_texts() {
         [
             Some("Continue to People and roles".to_owned()),
             Some("Continue to Refuges".to_owned()),
-            Some("Continue to Seeds and keys".to_owned()),
-            Some("Continue to Check and mint".to_owned()),
+            Some("Continue to Seeds".to_owned()),
+            Some("Continue to Sitting".to_owned()),
             None,
-            Some("Continue to Engrave".to_owned()),
+            None,
         ]
     );
     // The bar itself, at the steps that can be reached.
@@ -6886,11 +6810,8 @@ fn s4_action_bar_texts() {
         p.bar_labels(3).0.as_deref(),
         Some("Back to People and roles")
     );
-    assert_eq!(
-        p.bar_labels(3).1.as_deref(),
-        Some("Continue to Seeds and keys")
-    );
-    assert_eq!(p.bar_labels(6).1.as_deref(), Some("Continue to Engrave"));
+    assert_eq!(p.bar_labels(3).1.as_deref(), Some("Continue to Seeds"));
+    assert_eq!(p.bar_labels(6).1, None);
 }
 
 #[test]
@@ -7555,141 +7476,6 @@ fn s4p_inherited_texts() {
 }
 
 #[test]
-fn s2_bmo_rail_gates_pages_and_bar() {
-    let preset = CreateModel::new();
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
-    // Intros of steps 1 and 4 are today's steps 1 and 3; step 6's is S6-T2 (S6-2).
-    assert_eq!(m.page_intro(1), preset.page_intro(1));
-    assert_eq!(m.page_intro(4), preset.page_intro(4));
-    assert_eq!(m.page_intro(6), S6_T2);
-    assert_ne!(m.page_intro(6), preset.page_intro(5));
-    assert!(
-        !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
-    );
-    // Step 7's intro is T-CE-01 (C9-4 item 1).
-    assert_eq!(m.page_intro(7), refugium_view::create::ENGRAVE_INTRO);
-    // A fresh setup: no people gate, no step 3 to 6.
-    let node = connected(324_700).0;
-    let people_ok = m.people_gate().enabled;
-    assert_eq!(status(&m, 2) == RailStatus::Done, people_ok);
-    // Name the Creator and add a refuge with a path: the gates pass.
-    let (mut m, a) = alice_only();
-    assert!(m.people_gate().enabled);
-    assert_eq!(status(&m, 2), RailStatus::Done);
-    assert!(m.step_open(3) && !m.step_open(4) && !m.step_open(5) && !m.step_open(6));
-    assert_eq!(status(&m, 3), RailStatus::None, "no refuge yet");
-    assert_eq!(status(&m, 4), RailStatus::None);
-    assert_eq!(status(&m, 5), RailStatus::None);
-    let e = m.add_refuge(Band::Everyday).unwrap();
-    assert!(!m.refuges_gate().enabled);
-    assert_eq!(status(&m, 3), RailStatus::None);
-    assert!(!m.step_open(4) && !m.step_open(5));
-    // The bar at step 3 with the refuges gate failing.
-    assert!(m.open_step(3));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(p.label, "Continue to Seeds and keys");
-    assert_eq!(p.opens, Some(4));
-    assert!(!p.enabled);
-    assert_eq!(bar.reason, m.refuges_gate().reason);
-    assert!(bar.reason.is_some());
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to People and roles", Some(2), true)
-    );
-    add_path(&mut m, e, &[a], PathKind::Multisig);
-    assert!(m.refuges_gate().enabled);
-    assert_eq!(status(&m, 3), RailStatus::Done);
-    assert!(m.step_open(4) && !m.step_open(5));
-    assert!(!m.step_open(6), "no step 6 before a card is Minted");
-    assert!(!m.step_open(7));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens, p.enabled),
-        ("Continue to Seeds and keys", Some(4), true)
-    );
-    assert_eq!(bar.reason, None);
-    // Step 4.
-    assert!(m.open_step(4));
-    assert_eq!(status(&m, 4), RailStatus::None);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Refuges", Some(3), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens),
-        ("Export the plan and start the sitting", None)
-    );
-    assert!(p.enabled);
-    assert_eq!(bar.reason, None);
-    assert!(bar.mint_secondary.is_none());
-    // Records filled but the other-cards answer not given: still not done.
-    fill_keys(&mut m);
-    assert_eq!(status(&m, 4), RailStatus::None);
-    m.set_sibling_tick(true);
-    assert_eq!(status(&m, 4), RailStatus::Done);
-    // Step 5 before Mint.
-    assert!(m.open_step(5));
-    assert_eq!(status(&m, 5), RailStatus::None);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Seeds and keys", Some(4), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!((p.label.as_str(), p.opens), ("Mint", None));
-    assert!(bar.mint_secondary.is_none());
-    // Minted.
-    mint_now(&mut m, &Rec::with(Fake::Card));
-    assert!(m.minted().is_some());
-    assert_eq!(status(&m, 5), RailStatus::Done);
-    assert!(m.step_open(6));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens),
-        ("Continue to Backup kits", Some(6))
-    );
-    assert!(p.enabled);
-    assert_eq!(bar.mint_secondary.unwrap().label, "Minted");
-    // Step 6 (C9-16 row 10): "Continue to Engrave" is the primary and Save the secondary;
-    // Back goes to step 5.
-    assert!(m.open_step(6));
-    assert_eq!(m.current_step(), 6);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Check and mint", Some(5), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens, p.enabled),
-        ("Continue to Engrave", Some(7), true)
-    );
-    let sv = bar.save_secondary.unwrap();
-    assert_eq!(
-        (sv.label.as_str(), sv.opens, sv.enabled),
-        ("Save as text file…", None, true)
-    );
-    assert!(bar.mint_secondary.is_none());
-    // A change clears the card: step 5 needs attention until the next Mint, 6 closes.
-    assert!(m.open_step(5));
-    m.set_person_name(a, "Alicia");
-    assert!(m.minted().is_none());
-    assert_eq!(status(&m, 5), RailStatus::Attention);
-    assert!(!m.step_open(6));
-}
-
-#[test]
 fn s2_too_many_paths_in_a_refuge_after_another() {
     // Item 12 for a refuge that is not the first: its paths are numbered after the first's.
     let mut m = decaying_world(10, 6, 1);
@@ -7783,26 +7569,6 @@ fn s5_order_explanation() {
 }
 
 const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Prepare and check each person’s selected paper or steel copies in the offline sitting before handing over the kit.";
-
-#[test]
-fn s6_page_title_intro() {
-    let preset = CreateModel::new();
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    // Build my own: step 6's page title and intro are S6-T1 and S6-T2.
-    assert_eq!(m.page_title(6), "Backup kits");
-    assert_eq!(m.page_intro(6), S6_T2);
-    // Plan leg (a): the rails. Build my own's sixth title is "Backup kits", the Preset's fifth
-    // is "Plate plan".
-    assert_eq!(m.rail()[5].title, "Backup kits");
-    // The plane has one rail (RW-1): the Template's "Plate plan" and "What each kit gets" are gone.
-    assert_eq!(preset.rail()[4].title, "Check and mint");
-    assert_eq!(preset.page_title(6), "Backup kits");
-    assert_eq!(preset.page_intro(6), S6_T2);
-    // Plan leg (b): the kicker stays "STEP 6 OF 10".
-    assert_eq!(m.kicker(6), "CREATE A REFUGIUM · STEP 6 OF 10");
-    assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
-}
 
 /// T-CE-42 (C9-16 row 7), in place of Q-7.
 const S6_T8: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";

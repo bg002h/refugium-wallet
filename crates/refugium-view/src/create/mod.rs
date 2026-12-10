@@ -1207,7 +1207,7 @@ impl CreateModel {
     pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
         (
             (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
-            [1, 2, 3, 4, 6]
+            [1, 2, 3, 4]
                 .contains(&n)
                 .then(|| menu::continue_label(n + 1)),
         )
@@ -3335,7 +3335,7 @@ impl CreateModel {
                     && (!self.needs_wallet_sitting() || self.retained_offline_approval().is_some())
             }
             6 => self.step_open(5) && self.minted.is_some(),
-            _ => n > 6 && n <= 10 && self.step_done(n - 1),
+            _ => false,
         }
     }
 
@@ -3344,9 +3344,9 @@ impl CreateModel {
         7
     }
 
-    /// The last step of the rail: 9, or 10 for Build my own.
+    /// The last step of the rail: 6, Open (DS-1).
     fn last_step(&self) -> u8 {
-        10
+        6
     }
 
     /// Whether step `n` is done (C9-3 item 2). Steps before the first of steps 6 to 9 use the
@@ -3429,13 +3429,10 @@ impl CreateModel {
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
-        if n == 5 && self.needs_wallet_sitting() {
-            return "Sitting";
-        }
-        if n == self.first_late() && self.has_copy_checks() {
-            return "Backup status";
-        }
-        menu::BMO_STEP_TITLES[usize::from(n - 1)]
+        menu::BMO_STEP_TITLES
+            .get(usize::from(n - 1))
+            .copied()
+            .unwrap_or_default()
     }
 
     /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
@@ -3484,10 +3481,6 @@ impl CreateModel {
 
     /// Step `n`'s page title (§8.3 "Each step's page", P-6).
     pub fn page_title(&self, n: u8) -> &'static str {
-        if n >= self.first_late() && n <= self.last_step() {
-            // C9-3 item 4: the page title of steps 6 to 9 is the rail title.
-            return self.step_title(n);
-        }
         let titles: &[&'static str] = &menu::BMO_PAGE_TITLES;
         titles
             .get(usize::from(n).wrapping_sub(1))
@@ -3497,21 +3490,6 @@ impl CreateModel {
 
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
-        if n >= self.first_late() && n <= self.last_step() {
-            return match n - self.first_late() {
-                0 if self.has_copy_checks() => {
-                    "The offline sitting checks each physical copy. Its results appear here as you work."
-                }
-                0 => ENGRAVE_INTRO,
-                1 if self.has_copy_checks() => {
-                    "Finish the remaining custody and wallet checks before the first deposit."
-                }
-                1 => CLOSING_INTRO,
-                2 => REGISTER_INTRO,
-                3 => FIRST_ADDRESS_INTRO,
-                _ => "",
-            };
-        }
         let i = usize::from(n).wrapping_sub(1);
         if self.entry == Entry::BuildMyOwn {
             // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
@@ -3519,7 +3497,6 @@ impl CreateModel {
                 2 => menu::BMO_INTRO_2,
                 3 => menu::BMO_INTRO_3,
                 5 => menu::BMO_INTRO_5,
-                6 => menu::BMO_INTRO_6,
                 4 => PAGE_INTROS[i - 1],
                 1 => PAGE_INTROS[0],
                 _ => "",
