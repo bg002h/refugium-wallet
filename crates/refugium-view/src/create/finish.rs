@@ -115,6 +115,23 @@ impl CreateModel {
         name.clone_into(&mut self.open_file);
     }
 
+    /// Test seam for the finish rows (review s2 I-4): change what the finish reads from the
+    /// card the import made, as a Mint that printed no seat checks (`drop_seat_checks`) or a card
+    /// whose digest is wrong (`corrupt_digest`) would have. Nothing in the app calls it.
+    #[doc(hidden)]
+    pub fn knob_finish_source(&mut self, drop_seat_checks: bool, corrupt_digest: bool) {
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        if drop_seat_checks {
+            m.stdout
+                .retain(|l| !l.contains("--seat-check") && !l.contains("sc:"));
+        }
+        if corrupt_digest {
+            m.view.digest = "0000000000000000".to_owned();
+        }
+    }
+
     /// The ready note (T-CE-29 and T-CE-30), shown while the import has made the card and the
     /// finish's run is at Watching (spec 3.3.7: the finish gate is the import alone).
     pub fn ready_note(&self) -> Option<(&'static str, &'static str)> {

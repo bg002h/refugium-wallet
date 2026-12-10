@@ -663,6 +663,109 @@ fn scp_create_finish_not_restore_input() {
     assert!(!app.window().is_visible(), "the window closes");
 }
 
+/// D1b Q2 (review s2 I-4, ported onto the import fixture): a card whose seat checks the finish
+/// does not hold (`knob_finish_source`): Checked, not every seat tied: T-EN-05, no run, the route
+/// stays on Create. Plant S1 (`Step5State::NotEveryTied if !opening` -> `if false`) and S2 (the
+/// `_` arm starts `begin_watch`) fail it.
+#[test]
+fn scp_create_finish_not_tied_stays() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    installed
+        .create
+        .with_model(&app, |m| m.knob_finish_source(true, false));
+    let held = installed
+        .create
+        .with_model(&app, |m| m.finish_source())
+        .expect("the card");
+    assert!(
+        refugium_view::create::finish::seat_checks(&held.stdout, &held.set_id).is_empty(),
+        "the card holds no seat checks"
+    );
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(common::shows_line(&app, T_EN_05), "T-EN-05 shows");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
+/// D1b Q2 (review s2 I-4, ported): a card whose digest mr refuses (`knob_finish_source`): Restore's
+/// verify is refused, nothing is watched, the route stays on Create and T-EN-05 does not show.
+#[test]
+fn scp_create_finish_stays_on_failure() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    installed
+        .create
+        .with_model(&app, |m| m.knob_finish_source(false, true));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 3
+    });
+    assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
+    assert!(!common::shows_line(&app, T_EN_05), "a refusal is not T-EN-05");
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no run: {calls:?}"
+    );
+}
+
+/// D1b Q2 (review s2 I-4, plant S2): the same untied card, opened in Restore from the dashboard's
+/// "enter restore" path (`Finish::OpeningCheck`): the Check ends at "not every seat tied", Restore
+/// shows its own state and starts no watch. Plant S2 (the `_` arm of `finish_checked` starts
+/// `begin_watch`) makes it import descriptors.
+#[test]
+fn scp_create_finish_opening_untied_starts_no_watch() {
+    let sc = script();
+    let spy = Arc::new(KeySpy::default());
+    let (app, installed) = app_with_api(&sc, None, spy.clone());
+    shell::start_up_connect(&app);
+    settle(&app);
+    minted_preset(&app);
+    installed
+        .create
+        .with_model(&app, |m| m.knob_finish_source(true, false));
+    sc.reply(Method::GetBlockchainInfo, tip());
+    common::c69_tick_first_address(&app);
+    pump_until(&app, "the Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    sc.reply(Method::GetBlockchainInfo, tip());
+    let before = sc.calls().len();
+    app.global::<BalanceBridge>().invoke_enter_restore();
+    pump_until(&app, "Restore's Check", |a| {
+        idle(a) && route(a) == Route::Restore && a.global::<RestoreBridge>().get_s5_kind() == 2
+    });
+    settle(&app);
+    let calls = sc.calls();
+    assert!(
+        !calls[before..].contains(&Method::ImportDescriptors)
+            && !calls[before..].contains(&Method::ListWallets),
+        "no watch: {calls:?}"
+    );
+}
+
 // ---- the journey's loop: Back to Start, a second Refugium (build-journey-closure) -----
 
 /// The window with a preset minted, finished (T-EN-01) to the dashboard, the read settled.
