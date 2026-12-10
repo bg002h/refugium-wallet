@@ -1185,7 +1185,7 @@ fn receive_limit_of_a_saved_item_follows_its_walk() {
             (KIND_WALK_RECORD, w.record().to_bytes()),
         ]
     };
-    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0).expect("limited");
+    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).expect("limited");
     assert_eq!(n.condition, RcvCondition::None);
     assert!(
         n.text
@@ -1193,18 +1193,18 @@ fn receive_limit_of_a_saved_item_follows_its_walk() {
     );
     assert!(w.answer_fp('A', true).is_none());
     assert!(w.answer_addr('A', 0, true).is_some());
-    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0).expect("one of two");
+    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).expect("one of two");
     assert_eq!(n.condition, RcvCondition::Part);
     assert!(w.answer_fp('B', true).is_none());
     assert!(w.answer_addr('B', 0, true).is_some());
     assert!(
-        receive_limit(&saved_item(&card, &bytes(&w)), &card, 0).is_none(),
+        receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).is_none(),
         "lifted"
     );
     // Another card, or a refuge the walk does not hold, is not this item's.
     let other = vec!["mr1qother".to_owned()];
-    assert!(receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &other, 0).is_none());
-    let n = receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &card, 5)
+    assert!(receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &other, 0, 0).is_none());
+    let n = receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &card, 5, 0)
         .expect("a refuge the walk lacks fails closed");
     assert_eq!(n.condition, RcvCondition::None);
 }
@@ -1223,7 +1223,7 @@ fn receive_limit_fails_closed_on_an_unreadable_walk() {
         ],
     );
     assert_eq!(
-        receive_limit(&bad, &card, 0).unwrap().condition,
+        receive_limit(&bad, &card, 0, 0).unwrap().condition,
         RcvCondition::None
     );
     let half = saved_item(
@@ -1231,11 +1231,89 @@ fn receive_limit_fails_closed_on_an_unreadable_walk() {
         &[(KIND_WALK_INPUT, two_seed_walk().input().to_bytes())],
     );
     assert_eq!(
-        receive_limit(&half, &card, 0).unwrap().condition,
+        receive_limit(&half, &card, 0, 0).unwrap().condition,
         RcvCondition::None
     );
     assert!(
-        receive_limit(&saved_item(&card, &[]), &card, 0).is_none(),
+        receive_limit(&saved_item(&card, &[]), &card, 0, 0).is_none(),
+        "an item with no walk at all is one made before the walk existed"
+    );
+}
+
+/// Review (a): the limit is checked against (k, e). A walk lifted at epoch 0 does not lift
+/// Receive of the wallet at another epoch: index 0 only, OP-RCV-NONE.
+#[test]
+fn receive_limit_checks_the_wallet_epoch() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let mut w = two_seed_walk();
+    for l in ['A', 'B'] {
+        assert!(w.answer_fp(l, true).is_none());
+        assert!(w.answer_addr(l, 0, true).is_some());
+    }
+    let body = saved_item(
+        &card,
+        &[
+            (KIND_WALK_INPUT, w.input().to_bytes()),
+            (KIND_WALK_RECORD, w.record().to_bytes()),
+        ],
+    );
+    assert!(
+        receive_limit(&body, &card, 0, 0).is_none(),
+        "lifted at its own epoch"
+    );
+    let n = receive_limit(&body, &card, 0, 1).expect("another epoch fails closed");
+    assert_eq!(n.condition, RcvCondition::None);
+}
+
+/// Review (b): an item that holds walk records but whose card or draft record is missing or
+/// duplicated limits Receive (closed) instead of being skipped.
+#[test]
+fn receive_limit_item_with_walk_but_broken_card_records_fails_closed() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{
+        KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_WALK_INPUT, KIND_WALK_RECORD,
+    };
+    let card = vec!["mr1qcard".to_owned()];
+    let w = two_seed_walk();
+    let walk = [
+        (KIND_WALK_INPUT, w.input().to_bytes()),
+        (KIND_WALK_RECORD, w.record().to_bytes()),
+    ];
+    let mut dup_card = saved_item(&card, &walk);
+    let again = dup_card.items[0].records[0].clone();
+    dup_card.items[0].records.push(again);
+    let mut no_draft = saved_item(&card, &walk);
+    no_draft.items[0]
+        .records
+        .retain(|r| r.kind != KIND_CREATE_DRAFT);
+    let mut no_card = saved_item(&card, &walk);
+    no_card.items[0]
+        .records
+        .retain(|r| r.kind != KIND_CARD_TEXT);
+    for (what, body) in [
+        ("duplicated card", dup_card),
+        ("no draft", no_draft),
+        ("no card", no_card),
+    ] {
+        let n = receive_limit(&body, &card, 0, 0).unwrap_or_else(|| panic!("{what}: not closed"));
+        assert_eq!(n.condition, RcvCondition::None, "{what}");
+    }
+}
+
+#[test]
+fn receive_limit_legacy_note_kept() {
+    assert!(
+        refugium_view::balance::receive_limit(
+            &saved_item(&["mr1qcard".to_owned()], &[]),
+            &["mr1qcard".to_owned()],
+            0,
+            0
+        )
+        .is_none(),
         "an item with no walk at all is one made before the walk existed"
     );
 }

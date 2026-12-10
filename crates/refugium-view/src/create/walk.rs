@@ -1073,8 +1073,11 @@ impl Walk {
     /// limit holds, [`ReceiveNote::closed`] for a refuge this walk does not hold (fail
     /// closed), `None` once the limit lifts.
     #[must_use]
-    pub fn limit_note(&self, refuge: usize) -> Option<ReceiveNote> {
+    pub fn limit_note(&self, refuge: usize, epoch: u64) -> Option<ReceiveNote> {
         if refuge >= self.input.refuges.len() {
+            return Some(ReceiveNote::closed());
+        }
+        if self.input.refuges[refuge].epoch != epoch {
             return Some(ReceiveNote::closed());
         }
         self.receive_note(refuge)

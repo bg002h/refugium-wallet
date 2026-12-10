@@ -203,15 +203,16 @@ impl CreateHandle {
         &self,
         card: &[String],
         refuge: usize,
+        epoch: u64,
     ) -> Option<refugium_view::create::walk::ReceiveNote> {
         let Ok(c) = self.ctl.try_borrow() else {
             return Some(refugium_view::create::walk::ReceiveNote::closed());
         };
         // The live walk is the newest record of its card: it decides, lifted or not.
         if c.model.holds_card(card) {
-            return c.model.receive_limit_for(card, refuge);
+            return c.model.receive_limit_for(card, refuge, epoch);
         }
-        c.save.receive_limit(card, refuge)
+        c.save.receive_limit(card, refuge, epoch)
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting

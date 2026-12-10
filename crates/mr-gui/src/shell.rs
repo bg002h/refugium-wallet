@@ -101,7 +101,7 @@ pub fn install_round(
         clock,
         Rc::new(move |card| held.receive_warnings(card)),
         // The (k, e) limit of Receive (spec 3.3.8, D8, D9) replaces the step-9 wait.
-        Rc::new(move |card, refuge| limited.receive_limit(card, refuge)),
+        Rc::new(move |card, refuge, epoch| limited.receive_limit(card, refuge, epoch)),
     );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {

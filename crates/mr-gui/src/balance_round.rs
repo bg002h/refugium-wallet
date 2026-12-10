@@ -118,7 +118,8 @@ pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 
 /// The Receive limit hook (spec 3.3.8): a card's strings and a refuge to what limits Receive
 /// to the refuge's first address (its note), none once the walk lifts the limit.
-pub type Limits = Rc<dyn Fn(&[String], usize) -> Option<refugium_view::create::walk::ReceiveNote>>;
+pub type Limits =
+    Rc<dyn Fn(&[String], usize, u64) -> Option<refugium_view::create::walk::ReceiveNote>>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -1288,7 +1289,7 @@ fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: Re
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
         let card = ctl.restore.with_model(|r| r.card_values());
-        ctl.recv_note = (ctl.limits)(&card, k);
+        ctl.recv_note = (ctl.limits)(&card, k, e);
         if ctl.recv_note.is_some() {
             call.pin_first();
         }

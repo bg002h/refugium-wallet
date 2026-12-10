@@ -1008,12 +1008,13 @@ impl CreateModel {
         &self,
         card: &[String],
         refuge: usize,
+        epoch: u64,
     ) -> Option<crate::create::walk::ReceiveNote> {
         if !self.holds_card(card) {
             return None;
         }
         match &self.sitting.walk {
-            Some(w) => w.limit_note(refuge),
+            Some(w) => w.limit_note(refuge, epoch),
             None => Some(crate::create::walk::ReceiveNote::closed()),
         }
     }

@@ -1020,10 +1020,11 @@ impl SaveSession {
         &self,
         card: &[String],
         refuge: usize,
+        epoch: u64,
     ) -> Option<crate::create::walk::ReceiveNote> {
         self.file
             .as_ref()
-            .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge))
+            .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge, epoch))
     }
 
     /// The open file's name (the last path part), empty before a file is open.

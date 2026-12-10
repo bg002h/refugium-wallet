@@ -160,6 +160,7 @@ pub fn receive_limit(
     body: &crate::saveload::format::Body,
     card: &[String],
     refuge: usize,
+    epoch: u64,
 ) -> Option<crate::create::walk::ReceiveNote> {
     use crate::create::walk::{ReceiveNote, Walk, WalkInput, WalkRecord};
     use crate::saveload::format::{
@@ -181,14 +182,20 @@ pub fn receive_limit(
             let first = all.next()?;
             all.next().is_none().then_some(first)
         };
+        let any = |kind: u16| item.records.iter().any(|r| r.kind == kind);
+        let has_walk = any(KIND_WALK_INPUT) || any(KIND_WALK_RECORD);
         let (Some(text), Some(_)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+            // An item with a walk whose card or draft record is missing or duplicated cannot
+            // be told apart from this card's item: fail closed.
+            if has_walk {
+                return Some(ReceiveNote::closed());
+            }
             continue;
         };
         if lines(&String::from_utf8_lossy(&text.data)) != want {
             continue;
         }
-        let any = |kind: u16| item.records.iter().any(|r| r.kind == kind);
-        if !any(KIND_WALK_INPUT) && !any(KIND_WALK_RECORD) {
+        if !has_walk {
             continue;
         }
         let walk = one(KIND_WALK_INPUT)
@@ -201,7 +208,7 @@ pub fn receive_limit(
             });
         match walk {
             Some(w) => {
-                if let Some(note) = w.limit_note(refuge) {
+                if let Some(note) = w.limit_note(refuge, epoch) {
                     return Some(note);
                 }
             }

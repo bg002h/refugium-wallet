@@ -6036,10 +6036,13 @@ fn rw2_receive_limit_of_the_imported_card() {
         .strings
         .clone();
     let n = m
-        .receive_limit_for(&card, 0)
+        .receive_limit_for(&card, 0, 0)
         .expect("limited after the import");
     assert_eq!(n.condition, RcvCondition::None);
-    assert!(m.receive_limit_for(&["mr1qother".to_owned()], 0).is_none());
+    assert!(
+        m.receive_limit_for(&["mr1qother".to_owned()], 0, 0)
+            .is_none()
+    );
     let letters = m.walk().unwrap().input().refuges[0].seat_letters.clone();
     for l in letters {
         let w = m.walk_mut().unwrap();
@@ -6047,5 +6050,8 @@ fn rw2_receive_limit_of_the_imported_card() {
         let _ = w.answer_addr(l, 0, true);
     }
     assert!(m.walk().unwrap().limit_lifted(0), "every seat counted");
-    assert!(m.receive_limit_for(&card, 0).is_none(), "the limit lifted");
+    assert!(
+        m.receive_limit_for(&card, 0, 0).is_none(),
+        "the limit lifted"
+    );
 }

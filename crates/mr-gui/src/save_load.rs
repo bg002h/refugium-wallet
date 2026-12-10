@@ -126,8 +126,9 @@ impl SaveState {
         &self,
         card: &[String],
         refuge: usize,
+        epoch: u64,
     ) -> Option<refugium_view::create::walk::ReceiveNote> {
-        self.session.receive_limit(card, refuge)
+        self.session.receive_limit(card, refuge, epoch)
     }
 
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
