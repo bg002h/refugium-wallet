@@ -5,6 +5,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 
 use slint::platform::{Key, WindowEvent};
 
+// imported.rs builds on `w2_sitting_wiring`, which is `#![cfg(unix)]`.
+#[cfg(unix)]
 pub mod imported;
 
 /// Roles a user operates; each needs a name, a focus ring and 44 px (UI §5.5).

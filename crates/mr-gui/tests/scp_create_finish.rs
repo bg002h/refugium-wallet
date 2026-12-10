@@ -2,6 +2,9 @@
 //! Refugium wallet. Each row's test is named exactly as the row. The file helpers are copied
 //! from `screens_plan_behaviour.rs`.
 #![allow(clippy::unwrap_used, clippy::expect_used, dead_code)]
+// Most rows build their wallet through `common::imported` (unix only, see common/mod.rs), so on
+// other targets some imports are unused; gating each import would only churn the file.
+#![cfg_attr(not(unix), allow(unused_imports))]
 
 use crate::common;
 
@@ -417,6 +420,7 @@ fn tip() -> serde_json::Value {
 }
 
 /// The example (UI §8.3), minted through the screens' callbacks: step 5 is open.
+#[cfg(unix)]
 fn minted_preset(app: &AppWindow) {
     minted_preset_under(app, None);
 }
@@ -424,6 +428,7 @@ fn minted_preset(app: &AppWindow) {
 /// `minted_preset`; with `Some(flag)` the Mint is made by ticking that consent (the card is
 /// minted under it), not by pressing Mint. RW-1: on the plane (SH-1a) the example is built
 /// through the model and Mint is on step 5; step 6 (Backup kits) is then open.
+#[cfg(unix)]
 fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
     by_role(app, AccessibleRole::Button, "Create a Refugium")
         .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
@@ -551,6 +556,7 @@ fn script_read(sc: &ScriptedCore, rn: &str, descs: &[serde_json::Value]) {
 
 /// SP-4 item 3: a preset minted; T-EN-01 on step 5; the fake Core runs to Watching; the route
 /// is the dashboard, a Recheck read started, and the VerifyRequest's keys are the Mint's.
+#[cfg(unix)]
 #[test]
 fn scp_create_finish_opens_dashboard() {
     let sc = script();
@@ -610,6 +616,7 @@ fn scp_create_finish_opens_dashboard() {
 
 /// SP-4 item 3: nothing is written for Restore, no Restore question counts it, and Restore's
 /// steps 2 to 4 show it read-only with T-EN-04.
+#[cfg(unix)]
 #[test]
 fn scp_create_finish_not_restore_input() {
     let dir = root("finish_not_restore_input");
@@ -667,6 +674,7 @@ fn scp_create_finish_not_restore_input() {
 /// does not hold (`knob_finish_source`): Checked, not every seat tied: T-EN-05, no run, the route
 /// stays on Create. Plant S1 (`Step5State::NotEveryTied if !opening` -> `if false`) and S2 (the
 /// `_` arm starts `begin_watch`) fail it.
+#[cfg(unix)]
 #[test]
 fn scp_create_finish_not_tied_stays() {
     let sc = script();
@@ -704,6 +712,7 @@ fn scp_create_finish_not_tied_stays() {
 
 /// D1b Q2 (review s2 I-4, ported): a card whose digest mr refuses (`knob_finish_source`): Restore's
 /// verify is refused, nothing is watched, the route stays on Create and T-EN-05 does not show.
+#[cfg(unix)]
 #[test]
 fn scp_create_finish_stays_on_failure() {
     let sc = script();
@@ -738,6 +747,7 @@ fn scp_create_finish_stays_on_failure() {
 /// "enter restore" path (`Finish::OpeningCheck`): the Check ends at "not every seat tied", Restore
 /// shows its own state and starts no watch. Plant S2 (the `_` arm of `finish_checked` starts
 /// `begin_watch`) makes it import descriptors.
+#[cfg(unix)]
 #[test]
 fn scp_create_finish_opening_untied_starts_no_watch() {
     let sc = script();
@@ -772,6 +782,7 @@ fn scp_create_finish_opening_untied_starts_no_watch() {
 // ---- the journey's loop: Back to Start, a second Refugium (build-journey-closure) -----
 
 /// The window with a preset minted, finished (T-EN-01) to the dashboard, the read settled.
+#[cfg(unix)]
 fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell::Installed) {
     let (app, installed) = app_with_api(sc, None, spy.clone());
     shell::start_up_connect(&app);
@@ -795,6 +806,7 @@ fn finished_dashboard(sc: &ScriptedCore, spy: &Arc<KeySpy>) -> (AppWindow, shell
 /// SP-4 item 4, from the dashboard: "Back to start" shows Start with Create's work and the
 /// minted card still held, so the built close question asks (Save / Not now), and no dashboard
 /// chrome shows.
+#[cfg(unix)]
 #[test]
 fn journey_back_to_start_from_dashboard() {
     let sc = script();
@@ -821,6 +833,7 @@ fn journey_back_to_start_from_dashboard() {
 /// A second Refugium: after Back to start, Create a Refugium asks the New question, "Close
 /// without saving" opens Create on step 1 with every input, the card, Restore's finish inputs, the
 /// kept results and the hand-back and phone state of the first Refugium gone.
+#[cfg(unix)]
 #[test]
 fn journey_second_refugium_is_fresh() {
     let sc = script();
@@ -900,6 +913,7 @@ fn open_saved_work(app: &AppWindow, path: &Path) {
 /// SL-10, "Continuing a minted setup", on this build's own file: a preset is minted and saved,
 /// the window dropped; Open saved work asks T30, Continue (the working pulse shows while it runs)
 /// reaches Create's step 5 with the same card, never T31.
+#[cfg(unix)]
 #[test]
 fn journey_reopen_minted_save() {
     let dir = root("journey_reopen");
@@ -974,6 +988,7 @@ fn journey_reopen_minted_save() {
 /// The scenario of C9-8 items 2 to 4 up to `stage`: it starts with step 9 showing an address and
 /// not done (no run, T-EN-01 off); 1 it is ticked and the run has started and stands at Watching; 2 the order of the blocks;
 /// 3 the tick taken back.
+#[cfg(unix)]
 fn finish_scenario(stage: u8) {
     let sc = script();
     let spy = Arc::new(KeySpy::default());
@@ -1055,16 +1070,19 @@ fn finish_scenario(stage: u8) {
 }
 
 /// G5-8: no Check button at Watching; the ready note is a bordered notice.
+#[cfg(unix)]
 #[test]
 fn canvas_g5_8_finish_block() {
     finish_scenario(4);
 }
 
+#[cfg(unix)]
 #[test]
 fn c69_finish_runs_when_done() {
     finish_scenario(1);
 }
 
+#[cfg(unix)]
 #[test]
 fn c69_finish_order() {
     finish_scenario(2);
@@ -1072,6 +1090,7 @@ fn c69_finish_order() {
 
 /// C9-8 item 2: an item saved with step 9 done, reopened with the node Synced: the run starts
 /// with no press; a failed run does not start again by itself.
+#[cfg(unix)]
 #[test]
 fn c69_finish_runs_on_reopen() {
     let dir = root("finish_runs_on_reopen");
@@ -1129,6 +1148,7 @@ fn c69_finish_runs_on_reopen() {
 
 /// C9-8 item 2, "once per opening of the item in this window".
 /// The same window closes the file and opens it again: the run must start again.
+#[cfg(unix)]
 #[test]
 fn c69_finish_runs_on_reopen_same_window() {
     let dir = root("c69_reopen_same_window");
@@ -1195,6 +1215,7 @@ fn c69_finish_runs_on_reopen_same_window() {
 
 /// Create's finish at item 3's screen: the node has no watch wallet, so the run waits for the
 /// holder's answer about Bitcoin Core's wallet file.
+#[cfg(unix)]
 fn finish_at_wallet_question() -> (AppWindow, shell::Installed, ScriptedCore) {
     let sc = script();
     let spy = Arc::new(KeySpy::default());
@@ -1223,6 +1244,7 @@ fn texts_with(app: &AppWindow, part: &str) -> usize {
 
 /// W-A4 (walk A, walk E): while item 3's question waits on Create's finish, the waiting line shows
 /// once, and says where the two buttons are (below), not "open Restore, step 6".
+#[cfg(unix)]
 #[test]
 fn w_a4_wallet_question_line_once_and_below() {
     let (app, _installed, _sc) = finish_at_wallet_question();
@@ -1253,6 +1275,7 @@ fn w_a4_wallet_question_line_once_and_below() {
 /// Fold rw181 M-1 (review-walk-create-1122): while the question waits on Create's finish, the
 /// Check button's reason (its accessible description) is the one line the page shows, the Create
 /// wording, not Restore's "open Restore, step 6".
+#[cfg(unix)]
 #[test]
 fn fold_rw181_m1_check_button_reason_matches_page() {
     let (app, _installed, _sc) = finish_at_wallet_question();
@@ -1270,6 +1293,7 @@ fn fold_rw181_m1_check_button_reason_matches_page() {
 /// T-EN-01 opens the dashboard). Holds on the base too: it pins the decided behaviour, since the
 /// SP-4 item 3 sentence that said the run itself opens the dashboard is stale (corrected in the
 /// spec by this change).
+#[cfg(unix)]
 #[test]
 fn w_a3_answered_question_ends_at_ready_note() {
     let sc = script();
@@ -1318,6 +1342,7 @@ fn w_a3_answered_question_ends_at_ready_note() {
 /// Refugium" is off; the bar says why, with Restore's own line for the same state. Board D7 frame
 /// 3 draws the finish at Watching with no Check button (C2 G5-8), so the Check is pressed on its
 /// other home, Restore's step 5 page, and Create is then shown again.
+#[cfg(unix)]
 #[test]
 fn w_a2_4_open_reason_after_check() {
     let sc = script();
@@ -1394,6 +1419,7 @@ fn w_e1_card_dots_level_with_first_line() {
 /// Canvas C3e (G5-8, board D7 frame 3): at the finish, Back and "Open your Refugium" stand in
 /// the page right under the Watching lines (with "Show details" on the same row), not in the
 /// window-foot action bar. The window is 40000 px tall, so a foot bar would be thousands of px down.
+#[cfg(unix)]
 #[test]
 fn c3e_g5_8_finish_back_open_inline() {
     let sc = script();
