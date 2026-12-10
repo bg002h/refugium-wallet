@@ -5991,3 +5991,30 @@ fn rw2_gap2e_each_answer_is_kept_at_once() {
     let (_, after) = m.walk_bytes().expect("bytes");
     assert_ne!(before, after, "the answer changed what is kept");
 }
+
+/// C-1 (the Receive limit): the card the import left limits Receive while the walk has no
+/// count for the refuge, and lifts it once every seed of refuge 0 is counted; another card is
+/// not limited by it.
+#[test]
+fn rw2_receive_limit_of_the_imported_card() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut m = imported_example();
+    let card = m
+        .minted()
+        .expect("the import leaves the card")
+        .strings
+        .clone();
+    let n = m
+        .receive_limit_for(&card, 0)
+        .expect("limited after the import");
+    assert_eq!(n.condition, RcvCondition::None);
+    assert!(m.receive_limit_for(&["mr1qother".to_owned()], 0).is_none());
+    let letters = m.walk().unwrap().input().refuges[0].seat_letters.clone();
+    for l in letters {
+        let w = m.walk_mut().unwrap();
+        let _ = w.answer_fp(l, true);
+        let _ = w.answer_addr(l, 0, true);
+    }
+    assert!(m.walk().unwrap().limit_lifted(0), "every seat counted");
+    assert!(m.receive_limit_for(&card, 0).is_none(), "the limit lifted");
+}

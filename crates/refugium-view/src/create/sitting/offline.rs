@@ -977,6 +977,37 @@ impl CreateModel {
         Some((w.input().to_bytes(), w.record().to_bytes()))
     }
 
+    /// Whether `card` (its strings) is the card this window holds after the import.
+    #[must_use]
+    pub fn holds_card(&self, card: &[String]) -> bool {
+        let lines = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|l| l.trim().to_owned())
+                .filter(|l| !l.is_empty())
+                .collect()
+        };
+        let want = lines(card);
+        !want.is_empty() && self.minted().is_some_and(|m| lines(&m.strings) == want)
+    }
+
+    /// What limits Receive of `card` at refuge `refuge` while this window holds the card the
+    /// import left (spec 3.3.8): the walk's note, `None` once its limit lifts or when `card`
+    /// is another card. The card this window holds with no walk fails closed.
+    #[must_use]
+    pub fn receive_limit_for(
+        &self,
+        card: &[String],
+        refuge: usize,
+    ) -> Option<crate::create::walk::ReceiveNote> {
+        if !self.holds_card(card) {
+            return None;
+        }
+        match &self.sitting.walk {
+            Some(w) => w.limit_note(refuge),
+            None => Some(crate::create::walk::ReceiveNote::closed()),
+        }
+    }
+
     /// Resume the walk from a saved input and record; `false` (and no walk) when either does
     /// not read.
     pub fn resume_walk(&mut self, input: &[u8], record: &[u8]) -> bool {

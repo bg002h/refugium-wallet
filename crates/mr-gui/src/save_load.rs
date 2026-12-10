@@ -121,6 +121,15 @@ impl SaveState {
         self.restore.clone()
     }
 
+    /// The limit on Receive of `card` at refuge `refuge`, from the open file's saved items.
+    pub(crate) fn receive_limit(
+        &self,
+        card: &[String],
+        refuge: usize,
+    ) -> Option<refugium_view::create::walk::ReceiveNote> {
+        self.session.receive_limit(card, refuge)
+    }
+
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
     pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
         self.session.receive_warnings(card)

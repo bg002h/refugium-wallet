@@ -35,7 +35,8 @@ use slint::ComponentHandle;
 use std::sync::Arc;
 
 /// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
-const CARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+pub const CARD: &str =
+    "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
 const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
 const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
 const SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
@@ -64,10 +65,15 @@ fn usable(txcount: u64) -> serde_json::Value {
 /// The restore set's first exported descriptor (member (0, 0)'s receive
 /// chain), and mr's address of it at index 0.
 fn member00_address() -> String {
+    member00_address_at(0)
+}
+
+/// [`member00_address`] at receive index `i`.
+pub fn member00_address_at(i: u64) -> String {
     use mr_codec::api::{ExportRequest, KeyRequest, Network, ScriptedIo, SeatCheckRequest};
     std::thread::Builder::new()
         .stack_size(mr_codec::par::STACK_BYTES)
-        .spawn(|| {
+        .spawn(move || {
             let req = ExportRequest {
                 card: vec![CARD.to_owned()],
                 keys: KeyRequest {
@@ -89,7 +95,7 @@ fn member00_address() -> String {
                 .result
                 .unwrap()
                 .1;
-            mr_codec::export::addresses(&d[0].descriptor, [0, 0], Network::Signet).unwrap()[0]
+            mr_codec::export::addresses(&d[0].descriptor, [i, i], Network::Signet).unwrap()[0]
                 .clone()
         })
         .unwrap()
@@ -100,6 +106,12 @@ fn member00_address() -> String {
 /// A Connect that gives Synced; a Check; a run that imports to Watching; a
 /// Balance read; a Receive read that finds index 0 unused at `a0`.
 fn script(a0: &str) -> ScriptedCore {
+    script_receive(&[(a0.to_owned(), "0.00000000")])
+}
+
+/// [`script`] with the Receive read's Core replies: for each `(address, received)` the
+/// derivation of an index and its received amount, in index order.
+pub fn script_receive(reads: &[(String, &str)]) -> ScriptedCore {
     let sc = ScriptedCore::new().synced(now());
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::ListWallets, json!([N]));
@@ -129,8 +141,10 @@ fn script(a0: &str) -> ScriptedCore {
     );
     // Receive read.
     sc.reply(Method::GetBlockchainInfo, tip());
-    sc.reply(Method::DeriveAddresses, json!([a0]));
-    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    for (a, received) in reads {
+        sc.reply(Method::DeriveAddresses, json!([a]));
+        sc.reply_text(Method::GetReceivedByAddress, received);
+    }
     sc
 }
 
@@ -211,11 +225,24 @@ fn receive_with_file(card_in_file: &str) -> (AppWindow, String) {
 
 /// [`receive_with_file`] with the item's step record `record` (none: a file saved before this build).
 fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindow, String) {
+    let a0 = member00_address();
+    receive_with(card_in_file, record, None, script(&a0))
+}
+
+/// The saved file's Create item with `record` (a step record) and `walk` (the Open walk's
+/// input and record bytes), the window open on it with Core answering as `sc`.
+pub fn receive_with(
+    card_in_file: &str,
+    record: Option<Vec<u8>>,
+    walk: Option<(Vec<u8>, Vec<u8>)>,
+    sc: ScriptedCore,
+) -> (AppWindow, String) {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
-        "w2_recv_{}_{}_{}",
+        "w2_recv_{}_{}_{}_{}",
         card_in_file.len(),
         record.is_some(),
+        walk.is_some(),
         std::thread::current()
             .name()
             .unwrap_or("t")
@@ -280,11 +307,24 @@ fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindo
             tier: 2,
             data,
         }))
+        .chain(walk.into_iter().flat_map(|(input, rec)| {
+            [
+                Record {
+                    kind: refugium_view::saveload::format::KIND_WALK_INPUT,
+                    tier: 2,
+                    data: input,
+                },
+                Record {
+                    kind: refugium_view::saveload::format::KIND_WALK_RECORD,
+                    tier: 2,
+                    data: rec,
+                },
+            ]
+        }))
         .collect(),
     )
     .unwrap();
     let a0 = member00_address();
-    let sc = script(&a0);
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -312,7 +352,7 @@ fn receive_with_record(card_in_file: &str, record: Option<Vec<u8>>) -> (AppWindo
     (app, a0)
 }
 
-fn to_receive(app: &AppWindow, a0: &str) {
+pub fn to_receive(app: &AppWindow, a0: &str) {
     to_receive_waiting(app);
     press(app, "Receive");
     let want = a0.to_owned();

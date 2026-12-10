@@ -195,6 +195,25 @@ impl CreateHandle {
         )
     }
 
+    /// What limits Receive of `card` at refuge `refuge` (spec 3.3.8, D8, D9): the walk of the
+    /// card this window holds, else that of a saved item of the open file with the same card;
+    /// `None` once the walk lifts the limit or for a card no walk limits. Fails closed (the
+    /// first address only) when the walk that holds the card cannot be read or is busy.
+    pub fn receive_limit(
+        &self,
+        card: &[String],
+        refuge: usize,
+    ) -> Option<refugium_view::create::walk::ReceiveNote> {
+        let Ok(c) = self.ctl.try_borrow() else {
+            return Some(refugium_view::create::walk::ReceiveNote::closed());
+        };
+        // The live walk is the newest record of its card: it decides, lifted or not.
+        if c.model.holds_card(card) {
+            return c.model.receive_limit_for(card, refuge);
+        }
+        c.save.receive_limit(card, refuge)
+    }
+
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
     /// section, which set the draft up the way a holder would through steps 1 to 4.
     pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {

@@ -93,14 +93,15 @@ pub fn install_round(
     create.attach_restore(app, &restore);
     restore.install_saved_kits(app, create.clone());
     let held = create.clone();
+    let limited = create.clone();
     balance_round::install(
         app,
         node.clone(),
         restore.clone(),
         clock,
         Rc::new(move |card| held.receive_warnings(card)),
-        // The step-9 wait is gone (spec 3.3.8: the (k, e) rule replaces receive_wait).
-        Rc::new(|_card: &[String]| None),
+        // The (k, e) limit of Receive (spec 3.3.8, D8, D9) replaces the step-9 wait.
+        Rc::new(move |card, refuge| limited.receive_limit(card, refuge)),
     );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {

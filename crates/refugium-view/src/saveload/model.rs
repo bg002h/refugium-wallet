@@ -1014,6 +1014,18 @@ impl SaveSession {
         })
     }
 
+    /// What limits Receive of `card` at refuge `refuge` by the walk of a saved Create item of
+    /// the open file (spec 3.3.8); `None` while no file is open.
+    pub fn receive_limit(
+        &self,
+        card: &[String],
+        refuge: usize,
+    ) -> Option<crate::create::walk::ReceiveNote> {
+        self.file
+            .as_ref()
+            .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge))
+    }
+
     /// The open file's name (the last path part), empty before a file is open.
     pub fn file_name(&self) -> &str {
         &self.file_name

@@ -151,6 +151,66 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
+/// The limit on Receive of `card` at refuge `refuge`, from the saved Create items of the open
+/// file `body` that hold the same card (spec 3.3.8, D8, D9): the note of the first item whose
+/// walk still limits it. `None` when no item holds the card, when an item has no walk at all
+/// (made before the walk existed), or when every walk has lifted the limit. An item whose walk
+/// records do not read, or only one of them, limits it with [`ReceiveNote::closed`].
+pub fn receive_limit(
+    body: &crate::saveload::format::Body,
+    card: &[String],
+    refuge: usize,
+) -> Option<crate::create::walk::ReceiveNote> {
+    use crate::create::walk::{ReceiveNote, Walk, WalkInput, WalkRecord};
+    use crate::saveload::format::{
+        KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_WALK_INPUT, KIND_WALK_RECORD,
+    };
+    let lines = |t: &str| -> Vec<String> {
+        t.lines()
+            .map(|l| l.trim().to_owned())
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let want = lines(&card.join("\n"));
+    if want.is_empty() {
+        return None;
+    }
+    for item in body.items.iter().filter(|i| i.kind == 3) {
+        let one = |kind: u16| {
+            let mut all = item.records.iter().filter(|r| r.kind == kind);
+            let first = all.next()?;
+            all.next().is_none().then_some(first)
+        };
+        let (Some(text), Some(_)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
+            continue;
+        };
+        if lines(&String::from_utf8_lossy(&text.data)) != want {
+            continue;
+        }
+        let any = |kind: u16| item.records.iter().any(|r| r.kind == kind);
+        if !any(KIND_WALK_INPUT) && !any(KIND_WALK_RECORD) {
+            continue;
+        }
+        let walk = one(KIND_WALK_INPUT)
+            .zip(one(KIND_WALK_RECORD))
+            .and_then(|(i, r)| {
+                Some(Walk::resume(
+                    WalkInput::from_bytes(&i.data)?,
+                    WalkRecord::from_bytes(&r.data)?,
+                ))
+            });
+        match walk {
+            Some(w) => {
+                if let Some(note) = w.limit_note(refuge) {
+                    return Some(note);
+                }
+            }
+            None => return Some(ReceiveNote::closed()),
+        }
+    }
+    None
+}
+
 /// What started a Receive read (SP-7: row R14 names the starting button).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReceiveStart {
@@ -176,9 +236,17 @@ pub struct ReceiveCall {
     pub(crate) refuge: String,
     /// Refuge k's held d(k) when the read began (SP-7); `None` without one.
     pub(crate) held: Option<FirstEpoch>,
+    /// The walk's limit holds for this refuge (spec 3.3.8): the read hands out index 0 only.
+    pub(crate) pinned: bool,
 }
 
 impl ReceiveCall {
+    /// The refuge's limit holds (D8, D9): the read hands out address index 0 only, whether
+    /// or not it has been paid to.
+    pub fn pin_first(&mut self) {
+        self.pinned = true;
+    }
+
     /// The values the job uses ("Which values a job uses").
     pub fn values(&self) -> &NodeValues {
         self.ticket.values()
@@ -270,6 +338,22 @@ pub(crate) enum Stop {
     Reply,
 }
 
+/// While the walk's limit holds: index 0 and Core's address of it, with no payment search.
+fn first(r: &WatchDescriptor, job: &mut JobRun<'_>) -> Result<(u32, String), Stop> {
+    let raw = job
+        .call(
+            None,
+            Method::DeriveAddresses,
+            vec![json!(r.descriptor), json!([0, 0])],
+        )
+        .map_err(|_| Stop::Reply)?;
+    serde_json::from_str::<Value>(raw.get())
+        .ok()
+        .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
+        .map(|a| (0, a))
+        .ok_or(Stop::Outcome(Outcome::Unreadable(Method::DeriveAddresses)))
+}
+
 /// Item 2: the smallest unused index and Core's address of it.
 pub(crate) fn unused(
     wallet: &str,
@@ -341,7 +425,11 @@ fn calls(
             });
         }
     }
-    let (index, core_address) = unused(&call.wallet, r, job)?;
+    let (index, core_address) = if call.pinned {
+        first(r, job)?
+    } else {
+        unused(&call.wallet, r, job)?
+    };
     let req = request(&call.inputs, call.target, index, tip, false).ok_or(Stop::Outcome(
         Outcome::Unreadable(Method::GetBlockchainInfo),
     ))?;

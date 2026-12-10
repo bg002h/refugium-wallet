@@ -265,3 +265,66 @@ fn receive_copy_clipboard_rule() {
     i_slint_backend_testing::mock_elapsed_time(Duration::from_secs(1));
     assert_eq!(clip.text(), None, "cleared after 60 seconds");
 }
+
+// ---- RW-2 group D on screen: Receive after the import (spec 3.3.8; PLAN RW-16) ----------
+
+/// OP-RCV-NONE under the walk's refuge `Savings` (`common::walk_test_input`).
+const RCV_NONE: &str = "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices.";
+
+/// Receive of a saved Create item with `walk` and index 0 already paid: the address shown.
+fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
+    use crate::w2_receive_warns_screen as w2;
+    let a0 = w2::member00_address_at(0);
+    let a1 = w2::member00_address_at(1);
+    let sc = w2::script_receive(&[(a0.clone(), "0.00100000"), (a1.clone(), "0.00000000")]);
+    let (app, _) = w2::receive_with(w2::CARD, None, walk, sc);
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+    press(&app, "Receive");
+    let (w0, w1) = (a0.clone(), a1.clone());
+    pump_until(&app, "Receive's read", move |a| {
+        idle(a) && (has_label(a, &w0) || has_label(a, &w1))
+    });
+    (app, a0, a1)
+}
+
+/// Right after an import no device is registered: Receive shows index 0 only, though index 0
+/// has been paid, with OP-RCV-NONE (D8, D9).
+#[test]
+fn rw2_receive_after_import_shows_index_zero_only_with_the_note() {
+    let walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    let (app, a0, a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(has_label(&app, &a0), "index 0 is shown");
+    assert!(!has_label(&app, &a1), "index 1 is not offered");
+    assert!(common::shows_line(&app, RCV_NONE), "OP-RCV-NONE is shown");
+}
+
+/// Once the walk counted a seed the limit lifts: the next unused address (index 1) is offered
+/// and no note shows.
+#[test]
+fn rw2_receive_after_a_count_offers_the_next_address() {
+    let mut walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    assert!(walk.answer_fp('A', true).is_none());
+    assert!(walk.answer_addr('A', 0, true).is_some());
+    assert!(walk.limit_lifted(0));
+    let (app, a0, a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(has_label(&app, &a1), "index 1 is offered once lifted");
+    assert!(!has_label(&app, &a0));
+    assert!(!common::shows_line(&app, RCV_NONE));
+}
+
+/// A Create item whose walk record does not read fails closed: index 0 only, OP-RCV-NONE.
+#[test]
+fn rw2_receive_unreadable_walk_fails_closed() {
+    let (app, a0, a1) = receive_paid_zero(Some((b"bad".to_vec(), b"bad".to_vec())));
+    assert!(has_label(&app, &a0), "index 0 is shown");
+    assert!(!has_label(&app, &a1), "index 1 is not offered");
+    assert!(
+        common::shows_line(
+            &app,
+            "Only the first address is shown: no signing device is registered for this refuge yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+        ),
+        "OP-RCV-NONE with the refuge named generally"
+    );
+}

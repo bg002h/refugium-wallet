@@ -209,6 +209,26 @@ pub struct ReceiveNote {
     pub skip_note: Option<String>,
 }
 
+/// OP-RCV-NONE's text for the refuge `name` (spec 3.3.8).
+fn none_text(name: &str) -> String {
+    format!(
+        "Only the first address is shown: no signing device is registered for {name} yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+    )
+}
+
+impl ReceiveNote {
+    /// What Receive shows when the walk that limits it cannot be read (fail closed): index 0
+    /// only and OP-RCV-NONE, with "this refuge" in place of a name the walk would have given.
+    #[must_use]
+    pub fn closed() -> ReceiveNote {
+        ReceiveNote {
+            condition: RcvCondition::None,
+            text: none_text("this refuge"),
+            skip_note: None,
+        }
+    }
+}
+
 /// The walk.
 #[derive(Clone, Debug)]
 pub struct Walk {
@@ -1049,6 +1069,17 @@ impl Walk {
         }
     }
 
+    /// What limits Receive at the refuge, for a hook that holds the walk: the note while its
+    /// limit holds, [`ReceiveNote::closed`] for a refuge this walk does not hold (fail
+    /// closed), `None` once the limit lifts.
+    #[must_use]
+    pub fn limit_note(&self, refuge: usize) -> Option<ReceiveNote> {
+        if refuge >= self.input.refuges.len() {
+            return Some(ReceiveNote::closed());
+        }
+        self.receive_note(refuge)
+    }
+
     /// How many addresses of the refuge Receive shows while its limit holds: `Some(1)` (index 0
     /// only), `None` once the limit lifts.
     pub fn receive_limit(&self, refuge: usize) -> Option<usize> {
@@ -1087,12 +1118,7 @@ impl Walk {
                 ),
             )
         } else if counted.is_empty() {
-            (
-                RcvCondition::None,
-                format!(
-                    "Only the first address is shown: no signing device is registered for {name} yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
-                ),
-            )
+            (RcvCondition::None, none_text(name))
         } else {
             let needed = self.needed(refuge, false);
             (
