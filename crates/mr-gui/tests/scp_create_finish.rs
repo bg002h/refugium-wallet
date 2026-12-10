@@ -722,7 +722,10 @@ fn scp_create_finish_stays_on_failure() {
         idle(a) && a.global::<RestoreBridge>().get_s5_kind() == 3
     });
     assert_eq!(route(&app), Route::CreateSetup, "stays on Create");
-    assert!(!common::shows_line(&app, T_EN_05), "a refusal is not T-EN-05");
+    assert!(
+        !common::shows_line(&app, T_EN_05),
+        "a refusal is not T-EN-05"
+    );
     let calls = sc.calls();
     assert!(
         !calls[before..].contains(&Method::ImportDescriptors)

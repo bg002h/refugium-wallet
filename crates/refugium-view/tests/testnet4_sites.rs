@@ -178,11 +178,30 @@ fn testnet4_walk_address_job_asks_mr_on_testnet() {
     );
     let call = m.begin_walk_address(&mut node, 0).expect("the job starts");
     let mut core = sc.clone();
-    let (api, restore) = (RecWalkApi(Arc::clone(&seen)), RecWalkRestore(Arc::clone(&seen)));
-    big(|| refugium_view::create::walk_address::run_walk_address(call, &mut core, &CLOCK, &api, &restore));
-    assert_eq!(Seen::of(&seen.epoch), [MrNetwork::Testnet], "the epoch call");
-    assert_eq!(Seen::of(&seen.export), [MrNetwork::Testnet], "the export call");
-    assert_eq!(Seen::of(&seen.address), [MrNetwork::Testnet], "the address call");
+    let (api, restore) = (
+        RecWalkApi(Arc::clone(&seen)),
+        RecWalkRestore(Arc::clone(&seen)),
+    );
+    big(|| {
+        refugium_view::create::walk_address::run_walk_address(
+            call, &mut core, &CLOCK, &api, &restore,
+        )
+    });
+    assert_eq!(
+        Seen::of(&seen.epoch),
+        [MrNetwork::Testnet],
+        "the epoch call"
+    );
+    assert_eq!(
+        Seen::of(&seen.export),
+        [MrNetwork::Testnet],
+        "the export call"
+    );
+    assert_eq!(
+        Seen::of(&seen.address),
+        [MrNetwork::Testnet],
+        "the address call"
+    );
 }
 
 /// The Build my own example of the sitting rows: Alice Creator, Bob Co-signer, Carol Heir; one

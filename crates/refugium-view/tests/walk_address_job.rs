@@ -12,15 +12,12 @@ mod menu_records;
 #[allow(dead_code)]
 mod support;
 
-
 use mr_codec::api::{AddressRequest, Io, Network as MrNetwork, Outcome, Report};
 use refugium_node::core::Method;
 use refugium_view::balance::{AddressApi, FirstEpoch, disagree_for};
 use refugium_view::create::CreateModel;
 use refugium_view::create::texts::FIRST_ADDRESS_TOO_CLOSE;
-use refugium_view::create::walk::{
-    SeedScreen, Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed,
-};
+use refugium_view::create::walk::{SeedScreen, Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
 use refugium_view::create::walk_address::run_walk_address;
 use refugium_view::restore::check::RealApi as RestoreRealApi;
 

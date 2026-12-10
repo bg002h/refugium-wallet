@@ -16,8 +16,8 @@ use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
     W2_HB_05, W2_HB_06, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03,
-    W2_SI_04, W2_SI_05, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT,
-    W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
+    W2_SI_04, W2_SI_05, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT, W2_V_05,
+    W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
 use crate::wizard::texts::fill;

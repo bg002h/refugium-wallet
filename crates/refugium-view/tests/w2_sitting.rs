@@ -5903,7 +5903,10 @@ fn imported_hot_example() -> CreateModel {
         }
         hot.seat = hp.seat.as_ref().map(|s| s.seat);
     }
-    let h = with_hot(&handback_for(ex.m.exported_plan().unwrap(), &[], false), Some(hot));
+    let h = with_hot(
+        &handback_for(ex.m.exported_plan().unwrap(), &[], false),
+        Some(hot),
+    );
     let mut packet = v2_result(&a, &h);
     // The receipt's seeds, as mr-sitting writes them: a letter, its holder, how it was made.
     let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
@@ -5928,7 +5931,10 @@ fn imported_hot_example() -> CreateModel {
 #[test]
 fn rw2_gap2c_phone_rows_list_the_hot_seat_accounts() {
     let m = imported_hot_example();
-    assert!(m.walk().unwrap().input().hot.is_some(), "the walk has a hot seat");
+    assert!(
+        m.walk().unwrap().input().hot.is_some(),
+        "the walk has a hot seat"
+    );
     let rows = m.walk_phone_accounts();
     assert!(!rows.is_empty(), "a hot seat's accounts are listed");
     let mut accounts: Vec<u16> = Vec::new();
@@ -6127,30 +6133,65 @@ fn rw2_op_reg_offers_the_registration_file_and_qr() {
     let mut ui = WalkUi::new();
     let w = m.walk_mut().unwrap();
     let buttons = w.seed_buttons(SeedScreen::Reg(letter, 0));
-    assert!(buttons.contains(&"Save the registration file…".to_owned()), "{buttons:?}");
-    assert!(buttons.contains(&"Show it as a QR code".to_owned()), "{buttons:?}");
+    assert!(
+        buttons.contains(&"Save the registration file…".to_owned()),
+        "{buttons:?}"
+    );
+    assert!(
+        buttons.contains(&"Show it as a QR code".to_owned()),
+        "{buttons:?}"
+    );
     // Open the seed's screens up to OP-REG, then press each control.
     w.set_connected(false);
-    let skip = ui.view(w, &[]).buttons.iter().position(|b| b == "Skip").unwrap();
+    let skip = ui
+        .view(w, &[])
+        .buttons
+        .iter()
+        .position(|b| b == "Skip")
+        .unwrap();
     assert_eq!(ui.press(w, &[], None, skip), None);
     assert_eq!(w.screen(), refugium_view::create::walk::Screen::Devices);
     let rows = ui.view(w, &[]).rows;
     let (row, reg) = rows
         .iter()
         .enumerate()
-        .find_map(|(i, r)| r.buttons.iter().position(|b| b.starts_with("Register") || b.starts_with("Load")).map(|b| (i, b)))
+        .find_map(|(i, r)| {
+            r.buttons
+                .iter()
+                .position(|b| b.starts_with("Register") || b.starts_with("Load"))
+                .map(|b| (i, b))
+        })
         .expect("a Register button");
     assert_eq!(ui.press(w, &[], Some(row), reg), None);
     if let Some(done) = ui.view(w, &[]).buttons.iter().position(|b| b == "Done") {
         assert_eq!(ui.press(w, &[], None, done), None);
     }
-    let fp = ui.view(w, &[]).buttons.iter().position(|b| b == "It matches").unwrap();
+    let fp = ui
+        .view(w, &[])
+        .buttons
+        .iter()
+        .position(|b| b == "It matches")
+        .unwrap();
     assert_eq!(ui.press(w, &[], None, fp), None);
     let at_reg = ui.view(w, &[]);
-    let save = at_reg.buttons.iter().position(|b| b == "Save the registration file…").unwrap();
-    let qr = at_reg.buttons.iter().position(|b| b == "Show it as a QR code").unwrap();
-    assert_eq!(ui.press(w, &[], None, save), Some(WalkAction::SaveRegistration(0)));
-    assert_eq!(ui.press(w, &[], None, qr), Some(WalkAction::RegistrationQr(0)));
+    let save = at_reg
+        .buttons
+        .iter()
+        .position(|b| b == "Save the registration file…")
+        .unwrap();
+    let qr = at_reg
+        .buttons
+        .iter()
+        .position(|b| b == "Show it as a QR code")
+        .unwrap();
+    assert_eq!(
+        ui.press(w, &[], None, save),
+        Some(WalkAction::SaveRegistration(0))
+    );
+    assert_eq!(
+        ui.press(w, &[], None, qr),
+        Some(WalkAction::RegistrationQr(0))
+    );
 }
 
 #[test]
@@ -6166,15 +6207,25 @@ fn rw2_registration_file_is_mrs_policy_for_the_refuge() {
         epoch: e,
         shape: None,
         slot: 0,
-        keys: mr_codec::api::KeyRequest { keys: held.plates.clone(), ..Default::default() },
+        keys: mr_codec::api::KeyRequest {
+            keys: held.plates.clone(),
+            ..Default::default()
+        },
         tip: mr_codec::api::TipRequest {
             height: u32::try_from(tip.blocks).unwrap(),
             time: u32::try_from(tip.mediantime).unwrap(),
             accept_tip: false,
         },
-        guards: mr_codec::api::GuardRequest { min_lead: 180, ..Default::default() },
+        guards: mr_codec::api::GuardRequest {
+            min_lead: 180,
+            ..Default::default()
+        },
         seat_checks: mr_codec::api::SeatCheckRequest {
-            seat_check: held.seat_checks.iter().filter_map(|s| mr_codec::seatcheck::parse(s).ok()).collect(),
+            seat_check: held
+                .seat_checks
+                .iter()
+                .filter_map(|s| mr_codec::seatcheck::parse(s).ok())
+                .collect(),
         },
         ..Default::default()
     };
@@ -6182,7 +6233,11 @@ fn rw2_registration_file_is_mrs_policy_for_the_refuge() {
         .stack_size(mr_codec::par::STACK_BYTES)
         .spawn(move || {
             let mut io = mr_codec::api::ScriptedIo::new("");
-            let o = mr_codec::api::member_policy(req, refugium_view::restore::check::session_network(), &mut io);
+            let o = mr_codec::api::member_policy(
+                req,
+                refugium_view::restore::check::session_network(),
+                &mut io,
+            );
             let (_, p) = o.result.unwrap();
             let p = p.unwrap();
             (p.desc_template, p.keys_info)

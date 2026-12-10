@@ -49,8 +49,8 @@ impl CreateModel {
             .ok_or_else(String::new)?;
         let src = self.finish_source().ok_or_else(String::new)?;
         let held = finish::held_inputs(&src)?;
-        let height = u32::try_from(m.view.tip.blocks)
-            .map_err(|_| "the tip is out of range".to_owned())?;
+        let height =
+            u32::try_from(m.view.tip.blocks).map_err(|_| "the tip is out of range".to_owned())?;
         let time = u32::try_from(m.view.tip.mediantime)
             .map_err(|_| "the tip is out of range".to_owned())?;
         let build = move || {

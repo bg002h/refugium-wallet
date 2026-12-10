@@ -911,23 +911,23 @@ fn wire_walk(app: &AppWindow, ctl: &Shared) {
                     app.global::<crate::ui::NodeBridge>().invoke_connect();
                 }
                 (Some(create::walk_ui::WalkAction::SaveRegistration(k)), Some(app)) => {
-                    {
-                        let mut ctl = c.borrow_mut();
-                        if let Some(path) = ctl.model.walk_registration_dialog_path(&ctl.home, k) {
-                            ctl.save_open = true;
-                            ctl.save_target = SaveTarget::Registration(k);
-                            ctl.ask_replace = false;
-                            ctl.save_message.clear();
-                            app.global::<CreateBridge>()
-                                .set_save_path(path.display().to_string().into());
-                        }
+                    let mut ctl = c.borrow_mut();
+                    if let Some(path) = ctl.model.walk_registration_dialog_path(&ctl.home, k) {
+                        ctl.save_open = true;
+                        ctl.save_target = SaveTarget::Registration(k);
+                        ctl.ask_replace = false;
+                        ctl.save_message.clear();
+                        app.global::<CreateBridge>()
+                            .set_save_path(path.display().to_string().into());
                     }
                 }
                 (Some(create::walk_ui::WalkAction::RegistrationQr(k)), Some(_)) => {
                     let mut ctl = c.borrow_mut();
                     ctl.walk_qr = Some(match ctl.model.walk_registration_file(k) {
                         Ok(f) => String::from_utf8(f.bytes).map_err(|e| e.to_string()),
-                        Err(t) if t.is_empty() => Err(create::texts::REGISTRATION_QR_NONE.to_owned()),
+                        Err(t) if t.is_empty() => {
+                            Err(create::texts::REGISTRATION_QR_NONE.to_owned())
+                        }
                         Err(t) => Err(t),
                     });
                 }
@@ -1204,7 +1204,8 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
                 SaveTarget::Holders => ctl.model.save_holders(Path::new(&path), replace),
                 SaveTarget::Registration(k) => {
-                    ctl.model.save_walk_registration(k, Path::new(&path), replace)
+                    ctl.model
+                        .save_walk_registration(k, Path::new(&path), replace)
                 }
             }
         };
