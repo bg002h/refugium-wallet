@@ -1014,14 +1014,6 @@ impl SaveSession {
         })
     }
 
-    /// C9-8 item 6: the reason every hand-out on `card` waits, from the open file's finished
-    /// setups (none while no file is open).
-    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
-        self.file
-            .as_ref()
-            .and_then(|f| crate::balance::receive_wait(f.body(), card))
-    }
-
     /// The open file's name (the last path part), empty before a file is open.
     pub fn file_name(&self) -> &str {
         &self.file_name
@@ -1835,13 +1827,10 @@ impl SaveSession {
                 &q.cont.kit_notes,
             )
             .and_then(|mut m| {
-                // C9-20 item 6: the item's step record is applied, and the first of steps 6 to 9
-                // not done opens (C9-8 item 6).
-                m.apply_step_record(q.cont.step_record.as_deref());
                 if let Some((input, record)) = &q.cont.walk {
                     let _ = m.resume_walk(input, record);
                 }
-                let _ = m.open_step(m.continue_step(q.cont.step_record.as_deref()));
+                let _ = m.open_step(q.cont.step);
                 let key = setup_work(&m)?.1;
                 Some((m, key))
             });

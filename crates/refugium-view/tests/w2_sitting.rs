@@ -21,7 +21,7 @@ use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
-use refugium_view::create::{CreateApi, PathLine, RailStatus};
+use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
 
@@ -1635,7 +1635,6 @@ const MINT_TIP: Tip = Tip {
     mediantime: 1_790_985_000,
 };
 const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
-const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
 const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 
 /// S4's wait line.
@@ -2731,11 +2730,6 @@ fn w2p_hot_draft_keys() {
 
 // ---- phase B, step B2: the hot request fields and the missing phone wallet (§W2-12) ------
 
-const H_03: &str = "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card.";
-const H_05: &str =
-    "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
-const H_07: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
-
 /// The four `hot-key` values of seed B's child 24/5 (the hot-wallet test vectors).
 const HOT_KEYS: [&str; 4] = [
     "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
@@ -2913,19 +2907,14 @@ fn w2_hot_missing() {
 
 #[cfg(unix)]
 use refugium_view::create::phone::CLOSING_WRITE_AGAIN;
-use refugium_view::create::phone::{CLOSING_READ, ClosingRead};
+use refugium_view::create::phone::ClosingRead;
 
 const C_01: &str = "Wallet check before any deposit: not yet done.";
 const C_02: &str = "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
-const C_03: &str = "The closing result <path> could not be read (<os error>).";
-const C_04: &str = "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
-const C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
 const C_06: &str =
     "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
 #[cfg(unix)]
 const C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
-const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
-
 /// K16's closing line for a card whose phone wallet is `B/24/5` (mr's `parentage_step`).
 fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
     let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
@@ -3439,35 +3428,6 @@ fn t_en_03() -> String {
         .find(|l| l.starts_with("| T-EN-03 | "))
         .expect("the T-EN-03 row");
     row.split(" | ").nth(2).expect("the text cell").to_owned()
-}
-
-#[test]
-fn w2_finish_waits_for_exchange() {
-    let (mut ex, _dir) = hot_example();
-    let node = synced_node();
-    mint_card(&mut ex, k16_with_addresses());
-    // A phone wallet planned, the exchange not complete: disabled, T-EN-03.
-    assert!(!ex.m.exchange_complete());
-    let g = ex.m.finish_gate(&node);
-    assert!(!g.enabled, "the finish waits");
-    assert_eq!(g.reason.as_deref(), Some(t_en_03().as_str()));
-    // The exchange's steps (w2_sitting_wiring.rs:1663-1679): pass, watch only, an account.
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(!ex.m.finish_gate(&node).enabled, "still waiting at W2-C-05");
-    assert!(ex.m.choose_watch(true));
-    assert!(!ex.m.finish_gate(&node).enabled, "an account is kept first");
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.exchange_complete());
-    let g = ex.m.finish_gate(&node);
-    assert!(g.enabled, "complete: {:?}", g.reason);
-    assert_eq!(g.reason, None);
-    // None of these un-keeps the account: waiting again.
-    assert!(ex.m.choose_account(None));
-    assert_eq!(
-        ex.m.finish_gate(&node).reason.as_deref(),
-        Some(t_en_03().as_str())
-    );
 }
 
 /// PORT w2_finish_no_phone_wallet_stays_enabled: no phone wallet planned: the finish gate

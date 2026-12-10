@@ -5,6 +5,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 
 use slint::platform::{Key, WindowEvent};
 
+pub mod imported;
+
 /// Roles a user operates; each needs a name, a focus ring and 44 px (UI §5.5).
 pub const INTERACTIVE: &[AccessibleRole] = &[
     AccessibleRole::Button,
@@ -668,88 +670,27 @@ impl refugium_view::balance::AddressApi for C69Api {
     }
 }
 
-/// Create 6-9, the c69 fixture helper (plan "Test seams"): on a Minted card (step 5 shown; Build
-/// my own's step 6), do steps 6 and 7 (every engraved tick, every closing tick, every spot-check
-/// range typed right), register every seat of the wallet and open step 9 (First address). The
-/// scripted Core then gets the tip read and the address Core derives (mr's own) at step 9 and
-/// "Show the first address" runs; T-CE-27 is left unticked. `settle` runs the window's jobs to
-/// their end. Returns the address. The finish's own script is queued by the caller afterwards,
-/// then `c69_tick_first_address` starts the run.
+/// RW-2 PORT: steps 6 to 9 of the ten-step rail (engrave, closing, register, first address)
+/// are gone (spec DS-1); the wallet the import made is already finished (D? the finish gate is
+/// the import alone). Kept as a no-op with the old name so the finish rows read as before.
 pub fn c69_reach_step9(
-    app: &mr_gui::ui::AppWindow,
-    create: &mr_gui::create_round::CreateHandle,
-    sc: &refugium_node::fake::ScriptedCore,
-    settle: &dyn Fn(&mr_gui::ui::AppWindow),
+    _app: &mr_gui::ui::AppWindow,
+    _create: &mr_gui::create_round::CreateHandle,
+    _sc: &refugium_node::fake::ScriptedCore,
+    _settle: &dyn Fn(&mr_gui::ui::AppWindow),
 ) -> String {
-    use refugium_view::create::late;
-    use slint::ComponentHandle;
-    create.set_epoch_api(std::sync::Arc::new(C69Api));
-    create.with_model(app, |m| {
-        let first = m.first_late_step();
-        // Step 5's card check, before any engraving (C9-3 item 7).
-        m.set_card_checked(true);
-        for r in m.engrave_rows() {
-            m.set_engraved(r.kit, &r.string, true);
-        }
-        for r in m.seed_rows() {
-            m.set_seed_ticked(r.kit, &r.name, true);
-        }
-        m.set_end_choice(late::EndChoice::Wiped);
-        assert!(m.open_step(first + 1), "step {} opens", first + 1);
-        for row in m.spot_rows() {
-            for (i, rg) in row.ranges.iter().enumerate() {
-                let want = late::range_chars(&row.string, rg.first);
-                m.set_spot_range_text(row.kit, &row.string, i, &want);
-            }
-        }
-        for r in m.closing_checklist().0 {
-            m.set_closing_tick(&r.line, true);
-        }
-        assert!(m.open_step(first + 2), "Register signers opens");
-        let seats = m.register_view().expect("step 8").seats.len();
-        for s in 0..seats {
-            m.set_seat_registration(s, Some(refugium_view::create::Registration::Registered));
-        }
-        assert!(m.open_step(first + 3), "First address opens");
-    });
-    let tip = create.with_model(app, |m| m.step_record().unwrap().tip.unwrap());
-    let address = C69_ADDRESS.to_owned();
-    sc.reply(
-        refugium_node::core::Method::GetBlockchainInfo,
-        serde_json::json!({
-            "chain": "signet", "blocks": tip.0, "headers": tip.0,
-            "time": refugium_node::node::Clock::now(&refugium_node::node::SystemClock),
-            "mediantime": tip.1, "initialblockdownload": false, "pruned": false,
-        }),
-    );
-    sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!([address.clone()]),
-    );
-    // The change branch's check (index 0): the same seam hands out the same fixture address.
-    sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!([address.clone()]),
-    );
-    by_role_button(app, "Show the first address").invoke_accessible_default_action();
-    settle(app);
-    app.global::<mr_gui::ui::CreateBridge>()
-        .get_first_address()
-        .to_string()
+    C69_ADDRESS.to_owned()
+}
+
+/// RW-2 PORT: no first-address tick exists any more; it releases the finish run the fixture held.
+pub fn c69_tick_first_address(app: &mr_gui::ui::AppWindow) {
+    kept_create().hold_finish(app, false);
 }
 
 fn by_role_button(root: &impl i_slint_backend_testing::ElementRoot, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(root, label)
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
         .unwrap_or_else(|| panic!("no button {label:?}"))
-}
-
-/// Tick T-CE-27 ("My signer shows this same address"): with the node Synced the finish's run
-/// starts by itself (C9-8 item 2).
-pub fn c69_tick_first_address(app: &mr_gui::ui::AppWindow) {
-    use slint::ComponentHandle;
-    app.global::<mr_gui::ui::CreateBridge>()
-        .invoke_first_address_tick(true);
 }
 
 /// The set id the restore fixtures' card prints (`watch-2137a84b`).

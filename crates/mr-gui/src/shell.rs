@@ -99,10 +99,8 @@ pub fn install_round(
         restore.clone(),
         clock,
         Rc::new(move |card| held.receive_warnings(card)),
-        {
-            let held = create.clone();
-            Rc::new(move |card| held.receive_wait(card))
-        },
+        // The step-9 wait is gone (spec 3.3.8: the (k, e) rule replaces receive_wait).
+        Rc::new(|_card: &[String]| None),
     );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {

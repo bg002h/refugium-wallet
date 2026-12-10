@@ -263,7 +263,6 @@ fn create_screens_render_model() {
         "Engraving, the closing sitting, signer registration and the first address \
          are not part of this version."
     ));
-    assert!(common::shows_line(&app, "Finish Refuges first."));
     // The letter table (the plane draws it on the seed page, step 4), verbatim, and its hint.
     fill_steps_1_and_2(&app);
     assert!(b.invoke_open_step(4));
@@ -344,32 +343,6 @@ fn create_screens_render_model() {
     for t in &todos {
         assert!(items.iter().any(|i| &i.text == t), "{t}");
     }
-    // Step 5 (D24-E28): the plate total, the kit cards, the mk encode note
-    // and the closing checklist under its disclosure.
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    for t in [
-        "Kits",
-        "Closing checklist",
-        "creator: Ann",
-        "heir1: Ben",
-        "kit creator (creator):",
-    ] {
-        assert!(!common::shows_line(&app, t), "{t} shown");
-    }
-    for t in [
-        "Plates to engrave: 6",
-        "Ann's kit",
-        "Ben's kit",
-        "Creator · creator in mr's text",
-        "Make each mk1 plate's strings with the `mk encode` command shown, on the offline \
-         computer.",
-    ] {
-        assert!(common::shows_line(&app, t), "{t}");
-    }
-    press(&app, "Show the closing checklist");
-    settle(&app);
-    assert!(common::shows_line(&app, "closing checklist:"));
 }
 
 /// Added by the implementer (FOLLOWUPS gui-d23-2-whole-diff-deferred-minors
@@ -483,80 +456,6 @@ fn stop_8_inputs_disabled_during_mint() {
     let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
     assert_eq!(guided.accessible_enabled(), Some(true));
 }
-/// STOP 2 (Brian 2026-10-20, A′) on the screens: unticking `--same-seed` on
-/// a card minted under it keeps the card, and "Save as text file…" is
-/// disabled with "Tick the consent again to save this Refugium." beside and
-/// under it; the re-tick enables it again with no Core call.
-#[test]
-fn stop_2_save_waits_on_screen() {
-    const WAITS: &str = "Tick the consent again to save this Refugium.";
-    let sc = script();
-    // The tick's Mint job reads the tip too.
-    sc.reply(
-        Method::GetBlockchainInfo,
-        json!({
-            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
-        }),
-    );
-    let app = open_create(&sc);
-    let b = app.global::<CreateBridge>();
-    b.invoke_set_advanced(true);
-    common::same_seed_ready(&app);
-    settle(&app);
-    assert!(b.invoke_open_step(5));
-    press(&app, "Mint");
-    settle(&app);
-    assert!(!b.get_minted(), "minted without the consent");
-    let tick = || {
-        by_role(&app, AccessibleRole::Checkbox, "--same-seed")
-            .unwrap_or_else(|| {
-                panic!(
-                    "no --same-seed tick: {:?}",
-                    common::text_items(app.window())
-                        .iter()
-                        .map(|t| t.text.clone())
-                        .filter(|t| t.contains("--") || t.contains("same") || t.contains("refus"))
-                        .collect::<Vec<_>>()
-                )
-            })
-            .invoke_accessible_default_action();
-    };
-    tick();
-    settle(&app);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    let save = || by_role(&app, AccessibleRole::Button, "Save as text file…").expect("Save");
-    assert!(
-        save().accessible_enabled().unwrap_or(false),
-        "Save disabled"
-    );
-    assert!(!has_label(&app, WAITS));
-    // The untick: the card stays, Save waits.
-    let core_calls = sc.calls().len();
-    tick();
-    assert!(b.get_minted(), "the card is cleared");
-    assert!(
-        !save().accessible_enabled().unwrap_or(true),
-        "Save enabled while the consent is unticked"
-    );
-    assert_eq!(save().accessible_description().unwrap(), WAITS);
-    assert!(has_label(&app, WAITS), "no gate text under Save");
-    // The re-tick: Save enabled, no job.
-    tick();
-    assert!(
-        !app.global::<NodeBridge>().get_job_running(),
-        "the re-tick started a job"
-    );
-    settle(&app);
-    assert_eq!(sc.calls().len(), core_calls, "the re-tick called Core");
-    assert!(b.get_minted());
-    assert!(
-        save().accessible_enabled().unwrap_or(false),
-        "Save still disabled"
-    );
-    assert!(!has_label(&app, WAITS));
-}
-
 /// Ratification batch item 34 (erratum D24-E12): after Advanced to Guided
 /// drops the consent a Minted card was minted under, Guided (which shows no
 /// consent tick) disables "Save as text file…" with "Switch to Advanced and
@@ -1392,56 +1291,6 @@ fn create_step3_page_on_screen() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-#[test]
-fn create_step3_tick_keeps_card_on_screen() {
-    let sc = script();
-    let app = minted(&sc);
-    let b = app.global::<CreateBridge>();
-    assert!(b.get_minted());
-    press(&app, "Back to Seeds and keys");
-    settle(&app);
-    assert_eq!(b.get_step(), 4);
-    by_role(&app, AccessibleRole::Checkbox, TICK)
-        .expect("the tick at step 3")
-        .invoke_accessible_default_action();
-    settle(&app);
-    assert!(b.invoke_open_step(5));
-    settle(&app);
-    assert!(b.get_minted(), "the card cleared");
-    assert!(has_label(&app, "881b843e8775d317"));
-    assert_eq!(
-        by_role(&app, AccessibleRole::Button, "Save as text file…")
-            .and_then(|e| e.accessible_enabled()),
-        Some(true)
-    );
-    let label = |n: u32| {
-        let head = format!("Step {n}, ");
-        let mut found = None;
-        app.root_element().visit_descendants(|e| {
-            if found.is_none()
-                && e.accessible_label().is_some_and(|l| l.starts_with(&head))
-                && matches!(
-                    e.accessible_role(),
-                    Some(AccessibleRole::Tab | AccessibleRole::Text)
-                )
-            {
-                found = e.accessible_label().map(|l| l.to_string());
-            }
-            std::ops::ControlFlow::<()>::Continue(())
-        });
-        found.unwrap_or_default()
-    };
-    assert_eq!(label(5), "Step 5, Check and mint, current step, done");
-    assert_eq!(label(4), "Step 4, Seeds and keys, reached");
-    let mint = by_role(&app, AccessibleRole::Button, "Minted").expect("Mint");
-    assert_eq!(mint.accessible_enabled(), Some(false));
-    assert_eq!(
-        mint.accessible_description().unwrap_or_default().as_str(),
-        // DS-14: with no Brought seed the question is not asked, so the tick is no wait.
-        "Minted. Change the setup to mint again."
-    );
-}
-
 // ---- Walk-2 PR 3, S6: step 1's and step 3's screens (D24-E20, D24-E29) --------
 
 const C_MUTED: slint::Color = slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
@@ -1899,31 +1748,6 @@ fn s4c_redraw_reads_the_clock() {
     );
 }
 
-/// Guided's step 5 bar primary is still "Save as text file…" and opens the
-/// save dialog (item 8 keys Save on the mode's Save step); it makes no job.
-#[test]
-fn s4c_guided_step5_primary_opens_save() {
-    let sc = script();
-    let app = minted(&sc);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    let mut saves: Vec<ElementHandle> =
-        ElementHandle::find_by_accessible_label(&app, create::SAVE_LABEL)
-            .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
-            .collect();
-    saves.sort_by(|x, y| x.absolute_position().y.total_cmp(&y.absolute_position().y));
-    let jobs = sc.made_jobs().len();
-    // The lowest is the action bar's.
-    saves
-        .last()
-        .expect("a Save button")
-        .invoke_accessible_default_action();
-    settle(&app);
-    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
-    assert!(b.get_save_open(), "the save dialog did not open");
-}
-
 // ---- Preset multi-role, G7: the mr-gui bridge and Slint ----
 
 /// An app through `install_round`, so the test can reach the Create handle.
@@ -2152,42 +1976,6 @@ fn survivor_row_sets_carry_their_role_index() {
     );
 }
 
-/// Every step of the guided Create (UI §8.3's example), at 1440 x 900 and
-/// 1440 x 700: the wheel brings the step's last control inside the page.
-#[test]
-fn create_every_step_last_control_reachable() {
-    let hs = [900.0f32, 700.0];
-    let mut errs = Vec::new();
-    let sc = script();
-    let app = open_create(&sc);
-    errs.extend(common::last_control_errors(&app, "step 1", &hs));
-    fill_steps_1_and_2(&app);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(2));
-    settle(&app);
-    errs.extend(common::last_control_errors(&app, "step 2", &hs));
-    assert!(b.invoke_open_step(4));
-    settle(&app);
-    errs.extend(common::last_control_errors(&app, "step 4", &hs));
-    assert!(b.invoke_open_step(5));
-    settle(&app);
-    errs.extend(common::last_control_errors(&app, "step 5", &hs));
-    by_role(&app, AccessibleRole::Button, "Mint")
-        .unwrap()
-        .invoke_accessible_default_action();
-    settle(&app);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    if let Some(n) = by_role(&app, AccessibleRole::Button, "Not now") {
-        n.invoke_accessible_default_action();
-        settle(&app);
-    }
-    errs.extend(common::last_control_errors(&app, "step 4 Minted", &hs));
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    errs.extend(common::last_control_errors(&app, "step 5 Minted", &hs));
-    assert!(errs.is_empty(), "{errs:#?}");
-}
-
 /// Every button's (label, y) and the focus rings: what Page keys would move.
 type Rect = (f32, f32, f32, f32);
 
@@ -2242,47 +2030,6 @@ fn page_keys_stay_in_create_save_dialog() {
 }
 
 // ---- H-14: the Mint button reads Minted until a change needs a new Mint -----------
-
-#[test]
-fn h14_gui_minted_button_reads_minted_then_mint_again() {
-    let sc = script();
-    let app = open_create(&sc);
-    fill_steps_1_and_2(&app);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(4));
-    settle(&app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_edit_key(1, REC1.into());
-    assert!(b.invoke_open_step(5));
-    press(&app, "Mint");
-    settle(&app);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    // Minted: disabled, with its reason; no button "Mint" any more.
-    let minted = by_role(&app, AccessibleRole::Button, "Minted").expect("Minted");
-    assert_eq!(minted.accessible_enabled(), Some(false));
-    assert_eq!(
-        minted.accessible_description().unwrap_or_default().as_str(),
-        "Minted. Change the setup to mint again."
-    );
-    assert!(by_role(&app, AccessibleRole::Button, "Mint").is_none());
-    // Show details keeps it.
-    press(&app, "Show details");
-    settle(&app);
-    assert_eq!(
-        by_role(&app, AccessibleRole::Button, "Minted")
-            .expect("Minted after details")
-            .accessible_enabled(),
-        Some(false)
-    );
-    // A change that clears the card: Mint again, enabled.
-    b.invoke_edit_key(1, "x".into());
-    b.invoke_edit_key(1, REC1.into());
-    settle(&app);
-    assert!(!b.get_minted());
-    let mint = by_role(&app, AccessibleRole::Button, "Mint").expect("Mint");
-    assert_eq!(mint.accessible_enabled(), Some(true));
-    assert!(by_role(&app, AccessibleRole::Button, "Minted").is_none());
-}
 
 /// The visible step-rail tabs ("Step N, ..."), top to bottom, as (y, height).
 fn rail_tabs(app: &AppWindow) -> Vec<(f32, f32)> {

@@ -92,3 +92,37 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
         seat_checks: seat_checks(&src.stdout, &src.set_id),
     })
 }
+
+use super::CreateModel;
+use super::texts::{READY_LINE, READY_TITLE};
+use refugium_node::node::Node;
+
+impl CreateModel {
+    /// The screen says whether the finish's run stands at Watching (Restore step 6's state).
+    pub fn set_run_watching(&mut self, watching: bool) {
+        self.run_watching = watching;
+    }
+
+    /// The screen says whether Restore holds the finish's inputs (Create's finish block, with the
+    /// wallet-file question's buttons, shows then; fold rw181 I-1).
+    pub fn set_finish_holds(&mut self, holds: bool) {
+        self.finish_holds = holds;
+    }
+
+    /// The ready note (T-CE-29 and T-CE-30), shown while the import has made the card and the
+    /// finish's run is at Watching (spec 3.3.7: the finish gate is the import alone).
+    pub fn ready_note(&self) -> Option<(&'static str, &'static str)> {
+        (self.setup_done() && self.run_watching).then_some((READY_TITLE, READY_LINE))
+    }
+
+    /// Whether the finish's run starts by itself now: the setup is done and the finish's
+    /// enabling conditions hold.
+    pub fn finish_due(&self, node: &Node) -> bool {
+        self.setup_done() && self.finish_gate(node).enabled
+    }
+
+    /// The setup is done once the import has made the card and the walk stands (spec 3.3.7).
+    pub(super) fn setup_done(&self) -> bool {
+        self.minted.is_some() && self.sitting.walk.is_some()
+    }
+}

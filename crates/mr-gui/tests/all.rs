@@ -11,7 +11,6 @@ mod contrast;
 mod core_dumps;
 mod create_6_9_behaviour;
 mod create_6_9_help;
-mod create_6_engrave_behaviour;
 mod create_menu_behaviour;
 mod create_menu_survivors;
 mod create_round_behaviour;

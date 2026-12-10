@@ -151,46 +151,6 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
-/// C9-8 item 6: whether `card` is the card of a finished setup in `body` (a Create item holding
-/// its draft and this card text) whose step 9 is not done. An item with no step record counts as
-/// not done. The reason is T-CE-40 with `<step>` = "First address".
-pub fn receive_wait(body: &crate::saveload::format::Body, card: &[String]) -> Option<String> {
-    use crate::saveload::format::{KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_STEP_RECORD};
-    let lines = |t: &str| -> Vec<String> {
-        t.lines()
-            .map(|l| l.trim().to_owned())
-            .filter(|l| !l.is_empty())
-            .collect()
-    };
-    let want = lines(&card.join("\n"));
-    for item in body.items.iter().filter(|i| i.kind == 3) {
-        let one = |kind: u16| {
-            let mut all = item.records.iter().filter(|r| r.kind == kind);
-            let first = all.next()?;
-            all.next().is_none().then_some(first)
-        };
-        let (Some(text), Some(draft)) = (one(KIND_CARD_TEXT), one(KIND_CREATE_DRAFT)) else {
-            continue;
-        };
-        if want.is_empty() || lines(&String::from_utf8_lossy(&text.data)) != want {
-            continue;
-        }
-        let record = one(KIND_STEP_RECORD)
-            .and_then(|r| crate::create::late::StepRecord::from_bytes(&r.data));
-        if !record.as_ref().is_some_and(|r| r.step9_done()) {
-            // E6-9: name the first step that is not done ("Engrave" for a re-saved old record).
-            // No record at all (a legacy item) keeps C9-8 item 6's "First address".
-            let mut m = crate::create::CreateModel::new();
-            let reason = match &record {
-                Some(r) if m.from_draft(&draft.data) => m.late_receive_wait(r.first_undone()),
-                _ => crate::create::first_address::receive_wait_reason("First address"),
-            };
-            return Some(reason);
-        }
-    }
-    None
-}
-
 /// What started a Receive read (SP-7: row R14 names the starting button).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReceiveStart {

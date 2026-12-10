@@ -693,26 +693,6 @@ fn w2_mint_real() {
 
 // ---- "Check this plate" (phase A, step A7) -----------------------------------------
 
-const W2_SI_07: &str =
-    "The check started in a terminal window. Type its verify code here when it shows one.";
-const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.";
-
-/// A model with an exported plan whose hand-back (key C `verified no`) was read from
-/// another folder; nothing is at the default hand-back path.
-fn read_from_elsewhere() -> (CreateModel, TempDir, TempDir) {
-    use refugium_view::create::sitting::ReadOutcome;
-    let (mut m, dir) = exported_model(Platform::Linux);
-    let other = TempDir::new();
-    let mut h = mr_codec::sitting::handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    h.keys[1].verified = false;
-    let bytes = mr_codec::sitting::handback::write(&h);
-    let elsewhere = other.0.join("hb.txt");
-    put_result(&m, &elsewhere, &String::from_utf8(bytes).unwrap());
-    assert!(!m.offline_return_path().unwrap().exists());
-    assert_eq!(read_confirmed(&mut m, Some(&elsewhere)), ReadOutcome::Read);
-    (m, dir, other)
-}
-
 // ---- The root label plate (phase A, step A9; §W2-11) ----------------------------------
 
 const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";

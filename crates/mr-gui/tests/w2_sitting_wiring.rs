@@ -31,8 +31,8 @@ use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 use refugium_view::fixtures;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
-const EXPORT_T: u64 = 1_790_985_704;
-const HANDBACK_FIXTURE: &str =
+pub(crate) const EXPORT_T: u64 = 1_790_985_704;
+pub(crate) const HANDBACK_FIXTURE: &str =
     include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
 const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
 const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
@@ -47,7 +47,7 @@ impl Clock for FixedClock {
     }
 }
 
-struct PathApi;
+pub(crate) struct PathApi;
 
 impl CreateApi for PathApi {
     fn create(
@@ -257,7 +257,7 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 }
 
 /// S4's example: Alice (Creator), Bob (Co-signer), Carol (Heir); the plan of the fixtures.
-fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
+pub(crate) fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
     let b = person(m, "Bob", &[Role::Cosigner]);
@@ -833,7 +833,7 @@ fn planted_text_plan_without_approval_launches_nothing() {
 }
 #[test]
 fn w2_wire_handback_reads() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     put_hb(&r, HANDBACK_FIXTURE);
     let b = r.app.global::<CreateBridge>();
     assert_eq!(b.get_sitting_read_label(), "Read the hand-back");
@@ -1257,7 +1257,7 @@ fn w2_wire_plate_nothing_while_typing() {
 
 #[test]
 fn w2_wire_plate_code_check() {
-    let (r, d) = read_unchecked(Platform::Other);
+    let (r, _d) = read_unchecked(Platform::Other);
     let b = r.app.global::<CreateBridge>();
     // A wrong code: W2-V-03 under the field, the warning stays.
     b.invoke_check_code("root".into(), "ZZZZ-ZZZZ".into());
@@ -1300,9 +1300,6 @@ fn w2_wire_plate_holder_check() {
 
 const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
 const W2_L_02_CARD1: &str = "Adding the label changed the card, so it was not added: card string 1 differs. The card stays as it was.";
-const W2_L_03: &str =
-    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
-
 /// What one `create` call asked: the label flag.
 #[derive(Default)]
 struct Spy {
@@ -1397,50 +1394,6 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
 }
 
 #[test]
-fn w2_wire_label_offer() {
-    use common::{by_label, has_label};
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    assert_eq!(
-        spy.labels.lock().unwrap().clone(),
-        [false],
-        "the Mint asks no label"
-    );
-    // The offer: W2-L-01 and its action; nothing else yet.
-    assert_eq!(b.get_label_offer_body(), W2_L_01);
-    assert_eq!(b.get_label_offer_action(), "Add root 1's label plate");
-    assert!(!b.get_label_confirming());
-    assert_eq!(b.get_label_added_text(), "");
-    // The action opens T24's warning with its two actions; Cancel runs nothing.
-    b.invoke_label_offer_open();
-    assert!(b.get_label_confirming());
-    assert_eq!(
-        b.get_label_confirm_warning(),
-        mr_codec::error::t24_label_warning(1)
-    );
-    assert_eq!(b.get_label_add_label(), "Add the label plate");
-    assert_eq!(b.get_label_cancel_label(), "Cancel");
-    b.invoke_label_cancel();
-    assert!(!b.get_label_confirming());
-    assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
-    // The offer is on the screen at step 5 and at step 6, with its action.
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5), "step 5 opens");
-    assert!(has_label(&r.app, "Add root 1's label plate"));
-    assert!(b.invoke_open_step(6), "step 6 opens");
-    assert!(has_label(&r.app, "Add root 1's label plate"));
-    // Add: the second run asks the label; W2-L-03 shows and the offer goes.
-    b.invoke_label_offer_open();
-    b.invoke_label_add();
-    assert_eq!(spy.labels.lock().unwrap().clone(), [false, true]);
-    assert_eq!(b.get_label_added_text(), W2_L_03);
-    assert_eq!(b.get_label_offer_body(), "");
-    assert!(!b.get_label_confirming());
-    assert_eq!(b.get_label_refusal(), "");
-}
-
-#[test]
 fn w2_wire_label_changed_card() {
     let spy = Arc::new(Spy {
         change: true,
@@ -1484,208 +1437,10 @@ fn tip_reply() -> serde_json::Value {
     })
 }
 
-/// The descriptors `api::export` gives for `card`, the Mint's keys as `api::record_plates` makes
-/// them, and the Mint's printed seat checks, at the scripted tip.
-fn descriptors_of(card: Vec<String>, spy: &Spy) -> Vec<serde_json::Value> {
-    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo};
-    let mut checks = Vec::new();
-    for l in spy.stdout.lock().unwrap().iter() {
-        let mut rest = l.as_str();
-        while let Some((_, after)) = rest.split_once("`--seat-check ") {
-            let v = after.split('`').next().unwrap_or(after);
-            if let Ok(a) = mr_codec::seatcheck::parse(v)
-                && !checks.contains(&a)
-            {
-                checks.push(a);
-            }
-            rest = &after[v.len()..];
-        }
-    }
-    let keys = spy.keys.lock().unwrap().clone();
-    big(|| {
-        let keys = mr_codec::api::record_plates(card.clone(), keys, MrNetwork::Signet).unwrap();
-        let req = ExportRequest {
-            card,
-            keys: KeyRequest {
-                keys,
-                ..Default::default()
-            },
-            seat_checks: mr_codec::api::SeatCheckRequest { seat_check: checks },
-            height: Some(324_700),
-            time: Some(EXPORT_T as u32),
-            ..Default::default()
-        };
-        let mut io = ScriptedIo::new("");
-        let o = mr_codec::api::export(req, MrNetwork::Signet, &mut io);
-        o.result
-            .unwrap()
-            .1
-            .into_iter()
-            .map(|w| serde_json::json!({ "desc": w.descriptor }))
-            .collect()
-    })
-}
-
 fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::ElementHandle> {
     use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     ElementHandle::find_by_accessible_label(app, label)
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
-}
-
-/// SP-4 item 3 on Build my own: the button is on First address (step 10), not on step 5, and
-/// its ready note and button come after the run checks and watches the Minted card with the
-/// Mint request's keys.
-#[test]
-fn scp_create_finish_bmo_step10() {
-    let _ = bmo_to_dashboard();
-}
-
-/// C9-1 on Build my own: the finish is on its last step, and at the end of the journey the
-/// dashboard shows no explainer (the intro shows once, on Start).
-#[test]
-fn c69_journey_bmo() {
-    let (r, _d) = bmo_to_dashboard();
-    assert!(
-        !r.app
-            .global::<mr_gui::ui::HelpBridge>()
-            .get_explainer_open(),
-        "no explainer at the end of the journey (the intro shows once, on Start)"
-    );
-}
-
-fn bmo_to_dashboard() -> (Rig, TempDir) {
-    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
-    mr_gui::grid_round::set_settings_dir(Some(
-        std::env::temp_dir().join(format!("c69-bmo-settings-{}", std::process::id())),
-    ));
-    use refugium_node::core::Method;
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5), "step 5 opens");
-    assert!(
-        button(&r.app, "Open your Refugium").is_none(),
-        "not on step 5"
-    );
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
-    assert_eq!(
-        finish.accessible_enabled(),
-        Some(false),
-        "off until Watching"
-    );
-    let card = card_of(&r);
-    let descs = descriptors_of(card.clone(), &spy);
-    let set_id = b.get_set_id().to_string();
-    let rn = format!("watch-{}", &set_id[..8]);
-    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
-        "descriptors": true, "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
-    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
-    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
-    r.sc.reply(Method::GetWalletInfo, usable.clone());
-    r.sc.reply(Method::GetWalletInfo, usable);
-    r.sc.reply(
-        Method::ListDescriptors,
-        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
-    );
-    common::c69_tick_first_address(&r.app);
-    let until = Instant::now() + Duration::from_secs(60);
-    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the ready note did not show");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    button(&r.app, "Open your Refugium")
-        .unwrap()
-        .invoke_accessible_default_action();
-    let until = Instant::now() + Duration::from_secs(60);
-    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the dashboard did not open");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let rb = r.app.global::<RestoreBridge>();
-    assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
-    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
-    drop(rb);
-    drop(b);
-    (r, _d)
-}
-
-/// SP-4 item 3 on Build my own: Export again to another folder, after the Mint, writes a new plan
-/// and empties the sitting seats' key fields WITHOUT clearing the Minted card
-/// (`export_inner`: `refresh_handback` and the new plan's `KeyField::default()`). The finish's
-/// plates are still `record_plates` of the keys of the Mint that gave the card, not of the fields.
-#[test]
-fn scp_create_finish_bmo_keys_survive_export_step10() {
-    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
-    use refugium_node::core::Method;
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    let seats_filled = |b: &CreateBridge| b.get_seats().iter().any(|s| !s.key.is_empty());
-    assert!(
-        seats_filled(&b),
-        "the sitting seats' key fields are filled at the Mint"
-    );
-    assert!(b.invoke_open_step(3), "step 3 opens again");
-    assert!(b.get_show_sitting(), "the sitting section shows on step 3");
-    assert!(b.get_inputs_enabled(), "its buttons are enabled");
-    assert!(b.get_minted(), "moving between steps keeps the card");
-    let other = TempDir::new();
-    r.picker.folders.borrow_mut().push(Some(other.0.clone()));
-    b.invoke_choose_sitting_folder();
-    b.invoke_export_plan();
-    approve_in_ui(&r);
-    assert!(b.get_minted(), "the card stays shown after the new export");
-    assert!(!seats_filled(&b), "the new export emptied the key fields");
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
-    assert_eq!(
-        finish.accessible_enabled(),
-        Some(false),
-        "off until Watching"
-    );
-    let card = card_of(&r);
-    let descs = descriptors_of(card.clone(), &spy);
-    let set_id = b.get_set_id().to_string();
-    let rn = format!("watch-{}", &set_id[..8]);
-    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
-        "descriptors": true, "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
-    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
-    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
-    r.sc.reply(Method::GetWalletInfo, usable.clone());
-    r.sc.reply(Method::GetWalletInfo, usable);
-    r.sc.reply(
-        Method::ListDescriptors,
-        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
-    );
-    common::c69_tick_first_address(&r.app);
-    let until = Instant::now() + Duration::from_secs(60);
-    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the ready note did not show");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    button(&r.app, "Open your Refugium")
-        .unwrap()
-        .invoke_accessible_default_action();
-    let until = Instant::now() + Duration::from_secs(60);
-    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the dashboard did not open");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let rb = r.app.global::<RestoreBridge>();
-    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
 
 /// W2-V-07 on Receive for the card Create shows Minted in this window, with no file open
@@ -1735,7 +1490,7 @@ fn w2_receive_warns_cleared() {
 /// (rw#145 fold re-review I-1).
 #[test]
 fn w2_receive_warns_reread() {
-    let (r, d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
     let card = card_of(&r);
     let rewritten = handback_d_unchecked().replace("(00000000)", "(11111111)");
     assert_ne!(
@@ -1770,13 +1525,7 @@ const ADDRESSES: [(&str, &str); 4] = [
     ("49", "2NfirstAddress49"),
     ("44", "mfirstAddress44"),
 ];
-const W2_C_01: &str = "Wallet check before any deposit: not yet done.";
-const W2_C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
 const W2_C_07_HEAD: &str = "Refugium Wallet could not write the closing file ";
-const W2_W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
-const W2_W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
-const W2_W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
-
 /// A fake api that gives a card and prints `lines`.
 struct CardApi {
     lines: Vec<String>,
@@ -1863,7 +1612,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
 fn read_it(r: &Rig) {
     r.app.global::<CreateBridge>().invoke_read_handback();
     settle(&r.app);
-    confirm_if_asked(&r);
+    confirm_if_asked(r);
 }
 
 /// Mint through the model with `lines` printed; a node a Connect gave Synced.
@@ -1893,25 +1642,6 @@ fn mint_lines(r: &Rig, lines: Vec<String>) {
 fn press(r: &Rig, label: &str) {
     common::by_label(&r.app, label).invoke_accessible_default_action();
     settle(&r.app);
-}
-
-/// The closing-out file `pass` for the exported plan.
-fn write_i9(r: &Rig, pass: bool) {
-    use mr_codec::sitting::{closing, plan};
-    let (bytes, (cin, out)) = r.create.with_model(&r.app, |m| {
-        (
-            m.exported_plan().unwrap().to_vec(),
-            m.sit_command().unwrap().closing.unwrap(),
-        )
-    });
-    let c = closing::ClosingOut {
-        network: "signet".to_owned(),
-        plan_id: plan::parse(&bytes).unwrap().plan_id,
-        plan_sha256: sha_hex(&bytes),
-        closing_in_sha256: sha_hex(&std::fs::read(cin).unwrap()),
-        pass,
-    };
-    std::fs::write(out, closing::write_i9(&c)).unwrap();
 }
 
 #[test]
@@ -1946,116 +1676,6 @@ fn w2_wire_phone_question() {
     press(&r, "Phone wallet: No");
     assert!(!sec(&r).on);
     assert!(!has_label(&r.app, "Words: 12 words"));
-}
-
-#[test]
-fn w2_wire_phone_closing_and_watch() {
-    use common::{has_label, shows_line};
-    let (r, d, _p) = phone_exported(true);
-    read_it(&r);
-    mint_lines(&r, hot_lines());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5));
-    // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
-    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
-    assert_eq!(v.lines[0], W2_C_01);
-    assert!(
-        v.lines.iter().all(|l| shows_line(&r.app, l)),
-        "{:?}",
-        v.lines
-    );
-    assert!(has_label(&r.app, "Read the closing result"));
-    assert!(!has_label(&r.app, "Watch only; my phone spends"));
-    // No result file yet: W2-C-03 shows under it.
-    press(&r, "Read the closing result");
-    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
-    assert_eq!(v.lines.len(), 3);
-    assert!(
-        v.lines.iter().all(|l| shows_line(&r.app, l)),
-        "{:?}",
-        v.lines
-    );
-    // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
-    assert!(!b.get_closing_pass(), "no pass glyph before the result");
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    assert!(shows_line(&r.app, W2_C_05));
-    // walk1205_p5: the passed check wears the pass glyph, not the warning triangle.
-    assert!(b.get_closing_pass());
-    assert!(!has_label(&r.app, "Read the closing result"));
-    assert!(shows_line(&r.app, W2_W_01));
-    let spend = common::by_label(&r.app, "Spend from this computer");
-    assert_eq!(spend.accessible_enabled(), Some(false));
-    assert!(
-        spend
-            .accessible_description()
-            .is_some_and(|x| !x.is_empty())
-    );
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    // Watch only: W2-W-03 and the four accounts, then None of these.
-    press(&r, "Watch only; my phone spends");
-    assert!(shows_line(&r.app, W2_W_03));
-    for (n, a) in ADDRESSES {
-        assert!(has_label(&r.app, &format!("BIP {n}: {a}")), "BIP {n}");
-    }
-    press(&r, "None of these");
-    assert!(shows_line(&r.app, W2_W_05));
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    press(&r, "BIP 84: tb1qfirstaddress84");
-    assert!(shows_line(
-        &r.app,
-        "Watching the phone wallet: its first address matches BIP 84."
-    ));
-    assert!(!shows_line(&r.app, W2_W_05));
-    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
-    // Step 6 shows the result too, not the choice.
-    assert!(b.invoke_open_step(6));
-    assert!(shows_line(&r.app, W2_C_05));
-    assert!(b.get_closing_pass(), "step 6 shows the pass glyph too");
-    drop(d);
-}
-
-/// SP-4 item 3 (T-EN-03): on step 6 of a card with a phone wallet, "Open your Refugium" is
-/// disabled with T-EN-03 until the exchange is complete; pressing it while disabled runs
-/// nothing (no Core call); once complete it is enabled.
-#[test]
-fn w2_finish_waits_for_exchange_wired() {
-    use common::shows_line;
-    let (r, d, _p) = phone_exported(true);
-    read_it(&r);
-    mint_lines(&r, hot_lines());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
-    // Before the exchange is complete the later steps stay shut: First address cannot open.
-    let last = r.create.with_model(&r.app, |m| m.first_late_step() + 3);
-    assert!(
-        !b.invoke_open_step(i32::from(last)),
-        "the last step is shut"
-    );
-    let before = r.sc.calls().len();
-    b.invoke_open_refugium();
-    settle(&r.app);
-    assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
-    assert!(
-        !r.restore
-            .with_model(|m| m.held() || m.finish_note().is_some()),
-        "Restore was given no inputs"
-    );
-    // Complete the exchange: pass, Watch only, an account.
-    assert!(b.invoke_open_step(5));
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    press(&r, "Watch only; my phone spends");
-    press(&r, "BIP 84: tb1qfirstaddress84");
-    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
-    assert!(!shows_line(&r.app, t_en_03), "T-EN-03 gone");
-    assert!(
-        r.create.with_model(&r.app, |m| m.exchange_complete()),
-        "the exchange is complete"
-    );
-    drop(d);
 }
 
 #[test]
@@ -2114,7 +1734,7 @@ fn hb_path(r: &Rig) -> PathBuf {
         .with_model(&r.app, |m| m.offline_return_path().unwrap())
 }
 
-const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+pub(crate) const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
 
 /// RW-2: a result read that stops at the compare note (RESULT_CHECK_ASK) is confirmed, as the
 /// holder presses "The result check matches"; the callback reads again.
@@ -2173,7 +1793,7 @@ fn w2_wire_autoread_reads_when_appears() {
 fn w2_wire_autoread_waits_while_guide_open() {
     // An export armed the watch (Continue), then an unchanged re-export opens the guide
     // again: no hand-back may be read before the helper is launched.
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
@@ -2243,7 +1863,7 @@ fn w2_wire_autoread_bad_file_once() {
 
 #[test]
 fn w2_wire_autoread_button_first() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     put_hb(&r, HANDBACK_FIXTURE);
@@ -2286,7 +1906,7 @@ fn w2_wire_autoread_new_export_new_path() {
 
 #[test]
 fn w2_wire_autoread_waits_off_create() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     r.app.global::<ShellBridge>().invoke_navigate(Route::Node);
     put_hb(&r, HANDBACK_FIXTURE);
     assert!(!run_until(&r.app, 3, read_shown), "not on Create: no read");
@@ -2297,7 +1917,7 @@ fn w2_wire_autoread_waits_off_create() {
 
 #[test]
 fn w2_wire_autoread_waits_while_hidden() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     r.create.with_model(&r.app, |m| {
         m.type_keys_by_hand();
@@ -2617,83 +2237,6 @@ fn h4_export_answer_after_leaving_step_does_nothing() {
         "an export ran after its screen was left: {:?}",
         plan_files(&d.0)
     );
-}
-
-/// SP-4 item 3 (architect rw161 I-2): taking the phone-wallet answer back ("None of these")
-/// after "Open your Refugium" releases what the finish gave Restore, as a new Mint does: the
-/// step 6 items under the button go and its Check or run goes on to nothing.
-#[test]
-fn w2_finish_released_when_exchange_taken_back() {
-    use mr_gui::ui::RestoreBridge;
-    let (r, d, _p) = phone_exported(true);
-    let spy = Arc::new(Spy::default());
-    r.create.set_api(spy.clone());
-    read_it(&r);
-    real_mint(&r, &spy);
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5));
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    press(&r, "Watch only; my phone spends");
-    b.invoke_choose_account(1);
-    settle(&r.app);
-    assert!(
-        r.create.with_model(&r.app, |m| m.exchange_complete()),
-        "BIP 84 kept"
-    );
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    common::c69_tick_first_address(&r.app);
-    settle(&r.app);
-    let rb = r.app.global::<RestoreBridge>();
-    assert!(rb.get_finish_shown(), "the finish gave Restore its inputs");
-    assert_eq!(
-        rb.get_finish_note().as_str(),
-        "",
-        "no refusal: Restore holds the inputs"
-    );
-    assert!(b.invoke_open_step(5));
-    press(&r, "None of these");
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    assert!(
-        !rb.get_finish_shown(),
-        "taking the answer back releases them"
-    );
-    assert_ne!(r.app.global::<ShellBridge>().get_route(), Route::Dashboard);
-    drop(d);
-}
-
-/// Mint through the model with the real api (spied); a node a Connect gave Synced.
-fn real_mint(r: &Rig, spy: &Arc<Spy>) {
-    use refugium_node::core::Method;
-    let info = serde_json::json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
-        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
-        "pruned": false, "signet_challenge": "512103ad",
-    });
-    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
-    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
-    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
-    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
-        .unwrap();
-    sc.reply(Method::GetBlockchainInfo, info);
-    r.create.with_model(&r.app, |m| {
-        m.set_sibling_tick(true);
-        let mut core = sc.clone();
-        let out = big(|| {
-            m.mint(
-                &mut node,
-                &mut core,
-                &FixedClock(1_790_986_000),
-                spy.as_ref(),
-            )
-        });
-        assert!(
-            m.minted().is_some(),
-            "a card: {out:?} {:?}",
-            m.mint_shown().map(|s| s.panel().copy_all())
-        );
-    });
 }
 
 #[test]
@@ -3120,6 +2663,8 @@ fn write_result(r: &Rig) -> serde_json::Value {
 #[test]
 fn w2_wire_rc5_result_check_is_compared_not_typed() {
     let (r, _d) = guide_rig();
+    // RW-2: the import this test reads makes the card; the finish run is not what it checks.
+    r.create.hold_finish(&r.app, true);
     let b = r.app.global::<CreateBridge>();
     let (h, t) = (
         b.get_offline_height().to_string(),

@@ -20,17 +20,12 @@ mod support;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use mr_codec::api::WatchDescriptor;
 use mr_codec::api::{
-    AddressRequest, CreateRequest, ExportRequest, Failure as MrFailure,
-    FirstReceivableEpochRequest, Io, MintedCard, Network as MrNetwork, Outcome, Report,
-    VerifyRequest,
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
 };
 use refugium_node::node::Network;
-use refugium_view::balance::{AddressApi, FirstEpoch, RealAddressApi};
 use refugium_view::create::sitting::ExportOutcome;
 use refugium_view::create::{CreateApi, CreateModel, RealApi as CreateRealApi};
-use refugium_view::restore::check::{RealApi as RestoreRealApi, RestoreApi};
 
 use c69::{CLOCK, big, connected, tip_reply};
 
@@ -42,9 +37,6 @@ fn bind() {
 #[derive(Default)]
 struct Seen {
     create: Mutex<Vec<MrNetwork>>,
-    epoch: Mutex<Vec<MrNetwork>>,
-    address: Mutex<Vec<MrNetwork>>,
-    export: Mutex<Vec<MrNetwork>>,
 }
 
 impl Seen {
@@ -67,46 +59,6 @@ impl CreateApi for RecCreate {
     }
 }
 
-struct RecAddress(Arc<Seen>);
-
-impl AddressApi for RecAddress {
-    fn address(
-        &self,
-        req: AddressRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> Outcome<Option<String>> {
-        self.0.address.lock().unwrap().push(network);
-        RealAddressApi.address(req, network, io)
-    }
-    fn first_receivable_epoch(
-        &self,
-        req: FirstReceivableEpochRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> FirstEpoch {
-        self.0.epoch.lock().unwrap().push(network);
-        RealAddressApi.first_receivable_epoch(req, network, io)
-    }
-}
-
-struct RecRestore(Arc<Seen>);
-
-impl RestoreApi for RecRestore {
-    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
-        RestoreRealApi.verify(req, network, io)
-    }
-    fn export(
-        &self,
-        req: ExportRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> Outcome<Vec<WatchDescriptor>> {
-        self.0.export.lock().unwrap().push(network);
-        RestoreRealApi.export(req, network, io)
-    }
-}
-
 /// `create/run.rs` `call`: Mint asks mr's `create` on the session's codec network.
 #[test]
 fn testnet4_mint_calls_create_on_testnet() {
@@ -122,49 +74,6 @@ fn testnet4_mint_calls_create_on_testnet() {
     big(|| m.mint(&mut node, &mut core, &CLOCK, &RecCreate(Arc::clone(&seen)))).unwrap();
     assert!(m.minted().is_some());
     assert_eq!(Seen::of(&seen.create), [MrNetwork::Testnet]);
-}
-
-fn tick_all(m: &mut CreateModel) {
-    m.set_card_checked(true);
-    for r in m.engrave_rows() {
-        m.set_engraved(r.kit, &r.string, true);
-    }
-    for r in m.seed_rows() {
-        m.set_seed_ticked(r.kit, &r.name, true);
-    }
-    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
-}
-
-fn match_every_range(m: &mut CreateModel) {
-    for row in m.spot_rows() {
-        for (i, rg) in row.ranges.iter().enumerate() {
-            let want = refugium_view::create::late::range_chars(&row.string, rg.first);
-            m.set_spot_range_text(row.kit, &row.string, i, &want);
-        }
-    }
-}
-
-fn tick_closing(m: &mut CreateModel) {
-    for r in m.closing_checklist().0 {
-        m.set_closing_tick(&r.line, true);
-    }
-}
-
-/// The preset example, Minted, with `api` as the epoch seam, at step 9 (First address).
-fn at_first_address(api: Arc<dyn AddressApi>) -> CreateModel {
-    let mut m = c69::preset_minted();
-    m.set_epoch_api(api);
-    tick_all(&mut m);
-    assert!(m.open_step(m.first_late_step() + 1));
-    match_every_range(&mut m);
-    tick_closing(&mut m);
-    assert!(m.open_step(m.first_late_step() + 2));
-    for s in 0..m.seat_count() {
-        m.set_seat_registration(s, Some(refugium_view::create::Registration::Registered));
-    }
-    let step = m.first_address_step();
-    assert!(m.open_step(step));
-    m
 }
 
 /// The Build my own example of the sitting rows: Alice Creator, Bob Co-signer, Carol Heir; one

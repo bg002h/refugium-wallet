@@ -612,7 +612,6 @@ pub(crate) fn walk_via(paper: bool, layout: Option<drill::Layout>, gui: Option<&
         s.wait_for("SUCCESS!");
         assert!(m.read_backup_progress());
         assert!(m.backups_complete());
-        assert!(m.spot_rows().is_empty());
         assert!(!m.open_step(10));
     }
     if let Some(layout) = layout {

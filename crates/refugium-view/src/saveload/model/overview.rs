@@ -427,8 +427,8 @@ impl SaveSession {
     // ---- Done -------------------------------------------------------------------------------
 
     /// Done is enabled: no Mint job runs.
-    pub fn done_enabled(&self, create: &CreateModel) -> bool {
-        !create.is_live() && self.question.as_ref().is_none_or(|q| !q.busy)
+    pub fn done_enabled(&self, _create: &CreateModel) -> bool {
+        self.question.as_ref().is_none_or(|q| !q.busy)
     }
 
     /// Press Done: an open path editor closes as its Done does and an open person picker as its

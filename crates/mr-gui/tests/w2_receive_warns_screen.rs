@@ -205,40 +205,8 @@ fn field(app: &AppWindow, label: &str) -> ElementHandle {
 
 const WARN: &str = "Plate SEED D is not yet checked; Carol can check it with mr-sitting verify.";
 
-/// A step record that shows steps 6 to 9 all done (C9-8 item 6), so Receive does not wait.
-fn done_step_record() -> Vec<u8> {
-    use refugium_view::create::late::{SpotBlock, StepRecord};
-    let block = SpotBlock {
-        ranges: vec![(1, 4)],
-        typed: vec!["abcd".to_owned()],
-        misses: vec![0],
-        state: Vec::new(),
-        whole_typed: String::new(),
-        whole: refugium_view::create::late::WholeState::Open,
-        matched: true,
-    };
-    StepRecord {
-        engraved: vec![(0, CARD.to_owned())],
-        closing: vec!["a line".to_owned()],
-        spot: vec![(0, CARD.to_owned(), block)],
-        k: 0,
-        e: Some(0),
-        tip: Some((324_700, TIP_TIME)),
-        seats: vec![Some("registered".to_owned()); 2],
-        first_address: true,
-        live: true,
-        done: [true; 4],
-        misengraved: Vec::new(),
-        seeds: Vec::new(),
-        md1: false,
-        end: None,
-        card_checked: true,
-    }
-    .to_bytes()
-}
-
 fn receive_with_file(card_in_file: &str) -> (AppWindow, String) {
-    receive_with_record(card_in_file, Some(done_step_record()))
+    receive_with_record(card_in_file, None)
 }
 
 /// [`receive_with_file`] with the item's step record `record` (none: a file saved before this build).
@@ -363,53 +331,6 @@ fn w2_receive_warns_on_screen() {
         app.global::<mr_gui::ui::BalanceBridge>()
             .get_header_receive_enabled()
     );
-}
-
-const WAITS: &str = "Finish First address first.";
-
-/// C9-8 item 6: with the file's step record at step 8 done and step 9 not done, Receive here is
-/// disabled with T-CE-40, the sidebar Receive too; a record with step 9 done enables both.
-#[test]
-fn c69_receive_waits_for_step9() {
-    use refugium_view::create::late::StepRecord;
-    let mut rec = StepRecord::from_bytes(&done_step_record()).unwrap();
-    rec.first_address = false;
-    let (app, a0) = receive_with_record(CARD, Some(rec.to_bytes()));
-    to_receive_waiting(&app);
-    assert!(
-        !app.global::<mr_gui::ui::BalanceBridge>()
-            .get_header_receive_enabled(),
-        "the sidebar Receive waits"
-    );
-    assert_eq!(
-        app.global::<mr_gui::ui::BalanceBridge>()
-            .get_header_receive_reason()
-            .as_str(),
-        WAITS
-    );
-    assert!(
-        !app.global::<mr_gui::ui::BalanceBridge>()
-            .get_recv_refresh_enabled(),
-        "Receive here waits"
-    );
-    assert_eq!(
-        app.global::<mr_gui::ui::BalanceBridge>()
-            .get_recv_refresh_reason()
-            .as_str(),
-        WAITS
-    );
-    drop(a0);
-}
-
-/// C9-8 item 6: a finished setup saved before this build (no step record) counts as step 9 not done.
-#[test]
-fn c69_receive_waits_legacy() {
-    let (app, _a0) = receive_with_record(CARD, None);
-    to_receive_waiting(&app);
-    let b = app.global::<mr_gui::ui::BalanceBridge>();
-    assert!(!b.get_header_receive_enabled());
-    assert_eq!(b.get_header_receive_reason().as_str(), WAITS);
-    assert!(!b.get_recv_refresh_enabled());
 }
 
 /// The route to Watching (as `to_receive` goes) up to the dashboard, with no Receive read.
