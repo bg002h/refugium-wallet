@@ -5261,7 +5261,8 @@ fn v2_result(approval: &serde_json::Value, handback: &str) -> serde_json::Value 
     serde_json::json!({"core":core,"format":"refugium-offline-result-2","receipt":receipt})
 }
 
-const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>.refugium, or copy it from the computer that approved it), then read the result there.";
+/// RF-G1 with no open file (the ruling of 2026-12-09: no `<` remains).
+const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
 const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
 const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
 const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
@@ -5552,6 +5553,27 @@ fn rv_import_takes_testnet4_receipt() {
     assert_eq!(a["network"], "testnet4");
     try_import(&mut ex.m, &file).unwrap();
     assert!(ex.m.minted().is_some());
+}
+
+/// Review s1 I-3 ruling: RF-G1 names the open saved file (the name T2 prints) when one is open,
+/// and with none says "a .refugium file"; no `<` remains in either text.
+#[test]
+fn rw2_rf_g1_fills_the_file_name() {
+    let (ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut none = example();
+    let no_file = none.m.import_offline_result(&file["core"]).unwrap_err();
+    assert_eq!(no_file, RF_G1);
+    assert!(!no_file.contains('<'), "{no_file}");
+    drop(ex);
+    let mut open = example();
+    open.m.set_open_file_name("wallet-one.refugium");
+    let named = open.m.import_offline_result(&file["core"]).unwrap_err();
+    assert_eq!(
+        named,
+        "This Refugium has no approval for this result. Open the file you saved when you approved it (wallet-one.refugium, or copy it from the computer that approved it), then read the result there."
+    );
+    assert!(!named.contains('<'), "{named}");
 }
 
 /// Pw20 (3.3.1): RF-G1, RF-G2, RF-G3, RF-G6, the settings and core checks, then the receipt

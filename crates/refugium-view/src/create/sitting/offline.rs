@@ -11,7 +11,9 @@ const INVALID: &str =
     "The offline sitting approval is incomplete or differs from the wallet configuration.";
 
 /// RF-G1: no approval for this result.
-const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>.refugium, or copy it from the computer that approved it), then read the result there.";
+const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>, or copy it from the computer that approved it), then read the result there.";
+/// RF-G1 with no open file (ruling 2026-12-09).
+const RF_G1_NO_FILE: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
 /// RF-G2: a v1 file or no receipt.
 const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
 /// RF-G3: a result for another approval.
@@ -1208,6 +1210,16 @@ impl CreateModel {
         })
     }
 
+    /// RF-G1 with `<file name>` filled: the open saved file's name, or "a .refugium file" with
+    /// none open (ruling 2026-12-09).
+    fn rf_g1(&self) -> String {
+        if self.open_file.is_empty() {
+            RF_G1_NO_FILE.to_owned()
+        } else {
+            RF_G1.replace("<file name>", &self.open_file)
+        }
+    }
+
     /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
     /// Checks in the order of spec 3.3.1: RF-G1, RF-G2, RF-G3, RF-G6, RF-G8, the re-made `core`
     /// (RF-G7), the receipt (RF-G5, then RF-G4), then the compare.
@@ -1216,8 +1228,8 @@ impl CreateModel {
         file: &Value,
         at_return_path: bool,
     ) -> Result<(), String> {
-        let e = self.sitting.exported.clone().ok_or(RF_G1)?;
-        let a = e.approval.as_ref().ok_or(RF_G1)?;
+        let e = self.sitting.exported.clone().ok_or_else(|| self.rf_g1())?;
+        let a = e.approval.as_ref().ok_or_else(|| self.rf_g1())?;
         if file["format"] != "refugium-offline-result-2"
             || !file["receipt"].is_object()
             || !file["core"].is_object()

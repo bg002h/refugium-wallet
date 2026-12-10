@@ -310,6 +310,7 @@ impl CreateModel {
             plate_source: _,
             run_watching: _,
             finish_holds: _,
+            open_file: _,
             mint_cleared: _,
             shown: _,
             refused: _,

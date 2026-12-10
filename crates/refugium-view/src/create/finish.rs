@@ -109,6 +109,12 @@ impl CreateModel {
         self.finish_holds = holds;
     }
 
+    /// The open saved file's name, empty with none open (set by the screen before it draws);
+    /// RF-G1 names it.
+    pub fn set_open_file_name(&mut self, name: &str) {
+        name.clone_into(&mut self.open_file);
+    }
+
     /// The ready note (T-CE-29 and T-CE-30), shown while the import has made the card and the
     /// finish's run is at Watching (spec 3.3.7: the finish gate is the import alone).
     pub fn ready_note(&self) -> Option<(&'static str, &'static str)> {

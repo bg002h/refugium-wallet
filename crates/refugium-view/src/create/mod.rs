@@ -718,6 +718,8 @@ pub struct CreateModel {
     /// Whether Restore holds the finish's inputs, so Create's finish block shows the wallet-file
     /// question's buttons below (set by the screen before it draws; fold rw181 I-1).
     finish_holds: bool,
+    /// The open saved file's name (what T2 prints), empty with none (set by the screen).
+    open_file: String,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
     /// step 4 needs attention meanwhile).
     mint_cleared: bool,
@@ -822,6 +824,7 @@ impl CreateModel {
             plate_source: std::sync::Arc::new(late::MrPlates),
             run_watching: false,
             finish_holds: false,
+            open_file: String::new(),
             mint_cleared: false,
             shown: None,
             refused: None,

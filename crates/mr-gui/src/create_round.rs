@@ -2282,6 +2282,13 @@ fn draw(app: &AppWindow, c: &Shared) {
     ctl.model.set_run_watching(watching);
     let holds = ctl.save.restore_handle().is_some_and(|r| r.finish_held());
     ctl.model.set_finish_holds(holds);
+    let open = ctl
+        .save
+        .session
+        .is_open()
+        .then(|| ctl.save.session.file_name().to_owned());
+    ctl.model
+        .set_open_file_name(open.as_deref().unwrap_or_default());
     let b = app.global::<CreateBridge>();
     public_kit::close_stale(app, ctl);
     let m = &ctl.model;
