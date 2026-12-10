@@ -50,10 +50,6 @@ fn now() -> u64 {
     SystemClock.now()
 }
 
-fn tip() -> serde_json::Value {
-    tip_at(324_700)
-}
-
 fn tip_at(blocks: u64) -> serde_json::Value {
     json!({
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": now(),
