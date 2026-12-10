@@ -219,7 +219,34 @@ pub(super) fn issuer_receipts(
     layout: Layout,
     hb: &mr_codec::sitting::handback::HandBack,
 ) {
-    let dir = layout.dir();
+    issuer_files(m, &layout.dir(), hb);
+}
+
+/// PD-3 (route 2): the wallet-side files of one A or B wallet the window imported, written under
+/// `out` (`issued.json`, `phone-accounts.json`, and `<who>/public-kit.txt` for alice, bob and
+/// carol from `public_kit(i)`). The helper-side seed files come from the PTY driver.
+pub(crate) fn wallet_files(m: &CreateModel, result: &std::path::Path, out: &std::path::Path) {
+    let file: serde_json::Value = serde_json::from_slice(&std::fs::read(result).unwrap()).unwrap();
+    assert_eq!(file["format"], "refugium-offline-result-2");
+    let hb = mr_codec::sitting::handback::parse(file["core"]["handback"].as_str().unwrap().as_bytes())
+        .expect("the delivered hand-back parses");
+    std::fs::create_dir_all(out).unwrap();
+    issuer_files(m, out, &hb);
+    for (i, who) in ["alice", "bob", "carol"].into_iter().enumerate() {
+        let folder = out.join(who);
+        std::fs::create_dir_all(&folder).unwrap();
+        m.public_kit(i)
+            .expect("recipient's public kit")
+            .save_new(&folder.join("public-kit.txt"))
+            .unwrap();
+    }
+}
+
+fn issuer_files(
+    m: &CreateModel,
+    dir: &std::path::Path,
+    hb: &mr_codec::sitting::handback::HandBack,
+) {
     // Keep the creator's actual issued addresses with the test funder, outside the kit.
     let src = m.finish_source().unwrap();
     let issued = big(|| {

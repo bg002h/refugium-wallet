@@ -255,7 +255,7 @@ class Walk:
             (r"Still needed: recovery metadata part", self.sheet_rescan),
             (r"Press Enter to deliver the wallet\.", enter),
             (r"Keep this screen open until the desktop shows the wallet", done),
-            (r"press Enter to go on|Press Enter to (check the wallet|continue)", enter),
+            (r"[Pp]ress Enter to go on|Press Enter to (check the wallet|continue)", enter),
         ]
 
     def answer(self, lines):
@@ -304,15 +304,26 @@ class Walk:
                 break
             time.sleep(0.2)
 
-    def sheet_rescan(self, _text):
+    def sheet_rescan(self, text):
         # The photo decoder reads a scale-dependent subset of the dense QR codes, and the page
-        # prints recovery metadata only as QR codes: photograph the page again at another scale.
+        # prints recovery metadata only as QR codes. Photograph the page again at another scale;
+        # when a part still does not read, photograph that one code alone, as a holder would
+        # photograph a code the whole-page photo missed.
         self.rescans = getattr(self, "rescans", 0) + 1
-        if self.rescans > 4:
+        if self.rescans > 8:
             self.fail("the recovery metadata did not read back at any scale")
-        density = (600, 350, 520, 300)[self.rescans - 1]
-        out = self.work / f"creator-{density}.png"
-        self.rasterize(self.sheet_path, out, density)
+        out = self.work / f"creator-{self.rescans}.png"
+        want = re.findall(r"recovery metadata parts? ([\d, and]+) of (\d+)", text)
+        if self.rescans > 2 and want:
+            numbers, total = want[-1]
+            densities = (600, 900, 450, 1200, 300, 750)
+            density = densities[(self.rescans - 3) % len(densities)]
+            page = self.work / "creator-part.html"
+            page.write_text(self.part_page(int(re.findall(r"\d+", numbers)[0]), int(total)))
+            self.rasterize(page, out, density)
+        else:
+            density = (800, 600)[self.rescans - 1]
+            self.rasterize(self.sheet_path, out, density)
         before = "\n".join(self.pane.lines())
         self.pane.keys("C-o")  # "Ctrl-O adds a photo"
         time.sleep(0.5)
@@ -327,6 +338,18 @@ class Walk:
             time.sleep(0.3)
         time.sleep(2)
         self.pane.keys("Enter")
+
+    def part_page(self, n, total):
+        svg = re.search(r"<svg.*?</svg>", self.sheet_path.read_text(), re.S)[0]
+        for m in re.finditer(r"<g transform=.translate\(([\d.]+),([\d.]+)\).>(.*?)</g>", svg, re.S):
+            if f">Recovery data {n}/{total}<" in m[3]:
+                x, y = float(m[1]), float(m[2])
+                w = int(re.search(r"<rect width=.(\d+).", m[3])[1])
+                box = f"{x - 3} {y - 3} {w + 6} {w + 11}"
+                return (f"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{box}\">"
+                        f"<rect x=\"{x - 3}\" y=\"{y - 3}\" width=\"{w + 6}\" height=\"{w + 11}\" fill=\"white\"/>"
+                        f"<g fill=\"black\" font-family=\"monospace\">{m[0]}</g></svg>")
+        self.fail(f"the printed page holds no Recovery data {n}/{total}")
 
     def sheet_add_missing(self, text):
         # The photo decoder (rqrr) reads a scale-dependent subset of a dense sheet. The screen
@@ -538,6 +561,7 @@ def run_ab(drill, cleanup):
     case = ["cargo", "nextest", "run", "--locked", "--offline", "-p", "mr-gui", "--test", "gui_tests",
             "--run-ignored", "only", "--no-tests=fail", "-E",
             "test(=w2_sitting_wiring::fresh::fresh_root_wallets_same_window)"]
+    (runtime / "terminal-pty").write_text("pty\n")  # the launcher drops REFUGIUM_TERMINAL
     proc = sp.Popen(case, cwd=REPO, env=env)
     cleanup.callback(lambda: proc.poll() is None and proc.kill())
     pane = Pane(runtime / "tmux")
@@ -553,23 +577,33 @@ def run_ab(drill, cleanup):
             if proc.poll() is not None:
                 raise RuntimeError("the Rust case ended before its next sitting")
             time.sleep(0.25)
-        raise RuntimeError("no sitting appeared")
+        raise RuntimeError(f"no sitting appeared; runtime {sorted(x.name for x in runtime.iterdir())}")
 
     def wait_status(want):
+        # The Rust case removes terminal-status as soon as it sees it (before the next sitting), so
+        # the pane being dead is the end this driver trusts; the status file is read when it is there.
         for _ in range(600):
             status = runtime / "terminal-status"
             if status.exists():
-                # The Rust case removes the file when it launches the next sitting.
                 got = status.read_text()
                 assert got in want, f"terminal status {got!r}"
                 return got
+            dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
+                           "#{pane_dead}"], capture_output=True, text=True).stdout.split()
+            if dead == ["1"]:
+                return "dead"
+            # A helper that did not exit 0 waits for Enter before its window closes.
+            try:
+                if any("Press Enter to close this window" in l for l in pane.lines()):
+                    pane.keys("Enter")
+            except sp.CalledProcessError:
+                pass
             time.sleep(0.25)
-        raise RuntimeError("terminal-status never appeared")
-
-    def forget_sitting():
-        sp.run(["tmux", "-S", str(runtime / "tmux"), "kill-server"], check=False,
-               stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-        (runtime / "tmux").unlink(missing_ok=True)
+        try:
+            shown = "\n".join(pane.lines())
+        except Exception as e:
+            shown = f"(no pane: {e})"
+        raise RuntimeError(f"the helper did not end; runtime {sorted(x.name for x in runtime.iterdir())}\n{shown}")
 
     note_best_effort()
     # First sitting: interrupted at the first secret show; it leaves no hand-back.
@@ -578,7 +612,6 @@ def run_ab(drill, cleanup):
     assert walk.go() == "interrupted"
     wait_status({"-15", "143", "130", "1"} | {str(n) for n in range(256)})
     (runtime / "interrupt").unlink(missing_ok=True)
-    forget_sitting()
     for kit in ("a", "b"):
         next_sitting()
         ready = runtime / "desktop-shows-wallet"
@@ -605,8 +638,7 @@ def run_ab(drill, cleanup):
                     elif key.lower().startswith("hot") and label.lower().startswith("phone wallet"):
                         (person / "phone.txt").write_text(phrase + "\n")
         ready.unlink(missing_ok=True)
-        forget_sitting()
-    assert proc.wait(timeout=600) == 0, "the same-window case failed"
+        assert proc.wait(timeout=600) == 0, "the same-window case failed"
     print("ab: interrupted helper left no hand-back; A and B walked SI-1 to SI-10 on the pty.")
 
 
