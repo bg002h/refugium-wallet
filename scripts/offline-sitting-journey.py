@@ -313,7 +313,7 @@ class Walk:
         if self.rescans > 8:
             self.fail("the recovery metadata did not read back at any scale")
         out = self.work / f"creator-{self.rescans}.png"
-        want = re.findall(r"recovery metadata parts? ([\d, and]+) of (\d+)", text)
+        want = re.findall(r"recovery metadata part(?:\(s\)|s)? ([\d, and]+) of (\d+)", text)
         if self.rescans > 2 and want:
             numbers, total = want[-1]
             densities = (600, 900, 450, 1200, 300, 750)
@@ -322,7 +322,7 @@ class Walk:
             page.write_text(self.part_page(int(re.findall(r"\d+", numbers)[0]), int(total)))
             self.rasterize(page, out, density)
         else:
-            density = (800, 600)[self.rescans - 1]
+            density = (800, 600)[(self.rescans - 1) % 2]
             self.rasterize(self.sheet_path, out, density)
         before = "\n".join(self.pane.lines())
         self.pane.keys("C-o")  # "Ctrl-O adds a photo"
@@ -638,7 +638,8 @@ def run_ab(drill, cleanup):
                     elif key.lower().startswith("hot") and label.lower().startswith("phone wallet"):
                         (person / "phone.txt").write_text(phrase + "\n")
         ready.unlink(missing_ok=True)
-        assert proc.wait(timeout=600) == 0, "the same-window case failed"
+    # Only after both sittings: the Rust case is still waiting for sitting b after a.
+    assert proc.wait(timeout=600) == 0, "the same-window case failed"
     print("ab: interrupted helper left no hand-back; A and B walked SI-1 to SI-10 on the pty.")
 
 
