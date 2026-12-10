@@ -184,7 +184,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.windows("Refugium Wallet"), "wallet window"
         )[-1]
         self.tool("windowsize", self.window, "1530", "1000")
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
 
     def command(self, args):
         return subprocess.run(
@@ -195,6 +195,19 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             stderr=subprocess.DEVNULL,
             text=True,
         ).stdout
+
+    def focus(self, win, tries=25):
+        # xdotool windowfocus fails (BadMatch, exit 1) while a just-mapped window is not yet
+        # viewable (seen on the folder picker). Retry only this call, bounded, keep the text.
+        failures = []
+        for _ in range(tries):
+            done = subprocess.run([self.xd, "windowfocus", str(win)], env=self.env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if done.returncode == 0:
+                return
+            failures.append(f"exit {done.returncode}: {done.stderr.strip()}")
+            time.sleep(0.2)
+        raise RuntimeError(f"xdotool windowfocus {win} failed {tries} times: " + " | ".join(failures[-3:]))
 
     def tool(self, *args):
         return self.command([self.xd, *args])
@@ -265,7 +278,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         time.sleep(0.3)
 
     def write(self, obj, value):
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
         assert obj.grab_focus()
         rect = obj.get_extents(self.atspi.CoordType.SCREEN)
         if rect.width > 0 and rect.height > 0:
@@ -323,7 +336,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "folder picker",
         )[-1]
         self.tool("windowraise", win)
-        self.tool("windowfocus", win)
+        self.focus(win)
         self.tool("key", "Alt+Home")
         time.sleep(0.55)
 
@@ -369,7 +382,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             8,
         )
         self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
 
     def begin(self):
         self.wait(

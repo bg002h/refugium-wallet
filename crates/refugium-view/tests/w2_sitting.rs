@@ -4793,6 +4793,25 @@ fn offline_sitting_journey() {
                 assert_eq!(serde_json::json!(cards), result["card"]);
                 let mut restore = refugium_view::restore::RestoreModel::new();
                 assert!(restore.from_setup(&setup.records));
+                // Architect Q2: each holder's public kit comes from the wallet itself (the saved
+                // wallet's public kits, as the window's Restore page prepares them); the kit
+                // spend drill reads `<Name>-public-kit.txt`.
+                let reference = restore
+                    .saved_public_reference()
+                    .expect("the saved wallet keeps its public reference");
+                let kits = refugium_view::create::public_kit::PublicKit::from_saved(
+                    &reference.notes,
+                    &reference.inputs,
+                );
+                assert_eq!(kits.len(), 2, "one public kit per holder");
+                for kit in kits {
+                    let who = match kit.title.as_str() {
+                        t if t.contains("creator") => "Brian",
+                        t if t.contains("heir1") => "Liz",
+                        t => panic!("unexpected kit title {t}"),
+                    };
+                    std::fs::write(dir.join(format!("{who}-public-kit.txt")), kit.text()).unwrap();
+                }
                 return;
             }
             assert!(

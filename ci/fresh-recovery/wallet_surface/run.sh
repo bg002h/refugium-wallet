@@ -112,16 +112,16 @@ route2_probe() {
 route2_probe
 run_personal_kits() {
     install_gui
-    # The journey needs an executable terminal shim. Its private photos,
+    # The journey needs an executable terminal shim. Its private kits,
     # scanner input and signing processes stay in fresh RAM directories.
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
-        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log" || true
-        echo 'FAIL approved owner/heir personal-photo spending drill' >&2
+        grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log" || true
+        echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
     fi
-    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log") == 5 ]]
-    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s photograph before signing)$' "$scratch/heir.log"
+    [[ $(grep -cE '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log") == 5 ]]
+    grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log"
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
 case ${1:-all} in
@@ -152,8 +152,15 @@ run_case() {
 run_case w2_cross_repo_sitting::ceremony::public_canary_detects_case_and_layout_changes all
 run_case w2_sitting_wiring::fresh::fresh_approved_sitting_reaches_real_helper only
 echo 'PASS wallet GUI: the approval reached real mr-sitting and its finalizer through the production launcher; the helper refused the line terminal before any draw'
-run_case w2_sitting_wiring::fresh::fresh_root_wallets_same_window only
-echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued in one AppWindow by production launcher and real mr-sitting in line mode (bridge continue-sitting)'
+# The -2 route refuses a line terminal: the PTY approval driver types the helper's screens while
+# the Rust case (one AppWindow) imports each result and writes the wallet-side files (PD-3).
+if ! python3 -u "$wallet/scripts/offline-sitting-journey.py" "$bin" ab --drill-dir "$RW_DRILL_DIR" >"$scratch/ab.log" 2>&1; then
+    echo 'FAIL wallet GUI case fresh_root_wallets_same_window (PTY approval driver; build or assertion)' >&2
+    # Only the exception line: a failed screen dump holds signet test seeds.
+    grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess)' "$scratch/ab.log" | cut -c1-200 >&2 || true
+    exit 1
+fi
+echo 'PASS wallet GUI: interrupted helper left no hand-back; fresh A and B issued by the PTY approval driver and real mr-sitting (approval route)'
 # Only A is handed to the independent CLI holder processes; wallets, profiles
 # and addresses from the GUI are inaccessible to the isolated signers.
 FRESH_MR_KIT="$scratch/kits/a" python3 "$drill/run_mr.py"

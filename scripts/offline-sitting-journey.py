@@ -112,11 +112,17 @@ class Walk:
 
     def read_inventory(self, lines):
         start = next(i for i, l in enumerate(lines) if l.startswith("This wallet needs"))
+        want = int(re.match(r"This wallet needs (\d+) backups", lines[start])[1])
+        kits = {}
         for l in lines[start + 1 :]:
             m = KIT_ITEM.match(l)
             if not m or l.startswith(("Make ", "Also ")):
                 break
-            self.kits.setdefault(m["kit"], []).append(m["label"])
+            kits.setdefault(m["kit"], []).append(m["label"])
+        # A screen caught while it is still being drawn lists fewer backups than it announces:
+        # read it again on the next poll.
+        if sum(len(v) for v in kits.values()) == want:
+            self.kits = kits
 
     def record_plate(self, lines):
         title = next(
@@ -184,13 +190,19 @@ class Walk:
             self.items[m[1]] = " ".join(m[2].split())
             p.keys("Enter")
 
-        def yes(_t):
-            p.paste("y")
+        def yes(t):
+            # The question names the plate it asks about. If the record screen for that plate was
+            # not seen (a stray Enter can step past it), answer n: mr-sitting shows it again.
+            named = re.findall(r"is (seed [A-Z]|root \d+)'s plate", t)
+            p.paste("y" if not named or named[-1] in self.plates else "n")
             p.keys("Enter")
 
         def typed(t):
             key = re.findall(r"check (seed [A-Z]|root \d+)'s plate", t)
-            p.paste(self.plates[key[-1] if key else self.last_plate] + "\n")
+            named = key[-1] if key else self.last_plate
+            if named not in self.plates:
+                self.fail(f"asked to type {named}'s plate, which was never shown on screen")
+            p.paste(self.plates[named] + "\n")
             p.keys("Enter")
 
         def scanned(_t):
@@ -241,6 +253,10 @@ class Walk:
     def answer(self, lines):
         """Answer the newest prompt on screen; False when none is shown."""
         text = "\n".join(lines)
+        # The inventory stays on screen under the prompts that follow it, so it is never the
+        # newest prompt: read it whenever it is shown.
+        if not self.kits and any(l.startswith("This wallet needs") for l in lines):
+            self.read_inventory(lines)
         best = None
         for rx, fn in self.triggers():
             ends = [m.end() for m in re.finditer(rx, text)]
@@ -375,7 +391,7 @@ class Walk:
                     rows.append(f"{label}\t{self.items[label]}")
                 else:
                     key = next(
-                        (k for k in self.plates if label.lower().startswith(k)), None
+                        (k for k in self.plates if label.lower().startswith(k.lower())), None
                     )
                     if key:
                         rows.append(f"{label}\t{self.plates[key]}")
@@ -507,8 +523,8 @@ def run_ab(drill, cleanup):
         for _ in range(600):
             status = runtime / "terminal-status"
             if status.exists():
+                # The Rust case removes the file when it launches the next sitting.
                 got = status.read_text()
-                status.unlink()
                 assert got in want, f"terminal status {got!r}"
                 return got
             time.sleep(0.25)
@@ -525,6 +541,7 @@ def run_ab(drill, cleanup):
     walk = Walk(pane, runtime, interrupt_at="secret")
     assert walk.go() == "interrupted"
     wait_status({"-15", "143", "130", "1"} | {str(n) for n in range(256)})
+    (runtime / "interrupt").unlink(missing_ok=True)
     forget_sitting()
     for kit in ("a", "b"):
         next_sitting()
@@ -546,9 +563,11 @@ def run_ab(drill, cleanup):
             person.mkdir(parents=True, exist_ok=True)
             for label in labels:
                 for key, phrase in walk.plates.items():
-                    if label.lower().startswith(key):
+                    if label.lower().startswith(key.lower()):
                         stem = "root" if key.startswith("root") else key.split()[1]
                         (person / f"{stem}.txt").write_text(phrase + "\n")
+                    elif key.lower().startswith("hot") and label.lower().startswith("phone wallet"):
+                        (person / "phone.txt").write_text(phrase + "\n")
         ready.unlink(missing_ok=True)
         forget_sitting()
     assert proc.wait(timeout=600) == 0, "the same-window case failed"
