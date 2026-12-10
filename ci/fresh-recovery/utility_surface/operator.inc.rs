@@ -17,10 +17,23 @@ mod fresh_operator {
     }
 
     fn public_surfaces(h: &Window, secret: &str) {
+        // The seed input fields (the slot value, restore's --from) show what the
+        // holder typed (gui seed-visible, owner ruling 2026-12-09), in the field
+        // node and its text-run child;
+        // every other surface must not carry it.
+        let mut seed_fields = Vec::new();
+        if h.query_all_by_label("@").next().is_some() {
+            seed_fields.push(slot_row_widget(h, "@", 0, Role::TextInput).id());
+        }
+        if h.query_all_by_label("--from").next().is_some() {
+            seed_fields.push(on_row_of(h, "--from", Role::TextInput, 0).id());
+        }
         let hit = h
             .query_all_by(|n: &Node<'_>| {
-                n.label().is_some_and(|s| s.contains(secret))
-                    || n.value().is_some_and(|s| s.contains(secret))
+                !std::iter::successors(Some(n.clone()), |a| a.parent())
+                    .any(|a| seed_fields.contains(&a.id()))
+                    && (n.label().is_some_and(|s| s.contains(secret))
+                        || n.value().is_some_and(|s| s.contains(secret)))
             })
             .next()
             .is_some();
@@ -118,14 +131,14 @@ mod fresh_operator {
         let mut bundles: Vec<Value> = Vec::new();
         for (i, entropy) in entropies.iter().enumerate() {
             let entropy = entropy.as_str().unwrap();
-            let node = slot_row_widget(&h, "@", 0, Role::PasswordInput);
+            let node = slot_row_widget(&h, "@", 0, Role::TextInput);
             node.focus();
             h.run();
             if i > 0 {
                 h.press_key_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
                 h.run();
             }
-            slot_row_widget(&h, "@", 0, Role::PasswordInput).type_text(entropy);
+            slot_row_widget(&h, "@", 0, Role::TextInput).type_text(entropy);
             h.run();
             assert!(
                 h.state().form_state["mnemonic:bundle"].slots.rows[0].value == entropy,
@@ -143,7 +156,7 @@ mod fresh_operator {
             bundles.push(json!({"ms1": result["ms1"], "md1": result["md1"]}));
         }
         let last = entropies.last().unwrap().as_str().unwrap();
-        slot_row_widget(&h, "@", 0, Role::PasswordInput).type_text("f");
+        slot_row_widget(&h, "@", 0, Role::TextInput).type_text("f");
         h.run();
         assert!(h.state().form_state["mnemonic:bundle"].slots.rows[0].value == format!("{last}f"));
         capture(&mut h, last, false);
@@ -177,7 +190,8 @@ mod fresh_operator {
         }
         let card = kit["ms1"][0].as_str().unwrap();
         // --from is a free-form text field on this route. Its secret-source
-        // classifier masks the value and protects it in the child invocation.
+        // classifier shows the value as typed (gui seed-visible) and protects
+        // it in the child invocation.
         let field = on_row_of(&h, "--from", Role::TextInput, 0);
         field.type_text(format!("ms1={card}"));
         h.run();
