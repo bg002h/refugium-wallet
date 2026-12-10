@@ -76,6 +76,115 @@ fn testnet4_mint_calls_create_on_testnet() {
     assert_eq!(Seen::of(&seen.create), [MrNetwork::Testnet]);
 }
 
+/// Records the codec network of each epoch, export and address call, and answers like mr.
+struct RecWalkApi(Arc<WalkSeen>);
+
+#[derive(Default)]
+struct WalkSeen {
+    epoch: Mutex<Vec<MrNetwork>>,
+    export: Mutex<Vec<MrNetwork>>,
+    address: Mutex<Vec<MrNetwork>>,
+}
+
+impl refugium_view::balance::AddressApi for RecWalkApi {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<String>> {
+        self.0.address.lock().unwrap().push(network);
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        self.0.epoch.lock().unwrap().push(network);
+        refugium_view::balance::FirstEpoch::Epoch(0)
+    }
+}
+
+struct RecWalkRestore(Arc<WalkSeen>);
+
+impl refugium_view::restore::check::RestoreApi for RecWalkRestore {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<()> {
+        refugium_view::restore::check::RealApi.verify(req, network, io)
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        self.0.export.lock().unwrap().push(network);
+        refugium_view::restore::check::RealApi.export(req, network, io)
+    }
+}
+
+/// `create/walk_address.rs`: OP-ADDR's job asks the epoch, the export and the address on the
+/// session's codec network (review s2 I-3, plant P19: a `Signet` constant on the address call).
+#[test]
+fn testnet4_walk_address_job_asks_mr_on_testnet() {
+    use refugium_view::create::walk::{Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
+    bind();
+    let seen = Arc::new(WalkSeen::default());
+    let mut m = c69::preset_minted();
+    let w = Walk::new(WalkInput {
+        seeds: vec![WalkSeed {
+            letter: 'A',
+            person: "Ann".to_owned(),
+            label: "SEED A".to_owned(),
+            fp: "0a1b2c3d".to_owned(),
+            root: None,
+            brought: false,
+            passphrase: false,
+        }],
+        refuges: vec![WalkRefuge {
+            name: "Savings".to_owned(),
+            epoch: 0,
+            first_address: String::new(),
+            seat_letters: vec!['A'],
+            paths: vec![WalkPath {
+                quorum: mr_codec::paths::Quorum::Sets(vec![[0u8].into_iter().collect()]),
+                keys: [0u8].into_iter().collect(),
+                locked: false,
+            }],
+        }],
+        hot: None,
+        phone_label: None,
+        connected: true,
+        skip: false,
+        network: "testnet".to_owned(),
+    });
+    assert!(m.resume_walk(&w.input().to_bytes(), &w.record().to_bytes()));
+    let (mut node, sc) = connected(324_700);
+    sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        tip_reply(324_700, u64::from(support::TIP_TIME)),
+    );
+    sc.reply(
+        refugium_node::core::Method::DeriveAddresses,
+        serde_json::json!(["tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"]),
+    );
+    let call = m.begin_walk_address(&mut node, 0).expect("the job starts");
+    let mut core = sc.clone();
+    let (api, restore) = (RecWalkApi(Arc::clone(&seen)), RecWalkRestore(Arc::clone(&seen)));
+    big(|| refugium_view::create::walk_address::run_walk_address(call, &mut core, &CLOCK, &api, &restore));
+    assert_eq!(Seen::of(&seen.epoch), [MrNetwork::Testnet], "the epoch call");
+    assert_eq!(Seen::of(&seen.export), [MrNetwork::Testnet], "the export call");
+    assert_eq!(Seen::of(&seen.address), [MrNetwork::Testnet], "the address call");
+}
+
 /// The Build my own example of the sitting rows: Alice Creator, Bob Co-signer, Carol Heir; one
 /// vault with Alice and Bob's Multisig path and Carol's Primary heir path.
 fn sitting_example() -> CreateModel {

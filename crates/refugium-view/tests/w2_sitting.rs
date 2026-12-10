@@ -5876,6 +5876,72 @@ fn imported_example() -> CreateModel {
     ex.m
 }
 
+/// An accepted v2 import of the example wallet with a phone wallet (a hot seat); the model after `import_offline_result`.
+fn imported_hot_example() -> CreateModel {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    assert!(ex.m.set_phone_wallet(true));
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let plan = mr_codec::sitting::plan::parse(ex.m.exported_plan().unwrap()).unwrap();
+    let mut hot = hot_block('B', 24, 5, "L");
+    if let Some(hp) = &plan.hot {
+        if let mr_codec::sitting::plan::HotParent::Letter { words, .. } = hp.parent {
+            hot.words = words;
+        }
+        hot.seat = hp.seat.as_ref().map(|s| s.seat);
+    }
+    let h = with_hot(&handback_for(ex.m.exported_plan().unwrap(), &[], false), Some(hot));
+    let mut packet = v2_result(&a, &h);
+    // The receipt's seeds, as mr-sitting writes them: a letter, its holder, how it was made.
+    let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
+        .unwrap()
+        .keys
+        .iter()
+        .map(|k| {
+            serde_json::json!({"letter":k.letter.to_string(),"holder":k.person,
+                "origin":"drawn","passphrase":"none"})
+        })
+        .collect();
+    packet["receipt"]["seeds"] = serde_json::json!(seeds);
+    let _ = ex.m.import_offline_result(&packet);
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    ex.m
+}
+
+/// Gap 2c (review s2 I-3, the phone-rows plant): a card with a hot seat lists its phone wallet's
+/// accounts, `BIP <n>: <first address>`, from the card's own first receive addresses; a card
+/// without one lists none.
+#[test]
+fn rw2_gap2c_phone_rows_list_the_hot_seat_accounts() {
+    let m = imported_hot_example();
+    assert!(m.walk().unwrap().input().hot.is_some(), "the walk has a hot seat");
+    let rows = m.walk_phone_accounts();
+    assert!(!rows.is_empty(), "a hot seat's accounts are listed");
+    let mut accounts: Vec<u16> = Vec::new();
+    for r in &rows {
+        let (acct, addr) = r.split_once(": ").expect("BIP <n>: <address>");
+        accounts.push(acct.strip_prefix("BIP ").unwrap().parse().unwrap());
+        assert!(addr.len() > 20, "{r}");
+    }
+    accounts.sort_unstable();
+    assert_eq!(accounts, [44, 49, 84, 86], "{rows:?}");
+    assert!(imported_example().walk_phone_accounts().is_empty());
+}
+
 #[test]
 fn walk_is_built_at_import_from_the_receipt_and_card() {
     let mut m = imported_example();
