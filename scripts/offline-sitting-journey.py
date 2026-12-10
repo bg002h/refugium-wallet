@@ -416,6 +416,15 @@ def start_x(work, env, cleanup):
     return xvfb, xdotool, xenv
 
 
+def note_best_effort():
+    """Q-MEM: the PTY drivers run mr-sitting with --best-effort-memory; say so before any PASS."""
+    import resource
+
+    hard = resource.getrlimit(resource.RLIMIT_MEMLOCK)[1]
+    shown = "unlimited" if hard == resource.RLIM_INFINITY else f"{hard // 1024} KiB"
+    print(f"NOTE PTY sitting ran --best-effort-memory (RLIMIT_MEMLOCK {shown})", flush=True)
+
+
 def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
     env = dict(os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT="brian-liz")
     driver = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--test", "w2_sitting",
@@ -450,6 +459,7 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
         window.accept()
 
     walk = Walk(pane, work, desktop_ready=desktop_shows_wallet)
+    note_best_effort()
     assert walk.go() == "done"
     assert walk.saw_skip, "the SI-SKIP line was not shown"
     assert walk.identity, "SI-10 did not print the result check"
@@ -509,6 +519,7 @@ def run_ab(drill, cleanup):
                stdout=sp.DEVNULL, stderr=sp.DEVNULL)
         (runtime / "tmux").unlink(missing_ok=True)
 
+    note_best_effort()
     # First sitting: interrupted at the first secret show; it leaves no hand-back.
     next_sitting()
     walk = Walk(pane, runtime, interrupt_at="secret")
