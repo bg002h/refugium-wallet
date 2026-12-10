@@ -5190,6 +5190,37 @@ fn rv_finalizer_returns_refuges_and_executors() {
     assert!(titles.contains(&heir) && titles.contains(&executor) && heir != executor);
 }
 
+/// Review I-1: an executor person who also holds another role (Co-signer and Executor) has two
+/// kits of one name; the executors row names the Executor kit, not the Co-signer kit.
+#[test]
+fn rw2_executor_kit_is_bound_by_role() {
+    let mut ex = example();
+    ex.m.tick_role(ex.b, Role::Helper, true);
+    ex.m.set_person_heir_card(ex.c, refugium_view::create::HeirCard::Executor(Some(ex.b)));
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let rows = r["executors"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    let inv: serde_json::Value =
+        serde_json::from_str(r["core"]["inventory"].as_str().unwrap()).unwrap();
+    let titles: Vec<&str> = inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i[0].as_str().unwrap())
+        .collect();
+    assert!(
+        titles.iter().any(|t| t.contains("(Co-signer)"))
+            && titles.iter().any(|t| t.contains("(Executor)")),
+        "both of the person's kits are in the inventory: {titles:?}"
+    );
+    let executor = rows[0]["executor"].as_str().unwrap();
+    assert!(
+        executor.ends_with("(Executor)"),
+        "the executor kit is the Executor kit: {executor}"
+    );
+}
+
 // ---- RW-2 group B: the v2 result import (spec 3.3.1, 4.3, 4.4, RF-G1 to RF-G8) ----
 
 /// The v2 result file the sitting delivers (4.3) for `approval` and `handback`, built the way

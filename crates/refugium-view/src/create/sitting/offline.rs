@@ -774,7 +774,17 @@ impl CreateModel {
         let mut executors = Vec::new();
         for (i, k) in kits.iter().enumerate() {
             if let Some(mr_codec::api::typed::CardModeView::Executor(who)) = &k.card_mode {
-                let j = kits.iter().position(|o| &o.name == who).ok_or(INVALID)?;
+                let j = kits
+                    .iter()
+                    .position(|o| {
+                        &o.name == who
+                            && matches!(
+                                o.role,
+                                mr_codec::api::typed::RoleKind::Helper
+                                    | mr_codec::api::typed::RoleKind::Executor { letters: false }
+                            )
+                    })
+                    .ok_or(INVALID)?;
                 executors.push(json!({"heir":title_of(i)?, "executor":title_of(j)?}));
             }
         }
