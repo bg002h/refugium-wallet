@@ -4,7 +4,7 @@
 //! here, pure: it takes the card's refuges and their paths as given and keeps its answers in
 //! the walk record (4.8).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mr_codec::paths::Quorum;
 
@@ -214,6 +214,10 @@ pub struct ReceiveNote {
 pub struct Walk {
     input: WalkInput,
     record: WalkRecord,
+    /// Why a refuge's first address is not shown (a line held for the page, never kept).
+    lines: BTreeMap<usize, String>,
+    /// The Finish screen was pressed: the page the walk led from shows again (held, never kept).
+    left: bool,
 }
 
 const SCREEN_NAMES: [(&str, Screen); 5] = [
@@ -487,12 +491,22 @@ impl Walk {
         if input.hot.is_none() {
             record.phone = "none".to_owned();
         }
-        Walk { input, record }
+        Walk {
+            input,
+            record,
+            lines: BTreeMap::new(),
+            left: false,
+        }
     }
 
     /// The walk resumed from a kept record.
     pub fn resume(input: WalkInput, record: WalkRecord) -> Walk {
-        Walk { input, record }
+        Walk {
+            input,
+            record,
+            lines: BTreeMap::new(),
+            left: false,
+        }
     }
 
     /// The record to keep.
@@ -515,6 +529,28 @@ impl Walk {
         if let Some(r) = self.input.refuges.get_mut(refuge) {
             r.first_address = address.to_owned();
         }
+    }
+
+    /// Why the refuge at this index shows no first address: no node, a line from the read, or
+    /// the read is still running.
+    fn address_missing_text(&self, refuge: usize) -> String {
+        if !self.input.connected {
+            return super::walk_address::OP_ADDR_NO_NODE.to_owned();
+        }
+        self.lines
+            .get(&refuge)
+            .cloned()
+            .unwrap_or_else(|| super::walk_address::OP_ADDR_WAITING.to_owned())
+    }
+
+    /// The line to show in place of the refuge's first address (the read ended without one).
+    pub fn set_address_line(&mut self, refuge: usize, line: &str) {
+        self.lines.insert(refuge, line.to_owned());
+    }
+
+    /// Whether a line is held for the refuge's address.
+    pub fn has_address_line(&self, refuge: usize) -> bool {
+        self.lines.contains_key(&refuge)
     }
 
     /// The screens, in order: no node screen when mr-gui is connected, no phone screen without a
@@ -565,6 +601,15 @@ impl Walk {
     /// "Next" or "Done" on the screen: marks it done and moves on.
     pub fn done(&mut self) {
         self.advance("done");
+    }
+    /// Leave the walk (the Finish screen's button): held only, the kept record is unchanged.
+    pub fn leave(&mut self) {
+        self.left = true;
+    }
+
+    /// Whether the walk was left from its Finish screen.
+    pub fn is_left(&self) -> bool {
+        self.left
     }
 
     /// "Skip" or "Skip for now" on the screen: marks it skipped and moves on.
@@ -727,6 +772,9 @@ impl Walk {
             }
             SeedScreen::Addr(_, k) => {
                 let r = &self.input.refuges[k];
+                if r.first_address.is_empty() {
+                    return self.address_missing_text(k);
+                }
                 format!(
                     "On the device, show the first address of {} (index 0). Does it show this one? {}",
                     r.name, r.first_address
@@ -742,7 +790,16 @@ impl Walk {
             SeedScreen::Load(_) => strings(&["Done", "Back", "Skip"]),
             SeedScreen::Fp(_) => strings(&["It matches", "It does not match", "Skip", "Back"]),
             SeedScreen::Reg(..) => strings(&["Done", "The device refused it", "Back", "Skip"]),
-            SeedScreen::Addr(..) => {
+            SeedScreen::Addr(_, k) => {
+                if self
+                    .input
+                    .refuges
+                    .get(k)
+                    .is_some_and(|r| r.first_address.is_empty())
+                {
+                    // No address to compare: only Back and Skip (fail closed).
+                    return strings(&["Skip", "Back"]);
+                }
                 strings(&["Yes, it matches", "No, it is different", "Skip", "Back"])
             }
             SeedScreen::Counted(..) => strings(&["Back", "Skip"]),

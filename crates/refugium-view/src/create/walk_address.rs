@@ -1,0 +1,274 @@
+//! The Open walk's OP-ADDR address (spec 3.3.3, RW-2 gap 2a): while mr-gui is connected, the first
+//! address of a refuge comes from the node and epoch path the old step 9 used: a node job asks mr
+//! whether wallet (k, e) is still the first receivable one at the online tip, then hands out its
+//! index 0 address and checks it against Bitcoin Core's own derivation. Without a node nothing is
+//! asked and OP-ADDR shows a reason line with Back and Skip only (fail closed).
+
+use mr_codec::api::ScriptedIo;
+use refugium_node::core::{Core, Method};
+use refugium_node::job::{JobEnd, JobKind, JobRun};
+use refugium_node::node::{Clock, Node, NodeState, Ticket};
+use serde_json::{Value, json};
+
+use super::CreateModel;
+use super::texts::FIRST_ADDRESS_TOO_CLOSE;
+use crate::balance::receive;
+use crate::balance::{AddressApi, FirstEpoch, disagree_for, no_member_for};
+use crate::mr_panel::Shown;
+use crate::restore::check::{Inputs, RestoreApi};
+use crate::wizard::texts::fill;
+
+/// OP-ADDR without a node: the address cannot be shown, so it cannot be compared.
+pub const OP_ADDR_NO_NODE: &str = "Connect to your node to see this address.";
+
+/// OP-ADDR while the node is connected but the address is not read yet.
+pub const OP_ADDR_WAITING: &str = "Reading this address from your node.";
+
+/// Why a step stopped the job.
+enum Halt {
+    /// An outcome of its own.
+    Line(String),
+    /// A reply ended it.
+    Reply,
+}
+
+/// A walk address job, started.
+#[derive(Debug)]
+pub struct WalkAddressCall {
+    ticket: Ticket,
+    inputs: Inputs,
+    k: usize,
+    e: u64,
+    name: String,
+    generation: u64,
+    digest: String,
+}
+
+impl WalkAddressCall {
+    /// The values the job uses ("Which values a job uses").
+    pub fn values(&self) -> &refugium_node::node::NodeValues {
+        self.ticket.values()
+    }
+
+    /// A job that never ran (its thread could not start): the lock is given back.
+    pub fn abandon(self, node: &mut Node) {
+        node.abandon(self.ticket);
+    }
+}
+
+/// A walk address job, ended.
+#[derive(Debug)]
+pub struct WalkAddressDone {
+    ticket: Ticket,
+    end: JobEnd,
+    /// The address, or the line to show in its place; `None` when a reply ended the job.
+    result: Option<Result<String, String>>,
+    k: usize,
+    generation: u64,
+    digest: String,
+}
+
+/// Run the job (on a thread the caller gives `STACK_BYTES` of stack).
+pub fn run_walk_address(
+    call: WalkAddressCall,
+    core: &mut dyn Core,
+    clock: &dyn Clock,
+    api: &dyn AddressApi,
+    export: &dyn RestoreApi,
+) -> WalkAddressDone {
+    let WalkAddressCall {
+        ticket,
+        inputs,
+        k,
+        e,
+        name,
+        generation,
+        digest,
+    } = call;
+    let mut job = JobRun::new(&ticket, core, clock);
+    let result = match steps(&inputs, (k, e), &name, &mut job, api, export) {
+        Ok(a) => Some(Ok(a)),
+        Err(Halt::Line(l)) => Some(Err(l)),
+        Err(Halt::Reply) => None,
+    };
+    let end = job.end();
+    WalkAddressDone {
+        ticket,
+        end,
+        result,
+        k,
+        generation,
+        digest,
+    }
+}
+
+fn shown_line(s: &Shown) -> String {
+    s.lead().first().cloned().unwrap_or_default()
+}
+
+fn steps(
+    inputs: &Inputs,
+    (k, e): (usize, u64),
+    name: &str,
+    job: &mut JobRun<'_>,
+    api: &dyn AddressApi,
+    export: &dyn RestoreApi,
+) -> Result<String, Halt> {
+    job.call(None, Method::GetBlockchainInfo, vec![])
+        .map_err(|_| Halt::Reply)?;
+    let tip = job
+        .tip()
+        .ok_or(Halt::Line(crate::balance::read::unreadable_text(
+            Method::GetBlockchainInfo,
+        )))?;
+    match crate::balance::first_epoch(
+        &inputs.card,
+        k,
+        180,
+        crate::restore::session_network(),
+        tip,
+        api,
+    ) {
+        FirstEpoch::Epoch(first) if first > e => {
+            return Err(Halt::Line(fill(
+                FIRST_ADDRESS_TOO_CLOSE,
+                &[
+                    ("<H>", &tip.blocks.to_string()),
+                    ("<T>", &tip.mediantime.to_string()),
+                ],
+            )));
+        }
+        FirstEpoch::Epoch(_) => {}
+        FirstEpoch::None => {
+            return Err(Halt::Line(crate::wallet::texts::none_receivable(name)));
+        }
+        FirstEpoch::Refused(line) => return Err(Halt::Line(line)),
+    }
+    let mut io = ScriptedIo::new("");
+    let o = export.export(
+        inputs.export_request(tip),
+        crate::restore::session_network(),
+        &mut io,
+    );
+    let code = o.code();
+    let shown = Shown::of(&o, &io);
+    let descriptors = match o.result {
+        Ok((0, d)) if code == 0 => d,
+        _ => return Err(Halt::Line(shown_line(&shown))),
+    };
+    let r = crate::wallet::wallet_descriptor(&descriptors, k, e)
+        .ok_or_else(|| Halt::Line(no_member_for(name)))?;
+    let raw = job
+        .call(
+            None,
+            Method::DeriveAddresses,
+            vec![json!(r.descriptor), json!([0, 0])],
+        )
+        .map_err(|_| Halt::Reply)?;
+    let core_address = serde_json::from_str::<Value>(raw.get())
+        .ok()
+        .and_then(|v| v.get(0).and_then(Value::as_str).map(str::to_owned))
+        .ok_or(Halt::Line(crate::balance::read::unreadable_text(
+            Method::DeriveAddresses,
+        )))?;
+    let req = receive::request(inputs, (k, e), 0, tip, false).ok_or(Halt::Line(
+        crate::balance::read::unreadable_text(Method::GetBlockchainInfo),
+    ))?;
+    let mut io = ScriptedIo::new("");
+    let o = api.address(req, crate::restore::session_network(), &mut io);
+    let shown = Shown::of(&o, &io);
+    let code = o.code();
+    match (code, o.result.ok().and_then(|(_, a)| a)) {
+        (0, Some(a)) if a == core_address => Ok(a),
+        (0, _) => Err(Halt::Line(disagree_for(name, 0))),
+        _ => Err(Halt::Line(shown_line(&shown))),
+    }
+}
+
+impl CreateModel {
+    /// The refuge whose address is wanted now: the walk stands inside a seed's OP-ADDR screen for
+    /// it (`refuge`), mr-gui is connected, and neither the address nor a line for it is held.
+    pub fn walk_address_due(&self, refuge: usize, node: &Node) -> bool {
+        let Some(w) = self.walk() else {
+            return false;
+        };
+        let Some(r) = w.input().refuges.get(refuge) else {
+            return false;
+        };
+        w.input().connected
+            && r.first_address.is_empty()
+            && !w.has_address_line(refuge)
+            && node.state() == &NodeState::Synced
+            && node.running().is_none()
+    }
+
+    /// Start the job for the refuge at this index.
+    pub fn begin_walk_address(
+        &mut self,
+        node: &mut Node,
+        refuge: usize,
+    ) -> Option<WalkAddressCall> {
+        if !self.walk_address_due(refuge, node) {
+            return None;
+        }
+        let e = self.walk()?.input().refuges.get(refuge)?.epoch;
+        let name = self.walk()?.input().refuges.get(refuge)?.name.clone();
+        let src = self.finish_source()?;
+        let held = super::finish::held_inputs(&src).ok()?;
+        let digest = held.digest.clone();
+        let inputs = Inputs {
+            card: held.card,
+            digest: Some(held.digest),
+            keys: held.plates,
+            seat_checks: held
+                .seat_checks
+                .iter()
+                .filter_map(|s| mr_codec::seatcheck::parse(s).ok())
+                .collect(),
+        };
+        let ticket = node
+            .begin_job_as(JobKind::ReceiveRead, "Show the first address")
+            .ok()?;
+        Some(WalkAddressCall {
+            ticket,
+            inputs,
+            k: refuge,
+            e,
+            name,
+            generation: self.generation,
+            digest,
+        })
+    }
+
+    /// A walk address job ended: the node takes its end, the walk its address or the line.
+    pub fn finish_walk_address(&mut self, node: &mut Node, done: WalkAddressDone) {
+        let WalkAddressDone {
+            ticket,
+            end,
+            result,
+            k,
+            generation,
+            digest,
+        } = done;
+        node.finish_job(ticket, end);
+        if generation != self.generation {
+            return;
+        }
+        if self.minted.as_ref().is_none_or(|m| m.view.digest != digest) {
+            return;
+        }
+        match result {
+            Some(Ok(address)) => {
+                if let Some(w) = self.walk_mut() {
+                    w.set_first_address(k, &address);
+                }
+            }
+            Some(Err(line)) => {
+                if let Some(w) = self.walk_mut() {
+                    w.set_address_line(k, &line);
+                }
+            }
+            None => {}
+        }
+    }
+}

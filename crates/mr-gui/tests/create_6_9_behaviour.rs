@@ -439,3 +439,108 @@ fn open_walk_screens_have_skip_and_back() {
         "Test receive and spend"
     );
 }
+
+// ---- RW-2 walk gaps 2a-2c on the screens ---------------------------------------------------
+
+fn walk_texts(app: &AppWindow) -> (String, Vec<String>) {
+    let b = app.global::<CreateBridge>();
+    (
+        b.get_walk_text().to_string(),
+        Model::iter(&b.get_walk_buttons())
+            .map(|s| s.to_string())
+            .collect(),
+    )
+}
+
+/// Gap 2a: connected, OP-ADDR asks the node and epoch path for the first address (a tip read
+/// reaches the node) and shows its answer, an address or the line the read ended with, in
+/// place of "Reading this address from your node."
+#[test]
+fn rw2_gap2a_gui_op_addr_reads_the_address_through_the_node() {
+    let sc = script();
+    let (app, installed) = minted_preset(&sc);
+    // The finish run would take the scripted tip reply; this row is about OP-ADDR's read.
+    installed.create.hold_finish(&app, true);
+    let b = app.global::<CreateBridge>();
+    let mut input = common::walk_test_input();
+    input.refuges[0].first_address = String::new();
+    let walk = refugium_view::create::walk::Walk::new(input);
+    let (input, record) = common::walk_bytes(&walk);
+    installed
+        .create
+        .with_model(&app, |m| assert!(m.resume_walk(&input, &record)));
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    // Core's own derivation of index 0: it differs from mr's, so the page shows T-RH-05 in the
+    // address's place (the read ran through the epoch, export and Core steps to the end).
+    sc.reply(Method::DeriveAddresses, json!(["tb1qcorederivation"]));
+    let load = Model::iter(&b.get_walk_rows())
+        .next()
+        .and_then(|r| Model::iter(&r.buttons).position(|l| l == "Load and register"))
+        .expect("seed A's row offers Load and register");
+    b.invoke_walk_press(0, i32::try_from(load).unwrap());
+    let before = sc
+        .calls()
+        .iter()
+        .filter(|m| **m == Method::GetBlockchainInfo)
+        .count();
+    // OP-LOAD, OP-FP, OP-REG: Skip each, to OP-ADDR.
+    for _ in 0..3 {
+        let skip = walk_texts(&app).1.iter().position(|l| l == "Skip").unwrap();
+        b.invoke_walk_press(-1, i32::try_from(skip).unwrap());
+    }
+    settle(&app);
+    let (text, buttons) = walk_texts(&app);
+    assert!(!text.contains("Connect to your node"), "connected: {text}");
+    assert_ne!(
+        text, "Reading this address from your node.",
+        "the read ended"
+    );
+    let after = sc
+        .calls()
+        .iter()
+        .filter(|m| **m == Method::GetBlockchainInfo)
+        .count();
+    assert!(
+        after > before,
+        "the read reached the node: {before} -> {after}"
+    );
+    assert!(
+        buttons.contains(&"Skip".to_owned()) && buttons.contains(&"Back".to_owned()),
+        "{buttons:?}"
+    );
+}
+
+/// Gap 2b: "Connect" on the walk's node screen runs the existing node-connect path (the node
+/// sees a connect call); with the node connected the screen is not shown.
+#[test]
+fn rw2_gap2b_gui_connect_runs_the_node_connect_path() {
+    let sc = script();
+    let (app, installed) = app_with(&sc);
+    // No start-up connect: the window has no node, so the walk opens at its node screen.
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    assert_eq!(route(&app), Route::CreateSetup);
+    installed
+        .create
+        .with_model(&app, |m| common::imported::import_example(m, "gap2b"));
+    settle(&app);
+    let b = app.global::<CreateBridge>();
+    assert_eq!(b.get_walk_title().as_str(), "Connect your node");
+    let connect = walk_texts(&app)
+        .1
+        .iter()
+        .position(|l| l == "Connect")
+        .expect("the node screen's Connect");
+    let before = sc.calls().len();
+    b.invoke_walk_press(-1, i32::try_from(connect).unwrap());
+    settle(&app);
+    assert!(
+        sc.calls().len() > before,
+        "the connect path reached the node"
+    );
+}

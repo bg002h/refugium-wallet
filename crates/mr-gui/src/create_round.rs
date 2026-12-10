@@ -96,6 +96,9 @@ pub(crate) struct Ctl {
     mint_rx: Receiver<MintDone>,
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
+    walk_addr_tx: Sender<create::walk_address::WalkAddressDone>,
+    walk_addr_rx: Receiver<create::walk_address::WalkAddressDone>,
+    walk_addr_running: bool,
     extra_choices: Rc<VecModel<CrChoice>>,
     start_refuges: Rc<VecModel<CrStartRefuge>>,
     rows: Rc<VecModel<CrRow>>,
@@ -230,6 +233,7 @@ fn home_dir() -> PathBuf {
 pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
     let (path_tx, path_rx) = channel();
+    let (walk_addr_tx, walk_addr_rx) = channel();
     let extra_choices = Rc::new(VecModel::default());
     let start_refuges = Rc::new(VecModel::default());
     let rows = Rc::new(VecModel::default());
@@ -257,6 +261,9 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         mint_rx,
         path_tx,
         path_rx,
+        walk_addr_tx,
+        walk_addr_rx,
+        walk_addr_running: false,
         extra_choices: extra_choices.clone(),
         start_refuges: start_refuges.clone(),
         rows: rows.clone(),
@@ -767,13 +774,13 @@ fn draw_walk(
     connected: bool,
     kit_notes_saved: bool,
 ) {
-    let Some(walk) = m.walk() else {
+    let Some(walk) = m.walk().filter(|w| !w.is_left()) else {
         b.set_walk_open(false);
         return;
     };
     let mut walk = walk.clone();
     walk.set_connected(connected);
-    let v = ui.view(&walk, &[]);
+    let v = ui.view(&walk, &m.walk_phone_accounts());
     let strs = |v: &[String]| -> ModelRc<SharedString> {
         ModelRc::new(VecModel::from(
             v.iter()
@@ -836,24 +843,110 @@ fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
     });
 }
 
-/// The Open walk's buttons: the press goes to `WalkUi::press`, then the walk's record is kept
-/// with the wallet by the next save.
+/// The Open walk's buttons: the press goes to `WalkUi::press` (the phone wallet's rows come from
+/// the card, RW-2 gap 2c); "Connect" runs the existing node-connect path (gap 2b); the walk's
+/// record is kept with the wallet by the autosave, which sees every changed answer (gap 2e).
 fn wire_walk(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<CreateBridge>()
         .on_walk_press(move |row, button| {
-            {
+            let action = {
                 let mut guard = c.borrow_mut();
                 let ctl = &mut *guard;
                 let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
-                if let (Some(walk), Ok(button)) = (ctl.model.walk_mut(), usize::try_from(button)) {
-                    walk.set_connected(connected);
-                    ctl.walk_ui
-                        .press(walk, &[], usize::try_from(row).ok(), button);
+                let accounts = ctl.model.walk_phone_accounts();
+                match (ctl.model.walk_mut(), usize::try_from(button)) {
+                    (Some(walk), Ok(button)) => {
+                        walk.set_connected(connected);
+                        ctl.walk_ui
+                            .press(walk, &accounts, usize::try_from(row).ok(), button)
+                    }
+                    _ => None,
                 }
+            };
+            if let (Some(create::walk_ui::WalkAction::Connect), Some(app)) = (action, w.upgrade()) {
+                app.global::<crate::ui::NodeBridge>().invoke_connect();
             }
             redraw(&w, &c);
         });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>().on_first_ended(move || {
+        let node = {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.walk_addr_running = false;
+            while let Ok(done) = ctl.walk_addr_rx.try_recv() {
+                ctl.node.with(|n, _| ctl.model.finish_walk_address(n, done));
+            }
+            ctl.node.clone()
+        };
+        node.changed();
+        redraw(&w, &c);
+    });
+}
+
+/// OP-ADDR's address (RW-2 gap 2a): while the holder stands on a refuge's OP-ADDR screen with
+/// mr-gui connected, the first address is read through the node and epoch path, once.
+fn maybe_start_walk_address(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.walk_addr_running {
+            return;
+        }
+        let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
+        let Some(k) = ctl.model.walk().and_then(|w| ctl.walk_ui.address_wanted(w)) else {
+            return;
+        };
+        if let Some(w) = ctl.model.walk_mut() {
+            w.set_connected(connected);
+        }
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| model.begin_walk_address(n, k))
+    };
+    let Some(call) = begun else { return };
+    let (node, clock, tx, api, export) = {
+        let mut ctl = c.borrow_mut();
+        ctl.walk_addr_running = true;
+        (
+            ctl.node.clone(),
+            ctl.clock.clone(),
+            ctl.walk_addr_tx.clone(),
+            crate::balance_round::api_in_use(),
+            crate::restore_round::api_in_use(),
+        )
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(create::walk_address::run_walk_address(
+                call,
+                core.as_mut(),
+                clock.as_ref(),
+                api.as_ref(),
+                export.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<create::walk_address::WalkAddressDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<CreateBridge>().invoke_first_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("Walk address not started: {e:?}");
+        c.borrow_mut().walk_addr_running = false;
+        let left = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            node.with(|n, _| call.abandon(n));
+        }
+    }
+    node.changed();
 }
 
 /// After an Open (save/load SL-5): the path line call the loaded inputs need.
@@ -2154,6 +2247,7 @@ pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     save_load::after_refresh(app, c);
     maybe_start_finish(app, c);
+    maybe_start_walk_address(app, c);
 }
 
 fn draw(app: &AppWindow, c: &Shared) {

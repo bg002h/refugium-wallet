@@ -5845,3 +5845,149 @@ fn walk_is_built_at_import_from_the_receipt_and_card() {
     assert_eq!(other.walk().unwrap().screen(), m.walk().unwrap().screen());
     assert!(!other.resume_walk(b"nope", &record_bytes));
 }
+
+// ---- RW-2 walk gaps 2a-2c (walk gaps of continuation 7, ruling 2 of -2h) ----------------------
+
+/// The first seed letter that sits at refuge 0 of the imported example.
+fn walk_letter_at_refuge0(m: &CreateModel) -> char {
+    let w = m.walk().expect("the import leaves the walk");
+    *w.input().refuges[0]
+        .seat_letters
+        .iter()
+        .find(|l| w.input().seeds.iter().any(|s| s.letter == **l))
+        .expect("a seed sits at refuge 0")
+}
+
+/// Gap 2a: with no node, OP-ADDR shows its reason line and only Back and Skip (fail closed:
+/// no address, so nothing to compare or count).
+#[test]
+fn rw2_gap2a_op_addr_without_node_shows_reason_and_back_skip_only() {
+    use refugium_view::create::walk::SeedScreen;
+    let mut m = imported_example();
+    let l = walk_letter_at_refuge0(&m);
+    let w = m.walk_mut().unwrap();
+    w.set_connected(false);
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "Connect to your node to see this address."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+}
+
+/// Gap 2a: connected, the address is read from the node first: the page says so, then shows
+/// the address (or the line the read ended with), and the match buttons come with an address.
+#[test]
+fn rw2_gap2a_op_addr_connected_waits_then_shows_address_or_line() {
+    use refugium_view::create::walk::SeedScreen;
+    let mut m = imported_example();
+    let l = walk_letter_at_refuge0(&m);
+    let w = m.walk_mut().unwrap();
+    w.set_connected(true);
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "Reading this address from your node."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+    w.set_address_line(0, "mr refused the request.");
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "mr refused the request."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+    w.set_first_address(0, "tb1qfirstaddress");
+    assert!(
+        w.seed_text(SeedScreen::Addr(l, 0))
+            .ends_with("tb1qfirstaddress")
+    );
+    assert_eq!(
+        w.seed_buttons(SeedScreen::Addr(l, 0)),
+        ["Yes, it matches", "No, it is different", "Skip", "Back"]
+    );
+}
+
+/// Gap 2b: "Connect" on the node screen asks the screen for the existing node-connect path;
+/// "Skip" does not.
+#[test]
+fn rw2_gap2b_connect_button_asks_for_the_node_connect_path() {
+    use refugium_view::create::walk::{Screen, WalkRecord};
+    use refugium_view::create::walk_ui::{WalkAction, WalkUi};
+    let mut m = imported_example();
+    let w = m.walk_mut().unwrap();
+    w.set_connected(false);
+    assert_eq!(w.screen(), Screen::Node);
+    let mut ui = WalkUi::new();
+    let buttons = ui.view(w, &[]).buttons;
+    let connect = buttons.iter().position(|b| b == "Connect").unwrap();
+    let skip = buttons.iter().position(|b| b == "Skip").unwrap();
+    assert_eq!(ui.press(w, &[], None, connect), Some(WalkAction::Connect));
+    assert_eq!(w.screen(), Screen::Node, "Connect alone leaves the screen");
+    assert_eq!(ui.press(w, &[], None, skip), None);
+    assert_eq!(w.screen(), Screen::Devices);
+    let _ = WalkRecord::new();
+}
+
+/// Gap 2c: the phone wallet's rows come from the card's phone wallet: none for a card with
+/// none, and a chosen row is the account the record keeps.
+#[test]
+fn rw2_gap2c_phone_rows_come_from_the_card_and_a_row_is_kept() {
+    use refugium_view::create::walk::{Screen, Walk, WalkRecord};
+    use refugium_view::create::walk_ui::WalkUi;
+    let m = imported_example();
+    if m.walk().unwrap().input().hot.is_none() {
+        assert!(
+            m.walk_phone_accounts().is_empty(),
+            "no phone wallet, no rows"
+        );
+    }
+    let mut input = m.walk().unwrap().input().clone();
+    input.hot = Some('P');
+    input.phone_label = Some("Phone".to_owned());
+    input.connected = true;
+    let record = WalkRecord {
+        screen: "phone".to_owned(),
+        ..WalkRecord::new()
+    };
+    let mut w = Walk::resume(input, record);
+    assert_eq!(w.screen(), Screen::Phone);
+    let accounts = vec!["BIP 84: tb1qa".to_owned(), "BIP 86: tb1qb".to_owned()];
+    let mut ui = WalkUi::new();
+    let v = ui.view(&w, &accounts);
+    assert_eq!(v.rows[0].text, "BIP 84: tb1qa");
+    assert_eq!(ui.press(&mut w, &accounts, Some(1), 0), None);
+    assert_eq!(w.record().phone, "matched BIP 86");
+}
+
+/// Gap 2d: the Finish screen's button leaves the walk (the page it led from shows again); the
+/// kept record is unchanged, so a resume opens the walk at its Finish screen.
+#[test]
+fn rw2_gap2d_finish_leaves_the_walk() {
+    use refugium_view::create::walk::{Screen, Walk, WalkRecord};
+    use refugium_view::create::walk_ui::WalkUi;
+    let m = imported_example();
+    let record = WalkRecord {
+        screen: "finish".to_owned(),
+        ..WalkRecord::new()
+    };
+    let mut w = Walk::resume(m.walk().unwrap().input().clone(), record);
+    assert_eq!(w.screen(), Screen::Finish);
+    assert!(!w.is_left());
+    let mut ui = WalkUi::new();
+    let before = w.record().clone();
+    assert_eq!(ui.press(&mut w, &[], None, 0), None);
+    assert!(w.is_left(), "Finish leaves the walk");
+    assert_eq!(
+        *w.record(),
+        before,
+        "the kept record is not changed by leaving"
+    );
+}
+
+/// Gap 2e: an answer is in the kept bytes at once (the autosave writes those bytes).
+#[test]
+fn rw2_gap2e_each_answer_is_kept_at_once() {
+    let mut m = imported_example();
+    let (_, before) = m.walk_bytes().expect("bytes");
+    m.walk_mut().unwrap().skip();
+    let (_, after) = m.walk_bytes().expect("bytes");
+    assert_ne!(before, after, "the answer changed what is kept");
+}

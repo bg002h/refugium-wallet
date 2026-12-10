@@ -5,6 +5,13 @@
 
 use super::walk::{Screen, SeedScreen, Walk};
 
+/// What a press asks of the screen besides what it changed in the walk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WalkAction {
+    /// "Connect" on the node screen: the existing node-connect path runs.
+    Connect,
+}
+
 /// One row of a page (a device row of Signing devices, an account row of the phone wallet).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WalkRowView {
@@ -40,6 +47,15 @@ impl WalkUi {
     #[must_use]
     pub fn new() -> WalkUi {
         WalkUi::default()
+    }
+
+    /// The refuge whose OP-ADDR screen the holder is on (its address is wanted), if any.
+    #[must_use]
+    pub fn address_wanted(&self, w: &Walk) -> Option<usize> {
+        match self.seed_screen(w)? {
+            SeedScreen::Addr(_, k) => Some(k),
+            _ => None,
+        }
     }
 
     /// The seed screen the holder is on, when inside a seed's screens.
@@ -138,19 +154,23 @@ impl WalkUi {
 
     /// Press button `button` of `row` (a row of the page), or of the page when `row` is `None`.
     /// Presses that name nothing on the page do nothing.
-    pub fn press(&mut self, w: &mut Walk, accounts: &[String], row: Option<usize>, button: usize) {
+    pub fn press(
+        &mut self,
+        w: &mut Walk,
+        accounts: &[String],
+        row: Option<usize>,
+        button: usize,
+    ) -> Option<WalkAction> {
         let view = self.view(w, accounts);
-        let Some(label) = (match row {
+        let label = (match row {
             Some(r) => view.rows.get(r).and_then(|r| r.buttons.get(button)),
             None => view.buttons.get(button),
         })
-        .cloned() else {
-            return;
-        };
+        .cloned()?;
         self.notice = None;
         if let Some(s) = self.seed_screen(w) {
             self.press_seed(w, s, &label);
-            return;
+            return None;
         }
         match (w.screen(), row, label.as_str()) {
             (Screen::Devices, Some(r), _) => {
@@ -172,9 +192,12 @@ impl WalkUi {
             }
             (Screen::Phone, Some(_), _) => self.notice = Some(w.answer_phone(None)),
             (_, None, "Skip") => w.skip(),
+            (Screen::Node, None, "Connect") => return Some(WalkAction::Connect),
+            (Screen::Finish, None, _) => w.leave(),
             (_, None, "Done") => w.done(),
             _ => {}
         }
+        None
     }
 
     fn press_device(&mut self, w: &mut Walk, letter: char, label: &str) {

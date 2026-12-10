@@ -45,6 +45,7 @@ mod start;
 pub mod summary;
 pub mod texts;
 pub mod walk;
+pub mod walk_address;
 pub mod walk_ui;
 pub mod warnings;
 
