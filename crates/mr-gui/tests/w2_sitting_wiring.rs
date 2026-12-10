@@ -1518,9 +1518,18 @@ fn run_until(app: &AppWindow, secs: u64, done: impl Fn(&AppWindow) -> bool + 'st
     let inner = done.clone();
     let deadline = Instant::now() + Duration::from_secs(secs);
     let t = Timer::default();
+    // One quit only: the testing backend's loop updates its timers once more after it pops
+    // a queued quit, so under CPU starvation (a 20 ms tick overdue) the callback can fire
+    // again and queue a second quit. It stays in the queue and ends the NEXT event loop
+    // (`settle`) at once, with its job still running: "a job or an mr call did not end".
+    let mut quit = false;
     t.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        if quit {
+            return;
+        }
         let ok = weak.upgrade().is_some_and(|a| inner(&a));
         if ok || Instant::now() > deadline {
+            quit = true;
             slint::quit_event_loop().unwrap();
         }
     });
