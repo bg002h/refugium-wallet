@@ -4773,8 +4773,11 @@ fn offline_sitting_journey() {
                     .starts_with("refugium-result-")
             })
             .unwrap();
-        let result: serde_json::Value =
+        let file: serde_json::Value =
             serde_json::from_slice(&std::fs::read(result_path).unwrap()).unwrap();
+        // RW-2 (architect Q4): the delivered file is the v2 result; `core` holds digest and card.
+        assert_eq!(file["format"], "refugium-offline-result-2");
+        let result = file["core"].clone();
         loop {
             std::fs::copy(dir.join("gui-wallet"), &copy).unwrap();
             let reopened = OpenFile::open(&svc, &copy, Password::new("")).unwrap();
@@ -4803,53 +4806,28 @@ fn offline_sitting_journey() {
         let mut m = CreateModel::new();
         assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         assert!(m.minted().is_none());
-        let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
-        // The holder compares the result check shown on both screens and presses (no typing).
-        let confirm = |m: &mut CreateModel| {
-            assert_eq!(
-                m.read_handback(None),
-                ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
-            );
-            assert_eq!(m.offline_result_check().unwrap(), comparison.trim());
-            m.confirm_offline_result_check();
-        };
-        if layout == "draws" {
-            // Interrupt local publication, then reopen the saved approval and retry.
-            let (input, _) = m.sit_command().unwrap().closing.unwrap();
-            let inventory = input.with_extension("holder-kits.json");
-            let retained = dir.join("original-holders.json");
-            std::fs::rename(&inventory, &retained).unwrap();
-            std::fs::create_dir(&inventory).unwrap();
-            confirm(&mut m);
-            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
-            assert!(m.minted().is_none());
-            assert!(m.plate_states().is_empty());
-            std::fs::remove_dir(&inventory).unwrap();
-            std::fs::rename(retained, inventory).unwrap();
-            m = CreateModel::new();
-            assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
-        }
-        if layout == "brian-liz" {
-            assert!(!m.sibling_tick());
-            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
-            assert!(m.minted().is_none());
-            m.set_sibling_tick(true);
-        }
-        confirm(&mut m);
+        // RW-2 (architect Q4): mr-sitting delivered on this computer and marked the result in the
+        // runtime folder (mr-gui's XDG_RUNTIME_DIR is the work folder), so the import reads it by
+        // itself: no comparison file, no compare, no sibling tick (no seed is Brought).
+        m.set_runtime_dir(Some(dir.clone()));
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         let result: serde_json::Value =
             serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
                 .unwrap();
+        assert_eq!(result["format"], "refugium-offline-result-2");
         assert_eq!(
             m.minted().unwrap().digest,
-            result["digest"].as_str().unwrap()
+            result["core"]["digest"].as_str().unwrap()
         );
-        assert_eq!(m.read_handback(None), ReadOutcome::Read);
-        assert_eq!(m.read_closing_result(), ClosingRead::Pass);
-        assert!(m.read_creator_check());
-        assert!(m.creator_photo_verified());
-        assert!(m.plate_states().values().all(|v| *v != "sheet"));
-        assert!(!m.backups_complete());
+        // OP-OK: "<n> backups in <m> kits", n the receipt's item count.
+        let n = result["receipt"]["items"].as_array().unwrap().len();
+        let banner = m.import_banner().unwrap();
+        assert!(
+            banner.starts_with(&format!(
+                "Every backup of this wallet was read back in the sitting: {n} backups in "
+            )) && banner.contains(" kits."),
+            "{banner}"
+        );
         let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
         let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
         let public = std::fs::read_to_string(dir.join("restored-public.txt")).unwrap();
