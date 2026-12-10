@@ -2909,6 +2909,7 @@ use refugium_view::create::phone::CLOSING_WRITE_AGAIN;
 use refugium_view::create::phone::ClosingRead;
 
 const C_01: &str = "Wallet check before any deposit: not yet done.";
+#[cfg(unix)]
 const C_02: &str = "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
 const C_06: &str =
     "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
@@ -2991,6 +2992,7 @@ fn lines_of(ex: &Ex) -> Vec<String> {
 }
 
 /// The I8 the hot example's Mint must write (W1T §T10.1).
+#[cfg(unix)]
 fn expected_i8(ex: &Ex) -> closing::ClosingIn {
     let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
     let hb_bytes = ex.m.handback_bytes().unwrap().to_vec();
