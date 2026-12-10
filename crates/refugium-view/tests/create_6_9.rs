@@ -847,32 +847,43 @@ fn rv_printed_sitting_commands_use_plan_network() {
         .and_then(|(_, r)| r.split_once(". Type"))
         .map(|(c, _)| c.to_owned())
         .expect("the printed command");
-    let args: Vec<&str> = printed.split(' ').skip(1).collect();
-    let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
-    let out = std::process::Command::new(&bin)
-        .args(&args)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .expect("mr-sitting runs");
-    let err = String::from_utf8_lossy(&out.stderr);
-    assert_ne!(out.status.code(), Some(64), "usage error: {printed}: {err}");
-    assert!(!err.contains("a value is required"), "{printed}: {err}");
+    assert!(printed.starts_with("mr-sitting child "), "{printed}");
+    // mr-sitting is Linux only (the mnemonic-refugium README: "the `mr-sitting` binary (Linux
+    // only)"; it builds on libc, memlock and a pty), so no helper ships for Windows. The spawns
+    // run where it ships (`cfg(unix)`, with MR_SITTING_BIN set by the CI linux job and a missing
+    // binary a failure there); the printed-text assertions run on every platform.
+    #[cfg(unix)]
+    {
+        let args: Vec<&str> = printed.split(' ').skip(1).collect();
+        let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
+        let out = std::process::Command::new(&bin)
+            .args(&args)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .expect("mr-sitting runs");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert_ne!(out.status.code(), Some(64), "usage error: {printed}: {err}");
+        assert!(!err.contains("a value is required"), "{printed}: {err}");
+    }
     let note = refugium_view::create::CreateModel::compare_note("testnet4");
     assert!(
         note.contains("mr-sitting restore-sheet --network testnet --photo"),
         "{note}"
     );
     assert!(!note.contains("testnet4"), "{note}");
-    let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
-    let status = std::process::Command::new(bin)
-        .args(["child", "--network", "testnet", "--help"])
-        .stdout(std::process::Stdio::null())
-        .status()
-        .expect("mr-sitting runs");
-    assert!(
-        status.success(),
-        "mr-sitting child --network testnet --help"
-    );
+    #[cfg(unix)]
+    {
+        let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
+        let status = std::process::Command::new(bin)
+            .args(["child", "--network", "testnet", "--help"])
+            .stdout(std::process::Stdio::null())
+            .status()
+            .expect("mr-sitting runs");
+        assert!(
+            status.success(),
+            "mr-sitting child --network testnet --help"
+        );
+    }
 }
 
 /// 3.3.9 (DS-1, D1, D4, D6, D13, D14, D18): the pages dropped after the hand-back are not
