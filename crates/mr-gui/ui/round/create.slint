@@ -663,7 +663,6 @@ export global CreateBridge {
     in property <string> plate-check-label;
     in property <[CrLine]> plate-start;
     in property <string> plate-command;
-    callback check-plate(string);
     // W2-10 actions 2 and 3: the field's text, judged only on "Check" or Enter.
     in property <string> plate-code-label;
     in property <string> plate-holder-label;
@@ -2332,13 +2331,6 @@ component PlateBlock inherits VerticalLayout {
         if !p.done: VerticalLayout {
             spacing: Theme.sp-8;
             SelectableNotice { text: p.warning; }
-            HorizontalLayout {
-                alignment: start;
-                IceButton {
-                    label: CreateBridge.plate-check-label;
-                    clicked => { CreateBridge.check-plate(p.id); }
-                }
-            }
             DetailsButton {
                 open: root.alternate-plate == p.id;
                 show-label: "Enter a verify code or holder confirmation";

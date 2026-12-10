@@ -2157,7 +2157,6 @@ fn w2_texts_unique() {
         ("W2-SI-04", tx::W2_SI_04.into()),
         // RW-2: W2-SI-05 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-SI-06", tx::W2_SI_06.into()),
-        ("W2-SI-07", tx::W2_SI_07.into()),
         // RW-2: W2-SI-08 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-HB-01", tx::W2_HB_01.into()),
         ("W2-HB-02", tx::W2_HB_02.into()),
@@ -5046,6 +5045,11 @@ fn rv_sitting_page_texts_new_w2_si() {
     assert_eq!(tx::W2_SI_08, SPEC_SI_08);
     let ex = example();
     assert_eq!(ex.m.sitting_section(&idle_node()).unwrap().body, SPEC_SI_01);
+    // Spec 3.1 line 220: W2_SI_07 (verify code) is removed with the per-plate checks.
+    assert!(
+        !include_str!("../src/create/texts.rs").contains("W2_SI_07"),
+        "W2_SI_07 is kept"
+    );
 }
 
 /// Pw17 (4.1): the approval's format is `-2` and no text plan file is written.

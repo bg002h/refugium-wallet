@@ -908,9 +908,6 @@ pub const W2_SI_04: &str =
 pub const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 /// W2-SI-06 (body).
 pub const W2_SI_06: &str = "Press Enter to close this window.";
-/// W2-SI-07 (body).
-pub const W2_SI_07: &str =
-    "The check started in a terminal window. Type its verify code here when it shows one.";
 /// W2-SI-08 (body).
 pub const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 /// W2-HB-01 (warning).

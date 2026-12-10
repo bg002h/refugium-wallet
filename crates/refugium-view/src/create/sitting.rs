@@ -16,7 +16,7 @@ use super::run::{self, Called, CreateApi, PathCall, PathDone};
 use super::{
     ClearedNotice, CreateModel, Entry, PATH_LINE_PREFIX, W2_HB_01, W2_HB_02, W2_HB_03, W2_HB_04,
     W2_HB_05, W2_HB_06, W2_HB_W1, W2_L_01, W2_L_02, W2_L_03, W2_S_07, W2_SI_01, W2_SI_02, W2_SI_03,
-    W2_SI_04, W2_SI_05, W2_SI_07, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT,
+    W2_SI_04, W2_SI_05, W2_SI_08, W2_V_01, W2_V_02, W2_V_03, W2_V_04, W2_V_04_HINT,
     W2_V_05, W2_V_06, W2_V_07, W2_X_01, W2_X_02, W2_X_03, W2_X_04, W2_X_05, menu, seats,
 };
 use crate::mr_panel::Shown;
@@ -1104,14 +1104,6 @@ impl CreateModel {
         Some(StartText {
             lines: vec![lead.to_owned()],
             command: Some(command),
-        })
-    }
-
-    /// W2-SI-07 with the command: the check's terminal started.
-    pub fn verify_started_text(&self, plate: Plate) -> Option<StartText> {
-        Some(StartText {
-            lines: vec![W2_SI_07.to_owned()],
-            command: Some(self.verify_command(plate)?.quoted_text()),
         })
     }
 

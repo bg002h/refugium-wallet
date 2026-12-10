@@ -327,15 +327,8 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             let ctl = &mut *guard;
             while let Ok((plate, l)) = ctl.sit.launch_rx.try_recv() {
                 let warn = matches!(l, Launch::EndedEarly(_) | Launch::SpawnError(_));
-                match plate {
-                    None => {
-                        ctl.sit.start =
-                            sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
-                    }
-                    Some(p) => {
-                        ctl.sit.check =
-                            sitting_spawn::shown_after_check(&ctl.model, p, &l).map(|t| (t, warn));
-                    }
+                if plate.is_none() {
+                    ctl.sit.start = sitting_spawn::shown_after(&ctl.model, &l).map(|t| (t, warn));
                 }
             }
         }
@@ -389,12 +382,6 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     b.on_check_holder(move |id, typed| {
         field_check(&c, id.as_str(), typed.as_str(), false);
         redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_check_plate(move |id| {
-        if let (Some(app), Some(plate)) = (w.upgrade(), plate_of(id.as_str())) {
-            check(&app, &c, plate);
-        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_confirm_result_check(move || {
@@ -922,62 +909,6 @@ fn plate_id(p: Plate) -> String {
         Plate::Root => "root".to_owned(),
         Plate::Key(l) => l.to_string(),
         Plate::Hot => "hot".to_owned(),
-    }
-}
-
-/// "Check this plate" (§W2-10): the files, then `mr-sitting verify` as `sit` is started.
-fn check(app: &AppWindow, c: &Shared, plate: Plate) {
-    c.borrow_mut().sit.check = None;
-    let prepared = c.borrow().model.prepare_check(plate);
-    let cmd = match prepared {
-        Ok(cmd) => cmd,
-        Err(text) => {
-            if !text.is_empty() {
-                c.borrow_mut().sit.check = Some((
-                    StartText {
-                        lines: vec![text],
-                        command: None,
-                    },
-                    true,
-                ));
-            }
-            redraw(&app.as_weak(), c);
-            return;
-        }
-    };
-    let (platform, env, tx) = {
-        let ctl = c.borrow();
-        (
-            ctl.model.platform(),
-            ctl.sit.env.clone(),
-            ctl.sit.launch_tx.clone(),
-        )
-    };
-    if platform == Platform::Other {
-        let mut ctl = c.borrow_mut();
-        let shown = ctl.model.verify_start_text(
-            plate,
-            Found {
-                terminal: false,
-                mr_sitting: false,
-            },
-        );
-        ctl.sit.check = shown.map(|t| (t, false));
-        drop(ctl);
-        redraw(&app.as_weak(), c);
-        return;
-    }
-    let args = cmd.args();
-    let started = worker::mr_call(
-        app,
-        move || sitting_spawn::launch_args(&env, &args),
-        move |app: &AppWindow, l| {
-            let _ = tx.send((Some(plate), l));
-            app.global::<CreateBridge>().invoke_sitting_launched();
-        },
-    );
-    if let Err(e) = started {
-        diag!("check not started: {e:?}");
     }
 }
 
