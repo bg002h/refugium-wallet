@@ -204,6 +204,13 @@ class Walk:
                 self.fail(f"asked to type {named}'s plate, which was never shown on screen")
             p.paste(self.plates[named] + "\n")
             p.keys("Enter")
+            # One prompt, one answer: the typed words keep the prompt on screen until the check
+            # answers, and a second paste would land in the passphrase prompt.
+            end = time.monotonic() + 20
+            while time.monotonic() < end and not re.search(
+                r"MATCHED|its passphrase, as|DID NOT|COULD NOT", "\n".join(p.lines())
+            ):
+                time.sleep(0.1)
 
         def scanned(_t):
             p.paste(self.items[self.shown])
@@ -245,6 +252,7 @@ class Walk:
             (r"Type the passphrase for (?:root \d+|key [A-Z]) \(empty for none; hidden\)", enter),
             (r"The sheet did not read back", self.sheet_failed),
             (r"Still needed: [^\n]*\. Matched \d+ seed", self.sheet_add_missing),
+            (r"Still needed: recovery metadata part", self.sheet_rescan),
             (r"Press Enter to deliver the wallet\.", enter),
             (r"Keep this screen open until the desktop shows the wallet", done),
             (r"press Enter to go on|Press Enter to (check the wallet|continue)", enter),
@@ -296,11 +304,25 @@ class Walk:
                 break
             time.sleep(0.2)
 
+    def sheet_rescan(self, _text):
+        # The photo decoder reads a scale-dependent subset of the dense QR codes, and the page
+        # prints recovery metadata only as QR codes: photograph the page again at another scale.
+        self.rescans = getattr(self, "rescans", 0) + 1
+        if self.rescans > 4:
+            self.fail("the recovery metadata did not read back at any scale")
+        density = (600, 350, 520, 300)[self.rescans - 1]
+        out = self.work / f"creator-{density}.png"
+        self.rasterize(self.sheet_path, out, density)
+        self.pane.paste(str(out))
+        self.pane.keys("Enter")
+
     def sheet_add_missing(self, text):
         # The photo decoder (rqrr) reads a scale-dependent subset of a dense sheet. The screen
         # says what is still needed and asks for more scans: type that record from the printed
         # page, as a holder with a damaged QR would, then a blank line checks every record.
         needed = re.findall(r"Still needed: ([^\n]*?)\. Matched", text)[-1]
+        if "recovery metadata" in needed:
+            return self.sheet_rescan(text)
         page = re.sub(r"<[^>]*>", "\n", self.sheet_path.read_text())
         for name in re.split(r", | and ", needed):
             m = re.search(re.escape(name) + r" · [^\n]*\n\s*(ms1[0-9a-z]+)", page)
@@ -322,7 +344,7 @@ class Walk:
         self.pane.keys("Enter")
 
     @staticmethod
-    def rasterize(html, out):
+    def rasterize(html, out, density=450):
         text = html.read_text()
         svg = re.search(r"<svg.*?</svg>", text, re.S)
         if not svg:
@@ -330,7 +352,7 @@ class Walk:
         svg_file = out.with_suffix(".svg")
         svg_file.write_text(svg[0])
         sp.run(
-            ["magick", "-background", "white", "-density", "450", str(svg_file),
+            ["magick", "-background", "white", "-density", str(density), str(svg_file),
              "-bordercolor", "white", "-border", "40", str(out)],
             check=True,
         )
