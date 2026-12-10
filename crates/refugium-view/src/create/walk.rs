@@ -772,7 +772,7 @@ impl Walk {
                 } else if let Some(n) = self.seed(l).and_then(|s| s.root) {
                     let net = &self.input.network;
                     format!(
-                        "Seed {l} grows from root {n}, and root {n}'s plate is never loaded on a device. On the offline computer, run mr-sitting child --network {net} --letters {l}, type root {n}'s plate when it asks, and root {n}'s passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one."
+                        "Seed {l} grows from root {n}, and root {n}'s plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root {n}'s plate when it asks, and root {n}'s passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one."
                     )
                 } else {
                     format!(

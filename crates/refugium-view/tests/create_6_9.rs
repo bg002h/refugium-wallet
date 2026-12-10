@@ -371,7 +371,7 @@ fn rv_open_load_and_register_texts() {
     );
     assert_eq!(
         w.seed_text(SeedScreen::Load('C')),
-        "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run mr-sitting child --network signet --letters C, type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
+        "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
     );
     assert_eq!(
         w.seed_text(SeedScreen::Reg('A', 1)),
@@ -828,18 +828,35 @@ fn rv_walk_ui_buttons_answer_the_walk() {
 /// note print `--network testnet`, never `testnet4`, and the printed flag is one mr-sitting takes.
 #[test]
 fn rv_printed_sitting_commands_use_plan_network() {
-    let mut root_seed = wseed('A', "Ann");
+    let mut root_seed = wseed('B', "Ann");
     root_seed.root = Some(1);
-    let r = wrefuge("Savings", "A", vec![wpath(&[&[0]], false)]);
+    let r = wrefuge("Savings", "B", vec![wpath(&[&[0]], false)]);
     let mut input = winput(vec![root_seed], vec![r]);
     input.network = "testnet".to_owned();
     let w = Walk::new(input);
-    let t = w.seed_text(SeedScreen::Load('A'));
+    let t = w.seed_text(SeedScreen::Load('B'));
     assert!(
-        t.contains("mr-sitting child --network testnet --letters A,"),
+        t.contains("run: mr-sitting child --network testnet --letters B. Type root 1's plate"),
         "{t}"
     );
     assert!(!t.contains("testnet4"), "{t}");
+    // s2 M-4: the printed command runs as printed (it stands alone before its full stop): the
+    // arguments parse (a usage error is exit 64), and it goes on to ask for the root.
+    let printed = t
+        .split_once("run: ")
+        .and_then(|(_, r)| r.split_once(". Type"))
+        .map(|(c, _)| c.to_owned())
+        .expect("the printed command");
+    let args: Vec<&str> = printed.split(' ').skip(1).collect();
+    let bin = std::env::var("MR_SITTING_BIN").unwrap_or_else(|_| "mr-sitting".to_owned());
+    let out = std::process::Command::new(&bin)
+        .args(&args)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("mr-sitting runs");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_ne!(out.status.code(), Some(64), "usage error: {printed}: {err}");
+    assert!(!err.contains("a value is required"), "{printed}: {err}");
     let note = refugium_view::create::CreateModel::compare_note("testnet4");
     assert!(
         note.contains("mr-sitting restore-sheet --network testnet --photo"),
