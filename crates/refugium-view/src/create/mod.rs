@@ -27,7 +27,6 @@ mod backups;
 pub mod cards;
 mod draft;
 pub mod finish;
-pub mod first_address;
 mod keys;
 pub mod kits;
 pub mod late;
@@ -38,7 +37,6 @@ pub mod phone;
 mod preset_set;
 pub mod public_kit;
 pub mod refusal;
-pub mod register;
 pub mod replay;
 pub mod run;
 pub mod seats;
@@ -46,6 +44,10 @@ pub mod sitting;
 mod start;
 pub mod summary;
 pub mod texts;
+pub mod walk;
+pub mod walk_address;
+pub mod walk_registration;
+pub mod walk_ui;
 pub mod warnings;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -65,9 +67,6 @@ pub use overview::{CheckItem, DELETE_LAST_REASON, GoesTo, RefugeRow, StartFrom};
 
 /// The Create draft's schema number (refuges live in the draft's plane; unchanged).
 pub const DRAFT_SCHEMA: u64 = draft::SCHEMA;
-pub use register::{
-    RefugeChoice, RegisterView, Registration, RegistrationFile, SeatView, TickView,
-};
 pub use replay::{MintReplay, ReplayCall, ReplayDone, run_replay};
 pub use run::{
     CreateApi, MintCall, MintDone, NETWORK, PathCall, PathDone, RealApi, run_mint, run_path_call,
@@ -340,32 +339,6 @@ pub struct Step5 {
     pub other_lines: Vec<String>,
     /// Build my own's closing line (T-CE-42); none on the Preset entry.
     pub closing_line: Option<&'static str>,
-    /// mr's card check, before engraving (C9-3 item 7); none when mr printed no card-check line.
-    pub card_check: Option<CardCheck>,
-}
-
-/// Step 5's card check (C9-3 item 7): mr's card-check line (errata E101), mr's role table and
-/// T-CE-53 as step 7's row shows them, and a tick that opens Engrave.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CardCheck {
-    /// T-CE-54.
-    pub heading: &'static str,
-    /// mr's line, verbatim, without its `  - ` prefix.
-    pub line: String,
-    /// mr's role table ([`late::role_table`]).
-    pub role_table: Vec<String>,
-    /// [`late::card_check_note`] of the line.
-    pub note: &'static str,
-    /// Ticked; always on a live setup.
-    pub ticked: bool,
-    /// Whether the tick can be pressed: not on a live setup (re-review 2 M1).
-    pub enabled: bool,
-    /// Why it cannot: T-CE-25 on a live setup.
-    pub reason: Option<&'static str>,
-    /// The tick's label, T-CE-55.
-    pub tick_label: &'static str,
-    /// The tick's accessible name: "<the line>, <T-CE-55>".
-    pub tick_name: String,
 }
 
 /// A consent tick offered at step 4, in Advanced.
@@ -674,9 +647,9 @@ struct Minted {
     creator_letters: Option<(Option<char>, Option<char>)>,
     /// The clock (Unix seconds) the Mint's request was built with (the replay record's).
     now: u64,
-    /// What steps 6 and 7 keep for this card (C9-3 item 6: a new Mint starts it empty).
+    /// What the finalizer keeps for this card (the plate-list state: MD1 choice).
     late: late::Late,
-    /// Step 6's list, built once per card (cleared when the card's plate lines or the plate
+    /// The plate list, built once per card (cleared when the card's plate lines or the plate
     /// source change).
     rows: std::cell::RefCell<Option<Result<Vec<late::EngraveGroup>, String>>>,
     inventory_id: std::cell::OnceCell<(String, usize)>,
@@ -739,19 +712,15 @@ pub struct CreateModel {
     named: [bool; 5],
     latest_names_consent: bool,
     minted: Option<Minted>,
-    /// Where step 6 gets each seat's plate (C9-4 item 2); the default calls mr.
+    /// Where the plate list gets each seat's plate; the default calls mr.
     plate_source: std::sync::Arc<dyn late::PlateSource>,
-    /// How step 7 picks its ranges (C9-5 item 4); the default is the OS random source.
-    range_picker: std::sync::Arc<dyn late::RangePicker>,
     /// Whether the finish's run stands at Watching (set by the screen before it draws, C9-8).
     run_watching: bool,
     /// Whether Restore holds the finish's inputs, so Create's finish block shows the wallet-file
     /// question's buttons below (set by the screen before it draws; fold rw181 I-1).
     finish_holds: bool,
-    /// The epoch seam of step 8 (C9-6 item 8); the default calls mr.
-    epoch_api: register::EpochApi,
-    /// The `api::export` seam of step 9's job; the default calls mr.
-    export_api: first_address::ExportApi,
+    /// The open saved file's name (what T2 prints), empty with none (set by the screen).
+    open_file: String,
     /// A change cleared a Minted card; reset by the next Minted (the rail's
     /// step 4 needs attention meanwhile).
     mint_cleared: bool,
@@ -854,13 +823,9 @@ impl CreateModel {
             latest_names_consent: false,
             minted: None,
             plate_source: std::sync::Arc::new(late::MrPlates),
-            range_picker: std::sync::Arc::new(late::OsPicker),
             run_watching: false,
             finish_holds: false,
-            epoch_api: register::EpochApi(std::sync::Arc::new(crate::balance::RealAddressApi)),
-            export_api: first_address::ExportApi(std::sync::Arc::new(
-                crate::restore::check::RealApi,
-            )),
+            open_file: String::new(),
             mint_cleared: false,
             shown: None,
             refused: None,
@@ -1205,7 +1170,7 @@ impl CreateModel {
     pub fn bar_labels(&self, n: u8) -> (Option<String>, Option<String>) {
         (
             (2..=6).contains(&n).then(|| menu::back_label(n - 1)),
-            [1, 2, 3, 4, 6]
+            [1, 2, 3, 4]
                 .contains(&n)
                 .then(|| menu::continue_label(n + 1)),
         )
@@ -1689,7 +1654,7 @@ impl CreateModel {
         p: menu::path::PathId,
         text: &str,
     ) -> Result<(), &'static str> {
-        if self.editor != Some(p) || self.is_live() {
+        if self.editor != Some(p) {
             return Err("Reopen the path editor.");
         }
         let path = self
@@ -3333,18 +3298,13 @@ impl CreateModel {
                     && (!self.needs_wallet_sitting() || self.retained_offline_approval().is_some())
             }
             6 => self.step_open(5) && self.minted.is_some(),
-            _ => n > 6 && n <= 10 && self.step_done(n - 1),
+            _ => false,
         }
     }
 
-    /// The first of steps 6 to 9: step 6 (preset) or step 7 (Build my own).
-    fn first_late(&self) -> u8 {
-        7
-    }
-
-    /// The last step of the rail: 9, or 10 for Build my own.
+    /// The last step of the rail: 6, Open (DS-1).
     fn last_step(&self) -> u8 {
-        10
+        6
     }
 
     /// Whether step `n` is done (C9-3 item 2). Steps before the first of steps 6 to 9 use the
@@ -3352,36 +3312,12 @@ impl CreateModel {
     /// once a card is Minted; each of steps 6 to 9 is done when its own rule (`late_done`)
     /// holds and the step before it is done, so the last step done means every step is.
     fn step_done(&self, n: u8) -> bool {
-        let first = self.first_late();
-        if n >= first {
-            self.late_done(n) && self.step_done(n - 1)
-        } else if n + 1 == first {
-            // C9-3 item 7: mr's card check is ticked before any engraving.
-            self.minted.is_some() && self.step_open(n) && self.card_check_done()
+        if n >= self.last_step() {
+            // The Open step: the import has made the card (spec 3.3.7).
+            self.minted.is_some()
         } else {
             self.rail_status(n) == RailStatus::Done
         }
-    }
-
-    /// Whether one of steps 6 to 9 (step `n`, 6 to 10 by entry) is done by its own rule.
-    fn late_done(&self, n: u8) -> bool {
-        match n - self.first_late() {
-            0 => self.engrave_done(),
-            1 => self.closing_done(),
-            2 => self.register_done(),
-            3 => self.first_address_done(),
-            _ => false,
-        }
-    }
-
-    /// Why step `n`, one of steps 6 to 9, is locked: T-CE-40 with the rail title of the first
-    /// step before it that is not done (C9-3 item 2). `None` for a step that opens.
-    fn locked_reason(&self, n: u8) -> Option<String> {
-        if n < self.first_late() || self.step_open(n) {
-            return None;
-        }
-        let first = (1..n).find(|m| !self.step_done(*m))?;
-        Some(fill(LOCKED_STEP, &[("<step>", self.step_title(first))]))
     }
 
     /// Open step `n`, when it can be opened.
@@ -3391,14 +3327,6 @@ impl CreateModel {
                 self.sitting.advance_after_read = false;
             }
             self.current = n;
-            if n == self.first_late() + 1 {
-                // C9-5 item 4: the ranges are chosen when step 7 first opens for the card.
-                self.ensure_spot();
-            }
-            if n == self.first_late() + 2 {
-                // C9-6 item 8: e is computed when step 8 first opens for the card.
-                self.ensure_epoch();
-            }
             if n == self.seat_step() {
                 // The cleared-keys notice shows until the seat step is next opened.
                 self.cleared = None;
@@ -3420,20 +3348,17 @@ impl CreateModel {
                 title: self.step_title(n),
                 open: self.step_open(n),
                 current: self.current == n,
-                reason: self.locked_reason(n),
+                reason: None,
             })
             .collect()
     }
 
     /// Step `n`'s rail title for this entry.
     fn step_title(&self, n: u8) -> &'static str {
-        if n == 5 && self.needs_wallet_sitting() {
-            return "Sitting";
-        }
-        if n == self.first_late() && self.has_copy_checks() {
-            return "Backup status";
-        }
-        menu::BMO_STEP_TITLES[usize::from(n - 1)]
+        menu::BMO_STEP_TITLES
+            .get(usize::from(n - 1))
+            .copied()
+            .unwrap_or_default()
     }
 
     /// A reached step's status (§8.3 "The rail", P-19): step 1 done while a
@@ -3443,17 +3368,6 @@ impl CreateModel {
     /// Minted, needing attention from a change that cleared a Minted card
     /// until the next Minted. Steps that cannot be opened have none.
     fn rail_status(&self, n: u8) -> RailStatus {
-        if n >= self.first_late() {
-            // Steps 6 to 9 are done, or need attention, or have no status (C9-3 item 2).
-            let l = n - self.first_late();
-            return if self.step_done(n) {
-                RailStatus::Done
-            } else if (l <= 1 && self.misengraved()) || (l == 2 && self.register_refused()) {
-                RailStatus::Attention
-            } else {
-                RailStatus::None
-            };
-        }
         // Step 1 is done while a card is chosen; the later statuses
         // arrive with their groups (S4-2).
         match n {
@@ -3482,10 +3396,6 @@ impl CreateModel {
 
     /// Step `n`'s page title (§8.3 "Each step's page", P-6).
     pub fn page_title(&self, n: u8) -> &'static str {
-        if n >= self.first_late() && n <= self.last_step() {
-            // C9-3 item 4: the page title of steps 6 to 9 is the rail title.
-            return self.step_title(n);
-        }
         let titles: &[&'static str] = &menu::BMO_PAGE_TITLES;
         titles
             .get(usize::from(n).wrapping_sub(1))
@@ -3495,21 +3405,6 @@ impl CreateModel {
 
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
-        if n >= self.first_late() && n <= self.last_step() {
-            return match n - self.first_late() {
-                0 if self.has_copy_checks() => {
-                    "The offline sitting checks each physical copy. Its results appear here as you work."
-                }
-                0 => ENGRAVE_INTRO,
-                1 if self.has_copy_checks() => {
-                    "Finish the remaining custody and wallet checks before the first deposit."
-                }
-                1 => CLOSING_INTRO,
-                2 => REGISTER_INTRO,
-                3 => FIRST_ADDRESS_INTRO,
-                _ => "",
-            };
-        }
         let i = usize::from(n).wrapping_sub(1);
         if self.entry == Entry::BuildMyOwn {
             // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
@@ -3517,7 +3412,6 @@ impl CreateModel {
                 2 => menu::BMO_INTRO_2,
                 3 => menu::BMO_INTRO_3,
                 5 => menu::BMO_INTRO_5,
-                6 => menu::BMO_INTRO_6,
                 4 => PAGE_INTROS[i - 1],
                 1 => PAGE_INTROS[0],
                 _ => "",
@@ -3549,8 +3443,7 @@ impl CreateModel {
         // Build my own's steps 4 to 6 act as today's steps 3 to 5 (S4-2).
         let nx = |k: u8| next(if bmo && k >= 4 { k + 1 } else { k });
         let q = if bmo && n >= 4 { n - 1 } else { n };
-        let first_late = self.first_late();
-        let mut save_secondary = None;
+        let save_secondary = None;
         let (primary, mint_secondary, reason) = match q {
             _ if n == self.seat_step() && self.needs_wallet_sitting() => {
                 if self.retained_offline_approval().is_some() {
@@ -3610,42 +3503,6 @@ impl CreateModel {
                 } else {
                     (Some(mint(&gate)), None, gate.reason)
                 }
-            }
-            // C9-3 item 3: "Continue to Engrave" is the primary and the Save of "What each
-            // kit gets" (R-7) is the secondary left of it, its gate and reason Save's.
-            _ if n + 1 == first_late => {
-                let gate = self.save_gate();
-                save_secondary = Some(BarButton {
-                    label: self.save_label().to_owned(),
-                    opens: None,
-                    enabled: gate.enabled,
-                });
-                let cont = next(first_late);
-                let reason = if cont.enabled {
-                    gate.reason
-                } else if self.minted.is_some() && !self.card_check_done() {
-                    // Save's own reason first: the bar has one reason line.
-                    gate.reason.or_else(|| {
-                        Some(
-                            if self.paper_backups() {
-                                "Complete the card check above before continuing."
-                            } else {
-                                CARD_CHECK_FIRST
-                            }
-                            .to_owned(),
-                        )
-                    })
-                } else {
-                    Some(MINT_FIRST.to_owned())
-                };
-                (Some(cont), None, reason)
-            }
-            // Steps 6 to 8 (7 to 9): "Continue to <next>", enabled when this step is done,
-            // else disabled with T-CE-40 naming this step. The last step's button is T-EN-01.
-            _ if n >= first_late && n < self.last_step() => {
-                let cont = next(n + 1);
-                let reason = (!cont.enabled).then(|| fill(LOCKED_STEP, &[("<step>", title(n))]));
-                (Some(cont), None, reason)
             }
             // The last step's primary is T-EN-01 (C9-8): enabled exactly while the ready note shows.
             _ if n == self.last_step() => {
@@ -3841,9 +3698,6 @@ impl CreateModel {
     /// not while a Mint job runs, with its line; while any other job runs,
     /// or none, they may.
     pub fn inputs_gate(&self, node: &Node) -> Gate {
-        if self.is_live() {
-            return Gate::off(LIVE_NOTE);
-        }
         match node.running() {
             Some(refugium_node::job::JobKind::Mint) => {
                 Gate::off(refugium_node::job::JobKind::Mint.line())
@@ -3937,9 +3791,6 @@ impl CreateModel {
     /// first-word check unticked [D24-E25]; a seat without a key record or
     /// a node not Synced ("Mint waits for …").
     pub fn mint_gate(&self, node: &Node) -> Gate {
-        if self.is_live() {
-            return Gate::off(LIVE_NOTE);
-        }
         // W2-9: a sitting seed with no hand-back read (or a stale one) waits, before
         // today's reasons.
         if self.waits_for_handback() {
@@ -4500,9 +4351,6 @@ impl CreateModel {
         if node.state() != &NodeState::Synced {
             return Gate::off(crate::restore::check_waits(node.state().name()));
         }
-        if self.entry == Entry::BuildMyOwn && !self.exchange_complete() {
-            return Gate::off(T_EN_03.to_owned());
-        }
         Gate::on()
     }
 
@@ -4879,73 +4727,10 @@ impl CreateModel {
             mk_note: MK_ENCODE_NOTE,
             other_lines: k.other_lines,
             closing_line: (self.entry == Entry::BuildMyOwn).then_some(menu::KITS_CLOSING_LINE),
-            card_check: self.card_check_line().map(|original| {
-                let line = if paper {
-                    late::paper_checklist_line(&original)
-                } else {
-                    original
-                };
-                let tick = if paper {
-                    "I checked the paper card against my plan or original kit digest"
-                } else {
-                    CARD_CHECK_TICK
-                };
-                CardCheck {
-                    heading: if paper {
-                        "Check the paper card"
-                    } else {
-                        CARD_CHECK_HEADING
-                    },
-                    role_table: late::role_table(out),
-                    note: if paper {
-                        PAPER_CARD_CHECK_NOTE
-                    } else {
-                        late::card_check_note(&line)
-                    },
-                    ticked: m.late.card_checked || m.late.live,
-                    enabled: !m.late.live,
-                    reason: m.late.live.then_some(LIVE_NOTE),
-                    tick_label: tick,
-                    tick_name: format!("{line}, {tick}"),
-                    line,
-                }
-            }),
         })
     }
 }
 
 fn same_card(v: &MintedView, c: &MintedCard) -> bool {
     v.set_id == c.set_id && v.digest == c.digest && v.strings == c.strings
-}
-
-impl CreateModel {
-    /// mr's card-check line of the Minted card's closing checklist (errata E101), without its
-    /// `  - ` prefix; none with no card or no such line.
-    fn card_check_line(&self) -> Option<String> {
-        let m = self.minted.as_ref()?;
-        late::closing_rows(&m.stdout)
-            .0
-            .into_iter()
-            .find(|l| late::is_card_check(l))
-    }
-
-    /// Whether step 5's card check is done (C9-3 item 7): ticked, the setup live (a live
-    /// setup's steps 1 to 5 cannot change, re-review 2 M1), or mr printed none.
-    fn card_check_done(&self) -> bool {
-        self.minted
-            .as_ref()
-            .is_some_and(|m| m.late.card_checked || m.late.live)
-            || self.card_check_line().is_none()
-    }
-
-    /// Tick or untick step 5's card check (T-CE-55). Ignored with no card, no card-check line,
-    /// or a live setup.
-    pub fn set_card_checked(&mut self, on: bool) {
-        if self.card_check_line().is_none() || self.is_live() {
-            return;
-        }
-        if let Some(m) = self.minted.as_mut() {
-            m.late.card_checked = on;
-        }
-    }
 }

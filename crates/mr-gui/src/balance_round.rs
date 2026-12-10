@@ -83,8 +83,11 @@ struct Ctl {
     /// W2-V-07: the warnings of the open file's saved minted items for a card (§W2-10
     /// "Receive"); display only.
     warns: Warns,
-    /// C9-8 item 6: why every hand-out on a card waits for Create's step 9; none when it does not.
-    waits: Waits,
+    /// The limit on Receive (spec 3.3.8, D8, D9): a card's strings and a refuge to what limits
+    /// the refuge's hand-out to its first address; none when nothing does.
+    limits: Limits,
+    /// The note of the Receive read started last while its limit held; shown beside its address.
+    recv_note: Option<refugium_view::create::walk::ReceiveNote>,
     /// The wallet whose opening with Receive pressed already started its hand-out (SP-9).
     auto_done: Option<(usize, u64)>,
 }
@@ -102,7 +105,7 @@ pub fn set_test_api(api: Option<Arc<dyn AddressApi>>) {
 }
 
 /// The address API a window uses: the real one, or (debug builds) the test's.
-fn api_in_use() -> Arc<dyn AddressApi> {
+pub(crate) fn api_in_use() -> Arc<dyn AddressApi> {
     #[cfg(debug_assertions)]
     if let Some(a) = TEST_API.with(|t| t.borrow().clone()) {
         return a;
@@ -113,9 +116,10 @@ fn api_in_use() -> Arc<dyn AddressApi> {
 /// The Receive warnings hook: a card's strings to W2-V-07's lines.
 pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 
-/// The Receive wait hook (C9-8 item 6): a card's strings to T-CE-40's reason while its Create
-/// item's step 9 is not done.
-pub type Waits = Rc<dyn Fn(&[String]) -> Option<String>>;
+/// The Receive limit hook (spec 3.3.8): a card's strings and a refuge to what limits Receive
+/// to the refuge's first address (its note), none once the walk lifts the limit.
+pub type Limits =
+    Rc<dyn Fn(&[String], usize, u64) -> Option<refugium_view::create::walk::ReceiveNote>>;
 
 type Shared = Rc<RefCell<Ctl>>;
 
@@ -138,7 +142,7 @@ pub fn install(
     restore: RestoreHandle,
     clock: Rc<dyn MonotonicClock>,
     warns: Warns,
-    waits: Waits,
+    limits: Limits,
 ) {
     let (read_tx, read_rx) = channel();
     let (recv_tx, recv_rx) = channel();
@@ -173,7 +177,8 @@ pub fn install(
         act_save_message: String::new(),
         act_drawn: None,
         warns,
-        waits,
+        limits,
+        recv_note: None,
         auto_done: None,
     }));
     let b = app.global::<BalanceBridge>();
@@ -602,12 +607,7 @@ fn action_save(app: &AppWindow, c: &Shared, replace: bool) {
 }
 
 /// Push step 1's or step 2's view into `ActionBridge`.
-fn refresh_action(
-    app: &AppWindow,
-    v: Option<&ActionView>,
-    drawn: &mut Option<Panel>,
-    wait: Option<&str>,
-) {
+fn refresh_action(app: &AppWindow, v: Option<&ActionView>, drawn: &mut Option<Panel>) {
     let a = app.global::<ActionBridge>();
     a.set_has_view(v.is_some());
     let Some(v) = v else { return };
@@ -677,16 +677,8 @@ fn refresh_action(
     }
     a.set_has_fold(v.fold.is_some());
     a.set_fee_note(v.fee_note.clone().unwrap_or_default().into());
-    // C9-8 item 6: Move forward's target is a hand-out of the Refugium, so it waits too.
-    let waits_here = wait.filter(|_| v.title == refugium_view::action::MOVE_TITLE);
-    a.set_continue_enabled(v.cont.enabled && waits_here.is_none());
-    a.set_continue_reason(
-        waits_here
-            .map(str::to_owned)
-            .or_else(|| v.cont.reason.clone())
-            .unwrap_or_default()
-            .into(),
-    );
+    a.set_continue_enabled(v.cont.enabled);
+    a.set_continue_reason(v.cont.reason.clone().unwrap_or_default().into());
     let block = v.block.as_ref();
     a.set_has_block(block.is_some());
     a.set_block_heading(
@@ -1283,7 +1275,7 @@ fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: Re
         ctl.restore
             .with_model(|r| node.with(|n, _| model.begin_receive_wallet(r, n, k, e, start)))
     };
-    let call = match begun {
+    let mut call = match begun {
         Ok(call) => call,
         Err(g) => {
             diag!("Receive read not started: {:?}", g.reason);
@@ -1292,6 +1284,16 @@ fn start_receive_wallet(app: &AppWindow, c: &Shared, k: usize, e: u64, start: Re
             return;
         }
     };
+    // The walk's limit (3.3.8, D8, D9): while it holds the read hands out index 0 only.
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let card = ctl.restore.with_model(|r| r.card_values());
+        ctl.recv_note = (ctl.limits)(&card, k, e);
+        if ctl.recv_note.is_some() {
+            call.pin_first();
+        }
+    }
     let (node, tx, api) = {
         let ctl = c.borrow();
         (ctl.node.clone(), ctl.recv_tx.clone(), ctl.api.clone())
@@ -1411,7 +1413,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let act_drawn = &mut ctl.act_drawn;
     let action = &ctl.action;
     let warns = ctl.warns.clone();
-    let waits = ctl.waits.clone();
+    let note = ctl.recv_note.clone();
     let s = app.global::<SendBridge>();
     s.set_save_open(ctl.save_open);
     s.set_save_ask_replace(ctl.ask_replace);
@@ -1448,7 +1450,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             let card = r.card_values();
-            let wait = waits(&card);
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
@@ -1456,7 +1457,6 @@ fn refresh(app: &AppWindow, c: &Shared) {
                 let sb = app.global::<crate::ui::ShellBridge>();
                 let on = sb.get_receive_pressed()
                     && ctl_auto_done != Some((k, e))
-                    && wait.is_none()
                     && model.receive_gate(r, n).enabled
                     && model
                         .wallet_actions(r, n, k, e, sb.get_wallet_title().as_str())
@@ -1465,13 +1465,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                         .is_some_and(|c| c.enabled);
                 press = on;
             }
-            let entry = match (&wait, model.receive_entry(r, n)) {
-                (Some(reason), ReceiveEntry::Open { .. } | ReceiveEntry::Pick(_)) => {
-                    ReceiveEntry::Off(reason.clone())
-                }
-                (_, e) => e,
-            };
-            header_receive(&b, entry);
+            header_receive(&b, model.receive_entry(r, n));
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
@@ -1481,19 +1475,23 @@ fn refresh(app: &AppWindow, c: &Shared) {
             }
 
             let r = model.receive(r, n, now);
-            b.set_recv_refresh_enabled(r.refresh.enabled && wait.is_none());
-            let refresh_reason = wait.clone().or(r.refresh.reason);
-            b.set_recv_refresh_reason_shown(
-                wait.is_some() || refresh_reason.as_deref() != Some(&r.lines.join("\n")),
-            );
+            b.set_recv_refresh_enabled(r.refresh.enabled);
+            let refresh_reason = r.refresh.reason;
+            b.set_recv_refresh_reason_shown(refresh_reason.as_deref() != Some(&r.lines.join("\n")));
             b.set_recv_refresh_reason(refresh_reason.unwrap_or_default().into());
             b.set_recv_lines(strings(&r.lines));
             b.set_recv_amber(r.amber);
             b.set_recv_lines_rest(rest_block(&r.lines, r.amber));
             b.set_recv_elapsed(strings(&r.elapsed));
             // W2-V-07, above the address, only while a Receive read shows one.
+            // The walk's limit note (3.3.8) shows with the address its limit pinned.
             let held = if r.address.is_some() {
-                warns(&card)
+                let mut v: Vec<String> = note
+                    .iter()
+                    .flat_map(|n| std::iter::once(n.text.clone()).chain(n.skip_note.clone()))
+                    .collect();
+                v.extend(warns(&card));
+                v
             } else {
                 Vec::new()
             };
@@ -1514,7 +1512,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_until(r.until.unwrap_or_default().into());
 
             refresh_send(app, &sv, send_drawn);
-            refresh_action(app, av.as_ref(), act_drawn, wait.as_deref());
+            refresh_action(app, av.as_ref(), act_drawn);
         })
     });
     if shown.is_none() || !app.global::<crate::ui::ShellBridge>().get_receive_pressed() {

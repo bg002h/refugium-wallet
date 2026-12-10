@@ -2705,25 +2705,6 @@ fn mode600(p: &std::path::Path) {
 
 // ---- RW-1 group B ------------------------------------------------------------------------
 
-/// Pw13 (3.1): the nine-step Template rail is gone: a new Create has the one rail of the
-/// Shape (ten steps today; the six-step rail is RW-2), and no entry but Build my own exists.
-#[test]
-fn rv_template_rail_removed() {
-    use refugium_view::create::Entry;
-    let mut m = CreateModel::new();
-    assert_eq!(m.entry(), Entry::BuildMyOwn);
-    assert_eq!(m.rail().len(), 10);
-    assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
-    assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
-    m.start_toggle_preset("owner-heir").unwrap();
-    assert_eq!(
-        m.rail().len(),
-        10,
-        "a preset card does not switch to a Template rail"
-    );
-    assert_eq!(m.entry(), Entry::BuildMyOwn);
-}
-
 // restored imports (RW-1 port)
 use refugium_node::fake::Event;
 /// The plane asks "Other Refugium cards" only while a seed is Brought (DS-14): bring the first
@@ -3547,29 +3528,30 @@ fn create_kickers_and_numerals() {
     use refugium_view::restore::{RestoreModel, texts as rtexts};
     assert_eq!(
         CreateModel::new().kicker(1),
-        "CREATE A REFUGIUM · STEP 1 OF 10"
+        "CREATE A REFUGIUM · STEP 1 OF 6"
     );
     assert_eq!(
         CreateModel::new().kicker(2),
-        "CREATE A REFUGIUM · STEP 2 OF 10"
+        "CREATE A REFUGIUM · STEP 2 OF 6"
     );
     assert_eq!(
         CreateModel::new().kicker(5),
-        "CREATE A REFUGIUM · STEP 5 OF 10"
+        "CREATE A REFUGIUM · STEP 5 OF 6"
     );
-    assert_eq!(CreateModel::new().kicker_spoken(2), "Step 2 of 10");
+    assert_eq!(CreateModel::new().kicker_spoken(2), "Step 2 of 6");
     assert_eq!(
         rtexts::kicker(6),
         "OPEN A REFUGIUM FROM ITS PLATES · STEP 6 OF 6"
     );
     assert_eq!(rtexts::kicker_spoken(6), "Step 6 of 6");
-    let roman = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+    let roman = ["1", "2", "3", "4", "5", "6"];
     let rail = CreateModel::new().rail();
+
     let got: Vec<(u8, &str)> = rail
         .iter()
         .map(|r| (r.number, r.numeral.as_str()))
         .collect();
-    let want: Vec<(u8, &str)> = (1..=10).zip(roman).collect();
+    let want: Vec<(u8, &str)> = (1..=6).zip(roman).collect();
     assert_eq!(got, want);
     let rail = RestoreModel::new().rail();
     let got: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
@@ -3587,7 +3569,7 @@ fn create_page_heads() {
             "Who is in this Refugium?",
             "What goes in each refuge?",
             "How each seed is made",
-            "Check, then mint the Refugium"
+            "Sitting"
         ]
     );
     let intros: Vec<&str> = (1..=5).map(|n| m.page_intro(n)).collect();
@@ -3608,143 +3590,11 @@ fn create_page_heads() {
             "Start",
             "People and roles",
             "Refuges",
-            "Seeds and keys",
-            "Check and mint",
-            "Backup kits"
+            "Seeds",
+            "Sitting",
+            "Open"
         ]
     );
-}
-
-#[test]
-fn create_rail_statuses() {
-    use create::RailStatus::{Attention, Done, None as No};
-    let st = |m: &CreateModel| -> Vec<create::RailStatus> {
-        m.rail().iter().map(|r| r.status).collect()
-    };
-    let mut m = CreateModel::new();
-    assert_eq!(st(&m).len(), 10);
-    assert_eq!(st(&m), [Done, Done, No, No, No, No, No, No, No, No]);
-    assert!(m.start_toggle_preset("owner-heir").is_ok());
-    assert_eq!(
-        st(&m),
-        [Done, Done, Done, No, No, No, No, No, No, No],
-        "a preset refuge added"
-    );
-    let m = owner_heir();
-    assert_eq!(st(&m)[..4], [Done, Done, Done, No]);
-    let mut m = example();
-    assert_eq!(st(&m)[3], Done);
-    let mut asked = example();
-    ask_other_cards(&mut asked);
-    asked.set_sibling_tick(false);
-    assert_eq!(st(&asked)[3], No, "the tick unticked");
-    asked.set_sibling_tick(true);
-    assert_eq!(st(&asked)[3], Done);
-    // A change that clears the keys: the Cleared text shows.
-    let extra = m.add_participant();
-    assert_eq!(st(&m)[3], Attention, "the Cleared text shows");
-    m.remove_participant(extra);
-    m.edit_key(0, REC0);
-    m.edit_key(1, REC1);
-    let (mut node, sc) = connected(100);
-    let api = Recorder::default();
-    mint(&mut m, &mut node, &sc, &api);
-    assert!(m.minted().is_some());
-    assert_eq!(st(&m)[4..6], [Done, No]);
-    m.edit_key(1, "x");
-    m.edit_key(1, REC1);
-    assert!(m.minted().is_none(), "the card cleared");
-    assert_eq!(st(&m)[4], Attention);
-    mint(&mut m, &mut node, &sc, &api);
-    assert_eq!(st(&m)[4], Done, "the next Minted");
-    assert_eq!(st(&m)[5..], [No; 5]);
-}
-
-#[test]
-fn create_action_bar() {
-    use create::BarButton;
-    let btn = |label: &str, opens: Option<u8>, enabled: bool| BarButton {
-        label: label.to_owned(),
-        opens,
-        enabled,
-    };
-    let (mut node, sc) = connected(100);
-    let api = Recorder::default();
-    let m = CreateModel::new();
-    let bar = m.action_bar(&node);
-    assert_eq!(bar.back, None);
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to People and roles", Some(2), false))
-    );
-    assert_eq!(
-        bar.reason.as_deref(),
-        Some("Pick a refuge for this Refugium first.")
-    );
-    let mut m = CreateModel::new();
-    assert!(m.start_toggle_preset("owner-heir").is_ok());
-    assert!(m.open_step(2));
-    let bar = m.action_bar(&node);
-    assert_eq!(bar.back, Some(btn("Back to step 1: Start", Some(1), true)));
-    assert_eq!(bar.primary, Some(btn("Continue to Refuges", Some(3), true)));
-    assert_eq!(bar.reason, None);
-    // A person with no role keeps the people gate shut: the Continue waits, with the gate's reason.
-    m.add_person();
-    let bar = m.action_bar(&node);
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to Refuges", Some(3), false))
-    );
-    assert_eq!(bar.reason, m.people_gate().reason);
-    assert!(bar.reason.is_some());
-    let mut m = example();
-    assert!(m.open_step(4));
-    let bar = m.action_bar(&node);
-    assert_eq!(bar.back, Some(btn("Back to Refuges", Some(3), true)));
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to Check and mint", Some(5), true))
-    );
-    assert_eq!(bar.reason, None);
-    assert!(m.open_step(5));
-    ask_other_cards(&mut m);
-    m.set_sibling_tick(false);
-    let bar = m.action_bar(&node);
-    assert_eq!(bar.back, Some(btn("Back to Seeds and keys", Some(4), true)));
-    assert_eq!(bar.primary, Some(btn("Mint", None, false)));
-    assert_eq!(bar.reason, m.mint_gate(&node).reason);
-    assert_eq!(bar.mint_secondary, None);
-    m.set_sibling_tick(true);
-    mint(&mut m, &mut node, &sc, &api);
-    let bar = m.action_bar(&node);
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to Backup kits", Some(6), true))
-    );
-    assert_eq!(bar.mint_secondary, Some(btn("Minted", None, false)));
-    assert_eq!(
-        bar.reason.as_deref(),
-        Some("Minted. Change the setup to mint again.")
-    );
-    assert!(m.open_step(6));
-    // C9-3 item 7: "Continue to Engrave" waits for step 6's card check.
-    let bar = m.action_bar(&node);
-    assert_eq!(
-        bar.primary,
-        Some(btn("Continue to Engrave", Some(7), false))
-    );
-    m.set_card_checked(true);
-    let bar = m.action_bar(&node);
-    assert_eq!(bar.back, Some(btn("Back to Check and mint", Some(5), true)));
-    // C9-16 row 9 (C9-3 item 3): step 6's primary is "Continue to Engrave", and step 5's Save is
-    // the secondary.
-    assert_eq!(bar.primary, Some(btn("Continue to Engrave", Some(7), true)));
-    assert_eq!(
-        bar.save_secondary,
-        Some(btn("Save as text file…", None, true))
-    );
-    assert_eq!(bar.reason, None);
-    assert_eq!(bar.mint_secondary, None);
 }
 
 #[test]
@@ -4539,52 +4389,6 @@ fn create_remint_failure_keeps_card() {
     assert!(!m.needs_close_question(), "(f) asks nothing");
 }
 
-#[test]
-fn step5_bar_save_gate() {
-    let api = Recorder::default();
-    api.gate_same_seed();
-    let (mut node, sc) = connected(100);
-    let mut m = same_seed_fixture("2of3-heir");
-    mint(&mut m, &mut node, &sc, &api);
-    tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
-    assert!(m.minted().is_some(), "minted under --same-seed");
-    assert!(m.open_step(6));
-    m.set_card_checked(true);
-    // C9-16 row 9: the Save button is the secondary, its gate and reason unchanged; the
-    // primary is "Continue to Engrave".
-    let save = |m: &CreateModel, node: &Node| {
-        let bar = m.action_bar(node);
-        (
-            bar.save_secondary.map(|b| (b.label, b.opens, b.enabled)),
-            bar.reason,
-        )
-    };
-    assert_eq!(
-        m.action_bar(&node)
-            .primary
-            .map(|b| (b.label, b.opens, b.enabled)),
-        Some(("Continue to Engrave".to_owned(), Some(7), true))
-    );
-    assert_eq!(
-        save(&m, &node),
-        (Some(("Save as text file…".to_owned(), None, true)), None)
-    );
-    m.untick_consent(Consent::SameSeed);
-    assert_eq!(
-        save(&m, &node),
-        (
-            Some(("Save as text file…".to_owned(), None, false)),
-            Some("Tick the consent again to save this Refugium.".to_owned())
-        )
-    );
-    m.set_level(Level::Guided);
-    assert_eq!(m.current_step(), 6);
-    assert_eq!(
-        save(&m, &node).1.as_deref(),
-        Some("Switch to Advanced and tick the consent again to save this Refugium.")
-    );
-}
-
 // ---- gating -------------------------------------------------------------------
 
 // ---- step 5's model (walk-2 PR 3, D24-E28) --------------------------------------
@@ -4851,27 +4655,6 @@ fn create_gating_order() {
         assert!(!t.contains("CHIPID"), "{t}");
         assert!(!t.to_lowercase().contains("revision id"), "{t}");
     }
-}
-
-#[test]
-fn create_steps_6_to_9_gated() {
-    // C9-16 row 1: with a Minted card and nothing ticked but step 6's card check (C9-3 item 7),
-    // step 7 opens and steps 8 to 10 are locked with T-CE-40.
-    let (mut m, _) = minted_example();
-    assert!(!m.rail()[6].open, "step 7 waits for the card check");
-    m.set_card_checked(true);
-    let rail = m.rail();
-    assert_eq!(rail.len(), 10);
-    assert!(rail[6].open, "step 7");
-    assert_eq!(rail[6].reason, None);
-    for item in &rail[7..] {
-        assert!(!item.open, "step {}", item.number);
-        assert_eq!(item.reason.as_deref(), Some("Finish Engrave first."));
-    }
-    for n in 8..=10 {
-        assert!(!m.open_step(n));
-    }
-    assert!(m.open_step(7));
 }
 
 #[test]

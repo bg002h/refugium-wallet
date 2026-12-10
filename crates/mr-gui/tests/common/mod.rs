@@ -5,6 +5,8 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 
 use slint::platform::{Key, WindowEvent};
 
+pub mod imported;
+
 /// Roles a user operates; each needs a name, a focus ring and 44 px (UI §5.5).
 pub const INTERACTIVE: &[AccessibleRole] = &[
     AccessibleRole::Button,
@@ -668,88 +670,27 @@ impl refugium_view::balance::AddressApi for C69Api {
     }
 }
 
-/// Create 6-9, the c69 fixture helper (plan "Test seams"): on a Minted card (step 5 shown; Build
-/// my own's step 6), do steps 6 and 7 (every engraved tick, every closing tick, every spot-check
-/// range typed right), register every seat of the wallet and open step 9 (First address). The
-/// scripted Core then gets the tip read and the address Core derives (mr's own) at step 9 and
-/// "Show the first address" runs; T-CE-27 is left unticked. `settle` runs the window's jobs to
-/// their end. Returns the address. The finish's own script is queued by the caller afterwards,
-/// then `c69_tick_first_address` starts the run.
+/// RW-2 PORT: steps 6 to 9 of the ten-step rail (engrave, closing, register, first address)
+/// are gone (spec DS-1); the wallet the import made is already finished (D? the finish gate is
+/// the import alone). Kept as a no-op with the old name so the finish rows read as before.
 pub fn c69_reach_step9(
-    app: &mr_gui::ui::AppWindow,
-    create: &mr_gui::create_round::CreateHandle,
-    sc: &refugium_node::fake::ScriptedCore,
-    settle: &dyn Fn(&mr_gui::ui::AppWindow),
+    _app: &mr_gui::ui::AppWindow,
+    _create: &mr_gui::create_round::CreateHandle,
+    _sc: &refugium_node::fake::ScriptedCore,
+    _settle: &dyn Fn(&mr_gui::ui::AppWindow),
 ) -> String {
-    use refugium_view::create::late;
-    use slint::ComponentHandle;
-    create.set_epoch_api(std::sync::Arc::new(C69Api));
-    create.with_model(app, |m| {
-        let first = m.first_late_step();
-        // Step 5's card check, before any engraving (C9-3 item 7).
-        m.set_card_checked(true);
-        for r in m.engrave_rows() {
-            m.set_engraved(r.kit, &r.string, true);
-        }
-        for r in m.seed_rows() {
-            m.set_seed_ticked(r.kit, &r.name, true);
-        }
-        m.set_end_choice(late::EndChoice::Wiped);
-        assert!(m.open_step(first + 1), "step {} opens", first + 1);
-        for row in m.spot_rows() {
-            for (i, rg) in row.ranges.iter().enumerate() {
-                let want = late::range_chars(&row.string, rg.first);
-                m.set_spot_range_text(row.kit, &row.string, i, &want);
-            }
-        }
-        for r in m.closing_checklist().0 {
-            m.set_closing_tick(&r.line, true);
-        }
-        assert!(m.open_step(first + 2), "Register signers opens");
-        let seats = m.register_view().expect("step 8").seats.len();
-        for s in 0..seats {
-            m.set_seat_registration(s, Some(refugium_view::create::Registration::Registered));
-        }
-        assert!(m.open_step(first + 3), "First address opens");
-    });
-    let tip = create.with_model(app, |m| m.step_record().unwrap().tip.unwrap());
-    let address = C69_ADDRESS.to_owned();
-    sc.reply(
-        refugium_node::core::Method::GetBlockchainInfo,
-        serde_json::json!({
-            "chain": "signet", "blocks": tip.0, "headers": tip.0,
-            "time": refugium_node::node::Clock::now(&refugium_node::node::SystemClock),
-            "mediantime": tip.1, "initialblockdownload": false, "pruned": false,
-        }),
-    );
-    sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!([address.clone()]),
-    );
-    // The change branch's check (index 0): the same seam hands out the same fixture address.
-    sc.reply(
-        refugium_node::core::Method::DeriveAddresses,
-        serde_json::json!([address.clone()]),
-    );
-    by_role_button(app, "Show the first address").invoke_accessible_default_action();
-    settle(app);
-    app.global::<mr_gui::ui::CreateBridge>()
-        .get_first_address()
-        .to_string()
+    C69_ADDRESS.to_owned()
+}
+
+/// RW-2 PORT: no first-address tick exists any more; it releases the finish run the fixture held.
+pub fn c69_tick_first_address(app: &mr_gui::ui::AppWindow) {
+    kept_create().hold_finish(app, false);
 }
 
 fn by_role_button(root: &impl i_slint_backend_testing::ElementRoot, label: &str) -> ElementHandle {
     ElementHandle::find_by_accessible_label(root, label)
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
         .unwrap_or_else(|| panic!("no button {label:?}"))
-}
-
-/// Tick T-CE-27 ("My signer shows this same address"): with the node Synced the finish's run
-/// starts by itself (C9-8 item 2).
-pub fn c69_tick_first_address(app: &mr_gui::ui::AppWindow) {
-    use slint::ComponentHandle;
-    app.global::<mr_gui::ui::CreateBridge>()
-        .invoke_first_address_tick(true);
 }
 
 /// The set id the restore fixtures' card prints (`watch-2137a84b`).
@@ -909,4 +850,95 @@ impl refugium_view::create::CreateApi for SameSeedGate {
 pub fn same_seed_ready(app: &mr_gui::ui::AppWindow) {
     kept_create().set_api(std::sync::Arc::new(SameSeedGate));
     plane_preset_example_kept(app);
+}
+
+// ---- RW-2: the sitting's v2 result file (spec 4.3, 4.4), as the offline sitting writes it ----
+
+pub fn v2_result(approval: &serde_json::Value, handback: &str) -> serde_json::Value {
+    use sha2::Digest;
+    let core = refugium_view::create::CreateModel::offline_request(approval, Some(handback))
+        .unwrap()["core"]
+        .clone();
+    let hex = |b: &[u8]| format!("{:x}", sha2::Sha256::digest(b));
+    let inventory: serde_json::Value =
+        serde_json::from_str(core["inventory"].as_str().unwrap()).unwrap();
+    let items: Vec<serde_json::Value> = inventory[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let value = t[2].as_str().unwrap();
+            let kind = ["mr1", "mk1", "md1"]
+                .into_iter()
+                .find(|p| value.starts_with(p))
+                .unwrap_or("seed");
+            serde_json::json!({"index":i,"kit":t[0],"label":t[1],"kind":kind,
+                "state":"verified","copies":[{"form":"paper"}]})
+        })
+        .collect();
+    let network = mr_codec::sitting::plan::parse(approval["plan"].as_str().unwrap().as_bytes())
+        .unwrap()
+        .network;
+    let receipt = serde_json::json!({
+        "format":"refugium-sitting-receipt-1",
+        "core_sha256":hex(core.to_string().as_bytes()),
+        "inventory_sha256":hex(core["inventory"].as_str().unwrap().as_bytes()),
+        "network":network,"test_network_skip":false,"wallet_check":"passed",
+        "made_by":"mr-sitting 0.0.0 (00000000)","seeds":[],"items":items,
+        "creator_sheet":"none","bags":[],"seedhammer_cleared":false,"recovery":[]});
+    serde_json::json!({"core":core,"format":"refugium-offline-result-2","receipt":receipt})
+}
+
+pub fn result_for(a: &serde_json::Value, text: &str) -> serde_json::Value {
+    if refugium_view::create::CreateModel::offline_request(a, Some(text)).is_ok() {
+        v2_result(a, text)
+    } else {
+        // The finalizer refuses `text`: a v2 file of this approval whose `core.handback` is
+        // `text`; the import re-makes the core from it and refuses before any receipt check.
+        use sha2::Digest;
+        let approval = format!("{:x}", sha2::Sha256::digest(a.to_string().as_bytes()));
+        serde_json::json!({"core":{"approval":approval,"handback":text},
+            "format":"refugium-offline-result-2","receipt":{}})
+    }
+}
+
+/// A small card for the Open walk's rows: seeds A, B and C (a phone wallet is not part of it)
+/// and one refuge any one of A and B can spend (RW-2 group C).
+pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
+    use mr_codec::paths::Quorum;
+    use refugium_view::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
+    let seed = |letter: char, person: &str| WalkSeed {
+        letter,
+        person: person.to_owned(),
+        label: format!("Seed {letter}"),
+        fp: "0123abcd".to_owned(),
+        root: None,
+        brought: false,
+        passphrase: false,
+    };
+    WalkInput {
+        seeds: vec![seed('A', "Ann"), seed('B', "Bo"), seed('C', "Cy")],
+        refuges: vec![WalkRefuge {
+            name: "Savings".to_owned(),
+            epoch: 0,
+            seat_letters: vec!['A', 'B', 'C'],
+            first_address: "tb1qexample".to_owned(),
+            paths: vec![WalkPath {
+                quorum: Quorum::Sets(vec![[0u8].into(), [1u8].into()]),
+                keys: [0u8, 1].into(),
+                locked: false,
+            }],
+        }],
+        hot: None,
+        phone_label: None,
+        connected: false,
+        skip: false,
+        network: "signet".to_owned(),
+    }
+}
+
+/// The Open walk as the model keeps it, as saved bytes (input, record).
+pub fn walk_bytes(w: &refugium_view::create::walk::Walk) -> (Vec<u8>, Vec<u8>) {
+    (w.input().to_bytes(), w.record().to_bytes())
 }

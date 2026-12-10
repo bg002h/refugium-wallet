@@ -54,6 +54,10 @@ from pathlib import Path
 work = Path(os.environ["XDG_RUNTIME_DIR"])
 args = sys.argv[1:]
 assert args[0] == "-e"
+# PTY mode only: the SI-PHOTO read-back locks about 400 MB, above this host's 8 MiB hard
+# RLIMIT_MEMLOCK and the CI pool's; mr-gui's own argv is unchanged (Q-MEM ruling 12-09).
+at = args.index("sit") + 1
+args = args[:at] + ["--best-effort-memory"] + args[at:]
 (work / "helper-args.json").write_text(json.dumps(args[args.index("sit"):]))
 os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-session",
                   "-d", "-x", "330", "-y", "98", "-s", "walk", *args[1:]])
@@ -180,7 +184,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.windows("Refugium Wallet"), "wallet window"
         )[-1]
         self.tool("windowsize", self.window, "1530", "1000")
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
 
     def command(self, args):
         return subprocess.run(
@@ -191,6 +195,19 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             stderr=subprocess.DEVNULL,
             text=True,
         ).stdout
+
+    def focus(self, win, tries=25):
+        # xdotool windowfocus fails (BadMatch, exit 1) while a just-mapped window is not yet
+        # viewable (seen on the folder picker). Retry only this call, bounded, keep the text.
+        failures = []
+        for _ in range(tries):
+            done = subprocess.run([self.xd, "windowfocus", str(win)], env=self.env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if done.returncode == 0:
+                return
+            failures.append(f"exit {done.returncode}: {done.stderr.strip()}")
+            time.sleep(0.2)
+        raise RuntimeError(f"xdotool windowfocus {win} failed {tries} times: " + " | ".join(failures[-3:]))
 
     def tool(self, *args):
         return self.command([self.xd, *args])
@@ -213,11 +230,15 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             if result:
                 return result
             time.sleep(0.18)
-        controls = [
-            f"{o.get_role_name()} {o.get_name()}"
-            for o in self.nodes()
-            if o.get_role_name() in ("button", "entry", "check box")
-        ]
+        controls = []
+        for o in self.nodes():
+            try:
+                if o.get_role_name() in ("button", "entry", "check box"):
+                    controls.append(f"{o.get_role_name()} {o.get_name()}")
+                elif "backup" in (o.get_name() or "").lower():
+                    controls.append(f"{o.get_role_name()} {o.get_name()}")
+            except Exception:
+                continue
         raise RuntimeError(f"GUI did not reach {what}. Visible controls: {controls}")
 
     def nodes(self, obj=None):
@@ -257,7 +278,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         time.sleep(0.3)
 
     def write(self, obj, value):
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
         assert obj.grab_focus()
         rect = obj.get_extents(self.atspi.CoordType.SCREEN)
         if rect.width > 0 and rect.height > 0:
@@ -275,7 +296,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.atspi.Text.get_text(obj, 0, -1) == value, "edited field", 3
         )
 
-    def scroll(self):
+    def scroll(self, button="5"):
         self.tool(
             "mousemove",
             "--window",
@@ -287,19 +308,35 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "12",
             "--delay",
             "28",
-            "5",
+            button,
         )
         time.sleep(0.2)
 
+    def press_exact(self, name):
+        """Activate the one button whose accessible name is exactly `name` (portal dialogs)."""
+        for o in self.find(name, ("button",)):
+            if o.get_name() == name:
+                return bool(o.do_action(0))
+        return False
+
+    def portal_picker(self):
+        """The folder chooser of an installed xdg-desktop-portal-gtk: a large unnamed window."""
+        found = []
+        for w in self.command([self.xd, "search", "--class", "Xdg-desktop-portal-gtk"]).split():
+            size = self.tool("getwindowgeometry", w).split("Geometry:")[-1].strip()
+            if int(size.split("x")[0]) > 200:
+                found.append(w)
+        return found
+
     def folder(self):
-        # Production rfd uses the desktop picker; the test host provides zenity.
+        # Production rfd uses the desktop picker; the test host provides zenity or a portal.
         self.press("Choose the sitting folder")
         win = self.wait(
-            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder"),
+            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder") or self.portal_picker(),
             "folder picker",
         )[-1]
         self.tool("windowraise", win)
-        self.tool("windowfocus", win)
+        self.focus(win)
         self.tool("key", "Alt+Home")
         time.sleep(0.55)
 
@@ -340,12 +377,12 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: click_text("sittingfolder"), "test sitting folder in OS chooser", 8
         )
         self.wait(
-            lambda: click_text("select") or click_text("open") or click_text("ok"),
+            lambda: click_text("select") or click_text("open") or click_text("ok") or self.press_exact("OK"),
             "Select button in OS chooser",
             8,
         )
         self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
-        self.tool("windowfocus", self.window)
+        self.focus(self.window)
 
     def begin(self):
         self.wait(
@@ -378,7 +415,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # SH-3: a preset refuge's spending paths stay read-only.
         # (no assert on "Edit": other controls on the page carry that word in their names)
         print("Refuges page Edit-named buttons:", [o.get_name() for o in self.find("Edit", ("button",))], flush=True)
-        self.press("Continue to Seeds and keys")
+        self.press("Continue to Seeds")
         assert not self.find("Continue to Check and mint", ("button",))
         # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
         # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1". Only
@@ -472,19 +509,24 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # SH-4: no seed here is Brought, so the other-cards check is not asked and the
         # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
         assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
-        # mr-gui now reads a result delivered by this computer's mr-sitting without a press
-        # (rw#269/mr#299) and moves on to Backup kits; a result without that mark shows one
-        # compare button instead. Never a typed hash.
+        # mr-gui reads the result this computer's mr-sitting delivered, by itself (rw#269/mr#299),
+        # and starts the Open walk: the OP-OK banner shows and no result check is offered. Never a
+        # typed hash and never a compare button.
+        self.wait(lambda: self.find("Load and register", ("button",)), "the Open walk", 60)
+        # The banner is at the top of the walk; only the controls in view are in the
+        # accessibility tree.
+        self.scroll("4")
+        self.scroll("4")
         self.wait(
-            lambda: self.find("The result check matches", ("button",))
-            or self.find("Step 6, Backup kits, current step"),
-            "accepted handback or its result check",
+            lambda: self.find("Every backup of this wallet was read back in the sitting"),
+            "the OP-OK banner after the delivered result",
+            60,
         )
         assert not self.find("The result check matches", ("button",)), (
             "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
             "the driver never confirms a result check by hand"
         )
         print(
-            "Actual GUI accepted the verified wallet with no other-cards check asked.",
+            "Actual GUI imported the delivered wallet by itself and started the Open walk.",
             flush=True,
         )

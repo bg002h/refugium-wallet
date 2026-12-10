@@ -6191,58 +6191,6 @@ fn sl5_mint_keeps_inputs() {
 }
 
 #[test]
-fn sl5_step_record_written_once() {
-    // C9-20 item 6: a Create-made finished setup holds one 0x000D record (home tier 2) at its
-    // Mint, with nothing of steps 6 to 9 done; a later save replaces it.
-    let dir = scratch("c69-step-record");
-    let svc = std_p1b(&dir);
-    let path = dir.join("s.dat");
-    let mut m = example();
-    m.set_now(NOW);
-    let mut session = minted_in_file(&svc, &path, &mut m);
-    let want = m.step_record().expect("a card").to_bytes();
-    session.close();
-    let items = peek(&svc, &path);
-    let r = recs_of(&items[0], 0x000D);
-    assert_eq!(r.len(), 1, "one step record");
-    assert_eq!((r[0].tier, &r[0].data), (2, &want));
-    // A second write of the item (records of known kinds replace in place) leaves one.
-    let mut f = create_file(
-        &svc,
-        &dir.join("t.dat"),
-        "pw",
-        vec![
-            draft(1, 10),
-            Record {
-                kind: 0x000D,
-                tier: 2,
-                data: b"first".to_vec(),
-            },
-        ],
-    );
-    let id = item_id(&f);
-    f.save(
-        id,
-        &[
-            draft(2, 10),
-            Record {
-                kind: 0x000D,
-                tier: 2,
-                data: b"later".to_vec(),
-            },
-        ],
-    )
-    .unwrap();
-    let after: Vec<&Record> = f.body().items[0]
-        .records
-        .iter()
-        .filter(|r| r.kind == 0x000D)
-        .collect();
-    assert_eq!(after.len(), 1, "the later record replaced the first");
-    assert_eq!((after[0].tier, &after[0].data[..]), (2, &b"later"[..]));
-}
-
-#[test]
 fn sl5_t24_save_keeps_inputs() {
     let dir = scratch("fix-reopen-t24");
     let svc = std_p1b(&dir);
@@ -9788,6 +9736,49 @@ fn sl_old_create_draft_refused_with_text() {
     }
 }
 
+/// SH-0 / RF-G9b (D15, DS-23, PARK-2): a finished setup the old Mint made is not continued; the
+/// question shows RF-G9b with Continue off and "Open in Restore" on, and the file's bytes are
+/// the same after.
+#[test]
+fn sl_old_finished_setup_shows_keep_plates() {
+    assert!(texts::RF_G9B.starts_with("This Refugium was set up by an earlier version"));
+    assert!(texts::RF_G9B.ends_with("open it in Restore to watch it."));
+    let mut m = example();
+    let (svc, path) = minted_file("rf-g9b", &mut m);
+    // The setup's Create draft is of an earlier schema: this version cannot continue it.
+    let mut items = peek(&svc, &path);
+    for r in items[0]
+        .records
+        .iter_mut()
+        .filter(|r| r.kind == KIND_CREATE_DRAFT)
+    {
+        let mut v: Value = serde_json::from_slice(&r.data).unwrap();
+        v["schema"] = json!(3);
+        r.data = v.to_string().into_bytes();
+    }
+    let old = path.with_file_name("old-setup.dat");
+    file_of(&svc, &old, items);
+    let before = fs::read(&old).unwrap();
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (mut d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &old, "pw");
+    assert!(!ok, "the dialog stays open");
+    assert_eq!(d.message(), Some(texts::RF_G9B));
+    assert!(d.restore_offered(), "Open in Restore is offered");
+    assert!(!session.is_open());
+    assert!(lock_is_free(&old), "the lock is released");
+    assert_eq!(create.to_draft(), fresh_draft(), "Create is untouched");
+    assert_eq!(fs::read(&old).unwrap(), before, "the file changed");
+    // Open in Restore: the finished setup opens there.
+    let job = d
+        .press_open_in_restore(&svc)
+        .expect("Open in Restore starts");
+    assert!(d.finish_with(job.run(), &mut create, &mut restore, &mut session));
+    assert_eq!(restore.current_step(), 3);
+    session.close();
+    assert_eq!(fs::read(&old).unwrap(), before, "the file changed");
+}
+
 // restored imports (RW-1 port)
 use refugium_view::create::Consent;
 use refugium_view::create::Entry;
@@ -10523,7 +10514,7 @@ fn sl3_list() {
             id: [1; 16],
             name: "Owner and heir, started 2026-11-07".to_owned(),
             kind: "Create draft",
-            step: Some("Step 4: Seeds and keys".to_owned()),
+            step: Some("Step 4: Seeds".to_owned()),
             last_saved: "Last saved 2001-09-09 01:46".to_owned(),
             deletable: true,
         },
@@ -10743,7 +10734,7 @@ fn sl4_no_delete_finished() {
             id: [1; 16],
             name: "Owner and heir, started 2026-11-07".to_owned(),
             kind: "Create draft",
-            step: Some("Step 4: Seeds and keys".to_owned()),
+            step: Some("Step 4: Seeds".to_owned()),
             last_saved: "Last saved 2001-09-09 01:46".to_owned(),
             deletable: true,
         },
@@ -10848,66 +10839,6 @@ fn bmo_dated(not_before: &str) -> CreateModel {
 }
 
 #[test]
-fn sl5_step_record_saved_on_tick() {
-    // C9-20 item 6, STOP-7 (a): a tick of steps 6 to 9 is work due. It replaces the open
-    // item's step record (no new item), and Continue on a reopen applies the record and opens
-    // the first of steps 6 to 9 not done.
-    let dir = scratch("c69-tick-saved");
-    let svc = std_p1b(&dir);
-    let path = dir.join("s.dat");
-    let mut m = example();
-    m.set_now(NOW);
-    let mut session = minted_in_file(&svc, &path, &mut m);
-    let restore = RestoreModel::new();
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "nothing due yet"
-    );
-    m.set_card_checked(true);
-    for r in m.engrave_rows() {
-        m.set_engraved(r.kit, &r.string, true);
-    }
-    for r in m.seed_rows() {
-        m.set_seed_ticked(r.kit, &r.name, true);
-    }
-    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
-    assert!(m.open_step(8), "step 8 opens");
-    let job = session
-        .begin_save_with(&m, &restore)
-        .expect("a tick is work due");
-    session.finish_save(job.run());
-    assert!(
-        session.begin_save_with(&m, &restore).is_none(),
-        "the record is written: nothing more is due"
-    );
-    session.close();
-    let want = m.step_record().unwrap().to_bytes();
-    let items = peek(&svc, &path);
-    assert_eq!(items.len(), 1, "no second item");
-    let r = recs_of(&items[0], 0x000D);
-    assert_eq!(r.len(), 1);
-    assert_eq!((r[0].tier, &r[0].data), (2, &want));
-    // Reopen and Continue.
-    let (mut session, mut create, restore) = open_asked(&svc, &path);
-    assert_eq!(
-        session.reopen_continue_label(),
-        Some("Continue at Closing sitting".to_owned()),
-        "the question names the step the file says"
-    );
-    press_and_run(&mut session, &mut create, &CardApi);
-    assert_eq!(create.step_record().unwrap().to_bytes(), want);
-    assert_eq!(
-        create.current_step(),
-        8,
-        "Closing sitting: step 7's ticks are kept"
-    );
-    assert!(
-        session.begin_save_with(&create, &restore).is_none(),
-        "the reopened item has nothing due"
-    );
-}
-
-#[test]
 fn sl5_reopen_list_row() {
     for (label, bmo) in [("owner-heir", false), ("bmo", true)] {
         let dir = scratch(&format!("fix-reopen-list-{label}"));
@@ -10927,7 +10858,7 @@ fn sl5_reopen_list_row() {
         let rows = list_of(&svc, &path);
         // The card check not ticked: the step before Engrave (C9-3 item 7).
         // On the plane both entries stand before Engrave at Backup kits (step 6).
-        let step = "Step 6: Backup kits";
+        let step = "Step 6: Open";
         assert_eq!(
             (rows[0].kind, rows[0].step.as_deref(), rows[0].deletable),
             ("Minted Refugium, engraving not recorded", Some(step), false),
@@ -10948,7 +10879,7 @@ fn sl5_reopen_list_row() {
         assert!(session.reopen_question().is_some(), "{label}");
         // T30 and the button name the step Continue opens: the rail's own title for the entry,
         // the step before Engrave while the card check is not ticked (C9-3 item 7).
-        let at = "Backup kits";
+        let at = "Open";
         assert_eq!(
             session.reopen_question(),
             Some(format!(
@@ -11155,3 +11086,58 @@ fn fh_s1i3_preset_row_no_false_wait() {
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
+
+// ---- RW-2 group C: the Open walk record (spec 4.8) ---------------------------------------
+
+#[test]
+fn sl_open_walk_record_round_trips() {
+    use refugium_view::create::walk::{CountRecord, DeviceRecord, WalkRecord};
+    assert_eq!(
+        format::KIND_WALK_RECORD,
+        0x000F,
+        "the next free kind after KIND_NETWORK"
+    );
+    let rec = WalkRecord {
+        node: "skipped".to_owned(),
+        devices: vec![
+            DeviceRecord {
+                letter: 'A',
+                fp_matched: true,
+                counts: vec![
+                    CountRecord {
+                        refuge: 0,
+                        epoch: 0,
+                    },
+                    CountRecord {
+                        refuge: 2,
+                        epoch: 3,
+                    },
+                ],
+            },
+            DeviceRecord {
+                letter: 'C',
+                fp_matched: false,
+                counts: vec![],
+            },
+        ],
+        phone: "matched BIP 86".to_owned(),
+        test: "done".to_owned(),
+        screen: "finish".to_owned(),
+    };
+    let back = WalkRecord::from_bytes(&rec.to_bytes()).expect("the bytes are a record");
+    assert_eq!(back, rec, "counts and done/skipped marks survive a reload");
+    // The bytes are UTF-8 JSON with the spec's keys.
+    let v: serde_json::Value = serde_json::from_slice(&rec.to_bytes()).unwrap();
+    assert_eq!(v["v"], 1);
+    assert_eq!(v["node"], "skipped");
+    assert_eq!(v["phone"], "matched BIP 86");
+    assert_eq!(v["test"], "done");
+    assert_eq!(v["screen"], "finish");
+    assert_eq!(v["devices"][0]["letter"], "A");
+    assert_eq!(v["devices"][0]["fp_matched"], true);
+    assert_eq!(v["devices"][0]["counts"][1]["refuge"], 2);
+    assert_eq!(v["devices"][0]["counts"][1]["epoch"], 3);
+    // Not a record: refused, never guessed.
+    assert!(WalkRecord::from_bytes(b"not json").is_none());
+    assert!(WalkRecord::from_bytes(b"{\"v\":2}").is_none());
+}

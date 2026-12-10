@@ -577,7 +577,7 @@ jobs:
       - name: Recover current and archived practice kits on Core 31.1
         run: |
           core31=$(ci/regtest/get-core.sh 31.1)
-          nix --extra-experimental-features 'nix-command flakes' develop .# -c scripts/recovery-drill.sh "$core31" "$RECOVERY_HELPER/build/debug/mr-sitting"
+          nix --extra-experimental-features 'nix-command flakes' develop .#fresh-recovery -c scripts/recovery-drill.sh "$core31" "$RECOVERY_HELPER/build/debug/mr-sitting"
       - name: Check the tested helper pin against upstream
         run: ci/regtest/check-recovery-helper.sh "$RECOVERY_HELPER/source"
       - name: Restore hosted user namespace settings

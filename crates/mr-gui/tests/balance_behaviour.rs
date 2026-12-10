@@ -265,3 +265,150 @@ fn receive_copy_clipboard_rule() {
     i_slint_backend_testing::mock_elapsed_time(Duration::from_secs(1));
     assert_eq!(clip.text(), None, "cleared after 60 seconds");
 }
+
+// ---- RW-2 group D on screen: Receive after the import (spec 3.3.8; PLAN RW-16) ----------
+
+/// OP-RCV-NONE under the walk's refuge `Savings` (`common::walk_test_input`).
+const RCV_NONE: &str = "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices.";
+
+/// Receive of a saved Create item with `walk` and index 0 already paid: the address shown.
+fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
+    use crate::w2_receive_warns_screen as w2;
+    let a0 = w2::member00_address_at(0);
+    let a1 = w2::member00_address_at(1);
+    let sc = w2::script_receive(&[(a0.clone(), "0.00100000"), (a1.clone(), "0.00000000")]);
+    let (app, _) = w2::receive_with(w2::CARD, None, walk, sc);
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+    press(&app, "Receive");
+    let (w0, w1) = (a0.clone(), a1.clone());
+    pump_until(&app, "Receive's read", move |a| {
+        idle(a) && (has_label(a, &w0) || has_label(a, &w1))
+    });
+    (app, a0, a1)
+}
+
+/// Right after an import no device is registered: Receive shows index 0 only, though index 0
+/// has been paid, with OP-RCV-NONE (D8, D9).
+#[test]
+fn rw2_receive_after_import_shows_index_zero_only_with_the_note() {
+    let walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    let (app, a0, a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(has_label(&app, &a0), "index 0 is shown");
+    assert!(!has_label(&app, &a1), "index 1 is not offered");
+    assert!(common::shows_line(&app, RCV_NONE), "OP-RCV-NONE is shown");
+}
+
+/// Once the walk counted a seed the limit lifts: the next unused address (index 1) is offered
+/// and no note shows.
+#[test]
+fn rw2_receive_after_a_count_offers_the_next_address() {
+    let mut walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    assert!(walk.answer_fp('A', true).is_none());
+    assert!(walk.answer_addr('A', 0, true).is_some());
+    assert!(walk.limit_lifted(0));
+    let (app, a0, a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(has_label(&app, &a1), "index 1 is offered once lifted");
+    assert!(!has_label(&app, &a0));
+    assert!(!common::shows_line(&app, RCV_NONE));
+}
+
+/// A Create item whose walk record does not read fails closed: index 0 only, OP-RCV-NONE.
+#[test]
+fn rw2_receive_unreadable_walk_fails_closed() {
+    let (app, a0, a1) = receive_paid_zero(Some((b"bad".to_vec(), b"bad".to_vec())));
+    assert!(has_label(&app, &a0), "index 0 is shown");
+    assert!(!has_label(&app, &a1), "index 1 is not offered");
+    assert!(
+        common::shows_line(
+            &app,
+            "Only the first address is shown: no signing device is registered for this refuge yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+        ),
+        "OP-RCV-NONE with the refuge named generally"
+    );
+}
+
+/// The address API of a wallet whose deposit epoch is 1: mr answers epoch 1 as the first
+/// receivable one and hands out a fixed address at index 0 and another at index 1.
+struct EpochOne;
+
+/// A chain height at which the restore set exports its epoch 1 wallets.
+const HEIGHT: u32 = 1_260_001;
+
+const EPOCH_ONE_ADDRESS_0: &str = "tb1qrw2epochonefixtureaddress0000000000000";
+const EPOCH_ONE_ADDRESS_1: &str = "tb1qrw2epochonefixtureaddress1111111111111";
+
+impl refugium_view::balance::AddressApi for EpochOne {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> mr_codec::api::Outcome<Option<String>> {
+        mr_codec::api::Outcome {
+            report: mr_codec::api::Report::default(),
+            result: Ok((
+                0,
+                Some(
+                    if req.index == 0 {
+                        EPOCH_ONE_ADDRESS_0
+                    } else {
+                        EPOCH_ONE_ADDRESS_1
+                    }
+                    .to_owned(),
+                ),
+            )),
+        }
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        _network: mr_codec::api::Network,
+        _io: &mut dyn mr_codec::api::Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        refugium_view::balance::FirstEpoch::Epoch(1)
+    }
+}
+
+/// Receive of wallet (0, 1), a wallet at epoch 1 whose walk (refuge at epoch 1) is lifted: the
+/// limit hook is asked about the wallet's own epoch (spec 3.3.8, D8), so no note shows and the
+/// address is handed out. Passing 0 for the epoch would fail it closed (OP-RCV-NONE).
+#[test]
+fn rw2_receive_asks_the_limit_at_the_wallet_epoch() {
+    use crate::w2_receive_warns_screen as w2;
+    let mut input = common::walk_test_input();
+    input.refuges[0].epoch = 1;
+    let mut walk = refugium_view::create::walk::Walk::new(input);
+    assert!(walk.answer_fp('A', true).is_none());
+    assert!(walk.answer_addr('A', 0, true).is_some());
+    assert!(walk.limit_lifted(0));
+    let n = w2::descriptors_at(HEIGHT);
+    let sc = w2::script_receive_at(
+        u64::from(HEIGHT),
+        n,
+        &[
+            (EPOCH_ONE_ADDRESS_0.to_owned(), "0.00100000"),
+            (EPOCH_ONE_ADDRESS_1.to_owned(), "0.00000000"),
+        ],
+    );
+    mr_gui::balance_round::set_test_api(Some(std::sync::Arc::new(EpochOne)));
+    let (app, _) = w2::receive_with(w2::CARD, None, Some(common::walk_bytes(&walk)), sc);
+    mr_gui::balance_round::set_test_api(None);
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+    press(&app, "Receive");
+    pump_until(&app, "Receive's read", |a| {
+        idle(a) && (has_label(a, EPOCH_ONE_ADDRESS_0) || has_label(a, EPOCH_ONE_ADDRESS_1))
+    });
+    assert!(
+        has_label(&app, EPOCH_ONE_ADDRESS_1),
+        "index 1 is offered once the walk's limit lifts"
+    );
+    assert!(
+        !common::shows_line(&app, RCV_NONE),
+        "the walk lifted at epoch 1 limits nothing at wallet epoch 1"
+    );
+}

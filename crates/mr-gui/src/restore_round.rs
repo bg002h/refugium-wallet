@@ -228,7 +228,7 @@ pub fn set_test_api(api: Option<Arc<dyn RestoreApi>>) {
 }
 
 /// The restore API a window uses: the real one, or (debug builds) the test's.
-fn api_in_use() -> Arc<dyn RestoreApi> {
+pub(crate) fn api_in_use() -> Arc<dyn RestoreApi> {
     #[cfg(debug_assertions)]
     if let Some(a) = TEST_API.with(|t| t.borrow().clone()) {
         return a;

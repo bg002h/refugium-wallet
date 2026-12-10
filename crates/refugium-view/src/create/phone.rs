@@ -568,6 +568,18 @@ impl CreateModel {
         out
     }
 
+    /// The Open walk's phone wallet rows (`BIP <n>: <first address>`), from the card's phone
+    /// wallet; none when the card has none (spec 3.3.5, RW-2 gap 2c).
+    pub fn walk_phone_accounts(&self) -> Vec<String> {
+        if self.walk().is_none_or(|w| w.input().hot.is_none()) {
+            return Vec::new();
+        }
+        self.phone_addresses()
+            .into_iter()
+            .map(|(account, address)| format!("BIP {account}: {address}"))
+            .collect()
+    }
+
     /// Choose "Watch only; my phone spends" (or leave it); whether it changed. The account
     /// goes with it.
     pub fn choose_watch(&mut self, on: bool) -> bool {

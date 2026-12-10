@@ -92,3 +92,60 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
         seat_checks: seat_checks(&src.stdout, &src.set_id),
     })
 }
+
+use super::CreateModel;
+use super::texts::{READY_LINE, READY_TITLE};
+use refugium_node::node::Node;
+
+impl CreateModel {
+    /// The screen says whether the finish's run stands at Watching (Restore step 6's state).
+    pub fn set_run_watching(&mut self, watching: bool) {
+        self.run_watching = watching;
+    }
+
+    /// The screen says whether Restore holds the finish's inputs (Create's finish block, with the
+    /// wallet-file question's buttons, shows then; fold rw181 I-1).
+    pub fn set_finish_holds(&mut self, holds: bool) {
+        self.finish_holds = holds;
+    }
+
+    /// The open saved file's name, empty with none open (set by the screen before it draws);
+    /// RF-G1 names it.
+    pub fn set_open_file_name(&mut self, name: &str) {
+        name.clone_into(&mut self.open_file);
+    }
+
+    /// Test seam for the finish rows (review s2 I-4): change what the finish reads from the
+    /// card the import made, as a Mint that printed no seat checks (`drop_seat_checks`) or a card
+    /// whose digest is wrong (`corrupt_digest`) would have. Nothing in the app calls it.
+    #[doc(hidden)]
+    pub fn knob_finish_source(&mut self, drop_seat_checks: bool, corrupt_digest: bool) {
+        let Some(m) = self.minted.as_mut() else {
+            return;
+        };
+        if drop_seat_checks {
+            m.stdout
+                .retain(|l| !l.contains("--seat-check") && !l.contains("sc:"));
+        }
+        if corrupt_digest {
+            m.view.digest = "0000000000000000".to_owned();
+        }
+    }
+
+    /// The ready note (T-CE-29 and T-CE-30), shown while the import has made the card and the
+    /// finish's run is at Watching (spec 3.3.7: the finish gate is the import alone).
+    pub fn ready_note(&self) -> Option<(&'static str, &'static str)> {
+        (self.setup_done() && self.run_watching).then_some((READY_TITLE, READY_LINE))
+    }
+
+    /// Whether the finish's run starts by itself now: the setup is done and the finish's
+    /// enabling conditions hold.
+    pub fn finish_due(&self, node: &Node) -> bool {
+        self.setup_done() && self.finish_gate(node).enabled
+    }
+
+    /// The setup is done once the import has made the card and the walk stands (spec 3.3.7).
+    pub(super) fn setup_done(&self) -> bool {
+        self.minted.is_some() && self.sitting.walk.is_some()
+    }
+}

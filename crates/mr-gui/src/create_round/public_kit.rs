@@ -5,7 +5,7 @@ use crate::ui::CrPublicRecord;
 use qrcodegen_no_heap::{QrCode, QrCodeEcc, Version};
 use slint::{Image, Rgb8Pixel, SharedPixelBuffer};
 
-fn qr_image(value: &str) -> Image {
+pub(super) fn qr_image(value: &str) -> Image {
     let mut scratch = vec![0; Version::MAX.buffer_len()];
     if value.len() > scratch.len() || value.is_empty() {
         return Image::default();

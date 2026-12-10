@@ -1067,3 +1067,253 @@ fn receive_epoch_moved_then_back_to_e_hands_out_and_holds() {
             .enabled
     );
 }
+
+// ---- RW-2 group D: the walk's limit pins Receive to index 0 (spec 3.3.8; PLAN line 377) ----
+
+/// A Receive read with index 0 paid and index 1 unpaid; `pinned` is the walk's limit.
+fn paid_zero_read(pinned: bool) -> (ReceiveView, usize) {
+    let (mut b, m, mut node, sc) = amounts_a();
+    let n = sc.events().len();
+    script_receive(
+        &sc,
+        TIP_HEIGHT,
+        &[addr(0, 0), addr(0, 1)],
+        &["0.00100000", "0.00000000"],
+    );
+    let mut core = sc.clone();
+    let mut call = b
+        .begin_receive_wallet(
+            &m,
+            &mut node,
+            0,
+            0,
+            refugium_view::balance::ReceiveStart::ShowNext,
+        )
+        .unwrap();
+    if pinned {
+        call.pin_first();
+    }
+    let done = big(|| refugium_view::balance::run_receive(call, &mut core, &CLOCK, &REAL));
+    b.finish_receive(&m, &mut node, done);
+    (view(&b, &m, &node), calls_with(&sc, n).len())
+}
+
+#[test]
+fn receive_pinned_read_stops_at_index_zero() {
+    let (free, _) = paid_zero_read(false);
+    assert_eq!(
+        free.index,
+        Some(1),
+        "without the limit: the next unused index"
+    );
+    let (pinned, calls) = paid_zero_read(true);
+    assert_eq!(pinned.state, ReceiveState::AddressReady);
+    assert_eq!(pinned.index, Some(0), "index 0 only while the limit holds");
+    assert_eq!(pinned.address, Some(addr(0, 0)));
+    assert_eq!(
+        calls, 2,
+        "one tip read and one derivation; no payment search"
+    );
+}
+
+/// A saved finished setup of `card` with the given walk records (none, or one or both).
+fn saved_item(card: &[String], walk: &[(u16, Vec<u8>)]) -> refugium_view::saveload::format::Body {
+    use refugium_view::saveload::format::{Body, Item, KIND_CARD_TEXT, KIND_CREATE_DRAFT, Record};
+    let rec = |kind: u16, data: Vec<u8>| Record {
+        kind,
+        tier: 2,
+        data,
+    };
+    let mut records = vec![
+        rec(KIND_CARD_TEXT, card.join("\n").into_bytes()),
+        rec(KIND_CREATE_DRAFT, b"{}".to_vec()),
+    ];
+    records.extend(walk.iter().map(|(k, d)| rec(*k, d.clone())));
+    Body {
+        items: vec![Item {
+            id: [7; 16],
+            kind: 3,
+            saved_at: 1,
+            records,
+        }],
+    }
+}
+
+fn two_seed_walk() -> refugium_view::create::walk::Walk {
+    use mr_codec::paths::Quorum;
+    use refugium_view::create::walk::{Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
+    let seed = |letter: char| WalkSeed {
+        letter,
+        person: "Ann".to_owned(),
+        label: format!("Seed {letter}"),
+        fp: "0123abcd".to_owned(),
+        root: None,
+        brought: false,
+        passphrase: false,
+    };
+    Walk::new(WalkInput {
+        seeds: vec![seed('A'), seed('B')],
+        refuges: vec![WalkRefuge {
+            name: "Savings".to_owned(),
+            epoch: 0,
+            seat_letters: vec!['A', 'B'],
+            first_address: "tb1qexample".to_owned(),
+            paths: vec![WalkPath {
+                quorum: Quorum::Sets(vec![[0u8, 1].into()]),
+                keys: [0u8, 1].into(),
+                locked: false,
+            }],
+        }],
+        hot: None,
+        phone_label: None,
+        connected: false,
+        skip: false,
+        network: "signet".to_owned(),
+    })
+}
+
+#[test]
+fn receive_limit_of_a_saved_item_follows_its_walk() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let mut w = two_seed_walk();
+    let bytes = |w: &refugium_view::create::walk::Walk| {
+        vec![
+            (KIND_WALK_INPUT, w.input().to_bytes()),
+            (KIND_WALK_RECORD, w.record().to_bytes()),
+        ]
+    };
+    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).expect("limited");
+    assert_eq!(n.condition, RcvCondition::None);
+    assert!(
+        n.text
+            .starts_with("Only the first address is shown: no signing device")
+    );
+    assert!(w.answer_fp('A', true).is_none());
+    assert!(w.answer_addr('A', 0, true).is_some());
+    let n = receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).expect("one of two");
+    assert_eq!(n.condition, RcvCondition::Part);
+    assert!(w.answer_fp('B', true).is_none());
+    assert!(w.answer_addr('B', 0, true).is_some());
+    assert!(
+        receive_limit(&saved_item(&card, &bytes(&w)), &card, 0, 0).is_none(),
+        "lifted"
+    );
+    // Another card, or a refuge the walk does not hold, is not this item's.
+    let other = vec!["mr1qother".to_owned()];
+    assert!(receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &other, 0, 0).is_none());
+    let n = receive_limit(&saved_item(&card, &bytes(&two_seed_walk())), &card, 5, 0)
+        .expect("a refuge the walk lacks fails closed");
+    assert_eq!(n.condition, RcvCondition::None);
+}
+
+#[test]
+fn receive_limit_fails_closed_on_an_unreadable_walk() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let bad = saved_item(
+        &card,
+        &[
+            (KIND_WALK_INPUT, b"x".to_vec()),
+            (KIND_WALK_RECORD, b"y".to_vec()),
+        ],
+    );
+    assert_eq!(
+        receive_limit(&bad, &card, 0, 0).unwrap().condition,
+        RcvCondition::None
+    );
+    let half = saved_item(
+        &card,
+        &[(KIND_WALK_INPUT, two_seed_walk().input().to_bytes())],
+    );
+    assert_eq!(
+        receive_limit(&half, &card, 0, 0).unwrap().condition,
+        RcvCondition::None
+    );
+    assert!(
+        receive_limit(&saved_item(&card, &[]), &card, 0, 0).is_none(),
+        "an item with no walk at all is one made before the walk existed"
+    );
+}
+
+/// Review (a): the limit is checked against (k, e). A walk lifted at epoch 0 does not lift
+/// Receive of the wallet at another epoch: index 0 only, OP-RCV-NONE.
+#[test]
+fn receive_limit_checks_the_wallet_epoch() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{KIND_WALK_INPUT, KIND_WALK_RECORD};
+    let card = vec!["mr1qcard".to_owned()];
+    let mut w = two_seed_walk();
+    for l in ['A', 'B'] {
+        assert!(w.answer_fp(l, true).is_none());
+        assert!(w.answer_addr(l, 0, true).is_some());
+    }
+    let body = saved_item(
+        &card,
+        &[
+            (KIND_WALK_INPUT, w.input().to_bytes()),
+            (KIND_WALK_RECORD, w.record().to_bytes()),
+        ],
+    );
+    assert!(
+        receive_limit(&body, &card, 0, 0).is_none(),
+        "lifted at its own epoch"
+    );
+    let n = receive_limit(&body, &card, 0, 1).expect("another epoch fails closed");
+    assert_eq!(n.condition, RcvCondition::None);
+}
+
+/// Review (b): an item that holds walk records but whose card or draft record is missing or
+/// duplicated limits Receive (closed) instead of being skipped.
+#[test]
+fn receive_limit_item_with_walk_but_broken_card_records_fails_closed() {
+    use refugium_view::balance::receive_limit;
+    use refugium_view::create::walk::RcvCondition;
+    use refugium_view::saveload::format::{
+        KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_WALK_INPUT, KIND_WALK_RECORD,
+    };
+    let card = vec!["mr1qcard".to_owned()];
+    let w = two_seed_walk();
+    let walk = [
+        (KIND_WALK_INPUT, w.input().to_bytes()),
+        (KIND_WALK_RECORD, w.record().to_bytes()),
+    ];
+    let mut dup_card = saved_item(&card, &walk);
+    let again = dup_card.items[0].records[0].clone();
+    dup_card.items[0].records.push(again);
+    let mut no_draft = saved_item(&card, &walk);
+    no_draft.items[0]
+        .records
+        .retain(|r| r.kind != KIND_CREATE_DRAFT);
+    let mut no_card = saved_item(&card, &walk);
+    no_card.items[0]
+        .records
+        .retain(|r| r.kind != KIND_CARD_TEXT);
+    for (what, body) in [
+        ("duplicated card", dup_card),
+        ("no draft", no_draft),
+        ("no card", no_card),
+    ] {
+        let n = receive_limit(&body, &card, 0, 0).unwrap_or_else(|| panic!("{what}: not closed"));
+        assert_eq!(n.condition, RcvCondition::None, "{what}");
+    }
+}
+
+#[test]
+fn receive_limit_legacy_note_kept() {
+    assert!(
+        refugium_view::balance::receive_limit(
+            &saved_item(&["mr1qcard".to_owned()], &[]),
+            &["mr1qcard".to_owned()],
+            0,
+            0
+        )
+        .is_none(),
+        "an item with no walk at all is one made before the walk existed"
+    );
+}

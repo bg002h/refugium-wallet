@@ -126,6 +126,10 @@ export global DashboardBridge {
     in property <DashTexts> texts;
     // Shown when the profile has no setup.
     in property <string> empty-text;
+    // Spec 3.3.1: OP-OK or OP-SKIP, set by an accepted sitting import; stays on the header. Empty for none.
+    in property <string> import-banner;
+    // OP-SKIP's line under each seat ("Backup: skipped (test network)"); empty otherwise.
+    in property <string> seat-line;
     // mr's note beside dates on a test chain; empty on mainnet.
     in property <string> dates-note;
     // What a stand-in action did; empty for nothing.
@@ -646,7 +650,12 @@ component SignersPanel inherits Panel {
         spacing: Theme.sp-12;
         alignment: start;
         SectionTitle { text: "Signers"; }
-        for sg in root.setup.signers: StatusRow { label: sg.name; value: sg.status; tone: sg.gap ? DashTone.amber : DashTone.ice; }
+        for sg in root.setup.signers: StatusRow {
+            label: sg.name;
+            // OP-SKIP: the seat's backup was skipped; never "backed up" (spec 3.3.1).
+            value: DashboardBridge.seat-line != "" ? DashboardBridge.seat-line : sg.status;
+            tone: (sg.gap || DashboardBridge.seat-line != "") ? DashTone.amber : DashTone.ice;
+        }
         if root.setup.signers-note != "": Text { text: root.setup.signers-note; font-size: Theme.body-min; color: Theme.text-muted; wrap: word-wrap; }
     }
 }
@@ -802,6 +811,12 @@ PageKeys {
                         horizontal-stretch: 1;
                         Kicker { text: DashboardBridge.kicker; }
                         Heading { text: DashboardBridge.heading; font-size: Theme.fs-title-page; wrap: word-wrap; }
+                        if DashboardBridge.import-banner != "": Text {
+                            text: DashboardBridge.import-banner;
+                            font-size: Theme.body-min;
+                            wrap: word-wrap;
+                            color: DashboardBridge.seat-line != "" ? Theme.amber : Theme.text;
+                        }
                     }
                     VerticalLayout {
                         alignment: end;

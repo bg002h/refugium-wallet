@@ -21,7 +21,7 @@ use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
 use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::phone::{PHONE_NO, PHONE_YES};
 use refugium_view::create::sitting::{ExportOutcome, Found, Platform, ReadOutcome};
-use refugium_view::create::{CreateApi, PathLine, RailStatus};
+use refugium_view::create::{CreateApi, PathLine};
 use refugium_view::create::{CreateModel, Role, RowId};
 use refugium_view::mr_panel::USAGE_TEXT;
 
@@ -764,7 +764,7 @@ const W2_X_01: &str = "mr gave no seat paths for this plan, so nothing was expor
 const W2_X_03: &str =
     "Refugium Wallet could not write the plan to <folder> (<os error>). Choose another folder.";
 const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
-const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
 const BTN_FOLDER: &str = "Choose the sitting folder…";
 const BTN_EXPORT: &str = "Export the plan and start the sitting";
 /// The export time of the fixture rows.
@@ -896,6 +896,8 @@ fn synced_node() -> Node {
     node
 }
 
+const PHONE_DIFFERS: &str = "The returned phone wallet or its seat differs from approval.";
+
 fn example_at(now: u64) -> Ex {
     let mut ex = example();
     ex.m.set_now(now);
@@ -906,10 +908,11 @@ fn example_at(now: u64) -> Ex {
 fn export_bytes(ex: &mut Ex, node: &Node, api: &PathApi) -> (TempDir, Vec<u8>) {
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
-    let ExportOutcome::Written(p) = ex.m.export_plan(node, api) else {
-        panic!("Export wrote no file")
+    let ExportOutcome::Written(_) = ex.m.export_plan(node, api) else {
+        panic!("Export made no plan")
     };
-    let bytes = std::fs::read(&p).unwrap();
+    // RW-2 (spec 4.1): the plan is held for the approval; no text plan file is written.
+    let bytes = ex.m.exported_plan().unwrap().to_vec();
     (dir, bytes)
 }
 
@@ -926,7 +929,9 @@ fn w2_plan_bytes() {
     let (dir, bytes) = export_bytes(&mut ex, &idle_node(), &api);
     assert_eq!(plan_text(&bytes), PLAN_FIXTURE);
     plan::parse(&bytes).expect("mr-sitting parses what mr-gui wrote");
-    assert!(dir.path().join("refugium-plan-2290d2c2.txt").is_file());
+    // RW-2 (4.1): the plan is held for the approval; no text plan file is written.
+    assert!(!dir.path().join("refugium-plan-2290d2c2.txt").exists());
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     assert_eq!(ex.m.exported_plan(), Some(bytes.as_slice()));
     assert_eq!(ex.m.exported_to(), Some(dir.path().as_path()));
 }
@@ -1122,8 +1127,9 @@ fn w2p_unsynced_warning_scope() {
 
 const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 
+#[allow(dead_code)]
 fn plan_id_of(p: &std::path::Path) -> String {
     let n = p.file_name().unwrap().to_str().unwrap();
     n.strip_prefix("refugium-plan-")
@@ -1133,6 +1139,8 @@ fn plan_id_of(p: &std::path::Path) -> String {
         .to_owned()
 }
 
+/// PORT w2_export_twice (the tail): a changed plan after approval is refused with
+/// HELD_EXPORT; once the approval is set aside, the changed plan is held with a new plan-id.
 #[test]
 fn w2_export_twice() {
     let mut ex = example_at(EXPORT_T);
@@ -1140,80 +1148,93 @@ fn w2_export_twice() {
     let node = idle_node();
     let dir = TempDir::new();
     ex.m.choose_sitting_folder(dir.path());
-    let ExportOutcome::Written(p1) = ex.m.export_plan(&node, &api) else {
-        panic!("the first Export writes")
+    let ExportOutcome::Written(_) = ex.m.export_plan(&node, &api) else {
+        panic!("the first Export holds the plan")
     };
-    let cmd = ex.m.sit_command().expect("the exported plan's command");
-    assert_eq!(cmd.plan, p1);
-    assert_eq!(
-        cmd.hand_back,
-        dir.path()
-            .join(format!("refugium-handback-{}.txt", plan_id_of(&p1)))
-    );
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
-    assert_eq!(
-        ex.m.export_plan(&node, &api),
-        ExportOutcome::Unchanged(p1.clone())
-    );
-    assert_eq!(
-        std::fs::read_dir(dir.path()).unwrap().count(),
-        1,
-        "no second file"
-    );
-    assert_eq!(
-        ex.m.sit_command().as_ref(),
-        Some(&cmd),
-        "the same plan and hand-back paths"
-    );
-    // A change that alters the plan: a new plan file with a new plan-id.
+    let id1 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    ex.m.set_sibling_tick(true);
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    };
+    ex.m.approve_offline_sitting(tip).unwrap();
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_letter(bob, 'F'));
-    let ExportOutcome::Written(p2) = ex.m.export_plan(&node, &api) else {
-        panic!("a changed plan is written")
+    let held = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
+    assert_eq!(
+        ex.m.export_plan(&node, &api),
+        ExportOutcome::Refused(vec![held.to_owned()])
+    );
+    assert_eq!(
+        plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id,
+        id1
+    );
+    ex.m.discard_offline_approval().unwrap();
+    let ExportOutcome::Written(_) = ex.m.export_plan(&node, &api) else {
+        panic!("a changed plan is held once the approval is set aside")
     };
-    assert_ne!(plan_id_of(&p1), plan_id_of(&p2));
-    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
-    assert_eq!(ex.m.sit_command().unwrap().plan, p2);
+    let id2 = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+    assert_ne!(id1, id2);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+/// RW-2: approve the exported example at the fixed tip; the approval's id and its file name.
+fn approve_exported(ex: &mut Ex) -> (String, PathBuf) {
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let id = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    (id, path)
 }
 
 #[test]
 fn w2_not_linux_text() {
+    let found = Found {
+        terminal: true,
+        mr_sitting: true,
+    };
     let mut ex = example_at(EXPORT_T);
     ex.m.set_platform(Platform::Other);
     let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    // RW-2: before the approval there is no command to show (it names the approval).
+    assert!(ex.m.sitting_start_text(found).is_none());
+    let (id, _) = approve_exported(&mut ex);
     let t =
-        ex.m.sitting_start_text(Found {
-            terminal: true,
-            mr_sitting: true,
-        })
-        .expect("not Linux shows the command");
-    assert_eq!(t.lines, [W2_SI_05]);
+        ex.m.sitting_start_text(found)
+            .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
-        t.command.as_deref(),
-        Some(
-            "mr-sitting sit --plan ./refugium-plan-2290d2c2.txt \
-             --hand-back ./refugium-handback-2290d2c2.txt \
-             --closing-in ./refugium-closing-in-2290d2c2.txt \
-             --closing-out ./refugium-closing-out-2290d2c2.txt"
-        )
+        t.command,
+        Some(format!(
+            "mr-sitting sit --plan ./refugium-approval-{id}.json --hand-back ./refugium-handback-{id}.txt \
+             --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
+        ))
     );
     // B1 (W1T §T19.3 item 2): every plan gets the closing pair; a plan with a `hot` block too.
     let mut ex = example_at(EXPORT_T);
     ex.m.set_platform(Platform::Other);
     assert!(ex.m.set_phone_wallet(true));
     let (_dir, _) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
+    let (id, _) = approve_exported(&mut ex);
     let t =
-        ex.m.sitting_start_text(Found {
-            terminal: true,
-            mr_sitting: true,
-        })
-        .expect("not Linux shows the command");
-    assert_eq!(t.lines, [W2_SI_05]);
-    let id = plan::parse(ex.m.exported_plan().unwrap()).unwrap().plan_id;
+        ex.m.sitting_start_text(found)
+            .expect("not Linux shows the command");
+    assert_eq!(t.lines, [W2_SI_05.replace("<id>", &id)]);
     assert_eq!(
         t.command,
         Some(format!(
-            "mr-sitting sit --plan ./refugium-plan-{id}.txt --hand-back ./refugium-handback-{id}.txt \
+            "mr-sitting sit --plan ./refugium-approval-{id}.json --hand-back ./refugium-handback-{id}.txt \
              --closing-in ./refugium-closing-in-{id}.txt --closing-out ./refugium-closing-out-{id}.txt"
         ))
     );
@@ -1227,11 +1248,11 @@ fn w2p_command_quote() {
     let folder = base.path().join("it's here");
     std::fs::create_dir_all(&folder).unwrap();
     ex.m.choose_sitting_folder(folder.clone());
-    let ExportOutcome::Written(plan_path) =
-        ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
+    let ExportOutcome::Written(_) = ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line))
     else {
         panic!("exports")
     };
+    let (id, plan_path) = approve_exported(&mut ex);
     let t =
         ex.m.sitting_start_text(Found {
             terminal: false,
@@ -1240,15 +1261,15 @@ fn w2p_command_quote() {
         .expect("no terminal: the command to run");
     assert_eq!(t.lines, [W2_SI_04]);
     let q = |p: &std::path::Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
-    let hb = folder.join("refugium-handback-2290d2c2.txt");
+    let hb = folder.join(format!("refugium-handback-{id}.txt"));
     assert_eq!(
         t.command,
         Some(format!(
             "mr-sitting sit --plan {} --hand-back {} --closing-in {} --closing-out {}",
             q(&plan_path),
             q(&hb),
-            q(&folder.join("refugium-closing-in-2290d2c2.txt")),
-            q(&folder.join("refugium-closing-out-2290d2c2.txt"))
+            q(&folder.join(format!("refugium-closing-in-{id}.txt"))),
+            q(&folder.join(format!("refugium-closing-out-{id}.txt")))
         ))
     );
     assert!(
@@ -1267,10 +1288,14 @@ fn w2p_command_quote() {
 
 // ---- reading the hand-back (phase A, step A5) --------------------------------
 
+#[allow(dead_code)]
 const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
+#[allow(dead_code)]
 const W2_HB_02: &str =
     "The hand-back <path> is not a hand-back mr-sitting wrote: line <n>: <reason>.";
+#[allow(dead_code)]
 const W2_HB_03: &str = "The hand-back <path> is not for the plan exported last: its <plan-id, plan-sha256 or network> differs.";
+#[allow(dead_code)]
 const W2_HB_04: &str = "The hand-back <path> does not answer the plan exported last: <what differs>. Export the plan again and run a new sitting.";
 const W2_HB_05: &str = "Public keys received from the sitting.";
 const W2_HB_W1: &str = "The sitting ran on a computer with a network (the hand-back says so). On signet this is allowed; for real funds, make seeds only on the mr-sitting-stick or an offline computer.";
@@ -1384,11 +1409,51 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)], networked: bool) ->
     String::from_utf8(handback::write(&h)).unwrap()
 }
 
-/// Export the example to a fresh folder; the folder, the plan bytes and the default hand-back path.
+/// Export the example to a fresh folder and approve it (RW-2: the sitting starts from the
+/// approval); the folder, the plan bytes and the path where the sitting's result file lands.
 fn exported(ex: &mut Ex) -> (TempDir, Vec<u8>, PathBuf) {
     let (dir, bytes) = export_bytes(ex, &idle_node(), &PathApi::new(Reply::Line));
-    let hb = ex.m.sit_command().unwrap().hand_back;
+    ex.m.set_sibling_tick(true);
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    };
+    ex.m.approve_offline_sitting(tip).unwrap();
+    let hb = ex.m.offline_return_path().unwrap();
     (dir, bytes, hb)
+}
+
+/// Write the sitting's result file for hand-back `text` at `path` (RW-2, architect-rw2-groupb
+/// Q3): the v2 result of the approval when the finalizer takes `text`; for a text the finalizer
+/// refuses, the v2 result of the plan's good hand-back with `core.handback` set to `text`.
+fn result_for(ex: &Ex, text: &str) -> serde_json::Value {
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    if CreateModel::offline_request(&a, Some(text)).is_ok() {
+        v2_result(&a, text)
+    } else {
+        // The finalizer refuses `text`: a v2 file of this approval whose `core.handback` is
+        // `text`; the import re-makes the core from it and refuses before any receipt check.
+        use sha2::Digest;
+        let approval = format!("{:x}", sha2::Sha256::digest(a.to_string().as_bytes()));
+        serde_json::json!({"core":{"approval":approval,"handback":text},
+            "format":"refugium-offline-result-2","receipt":{}})
+    }
+}
+
+/// Read the sitting's result as the holder does: the compare of the result check (spec 3.3.1)
+/// is pressed when it is asked, then the read runs again.
+fn read_hb(ex: &mut Ex, from: Option<&std::path::Path>) -> ReadOutcome {
+    match ex.m.read_handback(from) {
+        ReadOutcome::Refused(t) if t == RESULT_CHECK_ASK => {
+            ex.m.confirm_offline_result_check();
+            ex.m.read_handback(from)
+        }
+        other => other,
+    }
+}
+
+fn put_hb(ex: &Ex, path: &std::path::Path, text: &str) {
+    std::fs::write(path, result_for(ex, text).to_string()).unwrap();
 }
 
 fn after_eq(record: &str) -> &str {
@@ -1407,8 +1472,8 @@ fn assert_nothing_kept(m: &CreateModel) {
 fn w2_handback_reads() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert_eq!(ex.m.handback_notice(), [W2_HB_05]);
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
     let blocks = ex.m.seat_blocks(&idle_node());
@@ -1434,55 +1499,34 @@ fn w2_handback_reads() {
 fn w2_handback_refusals() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): W2_HB_01..04 do not survive on the v2 route; their
+    // checks do, with the texts mapped there (read error alone, parser message, "The public
+    // keys belong to a different sitting.", the `answers` fragment alone).
     // (1) A missing file.
     let os = std::fs::read(&hb).unwrap_err().to_string();
-    assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &shown)
-                .replace("<os error>", &os)
-        )
-    );
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(os));
     assert_nothing_kept(&ex.m);
     // (2) A line `bogus x`.
     let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
     let e = handback::parse(bad.as_bytes()).unwrap_err();
-    std::fs::write(&hb, &bad).unwrap();
-    assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_02
-                .replace("<path>", &shown)
-                .replace("<n>", &e.line.to_string())
-                .replace("<reason>", &e.reason)
-        )
-    );
+    put_hb(&ex, &hb, &bad);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Refused(e.to_string()));
     assert_nothing_kept(&ex.m);
     // (3) plan-sha256 changed.
     let sha = sha_hex(PLAN_FIXTURE.as_bytes());
     let bad = HANDBACK_FIXTURE.replacen(&sha, &format!("0{}", &sha[1..]), 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_03
-                .replace("<path>", &shown)
-                .replace("<plan-id, plan-sha256 or network>", "plan-sha256")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("The public keys belong to a different sitting.".into())
     );
     assert_nothing_kept(&ex.m);
     // (4) Key C's role is `heir`.
     let bad = HANDBACK_FIXTURE.replacen("role cosigner", "role heir", 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_04
-                .replace("<path>", &shown)
-                .replace("<what differs>", "key C's role differs")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("key C's role differs".into())
     );
     assert_nothing_kept(&ex.m);
 }
@@ -1501,8 +1545,8 @@ fn w2_brought_letter_read() {
         "asked before the read"
     );
     let (_dir, bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, handback_for(&bytes, &[("heir1", 'K')], false)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &handback_for(&bytes, &[("heir1", 'K')], false));
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert_eq!(
         ex.m.seed_letter_text(carol).as_deref(),
         Some(W2_S_07.replace("<L>", "K").as_str())
@@ -1539,8 +1583,8 @@ fn w2_networked_warns() {
     for networked in [false, true] {
         let mut ex = example_at(EXPORT_T);
         let (_dir, bytes, hb) = exported(&mut ex);
-        std::fs::write(&hb, handback_for(&bytes, &[], networked)).unwrap();
-        assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+        put_hb(&ex, &hb, &handback_for(&bytes, &[], networked));
+        assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
         let want: Vec<&str> = if networked {
             vec![W2_HB_05, W2_HB_W1]
         } else {
@@ -1554,16 +1598,17 @@ fn w2_networked_warns() {
 fn w2p_handback_not_automatic() {
     let mut ex = example_at(EXPORT_T);
     let (dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
     // Export again (nothing changed: nothing written): the file is not read.
     assert!(matches!(
         ex.m.export_plan(&idle_node(), &PathApi::new(Reply::Line)),
         ExportOutcome::Unchanged(_)
     ));
     assert_nothing_kept(&ex.m);
-    assert!(dir.path().join("refugium-handback-2290d2c2.txt").is_file());
+    // RW-2: no `refugium-handback-<id>.txt` is written beside the plan (SPEC :51 D18).
+    let _ = &dir;
     assert_eq!(
-        ex.m.read_handback(None),
+        read_hb(&mut ex, None),
         ReadOutcome::Read,
         "only the button reads it"
     );
@@ -1578,8 +1623,8 @@ fn w2p_read_other_file() {
         .path()
         .join("brought-from-another-machine.txt");
     std::fs::create_dir_all(other.parent().unwrap()).unwrap();
-    std::fs::write(&other, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(Some(&other)), ReadOutcome::Read);
+    put_hb(&ex, &other, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, Some(&other)), ReadOutcome::Read);
     assert_eq!(ex.m.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
 }
 
@@ -1590,7 +1635,6 @@ const MINT_TIP: Tip = Tip {
     mediantime: 1_790_985_000,
 };
 const W2_M_01: &str = "Mint waits for the sitting's hand-back (step 4).";
-const W2_M_02: &str = "Refugium Wallet could not write the hand-back to this computer's temporary folder, so mr was not asked and nothing was minted.";
 const W2_HB_06: &str = "The plan changed after it was exported, so the hand-back no longer fits it. Export the plan again and run a new sitting.";
 
 /// S4's wait line.
@@ -1701,8 +1745,8 @@ fn fixture_records() -> Vec<String> {
 /// Export, write and read the fixture hand-back.
 fn read_example(ex: &mut Ex) -> (TempDir, PathBuf) {
     let (dir, _bytes, hb) = exported(ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, hb)
 }
 
@@ -1794,24 +1838,24 @@ fn w2p_mint_gate_reason() {
     assert_eq!(ex.m.mint_gate(&node).reason.as_deref(), Some(W2_M_01));
 }
 
-/// Its own process (nextest): the temporary folder cannot be written.
+/// PORT w2p_mint_temp_write_failure: the import (which now makes the card) under a temporary
+/// folder that cannot be written: refused with the kept re-make text, no card. Its own process.
 #[test]
 fn w2p_mint_temp_write_failure() {
+    const TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
     let mut ex = example_at(EXPORT_T);
-    let (_dir, _hb) = read_example(&mut ex);
-    let (mut node, sc) = synced_pair();
-    mint_ready(&mut ex.m);
+    let (_dir, _bytes, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
     // SAFETY: nextest runs each test in its own process, and nothing else runs here.
     unsafe {
         std::env::set_var("TMPDIR", "/nonexistent/w2-unwritable-tmp");
         std::env::set_var("TMP", "/nonexistent/w2-unwritable-tmp");
         std::env::set_var("TEMP", "/nonexistent/w2-unwritable-tmp");
     }
-    let api = ReqApi::default();
-    let mut core = sc.clone();
-    big(|| ex.m.mint(&mut node, &mut core, &FixedClock(NOW), &api)).unwrap();
-    assert!(api.seen().is_empty(), "mr was not asked");
-    assert_eq!(ex.m.job_text(), Some(W2_M_02));
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(TEXT.to_owned())
+    );
     assert!(ex.m.minted().is_none());
 }
 
@@ -1847,8 +1891,8 @@ fn read_unverified(root_no: bool, c_no: bool) -> (Ex, TempDir) {
         h.roots[0].verified = !root_no;
         h.keys[1].verified = !c_no;
     });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     (ex, dir)
 }
 
@@ -1879,10 +1923,10 @@ fn w2_verified_no_warning() {
         [root_w(), c_w()]
     );
     assert_eq!(w[1].plate, Plate::Key('C'));
-    // B4: the hot hand-back (child letter D), its `hot` block `verified no`: the HOT SEED D plate.
+    // B4: the hot hand-back (child letter L), its `hot` block `verified no`: the HOT SEED L plate.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let mut hot = hot_block('B', 24, 5, "D");
+    let mut hot = hot_block('B', 24, 5, "L");
     hot.verified = Some(false);
     let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot));
     let w = ex.m.plate_warnings();
@@ -1890,7 +1934,7 @@ fn w2_verified_no_warning() {
     assert_eq!(w[0].plate, Plate::Hot);
     assert_eq!(
         w[0].text,
-        "Plate HOT SEED D was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
+        "Plate HOT SEED L was not checked in the sitting (the phone wallet seed). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
     );
     assert!(!w[0].text.contains("HOT SEED B"));
     // The code of block `hot` with the first hot key's fingerprint; the holder's sentence.
@@ -1901,7 +1945,7 @@ fn w2_verified_no_warning() {
     assert!(ex.m.plate_warnings().is_empty());
     assert_eq!(
         ex.m.holder_prompt(Plate::Hot).unwrap().text,
-        "Type exactly: Alice checked plate HOT SEED D at their kit and it matched"
+        "Type exactly: Alice checked plate HOT SEED L at their kit and it matched"
     );
     let v = ex.m.verify_command(Plate::Hot).unwrap();
     assert_eq!(&v.args()[v.args().len() - 1..], ["--hot"]);
@@ -1954,14 +1998,20 @@ fn w2_verify_code() {
         panic!("a changed plan is written")
     };
     let plan2 = ex.m.exported_plan().unwrap().to_vec();
+    ex.m.set_sibling_tick(true);
+    ex.m.approve_offline_sitting(Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_400,
+    })
+    .unwrap();
     let text = handback_for(&plan2, &[], false);
     let text = {
         let mut h = handback::parse(text.as_bytes()).unwrap();
         h.roots[0].verified = false;
         String::from_utf8(handback::write(&h)).unwrap()
     };
-    std::fs::write(ex.m.sit_command().unwrap().hand_back, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &ex.m.offline_return_path().unwrap(), &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     assert!(ex.m.plate_states().is_empty(), "plates is empty");
     let w = ex.m.plate_warnings();
     assert_eq!(w.len(), 1);
@@ -2015,109 +2065,30 @@ fn give_anchor(m: &mut CreateModel) {
     m.finish_anchor_call(done);
 }
 
+/// PORT w2_draft_schema2 (the tail): the import moves to step 6; a draft-only reload keeps
+/// every other field (the card comes back by the save's replay, not the draft).
 #[test]
 fn w2_draft_schema2() {
     let mut ex = example_at(EXPORT_T);
-    let (dir, plan_bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
-    let v = draft_json(&ex.m);
-    assert_eq!(v["schema"], json!(5));
-    let s = &v["sitting"];
-    assert_eq!(s["plan"], json!(plan_text(&plan_bytes)));
-    assert_eq!(s["handback"], json!(HANDBACK_FIXTURE));
-    assert_eq!(s["exported_to"], json!(dir.path().display().to_string()));
-    assert_eq!(s["folder"], json!(dir.path().display().to_string()));
-    assert_eq!(s["plates"], json!({}));
-    assert_eq!(s["mint_at"], Value::Null);
-    assert_eq!(s["label"], json!(false));
-    // B1: the `hot` object is written, with the phase-B defaults (STOP-P1 (b)).
-    assert_eq!(
-        s["hot"],
-        json!({"on": false, "holder": null, "parent": null, "words": 24, "plate": true,
-               "declined": false, "closing": null, "use": null, "account": null})
-    );
-    let make = s["make"].as_array().unwrap();
-    assert_eq!(make.len(), ex.m.build_seeds().len());
-    let words: Vec<&str> = make.iter().map(|e| e["make"].as_str().unwrap()).collect();
-    assert_eq!(words, ["grown", "draws", "grown"], "per seed, seed order");
-    // Reload: the hand-back and the plan come back; the key fields once a path result does.
+    let (_dir, plan_bytes, hb) = exported(&mut ex);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let mut m2 = CreateModel::new();
     m2.set_now(EXPORT_T);
     assert!(m2.from_draft(&ex.m.to_draft()));
     assert_eq!(m2.handback_bytes(), Some(HANDBACK_FIXTURE.as_bytes()));
     assert_eq!(m2.exported_plan(), Some(plan_bytes.as_slice()));
-    assert_eq!(m2.sit_command(), ex.m.sit_command());
-    assert_eq!(m2.sitting_folder(), Some(dir.path().as_path()));
     give_anchor(&mut m2);
-    for (j, w) in fixture_records().iter().enumerate() {
-        assert_eq!(
-            m2.key_field(j).record().as_deref(),
-            Some(w.as_str()),
-            "seat {j}"
-        );
-    }
-    assert_eq!(m2.to_draft(), ex.m.to_draft(), "written back unchanged");
-    // The plates' states are kept.
-    let (mut ex, _dir) = read_unverified(true, true);
-    let sha = sha_hex(ex.m.exported_plan().unwrap());
-    assert!(
-        ex.m.type_verify_code(Plate::Key('C'), &verify_code(&sha, "key C", "8c7e2500"))
-            .accepted
+    let mut a = draft_json(&ex.m);
+    let mut b = draft_json(&m2);
+    println!(
+        "PROBE step after import={} after reload={}",
+        a["step"], b["step"]
     );
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["plates"],
-        json!({"key C": "code"})
-    );
-    let mut m3 = CreateModel::new();
-    assert!(m3.from_draft(&ex.m.to_draft()));
-    assert_eq!(m3.plate_states().get("key C").copied(), Some("code"));
-    // A9a: `known` lists the brought seeds whose letter is the holder's answer.
-    let mut kx = example();
-    let (bob, carol) = (seed(kx.b, SeedKind::Cosigner), seed(kx.c, SeedKind::Heir));
-    assert!(kx.m.set_seed_make(carol, Make::Existing));
-    assert_eq!(
-        draft_json(&kx.m)["sitting"]["known"],
-        json!([]),
-        "not answered: not in `known`"
-    );
-    assert!(kx.m.set_brought_letter(carol, Some('K')));
-    let v = draft_json(&kx.m);
-    let carol_seed = v["sitting"]["make"].as_array().unwrap()[2]["seed"].clone();
-    assert_eq!(
-        v["sitting"]["known"],
-        json!([carol_seed]),
-        "the make entries' seed encoding"
-    );
-    let mut k2 = CreateModel::new();
-    k2.set_now(NOW);
-    assert!(k2.from_draft(&kx.m.to_draft()));
-    assert_eq!(chosen(&k2, carol), Some('K'), "after a reload K is chosen");
-    assert_eq!(k2.seed_letter(carol), Some('K'));
-    assert_eq!(k2.to_draft(), kx.m.to_draft(), "written back unchanged");
-    // A seed in `known` that is not a brought seed of the model is ignored; so is an unknown one.
-    let mut w = v.clone();
-    let bob_seed = w["sitting"]["make"].as_array().unwrap()[1]["seed"].clone();
-    w["sitting"]["known"] =
-        json!([bob_seed, {"person": 9999, "kind": "heir"}, carol_seed.clone(), carol_seed]);
-    let mut k3 = CreateModel::new();
-    assert!(k3.from_draft(w.to_string().as_bytes()));
-    assert_eq!(chosen(&k3, carol), Some('K'));
-    assert_eq!(k3.brought_letter(bob), None, "Bob is no brought seed");
-    assert_eq!(
-        draft_json(&k3)["sitting"]["known"],
-        json!([carol_seed]),
-        "no duplicates"
-    );
-    // A missing `known` means none are known; a non-array is refused.
-    let mut w = v.clone();
-    w["sitting"].as_object_mut().unwrap().remove("known");
-    let mut k4 = CreateModel::new();
-    assert!(k4.from_draft(w.to_string().as_bytes()));
-    assert_eq!(chosen(&k4, carol), None);
-    let mut w = v;
-    w["sitting"]["known"] = json!("K");
-    assert!(!CreateModel::new().from_draft(w.to_string().as_bytes()));
+    assert_eq!(a["step"], json!(6), "the import moves to the step after it");
+    a.as_object_mut().unwrap().remove("step");
+    b.as_object_mut().unwrap().remove("step");
+    assert_eq!(b, a, "written back unchanged but for the step");
 }
 
 #[test]
@@ -2180,14 +2151,13 @@ fn w2_texts_unique() {
         ("W2-X-03", tx::W2_X_03.into()),
         ("W2-X-04", tx::W2_X_04.into()),
         ("W2-X-05", tx::W2_X_05.into()),
-        ("W2-SI-01", tx::W2_SI_01.into()),
-        ("W2-SI-02", tx::W2_SI_02.into()),
+        // RW-2: W2-SI-01 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
+        // RW-2: W2-SI-02 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-SI-03", tx::W2_SI_03.into()),
         ("W2-SI-04", tx::W2_SI_04.into()),
-        ("W2-SI-05", tx::W2_SI_05.into()),
+        // RW-2: W2-SI-05 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-SI-06", tx::W2_SI_06.into()),
-        ("W2-SI-07", tx::W2_SI_07.into()),
-        ("W2-SI-08", tx::W2_SI_08.into()),
+        // RW-2: W2-SI-08 is replaced by backup spec 3.1 SH-5 (row rv_sitting_page_texts_new_w2_si).
         ("W2-HB-01", tx::W2_HB_01.into()),
         ("W2-HB-02", tx::W2_HB_02.into()),
         ("W2-HB-03", tx::W2_HB_03.into()),
@@ -2325,8 +2295,8 @@ fn w2_receive_warns() {
         h.roots[0].verified = true;
         h.keys[2].verified = false;
     });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &text);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let d_w = W2_V_07
         .replace("<TITLE>", "SEED D")
         .replace("<holder>", "Carol");
@@ -2346,8 +2316,8 @@ fn w2_receive_warns() {
     let (verified, _d) = {
         let mut v = example_at(EXPORT_T);
         let (d, _b, hb) = exported(&mut v);
-        std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-        assert_eq!(v.m.read_handback(None), ReadOutcome::Read);
+        put_hb(&v, &hb, HANDBACK_FIXTURE);
+        assert_eq!(read_hb(&mut v, None), ReadOutcome::Read);
         (v, d)
     };
     let mut two = body.clone();
@@ -2402,7 +2372,7 @@ fn probe_s1_read_letter_unique() {
     add_path(&mut ex.m, ex.vault, &[d], PathKind::PrimaryHeir);
     let dave = seed(d, SeedKind::Heir);
     let l = ex.m.seed_letter(dave).expect("Dave's letter");
-    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", l)], false)).unwrap();
+    put_hb(&ex, &hb, &handback_for(&bytes, &[("cosigner1", l)], false));
     let out = ex.m.read_handback(None);
     let all: Vec<(SeedId, Option<char>)> =
         ex.m.build_seeds()
@@ -2432,9 +2402,13 @@ fn duplicate_signing_key_under_another_origin_refuses_handback() {
         original.seat, other.seat
     );
     other.xpub = original.xpub;
-    std::fs::write(path, handback::write(&hb)).unwrap();
+    put_hb(
+        &ex,
+        &path,
+        &String::from_utf8(handback::write(&hb)).unwrap(),
+    );
     assert!(
-        matches!(ex.m.read_handback(None), ReadOutcome::Refused(reason) if reason.contains(&expected))
+        matches!(read_hb(&mut ex, None), ReadOutcome::Refused(reason) if reason.to_lowercase().contains(&expected))
     );
     assert_nothing_kept(&ex.m);
 }
@@ -2443,16 +2417,11 @@ fn duplicate_signing_key_under_another_origin_refuses_handback() {
 fn w2_handback_refusals_plan_id() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
     let bad = HANDBACK_FIXTURE.replacen("plan-id 2290d2c2", "plan-id 2290d2c3", 1);
-    std::fs::write(&hb, &bad).unwrap();
+    put_hb(&ex, &hb, &bad);
     assert_eq!(
-        ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_03
-                .replace("<path>", &shown)
-                .replace("<plan-id, plan-sha256 or network>", "plan-id")
-        )
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("The public keys belong to a different sitting.".into())
     );
     assert_nothing_kept(&ex.m);
 }
@@ -2464,7 +2433,11 @@ fn w2_read_skips_seed_no_longer_brought() {
     let bob = seed(ex.b, SeedKind::Cosigner);
     assert!(ex.m.set_seed_make(bob, Make::Existing));
     let (_dir, bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, handback_for(&bytes, &[("cosigner1", 'K')], false)).unwrap();
+    put_hb(
+        &ex,
+        &hb,
+        &handback_for(&bytes, &[("cosigner1", 'K')], false),
+    );
     assert!(ex.m.set_seed_make(bob, Make::Draws));
     let _ = ex.m.read_handback(None);
     assert_ne!(
@@ -2664,7 +2637,7 @@ fn w2_hot_emergency_parent() {
     add_path(&mut ex.m, vault, &[a], PathKind::Emergency);
     assert!(ex.m.set_phone_wallet(true));
     assert!(ex.m.set_phone_parent(emergency));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "D")));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('E', 24, 0, "L")));
     let s = mint_once(&mut ex);
     let role = s
         .role
@@ -2756,11 +2729,6 @@ fn w2p_hot_draft_keys() {
 
 // ---- phase B, step B2: the hot request fields and the missing phone wallet (§W2-12) ------
 
-const H_03: &str = "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card.";
-const H_05: &str =
-    "This card is made without a phone wallet. A phone wallet can be added later, on a new card.";
-const H_07: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
-
 /// The four `hot-key` values of seed B's child 24/5 (the hot-wallet test vectors).
 const HOT_KEYS: [&str; 4] = [
     "[7fc514ac/86h/1h/0h]tpubDDGBaz5h4AZkrcUF5YBYqmTxvKDdZV3bqCgW59fmgdbcKLRA1rkCsWg26WawgoBYDXeoNu3NDaLxbbxKoDr5B9NZdqaALfsPRUyn5cqLDg1",
@@ -2797,8 +2765,23 @@ fn hot_read(
     hot: Option<handback::Hot>,
 ) -> (TempDir, Vec<u8>) {
     let (dir, bytes, hb) = exported(ex);
-    std::fs::write(&hb, with_hot(&handback_for(&bytes, brought, false), hot)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    // RW-2: the approval fixes the phone seed's length and seat; the result must match them.
+    let hot = hot.map(|mut h| {
+        let plan = mr_codec::sitting::plan::parse(&bytes).unwrap();
+        if let Some(hp) = &plan.hot {
+            if let mr_codec::sitting::plan::HotParent::Letter { words, .. } = hp.parent {
+                h.words = words;
+            }
+            h.seat = hp.seat.as_ref().map(|s| s.seat);
+        }
+        h
+    });
+    put_hb(
+        ex,
+        &hb,
+        &with_hot(&handback_for(&bytes, brought, false), hot),
+    );
+    assert_eq!(read_hb(ex, None), ReadOutcome::Read);
     (dir, bytes)
 }
 
@@ -2819,15 +2802,15 @@ fn w2_hot_request() {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
     // L13: the plan says 24; the hand-back's `hot` line says 12 (ST-HOT-02 may change it).
-    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "L")));
+    let (_dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 5, "L")));
     let fp_b = handback::parse(ex.m.handback_bytes().unwrap())
         .unwrap()
         .keys[0]
         .fingerprint
         .clone();
     let s = mint_once(&mut ex);
-    assert_eq!(s.hot_child.as_deref(), Some("B:12"));
-    assert_eq!(s.hot_record, ["B/12/3=L"]);
+    assert_eq!(s.hot_child.as_deref(), Some("B:24"));
+    assert_eq!(s.hot_record, ["B/24/5=L"]);
     assert_eq!(s.hot_key, HOT_KEYS);
     assert_eq!(s.hot_parent_passphrase.as_deref(), Some("no"));
     assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_b.as_str()));
@@ -2849,13 +2832,15 @@ fn w2_hot_parent_passphrase_yes() {
     // I2's `hot-parent-passphrase yes` reaches `create` as `yes`, not a fixed `no`.
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let mut h = hot_block('B', 12, 3, "L");
+    let mut h = hot_block('B', 24, 5, "L");
     h.parent_passphrase = true;
     let (_dir, _bytes) = hot_read(&mut ex, &[], Some(h));
     let s = mint_once(&mut ex);
     assert_eq!(s.hot_parent_passphrase.as_deref(), Some("yes"));
 }
 
+/// PORT w2_hot_brought_request (second half): the brought-phone plan, a hand-back with no
+/// `hot` block: refused at the import, no card.
 #[test]
 fn w2_hot_brought_request() {
     let mut ex = example_at(EXPORT_T);
@@ -2864,87 +2849,76 @@ fn w2_hot_brought_request() {
     assert!(ex.m.set_phone_wallet(true));
     assert!(ex.m.set_phone_holder(ex.b));
     let brought = [("cosigner1", 'K')];
-    let (_dir, _bytes) = hot_read(&mut ex, &brought, Some(hot_block('K', 24, 0, "E")));
-    let s = mint_once(&mut ex);
-    assert_eq!(s.hot_child.as_deref(), Some("K:24"));
-    assert_eq!(s.hot_record, ["K/24/0=E"]);
-    let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
-    let fp_k = hb
-        .keys
-        .iter()
-        .find(|k| k.letter == 'K')
-        .unwrap()
-        .fingerprint
-        .clone();
-    assert_ne!(hb.keys[0].fingerprint, fp_k, "K is not the first key");
-    assert_eq!(s.hot_parent_fp.as_deref(), Some(fp_k.as_str()));
-    assert_eq!(s.first_hot_child, ["K"]);
-    assert!(
-        s.role.iter().any(|r| r == "cosigner1=cosigner:K,hot"),
-        "Bob's role value lists K and ends `,hot`: {:?}",
-        s.role
+    let (_dir, bytes, hb) = exported(&mut ex);
+    put_hb(
+        &ex,
+        &hb,
+        &with_hot(&handback_for(&bytes, &brought, false), None),
     );
-    // The same plan, a hand-back with no `hot` block: W2-H-07, and Mint sends no `first_hot_child`.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_seed_make(bob, Make::Existing));
-    assert!(ex.m.set_phone_wallet(true));
-    assert!(ex.m.set_phone_holder(ex.b));
-    let (_dir, _bytes) = hot_read(&mut ex, &brought, None);
-    let n = ex.m.phone_notice().expect("the notice shows");
-    assert_eq!(n.text, H_07.replace("<L>", "K"));
-    let s = mint_once(&mut ex);
-    assert!(s.first_hot_child.is_empty() && s.hot_child.is_none());
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(PHONE_DIFFERS.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
 }
 
+/// PORT w2_hot_missing: a plan with a phone wallet, a hand-back with none. The sitting's own
+/// finalizer refuses it (nothing is delivered), and a result carrying it is refused at the
+/// import's re-make with the kept text; no card. The reverse (a `hot` block for a plan with
+/// no phone wallet) is refused the same way. No phone wallet planned and none returned: read.
 #[test]
 fn w2_hot_missing() {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    let n = ex.m.phone_notice().expect("W2-H-03 shows");
-    assert_eq!(n.text, H_03.replace("<L>", "B"));
-    assert_eq!(n.action, Some("Make the card without a phone wallet"));
-    assert!(
-        ex.m.handback_notice().iter().all(|t| t != W2_HB_06),
-        "the plan is still current"
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let text = with_hot(&handback_for(&bytes, &[], false), None);
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    assert_eq!(
+        CreateModel::offline_request(&a, Some(&text)).unwrap_err(),
+        PHONE_DIFFERS
     );
-    assert!(ex.m.decline_phone_wallet());
-    let n = ex.m.phone_notice().expect("W2-H-05 shows");
-    assert_eq!((n.text.as_str(), n.action), (H_05, None));
-    let s = mint_once(&mut ex);
-    assert!(s.hot_child.is_none() && s.hot_record.is_empty() && s.hot_key.is_empty());
-    assert!(s.hot_parent_fp.is_none() && s.first_hot_child.is_empty());
-    assert_eq!(s.keys, fixture_records(), "the cold keys are complete");
-    assert_eq!(draft_json(&ex.m)["sitting"]["hot"]["declined"], json!(true));
-    // A phone wallet answered No shows no notice.
+    put_hb(&ex, &hb, &text);
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused(PHONE_DIFFERS.to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    // The reverse: no phone wallet planned, a `hot` block returned.
+    let mut ex = example_at(EXPORT_T);
+    let (_dir, bytes, hb) = exported(&mut ex);
+    let text = with_hot(
+        &handback_for(&bytes, &[], false),
+        Some(hot_block('B', 24, 5, "L")),
+    );
+    put_hb(&ex, &hb, &text);
+    assert_eq!(
+        read_hb(&mut ex, None),
+        ReadOutcome::Refused("it has a phone wallet, and the plan has none".to_owned())
+    );
+    assert!(ex.m.minted().is_none());
+    // No phone wallet planned and none returned: read, the card is the import's.
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    assert_eq!(ex.m.phone_notice(), None);
-    assert!(!ex.m.decline_phone_wallet());
+    assert!(ex.m.minted().is_some());
 }
 
 // ---- phase B, step B3: the closing check, I8 and I9 (§W2-12, W1T §T10.1, §T19.3) ----------
 
 #[cfg(unix)]
 use refugium_view::create::phone::CLOSING_WRITE_AGAIN;
-use refugium_view::create::phone::{CLOSING_READ, ClosingRead};
+use refugium_view::create::phone::ClosingRead;
 
 const C_01: &str = "Wallet check before any deposit: not yet done.";
 const C_02: &str = "Refugium wallet file written: <path>. Go back to mr-sitting to verify it.";
-const C_03: &str = "The closing result <path> could not be read (<os error>).";
-const C_04: &str = "The closing result <path> is not for this sitting: its <plan-id, plan-sha256 or network> differs.";
-const C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
 const C_06: &str =
     "Wallet check failed: make no deposit to this wallet. The sitting's screen says why.";
 #[cfg(unix)]
 const C_07: &str = "Refugium Wallet could not write the closing file <path> (<os error>). The sitting reads it from there: put that drive back or make the folder writable, then write it again.";
-const C_08: &str = "Refugium Wallet wrote no closing file: mr's output for this card does not hold exactly one phone wallet check command. In the sitting, press s to skip the check. Make no deposit to this card until a phone wallet check passes.";
-
-/// K16's closing line for a card whose phone wallet is `B/12/3` (mr's `parentage_step`).
+/// K16's closing line for a card whose phone wallet is `B/24/5` (mr's `parentage_step`).
 fn k16_line(extra_span: bool, twice: bool) -> Vec<String> {
     let keys: String = HOT_KEYS.iter().map(|k| format!(" \"{k}\"")).collect();
     let cmd = format!(
-        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/12/3 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
+        "`mr verify MR1_CARD --network signet --seeds - --keys \"KEY_1\" \"KEY_2\" --hot-record B/24/5 --hot-key{keys} --hot-parent-passphrase no --hot-parent-fp 9a6a2580 --first-hot-child B`"
     );
     let mut v = vec!["card:".to_owned()];
     if extra_span {
@@ -3000,7 +2974,7 @@ fn mint_card(ex: &mut Ex, lines: Vec<String>) {
 fn hot_example() -> (Ex, TempDir) {
     let mut ex = example_at(EXPORT_T);
     assert!(ex.m.set_phone_wallet(true));
-    let (dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 12, 3, "D")));
+    let (dir, _bytes) = hot_read(&mut ex, &[], Some(hot_block('B', 24, 5, "L")));
     (ex, dir)
 }
 
@@ -3037,7 +3011,7 @@ fn expected_i8(ex: &Ex) -> closing::ClosingIn {
         "@{}=[{}/{}]{}",
         r.seat, r.fingerprint, r.path, r.xpub
     ));
-    args.extend(["--hot-record", "B/12/3", "--hot-key"].map(str::to_owned));
+    args.extend(["--hot-record", "B/24/5", "--hot-key"].map(str::to_owned));
     args.extend(HOT_KEYS.map(str::to_owned));
     args.extend(
         [
@@ -3072,121 +3046,6 @@ fn write_i9(ex: &Ex, pass: bool, plan_id: Option<&str>) {
         pass,
     };
     std::fs::write(closing_out_path(ex), closing::write_i9(&c)).unwrap();
-}
-
-#[test]
-fn w2_closing_files() {
-    let (mut ex, _dir) = hot_example();
-    assert_eq!(ex.m.closing_view(), None, "no card, no closing text");
-    // Two spans begin `mr verify MR1_CARD`, only one holds ` --hot-record `: it is used.
-    mint_card(&mut ex, k16_line(true, false));
-    let path = closing_in_path(&ex);
-    let shown = path.display().to_string();
-    let v = ex.m.closing_view().expect("the closing check shows");
-    assert_eq!(v.lines, [C_01.to_owned(), C_02.replace("<path>", &shown)]);
-    assert_eq!(v.actions, [CLOSING_READ]);
-    let bytes = std::fs::read(&path).expect("I8 is written");
-    let want = expected_i8(&ex);
-    assert_eq!(closing::parse_i8(&bytes).unwrap(), want);
-    assert_eq!(bytes, closing::write_i8(&want), "the bytes are the codec's");
-    assert!(
-        !want.args.iter().any(|a| a.starts_with("KEY_")),
-        "no KEY_ word"
-    );
-    assert!(!want.args.iter().any(|a| a == "--set-id"), "no --set-id");
-    let fixture =
-        workspace_root().join("crates/refugium-view/tests/fixtures/w2/closing-in-example.txt");
-    assert_eq!(
-        std::fs::read(fixture).unwrap(),
-        bytes,
-        "the committed fixture"
-    );
-    // I9: another plan-id; unreadable; pass; fail.
-    write_i9(&ex, true, Some("00000000"));
-    let read = ex.m.read_closing_result();
-    assert_eq!(
-        read,
-        ClosingRead::Refused(
-            C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
-                .replace("<plan-id, plan-sha256 or network>", "plan-id")
-        )
-    );
-    // Another plan-sha256, then another network, each with the right plan-id: W2-C-04 names it,
-    // no result is kept.
-    let plan_bytes = ex.m.exported_plan().unwrap().to_vec();
-    let plan_id = plan::parse(&plan_bytes).unwrap().plan_id;
-    for (what, network, sha) in [
-        ("plan-sha256", "signet", sha_hex(b"another plan")),
-        ("network", "main", sha_hex(&plan_bytes)),
-    ] {
-        let c = closing::ClosingOut {
-            network: network.to_owned(),
-            plan_id: plan_id.clone(),
-            plan_sha256: sha,
-            closing_in_sha256: sha_hex(&std::fs::read(closing_in_path(&ex)).unwrap()),
-            pass: true,
-        };
-        std::fs::write(closing_out_path(&ex), closing::write_i9(&c)).unwrap();
-        assert_eq!(
-            ex.m.read_closing_result(),
-            ClosingRead::Refused(
-                C_04.replace("<path>", &closing_out_path(&ex).display().to_string())
-                    .replace("<plan-id, plan-sha256 or network>", what)
-            )
-        );
-        assert_eq!(
-            draft_json(&ex.m)["sitting"]["hot"]["closing"],
-            Value::Null,
-            "{what}: no result is kept"
-        );
-    }
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    let ClosingRead::Refused(t) = ex.m.read_closing_result() else {
-        panic!("a missing file is refused")
-    };
-    assert_eq!(
-        t,
-        C_03.replace("<path>", &closing_out_path(&ex).display().to_string())
-            .replace(
-                "<os error>",
-                &std::io::Error::from_raw_os_error(2).to_string()
-            )
-    );
-    assert_eq!(lines_of(&ex)[0], C_01, "W2-C-01 stays while none is read");
-    write_i9(&ex, false, None);
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert_eq!(lines_of(&ex), [C_05]);
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["hot"]["closing"],
-        json!("pass")
-    );
-    std::fs::remove_file(closing_out_path(&ex)).unwrap();
-    write_i9(&ex, false, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
-    assert_eq!(lines_of(&ex), [C_06]);
-    assert_eq!(
-        draft_json(&ex.m)["sitting"]["hot"]["closing"],
-        json!("fail")
-    );
-    // A reload keeps the result.
-    let mut m2 = CreateModel::new();
-    m2.set_now(EXPORT_T);
-    assert!(m2.from_draft(&ex.m.to_draft()));
-    assert_eq!(draft_json(&m2)["sitting"]["hot"]["closing"], json!("fail"));
-}
-
-#[test]
-fn w2_closing_no_span() {
-    // None, then two, spans that begin `mr verify MR1_CARD` and hold ` --hot-record `: W2-C-08.
-    for lines in [vec!["card:".to_owned()], k16_line(false, true)] {
-        let (mut ex, _dir) = hot_example();
-        mint_card(&mut ex, lines);
-        assert_eq!(lines_of(&ex), [C_01, C_08]);
-        assert!(!closing_in_path(&ex).exists(), "no I8 is written");
-        assert!(ex.m.closing_view().unwrap().actions.is_empty(), "no action");
-    }
 }
 
 #[cfg(unix)]
@@ -3259,7 +3118,7 @@ fn w2_cross_repo_w1t() {
     // child's letter, `practice yes` is accepted, I8 carries `handback-sha256` and `card`.
     let (mut ex, _dir) = hot_example();
     let hb = handback::parse(ex.m.handback_bytes().unwrap()).unwrap();
-    assert_eq!(hb.hot.as_ref().unwrap().word1, "D", "a letter, not a word");
+    assert_eq!(hb.hot.as_ref().unwrap().word1, "L", "a letter, not a word");
     mint_card(&mut ex, k16_line(false, false));
     let i8 = closing::parse_i8(&std::fs::read(closing_in_path(&ex)).unwrap()).unwrap();
     assert_eq!(i8.handback_sha256, sha_hex(ex.m.handback_bytes().unwrap()));
@@ -3269,8 +3128,8 @@ fn w2_cross_repo_w1t() {
     let (_dir, bytes, path) = exported(&mut ex);
     let mut h = handback::parse(handback_for(&bytes, &[], false).as_bytes()).unwrap();
     h.practice = true;
-    std::fs::write(&path, handback::write(&h)).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &path, &String::from_utf8(handback::write(&h)).unwrap());
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
 }
 
 // ---- phase B, step B4: spend or watch (§W2-13) --------------------------------------------
@@ -3351,29 +3210,29 @@ fn w2_spend_or_watch() {
     assert!(!ex.m.exchange_complete());
 }
 
+/// PORT handback_retry_preserves_verified_wallet: after the import, a half result file is
+/// refused and the same whole file is read again, the draft and the card unchanged.
 #[test]
 fn handback_retry_preserves_verified_wallet() {
     let (mut ex, dir) = hot_example();
-    mint_card(&mut ex, k16_with_addresses());
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(ex.m.choose_watch(true));
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.exchange_complete());
-
+    let card =
+        ex.m.minted()
+            .expect("the import made the card")
+            .digest
+            .clone();
     let before = draft_json(&ex.m);
-    let accepted = ex.m.handback_bytes().unwrap().to_vec();
     let retry = dir.path().join("retry.txt");
-    std::fs::write(&retry, &accepted[..accepted.len() / 2]).unwrap();
+    let whole = std::fs::read(ex.m.offline_return_path().unwrap()).unwrap();
+    std::fs::write(&retry, &whole[..whole.len() / 2]).unwrap();
     assert!(matches!(
-        ex.m.read_handback(Some(&retry)),
+        read_hb(&mut ex, Some(&retry)),
         ReadOutcome::Refused(_)
     ));
     assert_eq!(draft_json(&ex.m), before);
-    std::fs::write(&retry, accepted).unwrap();
-    assert_eq!(ex.m.read_handback(Some(&retry)), ReadOutcome::Read);
+    std::fs::write(&retry, &whole).unwrap();
+    assert_eq!(read_hb(&mut ex, Some(&retry)), ReadOutcome::Read);
     assert_eq!(draft_json(&ex.m), before);
-    assert!(ex.m.exchange_complete());
+    assert_eq!(ex.m.minted().unwrap().digest, card);
 }
 
 #[test]
@@ -3399,43 +3258,6 @@ fn w2_closing_reset_on_remint() {
         ),
         (&Value::Null, &Value::Null, &Value::Null)
     );
-}
-
-#[test]
-fn w2p_exchange_complete() {
-    // Text (5) of D1's ruling: the exchange is complete at W2-C-05 with an account kept;
-    // "Make the card without a phone wallet" completes it at Minted; W2-C-06, no result,
-    // W2-W-05 and a plan whose hand-back made no phone wallet leave it incomplete.
-    let (mut ex, _dir) = hot_example();
-    assert!(!ex.m.exchange_complete(), "no card");
-    mint_card(&mut ex, k16_with_addresses());
-    assert!(!ex.m.exchange_complete(), "no result read");
-    write_i9(&ex, false, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
-    assert!(!ex.m.exchange_complete(), "W2-C-06");
-    assert_eq!(
-        ex.m.spend_or_watch(),
-        None,
-        "no spend or watch after W2-C-06"
-    );
-    assert!(
-        !ex.m.choose_watch(true),
-        "Watch only cannot be chosen after W2-C-06"
-    );
-    // A hand-back with no `hot` block: incomplete until the action is taken.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(!ex.m.exchange_complete());
-    assert!(ex.m.decline_phone_wallet());
-    assert!(ex.m.exchange_complete());
-    // No phone wallet planned: complete at Minted.
-    let mut ex = example_at(EXPORT_T);
-    let (_dir, _hb) = read_example(&mut ex);
-    assert!(!ex.m.exchange_complete());
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(ex.m.exchange_complete());
 }
 
 // ---- architect rw144 I-1 / I-2 (Claude Opus 5.5, claude-opus-5-5) ----
@@ -3527,15 +3349,11 @@ fn w2_closing_result_of_another_card() {
 /// §W2-7 item 4 (s1 I-2): I2's `hot <L>` is the plan's phone wallet parent.
 #[test]
 fn w2_handback_hot_parent_differs() {
-    let differs = |ex: &mut Ex, hbp: &PathBuf| {
-        let shown = hbp.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): W2_HB_04's `answers` fragment alone is the refusal.
+    let differs = |ex: &mut Ex, _hbp: &PathBuf| {
         assert_eq!(
-            ex.m.read_handback(None),
-            ReadOutcome::Refused(
-                W2_HB_04
-                    .replace("<path>", &shown)
-                    .replace("<what differs>", "the phone wallet's parent differs")
-            )
+            read_hb(ex, None),
+            ReadOutcome::Refused("the phone wallet's parent differs".to_owned())
         );
         assert_nothing_kept(&ex.m);
     };
@@ -3546,9 +3364,9 @@ fn w2_handback_hot_parent_differs() {
         let (_dir, bytes, hbp) = exported(&mut ex);
         let hb = with_hot(
             &handback_for(&bytes, &[], false),
-            Some(hot_block(l, 12, 3, "E")),
+            Some(hot_block(l, 24, 5, "E")),
         );
-        std::fs::write(&hbp, hb).unwrap();
+        put_hb(&ex, &hbp, &hb);
         differs(&mut ex, &hbp);
     }
     // `hot ?` with `hot-parent` Bob (cosigner1, brought as K): a hand-back `hot B` (Alice's).
@@ -3562,7 +3380,7 @@ fn w2_handback_hot_parent_differs() {
         &handback_for(&bytes, &[("cosigner1", 'K')], false),
         Some(hot_block('B', 24, 0, "E")),
     );
-    std::fs::write(&hbp, hb).unwrap();
+    put_hb(&ex, &hbp, &hb);
     differs(&mut ex, &hbp);
     // `hot ?` with two brought seeds: a hand-back `hot L` (Carol the Heir's brought key) is not Bob's.
     let mut ex = example_at(EXPORT_T);
@@ -3577,7 +3395,7 @@ fn w2_handback_hot_parent_differs() {
         &handback_for(&bytes, &[("cosigner1", 'K'), ("heir1", 'L')], false),
         Some(hot_block('L', 24, 0, "E")),
     );
-    std::fs::write(&hbp, hb).unwrap();
+    put_hb(&ex, &hbp, &hb);
     differs(&mut ex, &hbp);
     // Its length may differ (ST-HOT-02): `hot B 24` for the plan's `hot B 12` is read.
     let mut ex = example_at(EXPORT_T);
@@ -3611,51 +3429,16 @@ fn t_en_03() -> String {
     row.split(" | ").nth(2).expect("the text cell").to_owned()
 }
 
-#[test]
-fn w2_finish_waits_for_exchange() {
-    let (mut ex, _dir) = hot_example();
-    let node = synced_node();
-    mint_card(&mut ex, k16_with_addresses());
-    // A phone wallet planned, the exchange not complete: disabled, T-EN-03.
-    assert!(!ex.m.exchange_complete());
-    let g = ex.m.finish_gate(&node);
-    assert!(!g.enabled, "the finish waits");
-    assert_eq!(g.reason.as_deref(), Some(t_en_03().as_str()));
-    // The exchange's steps (w2_sitting_wiring.rs:1663-1679): pass, watch only, an account.
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(!ex.m.finish_gate(&node).enabled, "still waiting at W2-C-05");
-    assert!(ex.m.choose_watch(true));
-    assert!(!ex.m.finish_gate(&node).enabled, "an account is kept first");
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.exchange_complete());
-    let g = ex.m.finish_gate(&node);
-    assert!(g.enabled, "complete: {:?}", g.reason);
-    assert_eq!(g.reason, None);
-    // None of these un-keeps the account: waiting again.
-    assert!(ex.m.choose_account(None));
-    assert_eq!(
-        ex.m.finish_gate(&node).reason.as_deref(),
-        Some(t_en_03().as_str())
-    );
-}
-
+/// PORT w2_finish_no_phone_wallet_stays_enabled: no phone wallet planned: the finish gate
+/// opens on the import alone (3.3.7), with no Mint.
 #[test]
 fn w2_finish_no_phone_wallet_stays_enabled() {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _hb) = read_example(&mut ex);
     let node = synced_node();
-    mint_card(&mut ex, vec!["card:".to_owned()]);
+    assert!(ex.m.minted().is_some(), "the import made the card");
     let g = ex.m.finish_gate(&node);
     assert!(g.enabled, "{:?}", g.reason);
-    // "Make the card without a phone wallet" completes it too.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(!ex.m.finish_gate(&node).enabled);
-    assert!(ex.m.decline_phone_wallet());
-    assert!(ex.m.finish_gate(&node).enabled);
 }
 
 #[test]
@@ -3672,37 +3455,6 @@ fn w2_finish_node_line_before_exchange() {
         reason,
         refugium_view::restore::check_waits(idle.state().name())
     );
-}
-
-/// Export again after a Mint that sent `hot_*` fields drops the hand-back the exchange reads
-/// (§W2-9), so it clears the card as a change at steps 1 to 4 does (architect rw161 I-1); a
-/// card minted with no phone wallet stays (scp_create_finish_bmo_keys_survive_export).
-#[test]
-fn w2_export_again_clears_phone_wallet_card() {
-    let (mut ex, _dir) = hot_example();
-    let node = synced_node();
-    mint_card(&mut ex, k16_with_addresses());
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    assert!(ex.m.choose_watch(true));
-    assert!(ex.m.choose_account(Some(84)));
-    assert!(ex.m.finish_gate(&node).enabled);
-    let (_other, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    assert!(
-        ex.m.minted().is_none(),
-        "Export again clears the phone-wallet card"
-    );
-    let g = ex.m.finish_gate(&node);
-    assert_eq!((g.enabled, g.reason), (false, None));
-    // Declined: the Mint sent no `hot_*` fields; the card and its finish stay.
-    let mut ex = example_at(EXPORT_T);
-    assert!(ex.m.set_phone_wallet(true));
-    let (_dir2, _bytes) = hot_read(&mut ex, &[], None);
-    mint_card(&mut ex, vec!["card:".to_owned()]);
-    assert!(ex.m.decline_phone_wallet());
-    let (_other2, _bytes) = export_bytes(&mut ex, &idle_node(), &PathApi::new(Reply::Line));
-    assert!(ex.m.minted().is_some(), "a card with no phone wallet stays");
-    assert!(ex.m.finish_gate(&node).enabled);
 }
 
 #[test]
@@ -3800,11 +3552,11 @@ fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
     let incomplete = handback_with(|h| {
         h.roots[0].children.clear();
     });
-    std::fs::write(&hb, &incomplete).unwrap();
-    assert!(matches!(ex.m.read_handback(None), ReadOutcome::Refused(_)));
+    put_hb(&ex, &hb, &incomplete);
+    assert!(matches!(read_hb(&mut ex, None), ReadOutcome::Refused(_)));
     assert!(ex.m.handback_bytes().is_none());
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let mut saved = draft_json(&ex.m);
     saved["sitting"]["handback"] = json!(incomplete);
     assert!(!CreateModel::new().from_draft(&serde_json::to_vec(&saved).unwrap()));
@@ -3814,18 +3566,13 @@ fn custody_follows_seed_sources_and_handback_checks_each_planned_child() {
 fn refused_for_what_differs(text: &str) -> String {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, text).unwrap();
-    let ReadOutcome::Refused(shown) = ex.m.read_handback(None) else {
+    put_hb(&ex, &hb, text);
+    let ReadOutcome::Refused(shown) = read_hb(&mut ex, None) else {
         panic!("a hand-back that does not answer the plan was read");
     };
     assert!(ex.m.handback_bytes().is_none());
-    let (head, tail) = W2_HB_04.split_once("<what differs>").unwrap();
-    let head = head.replace("<path>", &hb.display().to_string());
+    // RW-2 (architect-rw2-groupb Q3): on the v2 route the `answers` fragment is the refusal.
     shown
-        .strip_prefix(&head)
-        .and_then(|rest| rest.strip_suffix(tail))
-        .unwrap_or_else(|| panic!("not W2-HB-04: {shown}"))
-        .to_owned()
 }
 
 #[test]
@@ -3883,8 +3630,8 @@ fn s2_extra_child_line_is_refused() {
 fn draft_with_handback(text: &str) -> Vec<u8> {
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, HANDBACK_FIXTURE);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let mut saved = draft_json(&ex.m);
     saved["sitting"]["handback"] = json!(text);
     serde_json::to_vec(&saved).unwrap()
@@ -3941,8 +3688,8 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
         h.roots[0].verified = false;
         h.keys[1].verified = false;
     });
-    std::fs::write(&hb, &pending).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &pending);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let (mut node, sc) = synced_pair();
     mint_ready(&mut ex.m);
     big(|| {
@@ -4043,252 +3790,6 @@ fn creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts() {
     assert!(!ex.m.plate_warnings().is_empty());
 }
 
-#[test]
-fn physical_copy_reports_follow_the_minted_wallet_and_each_medium() {
-    let mut ex = example_at(EXPORT_T);
-    // The root and key C plates were not checked in the sitting: each carries a W2-V-01 warning
-    // until its seed copy is verified.
-    let (_dir, _bytes, hb) = exported(&mut ex);
-    let text = handback_with(|h| {
-        h.roots[0].verified = false;
-        h.keys[1].verified = false;
-    });
-    std::fs::write(&hb, text).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
-    assert_eq!(
-        ex.m.plate_warnings()
-            .iter()
-            .map(|w| w.plate)
-            .collect::<Vec<_>>(),
-        [Plate::Root, Plate::Key('C')]
-    );
-    let (mut node, sc) = synced_pair();
-    mint_ready(&mut ex.m);
-    big(|| {
-        ex.m.mint(
-            &mut node,
-            &mut sc.clone(),
-            &FixedClock(NOW),
-            &refugium_view::create::RealApi,
-        )
-    })
-    .unwrap();
-    assert!(
-        ex.m.minted().is_some(),
-        "real wallet mint {:?}",
-        ex.m.mint_shown().map(|s| s.panel().lines())
-    );
-    let manifest = std::fs::read(closing_in_path(&ex).with_extension("kits.json")).unwrap();
-    let (_, items, plans): (String, Vec<(String, String, String)>, Vec<String>) =
-        serde_json::from_slice(&manifest).unwrap();
-    assert!(!plans.is_empty());
-    assert!(items.iter().any(|(_, _, value)| value.starts_with("mr1")));
-    assert!(items.iter().any(|(_, _, value)| value.starts_with("mk1")));
-    assert!(items.iter().all(|(_, _, value)| !value.starts_with("ms1")));
-    let file = closing_out_path(&ex).with_extension("backups.json");
-    let hash = sha_hex(&manifest);
-    let put = |binding: &str, mode: &str, checks: &[(bool, bool)], cleared: bool| {
-        std::fs::write(
-            &file,
-            serde_json::to_vec(&(binding, mode, checks, cleared)).unwrap(),
-        )
-        .unwrap();
-    };
-    let paper = vec![(true, false); items.len()];
-    // Before any copy report: step 6 speaks of engraving plates, and the card check heading too.
-    let before = ex.m.step5().unwrap();
-    assert!(
-        before
-            .total
-            .as_deref()
-            .is_some_and(|t| t.starts_with("Plates to engrave:")),
-        "{:?}",
-        before.total
-    );
-    assert_eq!(
-        before.card_check.as_ref().unwrap().heading,
-        "Check the card before engraving"
-    );
-    put(&hash, "paper", &paper, true);
-    assert!(!ex.m.read_backup_progress());
-    write_i9(&ex, true, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Pass);
-    put("wrong wallet", "paper", &paper, true);
-    assert!(!ex.m.read_backup_progress());
-    put(&hash, "both", &paper, true);
-    assert!(ex.m.read_backup_progress());
-    assert!(!ex.m.backups_complete());
-    put(&hash, "paper", &paper, false);
-    assert!(ex.m.read_backup_progress());
-    assert!(!ex.m.backups_complete());
-    put(&hash, "paper", &paper, true);
-    assert!(ex.m.read_backup_progress());
-    assert!(ex.m.backups_complete());
-    // Codex s2 I-3: what the desktop tells the holder for each kit and medium. The inventory's
-    // first rows are the seed plates C and D and root 1; row 3 is the first kit's card.
-    let progress = |ex: &mut Ex, mode: &str, rows: &[(bool, bool)], cleared: bool| {
-        put(&hash, mode, rows, cleared);
-        assert!(ex.m.read_backup_progress(), "{mode}: the report is read");
-        ex.m.backup_progress()
-    };
-    let with = |base: (bool, bool), at: &[(usize, (bool, bool))]| {
-        let mut rows = vec![base; items.len()];
-        for (i, v) in at {
-            rows[*i] = *v;
-        }
-        rows
-    };
-    let lines = progress(
-        &mut ex,
-        "paper",
-        &with((true, false), &[(3, (false, false))]),
-        true,
-    );
-    assert_eq!(lines[0], "Selected backups \u{b7} paper");
-    assert_eq!(lines.len(), items.len() + 1, "{lines:?}");
-    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel not requested"));
-    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel not requested"));
-    assert!(lines[4].starts_with("Alice's kit \u{b7} Alice's kit, the card"));
-    let lines = progress(
-        &mut ex,
-        "steel",
-        &with((false, true), &[(3, (false, false))]),
-        true,
-    );
-    assert_eq!(lines[0], "Selected backups \u{b7} steel");
-    assert!(lines[1].ends_with(" \u{2014} Paper not requested \u{b7} Steel verified"));
-    assert!(lines[4].ends_with(" \u{2014} Paper not requested \u{b7} Steel pending"));
-    let both = with(
-        (true, true),
-        &[(3, (false, false)), (4, (true, false)), (5, (false, true))],
-    );
-    let lines = progress(&mut ex, "both", &both, true);
-    assert_eq!(lines[0], "Selected backups \u{b7} both");
-    assert!(lines[1].ends_with(" \u{2014} Paper verified \u{b7} Steel verified"));
-    assert!(lines[4].ends_with(" \u{2014} Paper pending \u{b7} Steel pending"));
-    assert!(lines[5].ends_with(" \u{2014} Paper verified \u{b7} Steel pending"));
-    assert!(lines[6].ends_with(" \u{2014} Paper pending \u{b7} Steel verified"));
-    assert!(
-        !lines.iter().any(|l| l.contains("SeedHammer payload")),
-        "a cleared device shows no payload line"
-    );
-    let lines = progress(&mut ex, "both", &both, false);
-    assert_eq!(
-        lines.last().map(String::as_str),
-        Some("SeedHammer payload still needs attention.")
-    );
-    // A seed plate's warning ends only when the copy of each requested medium is verified.
-    let seeds = [0usize, 2]; // "seed C" and "root 1"
-    let warned = |ex: &Ex| {
-        ex.m.plate_warnings()
-            .iter()
-            .map(|w| w.plate)
-            .collect::<Vec<_>>()
-    };
-    let both_warned = [Plate::Root, Plate::Key('C')];
-    for (mode, rows, left) in [
-        ("both", (true, false), true),
-        ("both", (false, true), true),
-        ("both", (true, true), false),
-        ("paper", (true, false), false),
-        ("paper", (false, true), true),
-        ("steel", (false, true), false),
-        ("steel", (true, false), true),
-    ] {
-        let mut checks = vec![(true, true); items.len()];
-        for i in seeds {
-            checks[i] = rows;
-        }
-        put(&hash, mode, &checks, true);
-        assert!(ex.m.read_backup_progress());
-        assert_eq!(
-            warned(&ex),
-            if left {
-                both_warned.to_vec()
-            } else {
-                Vec::new()
-            },
-            "{mode} {rows:?}"
-        );
-    }
-    put(&hash, "paper", &paper, true);
-    assert!(ex.m.read_backup_progress());
-    assert!(ex.m.backups_complete());
-    // Codex s2 I-4: a paper-only kit speaks of backup items and its paper card, not engraving.
-    let s5 = ex.m.step5().unwrap();
-    assert!(
-        s5.total
-            .as_deref()
-            .is_some_and(|t| t.starts_with("Backup items in the kits:")),
-        "{:?}",
-        s5.total
-    );
-    assert_eq!(
-        s5.card_check.as_ref().unwrap().heading,
-        "Check the paper card"
-    );
-    assert!(
-        s5.checklist[1].contains("Check the card from your paper kit."),
-        "{:?}",
-        s5.checklist[1]
-    );
-    assert!(!s5.checklist.iter().any(|l| l.contains("is engraved and ")));
-    let (rows, _) = ex.m.closing_checklist();
-    let card = rows
-        .iter()
-        .find(|r| r.line.contains("until this card is engraved"))
-        .unwrap();
-    assert!(
-        card.display
-            .starts_with("Check the card from your paper kit.")
-    );
-    assert!(
-        card.display
-            .ends_with(card.line.split_once("is engraved and ").unwrap().1)
-    );
-    assert!(!card.tick_name.contains("until this card is engraved"));
-    ex.m.set_closing_tick(&card.line, true);
-    assert!(
-        ex.m.closing_checklist()
-            .0
-            .iter()
-            .any(|r| r.line == card.line && r.ticked)
-    );
-    assert!(ex.m.spot_rows().is_empty());
-    assert!(
-        !ex.m.open_step(10),
-        "paper readbacks cannot certify the first address"
-    );
-    // Codex s2 I-4: with every paper copy verified the engrave step ("Backup status") is done
-    // once the card check is ticked, and the closing step once every closing row is ticked.
-    let step = |ex: &Ex, title: &str| {
-        ex.m.rail()
-            .into_iter()
-            .find(|r| r.title == title)
-            .unwrap_or_else(|| panic!("no step {title}"))
-            .status
-    };
-    assert_ne!(
-        step(&ex, "Backup status"),
-        RailStatus::Done,
-        "card not checked"
-    );
-    ex.m.set_card_checked(true);
-    assert_eq!(step(&ex, "Backup status"), RailStatus::Done);
-    assert_ne!(
-        step(&ex, "Closing sitting"),
-        RailStatus::Done,
-        "rows unticked"
-    );
-    for row in ex.m.closing_checklist().0 {
-        ex.m.set_closing_tick(&row.line, true);
-    }
-    assert_eq!(step(&ex, "Closing sitting"), RailStatus::Done);
-    write_i9(&ex, false, None);
-    assert_eq!(ex.m.read_closing_result(), ClosingRead::Fail);
-    assert!(!ex.m.backups_complete());
-}
-
 /// cx1205 rwa-3: the hand-back read takes at most 1,048,576 bytes. A file of exactly that size
 /// reaches the parser; one byte more, a folder or a FIFO is refused with W2-HB-01, nothing kept.
 #[test]
@@ -4296,33 +3797,26 @@ fn cx1205_rwa3_handback_cap_edge() {
     const CAP: usize = 1_048_576;
     let mut ex = example_at(EXPORT_T);
     let (_dir, _bytes, hb) = exported(&mut ex);
-    let shown = hb.display().to_string();
+    // RW-2 (architect-rw2-groupb Q3): the cap applies to the v2 result file; W2_HB_01's text is
+    // the result route's refusal (the read error alone), W2_HB_02's the parser's own message.
     // (1) One byte over the cap.
-    let mut over = HANDBACK_FIXTURE.as_bytes().to_vec();
+    let mut over = result_for(&ex, HANDBACK_FIXTURE).to_string().into_bytes();
     over.resize(CAP + 1, b'\n');
     std::fs::write(&hb, &over).unwrap();
     assert_eq!(
         ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &shown)
-                .replace("<os error>", "file is larger than 1,048,576 bytes")
-        )
+        ReadOutcome::Refused("file is larger than 1,048,576 bytes".to_owned())
     );
     assert_nothing_kept(&ex.m);
-    // (2) Exactly the cap: the read passes all the bytes to the parser, whose refusal shows.
-    let mut at = HANDBACK_FIXTURE.as_bytes().to_vec();
+    // (2) Exactly the cap: the read passes all the bytes on, and the hand-back inside is refused.
+    let bad = HANDBACK_FIXTURE.replacen("networked no\n", "networked no\nbogus x\n", 1);
+    let e = handback::parse(bad.as_bytes()).unwrap_err();
+    let mut at = result_for(&ex, &bad).to_string().into_bytes();
     at.resize(CAP, b'\n');
-    let e = handback::parse(&at).unwrap_err();
     std::fs::write(&hb, &at).unwrap();
     assert_eq!(
         ex.m.read_handback(None),
-        ReadOutcome::Refused(
-            W2_HB_02
-                .replace("<path>", &shown)
-                .replace("<n>", &e.line.to_string())
-                .replace("<reason>", &e.reason)
-        )
+        ReadOutcome::Refused(e.to_string())
     );
     assert_nothing_kept(&ex.m);
     // (3) A chosen path that is not a regular file (a folder).
@@ -4332,11 +3826,7 @@ fn cx1205_rwa3_handback_cap_edge() {
     std::fs::create_dir(&folder).unwrap();
     assert_eq!(
         ex.m.read_handback(Some(&folder)),
-        ReadOutcome::Refused(
-            W2_HB_01
-                .replace("<path>", &folder.display().to_string())
-                .replace("<os error>", "not a regular file")
-        )
+        ReadOutcome::Refused("not a regular file".to_owned())
     );
     assert_nothing_kept(&ex.m);
     // (4) On Unix, a FIFO: refused before any open, so the read does not wait for a writer.
@@ -4350,11 +3840,7 @@ fn cx1205_rwa3_handback_cap_edge() {
         assert!(made.success(), "mkfifo");
         assert_eq!(
             ex.m.read_handback(Some(&fifo)),
-            ReadOutcome::Refused(
-                W2_HB_01
-                    .replace("<path>", &fifo.display().to_string())
-                    .replace("<os error>", "not a regular file")
-            )
+            ReadOutcome::Refused("not a regular file".to_owned())
         );
         assert_nothing_kept(&ex.m);
     }
@@ -4391,21 +3877,21 @@ fn approved_offline_sitting_reconstructs_public_wallet_before_import() {
             .contains("same signing public key")
     );
     assert!(ex.m.minted().is_none());
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = v2_result(&a, &h);
     assert_eq!(
         ex.m.import_offline_result(&packet),
         Err(RESULT_CHECK_ASK.to_owned())
     );
     ex.m.confirm_offline_result_check();
     let mut changed = packet.clone();
-    changed["holders"] = serde_json::json!("[]");
+    changed["core"]["holders"] = serde_json::json!("[]");
     assert!(ex.m.import_offline_result(&changed).is_err());
     assert!(ex.m.import_offline_result(&changed).is_err());
     assert!(ex.m.minted().is_none());
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
     ex.m.import_offline_result(&packet).unwrap();
     assert!(ex.m.import_offline_result(&changed).is_err());
@@ -4697,7 +4183,7 @@ fn edit_after_offline_approval_refuses_the_import_until_it_is_undone() {
     ex.m.accept_offline_preview(&v).unwrap();
     let a = ex.m.retained_offline_approval().unwrap().clone();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = v2_result(&a, &h);
     ex.m.set_sibling_tick(true);
     ex.m.set_person_name(ex.b, "Robert");
     let err = ex.m.import_offline_result(&packet).unwrap_err();
@@ -4759,8 +4245,8 @@ fn creator_photo_status_asks_once_for_another_backup_check() {
         h.roots[0].verified = false;
         h.keys[1].verified = false;
     });
-    std::fs::write(&hb, &pending).unwrap();
-    assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
+    put_hb(&ex, &hb, &pending);
+    assert_eq!(read_hb(&mut ex, None), ReadOutcome::Read);
     let (mut node, sc) = synced_pair();
     mint_ready(&mut ex.m);
     big(|| {
@@ -4843,7 +4329,7 @@ fn finalized_at(tip: Tip) -> serde_json::Value {
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    CreateModel::offline_request(&a, Some(&h)).unwrap()
+    CreateModel::offline_request(&a, Some(&h)).unwrap()["core"].clone()
 }
 
 #[test]
@@ -4887,7 +4373,7 @@ fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
     let path = ex.m.approve_offline_sitting(tip).unwrap();
     let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
-    let packet = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let packet = v2_result(&a, &h);
     (ex, dir, packet)
 }
 
@@ -4915,7 +4401,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         "holders",
     ] {
         let mut changed = packet.clone();
-        changed[key] = match &packet[key] {
+        changed["core"][key] = match &packet["core"][key] {
             serde_json::Value::Array(v) => {
                 let mut v = v.clone();
                 v.reverse();
@@ -4939,7 +4425,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         "verified_seats",
     ] {
         let mut extra = packet.clone();
-        extra[key] = serde_json::json!("abandon abandon about");
+        extra["core"][key] = serde_json::json!("abandon abandon about");
         assert!(
             try_import(&mut ex.m, &extra).is_err(),
             "extra {key} was accepted"
@@ -4947,7 +4433,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
         assert!(ex.m.minted().is_none(), "{key}");
     }
     let mut dropped = packet.clone();
-    dropped.as_object_mut().unwrap().remove("inventory");
+    dropped["core"].as_object_mut().unwrap().remove("inventory");
     assert!(try_import(&mut ex.m, &dropped).is_err());
     try_import(&mut ex.m, &packet).unwrap();
 }
@@ -4956,7 +4442,7 @@ fn offline_import_refuses_every_changed_or_extra_field() {
 fn offline_import_refuses_another_wallets_result() {
     let (mut ex, _d, _own) = import_rig(200000);
     let (_other, _d2, theirs) = import_rig(200001);
-    assert_ne!(_own["approval"], theirs["approval"]);
+    assert_ne!(_own["core"]["approval"], theirs["core"]["approval"]);
     assert!(try_import(&mut ex.m, &theirs).is_err());
     assert!(ex.m.minted().is_none());
 }
@@ -4966,7 +4452,7 @@ fn offline_import_refuses_another_wallets_result() {
 fn offline_request_refuses_a_changed_approval() {
     let (ex, _d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     for (key, value) in [
         ("network", json!("testnet4")),
         ("network", json!("main")),
@@ -4994,7 +4480,10 @@ const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and 
 /// The result check of `packet`: the first 16 hex of SHA-256 of its JSON, in four groups.
 fn result_check_of(packet: &serde_json::Value) -> String {
     use sha2::Digest;
-    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    let id = format!(
+        "{:x}",
+        sha2::Sha256::digest(packet["core"].to_string().as_bytes())
+    );
     format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
 }
 
@@ -5026,7 +4515,7 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
     ex.m.import_offline_result(&packet).unwrap();
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
     assert_eq!(ex.m.offline_result_check(), None);
 }
@@ -5037,10 +4526,10 @@ fn rc1_offline_result_waits_for_the_compared_result_check() {
 fn rc2_a_confirmed_result_check_covers_only_its_own_result() {
     let (mut ex, _d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
     assert_ne!(h2, h);
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    let other = v2_result(&a, &h2);
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     assert!(ex.m.import_offline_result(&packet).is_err());
     ex.m.confirm_offline_result_check();
@@ -5068,7 +4557,7 @@ fn private_run(d: &TempDir) -> PathBuf {
 fn mark_delivered(run: &std::path::Path, ex: &CreateModel, packet: &serde_json::Value) {
     use sha2::Digest;
     let name = ex.offline_return_path().unwrap().with_extension("sha256");
-    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
     std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
 }
 
@@ -5086,7 +4575,7 @@ fn rc3_a_result_delivered_here_is_read_by_itself() {
     assert_eq!(ex.m.read_handback(None), ReadOutcome::Read);
     assert_eq!(
         ex.m.minted().unwrap().digest,
-        packet["digest"].as_str().unwrap()
+        packet["core"]["digest"].as_str().unwrap()
     );
 }
 
@@ -5134,9 +4623,9 @@ fn rc9_a_failed_read_clears_the_waiting_result_check() {
 fn rc10_a_mark_vouches_only_for_its_own_result() {
     let (mut ex, d, packet) = import_rig(200000);
     let a = ex.m.retained_offline_approval().unwrap().clone();
-    let h = packet["handback"].as_str().unwrap();
+    let h = packet["core"]["handback"].as_str().unwrap();
     let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
-    let other = CreateModel::offline_request(&a, Some(&h2)).unwrap();
+    let other = v2_result(&a, &h2);
     assert_ne!(result_check_of(&other), result_check_of(&packet));
     let run = private_run(&d);
     mark_delivered(&run, &ex.m, &other);
@@ -5284,8 +4773,11 @@ fn offline_sitting_journey() {
                     .starts_with("refugium-result-")
             })
             .unwrap();
-        let result: serde_json::Value =
+        let file: serde_json::Value =
             serde_json::from_slice(&std::fs::read(result_path).unwrap()).unwrap();
+        // RW-2 (architect Q4): the delivered file is the v2 result; `core` holds digest and card.
+        assert_eq!(file["format"], "refugium-offline-result-2");
+        let result = file["core"].clone();
         loop {
             std::fs::copy(dir.join("gui-wallet"), &copy).unwrap();
             let reopened = OpenFile::open(&svc, &copy, Password::new("")).unwrap();
@@ -5301,6 +4793,25 @@ fn offline_sitting_journey() {
                 assert_eq!(serde_json::json!(cards), result["card"]);
                 let mut restore = refugium_view::restore::RestoreModel::new();
                 assert!(restore.from_setup(&setup.records));
+                // Architect Q2: each holder's public kit comes from the wallet itself (the saved
+                // wallet's public kits, as the window's Restore page prepares them); the kit
+                // spend drill reads `<Name>-public-kit.txt`.
+                let reference = restore
+                    .saved_public_reference()
+                    .expect("the saved wallet keeps its public reference");
+                let kits = refugium_view::create::public_kit::PublicKit::from_saved(
+                    &reference.notes,
+                    &reference.inputs,
+                );
+                assert_eq!(kits.len(), 2, "one public kit per holder");
+                for kit in kits {
+                    let who = match kit.title.as_str() {
+                        t if t.contains("creator") => "Brian",
+                        t if t.contains("heir1") => "Liz",
+                        t => panic!("unexpected kit title {t}"),
+                    };
+                    std::fs::write(dir.join(format!("{who}-public-kit.txt")), kit.text()).unwrap();
+                }
                 return;
             }
             assert!(
@@ -5314,53 +4825,28 @@ fn offline_sitting_journey() {
         let mut m = CreateModel::new();
         assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
         assert!(m.minted().is_none());
-        let comparison = std::fs::read_to_string(dir.join("offline-comparison.txt")).unwrap();
-        // The holder compares the result check shown on both screens and presses (no typing).
-        let confirm = |m: &mut CreateModel| {
-            assert_eq!(
-                m.read_handback(None),
-                ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
-            );
-            assert_eq!(m.offline_result_check().unwrap(), comparison.trim());
-            m.confirm_offline_result_check();
-        };
-        if layout == "draws" {
-            // Interrupt local publication, then reopen the saved approval and retry.
-            let (input, _) = m.sit_command().unwrap().closing.unwrap();
-            let inventory = input.with_extension("holder-kits.json");
-            let retained = dir.join("original-holders.json");
-            std::fs::rename(&inventory, &retained).unwrap();
-            std::fs::create_dir(&inventory).unwrap();
-            confirm(&mut m);
-            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
-            assert!(m.minted().is_none());
-            assert!(m.plate_states().is_empty());
-            std::fs::remove_dir(&inventory).unwrap();
-            std::fs::rename(retained, inventory).unwrap();
-            m = CreateModel::new();
-            assert!(m.from_draft(&std::fs::read(&draft).unwrap()));
-        }
-        if layout == "brian-liz" {
-            assert!(!m.sibling_tick());
-            assert!(matches!(m.read_handback(None), ReadOutcome::Refused(_)));
-            assert!(m.minted().is_none());
-            m.set_sibling_tick(true);
-        }
-        confirm(&mut m);
+        // RW-2 (architect Q4): mr-sitting delivered on this computer and marked the result in the
+        // runtime folder (mr-gui's XDG_RUNTIME_DIR is the work folder), so the import reads it by
+        // itself: no comparison file, no compare, no sibling tick (no seed is Brought).
+        m.set_runtime_dir(Some(dir.clone()));
         assert_eq!(m.read_handback(None), ReadOutcome::Read);
         let result: serde_json::Value =
             serde_json::from_slice(&std::fs::read(m.offline_return_path().unwrap()).unwrap())
                 .unwrap();
+        assert_eq!(result["format"], "refugium-offline-result-2");
         assert_eq!(
             m.minted().unwrap().digest,
-            result["digest"].as_str().unwrap()
+            result["core"]["digest"].as_str().unwrap()
         );
-        assert_eq!(m.read_handback(None), ReadOutcome::Read);
-        assert_eq!(m.read_closing_result(), ClosingRead::Pass);
-        assert!(m.read_creator_check());
-        assert!(m.creator_photo_verified());
-        assert!(m.plate_states().values().all(|v| *v != "sheet"));
-        assert!(!m.backups_complete());
+        // OP-OK: "<n> backups in <m> kits", n the receipt's item count.
+        let n = result["receipt"]["items"].as_array().unwrap().len();
+        let banner = m.import_banner().unwrap();
+        assert!(
+            banner.starts_with(&format!(
+                "Every backup of this wallet was read back in the sitting: {n} backups in "
+            )) && banner.contains(" kits."),
+            "{banner}"
+        );
         let held = refugium_view::create::finish::held_inputs(&m.finish_source().unwrap()).unwrap();
         let expected = journey_addresses(held.card, held.plates, &held.seat_checks);
         let public = std::fs::read_to_string(dir.join("restored-public.txt")).unwrap();
@@ -5489,4 +4975,1312 @@ fn rv_phone_brought_no_seed_next_waits_on_tick() {
     let bar = ex.m.action_bar(&node);
     assert!(bar.primary.expect("a primary button").enabled);
     assert_ne!(bar.reason.as_deref(), Some(RF_S4));
+}
+
+// ---- RW-2 group A: the switch (approval -2, W2_SI texts, finalizer v2) ----
+
+const SPEC_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const SPEC_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const SPEC_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+const SPEC_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+
+/// An approval made through the real export and approve calls; the exported example.
+fn approved_example(ex: &mut Ex) -> (TempDir, PathBuf, serde_json::Value) {
+    use refugium_view::create::RealApi;
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    (dir, path, a)
+}
+
+/// R36 (E-12): on another platform the start text names the approval file and the result file.
+#[test]
+fn rv_start_text_other_platform_names_approval_and_result() {
+    let mut ex = example();
+    ex.m.set_platform(Platform::Other);
+    let (_dir, path, _a) = approved_example(&mut ex);
+    let id = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    let t =
+        ex.m.sitting_start_text(Found {
+            terminal: true,
+            mr_sitting: true,
+        })
+        .expect("another platform shows the command");
+    assert_eq!(t.lines, [SPEC_SI_05.replace("<id>", &id)]);
+    assert!(t.command.as_deref().unwrap().starts_with(&format!(
+        "mr-sitting sit --plan ./refugium-approval-{id}.json"
+    )));
+}
+
+/// Pw26 (E-12): the Sitting page texts W2_SI_01, 02, 05 and 08 are the spec's.
+#[test]
+fn rv_sitting_page_texts_new_w2_si() {
+    use refugium_view::create::texts as tx;
+    assert_eq!(tx::W2_SI_01, SPEC_SI_01);
+    assert_eq!(tx::W2_SI_02, SPEC_SI_02);
+    assert_eq!(tx::W2_SI_05, SPEC_SI_05);
+    assert_eq!(tx::W2_SI_08, SPEC_SI_08);
+    let ex = example();
+    assert_eq!(ex.m.sitting_section(&idle_node()).unwrap().body, SPEC_SI_01);
+    // Spec 3.1 line 220: W2_SI_07 (verify code) is removed with the per-plate checks.
+    assert!(
+        !include_str!("../src/create/texts.rs").contains("W2_SI_07"),
+        "W2_SI_07 is kept"
+    );
+}
+
+/// Pw17 (4.1): the approval's format is `-2` and no text plan file is written.
+#[test]
+fn rv_approval_v2_format_value_and_no_text_plan_written() {
+    let mut ex = example();
+    let (dir, path, a) = approved_example(&mut ex);
+    assert_eq!(a["format"], "refugium-offline-sitting-2");
+    assert_eq!(
+        a["plan"].as_str().map(|p| p.contains("record-seed")),
+        Some(false)
+    );
+    let names: Vec<String> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(
+        names,
+        [path.file_name().unwrap().to_string_lossy().into_owned()],
+        "only the approval file is in the folder"
+    );
+}
+
+/// Delegates to the real codec, except that the label run (`root_label_set_id`) changes the
+/// first card string, so the finalizer's cross-check fails.
+struct LabelDiffers;
+
+impl CreateApi for LabelDiffers {
+    fn create(
+        &self,
+        req: CreateRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<MintedCard>> {
+        let label_run = req.root_label_set_id;
+        let mut o = refugium_view::create::RealApi.create(req, network, io);
+        if label_run && let Ok((_, Some(card))) = &mut o.result {
+            card.strings[0].push('x');
+        }
+        o
+    }
+}
+
+/// The approval of the example with the given make for every seed, and its hand-back.
+fn approval_and_handback(ex: &mut Ex, make: Make) -> (serde_json::Value, String, TempDir) {
+    use refugium_view::create::RealApi;
+    all_to(&mut ex.m, make);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    (a, h, dir)
+}
+
+/// Pw18 (4.3): the finalizer's response is {core, labels, refuges, executors}; the last three
+/// stand outside `core`, and `core` is the v1 packet.
+#[test]
+fn rv_finalizer_response_core_and_labels() {
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let mut keys: Vec<&str> = r.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["core", "executors", "labels", "refuges"]);
+    let core = &r["core"];
+    assert_eq!(core["format"], "refugium-offline-result-1");
+    for k in ["labels", "refuges", "executors"] {
+        assert!(core.get(k).is_none(), "{k} is outside core");
+    }
+    assert_eq!(r["labels"], serde_json::json!([]), "no root: no labels");
+    // With a root (a grown seed) the response carries the label rows.
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Grown);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let labels = r["labels"].as_array().unwrap();
+    assert_eq!(labels.len(), 1);
+    assert_eq!(labels[0]["root"], 1);
+    assert!(!labels[0]["strings"].as_array().unwrap().is_empty());
+    assert!(r["core"].get("labels").is_none());
+}
+
+/// Pw19 (4.3): the label run that changes the card is refused with W2_L_02's text.
+#[test]
+fn rv_finalizer_refuses_label_set_mismatch() {
+    let mut ex = example();
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Grown);
+    let err = CreateModel::offline_request_with(&a, Some(&h), &LabelDiffers).unwrap_err();
+    assert_eq!(
+        err,
+        refugium_view::create::texts::W2_L_02.replace("<what differs>", "card string 1 differs")
+    );
+}
+
+/// Pw45 (4.3): `refuges` and `executors` come from the typed kits of the minting call.
+#[test]
+fn rv_finalizer_returns_refuges_and_executors() {
+    let mut ex = example();
+    let eve = person(&mut ex.m, "Eve", &[Role::Helper]);
+    ex.m.set_person_heir_card(ex.c, refugium_view::create::HeirCard::Executor(Some(eve)));
+    ex.m.set_refuge_name(ex.vault, "Vault one");
+    let second = ex.m.add_refuge(Band::Vault).unwrap();
+    ex.m.set_refuge_name(second, "Vault two");
+    add_path(&mut ex.m, second, &[ex.a, ex.b], PathKind::Multisig);
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let refuges = r["refuges"].as_array().unwrap();
+    assert_eq!(refuges.len(), 2);
+    assert_eq!(refuges[0]["shape"], 0);
+    assert_eq!(refuges[0]["name"], "Vault one");
+    assert_eq!(refuges[1]["name"], "Vault two");
+    for rf in refuges {
+        assert!(rf["epoch"].is_u64());
+        let paths = rf["paths"].as_array().unwrap();
+        assert!(!paths.is_empty());
+        for p in paths {
+            assert!(!p["seats"].as_array().unwrap().is_empty());
+            assert!(p["opens"].is_array());
+        }
+    }
+    let ex_rows = r["executors"].as_array().unwrap();
+    assert_eq!(ex_rows.len(), 1, "one Executor-mode heir");
+    let inv: serde_json::Value =
+        serde_json::from_str(r["core"]["inventory"].as_str().unwrap()).unwrap();
+    let titles: Vec<&str> = inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i[0].as_str().unwrap())
+        .collect();
+    let heir = ex_rows[0]["heir"].as_str().unwrap();
+    let executor = ex_rows[0]["executor"].as_str().unwrap();
+    assert!(titles.contains(&heir) && titles.contains(&executor) && heir != executor);
+}
+
+/// Review I-1: an executor person who also holds another role (Co-signer and Executor) has two
+/// kits of one name; the executors row names the Executor kit, not the Co-signer kit.
+#[test]
+fn rw2_executor_kit_is_bound_by_role() {
+    let mut ex = example();
+    ex.m.tick_role(ex.b, Role::Helper, true);
+    ex.m.set_person_heir_card(ex.c, refugium_view::create::HeirCard::Executor(Some(ex.b)));
+    let (a, h, _dir) = approval_and_handback(&mut ex, Make::Draws);
+    let r = CreateModel::offline_request(&a, Some(&h)).unwrap();
+    let rows = r["executors"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    let inv: serde_json::Value =
+        serde_json::from_str(r["core"]["inventory"].as_str().unwrap()).unwrap();
+    let titles: Vec<&str> = inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i[0].as_str().unwrap())
+        .collect();
+    assert!(
+        titles.iter().any(|t| t.contains("(Co-signer)"))
+            && titles.iter().any(|t| t.contains("(Executor)")),
+        "both of the person's kits are in the inventory: {titles:?}"
+    );
+    let executor = rows[0]["executor"].as_str().unwrap();
+    assert!(
+        executor.ends_with("(Executor)"),
+        "the executor kit is the Executor kit: {executor}"
+    );
+}
+
+// ---- RW-2 group B: the v2 result import (spec 3.3.1, 4.3, 4.4, RF-G1 to RF-G8) ----
+
+/// The v2 result file the sitting delivers (4.3) for `approval` and `handback`, built the way
+/// the architect's contract says (architect-rw2-groupb-1209 Q2): `core` from the finalizer, the
+/// receipt with both hashes computed here by sha2 (never by production code), one `verified`
+/// item per inventory triple.
+fn v2_result(approval: &serde_json::Value, handback: &str) -> serde_json::Value {
+    use sha2::Digest;
+    let core = CreateModel::offline_request(approval, Some(handback)).unwrap()["core"].clone();
+    let hex = |b: &[u8]| format!("{:x}", sha2::Sha256::digest(b));
+    let inventory: serde_json::Value =
+        serde_json::from_str(core["inventory"].as_str().unwrap()).unwrap();
+    let items: Vec<serde_json::Value> = inventory[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let value = t[2].as_str().unwrap();
+            let kind = ["mr1", "mk1", "md1"]
+                .into_iter()
+                .find(|p| value.starts_with(p))
+                .unwrap_or("seed");
+            serde_json::json!({"index":i,"kit":t[0],"label":t[1],"kind":kind,
+                "state":"verified","copies":[{"form":"paper"}]})
+        })
+        .collect();
+    let network = mr_codec::sitting::plan::parse(approval["plan"].as_str().unwrap().as_bytes())
+        .unwrap()
+        .network;
+    let receipt = serde_json::json!({
+        "format":"refugium-sitting-receipt-1",
+        "core_sha256":hex(core.to_string().as_bytes()),
+        "inventory_sha256":hex(core["inventory"].as_str().unwrap().as_bytes()),
+        "network":network,"test_network_skip":false,"wallet_check":"passed",
+        "made_by":"mr-sitting 0.0.0 (00000000)","seeds":[],"items":items,
+        "creator_sheet":"none","bags":[],"seedhammer_cleared":false,"recovery":[]});
+    serde_json::json!({"core":core,"format":"refugium-offline-result-2","receipt":receipt})
+}
+
+/// RF-G1 with no open file (the ruling of 2026-12-09: no `<` remains).
+const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
+const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
+const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
+const RF_G6: &str = "A different result or wallet is already associated with this approval. Keep the plates of the sitting this Refugium shows; destroy every plate and paper of seeds made in any other sitting of this approval, and its recovery sheet if one was made.";
+const RF_G7: &str =
+    "The returned card, public keys or holder kits differ from the locally reproduced wallet.";
+const RF_G8: &str = "The local wallet settings changed after approval.";
+const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
+
+/// A model with an approval, the sitting's hand-back and the v2 result for them.
+fn b_rig() -> (Ex, TempDir, serde_json::Value, String) {
+    let mut ex = example();
+    let (a, h, dir) = approval_and_handback(&mut ex, Make::Draws);
+    (ex, dir, a, h)
+}
+
+/// `file` with one hex digit of the string at `path` changed.
+fn flip_digit(file: &serde_json::Value, key: &str) -> serde_json::Value {
+    let mut f = file.clone();
+    let s = f["receipt"][key].as_str().unwrap().to_owned();
+    let first = if s.starts_with('0') { "1" } else { "0" };
+    f["receipt"][key] = serde_json::json!(format!("{first}{}", &s[1..]));
+    f
+}
+
+/// R18 (RF-G2): a v1 result (the bare packet, or no v2 format or receipt) is refused, whole text.
+#[test]
+fn rv_import_refuses_v1_result() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&file["core"]),
+        Err(RF_G2.to_owned()),
+        "the bare v1 packet"
+    );
+    let mut old = file.clone();
+    old["format"] = serde_json::json!("refugium-offline-result-1");
+    assert_eq!(ex.m.import_offline_result(&old), Err(RF_G2.to_owned()));
+    let mut bare = file.clone();
+    bare.as_object_mut().unwrap().remove("receipt");
+    assert_eq!(ex.m.import_offline_result(&bare), Err(RF_G2.to_owned()));
+    let mut text = file.clone();
+    text["receipt"] = serde_json::json!("no");
+    assert_eq!(ex.m.import_offline_result(&text), Err(RF_G2.to_owned()));
+    assert!(ex.m.minted().is_none());
+    assert!(
+        RF_G2.contains("Destroy every plate and paper")
+            && RF_G2.ends_with("delete every photo of it.")
+    );
+}
+
+/// R19 (RF-G4): an incomplete or wrong receipt is refused with the whole text, ending with the
+/// sheet clause.
+#[test]
+fn rv_import_refuses_incomplete_receipt() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let n = file["receipt"]["items"].as_array().unwrap().len();
+    assert!(n >= 2);
+    assert!(RF_G4.ends_with(
+        "Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
+    ));
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(&str, Box<dyn Fn(&mut serde_json::Value)>)> = vec![
+        (
+            "item n-1 missing",
+            Box::new(|f| {
+                f["receipt"]["items"].as_array_mut().unwrap().pop();
+            }),
+        ),
+        (
+            "first item missing",
+            Box::new(|f| {
+                f["receipt"]["items"].as_array_mut().unwrap().remove(0);
+            }),
+        ),
+        (
+            "wrong kit title",
+            Box::new(|f| {
+                f["receipt"]["items"][0]["kit"] = serde_json::json!("Another kit");
+            }),
+        ),
+        (
+            "wrong label",
+            Box::new(|f| {
+                f["receipt"]["items"][1]["label"] = serde_json::json!("Another label");
+            }),
+        ),
+        (
+            "wrong index",
+            Box::new(|f| {
+                f["receipt"]["items"][1]["index"] = serde_json::json!(7000);
+            }),
+        ),
+        (
+            "wrong network",
+            Box::new(|f| {
+                f["receipt"]["network"] = serde_json::json!("regtest");
+            }),
+        ),
+        (
+            "wallet check failed",
+            Box::new(|f| {
+                f["receipt"]["wallet_check"] = serde_json::json!("failed");
+            }),
+        ),
+        (
+            "an item not verified",
+            Box::new(|f| {
+                f["receipt"]["items"][0]["state"] = serde_json::json!("skipped-test-network");
+            }),
+        ),
+        (
+            "a path not restorable",
+            Box::new(|f| {
+                f["receipt"]["recovery"] =
+                    serde_json::json!([{"refuge":"R","path":"P","holders":[],"restorable":false}]);
+            }),
+        ),
+        (
+            "a skip flag without skipped items",
+            Box::new(|f| {
+                f["receipt"]["test_network_skip"] = serde_json::json!(true);
+            }),
+        ),
+        (
+            "an extra item of another kind",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":"mk1","state":"verified","copies":[]}));
+            }),
+        ),
+        (
+            "an extra item with a gap in its index",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n + 1,"kit":"x","label":"x","kind":"md1","state":"verified","copies":[]}));
+            }),
+        ),
+        (
+            "two md1 items",
+            Box::new(|f| {
+                let n = f["receipt"]["items"].as_array().unwrap().len();
+                for i in 0..2 {
+                    f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n + i,"kit":"x","label":"x","kind":"md1","state":"verified","copies":[]}));
+                }
+            }),
+        ),
+    ];
+    for (name, edit) in cases {
+        let mut bad = file.clone();
+        edit(&mut bad);
+        assert_eq!(
+            ex.m.import_offline_result(&bad),
+            Err(RF_G4.to_owned()),
+            "{name}"
+        );
+        assert!(ex.m.minted().is_none(), "{name}");
+    }
+}
+
+/// R20 (paired with R19): the complete receipt is accepted and the OP-OK banner counts it.
+#[test]
+fn rv_import_takes_complete_receipt() {
+    let (mut ex, _d, a, h) = b_rig();
+    assert_eq!(ex.m.import_banner(), None, "no banner before an import");
+    let file = v2_result(&a, &h);
+    try_import(&mut ex.m, &file).unwrap();
+    assert!(ex.m.minted().is_some());
+    let items = file["receipt"]["items"].as_array().unwrap();
+    let kits: std::collections::BTreeSet<&str> =
+        items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
+    assert_eq!(
+        ex.m.import_banner(),
+        Some(format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.{OP_KIT_NOTES}",
+            items.len(),
+            kits.len()
+        ))
+    );
+}
+
+/// R21 (RF-G5): a skip on main is refused with RF-G5, not RF-G4.
+#[test]
+fn rv_import_skipped_on_main_refused() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut skipped = file.clone();
+    skipped["receipt"]["network"] = serde_json::json!("main");
+    skipped["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in skipped["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    assert_eq!(ex.m.import_offline_result(&skipped), Err(RF_G5.to_owned()));
+    // One skipped item on main, the flag false: RF-G5 as well.
+    let mut one = file.clone();
+    one["receipt"]["network"] = serde_json::json!("main");
+    one["receipt"]["items"][0]["state"] = serde_json::json!("skipped-test-network");
+    assert_eq!(ex.m.import_offline_result(&one), Err(RF_G5.to_owned()));
+    // The plan's own network main is the same: RF-G5 on the reader.
+    let core = &file["core"];
+    let err = refugium_view::create::sitting::offline::check_sitting_receipt(
+        core,
+        &skipped["receipt"],
+        "main",
+    )
+    .unwrap_err();
+    assert_eq!(err, RF_G5);
+    // Main, nothing skipped, the receipt's network differing from the plan: RF-G4.
+    let mut plain = file.clone();
+    plain["receipt"]["network"] = serde_json::json!("main");
+    assert_eq!(ex.m.import_offline_result(&plain), Err(RF_G4.to_owned()));
+    assert!(ex.m.minted().is_none());
+}
+
+/// R22: neither the other-cards (sibling) confirmation nor a per-seed confirmation is asked.
+#[test]
+fn rv_import_no_sibling_or_seed_confirm() {
+    let (mut ex, _d, a, h) = b_rig();
+    ex.m.set_sibling_tick(false);
+    let file = v2_result(&a, &h);
+    let first = ex.m.import_offline_result(&file).unwrap_err();
+    assert_eq!(first, RESULT_CHECK_ASK, "only the compare is asked");
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&file).unwrap();
+    assert!(ex.m.minted().is_some());
+    for gone in [
+        "Confirm the other-cards check before accepting the verified wallet.",
+        "Confirm the backup and derivation path for each supplied seed before accepting the verified wallet.",
+    ] {
+        assert!(!first.contains(gone));
+    }
+}
+
+/// R23 (RF-G3): a result for another approval is named, not the generic text.
+#[test]
+fn rv_result_for_other_approval_named() {
+    let (mut ex, _d, _own) = import_rig(200000);
+    let (_other, _d2, theirs) = import_rig(200001);
+    assert_eq!(ex.m.import_offline_result(&theirs), Err(RF_G3.to_owned()));
+    assert!(ex.m.minted().is_none());
+}
+
+/// R44: the optional label and md1 items are taken, and OP-OK's `<n>` counts them.
+#[test]
+fn rv_import_takes_receipt_with_optional_items() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    let base = file["receipt"]["items"].as_array().unwrap().len();
+    let kit = file["receipt"]["items"][0]["kit"].clone();
+    for (i, kind) in ["label", "md1"].into_iter().enumerate() {
+        file["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({
+            "index":base + i,"kit":kit,"label":kind,"kind":kind,"state":"verified","copies":[{"form":"paper"}]}));
+    }
+    file["receipt"]["seeds"] = serde_json::json!([{"letter":"root 1","holder":"Alice","origin":"drawn","passphrase":"none"}]);
+    try_import(&mut ex.m, &file).unwrap();
+    let banner = ex.m.import_banner().unwrap();
+    let kits: std::collections::BTreeSet<&str> = file["receipt"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["kit"].as_str().unwrap())
+        .collect();
+    assert!(
+        banner.starts_with(&format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
+            base + 2,
+            kits.len()
+        )),
+        "{banner}"
+    );
+}
+
+/// R51: a testnet4 approval's receipt names the network "testnet" and is accepted.
+#[test]
+fn rv_import_takes_testnet4_receipt() {
+    assert!(refugium_node::node::Network::testnet4().bind_session());
+    let (mut ex, _d, a, h) = b_rig();
+    // The fixture hand-back says signet; the testnet4 plan says testnet.
+    let mut hb = handback::parse(h.as_bytes()).unwrap();
+    hb.network = "testnet".to_owned();
+    let h = String::from_utf8(handback::write(&hb)).unwrap();
+    let file = v2_result(&a, &h);
+    assert_eq!(file["receipt"]["network"], "testnet");
+    assert_eq!(a["network"], "testnet4");
+    try_import(&mut ex.m, &file).unwrap();
+    assert!(ex.m.minted().is_some());
+}
+
+/// Review s1 I-3 ruling: RF-G1 names the open saved file (the name T2 prints) when one is open,
+/// and with none says "a .refugium file"; no `<` remains in either text.
+#[test]
+fn rw2_rf_g1_fills_the_file_name() {
+    let (ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut none = example();
+    let no_file = none.m.import_offline_result(&file["core"]).unwrap_err();
+    assert_eq!(no_file, RF_G1);
+    assert!(!no_file.contains('<'), "{no_file}");
+    drop(ex);
+    let mut open = example();
+    open.m.set_open_file_name("wallet-one.refugium");
+    let named = open.m.import_offline_result(&file["core"]).unwrap_err();
+    assert_eq!(
+        named,
+        "This Refugium has no approval for this result. Open the file you saved when you approved it (wallet-one.refugium, or copy it from the computer that approved it), then read the result there."
+    );
+    assert!(!named.contains('<'), "{named}");
+}
+
+/// Pw20 (3.3.1): RF-G1, RF-G2, RF-G3, RF-G6, the settings and core checks, then the receipt
+/// (RF-G5 before RF-G4), then the compare.
+#[test]
+fn rv_import_check_order() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut bad_receipt = file.clone();
+    bad_receipt["receipt"]["items"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    // RF-G1 before RF-G2: no approval, and the file is a v1 packet.
+    let mut none = example();
+    assert_eq!(
+        none.m.import_offline_result(&file["core"]),
+        Err(RF_G1.to_owned())
+    );
+    // RF-G2 before RF-G3: a v1 packet of another approval.
+    let (_o, _d2, other) = import_rig(200001);
+    assert_eq!(
+        ex.m.import_offline_result(&other["core"]),
+        Err(RF_G2.to_owned())
+    );
+    // RF-G3 before the receipt: another approval's result with a bad receipt.
+    let mut other_bad = other.clone();
+    other_bad["receipt"]["items"].as_array_mut().unwrap().pop();
+    assert_eq!(
+        ex.m.import_offline_result(&other_bad),
+        Err(RF_G3.to_owned())
+    );
+    // RF-G5 before RF-G4: main, skipped, and the items incomplete too.
+    let mut main_skip = bad_receipt.clone();
+    main_skip["receipt"]["network"] = serde_json::json!("main");
+    main_skip["receipt"]["test_network_skip"] = serde_json::json!(true);
+    assert_eq!(
+        ex.m.import_offline_result(&main_skip),
+        Err(RF_G5.to_owned())
+    );
+    // The receipt before the compare: a bad receipt shows RF-G4, a good one asks the compare.
+    assert_eq!(
+        ex.m.import_offline_result(&bad_receipt),
+        Err(RF_G4.to_owned())
+    );
+    assert_eq!(
+        ex.m.import_offline_result(&file),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    // The core check before the receipt: a changed core with a bad receipt shows RF-G7.
+    let mut core_bad = bad_receipt.clone();
+    core_bad["core"]["holders"] = serde_json::json!("[]");
+    assert_eq!(ex.m.import_offline_result(&core_bad), Err(RF_G7.to_owned()));
+    // RF-G6 before the settings, the core and the receipt: accept one result, then another.
+    assert_eq!(
+        ex.m.import_offline_result(&file),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&file).unwrap();
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let mut second = v2_result(&a, &h2);
+    second["receipt"]["items"].as_array_mut().unwrap().pop();
+    assert_eq!(ex.m.import_offline_result(&second), Err(RF_G6.to_owned()));
+    // RF-G8 before the core and the receipt (a fresh model with the settings changed).
+    let (mut ex2, _d3, a2, h3) = b_rig();
+    let mut bad2 = v2_result(&a2, &h3);
+    bad2["receipt"]["items"].as_array_mut().unwrap().pop();
+    bad2["core"]["holders"] = serde_json::json!("[]");
+    ex2.m.set_person_name(ex2.b, "Robert");
+    assert_eq!(ex2.m.import_offline_result(&bad2), Err(RF_G8.to_owned()));
+}
+
+/// Pw21 (4.3): the accepted id and the delivered-here mark hash `core`, not the whole file;
+/// RF-G6's text carries its PARK-1 sentence.
+#[cfg(unix)]
+#[test]
+fn rv_import_accepted_id_and_marks_hash_core() {
+    let (mut ex, d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    try_import(&mut ex.m, &file).unwrap();
+    // The same core under another receipt is the same result.
+    let mut again = file.clone();
+    again["receipt"]["made_by"] = serde_json::json!("mr-sitting 9.9.9 (ffffffff)");
+    ex.m.import_offline_result(&again).unwrap();
+    // Another core for the same approval is RF-G6, with the PARK-1 sentence.
+    let h2 = h.replace("made-by mr-sitting 0.1.0", "made-by mr-sitting 0.1.1");
+    let err = ex.m.import_offline_result(&v2_result(&a, &h2)).unwrap_err();
+    assert_eq!(err, RF_G6);
+    assert!(err.ends_with("and its recovery sheet if one was made."));
+    // The mark holds the hash of `core`: a marked result at the return path is read with no
+    // compare; a mark over the whole file vouches for nothing.
+    let (mut fresh, d2, a2, h4) = b_rig();
+    let file2 = v2_result(&a2, &h4);
+    let run = private_run(&d2);
+    mark_delivered(&run, &fresh.m, &file2);
+    fresh.m.set_runtime_dir(Some(run));
+    std::fs::write(fresh.m.offline_return_path().unwrap(), file2.to_string()).unwrap();
+    assert_eq!(fresh.m.read_handback(None), ReadOutcome::Read);
+    let (mut whole, d3, a3, h5) = b_rig();
+    let file3 = v2_result(&a3, &h5);
+    let run = private_run(&d3);
+    {
+        use sha2::Digest;
+        let name = whole
+            .m
+            .offline_return_path()
+            .unwrap()
+            .with_extension("sha256");
+        let id = sha2::Sha256::digest(file3.to_string().as_bytes());
+        std::fs::write(run.join(name.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    }
+    whole.m.set_runtime_dir(Some(run));
+    std::fs::write(whole.m.offline_return_path().unwrap(), file3.to_string()).unwrap();
+    assert_eq!(
+        whole.m.read_handback(None),
+        ReadOutcome::Refused(RESULT_CHECK_ASK.to_owned())
+    );
+    drop((d, d2, d3));
+}
+
+/// Pw22 (3.3.1): the OP-OK and OP-SKIP texts, OP-OK's passphrase line, and no "backed up" for
+/// a skipped seat.
+#[test]
+fn rv_import_banner_ok_and_skip_texts() {
+    // OP-OK with two passphrases: the passphrase line comes before the kit-notes sentence.
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["seeds"] = serde_json::json!([
+        {"letter":"A","holder":"Alice","origin":"drawn","passphrase":"set"},
+        {"letter":"B","holder":"Bob","origin":"drawn","passphrase":"none"},
+        {"letter":"C","holder":"Cy","origin":"brought","passphrase":"set"}]);
+    try_import(&mut ex.m, &file).unwrap();
+    let items = file["receipt"]["items"].as_array().unwrap();
+    let kits: std::collections::BTreeSet<&str> =
+        items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
+    assert_eq!(
+        ex.m.import_banner(),
+        Some(format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits. Seeds A, C also need their passphrases, which no backup holds.{OP_KIT_NOTES}",
+            items.len(),
+            kits.len()
+        ))
+    );
+    assert_eq!(ex.m.import_seat_line(), None);
+    // OP-SKIP: the test-network skip.
+    let (mut sk, _d2, a2, h2) = b_rig();
+    let mut skipped = v2_result(&a2, &h2);
+    skipped["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in skipped["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    try_import(&mut sk.m, &skipped).unwrap();
+    assert_eq!(sk.m.import_banner(), Some(OP_SKIP.to_owned()));
+    let line = sk.m.import_seat_line().unwrap();
+    assert_eq!(line, "Backup: skipped (test network)");
+    assert!(!line.contains("backed up"));
+    assert!(
+        !sk.m
+            .import_banner()
+            .unwrap()
+            .contains("Every backup of this wallet")
+    );
+}
+
+/// Pw23 (3.3.1, E-9): the OP-0 compare note names the plan's network as the mr-sitting flag,
+/// and never testnet4.
+#[test]
+fn rv_import_compare_note_text_with_network() {
+    let want = |n: &str| {
+        format!(
+            "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, compare with the result check you wrote down. If you wrote none down and you made a creator recovery sheet, run mr-sitting restore-sheet --network {n} --photo <photo of the printed sheet> on the offline computer: it shows the result check recorded on the sheet. That photo is a copy of every seed on the sheet: delete it afterwards from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from the drive and from any computer that copied it. With no sheet, run the sitting again from the same approval, then destroy every plate and paper of the seeds made in the first sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
+        )
+    };
+    for n in ["main", "signet", "testnet", "regtest"] {
+        assert_eq!(CreateModel::compare_note(n), want(n));
+    }
+    assert_eq!(CreateModel::compare_note("testnet4"), want("testnet"));
+    assert!(!CreateModel::compare_note("testnet4").contains("testnet4"));
+    let (ex, _d, _a, _h) = b_rig();
+    assert_eq!(ex.m.offline_network().as_deref(), Some("signet"));
+}
+
+/// Pw25: RF-G7 and RF-G8 keep their texts.
+#[test]
+fn rv_import_core_and_settings_refusals_kept() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let mut core = file.clone();
+    core["core"]["holders"] = serde_json::json!("[]");
+    assert_eq!(ex.m.import_offline_result(&core), Err(RF_G7.to_owned()));
+    ex.m.set_sibling_tick(true);
+    ex.m.set_person_name(ex.b, "Robert");
+    assert_eq!(ex.m.import_offline_result(&file), Err(RF_G8.to_owned()));
+}
+
+/// Pw46 (architect-rw2-groupb-1209 Q1): either receipt hash changed in one hex digit is RF-G4.
+#[test]
+fn rv_import_refuses_altered_receipt_hashes() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    for key in ["core_sha256", "inventory_sha256"] {
+        let bad = flip_digit(&file, key);
+        assert_eq!(
+            ex.m.import_offline_result(&bad),
+            Err(RF_G4.to_owned()),
+            "{key}"
+        );
+        assert_eq!(
+            refugium_view::create::sitting::offline::check_sitting_receipt(
+                &bad["core"],
+                &bad["receipt"],
+                "signet"
+            ),
+            Err(RF_G4.to_owned()),
+            "{key}"
+        );
+    }
+    let n = file["receipt"]["items"].as_array().unwrap().len();
+    assert_eq!(
+        refugium_view::create::sitting::offline::check_sitting_receipt(
+            &file["core"],
+            &file["receipt"],
+            "signet"
+        ),
+        Ok(n)
+    );
+    try_import(&mut ex.m, &file).unwrap();
+}
+
+/// The golden result of mnemonic-refugium f50553f1 (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
+/// copied byte for byte; sha256 dde56f4d3bd54cc7eea698d745b50ad401903056d7d4aa716788db6a68cb37c3).
+const MR_GOLDEN: &str = include_str!("fixtures/receipt-v1.golden.json");
+
+#[test]
+fn rv_import_takes_mr_golden_receipt() {
+    use refugium_view::create::sitting::offline::check_sitting_receipt;
+    let file: serde_json::Value = serde_json::from_str(MR_GOLDEN).unwrap();
+    let count = file["receipt"]["items"].as_array().unwrap().len();
+    assert_eq!(count, 73, "the golden's item count");
+    assert_eq!(
+        check_sitting_receipt(&file["core"], &file["receipt"], "signet"),
+        Ok(count),
+        "reader and writer agree on every field (PD-6)"
+    );
+    for key in ["core_sha256", "inventory_sha256"] {
+        let mut bad = file.clone();
+        let h = bad["receipt"][key].as_str().unwrap().to_owned();
+        let first = if h.starts_with('0') { '1' } else { '0' };
+        bad["receipt"][key] = serde_json::Value::String(format!("{first}{}", &h[1..]));
+        assert_eq!(
+            check_sitting_receipt(&bad["core"], &bad["receipt"], "signet"),
+            Err(RF_G4.to_owned()),
+            "{key} changed in one hex digit"
+        );
+    }
+}
+
+// ---- RW-2 group C wiring: the walk is built at import and kept with its record -----------------
+
+/// An accepted v2 import of the example wallet; the model after `import_offline_result`.
+fn imported_example() -> CreateModel {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let mut packet = v2_result(&a, &h);
+    // The receipt's seeds, as mr-sitting writes them: a letter, its holder, how it was made.
+    let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
+        .unwrap()
+        .keys
+        .iter()
+        .map(|k| {
+            serde_json::json!({"letter":k.letter.to_string(),"holder":k.person,
+                "origin":"drawn","passphrase":"none"})
+        })
+        .collect();
+    packet["receipt"]["seeds"] = serde_json::json!(seeds);
+    let _ = ex.m.import_offline_result(&packet);
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    ex.m
+}
+
+/// An accepted v2 import of the example wallet with a phone wallet (a hot seat); the model after `import_offline_result`.
+fn imported_hot_example() -> CreateModel {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    assert!(ex.m.set_phone_wallet(true));
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = refugium_node::node::Tip {
+        blocks: 200000,
+        mediantime: NOW - 600,
+    };
+    let path = ex.m.approve_offline_sitting(tip).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let plan = mr_codec::sitting::plan::parse(ex.m.exported_plan().unwrap()).unwrap();
+    let mut hot = hot_block('B', 24, 5, "L");
+    if let Some(hp) = &plan.hot {
+        if let mr_codec::sitting::plan::HotParent::Letter { words, .. } = hp.parent {
+            hot.words = words;
+        }
+        hot.seat = hp.seat.as_ref().map(|s| s.seat);
+    }
+    let h = with_hot(
+        &handback_for(ex.m.exported_plan().unwrap(), &[], false),
+        Some(hot),
+    );
+    let mut packet = v2_result(&a, &h);
+    // The receipt's seeds, as mr-sitting writes them: a letter, its holder, how it was made.
+    let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
+        .unwrap()
+        .keys
+        .iter()
+        .map(|k| {
+            serde_json::json!({"letter":k.letter.to_string(),"holder":k.person,
+                "origin":"drawn","passphrase":"none"})
+        })
+        .collect();
+    packet["receipt"]["seeds"] = serde_json::json!(seeds);
+    let _ = ex.m.import_offline_result(&packet);
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    ex.m
+}
+
+/// Gap 2c (review s2 I-3, the phone-rows plant): a card with a hot seat lists its phone wallet's
+/// accounts, `BIP <n>: <first address>`, from the card's own first receive addresses; a card
+/// without one lists none.
+#[test]
+fn rw2_gap2c_phone_rows_list_the_hot_seat_accounts() {
+    let m = imported_hot_example();
+    assert!(
+        m.walk().unwrap().input().hot.is_some(),
+        "the walk has a hot seat"
+    );
+    let rows = m.walk_phone_accounts();
+    assert!(!rows.is_empty(), "a hot seat's accounts are listed");
+    let mut accounts: Vec<u16> = Vec::new();
+    for r in &rows {
+        let (acct, addr) = r.split_once(": ").expect("BIP <n>: <address>");
+        accounts.push(acct.strip_prefix("BIP ").unwrap().parse().unwrap());
+        assert!(addr.len() > 20, "{r}");
+    }
+    accounts.sort_unstable();
+    assert_eq!(accounts, [44, 49, 84, 86], "{rows:?}");
+    assert!(imported_example().walk_phone_accounts().is_empty());
+}
+
+#[test]
+fn walk_is_built_at_import_from_the_receipt_and_card() {
+    let mut m = imported_example();
+    let w = m.walk().expect("an accepted import leaves the Open walk");
+    let input = w.input();
+    assert!(!input.seeds.is_empty(), "the receipt's seeds");
+    assert!(
+        input.seeds.iter().all(|s| s.fp.len() == 8),
+        "the hand-back's fingerprints"
+    );
+    assert!(!input.refuges.is_empty(), "the card's refuges");
+    assert!(
+        input
+            .refuges
+            .iter()
+            .all(|r| !r.paths.is_empty() && !r.seat_letters.contains(&'?')),
+        "every refuge has its paths and every seat its letter"
+    );
+    // Kept bytes resume at the same screen, with the answers given.
+    m.walk_mut().unwrap().skip();
+    let (input_bytes, record_bytes) = m.walk_bytes().expect("the walk has bytes to keep");
+    let mut other = imported_example();
+    assert!(other.resume_walk(&input_bytes, &record_bytes));
+    assert_eq!(other.walk().unwrap().screen(), m.walk().unwrap().screen());
+    assert!(!other.resume_walk(b"nope", &record_bytes));
+}
+
+// ---- RW-2 walk gaps 2a-2c (walk gaps of continuation 7, ruling 2 of -2h) ----------------------
+
+/// The first seed letter that sits at refuge 0 of the imported example.
+fn walk_letter_at_refuge0(m: &CreateModel) -> char {
+    let w = m.walk().expect("the import leaves the walk");
+    *w.input().refuges[0]
+        .seat_letters
+        .iter()
+        .find(|l| w.input().seeds.iter().any(|s| s.letter == **l))
+        .expect("a seed sits at refuge 0")
+}
+
+/// Gap 2a: with no node, OP-ADDR shows its reason line and only Back and Skip (fail closed:
+/// no address, so nothing to compare or count).
+#[test]
+fn rw2_gap2a_op_addr_without_node_shows_reason_and_back_skip_only() {
+    use refugium_view::create::walk::SeedScreen;
+    let mut m = imported_example();
+    let l = walk_letter_at_refuge0(&m);
+    let w = m.walk_mut().unwrap();
+    w.set_connected(false);
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "Connect to your node to see this address."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+}
+
+/// Gap 2a: connected, the address is read from the node first: the page says so, then shows
+/// the address (or the line the read ended with), and the match buttons come with an address.
+#[test]
+fn rw2_gap2a_op_addr_connected_waits_then_shows_address_or_line() {
+    use refugium_view::create::walk::SeedScreen;
+    let mut m = imported_example();
+    let l = walk_letter_at_refuge0(&m);
+    let w = m.walk_mut().unwrap();
+    w.set_connected(true);
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "Reading this address from your node."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+    w.set_address_line(0, "mr refused the request.");
+    assert_eq!(
+        w.seed_text(SeedScreen::Addr(l, 0)),
+        "mr refused the request."
+    );
+    assert_eq!(w.seed_buttons(SeedScreen::Addr(l, 0)), ["Skip", "Back"]);
+    w.set_first_address(0, "tb1qfirstaddress");
+    assert!(
+        w.seed_text(SeedScreen::Addr(l, 0))
+            .ends_with("tb1qfirstaddress")
+    );
+    assert_eq!(
+        w.seed_buttons(SeedScreen::Addr(l, 0)),
+        ["Yes, it matches", "No, it is different", "Skip", "Back"]
+    );
+}
+
+/// Gap 2b: "Connect" on the node screen asks the screen for the existing node-connect path;
+/// "Skip" does not.
+#[test]
+fn rw2_gap2b_connect_button_asks_for_the_node_connect_path() {
+    use refugium_view::create::walk::{Screen, WalkRecord};
+    use refugium_view::create::walk_ui::{WalkAction, WalkUi};
+    let mut m = imported_example();
+    let w = m.walk_mut().unwrap();
+    w.set_connected(false);
+    assert_eq!(w.screen(), Screen::Node);
+    let mut ui = WalkUi::new();
+    let buttons = ui.view(w, &[]).buttons;
+    let connect = buttons.iter().position(|b| b == "Connect").unwrap();
+    let skip = buttons.iter().position(|b| b == "Skip").unwrap();
+    assert_eq!(ui.press(w, &[], None, connect), Some(WalkAction::Connect));
+    assert_eq!(w.screen(), Screen::Node, "Connect alone leaves the screen");
+    assert_eq!(ui.press(w, &[], None, skip), None);
+    assert_eq!(w.screen(), Screen::Devices);
+    let _ = WalkRecord::new();
+}
+
+/// Gap 2c: the phone wallet's rows come from the card's phone wallet: none for a card with
+/// none, and a chosen row is the account the record keeps.
+#[test]
+fn rw2_gap2c_phone_rows_come_from_the_card_and_a_row_is_kept() {
+    use refugium_view::create::walk::{Screen, Walk, WalkRecord};
+    use refugium_view::create::walk_ui::WalkUi;
+    let m = imported_example();
+    if m.walk().unwrap().input().hot.is_none() {
+        assert!(
+            m.walk_phone_accounts().is_empty(),
+            "no phone wallet, no rows"
+        );
+    }
+    let mut input = m.walk().unwrap().input().clone();
+    input.hot = Some('P');
+    input.phone_label = Some("Phone".to_owned());
+    input.connected = true;
+    let record = WalkRecord {
+        screen: "phone".to_owned(),
+        ..WalkRecord::new()
+    };
+    let mut w = Walk::resume(input, record);
+    assert_eq!(w.screen(), Screen::Phone);
+    let accounts = vec!["BIP 84: tb1qa".to_owned(), "BIP 86: tb1qb".to_owned()];
+    let mut ui = WalkUi::new();
+    let v = ui.view(&w, &accounts);
+    assert_eq!(v.rows[0].text, "BIP 84: tb1qa");
+    assert_eq!(ui.press(&mut w, &accounts, Some(1), 0), None);
+    assert_eq!(w.record().phone, "matched BIP 86");
+}
+
+/// Gap 2d: the Finish screen's button leaves the walk (the page it led from shows again); the
+/// kept record is unchanged, so a resume opens the walk at its Finish screen.
+#[test]
+fn rw2_gap2d_finish_leaves_the_walk() {
+    use refugium_view::create::walk::{Screen, Walk, WalkRecord};
+    use refugium_view::create::walk_ui::WalkUi;
+    let m = imported_example();
+    let record = WalkRecord {
+        screen: "finish".to_owned(),
+        ..WalkRecord::new()
+    };
+    let mut w = Walk::resume(m.walk().unwrap().input().clone(), record);
+    assert_eq!(w.screen(), Screen::Finish);
+    assert!(!w.is_left());
+    let mut ui = WalkUi::new();
+    let before = w.record().clone();
+    assert_eq!(ui.press(&mut w, &[], None, 0), None);
+    assert!(w.is_left(), "Finish leaves the walk");
+    assert_eq!(
+        *w.record(),
+        before,
+        "the kept record is not changed by leaving"
+    );
+}
+
+/// Gap 2e: an answer is in the kept bytes at once (the autosave writes those bytes).
+#[test]
+fn rw2_gap2e_each_answer_is_kept_at_once() {
+    let mut m = imported_example();
+    let (_, before) = m.walk_bytes().expect("bytes");
+    m.walk_mut().unwrap().skip();
+    let (_, after) = m.walk_bytes().expect("bytes");
+    assert_ne!(before, after, "the answer changed what is kept");
+}
+
+/// Review s1 I-4 / s2 I-1 ruling: OP-REG offers what it prints. Its screen has the two controls,
+/// and the file they save is mr's policy for (k, e) at the import tip in the Coldcard file form
+/// (`name`, `desc_template`, `keys_info`), named `<set id>-r<k>e<e>s0`.
+#[test]
+fn rw2_op_reg_offers_the_registration_file_and_qr() {
+    use refugium_view::create::walk::SeedScreen;
+    use refugium_view::create::walk_ui::{WalkAction, WalkUi};
+    let mut m = imported_example();
+    let letter = walk_letter_at_refuge0(&m);
+    let mut ui = WalkUi::new();
+    let w = m.walk_mut().unwrap();
+    let buttons = w.seed_buttons(SeedScreen::Reg(letter, 0));
+    assert!(
+        buttons.contains(&"Save the registration file…".to_owned()),
+        "{buttons:?}"
+    );
+    assert!(
+        buttons.contains(&"Show it as a QR code".to_owned()),
+        "{buttons:?}"
+    );
+    // Open the seed's screens up to OP-REG, then press each control.
+    w.set_connected(false);
+    let skip = ui
+        .view(w, &[])
+        .buttons
+        .iter()
+        .position(|b| b == "Skip")
+        .unwrap();
+    assert_eq!(ui.press(w, &[], None, skip), None);
+    assert_eq!(w.screen(), refugium_view::create::walk::Screen::Devices);
+    let rows = ui.view(w, &[]).rows;
+    let (row, reg) = rows
+        .iter()
+        .enumerate()
+        .find_map(|(i, r)| {
+            r.buttons
+                .iter()
+                .position(|b| b.starts_with("Register") || b.starts_with("Load"))
+                .map(|b| (i, b))
+        })
+        .expect("a Register button");
+    assert_eq!(ui.press(w, &[], Some(row), reg), None);
+    if let Some(done) = ui.view(w, &[]).buttons.iter().position(|b| b == "Done") {
+        assert_eq!(ui.press(w, &[], None, done), None);
+    }
+    let fp = ui
+        .view(w, &[])
+        .buttons
+        .iter()
+        .position(|b| b == "It matches")
+        .unwrap();
+    assert_eq!(ui.press(w, &[], None, fp), None);
+    let at_reg = ui.view(w, &[]);
+    let save = at_reg
+        .buttons
+        .iter()
+        .position(|b| b == "Save the registration file…")
+        .unwrap();
+    let qr = at_reg
+        .buttons
+        .iter()
+        .position(|b| b == "Show it as a QR code")
+        .unwrap();
+    assert_eq!(
+        ui.press(w, &[], None, save),
+        Some(WalkAction::SaveRegistration(0))
+    );
+    assert_eq!(
+        ui.press(w, &[], None, qr),
+        Some(WalkAction::RegistrationQr(0))
+    );
+}
+
+#[test]
+fn rw2_registration_file_is_mrs_policy_for_the_refuge() {
+    let m = imported_example();
+    let file = m.walk_registration_file(0).expect("the file");
+    let src = m.finish_source().unwrap();
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let e = m.walk().unwrap().input().refuges[0].epoch;
+    let tip = m.minted().unwrap().tip;
+    let req = mr_codec::api::MemberRequest {
+        card: held.card.clone(),
+        epoch: e,
+        shape: None,
+        slot: 0,
+        keys: mr_codec::api::KeyRequest {
+            keys: held.plates.clone(),
+            ..Default::default()
+        },
+        tip: mr_codec::api::TipRequest {
+            height: u32::try_from(tip.blocks).unwrap(),
+            time: u32::try_from(tip.mediantime).unwrap(),
+            accept_tip: false,
+        },
+        guards: mr_codec::api::GuardRequest {
+            min_lead: 180,
+            ..Default::default()
+        },
+        seat_checks: mr_codec::api::SeatCheckRequest {
+            seat_check: held
+                .seat_checks
+                .iter()
+                .filter_map(|s| mr_codec::seatcheck::parse(s).ok())
+                .collect(),
+        },
+        ..Default::default()
+    };
+    let policy = std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            let o = mr_codec::api::member_policy(
+                req,
+                refugium_view::restore::check::session_network(),
+                &mut io,
+            );
+            let (_, p) = o.result.unwrap();
+            let p = p.unwrap();
+            (p.desc_template, p.keys_info)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let id: String = src.set_id.chars().take(8).collect();
+    let name = format!("{id}-r0e{e}s0");
+    let want = serde_json::to_vec_pretty(&serde_json::json!({
+        "name": name, "desc_template": policy.0, "keys_info": policy.1,
+    }))
+    .unwrap();
+    assert_eq!(file.bytes, want);
+    assert_eq!(file.file_name, format!("{name}.json"));
+}
+
+/// C-1 (the Receive limit): the card the import left limits Receive while the walk has no
+/// count for the refuge, and lifts it once every seed of refuge 0 is counted; another card is
+/// not limited by it.
+#[test]
+fn rw2_receive_limit_of_the_imported_card() {
+    use refugium_view::create::walk::RcvCondition;
+    let mut m = imported_example();
+    let card = m
+        .minted()
+        .expect("the import leaves the card")
+        .strings
+        .clone();
+    let n = m
+        .receive_limit_for(&card, 0, 0)
+        .expect("limited after the import");
+    assert_eq!(n.condition, RcvCondition::None);
+    assert!(
+        m.receive_limit_for(&["mr1qother".to_owned()], 0, 0)
+            .is_none()
+    );
+    let letters = m.walk().unwrap().input().refuges[0].seat_letters.clone();
+    for l in letters {
+        let w = m.walk_mut().unwrap();
+        let _ = w.answer_fp(l, true);
+        let _ = w.answer_addr(l, 0, true);
+    }
+    assert!(m.walk().unwrap().limit_lifted(0), "every seat counted");
+    assert!(
+        m.receive_limit_for(&card, 0, 0).is_none(),
+        "the limit lifted"
+    );
 }

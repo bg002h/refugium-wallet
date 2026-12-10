@@ -1,18 +1,16 @@
 //! W2 phase B, RULING 2 item (c): the cross-repo row with the REAL `mr-sitting` binary built
-//! from mr at the pin (mr a904ac9b1c95737ab5ab9adc6279a759712ae5ec, `Cargo.toml`'s
-//! `mr-codec` rev). Practice data (the signet test seeds of mr's SPEC_mr_sitting §9.6), no
-//! real funds. Row: `w2_cross_repo_mr_sitting` (ignored: it needs that binary).
+//! from mr at the pin (`ci/regtest/recovery-helper.rev`). Practice data, no real funds.
+//! Row: `w2_cross_repo_mr_sitting` (ignored: it needs that binary, the finalizer beside it, a
+//! private runtime and the pty approval driver).
 //!
-//! mr-gui exports the plan of a phone wallet card; the real sitting reads it and answers
-//! with a hand-back; mr-gui reads it, Mints with the real `api::create`, and writes the
-//! closing file I8; the sitting reads I8, runs the parentage check and writes I9; mr-gui
-//! reads I9 (W2-C-05) and spend or watch shows.
+//! The model approves the example plan (multisig Alice+Bob, primary heir Carol, phone wallet,
+//! every seed drawn), starts the helper through terminal.py's pty mode with the launcher's argv,
+//! imports the delivered result by itself, and checks the receipt, the delivered closing pair,
+//! the inventory and the secret canary. `scripts/offline-sitting-journey.py` types the helper's
+//! screens.
 //!
-//! Run (the binary: `CARGO_TARGET_DIR=/scratch/cache/mr-pin-target cargo build --locked -p
-//! mr-sitting` in a checkout of mr at the pin; Linux with `unshare -rn`, as mr's own rows):
-//!
-//! `MR_SITTING_BIN=/scratch/cache/mr-pin-target/debug/mr-sitting cargo nextest run --locked
-//! -p mr-gui --test gui_tests w2_cross_repo_sitting::w2_cross_repo_mr_sitting --run-ignored only`
+//! Run: `scripts/offline-sitting-journey.py <dir holding mr-sitting and mr-finalize-sitting>
+//! issue --layout example` inside a private `XDG_RUNTIME_DIR` (an empty directory).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 #![cfg(target_os = "linux")]
 
@@ -20,13 +18,13 @@
 pub(crate) mod ceremony;
 
 #[test]
-#[ignore = "needs the real mr-sitting at mr a904ac9b in MR_SITTING_BIN (see this file's header for the command)"]
+#[ignore = "started by scripts/offline-sitting-journey.py issue --layout example"]
 fn w2_cross_repo_mr_sitting() {
-    ceremony::walk(false, None);
+    ceremony::issue(None);
 }
 
+/// The launcher script copied into the issue case is the production one.
 #[test]
-#[ignore = "requires MR_SITTING_BIN built with physical backup support"]
-fn offline_paper_kit_round_trip() {
-    ceremony::walk(true, None);
+fn ceremony_script_is_the_launcher_script() {
+    assert_eq!(ceremony::LAUNCH_SCRIPT, mr_gui::sitting_spawn::SCRIPT);
 }

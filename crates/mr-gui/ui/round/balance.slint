@@ -32,6 +32,8 @@ export struct PickerItem {
 }
 
 export global BalanceBridge {
+    // Spec 3.3.1: OP-OK or OP-SKIP of the accepted sitting import; stays on the dashboard header. Empty for none.
+    in property <string> import-banner;
     // The header's Receive (SP-9, C1): off with the panel's text while no read with amounts
     // exists; a press opens the picker, or the wallet that takes deposits when one refuge does.
     in property <bool> header-receive-enabled;
@@ -280,6 +282,8 @@ export component BalanceScreen inherits RoundPage {
             font-size: Theme.body-min;
             color: Theme.text-muted;
         }
+        // Spec 3.3.1: OP-OK or OP-SKIP stays on the dashboard header.
+        if BalanceBridge.import-banner != "": Body { text: BalanceBridge.import-banner; }
         // SP-6 header: the title at the left; at the right the total line,
         // the read line (only with amounts) and the Recheck balance button.
         if !GridBridge.shown || (Theme.map && !Theme.station-map): BalanceHeader { inline-actions: root.available >= 1100px; }

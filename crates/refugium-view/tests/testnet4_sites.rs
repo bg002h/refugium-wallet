@@ -20,17 +20,12 @@ mod support;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use mr_codec::api::WatchDescriptor;
 use mr_codec::api::{
-    AddressRequest, CreateRequest, ExportRequest, Failure as MrFailure,
-    FirstReceivableEpochRequest, Io, MintedCard, Network as MrNetwork, Outcome, Report,
-    VerifyRequest,
+    CreateRequest, Failure as MrFailure, Io, MintedCard, Network as MrNetwork, Outcome, Report,
 };
 use refugium_node::node::Network;
-use refugium_view::balance::{AddressApi, FirstEpoch, RealAddressApi};
 use refugium_view::create::sitting::ExportOutcome;
 use refugium_view::create::{CreateApi, CreateModel, RealApi as CreateRealApi};
-use refugium_view::restore::check::{RealApi as RestoreRealApi, RestoreApi};
 
 use c69::{CLOCK, big, connected, tip_reply};
 
@@ -42,9 +37,6 @@ fn bind() {
 #[derive(Default)]
 struct Seen {
     create: Mutex<Vec<MrNetwork>>,
-    epoch: Mutex<Vec<MrNetwork>>,
-    address: Mutex<Vec<MrNetwork>>,
-    export: Mutex<Vec<MrNetwork>>,
 }
 
 impl Seen {
@@ -67,46 +59,6 @@ impl CreateApi for RecCreate {
     }
 }
 
-struct RecAddress(Arc<Seen>);
-
-impl AddressApi for RecAddress {
-    fn address(
-        &self,
-        req: AddressRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> Outcome<Option<String>> {
-        self.0.address.lock().unwrap().push(network);
-        RealAddressApi.address(req, network, io)
-    }
-    fn first_receivable_epoch(
-        &self,
-        req: FirstReceivableEpochRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> FirstEpoch {
-        self.0.epoch.lock().unwrap().push(network);
-        RealAddressApi.first_receivable_epoch(req, network, io)
-    }
-}
-
-struct RecRestore(Arc<Seen>);
-
-impl RestoreApi for RecRestore {
-    fn verify(&self, req: VerifyRequest, network: MrNetwork, io: &mut dyn Io) -> Outcome<()> {
-        RestoreRealApi.verify(req, network, io)
-    }
-    fn export(
-        &self,
-        req: ExportRequest,
-        network: MrNetwork,
-        io: &mut dyn Io,
-    ) -> Outcome<Vec<WatchDescriptor>> {
-        self.0.export.lock().unwrap().push(network);
-        RestoreRealApi.export(req, network, io)
-    }
-}
-
 /// `create/run.rs` `call`: Mint asks mr's `create` on the session's codec network.
 #[test]
 fn testnet4_mint_calls_create_on_testnet() {
@@ -124,70 +76,97 @@ fn testnet4_mint_calls_create_on_testnet() {
     assert_eq!(Seen::of(&seen.create), [MrNetwork::Testnet]);
 }
 
-fn tick_all(m: &mut CreateModel) {
-    m.set_card_checked(true);
-    for r in m.engrave_rows() {
-        m.set_engraved(r.kit, &r.string, true);
-    }
-    for r in m.seed_rows() {
-        m.set_seed_ticked(r.kit, &r.name, true);
-    }
-    m.set_end_choice(refugium_view::create::late::EndChoice::Wiped);
+/// Records the codec network of each epoch, export and address call, and answers like mr.
+struct RecWalkApi(Arc<WalkSeen>);
+
+#[derive(Default)]
+struct WalkSeen {
+    epoch: Mutex<Vec<MrNetwork>>,
+    export: Mutex<Vec<MrNetwork>>,
+    address: Mutex<Vec<MrNetwork>>,
 }
 
-fn match_every_range(m: &mut CreateModel) {
-    for row in m.spot_rows() {
-        for (i, rg) in row.ranges.iter().enumerate() {
-            let want = refugium_view::create::late::range_chars(&row.string, rg.first);
-            m.set_spot_range_text(row.kit, &row.string, i, &want);
-        }
+impl refugium_view::balance::AddressApi for RecWalkApi {
+    fn address(
+        &self,
+        req: mr_codec::api::AddressRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Option<String>> {
+        self.0.address.lock().unwrap().push(network);
+        refugium_view::balance::RealAddressApi.address(req, network, io)
+    }
+
+    fn first_receivable_epoch(
+        &self,
+        _req: mr_codec::api::FirstReceivableEpochRequest,
+        network: MrNetwork,
+        _io: &mut dyn Io,
+    ) -> refugium_view::balance::FirstEpoch {
+        self.0.epoch.lock().unwrap().push(network);
+        refugium_view::balance::FirstEpoch::Epoch(0)
     }
 }
 
-fn tick_closing(m: &mut CreateModel) {
-    for r in m.closing_checklist().0 {
-        m.set_closing_tick(&r.line, true);
+struct RecWalkRestore(Arc<WalkSeen>);
+
+impl refugium_view::restore::check::RestoreApi for RecWalkRestore {
+    fn verify(
+        &self,
+        req: mr_codec::api::VerifyRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<()> {
+        refugium_view::restore::check::RealApi.verify(req, network, io)
+    }
+
+    fn export(
+        &self,
+        req: mr_codec::api::ExportRequest,
+        network: MrNetwork,
+        io: &mut dyn Io,
+    ) -> Outcome<Vec<mr_codec::api::WatchDescriptor>> {
+        self.0.export.lock().unwrap().push(network);
+        refugium_view::restore::check::RealApi.export(req, network, io)
     }
 }
 
-/// The preset example, Minted, with `api` as the epoch seam, at step 9 (First address).
-fn at_first_address(api: Arc<dyn AddressApi>) -> CreateModel {
+/// `create/walk_address.rs`: OP-ADDR's job asks the epoch, the export and the address on the
+/// session's codec network (review s2 I-3, plant P19: a `Signet` constant on the address call).
+#[test]
+fn testnet4_walk_address_job_asks_mr_on_testnet() {
+    use refugium_view::create::walk::{Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
+    bind();
+    let seen = Arc::new(WalkSeen::default());
     let mut m = c69::preset_minted();
-    m.set_epoch_api(api);
-    tick_all(&mut m);
-    assert!(m.open_step(m.first_late_step() + 1));
-    match_every_range(&mut m);
-    tick_closing(&mut m);
-    assert!(m.open_step(m.first_late_step() + 2));
-    for s in 0..m.seat_count() {
-        m.set_seat_registration(s, Some(refugium_view::create::Registration::Registered));
-    }
-    let step = m.first_address_step();
-    assert!(m.open_step(step));
-    m
-}
-
-/// `create/register.rs` `ask_epoch`: step 8 works out e on the session's codec network.
-#[test]
-fn testnet4_register_epoch_is_asked_on_testnet() {
-    bind();
-    let seen = Arc::new(Seen::default());
-    let _m = at_first_address(Arc::new(RecAddress(Arc::clone(&seen))));
-    let epochs = Seen::of(&seen.epoch);
-    assert!(!epochs.is_empty(), "step 8 asked mr for the epoch");
-    assert!(
-        epochs.iter().all(|n| *n == MrNetwork::Testnet),
-        "{epochs:?}"
-    );
-}
-
-/// `create/first_address.rs`: the epoch, the export and the address are each asked on the
-/// session's codec network.
-#[test]
-fn testnet4_first_address_job_asks_mr_on_testnet() {
-    bind();
-    let seen = Arc::new(Seen::default());
-    let mut m = at_first_address(Arc::new(RealAddressApi));
+    let w = Walk::new(WalkInput {
+        seeds: vec![WalkSeed {
+            letter: 'A',
+            person: "Ann".to_owned(),
+            label: "SEED A".to_owned(),
+            fp: "0a1b2c3d".to_owned(),
+            root: None,
+            brought: false,
+            passphrase: false,
+        }],
+        refuges: vec![WalkRefuge {
+            name: "Savings".to_owned(),
+            epoch: 0,
+            first_address: String::new(),
+            seat_letters: vec!['A'],
+            paths: vec![WalkPath {
+                quorum: mr_codec::paths::Quorum::Sets(vec![[0u8].into_iter().collect()]),
+                keys: [0u8].into_iter().collect(),
+                locked: false,
+            }],
+        }],
+        hot: None,
+        phone_label: None,
+        connected: true,
+        skip: false,
+        network: "testnet".to_owned(),
+    });
+    assert!(m.resume_walk(&w.input().to_bytes(), &w.record().to_bytes()));
     let (mut node, sc) = connected(324_700);
     sc.reply(
         refugium_node::core::Method::GetBlockchainInfo,
@@ -197,12 +176,15 @@ fn testnet4_first_address_job_asks_mr_on_testnet() {
         refugium_node::core::Method::DeriveAddresses,
         serde_json::json!(["tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"]),
     );
-    let call = m.begin_first_address(&mut node).expect("the job starts");
+    let call = m.begin_walk_address(&mut node, 0).expect("the job starts");
     let mut core = sc.clone();
-    let (rec_a, rec_r) = (RecAddress(Arc::clone(&seen)), RecRestore(Arc::clone(&seen)));
+    let (api, restore) = (
+        RecWalkApi(Arc::clone(&seen)),
+        RecWalkRestore(Arc::clone(&seen)),
+    );
     big(|| {
-        refugium_view::create::first_address::run_first_address(
-            call, &mut core, &CLOCK, &rec_a, &rec_r,
+        refugium_view::create::walk_address::run_walk_address(
+            call, &mut core, &CLOCK, &api, &restore,
         )
     });
     assert_eq!(
@@ -306,11 +288,11 @@ fn testnet4_sitting_plan_names_testnet() {
         PathBuf::from("/nonexistent/testnet4/.cookie"),
     );
     let api = PathApi(Mutex::new(Vec::new()));
-    let ExportOutcome::Written(p) = m.export_plan(&node, &api) else {
-        panic!("Export wrote no file")
+    let ExportOutcome::Written(_) = m.export_plan(&node, &api) else {
+        panic!("Export made no plan")
     };
-    let text = String::from_utf8(std::fs::read(&p).unwrap()).unwrap();
-    let _ = std::fs::remove_file(&p);
+    // RW-2 (spec 4.1): the plan is held for the approval; no text plan file is written.
+    let text = String::from_utf8(m.exported_plan().unwrap().to_vec()).unwrap();
     let _ = std::fs::remove_dir(&dir);
     assert_eq!(
         text.lines().nth(1),

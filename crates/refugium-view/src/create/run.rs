@@ -386,6 +386,55 @@ pub(crate) fn call(
     }
 }
 
+/// `call` through `api::create_typed`: the same `Called` and the kits the run captured. The
+/// finalizer (spec 4.3) takes `refuges` and the Executor-mode heirs from them, so the run is
+/// always the real codec.
+fn call_typed(
+    req: CreateRequest,
+    tip: Option<Tip>,
+    stdin: &str,
+) -> (Called, Vec<api::typed::KitView>) {
+    let mut io = ScriptedIo::new(stdin);
+    let shapes = req.shapes.clone();
+    let root_record = req.root_record.clone();
+    let keys = req.keys.keys.clone();
+    let t = api::create_typed(req, crate::restore::session_network(), &mut io);
+    for f in [shapes, root_record].into_iter().flatten() {
+        let _ = std::fs::remove_file(f);
+    }
+    let o = t.outcome;
+    let panel = Panel::of(&o, &io);
+    let stdout = o.stdout().lines().map(str::to_owned).collect();
+    let code = o.code();
+    let card = o.result.ok().and_then(|(_, c)| c);
+    (
+        Called {
+            code,
+            panel,
+            stdout,
+            card,
+            tip,
+            keys,
+        },
+        t.kits,
+    )
+}
+
+/// `mint_at_tip` through `create_typed` (the finalizer's minting call, spec 4.3).
+pub(super) fn mint_typed_at_tip(
+    inputs: &Inputs,
+    tip: Tip,
+) -> Result<(Called, Vec<api::typed::KitView>), String> {
+    if let Some(reason) = inputs.secondary_date_refusal(tip) {
+        return Err(reason);
+    }
+    if let Some(reason) = inputs.catalog_deadline_refusal(tip) {
+        return Err(reason);
+    }
+    let request = checked_mint_request(inputs, tip)?;
+    Ok(call_typed(request, Some(tip), &inputs.stdin()))
+}
+
 /// Prepare every required policy and root input before invoking the codec.
 fn checked_mint_request(inputs: &Inputs, tip: Tip) -> Result<CreateRequest, String> {
     let req = inputs.request(Some(tip), true);

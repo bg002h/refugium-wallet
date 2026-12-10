@@ -6,15 +6,15 @@ mod ceremony;
 use ceremony::drill::Layout;
 
 #[test]
-#[ignore = "scripts/recovery-drill.sh"]
+#[ignore = "scripts/recovery-drill.sh (the pty approval driver starts it)"]
 fn issue_independent_kit() {
-    ceremony::walk(true, Some(Layout::Independent));
+    ceremony::issue(Some(Layout::Independent));
 }
 
 #[test]
-#[ignore = "scripts/recovery-drill.sh"]
+#[ignore = "scripts/recovery-drill.sh (the pty approval driver starts it)"]
 fn issue_root_kit() {
-    ceremony::walk(true, Some(Layout::Root));
+    ceremony::issue(Some(Layout::Root));
 }
 
 #[path = "recovery_support/gui.rs"]

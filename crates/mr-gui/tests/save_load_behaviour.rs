@@ -2261,7 +2261,7 @@ fn sl5_gui_reopen_question() {
     assert_eq!(
         labels,
         [
-            Some("Continue at Backup kits".to_owned()),
+            Some("Continue at Open".to_owned()),
             Some("Open wallet".to_owned()),
             Some("Close".to_owned())
         ]
@@ -2282,17 +2282,13 @@ fn sl5_gui_reopen_question() {
     assert!(!lock_held(&dir, &path), "the lock is released");
     drop(app);
 
-    // Continue: Create on step 6, where the card check waits (C9-3 item 7); step 7 opens once
-    // it is ticked (c69_step5_card_check_shown), a tick being work due like the others.
+    // Continue: Create on the Open step (step 6; the rail ends there).
     let app = fresh();
     press_id(&app, ids[0]);
     settle(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     let b = app.global::<CreateBridge>();
     assert_eq!(b.get_step(), 6);
-    assert!(b.get_card_check_shown(), "the card check shows");
-    let step7 = slint::Model::row_data(&b.get_rail(), 6).unwrap();
-    assert!(!step7.open, "step 7 waits for the card check");
     drop(b);
     request_close(&app);
     assert!(
@@ -2956,7 +2952,7 @@ fn g2_modal_keyboard_t30() {
         &[
             "Add a refuge (addendum)",
             "Check",
-            "Continue at Backup kits",
+            "Continue at Open",
             "Open wallet",
             "Save as…",
             "Close",

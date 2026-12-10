@@ -254,6 +254,9 @@ pub const RF_G10: &str = "Not approved: save the Refugium to a file to approve i
 /// RF-G9: an old Create draft (schema 1 to 4) is not loaded (SH-0, D15); the Open dialog shows
 /// this text and the file is not changed.
 pub const RF_G9: &str = "This Create draft was saved by an earlier version of Refugium Wallet, which made wallets another way. This version does not continue it, and nothing in the file has changed. Start a new Refugium in Create. If a sitting was already run for this draft, its wallet is never used: destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+/// RF-G9b: a finished setup made by the old Mint is not continued in Create (SH-0, DS-23,
+/// PARK-2); its question shows this text, the file is not changed, and it still opens in Restore.
+pub const RF_G9B: &str = "This Refugium was set up by an earlier version of Refugium Wallet. This version does not continue its setup, and nothing in the file has changed. Its wallet may already hold coins: keep every plate and paper made for it, and open it in Restore to watch it.";
 /// FH-27: rename disabled on a preset draft.
 pub const FH_27: &str = "A preset refuge keeps the preset's name.";
 /// FH-28: the placeholder's line (D15, Brian 2026-11-22).

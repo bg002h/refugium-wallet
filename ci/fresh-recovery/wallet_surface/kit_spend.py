@@ -1,4 +1,4 @@
-"""Fund the GUI wallet, then spend its receive and change outputs from personal photos."""
+"""Fund the GUI wallet, then spend its receive and change outputs from personal kits."""
 
 import hashlib
 import json
@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -66,7 +65,7 @@ def payee():
     return rpc("deriveaddresses", desc)[0]
 
 
-# Each public payment contains just its witness UTXO. The photo must
+# Each public payment contains just its witness UTXO. The kit must
 # supply the private key, wallet policy and witness script.
 def payment_request(vin, locktime):
     unsigned = rpc("createpsbt", vin, [{payee(): 49.9999}], locktime)
@@ -95,7 +94,7 @@ def fund_blind():
 
 def fund():
     # The issuer funds the advertised preset directly from the two public
-    # account keys bound into the GUI-accepted handback. It never reads a photo.
+    # account keys bound into the GUI-accepted handback. It never reads a kit.
     accounts = json.loads(Path("/issued").read_text())
     addresses = [issued_address(accounts, branch, 1) for branch in (0, 1)]
     require(len(set(addresses)) == 2, "duplicate issued addresses")
@@ -139,41 +138,61 @@ def sheet_manifest(codes):
     return json.loads(raw)
 
 
-def read_photo(name):
-    xml = run(["/tools/zbarimg", "--quiet", "--xml", "/photo"]).stdout
-    codes = [
-        elem.text for elem in ET.fromstring(xml).iter() if elem.tag.endswith("}data")
+def read_kit(name):
+    """Route 2 has no holder photograph. The PTY driver wrote <Name>-kit.txt (the strings the
+    holder typed back; mounted at /kit) and the wallet wrote <Name>-public-kit.txt (/public-kit)."""
+    lines = Path("/kit").read_text().splitlines()
+    require(lines and lines[0].startswith("kit "), "wrong holder kit")
+    require(lines[0][4:].split("'")[0] == name, "wrong holder kit")
+    items = []
+    for line in lines[1:]:
+        label, tab, value = line.partition("\t")
+        require(tab == "\t" and value, "wrong private custody inventory")
+        items.append((label, value))
+    rows = [
+        row
+        for row in Path("/public-kit").read_text().splitlines()
+        if row and not row.startswith("#")
     ]
-    manifest = sheet_manifest(codes)
-    require(
-        manifest["scope"] == "holder"
-        and manifest["holder"]
-        == (
-            {"person": "creator", "role": "creator"}
-            if name == "Brian"
-            else {"person": "heir1", "role": "heir"}
-        )
-        and manifest["network"] == "signet",
-        "wrong holder photograph",
-    )
-    seeds = {
-        hashlib.sha256(s.encode()).hexdigest(): s for s in codes if s.startswith("ms1")
+    known = {
+        t.split("=", 1)[-1]
+        for row in rows
+        for t in row.split()
+        if re.match(r"(@\d+=)?m[rk]1", t)
     }
-    slots = {r["slot"]: seeds[r["ms1_sha256"]] for r in manifest["seeds"]}
-    key_slot = "key B" if name == "Brian" else "key C"
-    expected = {"root 1", key_slot} if name == "Brian" else {key_slot}
-    require(
-        set(slots) == expected and len(seeds) == len(slots),
-        "wrong private custody inventory",
-    )
-    phrase = json.loads(
-        run(["/tools/ms", "decode", "--json", "-"], slots[key_slot] + "\n").stdout
-    )["phrase"]
-    return manifest["public_records"], phrase
+    for _label, value in items:
+        for token in value.split():
+            if re.match(r"m[rk]1", token):
+                require(token in known, "wrong private custody inventory")
+    # Brian's seed item is Root 1's plate; Liz's is Seed C's plate.
+    want = "root 1" if name == "Brian" else "seed c"
+    seeds = [v for k, v in items if re.match(r"(root \d+|seed [a-z])\b", k.lower())]
+    mine = [v for k, v in items if k.lower().startswith(want)]
+    require(len(seeds) == 1 and len(mine) == 1, "wrong private custody inventory")
+    cards = [r for r in rows if r.startswith("mr1")]
+    require(cards, "personal kit lacks wallet card")
+    if name == "Brian":
+        # key B is the child of Root 1 (mr child, root words on stdin, then the passphrase prompts)
+        out = run(
+            ["/tools/mr", "child", "--network", "signet", "--letters", "B", *cards],
+            mine[0] + "\n\n\n\n",
+        )
+        (phrase,) = [
+            x
+            for x in out.stderr.splitlines()
+            if re.fullmatch(r"(?:[a-z]+ ){11}[a-z]+|(?:[a-z]+ ){23}[a-z]+", x)
+        ]
+    elif mine[0].startswith("ms1"):
+        phrase = json.loads(
+            run(["/tools/ms", "decode", "--json", "-"], mine[0] + "\n").stdout
+        )["phrase"]
+    else:
+        phrase = mine[0]
+    return rows, phrase
 
 
 def kit_inputs(name):
-    rows, phrase = read_photo(name)
+    rows, phrase = read_kit(name)
     cards = [r for r in rows if r.startswith("mr1")]
     require(cards, "personal kit lacks wallet card")
     keys = {}
@@ -247,7 +266,7 @@ def signing_records(name, phrase, descriptors, span):
             for k in re.findall(r"tpub[1-9A-HJ-NP-Za-km-z]+", desc)
             if payload(k)[13:] == payload(pub)[13:]
         ]
-        require(len(matches) == 1, "photo key does not match its wallet seat")
+        require(len(matches) == 1, "kit key does not match its wallet seat")
         signed = desc.replace(matches[0], prv)
         private.append(
             {
@@ -277,7 +296,7 @@ def sign(name):
     funded_addr = row["witness_utxo"]["scriptPubKey"]["address"]
     require(
         rpc("deriveaddresses", records[branch]["desc"], [1, 1]) == [funded_addr],
-        "photo does not recover the funded address",
+        "kit does not recover the funded address",
     )
     result = rpc("descriptorprocesspsbt", packet, records, "DEFAULT", True, False)
 
@@ -397,7 +416,7 @@ def discover():
     signed = rpc("descriptorprocesspsbt", packet, records, "DEFAULT", True, False)
     final = rpc("finalizepsbt", signed["psbt"])
     require(
-        final["complete"], "discovered payment could not be signed from the heir photo"
+        final["complete"], "discovered payment could not be signed from the heir kit"
     )
     Path("/out/discovered").write_text(
         json.dumps(
@@ -481,7 +500,6 @@ def settle():
 def orchestrate(work, gui_request=None, holder=None):
     tools = {n: Path(os.environ["CORE_BIN"]) / n for n in ("bitcoind", "bitcoin-cli")}
     tools.update({n.lower(): Path(os.environ[n]) for n in ("MS", "MR", "MNEMONIC")})
-    tools["zbarimg"] = Path(shutil.which("zbarimg"))
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         base = Path(tmp)
         for d in ("chain", "requests", "signed"):
@@ -548,7 +566,8 @@ def orchestrate(work, gui_request=None, holder=None):
                 "gui-" + holder,
                 [
                     ("--bind", base / "chain", "/node"),
-                    ("--ro-bind", work / (holder + "-kit.png"), "/photo"),
+                    ("--ro-bind", work / (holder + "-kit.txt"), "/kit"),
+                    ("--ro-bind", work / (holder + "-public-kit.txt"), "/public-kit"),
                     ("--ro-bind", gui_request, "/request"),
                     ("--bind", base / "signed", "/out"),
                 ],
@@ -558,7 +577,7 @@ def orchestrate(work, gui_request=None, holder=None):
         (result,) = work.glob("refugium-result-*.json")
         bindings = re.findall(
             r"^record @([01])=\[[^\]]+\](tpub[1-9A-HJ-NP-Za-km-z]+)$",
-            json.loads(result.read_text())["handback"],
+            json.loads(result.read_text())["core"]["handback"],
             re.MULTILINE,
         )
         require(
@@ -588,7 +607,8 @@ def orchestrate(work, gui_request=None, holder=None):
             "discover",
             [
                 ("--bind", clean.parent, "/node"),
-                ("--ro-bind", work / "Liz-kit.png", "/photo"),
+                ("--ro-bind", work / "Liz-kit.txt", "/kit"),
+                ("--ro-bind", work / "Liz-public-kit.txt", "/public-kit"),
                 ("--bind", output, "/out"),
             ],
         )
@@ -611,7 +631,8 @@ def orchestrate(work, gui_request=None, holder=None):
                 name,
                 [
                     ("--bind", node_dir, "/node"),
-                    ("--ro-bind", work / (name + "-kit.png"), "/photo"),
+                    ("--ro-bind", work / (name + "-kit.txt"), "/kit"),
+                    ("--ro-bind", work / (name + "-public-kit.txt"), "/public-kit"),
                     ("--ro-bind", base / "requests" / name, "/request"),
                     ("--bind", output, "/out"),
                 ],
@@ -626,7 +647,8 @@ def orchestrate(work, gui_request=None, holder=None):
                 name,
                 [
                     ("--bind", node_dir, "/node"),
-                    ("--ro-bind", work / (other + "-kit.png"), "/photo"),
+                    ("--ro-bind", work / (other + "-kit.txt"), "/kit"),
+                    ("--ro-bind", work / (name + "-public-kit.txt"), "/public-kit"),
                     ("--ro-bind", base / "requests" / name, "/request"),
                     ("--bind", output, "/out"),
                 ],
@@ -634,12 +656,12 @@ def orchestrate(work, gui_request=None, holder=None):
             )
             require(
                 refused.returncode != 0
-                and "wrong holder photograph" in refused.stderr
+                and "wrong holder kit" in refused.stderr
                 and not list(output.iterdir()),
-                f"{name} signed with {other}'s photograph",
+                f"{name} signed with {other}'s kit",
             )
             print(
-                f"PASS {name} refused {other}'s photograph before signing", flush=True
+                f"PASS {name} refused {other}'s kit before signing", flush=True
             )
         phase(
             "settle",
@@ -665,7 +687,7 @@ if __name__ == "__main__":
                 holder = name.removeprefix("gui-")
                 packet = Path("/request").read_text()
                 # The unsigned transaction comes unchanged from the GUI. The only
-                # signing input mounted here is one photographed personal kit.
+                # signing input mounted here is one personal kit.
                 decoded = rpc("decodepsbt", packet)
                 require(
                     all(

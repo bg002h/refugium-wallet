@@ -23,13 +23,13 @@ use refugium_view::create::menu::{Band, RefugeId};
 use refugium_view::create::sitting::{ExportOutcome, Found, LabelOutcome, Platform, SitCommand};
 use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 
-const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
 const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
 const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
-const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
+const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 const PROMPT: &str = "Press Enter to close this window.";
 
@@ -231,21 +231,26 @@ fn w2_spawn_argv() {
         .file_stem()
         .unwrap()
         .to_string_lossy()
-        .trim_start_matches("refugium-plan-")
+        .trim_start_matches("refugium-approval-")
         .to_owned();
     let env = snapshot(&search(&d4), &[]);
     assert_eq!(sitting_spawn::launch(&env, &hot_cmd), Launch::Started);
-    let at = |name: &str| dir.0.join(format!("{name}-{id}.txt")).display().to_string();
+    let at = |name: &str, ext: &str| {
+        dir.0
+            .join(format!("{name}-{id}.{ext}"))
+            .display()
+            .to_string()
+    };
     let want: Vec<String> = [
         "sit".to_owned(),
         "--plan".to_owned(),
-        at("refugium-plan"),
+        at("refugium-approval", "json"),
         "--hand-back".to_owned(),
-        at("refugium-handback"),
+        at("refugium-handback", "txt"),
         "--closing-in".to_owned(),
-        at("refugium-closing-in"),
+        at("refugium-closing-in", "txt"),
         "--closing-out".to_owned(),
-        at("refugium-closing-out"),
+        at("refugium-closing-out", "txt"),
     ]
     .to_vec();
     assert_eq!(lines(&d4.0.join("sit.argv")), want);
@@ -429,11 +434,11 @@ fn w2_spawn_fallback() {
             })
         );
         let t = sitting_spawn::shown_after(&m, &got).unwrap();
-        assert_eq!(t.lines, [W2_SI_08]);
+        assert_eq!(t.lines, [fill_id(&m, W2_SI_08)]);
         assert!(
             t.command
                 .unwrap()
-                .starts_with("mr-sitting sit --plan ./refugium-plan-")
+                .starts_with("mr-sitting sit --plan ./refugium-approval-")
         );
         assert!(!d.0.join("term.argv").exists(), "nothing was spawned");
     }
@@ -445,7 +450,7 @@ fn w2_spawn_fallback() {
             mr_sitting: true,
         })
         .unwrap();
-    assert_eq!(t.lines, [W2_SI_05]);
+    assert_eq!(t.lines, [fill_id(&m, W2_SI_05)]);
 }
 
 struct MemClipboard(RefCell<Vec<String>>);
@@ -527,12 +532,30 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 }
 
 /// S4's example, exported to a folder; the model and the folder.
+/// The approval digest `<id>` of the model's approval, filled into a spec text.
+fn fill_id(m: &CreateModel, text: &str) -> String {
+    let plan = m.sit_command().unwrap().plan;
+    let name = plan.file_name().unwrap().to_str().unwrap().to_owned();
+    let id = name
+        .strip_prefix("refugium-approval-")
+        .unwrap()
+        .strip_suffix(".json")
+        .unwrap()
+        .to_owned();
+    text.replace("<id>", &id)
+}
+
 fn exported_model(platform: Platform) -> (CreateModel, TempDir) {
     exported_model_with(platform, false)
 }
 
 /// The same, with the phone wallet question answered Yes when `phone`.
 fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir) {
+    exported_model_open(platform, phone, true)
+}
+
+/// The same; the sitting is approved only when `approve` (RW-2: an approved plan is not changed).
+fn exported_model_open(platform: Platform, phone: bool, approve: bool) -> (CreateModel, TempDir) {
     let mut m = CreateModel::new();
     m.set_now(1_790_985_704);
     let a = m.people()[0];
@@ -555,7 +578,39 @@ fn exported_model_with(platform: Platform, phone: bool) -> (CreateModel, TempDir
     );
     let out = m.export_plan(&node, &PathApi(Mutex::new(())));
     assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
+    if approve {
+        approve_example(&mut m);
+    }
     (m, dir)
+}
+
+fn approve_example(m: &mut CreateModel) {
+    m.approve_offline_sitting(refugium_node::node::Tip {
+        blocks: 200_000,
+        mediantime: 1_790_985_704 - 600,
+    })
+    .expect("RW-2: the sitting runs from an approval");
+}
+
+/// RW-2: the sitting's v2 result for hand-back `text` at `path`.
+fn put_result(m: &CreateModel, path: &std::path::Path, text: &str) {
+    let a = m.retained_offline_approval().unwrap();
+    std::fs::write(path, common::result_for(a, text).to_string()).unwrap();
+}
+
+/// RW-2: read the result; the compare note (RESULT_CHECK_ASK) is confirmed, as the holder does.
+fn read_confirmed(
+    m: &mut CreateModel,
+    from: Option<&std::path::Path>,
+) -> refugium_view::create::sitting::ReadOutcome {
+    use refugium_view::create::sitting::ReadOutcome;
+    match m.read_handback(from) {
+        ReadOutcome::Refused(t) if t.starts_with("The wallet from the offline sitting is here") => {
+            m.confirm_offline_result_check();
+            m.read_handback(from)
+        }
+        other => other,
+    }
 }
 
 // ---- Mint with the real api::create (phase A, step A6) --------------------------------
@@ -609,10 +664,10 @@ fn big<T: Send>(f: impl FnOnce() -> T + Send) -> T {
 #[test]
 fn w2_mint_real() {
     let (mut m, dir) = exported_model(Platform::Linux);
-    let hb = m.sit_command().unwrap().hand_back;
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    let hb = m.offline_return_path().unwrap();
+    put_result(&m, &hb, HANDBACK_FIXTURE);
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
@@ -637,120 +692,6 @@ fn w2_mint_real() {
 }
 
 // ---- "Check this plate" (phase A, step A7) -----------------------------------------
-
-const W2_SI_07: &str =
-    "The check started in a terminal window. Type its verify code here when it shows one.";
-const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back in <folder> for the check (<os error>), so it did not start. Put back the drive the plan was exported to, then check again.";
-
-/// A model with an exported plan whose hand-back (key C `verified no`) was read from
-/// another folder; nothing is at the default hand-back path.
-fn read_from_elsewhere() -> (CreateModel, TempDir, TempDir) {
-    use refugium_view::create::sitting::ReadOutcome;
-    let (mut m, dir) = exported_model(Platform::Linux);
-    let other = TempDir::new();
-    let mut h = mr_codec::sitting::handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    h.keys[1].verified = false;
-    let bytes = mr_codec::sitting::handback::write(&h);
-    let elsewhere = other.0.join("hb.txt");
-    std::fs::write(&elsewhere, &bytes).unwrap();
-    assert!(!m.sit_command().unwrap().hand_back.exists());
-    assert_eq!(m.read_handback(Some(&elsewhere)), ReadOutcome::Read);
-    (m, dir, other)
-}
-
-#[test]
-fn w2_check_plate_other_file() {
-    use refugium_view::create::sitting::Plate;
-    let (m, dir, _other) = read_from_elsewhere();
-    let d = stubs();
-    let env = snapshot(&search(&d), &[]);
-    let cmd = m.sit_command().unwrap();
-    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C'));
-    // The hand-back as read is put at the default path, and the stub got `verify`.
-    assert_eq!(
-        std::fs::read(&cmd.hand_back).unwrap(),
-        m.handback_bytes().unwrap()
-    );
-    assert_eq!(
-        lines(&d.0.join("sit.argv")),
-        [
-            "verify".to_owned(),
-            "--plan".to_owned(),
-            cmd.plan.display().to_string(),
-            "--hand-back".to_owned(),
-            cmd.hand_back.display().to_string(),
-            "--key".to_owned(),
-            "C".to_owned()
-        ]
-    );
-    assert!(shown.is_some());
-    // A file of that name with other bytes: W2-X-04, nothing spawned.
-    std::fs::write(&cmd.hand_back, b"other bytes").unwrap();
-    let d2 = stubs();
-    let env = snapshot(&search(&d2), &[]);
-    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C')).unwrap();
-    let name = cmd
-        .hand_back
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .into_owned();
-    let want = W2_X_04
-        .replace("<folder>", &dir.0.display().to_string())
-        .replace("<os error>", &format!("{name} holds another file"));
-    assert_eq!(shown.lines, [want]);
-    assert_eq!(shown.command, None);
-    assert!(!d2.0.join("sit.argv").exists(), "nothing spawned");
-    assert_eq!(std::fs::read(&cmd.hand_back).unwrap(), b"other bytes");
-}
-
-#[test]
-fn w2_check_plate_spawns() {
-    use refugium_view::create::sitting::Plate;
-    let (m, _dir, _other) = read_from_elsewhere();
-    let d = stubs();
-    let env = snapshot(&search(&d), &[]);
-    let shown = sitting_spawn::check_plate(&env, &m, Plate::Key('C')).unwrap();
-    assert_eq!(shown.lines, [W2_SI_07], "W2-SI-07, not W2-SI-02");
-    let verify = m.verify_command(Plate::Key('C')).unwrap();
-    assert_eq!(
-        shown.command.as_deref(),
-        Some(verify.quoted_text().as_str())
-    );
-    let argv = lines(&d.0.join("sit.argv"));
-    assert_eq!(argv[0], "verify");
-    assert_eq!(argv.last().map(String::as_str), Some("C"));
-    assert!(!argv.iter().any(|a| a.starts_with("--closing")));
-    // B4: a plan with a `hot` block, "Check this plate" on `hot`.
-    let (mut m, _dir) = exported_model_with(Platform::Linux, true);
-    let hot = mr_codec::sitting::handback::Hot {
-        letter: 'B',
-        words: 24,
-        index: 5,
-        word1: "D".to_owned(),
-        parent_passphrase: false,
-        seat: None,
-        keys: HOT_KEYS.map(str::to_owned).to_vec(),
-        verified: Some(false),
-    };
-    std::fs::write(
-        m.sit_command().unwrap().hand_back,
-        hot_handback(&m, Some(hot)),
-    )
-    .unwrap();
-    assert_eq!(
-        m.read_handback(None),
-        refugium_view::create::sitting::ReadOutcome::Read
-    );
-    let d = stubs();
-    let env = snapshot(&search(&d), &[]);
-    let shown = sitting_spawn::check_plate(&env, &m, Plate::Hot).unwrap();
-    assert_eq!(shown.lines, [W2_SI_07]);
-    let argv = lines(&d.0.join("sit.argv"));
-    assert_eq!(argv[0], "verify");
-    assert_eq!(argv.last().map(String::as_str), Some("--hot"));
-    assert!(!argv.iter().any(|a| a.starts_with("--closing")));
-}
 
 // ---- The root label plate (phase A, step A9; §W2-11) ----------------------------------
 
@@ -804,10 +745,10 @@ impl CreateApi for Changing {
 /// The example exported, its hand-back read and a card Minted by the real api.
 fn minted_model(api: &dyn CreateApi) -> (CreateModel, TempDir) {
     let (mut m, dir) = exported_model(Platform::Linux);
-    let hb = m.sit_command().unwrap().hand_back;
-    std::fs::write(&hb, HANDBACK_FIXTURE).unwrap();
+    let hb = m.offline_return_path().unwrap();
+    put_result(&m, &hb, HANDBACK_FIXTURE);
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);
@@ -1031,7 +972,7 @@ fn w2_handback_plan_coverage_mr267() {
 fn w2_hot_mint_real() {
     use mr_codec::sitting::{closing, handback};
     use refugium_view::create::menu::seeds::{Make, SeedId, SeedKind};
-    let (mut m, dir) = exported_model_with(Platform::Linux, false);
+    let (mut m, dir) = exported_model_open(Platform::Linux, false, false);
     // Every seed drawn, Carol's seed on letter E (child 24/5's letter is D, which a seat's
     // letter must not be), a phone wallet for Alice's seed.
     for s in m.build_seeds() {
@@ -1067,9 +1008,11 @@ fn w2_hot_mint_real() {
         keys: HOT_KEYS.map(str::to_owned).to_vec(),
         verified: Some(true),
     });
-    std::fs::write(m.sit_command().unwrap().hand_back, handback::write(&h)).unwrap();
+    approve_example(&mut m);
+    let at = m.offline_return_path().unwrap();
+    put_result(&m, &at, &String::from_utf8(handback::write(&h)).unwrap());
     assert_eq!(
-        m.read_handback(None),
+        read_confirmed(&mut m, None),
         refugium_view::create::sitting::ReadOutcome::Read
     );
     m.set_sibling_tick(true);

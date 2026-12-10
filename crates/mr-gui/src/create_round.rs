@@ -36,11 +36,10 @@ use crate::ui::{
     AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
     CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
     CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge, CrSummaryRow,
-    CrTile, CrWarning, CreateBridge, PanelView,
+    CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
-mod late;
 mod phone;
 mod public_kit;
 pub(crate) mod sitting;
@@ -61,9 +60,10 @@ struct Shownd {
 enum SaveTarget {
     Whole,
     Kit(usize),
-    Registration,
-    /// Payload `x`'s kit payload plan (E6-5).
-    Plan(usize),
+    /// "Print kit notes": the imported `core`'s `holders` text (DS-18).
+    Holders,
+    /// OP-REG's "Save the registration file…" for refuge `k`.
+    Registration(usize),
 }
 
 impl Ctl {
@@ -81,11 +81,15 @@ pub(crate) struct Ctl {
     home: PathBuf,
     save_open: bool,
     save_target: SaveTarget,
+    /// OP-REG's QR: the registration file's text, or the line that says why there is none.
+    walk_qr: Option<Result<String, String>>,
     ask_replace: bool,
     /// The path the replace question named: "Replace" writes only it.
     asked: Option<String>,
     /// The card (set id, count of Mints) whose finish run has started by itself in this window.
     pub(crate) finish_started: Option<(String, u64)>,
+    /// Test seam: while set, the finish run does not start by itself.
+    finish_held: bool,
     save_message: String,
     pub(crate) close_asking: bool,
     /// The save and load state (the open file, the dialogs, the autosave).
@@ -94,10 +98,11 @@ pub(crate) struct Ctl {
     paths_running: u32,
     mint_tx: Sender<MintDone>,
     mint_rx: Receiver<MintDone>,
-    first_tx: Sender<create::first_address::FirstAddressDone>,
-    first_rx: Receiver<create::first_address::FirstAddressDone>,
     path_tx: Sender<PathDone>,
     path_rx: Receiver<PathDone>,
+    walk_addr_tx: Sender<create::walk_address::WalkAddressDone>,
+    walk_addr_rx: Receiver<create::walk_address::WalkAddressDone>,
+    walk_addr_running: bool,
     extra_choices: Rc<VecModel<CrChoice>>,
     start_refuges: Rc<VecModel<CrStartRefuge>>,
     rows: Rc<VecModel<CrRow>>,
@@ -108,6 +113,10 @@ pub(crate) struct Ctl {
     drawn: Shownd,
     /// W2 phase A: "The sitting" section's controller state.
     sit: sitting::SittingUi,
+    /// The Open walk's page state: where the holder is inside one seed's screens.
+    walk_ui: create::walk_ui::WalkUi,
+    /// "Print kit notes" saved the text file: the line that says printing is the holder's to do.
+    kit_notes_saved: bool,
     kit_reader: crate::kit_readback::ReadbackHandle,
     public_kit_id: Option<String>,
     public_kit: Option<create::public_kit::PublicKit>,
@@ -134,16 +143,17 @@ impl CreateHandle {
         self.ctl.borrow_mut().clock = clock;
     }
 
+    /// Hold (or release) the finish run's start by itself: tests script the fake Core after the
+    /// import made the card and before the run asks it.
+    pub fn hold_finish(&self, app: &AppWindow, held: bool) {
+        self.ctl.borrow_mut().finish_held = held;
+        refresh(app, &self.ctl);
+    }
+
     /// The home directory the choosers and save dialogs start from: tests give a temp
     /// one; the app keeps the holder's.
     pub fn set_home(&self, home: PathBuf) {
         self.ctl.borrow_mut().home = home;
-    }
-
-    /// The epoch seam of Register signers (C9-6 item 8): tests give a scripted one; the app
-    /// keeps mr.
-    pub fn set_epoch_api(&self, api: Arc<dyn refugium_view::balance::AddressApi>) {
-        self.ctl.borrow_mut().model.set_epoch_api(api);
     }
 
     /// The file system, clock, random source and key-derivation parameters
@@ -189,14 +199,24 @@ impl CreateHandle {
         )
     }
 
-    /// C9-8 item 6: why every hand-out on `card` waits (T-CE-40, "First address"), from the Create
-    /// item open in this window or the open file's finished setups; none when step 9 is done.
-    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
-        self.ctl.try_borrow().ok().and_then(|c| {
-            c.model
-                .receive_wait_for(card)
-                .or_else(|| c.save.receive_wait(card))
-        })
+    /// What limits Receive of `card` at refuge `refuge` (spec 3.3.8, D8, D9): the walk of the
+    /// card this window holds, else that of a saved item of the open file with the same card;
+    /// `None` once the walk lifts the limit or for a card no walk limits. Fails closed (the
+    /// first address only) when the walk that holds the card cannot be read or is busy.
+    pub fn receive_limit(
+        &self,
+        card: &[String],
+        refuge: usize,
+        epoch: u64,
+    ) -> Option<refugium_view::create::walk::ReceiveNote> {
+        let Ok(c) = self.ctl.try_borrow() else {
+            return Some(refugium_view::create::walk::ReceiveNote::closed());
+        };
+        // The live walk is the newest record of its card: it decides, lifted or not.
+        if c.model.holds_card(card) {
+            return c.model.receive_limit_for(card, refuge, epoch);
+        }
+        c.save.receive_limit(card, refuge, epoch)
     }
 
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
@@ -236,8 +256,8 @@ fn home_dir() -> PathBuf {
 /// Makes no call.
 pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     let (mint_tx, mint_rx) = channel();
-    let (first_tx, first_rx) = channel();
     let (path_tx, path_rx) = channel();
+    let (walk_addr_tx, walk_addr_rx) = channel();
     let extra_choices = Rc::new(VecModel::default());
     let start_refuges = Rc::new(VecModel::default());
     let rows = Rc::new(VecModel::default());
@@ -253,7 +273,9 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         home: home_dir(),
         save_open: false,
         save_target: SaveTarget::Whole,
+        walk_qr: None,
         finish_started: None,
+        finish_held: false,
         ask_replace: false,
         asked: None,
         save_message: String::new(),
@@ -262,10 +284,11 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         paths_running: 0,
         mint_tx,
         mint_rx,
-        first_tx,
-        first_rx,
         path_tx,
         path_rx,
+        walk_addr_tx,
+        walk_addr_rx,
+        walk_addr_running: false,
         extra_choices: extra_choices.clone(),
         start_refuges: start_refuges.clone(),
         rows: rows.clone(),
@@ -275,6 +298,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         seed_blocks: seed_blocks.clone(),
         drawn: Shownd::default(),
         sit: sitting::SittingUi::new(),
+        walk_ui: create::walk_ui::WalkUi::new(),
+        kit_notes_saved: false,
         kit_reader: crate::kit_readback::install(app),
         public_kit_id: None,
         public_kit: None,
@@ -293,6 +318,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     b.set_axis_below(create::menu::AXIS_BELOW.into());
     b.set_w22_warning(create::menu::W22_WARNING.into());
     wire_plane(app, &ctl);
+    wire_walk(app, &ctl);
+    wire_print_kit_notes(app, &ctl);
     sitting::wire(app, &ctl);
     phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
@@ -580,179 +607,6 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
             start_mint(&app, &c, Some(consent));
         }
     });
-    // Steps 6 and 7 (C9-4, C9-5): the ticks and the spot-check fields.
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_engraved(move |kit, string, on| {
-        if let Ok(kit) = usize::try_from(kit) {
-            c.borrow_mut().model.set_card_engraved(kit, &string, on);
-        }
-        redraw(&w, &c);
-    });
-    // Step 6's Part 1 ticks and Part 4 choice (E6-4 items 2 and 5).
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_seed(move |kit, name, on| {
-        c.borrow_mut()
-            .model
-            .set_seed_ticked(usize::try_from(kit).ok(), &name, on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_md1(move |on| {
-        c.borrow_mut().model.set_md1(on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_choose_end(move |which| {
-        let choice = match which {
-            1 => create::late::EndChoice::Wiped,
-            2 => create::late::EndChoice::Failed,
-            _ => return,
-        };
-        c.borrow_mut().model.set_end_choice(choice);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_show_first_address(move || {
-        if let Some(app) = w.upgrade() {
-            start_first_address(&app, &c);
-        }
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_first_ended(move || {
-        if let Some(app) = w.upgrade() {
-            first_ended(&app, &c);
-        }
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_first_address_tick(move |on| {
-        c.borrow_mut().model.set_first_address_tick(on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_copy_first_address(move || {
-        let Some(app) = w.upgrade() else { return };
-        let address = {
-            let ctl = c.borrow();
-            ctl.node.with_ref(|n| {
-                ctl.model
-                    .first_address_view(n)
-                    .filter(|v| v.copy_enabled)
-                    .and_then(|v| v.address)
-            })
-        };
-        if let Some(a) = address {
-            app.global::<RoundBridge>().invoke_copy_excluded(a.into());
-        }
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_choose_refuge(move |i| {
-        if let Ok(i) = usize::try_from(i) {
-            c.borrow_mut().model.choose_refuge(i);
-        }
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_seat_registration(move |seat, answer| {
-        if let Ok(seat) = usize::try_from(seat) {
-            let a = match answer {
-                1 => Some(create::Registration::Registered),
-                2 => Some(create::Registration::Refused),
-                _ => None,
-            };
-            c.borrow_mut().model.set_seat_registration(seat, a);
-        }
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_offline_copy(move |on| {
-        c.borrow_mut().model.set_offline_copy(on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_tip_edited(move |h, t| {
-        c.borrow_mut().model.set_tip_text(&h, &t);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_use_tip(move || {
-        c.borrow_mut().model.use_typed_tip();
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_open_registration_save(move || {
-        let Some(app) = w.upgrade() else { return };
-        {
-            let mut ctl = c.borrow_mut();
-            if !ctl.model.register_view().is_some_and(|v| v.file_enabled) {
-                return;
-            }
-            let Some(path) = ctl.model.registration_dialog_path(&ctl.home) else {
-                return;
-            };
-            ctl.save_open = true;
-            ctl.save_target = SaveTarget::Registration;
-            ctl.ask_replace = false;
-            ctl.save_message.clear();
-            app.global::<CreateBridge>()
-                .set_save_path(path.display().to_string().into());
-        }
-        refresh(&app, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_open_plan_save(move |x| {
-        let Some(app) = w.upgrade() else { return };
-        {
-            let mut ctl = c.borrow_mut();
-            let Ok(x) = usize::try_from(x) else { return };
-            // A refused plan has no button (T-KE-31 shows in its place).
-            if !ctl
-                .model
-                .payloads()
-                .iter()
-                .any(|p| p.x == x && p.refusal.is_none())
-            {
-                return;
-            }
-            let Some(path) = ctl.model.plan_dialog_path(&ctl.home, x) else {
-                return;
-            };
-            ctl.save_open = true;
-            ctl.save_target = SaveTarget::Plan(x);
-            ctl.ask_replace = false;
-            ctl.save_message.clear();
-            app.global::<CreateBridge>()
-                .set_save_path(path.display().to_string().into());
-        }
-        refresh(&app, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_closing(move |line, on| {
-        c.borrow_mut().model.set_closing_tick(&line, on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_toggle_card_check(move |on| {
-        c.borrow_mut().model.set_card_checked(on);
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_spot_range_edited(move |kit, string, i, text| {
-        if let (Ok(kit), Ok(i)) = (usize::try_from(kit), usize::try_from(i)) {
-            c.borrow_mut()
-                .model
-                .set_spot_range_text(kit, &string, i, &text);
-        }
-        redraw(&w, &c);
-    });
-    let (c, w) = (ctl.clone(), app.as_weak());
-    b.on_spot_whole_edited(move |kit, string, text| {
-        if let Ok(kit) = usize::try_from(kit) {
-            c.borrow_mut()
-                .model
-                .set_spot_whole_text(kit, &string, &text);
-        }
-        redraw(&w, &c);
-    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_job_ended(move || {
         if let Some(app) = w.upgrade() {
@@ -937,6 +791,233 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     }
 }
 
+/// The Open walk's page (spec 3.3.2 to 3.3.7): shown at step 6 once a result is imported.
+fn draw_walk(
+    b: &crate::ui::CreateBridge<'_>,
+    m: &CreateModel,
+    ui: &create::walk_ui::WalkUi,
+    connected: bool,
+    kit_notes_saved: bool,
+    qr: Option<&Result<String, String>>,
+) {
+    let Some(walk) = m.walk().filter(|w| !w.is_left()) else {
+        b.set_walk_open(false);
+        b.set_walk_banner(SharedString::new());
+        return;
+    };
+    // Spec 3.3.1: OP-OK or OP-SKIP, the model's own text, at the top of the walk.
+    b.set_walk_banner(m.import_banner().unwrap_or_default().into());
+    let mut walk = walk.clone();
+    walk.set_connected(connected);
+    let v = ui.view(&walk, &m.walk_phone_accounts());
+    let strs = |v: &[String]| -> ModelRc<SharedString> {
+        ModelRc::new(VecModel::from(
+            v.iter()
+                .map(|s| s.as_str().into())
+                .collect::<Vec<SharedString>>(),
+        ))
+    };
+    b.set_walk_open(true);
+    let (image, note) = match qr {
+        Some(Ok(text)) => {
+            let image = public_kit::qr_image(text);
+            let note = if image.size().width == 0 {
+                create::texts::REGISTRATION_QR_TOO_LONG.to_owned()
+            } else {
+                String::new()
+            };
+            (image, note)
+        }
+        Some(Err(line)) => (slint::Image::default(), line.clone()),
+        None => (slint::Image::default(), String::new()),
+    };
+    b.set_walk_qr(image);
+    b.set_walk_qr_note(note.into());
+    b.set_print_kit_notes_reason(m.print_kit_notes_reason().unwrap_or_default().into());
+    b.set_print_kit_notes_label(
+        if kit_notes_saved {
+            "Print kit notes again"
+        } else {
+            "Print kit notes"
+        }
+        .into(),
+    );
+    b.set_print_kit_notes_note(
+        if kit_notes_saved {
+            create::texts::PRINT_REASON
+        } else {
+            ""
+        }
+        .into(),
+    );
+    b.set_walk_title(v.title.into());
+    b.set_walk_text(v.text.into());
+    b.set_walk_buttons(strs(&v.buttons));
+    b.set_walk_rows(ModelRc::new(VecModel::from(
+        v.rows
+            .iter()
+            .map(|r| CrWalkRow {
+                text: r.text.as_str().into(),
+                buttons: strs(&r.buttons),
+            })
+            .collect::<Vec<_>>(),
+    )));
+}
+
+/// "Print kit notes" (DS-18, ruling 12-09): printing is not part of this version, so the button
+/// opens the save dialog for the imported `core`'s `holders` text.
+fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>().on_print_kit_notes(move || {
+        let Some(app) = w.upgrade() else { return };
+        {
+            let mut ctl = c.borrow_mut();
+            if ctl.model.print_kit_notes_reason().is_some() {
+                return;
+            }
+            let path = ctl.home.join(ctl.model.print_kit_notes_name());
+            ctl.save_open = true;
+            ctl.save_target = SaveTarget::Holders;
+            ctl.ask_replace = false;
+            ctl.save_message.clear();
+            app.global::<CreateBridge>()
+                .set_save_path(path.display().to_string().into());
+        }
+        refresh(&app, &c);
+    });
+}
+
+/// The Open walk's buttons: the press goes to `WalkUi::press` (the phone wallet's rows come from
+/// the card, RW-2 gap 2c); "Connect" runs the existing node-connect path (gap 2b); the walk's
+/// record is kept with the wallet by the autosave, which sees every changed answer (gap 2e).
+fn wire_walk(app: &AppWindow, ctl: &Shared) {
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>()
+        .on_walk_press(move |row, button| {
+            let action = {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                ctl.walk_qr = None;
+                let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
+                let accounts = ctl.model.walk_phone_accounts();
+                match (ctl.model.walk_mut(), usize::try_from(button)) {
+                    (Some(walk), Ok(button)) => {
+                        walk.set_connected(connected);
+                        ctl.walk_ui
+                            .press(walk, &accounts, usize::try_from(row).ok(), button)
+                    }
+                    _ => None,
+                }
+            };
+            match (action, w.upgrade()) {
+                (Some(create::walk_ui::WalkAction::Connect), Some(app)) => {
+                    app.global::<crate::ui::NodeBridge>().invoke_connect();
+                }
+                (Some(create::walk_ui::WalkAction::SaveRegistration(k)), Some(app)) => {
+                    let mut ctl = c.borrow_mut();
+                    if let Some(path) = ctl.model.walk_registration_dialog_path(&ctl.home, k) {
+                        ctl.save_open = true;
+                        ctl.save_target = SaveTarget::Registration(k);
+                        ctl.ask_replace = false;
+                        ctl.save_message.clear();
+                        app.global::<CreateBridge>()
+                            .set_save_path(path.display().to_string().into());
+                    }
+                }
+                (Some(create::walk_ui::WalkAction::RegistrationQr(k)), Some(_)) => {
+                    let mut ctl = c.borrow_mut();
+                    ctl.walk_qr = Some(match ctl.model.walk_registration_file(k) {
+                        Ok(f) => String::from_utf8(f.bytes).map_err(|e| e.to_string()),
+                        Err(t) if t.is_empty() => {
+                            Err(create::texts::REGISTRATION_QR_NONE.to_owned())
+                        }
+                        Err(t) => Err(t),
+                    });
+                }
+                _ => {}
+            }
+            redraw(&w, &c);
+        });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    app.global::<CreateBridge>().on_first_ended(move || {
+        let node = {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.walk_addr_running = false;
+            while let Ok(done) = ctl.walk_addr_rx.try_recv() {
+                ctl.node.with(|n, _| ctl.model.finish_walk_address(n, done));
+            }
+            ctl.node.clone()
+        };
+        node.changed();
+        redraw(&w, &c);
+    });
+}
+
+/// OP-ADDR's address (RW-2 gap 2a): while the holder stands on a refuge's OP-ADDR screen with
+/// mr-gui connected, the first address is read through the node and epoch path, once.
+fn maybe_start_walk_address(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.walk_addr_running {
+            return;
+        }
+        let connected = ctl.node.with_ref(|n| n.connected_to().is_some());
+        let Some(k) = ctl.model.walk().and_then(|w| ctl.walk_ui.address_wanted(w)) else {
+            return;
+        };
+        if let Some(w) = ctl.model.walk_mut() {
+            w.set_connected(connected);
+        }
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| model.begin_walk_address(n, k))
+    };
+    let Some(call) = begun else { return };
+    let (node, clock, tx, api, export) = {
+        let mut ctl = c.borrow_mut();
+        ctl.walk_addr_running = true;
+        (
+            ctl.node.clone(),
+            ctl.clock.clone(),
+            ctl.walk_addr_tx.clone(),
+            crate::balance_round::api_in_use(),
+            crate::restore_round::api_in_use(),
+        )
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(create::walk_address::run_walk_address(
+                call,
+                core.as_mut(),
+                clock.as_ref(),
+                api.as_ref(),
+                export.as_ref(),
+            ))
+        },
+        move |app: &AppWindow, done: Option<create::walk_address::WalkAddressDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<CreateBridge>().invoke_first_ended();
+        },
+    );
+    if let Err(e) = started {
+        diag!("Walk address not started: {e:?}");
+        c.borrow_mut().walk_addr_running = false;
+        let left = slot.lock().ok().and_then(|mut s| s.take());
+        if let Some(call) = left {
+            node.with(|n, _| call.abandon(n));
+        }
+    }
+    node.changed();
+}
+
 /// After an Open (save/load SL-5): the path line call the loaded inputs need.
 pub(crate) fn start_due_path_call(app: &AppWindow, c: &Shared) {
     let due = {
@@ -1040,79 +1121,6 @@ fn start_mint(app: &AppWindow, c: &Shared, consent: Option<Consent>) {
     node.changed();
 }
 
-/// Start step 9's first-address job (T-CE-26).
-fn start_first_address(app: &AppWindow, c: &Shared) {
-    let begun = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
-        let model = &mut ctl.model;
-        ctl.node.with(|n, _| model.begin_first_address(n))
-    };
-    let call = match begun {
-        Ok(call) => call,
-        Err(g) => {
-            diag!("First address not started: {:?}", g.reason);
-            refresh(app, c);
-            return;
-        }
-    };
-    let (node, clock, tx, api, export) = {
-        let ctl = c.borrow();
-        (
-            ctl.node.clone(),
-            ctl.clock.clone(),
-            ctl.first_tx.clone(),
-            ctl.model.epoch_api(),
-            ctl.model.export_api(),
-        )
-    };
-    let mut core = node.with(|_, make| make(call.values()));
-    let slot = Arc::new(Mutex::new(Some(call)));
-    let theirs = slot.clone();
-    let started = worker::mr_call(
-        app,
-        move || {
-            let call = theirs.lock().ok()?.take()?;
-            Some(create::first_address::run_first_address(
-                call,
-                core.as_mut(),
-                clock.as_ref(),
-                api.as_ref(),
-                export.as_ref(),
-            ))
-        },
-        move |app: &AppWindow, done: Option<create::first_address::FirstAddressDone>| {
-            if let Some(done) = done {
-                let _ = tx.send(done);
-            }
-            app.global::<CreateBridge>().invoke_first_ended();
-        },
-    );
-    if let Err(e) = started {
-        diag!("First address not started: {e:?}");
-        let left = slot.lock().ok().and_then(|mut s| s.take());
-        if let Some(call) = left {
-            node.with(|n, _| call.abandon(n));
-        }
-    }
-    node.changed();
-}
-
-/// A first-address job's result arrived.
-fn first_ended(app: &AppWindow, c: &Shared) {
-    let node = {
-        let mut guard = c.borrow_mut();
-        let ctl = &mut *guard;
-        let model = &mut ctl.model;
-        while let Ok(done) = ctl.first_rx.try_recv() {
-            ctl.node.with(|n, _| model.finish_first_address(n, done));
-        }
-        ctl.node.clone()
-    };
-    node.changed();
-    refresh(app, c);
-}
-
 /// A Mint job's result arrived.
 fn mint_ended(app: &AppWindow, c: &Shared) {
     let (node, restore, landed) = {
@@ -1157,6 +1165,9 @@ fn open_refugium(app: &AppWindow, c: &Shared) {
 /// this window, at the first moment step 9 is done and the finish's conditions hold; after that
 /// only the run's own actions start it again.
 fn maybe_start_finish(app: &AppWindow, c: &Shared) {
+    if c.borrow().finish_held {
+        return;
+    }
     let (due, source, restore, key) = {
         let ctl = c.borrow();
         let due = ctl.node.with_ref(|n| ctl.model.finish_due(n));
@@ -1194,12 +1205,20 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
             match ctl.save_target {
                 SaveTarget::Whole => ctl.model.save(Path::new(&path), replace),
                 SaveTarget::Kit(card) => ctl.model.save_kit(card, Path::new(&path), replace),
-                SaveTarget::Registration => ctl.model.save_registration(Path::new(&path), replace),
-                SaveTarget::Plan(x) => ctl.model.save_plan(x, Path::new(&path), replace),
+                SaveTarget::Holders => ctl.model.save_holders(Path::new(&path), replace),
+                SaveTarget::Registration(k) => {
+                    ctl.model
+                        .save_walk_registration(k, Path::new(&path), replace)
+                }
             }
         };
         match result {
             SaveResult::Saved | SaveResult::NothingToSave => {
+                if matches!(ctl.save_target, SaveTarget::Holders)
+                    && matches!(result, SaveResult::Saved)
+                {
+                    ctl.kit_notes_saved = true;
+                }
                 ctl.save_open = false;
                 ctl.ask_replace = false;
                 ctl.save_message.clear();
@@ -1259,7 +1278,6 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 
 /// The texts set once.
 fn set_texts(b: &CreateBridge) {
-    late::set_texts(b);
     b.set_tip_note(create::TIP_NOTE.into());
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
@@ -2302,6 +2320,7 @@ pub(crate) fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     save_load::after_refresh(app, c);
     maybe_start_finish(app, c);
+    maybe_start_walk_address(app, c);
 }
 
 fn draw(app: &AppWindow, c: &Shared) {
@@ -2316,6 +2335,13 @@ fn draw(app: &AppWindow, c: &Shared) {
     ctl.model.set_run_watching(watching);
     let holds = ctl.save.restore_handle().is_some_and(|r| r.finish_held());
     ctl.model.set_finish_holds(holds);
+    let open = ctl
+        .save
+        .session
+        .is_open()
+        .then(|| ctl.save.session.file_name().to_owned());
+    ctl.model
+        .set_open_file_name(open.as_deref().unwrap_or_default());
     let b = app.global::<CreateBridge>();
     public_kit::close_stale(app, ctl);
     let m = &ctl.model;
@@ -2332,10 +2358,21 @@ fn draw(app: &AppWindow, c: &Shared) {
     let save_state = &ctl.save;
     ctl.node.with_ref(|node: &Node| {
         sitting::draw(&b, m, node, sit);
+        draw_walk(
+            &b,
+            m,
+            &ctl.walk_ui,
+            node.connected_to().is_some(),
+            ctl.kit_notes_saved,
+            ctl.walk_qr.as_ref(),
+        );
+        // Spec 3.3.1: the banner stays on the dashboard header; OP-SKIP also sets each seat's line.
+        let d = app.global::<crate::ui::DashboardBridge>();
+        d.set_import_banner(m.import_banner().unwrap_or_default().into());
+        app.global::<crate::ui::BalanceBridge>()
+            .set_import_banner(m.import_banner().unwrap_or_default().into());
+        d.set_seat_line(m.import_seat_line().unwrap_or_default().into());
         phone::draw(&b, m);
-        late::draw(&b, m);
-        late::draw_register(&b, m);
-        late::draw_first(&b, m, node);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(
@@ -2751,21 +2788,6 @@ fn draw(app: &AppWindow, c: &Shared) {
                 .unwrap_or_default()
                 .into(),
         );
-        let cc = s5.as_ref().and_then(|s| s.card_check.as_ref());
-        b.set_card_check_shown(cc.is_some());
-        b.set_card_check_heading(cc.map(|c| c.heading).unwrap_or_default().into());
-        b.set_card_check_line(cc.map(|c| c.line.as_str()).unwrap_or_default().into());
-        b.set_card_check_table(
-            cc.map(|c| c.role_table.join("\n"))
-                .unwrap_or_default()
-                .into(),
-        );
-        b.set_card_check_note(cc.map(|c| c.note).unwrap_or_default().into());
-        b.set_card_check_ticked(cc.is_some_and(|c| c.ticked));
-        b.set_card_check_enabled(cc.is_some_and(|c| c.enabled));
-        b.set_card_check_reason(cc.and_then(|c| c.reason).unwrap_or_default().into());
-        b.set_card_check_tick_label(cc.map(|c| c.tick_label).unwrap_or_default().into());
-        b.set_card_check_tick_name(cc.map(|c| c.tick_name.as_str()).unwrap_or_default().into());
         let kit_gate = m.kit_save_gate();
         let kits: Vec<CrKit> = s5
             .as_ref()

@@ -465,22 +465,13 @@ def main():
             )
         else:
             issue = subprocess.run(
+                # The approval route needs the pty driver, tmux and ImageMagick (nix develop
+                # .#fresh-recovery), the finalizer beside the helper, and a private runtime.
                 [
-                    "cargo",
-                    "nextest",
-                    "run",
-                    "--locked",
-                    "-p",
-                    "refugium-view",
-                    "--features",
-                    "test-regtest",
-                    "--test",
-                    "regtest_recovery",
-                    "--run-ignored",
-                    "only",
-                    "--no-tests=fail",
-                    "-E",
-                    "test(=issue_root_kit)",
+                    str(wallet / "scripts/recovery-drill.sh"),
+                    "--issue",
+                    "root",
+                    str(helper),
                 ],
                 cwd=wallet,
                 env=env,

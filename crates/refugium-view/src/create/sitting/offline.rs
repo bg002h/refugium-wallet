@@ -4,11 +4,129 @@ use crate::create::RealApi;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-const FORMAT: &str = "refugium-offline-sitting-1";
+const FORMAT: &str = "refugium-offline-sitting-2";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
 pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
 const INVALID: &str =
     "The offline sitting approval is incomplete or differs from the wallet configuration.";
+
+/// RF-G1: no approval for this result.
+const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>, or copy it from the computer that approved it), then read the result there.";
+/// RF-G1 with no open file (ruling 2026-12-09).
+const RF_G1_NO_FILE: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
+/// RF-G2: a v1 file or no receipt.
+const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+/// RF-G3: a result for another approval.
+const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
+/// RF-G4: the receipt is incomplete or wrong.
+const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+/// RF-G5: backups skipped on main.
+const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
+/// RF-G6: another result is already accepted (the kept text, then the PARK-1 sentence).
+const RF_G6: &str = "A different result or wallet is already associated with this approval. Keep the plates of the sitting this Refugium shows; destroy every plate and paper of seeds made in any other sitting of this approval, and its recovery sheet if one was made.";
+/// RF-G7: the re-made core differs (kept text).
+const RF_G7: &str =
+    "The returned card, public keys or holder kits differ from the locally reproduced wallet.";
+/// RF-G8: the local settings changed (kept text).
+const RF_G8: &str = "The local wallet settings changed after approval.";
+/// OP-OK's closing sentence (spec 3.3.1), after the counts and the passphrase line.
+const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+/// Why "Print kit notes" is disabled (RW-2 E ruling 12-09: the wording is the builder's).
+pub const PRINT_KIT_NOTES_REASON: &str = "Import the sitting result first.";
+/// OP-SKIP (spec 3.3.1).
+const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
+/// OP-SKIP's line under each seat.
+const OP_SKIP_SEAT: &str = "Backup: skipped (test network)";
+/// The state of an item the sitting did not check (test network skip).
+const SKIPPED: &str = "skipped-test-network";
+
+/// Spec 4.4's import checks on a result's receipt, in the order of 3.3.1: RF-G5 first, then
+/// RF-G4. `core` is the result's `core`; `plan_network` is the network line of the approval's
+/// plan (`main`, `signet`, `testnet`, `regtest`). Returns the number of `items[]`.
+pub fn check_sitting_receipt(
+    core: &Value,
+    receipt: &Value,
+    plan_network: &str,
+) -> Result<usize, String> {
+    let items = receipt["items"].as_array();
+    // RF-G5: a skip on main, whichever network the plan or the receipt names.
+    let skipped = receipt["test_network_skip"] == json!(true)
+        || items.is_some_and(|v| v.iter().any(|i| i["state"] == SKIPPED));
+    if skipped && (plan_network == "main" || receipt["network"] == "main") {
+        return Err(RF_G5.into());
+    }
+    let wrong = || Err::<usize, String>(RF_G4.into());
+    let Some(items) = items else {
+        return wrong();
+    };
+    let inventory = core["inventory"].as_str().unwrap_or_default();
+    let hash = |b: &[u8]| format!("{:x}", Sha256::digest(b));
+    let named = |v: &Value, k: &str| v[k].as_str().is_some();
+    let Some(triples) = serde_json::from_str::<Value>(inventory)
+        .ok()
+        .and_then(|v| v.get(1).and_then(Value::as_array).cloned())
+    else {
+        return wrong();
+    };
+    if receipt["format"] != "refugium-sitting-receipt-1"
+        || receipt["core_sha256"] != digest(core)
+        || receipt["inventory_sha256"] != hash(inventory.as_bytes())
+        || receipt["network"] != plan_network
+        || !["main", "signet", "testnet", "regtest"].contains(&plan_network)
+        || receipt["wallet_check"] != "passed"
+        || !named(receipt, "made_by")
+        || items.len() < triples.len()
+    {
+        return wrong();
+    }
+    // Items 0..n-1: one per inventory item, with its kit and label.
+    for (i, (item, t)) in items.iter().zip(&triples).enumerate() {
+        if item["index"] != json!(i) || item["kit"] != t[0] || item["label"] != t[1] {
+            return wrong();
+        }
+    }
+    // Then the items taken at SI-7b: consecutive indexes from n, kind label (at most one per
+    // root) or md1 (at most one).
+    let roots = receipt["seeds"].as_array().map_or(0, |s| {
+        s.iter()
+            .filter(|x| x["letter"].as_str().is_some_and(|l| l.starts_with("root ")))
+            .count()
+    });
+    let (mut labels, mut md1s) = (0, 0);
+    for (i, item) in items.iter().enumerate().skip(triples.len()) {
+        if item["index"] != json!(i) {
+            return wrong();
+        }
+        match item["kind"].as_str() {
+            Some("label") => labels += 1,
+            Some("md1") => md1s += 1,
+            _ => return wrong(),
+        }
+    }
+    if labels > roots || md1s > 1 {
+        return wrong();
+    }
+    // The state rule: all verified and every path restorable, or the test-network skip.
+    match receipt["test_network_skip"].as_bool() {
+        Some(false) => {
+            let Some(recovery) = receipt["recovery"].as_array() else {
+                return wrong();
+            };
+            if items.iter().any(|i| i["state"] != "verified")
+                || recovery.iter().any(|r| r["restorable"] != json!(true))
+            {
+                return wrong();
+            }
+        }
+        Some(true) => {
+            if plan_network == "main" || items.iter().any(|i| i["state"] != SKIPPED) {
+                return wrong();
+            }
+        }
+        None => return wrong(),
+    }
+    Ok(items.len())
+}
 
 pub(super) fn digest(value: &Value) -> String {
     format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
@@ -554,7 +672,11 @@ impl CreateModel {
         Ok((m, tip))
     }
 
-    fn finalize_approved(a: &Value, hb: &str) -> Result<(Self, Value), String> {
+    /// The v1 packet (`core`, spec 4.3) and the typed kits of the minting call.
+    fn finalize_core(
+        a: &Value,
+        hb: &str,
+    ) -> Result<(Self, Value, Vec<mr_codec::api::typed::KitView>), String> {
         let (mut m, tip) = Self::from_approval(a)?;
         let e = m.sitting.exported.clone().ok_or(INVALID)?;
         let p = plan::parse(&e.bytes).map_err(|_| INVALID)?;
@@ -613,7 +735,7 @@ impl CreateModel {
             }
         }
         let inputs = m.inputs();
-        let result = run::mint_at_tip(&inputs, tip, &RealApi)?;
+        let (result, kits) = run::mint_typed_at_tip(&inputs, tip)?;
         if result.code != 0 || result.card.is_none() {
             return Err(result
                 .panel
@@ -632,17 +754,118 @@ impl CreateModel {
             "digest":view.digest,"card":view.strings,"closing":output_text(m.sitting.closing.bytes.clone())?,
             "inventory":output_text(m.inventory_bytes().ok_or("Incomplete engraving inventory.")?)?,
             "holders":output_text(m.holder_inventory_bytes().map_err(|e|e.to_string())?)?});
-        Ok((m, packet))
+        Ok((m, packet, kits))
+    }
+
+    /// The finalizer's response to an approval `-2` (spec 4.3): `{core, labels, refuges,
+    /// executors}`. `label_api` makes the label run (the minting call is always the real codec).
+    fn finalize_approved(a: &Value, hb: &str, label_api: &dyn CreateApi) -> Result<Value, String> {
+        let (mut m, core, kits) = Self::finalize_core(a, hb)?;
+        // The kit titles as the inventory names them (RV create/backups.rs `backup_inventory`).
+        let groups = m
+            .engrave_list()
+            .ok_or(INVALID)?
+            .map_err(|_| INVALID.to_owned())?;
+        let title_of = |kit: usize| -> Result<String, String> {
+            groups
+                .iter()
+                .find(|g| g.kit == Some(kit))
+                .map(|g| g.title.clone())
+                .ok_or_else(|| INVALID.to_owned())
+        };
+        let mut executors = Vec::new();
+        for (i, k) in kits.iter().enumerate() {
+            if let Some(mr_codec::api::typed::CardModeView::Executor(who)) = &k.card_mode {
+                let j = kits
+                    .iter()
+                    .position(|o| {
+                        &o.name == who
+                            && matches!(
+                                o.role,
+                                mr_codec::api::typed::RoleKind::Helper
+                                    | mr_codec::api::typed::RoleKind::Executor { letters: false }
+                            )
+                    })
+                    .ok_or(INVALID)?;
+                executors.push(json!({"heir":title_of(i)?, "executor":title_of(j)?}));
+            }
+        }
+        let refuges: Vec<Value> = kits
+            .first()
+            .map(|k| k.refuges.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .map(|r| {
+                let paths: Vec<Value> = r
+                    .paths
+                    .iter()
+                    .map(|p| {
+                        let seats: Vec<u8> = p.seats.iter().map(|(s, _)| *s).collect();
+                        let opens: Vec<Value> = p
+                            .opens
+                            .iter()
+                            .map(|o| match o {
+                                mr_codec::api::typed::Opens::Band { block, early, late } => {
+                                    json!({"band":{"block":block,"early":early,"late":late}})
+                                }
+                                mr_codec::api::typed::Opens::TimeLock(t) => json!({"time_lock":t}),
+                                mr_codec::api::typed::Opens::AfterEachDeposit(t) => {
+                                    json!({"after_each_deposit":t})
+                                }
+                            })
+                            .collect();
+                        json!({"seats":seats,"opens":opens})
+                    })
+                    .collect();
+                json!({"shape":r.shape,"name":r.name,"epoch":r.epoch,"paths":paths})
+            })
+            .collect();
+        // The label run, on this model's own copy, after `core` is made (4.3).
+        let mut labels = Vec::new();
+        if m.label_offer().is_some() {
+            match m.add_label_plate(label_api) {
+                LabelOutcome::Added => {}
+                LabelOutcome::Refused(text) => return Err(text),
+                LabelOutcome::NotOffered => return Err(INVALID.into()),
+            }
+            let roots = crate::create::late::label_roots(&m.minted.as_ref().ok_or(INVALID)?.stdout);
+            let groups = m
+                .engrave_list()
+                .ok_or(INVALID)?
+                .map_err(|_| INVALID.to_owned())?;
+            let rows: Vec<_> = groups
+                .into_iter()
+                .flat_map(|g| g.rows)
+                .filter(|r| r.label)
+                .collect();
+            if rows.len() != roots.len() {
+                return Err(INVALID.into());
+            }
+            for (root, row) in roots.into_iter().zip(rows) {
+                labels.push(json!({"root":root,"strings":row.strings}));
+            }
+        }
+        Ok(json!({"core":core,"labels":labels,"refuges":refuges,"executors":executors}))
     }
 
     /// Validate the approval before seed collection, or finalize from public records only.
     pub fn offline_request(a: &Value, hb: Option<&str>) -> Result<Value, String> {
+        Self::offline_request_with(a, hb, &RealApi)
+    }
+
+    /// [`Self::offline_request`] with `label_api` making the label run (the test seam of 4.3's
+    /// card cross-check; the minting call itself is always the real codec).
+    pub fn offline_request_with(
+        a: &Value,
+        hb: Option<&str>,
+        label_api: &dyn CreateApi,
+    ) -> Result<Value, String> {
         match hb {
             None => {
                 Self::from_approval(a)?;
                 Ok(json!("ready"))
             }
-            Some(h) => Ok(Self::finalize_approved(a, h)?.1),
+            Some(h) => Self::finalize_approved(a, h, label_api),
         }
     }
 
@@ -685,19 +908,338 @@ impl CreateModel {
         self.sitting.pending = None;
     }
 
+    /// OP-OK, or OP-SKIP after a test-network skip: set by a successful v2 import (spec 3.3.1),
+    /// kept until the next import or a new plan. It stays on the dashboard header.
+    #[must_use]
+    pub fn import_banner(&self) -> Option<String> {
+        self.sitting.import_banner.clone()
+    }
+
+    /// OP-SKIP's line under each seat, after a test-network skip; `None` otherwise (a seat
+    /// is never shown "backed up" when its backup was skipped).
+    #[must_use]
+    pub fn import_seat_line(&self) -> Option<String> {
+        self.sitting.import_skipped.then(|| OP_SKIP_SEAT.to_owned())
+    }
+
+    /// "Print kit notes" (DS-18): why the button is disabled, `None` when it works. Only an
+    /// imported `core` has the holders text it saves.
+    #[must_use]
+    pub fn print_kit_notes_reason(&self) -> Option<&'static str> {
+        self.sitting
+            .holders
+            .is_none()
+            .then_some(PRINT_KIT_NOTES_REASON)
+    }
+
+    /// The default file name of the dialog "Print kit notes" opens: the card's set id names it.
+    #[must_use]
+    pub fn print_kit_notes_name(&self) -> String {
+        format!(
+            "kit-notes-{}.txt",
+            self.minted().map_or("holders", |m| m.set_id.as_str())
+        )
+    }
+
+    /// A wallet reopened from a saved item keeps no `core`; a caller that holds the imported
+    /// result's `holders` text (the import itself, and the GUI rows that stand in for it) gives
+    /// it here, verbatim.
+    pub fn keep_imported_holders(&mut self, holders: &str) {
+        self.sitting.holders = Some(holders.to_owned());
+    }
+
+    /// "Save" in the Print kit notes dialog: the imported `core`'s `holders` text, byte for byte,
+    /// to `path` through the private-file writer every text save uses. Nothing is written without
+    /// an imported `core`.
+    pub fn save_holders(
+        &mut self,
+        path: &std::path::Path,
+        replace: bool,
+    ) -> crate::create::SaveResult {
+        let Some(text) = self.sitting.holders.as_deref() else {
+            return crate::create::SaveResult::NothingToSave;
+        };
+        if !replace && path.exists() {
+            return crate::create::SaveResult::AskReplace;
+        }
+        match crate::saveload::file::write_private(path, text.as_bytes()) {
+            Ok(()) => crate::create::SaveResult::Saved,
+            Err(e) => crate::create::SaveResult::Failed(crate::create::save_failed(
+                &path.display().to_string(),
+                &e.to_string(),
+            )),
+        }
+    }
+
+    /// The Open walk of an imported result (spec 3.3.2), `None` before an import.
+    #[must_use]
+    pub fn walk(&self) -> Option<&crate::create::walk::Walk> {
+        self.sitting.walk.as_ref()
+    }
+
+    /// The Open walk, to answer its screens.
+    pub fn walk_mut(&mut self) -> Option<&mut crate::create::walk::Walk> {
+        self.sitting.walk.as_mut()
+    }
+
+    /// The walk's input and record bytes, as a saved wallet keeps them.
+    #[must_use]
+    pub fn walk_bytes(&self) -> Option<(Vec<u8>, Vec<u8>)> {
+        let w = self.sitting.walk.as_ref()?;
+        Some((w.input().to_bytes(), w.record().to_bytes()))
+    }
+
+    /// Whether `card` (its strings) is the card this window holds after the import.
+    #[must_use]
+    pub fn holds_card(&self, card: &[String]) -> bool {
+        let lines = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|l| l.trim().to_owned())
+                .filter(|l| !l.is_empty())
+                .collect()
+        };
+        let want = lines(card);
+        !want.is_empty() && self.minted().is_some_and(|m| lines(&m.strings) == want)
+    }
+
+    /// What limits Receive of `card` at refuge `refuge` while this window holds the card the
+    /// import left (spec 3.3.8): the walk's note, `None` once its limit lifts or when `card`
+    /// is another card. The card this window holds with no walk fails closed.
+    #[must_use]
+    pub fn receive_limit_for(
+        &self,
+        card: &[String],
+        refuge: usize,
+        epoch: u64,
+    ) -> Option<crate::create::walk::ReceiveNote> {
+        if !self.holds_card(card) {
+            return None;
+        }
+        match &self.sitting.walk {
+            Some(w) => w.limit_note(refuge, epoch),
+            None => Some(crate::create::walk::ReceiveNote::closed()),
+        }
+    }
+
+    /// Resume the walk from a saved input and record; `false` (and no walk) when either does
+    /// not read.
+    pub fn resume_walk(&mut self, input: &[u8], record: &[u8]) -> bool {
+        use crate::create::walk::{Walk, WalkInput, WalkRecord};
+        match (WalkInput::from_bytes(input), WalkRecord::from_bytes(record)) {
+            (Some(i), Some(r)) => {
+                self.sitting.walk = Some(Walk::resume(i, r));
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The OP-0 note under the result check (spec 3.3.1, E-9) for the plan's network line;
+    /// a testnet4 wallet's plan says `testnet`, and testnet4 is never printed as the flag.
+    #[must_use]
+    pub fn compare_note(network: &str) -> String {
+        let network = if network == "testnet4" {
+            "testnet"
+        } else {
+            network
+        };
+        format!(
+            "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, compare with the result check you wrote down. If you wrote none down and you made a creator recovery sheet, run mr-sitting restore-sheet --network {network} --photo <photo of the printed sheet> on the offline computer: it shows the result check recorded on the sheet. That photo is a copy of every seed on the sheet: delete it afterwards from the phone or camera that took it, from that phone's recently deleted album and cloud photo backup, from the drive and from any computer that copied it. With no sheet, run the sitting again from the same approval, then destroy every plate and paper of the seeds made in the first sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it."
+        )
+    }
+
+    /// The network line of the approval's plan (`main`, `signet`, `testnet` or `regtest`),
+    /// once an approval exists.
+    #[must_use]
+    pub fn offline_network(&self) -> Option<String> {
+        let a = self.sitting.exported.as_ref()?.approval.as_ref()?;
+        plan::parse(a["plan"].as_str()?.as_bytes())
+            .ok()
+            .map(|p| p.network)
+    }
+
     /// Reproduce the wallet from the locally retained authorization before accepting a return.
-    pub fn import_offline_result(&mut self, packet: &Value) -> Result<(), String> {
-        self.import_offline(packet, false)
+    /// `file` is the whole v2 result file (spec 4.3: `core`, `format`, `receipt`).
+    pub fn import_offline_result(&mut self, file: &Value) -> Result<(), String> {
+        self.import_offline(file, false)
+    }
+
+    /// OP-OK or OP-SKIP for an accepted receipt, and whether it is the skip (spec 3.3.1).
+    fn banner_of(receipt: &Value) -> (String, bool) {
+        if receipt["test_network_skip"] == json!(true) {
+            return (OP_SKIP.to_owned(), true);
+        }
+        let items = receipt["items"].as_array().map_or(&[][..], Vec::as_slice);
+        let kits: std::collections::BTreeSet<&str> =
+            items.iter().filter_map(|i| i["kit"].as_str()).collect();
+        let mut text = format!(
+            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
+            items.len(),
+            kits.len()
+        );
+        let letters: Vec<&str> = receipt["seeds"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .filter(|s| s["passphrase"] == "set")
+            .filter_map(|s| s["letter"].as_str())
+            .collect();
+        if !letters.is_empty() {
+            text.push_str(&format!(
+                " Seeds {} also need their passphrases, which no backup holds.",
+                letters.join(", ")
+            ));
+        }
+        text.push_str(OP_KIT_NOTES);
+        (text, false)
+    }
+
+    /// What the Open walk is built from (spec 3.3.2 to 3.3.7): the receipt's seeds and backup
+    /// titles, the hand-back's fingerprints, and the refuges of the first kit's typed view. A
+    /// path's signing sets come from its `who` form (`AnyOf` and `RequiredWith` as groups, any
+    /// other form as `Over`, which counts only when every key of the path is counted). The first
+    /// address of each refuge is not known offline: it is left empty until the caller sets it.
+    fn walk_input(
+        receipt: &Value,
+        hb: &str,
+        kits: &[mr_codec::api::typed::KitView],
+        network: &str,
+        skip: bool,
+    ) -> Option<crate::create::walk::WalkInput> {
+        use crate::create::walk::{WalkInput, WalkPath, WalkRefuge, WalkSeed};
+        use mr_codec::api::typed::{SeedForm, Who};
+        use mr_codec::paths::Quorum;
+        use std::collections::BTreeSet;
+        let h = handback::parse(hb.as_bytes()).ok()?;
+        let items = receipt["items"].as_array()?;
+        let label_of = |kind: &str, letter: char| {
+            items
+                .iter()
+                .filter(|i| i["kind"] == kind)
+                .filter_map(|i| i["label"].as_str())
+                .find(|l| l.ends_with(&format!(" {letter}")))
+                .map(str::to_owned)
+        };
+        let mut seeds = Vec::new();
+        for s in receipt["seeds"].as_array()? {
+            let mut letters = s["letter"].as_str()?.chars();
+            let (Some(letter), None) = (letters.next(), letters.next()) else {
+                continue;
+            };
+            let origin = s["origin"].as_str()?;
+            if origin.starts_with("phone") {
+                continue;
+            }
+            let fp = h
+                .keys
+                .iter()
+                .find(|k| k.letter == letter)?
+                .fingerprint
+                .to_lowercase();
+            seeds.push(WalkSeed {
+                letter,
+                person: s["holder"].as_str()?.to_owned(),
+                label: label_of("seed", letter).unwrap_or_else(|| format!("Seed {letter}")),
+                fp,
+                root: origin
+                    .strip_prefix("grown root ")
+                    .and_then(|n| n.parse().ok()),
+                brought: origin == "brought",
+                passphrase: s["passphrase"] == "set",
+            });
+        }
+        let hot = h.hot.as_ref().map(|x| x.letter);
+        let phone_label = hot.and_then(|_| {
+            items
+                .iter()
+                .find(|i| i["kind"] == "hot")
+                .and_then(|i| i["label"].as_str())
+                .map(str::to_owned)
+        });
+        let mut refuges = Vec::new();
+        for r in kits.first()?.refuges.iter() {
+            let width = r.seats.iter().map(|s| usize::from(s.seat) + 1).max()?;
+            let mut seat_letters = vec!['?'; width];
+            for s in &r.seats {
+                seat_letters[usize::from(s.seat)] = match &s.seed {
+                    SeedForm::Own(c) | SeedForm::Root { letter: c, .. } => *c,
+                    SeedForm::Hot { .. } => hot.unwrap_or('?'),
+                };
+            }
+            let mut paths = Vec::new();
+            for p in &r.paths {
+                let keys: BTreeSet<u8> = p.seats.iter().map(|(s, _)| *s).collect();
+                let quorum = match &p.who {
+                    Who::Alone | Who::Together => Quorum::Sets(vec![keys.clone()]),
+                    Who::AnyOf => Quorum::Groups {
+                        mand: BTreeSet::new(),
+                        groups: vec![(p.quorum, keys.clone())],
+                    },
+                    Who::RequiredWith { required, of } => {
+                        let mand: BTreeSet<u8> = required.iter().copied().collect();
+                        let rest = keys.difference(&mand).copied().collect();
+                        Quorum::Groups {
+                            mand,
+                            groups: vec![(*of, rest)],
+                        }
+                    }
+                    Who::AtLeast => Quorum::Over,
+                };
+                paths.push(WalkPath {
+                    quorum,
+                    keys,
+                    locked: !p.opens.is_empty(),
+                });
+            }
+            refuges.push(WalkRefuge {
+                name: r.name.clone().unwrap_or_else(|| r.display_id.clone()),
+                epoch: r.epoch,
+                seat_letters,
+                first_address: String::new(),
+                paths,
+            });
+        }
+        Some(WalkInput {
+            seeds,
+            refuges,
+            hot,
+            phone_label,
+            connected: false,
+            skip,
+            network: network.to_owned(),
+        })
+    }
+
+    /// RF-G1 with `<file name>` filled: the open saved file's name, or "a .refugium file" with
+    /// none open (ruling 2026-12-09).
+    fn rf_g1(&self) -> String {
+        if self.open_file.is_empty() {
+            RF_G1_NO_FILE.to_owned()
+        } else {
+            RF_G1.replace("<file name>", &self.open_file)
+        }
     }
 
     /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
+    /// Checks in the order of spec 3.3.1: RF-G1, RF-G2, RF-G3, RF-G6, RF-G8, the re-made `core`
+    /// (RF-G7), the receipt (RF-G5, then RF-G4), then the compare.
     pub(super) fn import_offline(
         &mut self,
-        packet: &Value,
+        file: &Value,
         at_return_path: bool,
     ) -> Result<(), String> {
-        let e = self.sitting.exported.clone().ok_or(INVALID)?;
-        let a = e.approval.as_ref().ok_or(INVALID)?;
+        let e = self.sitting.exported.clone().ok_or_else(|| self.rf_g1())?;
+        let a = e.approval.as_ref().ok_or_else(|| self.rf_g1())?;
+        if file["format"] != "refugium-offline-result-2"
+            || !file["receipt"].is_object()
+            || !file["core"].is_object()
+        {
+            return Err(RF_G2.into());
+        }
+        let packet = &file["core"];
+        if packet["approval"] != json!(digest(a)) {
+            return Err(RF_G3.into());
+        }
         let id = digest(packet);
         if let Some(prev) = &e.accepted {
             return if prev == &id
@@ -712,7 +1254,7 @@ impl CreateModel {
             {
                 Ok(())
             } else {
-                Err("A different result or wallet is already associated with this approval.".into())
+                Err(RF_G6.into())
             };
         }
         self.sitting.pending = None;
@@ -725,13 +1267,18 @@ impl CreateModel {
             || configuration != a["configuration"]
             || json!(self.consents) != a["consents"]
         {
-            return Err("The local wallet settings changed after approval.".into());
+            return Err(RF_G8.into());
         }
-        let (mut next, expected) =
-            Self::finalize_approved(a, packet["handback"].as_str().ok_or(INVALID)?)?;
+        let (mut next, expected, kits) =
+            Self::finalize_core(a, packet["handback"].as_str().ok_or(INVALID)?)?;
         if expected != *packet {
-            return Err("The returned card, public keys or holder kits differ from the locally reproduced wallet.".into());
+            return Err(RF_G7.into());
         }
+        let network = plan::parse(a["plan"].as_str().ok_or(INVALID)?.as_bytes())
+            .map_err(|_| INVALID)?
+            .network;
+        check_sitting_receipt(packet, &file["receipt"], &network)?;
+        let (banner, skipped) = Self::banner_of(&file["receipt"]);
         let here =
             at_return_path && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
@@ -745,6 +1292,19 @@ impl CreateModel {
             ..e
         });
         next.current = next.after_mint_step();
+        next.sitting.import_banner = Some(banner);
+        next.sitting.import_skipped = skipped;
+        next.sitting.holders = packet["holders"].as_str().map(str::to_owned);
+        // The Open walk (spec 3.3.2): a receipt or card the walk cannot be read from leaves no
+        // walk; the import itself stands.
+        next.sitting.walk = Self::walk_input(
+            &file["receipt"],
+            packet["handback"].as_str().unwrap_or_default(),
+            &kits,
+            &network,
+            skipped,
+        )
+        .map(crate::create::walk::Walk::new);
         let (cin, _) = next.sit_command().and_then(|s| s.closing).ok_or(INVALID)?;
         for (key, path) in [
             ("inventory", cin.with_extension("kits.json")),

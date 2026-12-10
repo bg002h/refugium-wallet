@@ -6726,80 +6726,34 @@ use refugium_view::create::menu::W22_WARNING;
 
 // ---- restored from 12e93ea5 (RW-1 port) ----
 
+/// DS-1: the kicker reads "STEP <n> OF 6" and the rail is Start, People and roles, Refuges,
+/// Seeds, Sitting, Open (six steps, every Shape).
 #[test]
-fn s4_rail_ten_steps() {
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    let rail = m.rail();
-    assert_eq!(rail.len(), 10);
-    let titles: Vec<&str> = rail.iter().map(|r| r.title).collect();
-    assert_eq!(
-        titles,
-        [
-            "Start",
-            "People and roles",
-            "Refuges",
-            "Seeds and keys",
-            "Check and mint",
-            "Backup kits",
-            "Engrave",
-            "Closing sitting",
-            "Register signers",
-            "First address"
-        ]
-    );
-    let numerals: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
-    assert_eq!(
-        numerals,
-        ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
-    );
-    let pages: Vec<&str> = (1..=10).map(|n| m.page_title(n)).collect();
-    assert_eq!(
-        pages,
-        [
-            "Who can spend, and when?",
-            "Who is in this Refugium?",
-            "What goes in each refuge?",
-            "How each seed is made",
-            "Check, then mint the Refugium",
-            "Backup kits",
-            // C9-3 item 4: the page title of steps 7 to 10 is the rail title.
-            "Engrave",
-            "Closing sitting",
-            "Register signers",
-            "First address"
-        ]
-    );
-    assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
-    assert_eq!(m.kicker(10), "CREATE A REFUGIUM · STEP 10 OF 10");
-    assert_eq!(m.kicker_spoken(3), "Step 3 of 10");
-    // Steps 7 to 10 (C9-16 row 2): locked with T-CE-40 naming the first step before them that
-    // is not done, no Q-6 text. Step 7 opens once a card is Minted.
-    for (i, r) in rail.iter().enumerate().skip(6) {
-        assert!(!r.open, "{}", r.title);
-        let first = rail[..i]
-            .iter()
-            .find(|e| e.status != RailStatus::Done)
-            .expect("a step before is not done");
+fn rv_kicker_six_steps_and_rail_titles() {
+    for m in [CreateModel::new(), {
+        let mut b = CreateModel::new();
+        assert!(b.choose_build_my_own());
+        b
+    }] {
+        let rail = m.rail();
+        let titles: Vec<&str> = rail.iter().map(|r| r.title).collect();
         assert_eq!(
-            r.reason.as_deref(),
-            Some(format!("Finish {} first.", first.title).as_str()),
-            "{}",
-            r.title
+            titles,
+            [
+                "Start",
+                "People and roles",
+                "Refuges",
+                "Seeds",
+                "Sitting",
+                "Open"
+            ]
         );
+        let numerals: Vec<&str> = rail.iter().map(|r| r.numeral.as_str()).collect();
+        assert_eq!(numerals, ["1", "2", "3", "4", "5", "6"]);
+        assert_eq!(m.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 6");
+        assert_eq!(m.kicker(6), "CREATE A REFUGIUM · STEP 6 OF 6");
+        assert_eq!(m.kicker_spoken(3), "Step 3 of 6");
     }
-    assert!(rail[..6].iter().all(|r| r.reason.is_none()));
-    assert!(rail[0].open && rail[0].current);
-    // The plane's step 2 opens with the first refuge (RW-1).
-    assert!(!rail[1].open);
-    assert!(m.add_refuge(Band::Vault).is_some());
-    assert!(m.rail()[1].open);
-    assert_eq!(rail[0].status, RailStatus::Done, "a card is chosen");
-    // The plane has one rail, ten steps (RW-1); the Template's nine-step rail is gone.
-    let p = CreateModel::new();
-    assert_eq!(p.rail().len(), 10);
-    assert_eq!(p.kicker(3), "CREATE A REFUGIUM · STEP 3 OF 10");
-    assert_eq!(p.kicker_spoken(3), "Step 3 of 10");
 }
 
 #[test]
@@ -6814,8 +6768,8 @@ fn s4_action_bar_texts() {
             Some("Back to step 1: Start".to_owned()),
             Some("Back to People and roles".to_owned()),
             Some("Back to Refuges".to_owned()),
-            Some("Back to Seeds and keys".to_owned()),
-            Some("Back to Check and mint".to_owned()),
+            Some("Back to Seeds".to_owned()),
+            Some("Back to Sitting".to_owned()),
         ]
     );
     let next: Vec<Option<String>> = (1..=6).map(|n| m.bar_labels(n).1).collect();
@@ -6824,10 +6778,10 @@ fn s4_action_bar_texts() {
         [
             Some("Continue to People and roles".to_owned()),
             Some("Continue to Refuges".to_owned()),
-            Some("Continue to Seeds and keys".to_owned()),
-            Some("Continue to Check and mint".to_owned()),
+            Some("Continue to Seeds".to_owned()),
+            Some("Continue to Sitting".to_owned()),
             None,
-            Some("Continue to Engrave".to_owned()),
+            None,
         ]
     );
     // The bar itself, at the steps that can be reached.
@@ -6856,11 +6810,8 @@ fn s4_action_bar_texts() {
         p.bar_labels(3).0.as_deref(),
         Some("Back to People and roles")
     );
-    assert_eq!(
-        p.bar_labels(3).1.as_deref(),
-        Some("Continue to Seeds and keys")
-    );
-    assert_eq!(p.bar_labels(6).1.as_deref(), Some("Continue to Engrave"));
+    assert_eq!(p.bar_labels(3).1.as_deref(), Some("Continue to Seeds"));
+    assert_eq!(p.bar_labels(6).1, None);
 }
 
 #[test]
@@ -7525,141 +7476,6 @@ fn s4p_inherited_texts() {
 }
 
 #[test]
-fn s2_bmo_rail_gates_pages_and_bar() {
-    let preset = CreateModel::new();
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    let status = |m: &CreateModel, n: usize| m.rail()[n - 1].status;
-    // Intros of steps 1 and 4 are today's steps 1 and 3; step 6's is S6-T2 (S6-2).
-    assert_eq!(m.page_intro(1), preset.page_intro(1));
-    assert_eq!(m.page_intro(4), preset.page_intro(4));
-    assert_eq!(m.page_intro(6), S6_T2);
-    assert_ne!(m.page_intro(6), preset.page_intro(5));
-    assert!(
-        !m.page_intro(1).is_empty() && !m.page_intro(4).is_empty() && !m.page_intro(6).is_empty()
-    );
-    // Step 7's intro is T-CE-01 (C9-4 item 1).
-    assert_eq!(m.page_intro(7), refugium_view::create::ENGRAVE_INTRO);
-    // A fresh setup: no people gate, no step 3 to 6.
-    let node = connected(324_700).0;
-    let people_ok = m.people_gate().enabled;
-    assert_eq!(status(&m, 2) == RailStatus::Done, people_ok);
-    // Name the Creator and add a refuge with a path: the gates pass.
-    let (mut m, a) = alice_only();
-    assert!(m.people_gate().enabled);
-    assert_eq!(status(&m, 2), RailStatus::Done);
-    assert!(m.step_open(3) && !m.step_open(4) && !m.step_open(5) && !m.step_open(6));
-    assert_eq!(status(&m, 3), RailStatus::None, "no refuge yet");
-    assert_eq!(status(&m, 4), RailStatus::None);
-    assert_eq!(status(&m, 5), RailStatus::None);
-    let e = m.add_refuge(Band::Everyday).unwrap();
-    assert!(!m.refuges_gate().enabled);
-    assert_eq!(status(&m, 3), RailStatus::None);
-    assert!(!m.step_open(4) && !m.step_open(5));
-    // The bar at step 3 with the refuges gate failing.
-    assert!(m.open_step(3));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(p.label, "Continue to Seeds and keys");
-    assert_eq!(p.opens, Some(4));
-    assert!(!p.enabled);
-    assert_eq!(bar.reason, m.refuges_gate().reason);
-    assert!(bar.reason.is_some());
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to People and roles", Some(2), true)
-    );
-    add_path(&mut m, e, &[a], PathKind::Multisig);
-    assert!(m.refuges_gate().enabled);
-    assert_eq!(status(&m, 3), RailStatus::Done);
-    assert!(m.step_open(4) && !m.step_open(5));
-    assert!(!m.step_open(6), "no step 6 before a card is Minted");
-    assert!(!m.step_open(7));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens, p.enabled),
-        ("Continue to Seeds and keys", Some(4), true)
-    );
-    assert_eq!(bar.reason, None);
-    // Step 4.
-    assert!(m.open_step(4));
-    assert_eq!(status(&m, 4), RailStatus::None);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Refuges", Some(3), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens),
-        ("Export the plan and start the sitting", None)
-    );
-    assert!(p.enabled);
-    assert_eq!(bar.reason, None);
-    assert!(bar.mint_secondary.is_none());
-    // Records filled but the other-cards answer not given: still not done.
-    fill_keys(&mut m);
-    assert_eq!(status(&m, 4), RailStatus::None);
-    m.set_sibling_tick(true);
-    assert_eq!(status(&m, 4), RailStatus::Done);
-    // Step 5 before Mint.
-    assert!(m.open_step(5));
-    assert_eq!(status(&m, 5), RailStatus::None);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Seeds and keys", Some(4), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!((p.label.as_str(), p.opens), ("Mint", None));
-    assert!(bar.mint_secondary.is_none());
-    // Minted.
-    mint_now(&mut m, &Rec::with(Fake::Card));
-    assert!(m.minted().is_some());
-    assert_eq!(status(&m, 5), RailStatus::Done);
-    assert!(m.step_open(6));
-    let bar = m.action_bar(&node);
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens),
-        ("Continue to Backup kits", Some(6))
-    );
-    assert!(p.enabled);
-    assert_eq!(bar.mint_secondary.unwrap().label, "Minted");
-    // Step 6 (C9-16 row 10): "Continue to Engrave" is the primary and Save the secondary;
-    // Back goes to step 5.
-    assert!(m.open_step(6));
-    assert_eq!(m.current_step(), 6);
-    let bar = m.action_bar(&node);
-    let b = bar.back.unwrap();
-    assert_eq!(
-        (b.label.as_str(), b.opens, b.enabled),
-        ("Back to Check and mint", Some(5), true)
-    );
-    let p = bar.primary.unwrap();
-    assert_eq!(
-        (p.label.as_str(), p.opens, p.enabled),
-        ("Continue to Engrave", Some(7), true)
-    );
-    let sv = bar.save_secondary.unwrap();
-    assert_eq!(
-        (sv.label.as_str(), sv.opens, sv.enabled),
-        ("Save as text file…", None, true)
-    );
-    assert!(bar.mint_secondary.is_none());
-    // A change clears the card: step 5 needs attention until the next Mint, 6 closes.
-    assert!(m.open_step(5));
-    m.set_person_name(a, "Alicia");
-    assert!(m.minted().is_none());
-    assert_eq!(status(&m, 5), RailStatus::Attention);
-    assert!(!m.step_open(6));
-}
-
-#[test]
 fn s2_too_many_paths_in_a_refuge_after_another() {
     // Item 12 for a refuge that is not the first: its paths are numbered after the first's.
     let mut m = decaying_world(10, 6, 1);
@@ -7702,78 +7518,6 @@ fn s5_page_parts_order() {
     assert!(CreateModel::new().step4_page().is_some());
 }
 
-#[test]
-fn s5_order_explanation() {
-    let mut ex = example();
-    let (a, vault) = (ex.a, ex.vault);
-    let paragraphs = [
-        "Each seed has a letter, A to P. The letter is the block of 128 words in the English word list that the seed's first word falls in: B is the block from avoid to cable. You make each seed below so that its first word falls in its letter's block. The letter is engraved next to the seed's plate, so people can tell the plates apart.",
-        "Each refuge's script lists its keys in a fixed order: @0, @1, @2 and so on, one place for each seat. The Refugium plate records which seed fills each place (its seat map), so no one has to remember the order. Keep the Refugium plate: rebuilding a refuge needs the Refugium plate as well as the seeds.",
-        "Whether the order changes a refuge's addresses depends on the refuge:",
-    ];
-    let closing = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
-    let page = ex.m.step4_page().unwrap();
-    assert_eq!(page.explanation.paragraphs, paragraphs);
-    assert_eq!(page.explanation.closing, closing);
-    // The S4 Vault line (the S5-12 row).
-    assert_eq!(
-        page.explanation.refuges,
-        [
-            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed"
-        ]
-    );
-    // Plane order is the order added: Vault, Middle (sorted), Everyday (one seat); a refuge with no path has none.
-    let d = person(&mut ex.m, "Dan", &[Role::Cosigner]);
-    let mid = ex.m.add_refuge(Band::Middle).unwrap();
-    let day = ex.m.add_refuge(Band::Everyday).unwrap();
-    let _none = ex.m.add_refuge(Band::Middle).unwrap();
-    assert_eq!(ex.m.step4_page().unwrap().explanation.refuges.len(), 1);
-    let p = add_path(&mut ex.m, mid, &[a, d], PathKind::Multisig);
-    add_path(&mut ex.m, day, &[a], PathKind::Multisig);
-    let (mn, dn) = (ex.m.refuge_name(mid), ex.m.refuge_name(day));
-    assert_eq!(
-        ex.m.step4_page().unwrap().explanation.refuges,
-        [
-            "Vault: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @1 Alice's emergency key, @2 Bob's seed, @3 Carol's seed".to_owned(),
-            format!("{mn}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate."),
-            format!("{dn}: one key, so there is no key order."),
-        ]
-    );
-    // A plane change updates the lines: a wait makes the Middle refuge unsorted.
-    ex.m.set_wait_on(p, true);
-    ex.m.set_field(p, Field::Wait, "1000");
-    let l = ex.m.step4_page().unwrap().explanation.refuges;
-    assert_eq!(
-        l[1],
-        format!(
-            "{mn}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: @0 Alice's seed, @4 Dan's seed"
-        )
-    );
-    let _ = vault;
-}
-
-const S6_T2: &str = "Each person gets a kit made for them. A person's kit lets them recover what their own spending paths reach. Prepare and check each person’s selected paper or steel copies in the offline sitting before handing over the kit.";
-
-#[test]
-fn s6_page_title_intro() {
-    let preset = CreateModel::new();
-    let mut m = CreateModel::new();
-    assert!(m.choose_build_my_own());
-    // Build my own: step 6's page title and intro are S6-T1 and S6-T2.
-    assert_eq!(m.page_title(6), "Backup kits");
-    assert_eq!(m.page_intro(6), S6_T2);
-    // Plan leg (a): the rails. Build my own's sixth title is "Backup kits", the Preset's fifth
-    // is "Plate plan".
-    assert_eq!(m.rail()[5].title, "Backup kits");
-    // The plane has one rail (RW-1): the Template's "Plate plan" and "What each kit gets" are gone.
-    assert_eq!(preset.rail()[4].title, "Check and mint");
-    assert_eq!(preset.page_title(6), "Backup kits");
-    assert_eq!(preset.page_intro(6), S6_T2);
-    // Plan leg (b): the kicker stays "STEP 6 OF 10".
-    assert_eq!(m.kicker(6), "CREATE A REFUGIUM · STEP 6 OF 10");
-    assert_eq!(m.kicker_spoken(6), "Step 6 of 10");
-}
-
 /// T-CE-42 (C9-16 row 7), in place of Q-7.
 const S6_T8: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
 
@@ -7807,19 +7551,6 @@ fn s6_closing_line() {
 
 const SAVED_WHOLE: &str = "Saved. Save again…";
 
-/// The whole-file Save's label on the bar of step `step`.
-fn bar_label(m: &CreateModel, node: &Node, step: u8) -> (String, bool) {
-    let mut m = m.clone();
-    assert!(m.open_step(step), "step {step} opens");
-    // C9-3 item 3: Save is the secondary button (a test outside C9-16's table, changed in the
-    // A1 RED fix-up commit).
-    let p = m
-        .action_bar(node)
-        .save_secondary
-        .expect("Save is the secondary");
-    (p.label, p.enabled)
-}
-
 #[test]
 fn s6_whole_save_saved_state() {
     use refugium_view::create::{Consent, SaveResult};
@@ -7829,10 +7560,6 @@ fn s6_whole_save_saved_state() {
     let (mut node, sc) = connected(324_700);
     // Before the first save: today's label.
     assert_eq!(m.save_label(), "Save as text file…");
-    assert_eq!(
-        bar_label(&m, &node, 6),
-        ("Save as text file…".to_owned(), true)
-    );
     // A save that fails leaves the label as it was.
     let bad = home.join("no-such-dir").join("kit.txt");
     assert!(matches!(m.save(&bad, false), SaveResult::Failed(_)));
@@ -7842,7 +7569,6 @@ fn s6_whole_save_saved_state() {
     let p1 = home.join("one.txt");
     assert_eq!(m.save(&p1, false), SaveResult::Saved);
     assert_eq!(m.save_label(), SAVED_WHOLE);
-    assert_eq!(bar_label(&m, &node, 6), (SAVED_WHOLE.to_owned(), true));
     assert_eq!(m.saved_to(), Some(format!("Saved to {}.", p1.display())));
     // (b) A second save to a new path replaces the path; the label stays.
     let p2 = home.join("two.txt");
@@ -7873,8 +7599,6 @@ fn s6_whole_save_saved_state() {
     let p3 = home.join("three.txt");
     assert_eq!(m.save(&p3, false), SaveResult::Saved);
     m.untick_consent(c);
-    let (label, enabled) = bar_label(&m, &node, 6);
-    assert_eq!((label.as_str(), enabled), (SAVED_WHOLE, false));
     assert!(m.save_gate().reason.is_some());
     assert_eq!(m.save(&home.join("four.txt"), false), SaveResult::Waits);
     assert_eq!(m.save_label(), SAVED_WHOLE);
@@ -7885,7 +7609,6 @@ fn s6_whole_save_saved_state() {
     mint_now(&mut p, &RealApi);
     assert_eq!(p.save(&home.join("preset.txt"), false), SaveResult::Saved);
     assert_eq!(p.save_label(), SAVED_WHOLE);
-    assert_eq!(bar_label(&p, &node, 6), (SAVED_WHOLE.to_owned(), true));
 }
 
 /// The preset path: Advanced, `3of5-2heirs`, Slot table classic (mr-cli
@@ -7928,49 +7651,6 @@ fn s4_override_preset_3of5_classic_offers_reorder_slot() {
     );
     s4_override_tick(&mut m, Consent::ReorderSlot, &mut node, &sc, &RealApi);
     assert!(m.minted().is_some(), "{:?}", s4_override_panel(&m));
-}
-
-#[test]
-fn named_preset_set_round_trips_and_mints_both_policies() {
-    let mut m = CreateModel::new();
-    assert!(m.choose_preset("owner-heir"));
-    assert!(m.toggle_extra_preset("2of3-heir"));
-    assert_eq!(m.seat_count(), 5);
-    // The plane gives every seat its seed by first use (SH-1a): no letter is chosen.
-    assert!(m.people_gate().enabled, "{:?}", m.people_gate().reason);
-    let mut loaded = CreateModel::new();
-    assert!(loaded.from_draft(&m.to_draft()));
-    assert!(loaded.includes_extra_preset("2of3-heir"));
-    let req = loaded.mint_request(G4_TIP);
-    let path = req.shapes.as_ref().unwrap();
-    let shapes = std::fs::read_to_string(path).unwrap();
-    std::fs::remove_file(path).unwrap();
-    assert!(shapes.contains("thresh(2,pk(@2),s:pk(@3),s:pk(@4)),and_v(v:pkh(@1),after(1260000))"));
-    // A loaded draft holds no key fields until the next change (a finding, filed): rename a person
-    // to make the model size them.
-    let first = loaded.people()[0];
-    loaded.set_person_name(first, "Loaded");
-    ready(&mut loaded);
-    mint_now(&mut loaded, &RealApi);
-    let minted = loaded.minted().unwrap_or_else(|| {
-        panic!(
-            "mint refused: {:?}",
-            loaded.mint_shown().map(|s| s.panel().copy_all())
-        )
-    });
-    let output = minted.panel.copy_all();
-    // mr prints the plane's refuges as shapes, and names the catalog preset a shape follows.
-    assert!(output.contains("template preset owner-heir"), "{output}");
-    assert!(output.contains("shape 0 (id "), "{output}");
-    assert!(output.contains("shape 1 (id "), "{output}");
-    let reg = loaded.register_view().unwrap();
-    assert_eq!(reg.refuges.len(), 2);
-    assert_eq!(reg.seats.len(), 2);
-    assert!(loaded.choose_refuge(1));
-    assert_eq!(loaded.register_view().unwrap().seats.len(), 4);
-    assert!(m.toggle_extra_preset("2of3-heir"));
-    assert_eq!(m.seat_count(), 2);
-    assert_eq!(m.mint_request(G4_TIP).template_preset, None);
 }
 
 #[test]
@@ -8220,35 +7900,6 @@ fn rw241_s2_i6_a_combined_draft_load_refuses_a_forged_sitting_block() {
         v["sitting"]["plan"] = json!("not a plan");
         v["sitting"]["exported_to"] = json!("/somewhere/plan.txt");
     }));
-}
-
-#[test]
-fn shared_preset_sitting_mints_mixed_policies_with_the_same_named_holders() {
-    let mut m = CreateModel::new();
-    m.set_level(Level::Advanced);
-    assert!(m.select_preset_for_sitting("owner-heir-tr"));
-    assert!(m.toggle_extra_preset("2of3-heir"));
-    assert!(m.open_step(2));
-    ready(&mut m);
-    mint_now(&mut m, &RealApi);
-    let minted = m.minted().unwrap_or_else(|| {
-        panic!(
-            "refused: {:?}",
-            m.mint_shown().map(|s| s.panel().copy_all())
-        )
-    });
-    let printed = minted.panel.copy_all();
-    assert!(
-        printed.contains("template preset owner-heir-tr"),
-        "{printed}"
-    );
-    assert!(
-        printed.contains("shape 0 (id ") && printed.contains("shape 1 (id "),
-        "{printed}"
-    );
-    assert_eq!(m.register_view().unwrap().seats.len(), 2);
-    assert!(m.choose_refuge(1));
-    assert_eq!(m.register_view().unwrap().seats.len(), 4);
 }
 
 #[test]

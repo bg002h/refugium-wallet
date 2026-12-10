@@ -895,9 +895,9 @@ pub const W2_X_04: &str = "Refugium Wallet could not put the plan and hand-back 
 /// W2-X-05 (warning).
 pub const W2_X_05: &str = "Your node is not synced (Node: <state>). Export does not need it: a seat's path does not depend on the chain tip. mr has not checked the locks against the chain tip yet; it checks them at Mint (step 5), which waits for a synced node. If mr refuses a lock there, change that lock at step 3 and press Mint again: the plan holds no lock, so the hand-back still fits.";
 /// W2-SI-01 (body).
-pub const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
+pub const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
 /// W2-SI-02 (body).
-pub const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
+pub const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
 /// W2-SI-03 (warning).
 pub const W2_SI_03: &str =
     "The terminal could not be started (<os error>). Run this command in a terminal:";
@@ -905,14 +905,11 @@ pub const W2_SI_03: &str =
 pub const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
 /// W2-SI-05 (body).
-pub const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+pub const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 /// W2-SI-06 (body).
 pub const W2_SI_06: &str = "Press Enter to close this window.";
-/// W2-SI-07 (body).
-pub const W2_SI_07: &str =
-    "The check started in a terminal window. Type its verify code here when it shows one.";
 /// W2-SI-08 (body).
-pub const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the plan file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the hand-back file back here:";
+pub const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 /// W2-HB-01 (warning).
 pub const W2_HB_01: &str = "The hand-back <path> could not be read (<os error>). If the sitting has not finished, finish it first.";
 /// W2-HB-02 (warning).
@@ -1140,3 +1137,10 @@ pub fn approve_saved_note(file_name: &str) -> String {
         "This approval is saved in {file_name}. After the sitting, open that file: it finds the result by itself. If the sitting runs on another computer, keep its last screen open to compare the result check."
     )
 }
+
+/// OP-REG's QR when no registration file can be made (no epoch or tip is kept).
+pub const REGISTRATION_QR_NONE: &str = "There is no registration file to show yet.";
+
+/// OP-REG's QR when the registration file is longer than one QR code holds.
+pub const REGISTRATION_QR_TOO_LONG: &str =
+    "The registration file is too long for one QR code. Save the file to its card instead.";

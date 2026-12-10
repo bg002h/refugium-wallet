@@ -535,6 +535,8 @@ pub struct OpenDialog {
     busy: bool,
     resolved: PathBuf,
     typed: PathBuf,
+    /// "Open in Restore" was pressed on RF-G9b: a finished setup opens in Restore.
+    restore_forced: bool,
 }
 
 impl OpenDialog {
@@ -548,6 +550,7 @@ impl OpenDialog {
             busy: false,
             resolved: PathBuf::new(),
             typed: PathBuf::new(),
+            restore_forced: false,
         }
     }
 
@@ -589,6 +592,24 @@ impl OpenDialog {
     /// Whether an open job runs (T12).
     pub fn busy(&self) -> bool {
         self.busy
+    }
+
+    /// Whether the dialog shows RF-G9b and offers "Open in Restore".
+    pub fn restore_offered(&self) -> bool {
+        !self.busy && self.message.as_deref() == Some(super::texts::RF_G9B)
+    }
+
+    /// Press "Open in Restore" on RF-G9b: the same open, with the setup loaded into Restore.
+    pub fn press_open_in_restore(&mut self, svc: &SaveServices) -> Option<OpenJob> {
+        if !self.restore_offered() {
+            return None;
+        }
+        self.restore_forced = true;
+        let job = self.press_open(svc);
+        if job.is_none() {
+            self.restore_forced = false;
+        }
+        job
     }
 
     /// Press "Open": SL-5's checks 1 and 2 at once.
@@ -670,6 +691,7 @@ impl OpenDialog {
         session: &mut SaveSession,
     ) -> bool {
         self.busy = false;
+        let forced = std::mem::take(&mut self.restore_forced);
         let path = self.resolved.clone();
         let text = match done {
             Ok(file) => {
@@ -688,6 +710,12 @@ impl OpenDialog {
                             format!("This file contains {network} work. Open a {network} window from Start, then open this file there.")
                         },
                     ),
+                    // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
+                    [row]
+                        if !forced && items::old_setup(file.body(), row.id) =>
+                    {
+                        super::texts::RF_G9B.to_owned()
+                    }
                     // One item opens directly (SL-9).
                     [row] => match load_item(&file, row.id, create, restore) {
                         Some(Loaded::Item(shape, bytes)) => {
@@ -986,12 +1014,17 @@ impl SaveSession {
         })
     }
 
-    /// C9-8 item 6: the reason every hand-out on `card` waits, from the open file's finished
-    /// setups (none while no file is open).
-    pub fn receive_wait(&self, card: &[String]) -> Option<String> {
+    /// What limits Receive of `card` at refuge `refuge` by the walk of a saved Create item of
+    /// the open file (spec 3.3.8); `None` while no file is open.
+    pub fn receive_limit(
+        &self,
+        card: &[String],
+        refuge: usize,
+        epoch: u64,
+    ) -> Option<crate::create::walk::ReceiveNote> {
         self.file
             .as_ref()
-            .and_then(|f| crate::balance::receive_wait(f.body(), card))
+            .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge, epoch))
     }
 
     /// The open file's name (the last path part), empty before a file is open.
@@ -1807,10 +1840,10 @@ impl SaveSession {
                 &q.cont.kit_notes,
             )
             .and_then(|mut m| {
-                // C9-20 item 6: the item's step record is applied, and the first of steps 6 to 9
-                // not done opens (C9-8 item 6).
-                m.apply_step_record(q.cont.step_record.as_deref());
-                let _ = m.open_step(m.continue_step(q.cont.step_record.as_deref()));
+                if let Some((input, record)) = &q.cont.walk {
+                    let _ = m.resume_walk(input, record);
+                }
+                let _ = m.open_step(q.cont.step);
                 let key = setup_work(&m)?.1;
                 Some((m, key))
             });

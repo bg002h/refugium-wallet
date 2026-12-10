@@ -19,7 +19,7 @@ use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, Network, Node, SystemClock};
 use refugium_view::create::menu::path::{EDITOR_PEOPLE_HINT, NB_LOCKED_HINT, PathId, PathKind};
-use refugium_view::create::menu::seeds::{LETTERS, SeedId, SeedKind};
+use refugium_view::create::menu::seeds::LETTERS;
 use refugium_view::create::menu::{self, Band, Offer};
 use refugium_view::create::{ADD_PARTICIPANT, HEIR_MODE_LABEL, PEOPLE_INSTRUCTION};
 use refugium_view::create::{CreateModel, HeirCard, OPEN_LINE, Role};
@@ -1050,25 +1050,6 @@ fn s4c_stepper_buttons_spoken() {
 /// Seat @0's key record (the same record as create_round_behaviour.rs's `REC0`).
 const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 
-/// Alice's Everyday refuge, step 4 filled, step 5 (Check and mint) open with
-/// Mint enabled.
-fn bmo_ready_at_step5(app: &AppWindow) {
-    one_seed_state(app);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(4));
-    settle(app);
-    common::records_everywhere(app);
-    b.invoke_edit_key(0, REC0.into());
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(5));
-    settle(app);
-    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
-}
-
 /// The one button labelled `label`, lowest on the page (the action bar's).
 fn bar_button(app: &AppWindow, label: &str) -> ElementHandle {
     let v: Vec<ElementHandle> = all_labelled(app, label)
@@ -1078,48 +1059,6 @@ fn bar_button(app: &AppWindow, label: &str) -> ElementHandle {
     v.last()
         .cloned()
         .unwrap_or_else(|| panic!("no button {label:?}"))
-}
-
-/// Build my own's step 5 bar primary is "Mint" and mints: pressing it on
-/// screen makes a Mint job (S4 spec: step 5's Mint acts as today's step 4).
-#[test]
-fn s4c_bmo_step5_mint_button_mints() {
-    let sc = script();
-    let app = open_bmo(&sc);
-    bmo_ready_at_step5(&app);
-    let b = app.global::<CreateBridge>();
-    let jobs = sc.made_jobs().len();
-    bar_button(&app, "Mint").invoke_accessible_default_action();
-    settle(&app);
-    assert_eq!(sc.made_jobs().len(), jobs + 1, "no job");
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    // Minted: the primary is "Continue to Backup kits" and opens step 6, not Save.
-    bar_button(&app, "Continue to Backup kits").invoke_accessible_default_action();
-    settle(&app);
-    assert_eq!(b.get_step(), 6, "Continue did not open step 6");
-    assert!(!b.get_save_open(), "Continue opened the save dialog");
-}
-
-/// Build my own's step 6 bar primary is "Save as text file…" and opens the
-/// save dialog (S4 spec: step 6's Save acts as today's step 5); it makes no
-/// job.
-#[test]
-fn s4c_bmo_step6_save_opens_save() {
-    let sc = script();
-    let app = open_bmo(&sc);
-    bmo_ready_at_step5(&app);
-    let b = app.global::<CreateBridge>();
-    // Minted through the bridge, so this row does not lean on the step 5 row.
-    b.invoke_mint();
-    settle(&app);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    let jobs = sc.made_jobs().len();
-    bar_button(&app, refugium_view::create::SAVE_LABEL).invoke_accessible_default_action();
-    settle(&app);
-    assert_eq!(sc.made_jobs().len(), jobs, "Save made a job");
-    assert!(b.get_save_open(), "the save dialog did not open");
 }
 
 /// S4 L375 "step 4's keyless path call" and L562-568 (SPEC_ui L4657 "When
@@ -1139,18 +1078,6 @@ fn s4_close_bmo_seat_step_path_line() {
 }
 
 // ---- S6 (SPEC_w14s2_s6_kits.md): the kit page on screen -----------------------
-
-/// The buttons labelled `label`, in reading order (top to bottom, then left to right).
-fn buttons_in_order(app: &AppWindow, label: &str) -> Vec<ElementHandle> {
-    let mut v: Vec<ElementHandle> = ElementHandle::find_by_accessible_label(app, label)
-        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
-        .collect();
-    v.sort_by(|a, b| {
-        let (p, q) = (a.absolute_position(), b.absolute_position());
-        p.y.total_cmp(&q.y).then(p.x.total_cmp(&q.x))
-    });
-    v
-}
 
 /// One path through the picker, on the screen and on the twin.
 fn s6_path(
@@ -1177,258 +1104,6 @@ fn s6_path(
         b.invoke_set_path_wait_on(p.0 as i32, true);
         b.invoke_set_path_field(p.0 as i32, 1, w.into());
     }
-}
-
-/// F-M01C on screen, minted under `--hot-cold-seed`: Alice (Creator, with an
-/// emergency key), Bob (Co-signer and Heir, his card with Executor Carol), an
-/// Everyday refuge of Alice alone and the Vault. Returns the twin (for the
-/// seed letters) and Alice's row.
-fn s6_minted(sc: &ScriptedCore, app: &AppWindow) -> (CreateModel, refugium_view::create::RowId) {
-    let b = app.global::<CreateBridge>();
-    let mut m = twin();
-    assert!(b.invoke_open_step(2));
-    assert!(m.open_step(2));
-    let a = m.people()[0];
-    b.invoke_set_person_name(a.0 as i32, "Alice".into());
-    m.set_person_name(a, "Alice");
-    let bob = b.invoke_add_person();
-    assert_eq!(m.add_person().0 as i32, bob);
-    b.invoke_set_person_name(bob, "Bob".into());
-    b.invoke_tick_role(bob, 1, true);
-    b.invoke_tick_role(bob, 2, true);
-    let carol = b.invoke_add_person();
-    assert_eq!(m.add_person().0 as i32, carol);
-    b.invoke_set_person_name(carol, "Carol".into());
-    b.invoke_tick_role(carol, 3, true);
-    b.invoke_set_person_heir_card(bob, format!("executor:{carol}").into());
-    let (bob, carol) = (
-        refugium_view::create::RowId(bob as u32),
-        refugium_view::create::RowId(carol as u32),
-    );
-    m.set_person_name(bob, "Bob");
-    m.tick_role(bob, Role::Cosigner, true);
-    m.tick_role(bob, Role::Heir, true);
-    m.set_person_name(carol, "Carol");
-    m.tick_role(carol, Role::Helper, true);
-    m.set_person_heir_card(bob, HeirCard::Executor(Some(carol)));
-    assert!(b.invoke_open_step(3));
-    assert!(m.open_step(3));
-    common::drop_empty_refuges(app);
-    for r in m.refuges() {
-        if m.paths(r).is_empty() {
-            m.remove_refuge(r);
-        }
-    }
-    b.invoke_add_refuge(0);
-    let e = m.add_refuge(Band::Everyday).unwrap();
-    s6_path(app, &mut m, e, &[a], PathKind::Multisig, None);
-    b.invoke_add_refuge(2);
-    let v = m.add_refuge(Band::Vault).unwrap();
-    s6_path(app, &mut m, v, &[a, bob], PathKind::Multisig, None);
-    s6_path(app, &mut m, v, &[a], PathKind::Emergency, Some("61215"));
-    s6_path(app, &mut m, v, &[bob], PathKind::PrimaryHeir, Some("26280"));
-    assert!(b.invoke_open_step(4));
-    assert!(m.open_step(4));
-    common::records_everywhere(app);
-    m.type_keys_by_hand();
-    for s in 0..m.seat_count() {
-        let w = ["bacon", "flag", "gas", "slice", "summer", "they", "zebra"][s % 7];
-        b.invoke_edit_key(s as i32, menu_records::record(w, s as u32).into());
-    }
-    b.invoke_set_sibling(true);
-    let words: Vec<_> = slint::Model::iter(&b.get_first_words()).collect();
-    for w in words {
-        b.invoke_toggle_first_word(w.letter);
-    }
-    assert!(b.invoke_open_step(5));
-    settle(app);
-    assert!(b.get_mint_enabled(), "{}", b.get_mint_reason());
-    b.invoke_mint();
-    settle(app);
-    assert!(!b.get_minted(), "minted without the consent");
-    // The tick's Mint job reads the tip too.
-    sc.reply(
-        Method::GetBlockchainInfo,
-        json!({
-            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-            "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
-        }),
-    );
-    b.invoke_toggle_consent("--hot-cold-seed".into());
-    settle(app);
-    assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    (m, a)
-}
-
-/// Spec S6-11 row `s6_kit_page_on_screen`: S6-1 to S6-7 drawn.
-#[test]
-fn s6_kit_page_on_screen() {
-    let sc = script();
-    let app = open_bmo(&sc);
-    let (m, a) = s6_minted(&sc, &app);
-    let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    assert!(has_label(&app, "Backup kits"), "step 6's title");
-    // The first card's per-kit button, found (not pressed).
-    let save_kit = || buttons_in_order(&app, menu::SAVE_KIT_NOTES);
-    let _ = by_label(&app, menu::SAVE_KIT_NOTES);
-    let first = save_kit();
-    // (d) Bob's two cards.
-    all_shown(
-        &app,
-        &["Bob's kit (Co-signer)".into(), "Bob's kit (Heir)".into()],
-    );
-    let cards = slint::Model::iter(&b.get_kit_cards()).collect::<Vec<_>>();
-    assert_eq!(
-        cards.len(),
-        4,
-        "one card each for Alice, Bob twice and Carol"
-    );
-    assert_eq!(first.len(), cards.len(), "a per-kit button on every card");
-    // The K3 line: on the Creator's card only.
-    let e = m
-        .seed_letter(SeedId {
-            person: a,
-            kind: SeedKind::Emergency,
-        })
-        .unwrap();
-    let mm = m
-        .seed_letter(SeedId {
-            person: a,
-            kind: SeedKind::Creator,
-        })
-        .unwrap();
-    let k3 = menu::KIT_EMERGENCY_LINE
-        .replace("<E>", &e.to_string())
-        .replace("<M>", &mm.to_string());
-    assert_eq!(count(&app, &k3), 1, "the K3 line is drawn once");
-    // (a) the whole-file save, through the dialog.
-    let dir = std::env::temp_dir().join(format!("s6-gui-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    bar_button(&app, refugium_view::create::SAVE_LABEL).invoke_accessible_default_action();
-    settle(&app);
-    assert!(b.get_save_open(), "the whole-file dialog did not open");
-    let whole = dir.join("card.txt");
-    b.set_save_path(whole.display().to_string().into());
-    b.invoke_save();
-    settle(&app);
-    assert!(!b.get_save_open());
-    assert!(whole.exists(), "the whole-file save wrote nothing");
-    // (b) both whole-file buttons read the saved state.
-    assert_eq!(
-        buttons_in_order(&app, menu::SAVED_AGAIN_WHOLE).len(),
-        1,
-        "step 6's bar button"
-    );
-    assert!(b.invoke_open_step(5));
-    settle(&app);
-    assert_eq!(
-        buttons_in_order(&app, menu::SAVED_AGAIN_WHOLE).len(),
-        1,
-        "step 5's Keep a copy button"
-    );
-    assert!(b.invoke_open_step(6));
-    settle(&app);
-    // (a) the closing line (T-CE-42, C9-16 row 6): no end note above it, and above "Saved to <path>.".
-    let saved_whole = format!("Saved to {}.", whole.display());
-    assert_eq!(b.get_saved_to().as_str(), saved_whole);
-    assert!(
-        !common::shows_line(
-            &app,
-            "Create ends here in this version: engraving, the closing sitting, signer registration and the first address are not part of it."
-        ),
-        "the end note is shown"
-    );
-    assert_eq!(
-        menu::KITS_CLOSING_LINE,
-        "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail."
-    );
-    let (t_close, t_saved) = (top(&app, menu::KITS_CLOSING_LINE), top(&app, &saved_whole));
-    assert!(t_close < t_saved, "{t_close} {t_saved}");
-    // Bob's Heir kit: the button opens the dialog at that kit's name.
-    let set = b.get_set_id();
-    let heir_btn = save_kit().into_iter().nth(2).unwrap();
-    heir_btn.invoke_accessible_default_action();
-    settle(&app);
-    assert!(b.get_save_open(), "the kit dialog did not open");
-    assert_eq!(
-        std::path::Path::new(b.get_save_path().as_str())
-            .file_name()
-            .and_then(|n| n.to_str()),
-        Some(format!("kit-notes-{set}-cosigner1-heir.txt").as_str()),
-        "the dialog starts at the kit's name"
-    );
-    let kit_file = dir.join("heir.txt");
-    b.set_save_path(kit_file.display().to_string().into());
-    b.invoke_save();
-    settle(&app);
-    assert!(!b.get_save_open());
-    let want = std::fs::read_to_string(&kit_file).expect("the kit's file");
-    assert!(
-        want.ends_with('\n') && want.contains("kit cosigner1 (heir):"),
-        "{want}"
-    );
-    // (c) exactly one button reads the per-kit saved state; the whole-file Save is as it was.
-    assert_eq!(buttons_in_order(&app, menu::SAVED_AGAIN_KIT).len(), 1);
-    assert_eq!(buttons_in_order(&app, menu::SAVED_AGAIN_WHOLE).len(), 1);
-    assert_eq!(
-        b.get_saved_to().as_str(),
-        saved_whole,
-        "the whole-file line is kept"
-    );
-    // Its "Saved to" line lies below its buttons row and above its notes (notes open).
-    let saved_kit = format!("Saved to {}.", kit_file.display());
-    b.invoke_toggle_kit_notes(2);
-    settle(&app);
-    let card = slint::Model::row_data(&b.get_kit_cards(), 2).unwrap();
-    assert!(card.notes_open);
-    let btn_y = buttons_in_order(&app, menu::SAVED_AGAIN_KIT)[0]
-        .absolute_position()
-        .y;
-    let line_y = top(&app, &saved_kit);
-    let notes_y = top(&app, card.notes.as_str());
-    assert!(
-        btn_y < line_y && line_y < notes_y,
-        "{btn_y} {line_y} {notes_y}"
-    );
-    assert_eq!(count(&app, &saved_kit), 1, "only that card shows it");
-    // (e) the consent unticked: every per-kit button waits, shows no reason line, and ignores clicks.
-    b.invoke_toggle_consent("--hot-cold-seed".into());
-    settle(&app);
-    let reason = b.get_save_reason().to_string();
-    assert!(!reason.is_empty());
-    assert_eq!(count(&app, &reason), 1, "no card shows a reason line");
-    for btn in save_kit()
-        .into_iter()
-        .chain(buttons_in_order(&app, menu::SAVED_AGAIN_KIT))
-    {
-        assert_eq!(btn.accessible_enabled(), Some(false));
-        assert_eq!(
-            btn.accessible_description().unwrap_or_default().as_str(),
-            reason
-        );
-    }
-    let jobs = sc.made_jobs().len();
-    for btn in save_kit() {
-        btn.invoke_accessible_default_action();
-    }
-    settle(&app);
-    assert!(
-        !b.get_save_open(),
-        "a disabled per-kit button opened the dialog"
-    );
-    assert_eq!(sc.made_jobs().len(), jobs);
-    // The callback itself refuses while a consent waits (the screen's disabled button may not reach it).
-    for card in 0..cards.len() as i32 {
-        b.invoke_open_kit_save(card);
-    }
-    settle(&app);
-    assert!(
-        !b.get_save_open(),
-        "open-kit-save opened the dialog while a consent waits"
-    );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 // ---- the on-screen hot/cold consent tick runs its Mint ----
@@ -2132,50 +1807,6 @@ fn bmo_step4_texts_do_not_overlap() {
         }
     }
     assert!(over.is_empty(), "texts drawn over each other: {over:#?}");
-}
-
-/// Every step of Build my own, at 1440 x 900 and 1440 x 700: the wheel
-/// brings the step's last control inside the page.
-#[test]
-fn bmo_every_step_last_control_reachable() {
-    let hs = [900.0f32, 700.0];
-    let mut errs = Vec::new();
-    let sc = script();
-    let app = open_bmo(&sc);
-    let b = app.global::<CreateBridge>();
-    errs.extend(common::last_control_errors(&app, "step 1", &hs));
-    let _ = one_seed_state(&app);
-    for n in [2, 3, 4] {
-        assert!(b.invoke_open_step(n));
-        settle(&app);
-        errs.extend(common::last_control_errors(&app, &format!("step {n}"), &hs));
-    }
-    if !b.get_step3_details_open() {
-        b.invoke_toggle_details("step3".into());
-        settle(&app);
-    }
-    errs.extend(common::last_control_errors(
-        &app,
-        "step 4, Show details open",
-        &hs,
-    ));
-    let sc2 = script();
-    let app2 = open_bmo(&sc2);
-    bmo_ready_at_step5(&app2);
-    errs.extend(common::last_control_errors(&app2, "step 5", &hs));
-    let b2 = app2.global::<CreateBridge>();
-    b2.invoke_mint();
-    settle(&app2);
-    assert!(b2.get_minted(), "not Minted: {}", b2.get_job_text());
-    if let Some(n) = by_role(&app2, "Not now", AccessibleRole::Button).first() {
-        n.invoke_accessible_default_action();
-        settle(&app2);
-    }
-    errs.extend(common::last_control_errors(&app2, "step 5 Minted", &hs));
-    assert!(b2.invoke_open_step(6));
-    settle(&app2);
-    errs.extend(common::last_control_errors(&app2, "step 6 Minted", &hs));
-    assert!(errs.is_empty(), "{errs:#?}");
 }
 
 /// No two texts of Build my own's steps 2 to 4 are drawn over each other on

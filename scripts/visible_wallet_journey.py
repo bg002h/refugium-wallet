@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -151,7 +152,7 @@ def oracle(work, core):
     (packet,) = work.glob("refugium-result-*.json")
     bindings = re.findall(
         r"^record @([01])=\[[^\]]+\](tpub[1-9A-HJ-NP-Za-km-z]+)$",
-        json.loads(packet.read_text())["handback"],
+        json.loads(packet.read_text())["core"]["handback"],
         re.MULTILINE,
     )
     assert sorted(s for s, _ in bindings) == ["0", "1"]
@@ -260,59 +261,89 @@ class Walk:
         (case_dir / "packet").write_text(packet)
 
 
-def creation(walk, core):
+def creation(walk, core, expected):
+    """RW-2: the delivered wallet is imported by itself and the Open walk starts. Seed B is
+    loaded and registered, its device fingerprint and first address are confirmed, then Seed C
+    is skipped; Receive then shows no limit note (architect Q4)."""
     walk.stage = "accept-handback"
     walk.d.tool("windowraise", walk.d.window)
     walk.d.accept()
+    d = walk.d
+
+    def first(label):
+        # Both seed rows offer "Load and register": the first row is Seed B.
+        buttons = d.wait(lambda: walk.buttons(label), label)
+        assert buttons[0].do_action(0)
+        time.sleep(0.35)
+
+    def shown(pattern):
+        return [o.get_name() for o in d.nodes() if o.get_name() and re.search(pattern, o.get_name())]
+
+    walk.stage = "open-walk-connect"
+    # The address check needs a synced node, and the walk offers no connect: connect from Start
+    # first (the wallet is autosaved), then open the Refugium again.
+    walk.press("Back to start")
+    walk.press("Connect to your node")
+    walk.connect(core)
+    options = [o.get_name() for o in d.find("Continue to", ("button",))]
+    assert len(options) == 1, options
+    walk.press(options[0])
+    for _ in range(4):
+        if walk.buttons("Load and register"):
+            break
+        for label in ("Open your Refugium", "Return to your work"):
+            if walk.buttons(label):
+                walk.press(label)
+                break
+        else:
+            break
+    walk.stage = "open-walk-seed-b"
+    first("Load and register")
+    walk.press("Done")
+    walk.press("It matches")
+    walk.press("Done")
+    walk.stage = "open-walk-address"
+    # The address is read from Bitcoin Core's watch wallet: Check, then Create the wallet.
+    named = []
+    for _ in range(200):
+        named = shown(ADDRESS.pattern)
+        if named:
+            break
+        for label in ("Create the wallet", "Check"):
+            if walk.buttons(label):
+                walk.press(label)
+                break
+        time.sleep(0.4)
+    d.wait(lambda: named, "OP-ADDR address")
+    address = ADDRESS.search(named[0])[0]
+    assert address == expected, "OP-ADDR address is not the oracle's first address"
+    walk.press("Yes, it matches")
+    walk.stage = "open-walk-counted"
+    d.wait(
+        lambda: shown(r"can now spend from .*: Receive shows new addresses\."),
+        "OP-COUNTED first form",
+    )
+    walk.stage = "open-walk-seed-c"
+    for _ in range(8):
+        if walk.buttons("Skip") and not walk.buttons("Receive"):
+            walk.press("Skip")
+        else:
+            break
     walk.stage = "open-created-wallet"
-    # Stay in the original process. Only follow forward actions offered by
-    # the wallet. Closing the wizard and loading its save is a failed journey.
     for _ in range(12):
-        if walk.d.find("Engrave every plate of every kit") and not walk.buttons(
-            "Continue to Closing sitting"
-        ):
-            walk.stage = "requires-steel-after-verified-photo"
-            raise RuntimeError("Photo-only creator is required to attest to engraving")
-        if walk.d.find("Do the card check above first") and not walk.buttons(
-            "No, not now"
-        ):
-            walk.stage = "check-role-table"
-            walk.d.scroll()
-            walk.d.scroll()
-            table = walk.d.wait(
-                lambda: walk.d.find("role table (stored"), "role table"
-            )[0].get_name()
-            for expected in (
-                "@0 (typed @0): letter B",
-                "@1 (typed @1): letter C",
-                "creator | creator | B",
-                "heir1 | heir | C",
-            ):
-                assert expected in table
-            walk.d.press("I did this check before engraving")
-            walk.stage = "open-created-wallet"
-            continue
-        if walk.buttons("No, not now"):
-            walk.press("No, not now")
-            continue
         if walk.buttons("Receive"):
-            return walk.receive()
+            walk.stage = "receive"
+            got = walk.receive()
+            assert not shown("Only the first address is shown"), "Receive still shows a limit note"
+            return got
         if walk.buttons("Open your Refugium"):
             walk.press("Open your Refugium")
-        elif walk.buttons("Create the wallet"):
-            walk.press("Create the wallet")
-        elif walk.buttons("Watch this Refugium"):
-            walk.press("Watch this Refugium")
-        elif walk.buttons("Connect to your node"):
-            walk.press("Connect to your node")
-            walk.connect(core)
-            options = [o.get_name() for o in walk.d.find("Continue to", ("button",))]
-            assert len(options) == 1
-            walk.press(options[0])
+        elif walk.buttons("Done"):
+            walk.press("Done")
         else:
             forward = [
                 o.get_name()
-                for o in walk.d.find("Continue to ", ("button",))
+                for o in d.find("Continue to ", ("button",))
                 if walk.buttons(o.get_name())
             ]
             if len(forward) != 1:
@@ -416,7 +447,7 @@ def journeys(window, work, binaries, xvfb, xd):
         expected = oracle(work, core)
         walk = Walk(window, "creation")
         try:
-            created_address = creation(walk, core)
+            created_address = creation(walk, core, expected)
             if created_address != expected:
                 raise ValueError("created wallet address mismatch")
             report("creation", "PASS", "first-address")
@@ -434,6 +465,10 @@ def journeys(window, work, binaries, xvfb, xd):
             report("creation", "FAIL", walk.stage)
             ok = False
 
+    # Route 2: each holder signs from <Name>-kit.txt and <Name>-public-kit.txt. The public rows
+    # are the creator sheet's public QR records, read as the watch-only case reads them.
+    kit("watch-only", work, binaries, work / "Brian-public-kit.txt")
+    shutil.copy(work / "Brian-public-kit.txt", work / "Liz-public-kit.txt")
     for case in ("watch-only", "spending"):
         with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="rw-restore-") as path:
             case_dir = Path(path)

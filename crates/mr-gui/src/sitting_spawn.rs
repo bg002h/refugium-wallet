@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use refugium_view::create::CreateModel;
-use refugium_view::create::sitting::{Found, Plate, SitCommand, StartText};
+use refugium_view::create::sitting::{Found, SitCommand, StartText};
 
 use crate::clipboard::Clipboard;
 
@@ -201,32 +201,6 @@ pub fn shown_after(m: &CreateModel, l: &Launch) -> Option<StartText> {
         Launch::Started => m.started_text(),
         Launch::EndedEarly(e) | Launch::SpawnError(e) => m.spawn_failed_text(e),
         Launch::NotFound(f) => m.sitting_start_text(*f),
-    }
-}
-
-/// "Check this plate" (§W2-10): put the plan and hand-back files in the exported folder,
-/// spawn `mr-sitting verify` as §W2-6 spawns `sit`, and what the section then shows (W2-SI-07
-/// in place of W2-SI-02). `None` when there is nothing to check.
-pub fn check_plate(env: &EnvSnapshot, m: &CreateModel, plate: Plate) -> Option<StartText> {
-    let cmd = match m.prepare_check(plate) {
-        Ok(c) => c,
-        Err(text) if text.is_empty() => return None,
-        Err(text) => {
-            return Some(StartText {
-                lines: vec![text],
-                command: None,
-            });
-        }
-    };
-    shown_after_check(m, plate, &launch_args(env, &cmd.args()))
-}
-
-/// What the section shows after a check's `launch_args` (§W2-10).
-pub fn shown_after_check(m: &CreateModel, plate: Plate, l: &Launch) -> Option<StartText> {
-    match l {
-        Launch::Started => m.verify_started_text(plate),
-        Launch::EndedEarly(e) | Launch::SpawnError(e) => m.verify_spawn_failed_text(plate, e),
-        Launch::NotFound(f) => m.verify_start_text(plate, *f),
     }
 }
 

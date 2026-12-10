@@ -31,12 +31,12 @@ use refugium_view::create::{CreateApi, CreateModel, Role, RowId};
 use refugium_view::fixtures;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
-const EXPORT_T: u64 = 1_790_985_704;
-const HANDBACK_FIXTURE: &str =
+pub(crate) const EXPORT_T: u64 = 1_790_985_704;
+pub(crate) const HANDBACK_FIXTURE: &str =
     include_str!("../../refugium-view/tests/fixtures/w2/handback-example.txt");
-const W2_SI_01: &str = "Export the plan to a folder (a USB drive for the offline computer), then run the sitting. Every holder whose seed is drawn or brought types it there, with no one else looking.";
-const W2_SI_02: &str = "The sitting opened in a terminal. When it writes the hand-back, return here. Refugium reads it automatically from the plan folder.";
-const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the plan file there, run this command in its folder, and bring the hand-back file back here:";
+const W2_SI_01: &str = "Approve, then run the sitting from the approval file (refugium-approval-<id>.json; on a USB drive for an offline computer). Every holder whose seed is drawn or brought types it there, with no one else looking.";
+const W2_SI_02: &str = "The sitting opened in a terminal. When it delivers the wallet, return here: Refugium Wallet reads it by itself.";
+const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_HB_05: &str = "Public keys received from the sitting.";
 
 struct FixedClock(u64);
@@ -47,7 +47,7 @@ impl Clock for FixedClock {
     }
 }
 
-struct PathApi;
+pub(crate) struct PathApi;
 
 impl CreateApi for PathApi {
     fn create(
@@ -257,7 +257,7 @@ fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) 
 }
 
 /// S4's example: Alice (Creator), Bob (Co-signer), Carol (Heir); the plan of the fixtures.
-fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
+pub(crate) fn example(m: &mut CreateModel) -> (RowId, RowId, RowId) {
     let a = m.people()[0];
     m.set_person_name(a, "Alice");
     let b = person(m, "Bob", &[Role::Cosigner]);
@@ -493,8 +493,10 @@ fn w2_wire_export_picker_cancel() {
         !b.get_sitting_guide_open(),
         "a cancelled export opens no guide"
     );
-    b.invoke_continue_sitting();
-    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
+    assert!(
+        !b.get_sitting_exported(),
+        "a cancelled export exports nothing"
+    );
 }
 
 #[test]
@@ -506,12 +508,24 @@ fn w2_wire_export_not_linux() {
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
     assert!(b.get_sitting_command().is_empty());
-    b.invoke_continue_sitting();
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
-    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_05.to_owned(), false)]);
+    approve_in_ui(&r);
+    let files = plan_files(&d.0);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(
+        files[0].starts_with("refugium-approval-") && files[0].ends_with(".json"),
+        "{files:?}"
+    );
+    let id = files[0]
+        .trim_start_matches("refugium-approval-")
+        .trim_end_matches(".json")
+        .to_owned();
+    assert_eq!(
+        texts(b.get_sitting_start()),
+        [(W2_SI_05.replace("<id>", &id), false)]
+    );
     let cmd = b.get_sitting_command().to_string();
     assert!(
-        cmd.starts_with("mr-sitting sit --plan ./refugium-plan-2290d2c2.txt"),
+        cmd.starts_with(&format!("mr-sitting sit --plan ./{}", files[0])),
         "{cmd}"
     );
     assert!(b.get_sitting_exported());
@@ -556,7 +570,7 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     settle(&r.app);
     assert!(b.get_sitting_exported());
     assert!(
@@ -600,7 +614,6 @@ fn w2_wire_export_spawns() {
                 && row.destination.contains("path 1"))
     );
     common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
-    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
@@ -638,31 +651,35 @@ fn w2_wire_guide_keeps_plan_bytes_and_launch() {
     r.create.set_env(stub_env(&stubs.0));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     let b = r.app.global::<CreateBridge>();
-    let plan = d.0.join("refugium-plan-2290d2c2.txt");
     let model_plan = || {
         r.create
             .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec())
     };
     b.invoke_export_plan();
-    assert!(b.get_sitting_guide_open());
-    let at_guide = std::fs::read(&plan).unwrap();
-    assert_eq!(at_guide, model_plan(), "the guide shows the exported bytes");
-    // Back leaves the exported plan on disk, untouched, and launches nothing.
+    let at_guide = model_plan();
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "RW-2: export writes no plan file"
+    );
+    // Back leaves the held plan untouched, and launches nothing.
     b.set_sitting_guide_open(false);
     settle(&r.app);
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
+    assert_eq!(model_plan(), at_guide);
     assert!(!stubs.0.join("sit.argv").exists());
     // An unchanged re-export passes through the guide with the same bytes.
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     settle(&r.app);
-    assert_eq!(std::fs::read(&plan).unwrap(), at_guide);
     assert_eq!(model_plan(), at_guide);
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    let files = plan_files(&d.0);
+    assert_eq!(files.len(), 1, "{files:?}");
+    assert!(files[0].starts_with("refugium-approval-"), "{files:?}");
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    assert!(argv.contains(&plan.display().to_string()), "{argv}");
+    assert!(
+        argv.contains(&d.0.join(&files[0]).display().to_string()),
+        "{argv}"
+    );
 }
 
 #[test]
@@ -681,8 +698,11 @@ fn w2_wire_export_refused() {
         !b.get_sitting_guide_open(),
         "a refused export opens no guide"
     );
-    b.invoke_continue_sitting();
-    assert!(!b.get_sitting_exported(), "Continue has nothing to launch");
+    approve_in_ui(&r);
+    assert!(
+        !b.get_sitting_exported(),
+        "a cancelled export exports nothing"
+    );
     assert_eq!(plan_files(&d.0), Vec::<String>::new());
 }
 
@@ -718,11 +738,10 @@ fn w2_wire_refused_re_export_keeps_guide_closed() {
         !b.get_sitting_guide_open(),
         "a refused export opens no guide"
     );
-    b.invoke_continue_sitting();
     settle(&r.app);
     assert!(
         !stubs.0.join("sit.argv").exists(),
-        "Continue launched a stale plan"
+        "a refused export launched a stale plan"
     );
 }
 
@@ -732,23 +751,99 @@ fn exported() -> (Rig, TempDir) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
-    r.app.global::<CreateBridge>().invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     (r, d)
 }
 
+/// RW-2: the holder's approval through the real controls: review at the guide's own values, save
+/// the draft first (SH-5), then the approve button's callback. The save folder lives on.
+fn approve_in_ui(r: &Rig) {
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    let sf = save_to_file(r);
+    b.invoke_approve_offline();
+    settle(&r.app);
+    std::mem::forget(sf);
+}
+
+#[test]
+fn continue_sitting_callback_gone_command_names_approval() {
+    // D18 and E-12: the printed command passes the approval, never a text plan.
+    let (r, d) = exported();
+    r.create.with_model(&r.app, |m| {
+        let plan = m.sit_command().unwrap().plan;
+        let name = plan.file_name().unwrap().to_str().unwrap().to_owned();
+        assert!(
+            name.starts_with("refugium-approval-") && name.ends_with(".json"),
+            "{name}"
+        );
+        assert!(plan.starts_with(&d.0), "{plan:?}");
+    });
+    assert!(
+        plan_files(&d.0)
+            .iter()
+            .all(|n| !n.starts_with("refugium-plan-")),
+        "{:?}",
+        plan_files(&d.0)
+    );
+    // The callback is gone from the window: the source declares and handles none.
+    let slint = include_str!("../ui/round/create.slint");
+    let handler = include_str!("../src/create_round/sitting.rs");
+    assert!(!slint.contains("continue-sitting"));
+    assert!(!handler.contains("on_continue_sitting"));
+}
+
+#[test]
+fn planted_text_plan_without_approval_launches_nothing() {
+    // Security review 12-09: export writes no refugium-plan-<id>.txt, so a planted file at that
+    // path must never reach mr-sitting. Real UI: export, then the Next/Approve controls with no
+    // review made; and the model offers no command before an approval.
+    let r = rig_with_example(Platform::Linux);
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    for n in plan_files(&d.0) {
+        std::fs::write(
+            d.0.join(n.replace("approval", "plan").replace(".json", ".txt")),
+            "planted",
+        )
+        .unwrap();
+    }
+    std::fs::write(d.0.join("refugium-plan-00000000.txt"), "planted").unwrap();
+    // Approve pressed with no preview made: nothing is approved, nothing launches.
+    b.invoke_approve_offline();
+    settle(&r.app);
+    r.create.with_model(&r.app, |m| {
+        assert!(m.sit_command().is_none());
+        assert!(m.retained_offline_approval().is_none());
+    });
+    assert!(
+        !stubs.0.join("sit.argv").exists(),
+        "a planted plan was launched"
+    );
+    assert!(
+        !stubs.0.join("term.argv").exists(),
+        "a terminal was started"
+    );
+}
 #[test]
 fn w2_wire_handback_reads() {
-    let (r, d) = exported();
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), HANDBACK_FIXTURE).unwrap();
+    let (r, _d) = exported();
+    put_hb(&r, HANDBACK_FIXTURE);
     let b = r.app.global::<CreateBridge>();
     assert_eq!(b.get_sitting_read_label(), "Read the hand-back");
     assert_eq!(
         b.get_sitting_read_other_label(),
-        "Read a hand-back from another file…"
+        "Read the sitting's result from a file…"
     );
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(
         texts(b.get_handback_notice()),
         [(W2_HB_05.to_owned(), false)]
@@ -772,14 +867,10 @@ fn w2_wire_handback_missing() {
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     let shown = b.get_handback_refusal().to_string();
-    let path = d.0.join("refugium-handback-2290d2c2.txt");
-    assert!(
-        shown.starts_with(&format!(
-            "The hand-back {} could not be read (",
-            path.display()
-        )),
-        "{shown}"
-    );
+    let _ = &d;
+    // RW-2 (architect-rw2-groupb Q3): the read error alone.
+    let os = std::fs::read(hb_path(&r)).unwrap_err().to_string();
+    assert_eq!(shown, os);
     assert_eq!(texts(b.get_handback_notice()), []);
 }
 
@@ -788,7 +879,12 @@ fn w2_wire_handback_other_file() {
     let (r, _d) = exported();
     let other = TempDir::new();
     let f = other.0.join("brought-from-elsewhere.txt");
-    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    {
+        let a = r
+            .create
+            .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+        std::fs::write(&f, common::result_for(&a, HANDBACK_FIXTURE).to_string()).unwrap();
+    }
     r.picker.files.borrow_mut().extend([None, Some(f)]);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback_other();
@@ -800,6 +896,7 @@ fn w2_wire_handback_other_file() {
     );
     b.invoke_read_handback_other();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(*r.picker.file_calls.borrow(), 2);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -984,31 +1081,16 @@ fn w2_wire_brought_letter_read() {
                 && r.plate.contains("existing backup")
                 && r.destination.contains("path 2"))
     );
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(b.get_sitting_exported());
-    let plan = std::fs::read_dir(&d.0)
-        .unwrap()
-        .map(|e| e.unwrap().path())
-        .find(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with("refugium-plan-")
-        })
-        .unwrap();
-    let id = plan
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace("refugium-plan-", "");
-    let bytes = std::fs::read(&plan).unwrap();
-    std::fs::write(
-        d.0.join(format!("refugium-handback-{id}.txt")),
-        handback_for(&bytes, &[("heir1", 'K')]),
-    )
-    .unwrap();
+    let _ = &d;
+    let bytes = r
+        .create
+        .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec());
+    put_hb(&r, &handback_for(&bytes, &[("heir1", 'K')]));
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(b.get_handback_refusal(), "");
     let carol = &blocks(&r.app)[2];
     assert_eq!(
@@ -1021,295 +1103,10 @@ fn w2_wire_brought_letter_read() {
     );
 }
 
-// ---- plates not checked in the sitting (§W2-10): the warning and "Check this plate" ------
-
-const W2_SI_07: &str =
-    "The check started in a terminal window. Type its verify code here when it shows one.";
-
-/// The example exported (Carol's seed drawn) and its hand-back read with root 1 `verified no`.
-fn read_unchecked(platform: Platform) -> (Rig, TempDir) {
-    let r = rig_with_example(platform);
-    let d = TempDir::new();
-    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
-    let b = r.app.global::<CreateBridge>();
-    b.invoke_export_plan();
-    b.invoke_continue_sitting();
-    settle(&r.app);
-    std::fs::write(
-        d.0.join("refugium-handback-2290d2c2.txt"),
-        HANDBACK_FIXTURE.replacen("verified yes", "verified no", 1),
-    )
-    .unwrap();
-    b.invoke_read_handback();
-    settle(&r.app);
-    assert_eq!(b.get_handback_refusal(), "");
-    (r, d)
-}
-
-#[test]
-fn w2_wire_plates_warn() {
-    let (r, _d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    let plates: Vec<_> = b.get_plates().iter().collect();
-    assert_eq!(plates.len(), 1, "one warning per plate, not per key");
-    assert_eq!(plates[0].id, "root");
-    assert_eq!(
-        plates[0].warning,
-        "Plate KEEP; DO NOT LOAD was not checked in the sitting (root 1, key B, key D). Check it before you rely on it: check it here, type the verify code mr-sitting verify printed, or type that its holder checked it at their kit."
-    );
-    assert_eq!(b.get_plate_check_label(), "Check this plate");
-}
-
-#[test]
-fn w2_wire_plate_check_not_linux() {
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    b.invoke_check_plate("root".into());
-    assert_eq!(texts(b.get_plate_start()), [(W2_SI_05.to_owned(), false)]);
-    let cmd = b.get_plate_command().to_string();
-    assert!(
-        cmd.starts_with("mr-sitting verify --plan ./refugium-plan-2290d2c2.txt"),
-        "{cmd}"
-    );
-    assert!(cmd.ends_with("--root 1"), "{cmd}");
-    assert!(d.0.join("refugium-handback-2290d2c2.txt").is_file());
-    b.invoke_copy_plate_command();
-    assert_eq!(r.clip.0.borrow().last(), Some(&cmd));
-}
-
-#[test]
-fn w2_wire_plate_check_spawns() {
-    let (r, d) = read_unchecked(Platform::Linux);
-    let stubs = TempDir::new();
-    script(&stubs.0, "x-terminal-emulator", TERMINAL);
-    script(&stubs.0, "mr-sitting", MR_SITTING);
-    r.create.set_env(stub_env(&stubs.0));
-    let b = r.app.global::<CreateBridge>();
-    b.invoke_check_plate("root".into());
-    settle(&r.app);
-    assert_eq!(texts(b.get_plate_start()), [(W2_SI_07.to_owned(), false)]);
-    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
-    assert!(argv.starts_with("verify\n--plan\n"), "{argv}");
-    assert!(argv.contains(&d.0.display().to_string()), "{argv}");
-    assert!(argv.trim_end().ends_with("--root\n1"), "{argv}");
-}
-
-#[test]
-fn w2_wire_section_renders() {
-    use common::has_label;
-    let r = rig_with_example(Platform::Linux);
-    // The route and the step, as a holder opens them.
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    let b = r.app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(4), "step 4 opens");
-    assert!(has_label(&r.app, "Choose the sitting folder…"));
-    assert!(has_label(&r.app, "Export the plan and start the sitting"));
-    assert!(
-        !has_label(&r.app, "Read the hand-back"),
-        "before any export"
-    );
-}
-
-const ROOT_FP: &str = "9a6a2580,0586b1ce";
-const W2_V_02_ROOT: &str = "Plate KEEP; DO NOT LOAD: checked (verify code).";
-const W2_V_03_ROOT: &str = "That is not plate KEEP; DO NOT LOAD's verify code. The code is printed by mr-sitting verify when the plate matches.";
-const W2_V_04_HINT: &str =
-    "Only for a check that passed: a plate that failed its check stays unchecked.";
-const W2_V_05_ROOT: &str = "Plate KEEP; DO NOT LOAD: checked by its holder's word.";
-const W2_V_06: &str = "That is not the sentence above. Type it exactly.";
-
-/// The root plate's verify code for the exported plan in `d`.
-fn root_code(d: &TempDir) -> String {
-    let plan = std::fs::read(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
-    mr_codec::sitting::verify_code(&sha_hex(&plan), "root 1", ROOT_FP)
-}
-
-/// The root plate's row after a read with root 1 `verified no`.
-fn root_row(r: &Rig) -> mr_gui::ui::CrPlate {
-    r.app
-        .global::<CreateBridge>()
-        .get_plates()
-        .row_data(0)
-        .expect("the root plate's row")
-}
-
-#[test]
-fn w2_wire_plate_fields() {
-    use common::has_label;
-    let (r, _d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    assert_eq!(b.get_plate_code_label(), "Verify code");
-    assert_eq!(b.get_plate_holder_label(), "Holder's check");
-    assert_eq!(b.get_plate_field_check_label(), "Check");
-    // W2-V-04 and its hint show before anything is typed; no result yet.
-    let row = root_row(&r);
-    assert!(
-        row.holder_prompt.starts_with("Type exactly: ")
-            && row
-                .holder_prompt
-                .ends_with("checked plate KEEP; DO NOT LOAD at their kit and it matched"),
-        "{}",
-        row.holder_prompt
-    );
-    assert_eq!(row.holder_hint, W2_V_04_HINT);
-    assert_eq!(row.code_result, "");
-    assert_eq!(row.holder_result, "");
-    assert!(!row.done);
-    // The two fields, each with its Check button, are on the screen at step 4.
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4), "step 4 opens");
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    assert!(has_label(&r.app, "Verify code"));
-    assert!(has_label(&r.app, "Holder's check"));
-    assert!(has_label(&r.app, "Check"));
-}
-
-#[test]
-fn w2_wire_plate_nothing_while_typing() {
-    use common::by_label;
-    let (r, _d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4));
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    by_label(&r.app, "Verify code").set_accessible_value("9A6A");
-    by_label(&r.app, "Holder's check").set_accessible_value("Creator checked");
-    settle(&r.app);
-    let row = root_row(&r);
-    assert_eq!(row.code_result, "", "no result for a partial code");
-    assert_eq!(row.holder_result, "", "no result for a partial sentence");
-    assert!(!row.done);
-    assert!(
-        row.warning
-            .starts_with("Plate KEEP; DO NOT LOAD was not checked")
-    );
-}
-
-#[test]
-fn w2_wire_plate_code_check() {
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    // A wrong code: W2-V-03 under the field, the warning stays.
-    b.invoke_check_code("root".into(), "ZZZZ-ZZZZ".into());
-    let row = root_row(&r);
-    assert_eq!(row.code_result, W2_V_03_ROOT);
-    assert!(!row.done);
-    assert!(
-        row.warning
-            .starts_with("Plate KEEP; DO NOT LOAD was not checked")
-    );
-    assert_eq!(row.code_text, "ZZZZ-ZZZZ", "the typed text is kept");
-    // The right code, lower case without the hyphen: W2-V-02, the warning goes.
-    let typed = root_code(&d).replace('-', "").to_lowercase();
-    b.invoke_check_code("root".into(), typed.into());
-    let row = root_row(&r);
-    assert!(row.done);
-    assert_eq!(row.done_text, W2_V_02_ROOT);
-    assert_eq!(row.warning, "");
-    assert_eq!(b.get_plates().row_count(), 1, "the sentence stays shown");
-}
-
-#[test]
-fn w2_wire_plate_holder_check() {
-    let (r, _d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    b.invoke_check_holder("root".into(), "it matched".into());
-    let row = root_row(&r);
-    assert_eq!(row.holder_result, W2_V_06);
-    assert!(!row.done);
-    let sentence = row.holder_prompt.strip_prefix("Type exactly: ").unwrap();
-    let typed = format!("  {}  ", sentence.to_uppercase().replace(' ', "   "));
-    b.invoke_check_holder("root".into(), typed.into());
-    let row = root_row(&r);
-    assert!(row.done);
-    assert_eq!(row.done_text, W2_V_05_ROOT);
-    assert_eq!(row.warning, "");
-}
-
-#[test]
-fn w2_wire_plate_enter_is_check() {
-    use common::by_label;
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4));
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    let field = by_label(&r.app, "Verify code");
-    // Focus the field with a click, type a wrong code, press Enter.
-    let (p, s) = (field.absolute_position(), field.size());
-    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
-    let w = r.app.window();
-    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    field.set_accessible_value("ZZZZ-ZZZZ");
-    common::enter(w);
-    assert_eq!(
-        root_row(&r).code_result,
-        W2_V_03_ROOT,
-        "Enter judges the code"
-    );
-    // The right code through Enter, as "Check" would take it.
-    let field = by_label(&r.app, "Verify code");
-    field.set_accessible_value(root_code(&d));
-    let (p, s) = (field.absolute_position(), field.size());
-    let position = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
-    w.dispatch_event(slint::platform::WindowEvent::PointerPressed {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    w.dispatch_event(slint::platform::WindowEvent::PointerReleased {
-        position,
-        button: slint::platform::PointerEventButton::Left,
-    });
-    common::enter(w);
-    let row = root_row(&r);
-    assert!(row.done, "Enter accepted the right code");
-    assert_eq!(row.done_text, W2_V_02_ROOT);
-}
-
-#[test]
-fn w2_wire_plate_check_button() {
-    use common::by_label;
-    use i_slint_backend_testing::ElementHandle;
-    let (r, d) = read_unchecked(Platform::Other);
-    let b = r.app.global::<CreateBridge>();
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(4));
-    common::by_label(&r.app, "Enter a verify code or holder confirmation")
-        .invoke_accessible_default_action();
-    let checks = || -> Vec<ElementHandle> {
-        ElementHandle::find_by_accessible_label(&r.app, "Check").collect()
-    };
-    assert_eq!(checks().len(), 2, "one Check beside each field");
-    // The first Check is the code field's; it judges what the field holds.
-    by_label(&r.app, "Verify code").set_accessible_value("ZZZZ-ZZZZ");
-    checks()[0].invoke_accessible_default_action();
-    assert_eq!(root_row(&r).code_result, W2_V_03_ROOT);
-    // The second is the holder's field's.
-    by_label(&r.app, "Holder's check").set_accessible_value("it matched");
-    checks()[1].invoke_accessible_default_action();
-    assert_eq!(root_row(&r).holder_result, W2_V_06);
-    by_label(&r.app, "Verify code").set_accessible_value(root_code(&d));
-    checks()[0].invoke_accessible_default_action();
-    assert!(root_row(&r).done);
-}
-
 // ---- the root label plate offer (§W2-11, plan A9-2, L9) ---------------------------------
 
 const W2_L_01: &str = "Root 1's plate can have a second, optional plate beside it: a label with this card's set id. It is public; add it now or later.";
 const W2_L_02_CARD1: &str = "Adding the label changed the card, so it was not added: card string 1 differs. The card stays as it was.";
-const W2_L_03: &str =
-    "Root 1's label plate is added to the Creator's kit (step 6); engrave it last.";
-
 /// What one `create` call asked: the label flag.
 #[derive(Default)]
 struct Spy {
@@ -1370,10 +1167,11 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
     use refugium_node::core::Method;
     let (r, d) = exported();
     r.create.set_api(spy.clone());
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), handback).unwrap();
+    put_hb(&r, handback);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     let info = serde_json::json!({
         "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
         "mediantime": 1_790_985_000u64, "initialblockdownload": false,
@@ -1400,50 +1198,6 @@ fn minted_with(spy: Arc<Spy>, handback: &str) -> (Rig, TempDir) {
         assert!(m.minted().is_some(), "a card");
     });
     (r, d)
-}
-
-#[test]
-fn w2_wire_label_offer() {
-    use common::{by_label, has_label};
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    assert_eq!(
-        spy.labels.lock().unwrap().clone(),
-        [false],
-        "the Mint asks no label"
-    );
-    // The offer: W2-L-01 and its action; nothing else yet.
-    assert_eq!(b.get_label_offer_body(), W2_L_01);
-    assert_eq!(b.get_label_offer_action(), "Add root 1's label plate");
-    assert!(!b.get_label_confirming());
-    assert_eq!(b.get_label_added_text(), "");
-    // The action opens T24's warning with its two actions; Cancel runs nothing.
-    b.invoke_label_offer_open();
-    assert!(b.get_label_confirming());
-    assert_eq!(
-        b.get_label_confirm_warning(),
-        mr_codec::error::t24_label_warning(1)
-    );
-    assert_eq!(b.get_label_add_label(), "Add the label plate");
-    assert_eq!(b.get_label_cancel_label(), "Cancel");
-    b.invoke_label_cancel();
-    assert!(!b.get_label_confirming());
-    assert_eq!(spy.labels.lock().unwrap().len(), 1, "Cancel runs nothing");
-    // The offer is on the screen at step 5 and at step 6, with its action.
-    by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5), "step 5 opens");
-    assert!(has_label(&r.app, "Add root 1's label plate"));
-    assert!(b.invoke_open_step(6), "step 6 opens");
-    assert!(has_label(&r.app, "Add root 1's label plate"));
-    // Add: the second run asks the label; W2-L-03 shows and the offer goes.
-    b.invoke_label_offer_open();
-    b.invoke_label_add();
-    assert_eq!(spy.labels.lock().unwrap().clone(), [false, true]);
-    assert_eq!(b.get_label_added_text(), W2_L_03);
-    assert_eq!(b.get_label_offer_body(), "");
-    assert!(!b.get_label_confirming());
-    assert_eq!(b.get_label_refusal(), "");
 }
 
 #[test]
@@ -1490,208 +1244,10 @@ fn tip_reply() -> serde_json::Value {
     })
 }
 
-/// The descriptors `api::export` gives for `card`, the Mint's keys as `api::record_plates` makes
-/// them, and the Mint's printed seat checks, at the scripted tip.
-fn descriptors_of(card: Vec<String>, spy: &Spy) -> Vec<serde_json::Value> {
-    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo};
-    let mut checks = Vec::new();
-    for l in spy.stdout.lock().unwrap().iter() {
-        let mut rest = l.as_str();
-        while let Some((_, after)) = rest.split_once("`--seat-check ") {
-            let v = after.split('`').next().unwrap_or(after);
-            if let Ok(a) = mr_codec::seatcheck::parse(v)
-                && !checks.contains(&a)
-            {
-                checks.push(a);
-            }
-            rest = &after[v.len()..];
-        }
-    }
-    let keys = spy.keys.lock().unwrap().clone();
-    big(|| {
-        let keys = mr_codec::api::record_plates(card.clone(), keys, MrNetwork::Signet).unwrap();
-        let req = ExportRequest {
-            card,
-            keys: KeyRequest {
-                keys,
-                ..Default::default()
-            },
-            seat_checks: mr_codec::api::SeatCheckRequest { seat_check: checks },
-            height: Some(324_700),
-            time: Some(EXPORT_T as u32),
-            ..Default::default()
-        };
-        let mut io = ScriptedIo::new("");
-        let o = mr_codec::api::export(req, MrNetwork::Signet, &mut io);
-        o.result
-            .unwrap()
-            .1
-            .into_iter()
-            .map(|w| serde_json::json!({ "desc": w.descriptor }))
-            .collect()
-    })
-}
-
 fn button(app: &AppWindow, label: &str) -> Option<i_slint_backend_testing::ElementHandle> {
     use i_slint_backend_testing::{AccessibleRole, ElementHandle};
     ElementHandle::find_by_accessible_label(app, label)
         .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
-}
-
-/// SP-4 item 3 on Build my own: the button is on First address (step 10), not on step 5, and
-/// its ready note and button come after the run checks and watches the Minted card with the
-/// Mint request's keys.
-#[test]
-fn scp_create_finish_bmo_step10() {
-    let _ = bmo_to_dashboard();
-}
-
-/// C9-1 on Build my own: the finish is on its last step, and at the end of the journey the
-/// dashboard shows no explainer (the intro shows once, on Start).
-#[test]
-fn c69_journey_bmo() {
-    let (r, _d) = bmo_to_dashboard();
-    assert!(
-        !r.app
-            .global::<mr_gui::ui::HelpBridge>()
-            .get_explainer_open(),
-        "no explainer at the end of the journey (the intro shows once, on Start)"
-    );
-}
-
-fn bmo_to_dashboard() -> (Rig, TempDir) {
-    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
-    mr_gui::grid_round::set_settings_dir(Some(
-        std::env::temp_dir().join(format!("c69-bmo-settings-{}", std::process::id())),
-    ));
-    use refugium_node::core::Method;
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5), "step 5 opens");
-    assert!(
-        button(&r.app, "Open your Refugium").is_none(),
-        "not on step 5"
-    );
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
-    assert_eq!(
-        finish.accessible_enabled(),
-        Some(false),
-        "off until Watching"
-    );
-    let card = card_of(&r);
-    let descs = descriptors_of(card.clone(), &spy);
-    let set_id = b.get_set_id().to_string();
-    let rn = format!("watch-{}", &set_id[..8]);
-    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
-        "descriptors": true, "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
-    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
-    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
-    r.sc.reply(Method::GetWalletInfo, usable.clone());
-    r.sc.reply(Method::GetWalletInfo, usable);
-    r.sc.reply(
-        Method::ListDescriptors,
-        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
-    );
-    common::c69_tick_first_address(&r.app);
-    let until = Instant::now() + Duration::from_secs(60);
-    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the ready note did not show");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    button(&r.app, "Open your Refugium")
-        .unwrap()
-        .invoke_accessible_default_action();
-    let until = Instant::now() + Duration::from_secs(60);
-    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the dashboard did not open");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let rb = r.app.global::<RestoreBridge>();
-    assert_eq!(rb.get_card_text().to_string(), card.join("\n"));
-    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
-    drop(rb);
-    drop(b);
-    (r, _d)
-}
-
-/// SP-4 item 3 on Build my own: Export again to another folder, after the Mint, writes a new plan
-/// and empties the sitting seats' key fields WITHOUT clearing the Minted card
-/// (`export_inner`: `refresh_handback` and the new plan's `KeyField::default()`). The finish's
-/// plates are still `record_plates` of the keys of the Mint that gave the card, not of the fields.
-#[test]
-fn scp_create_finish_bmo_keys_survive_export_step10() {
-    use mr_gui::ui::{RestoreBridge, Route, ShellBridge};
-    use refugium_node::core::Method;
-    let spy = Arc::new(Spy::default());
-    let (r, _d) = minted(spy.clone());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    let seats_filled = |b: &CreateBridge| b.get_seats().iter().any(|s| !s.key.is_empty());
-    assert!(
-        seats_filled(&b),
-        "the sitting seats' key fields are filled at the Mint"
-    );
-    assert!(b.invoke_open_step(3), "step 3 opens again");
-    assert!(b.get_show_sitting(), "the sitting section shows on step 3");
-    assert!(b.get_inputs_enabled(), "its buttons are enabled");
-    assert!(b.get_minted(), "moving between steps keeps the card");
-    let other = TempDir::new();
-    r.picker.folders.borrow_mut().push(Some(other.0.clone()));
-    b.invoke_choose_sitting_folder();
-    b.invoke_export_plan();
-    b.invoke_continue_sitting();
-    assert!(b.get_minted(), "the card stays shown after the new export");
-    assert!(!seats_filled(&b), "the new export emptied the key fields");
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    let finish = button(&r.app, "Open your Refugium").expect("the button on step 10");
-    assert_eq!(
-        finish.accessible_enabled(),
-        Some(false),
-        "off until Watching"
-    );
-    let card = card_of(&r);
-    let descs = descriptors_of(card.clone(), &spy);
-    let set_id = b.get_set_id().to_string();
-    let rn = format!("watch-{}", &set_id[..8]);
-    let usable = serde_json::json!({ "walletname": rn, "private_keys_enabled": false,
-        "descriptors": true, "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } });
-    r.sc.reply(Method::GetBlockchainInfo, tip_reply());
-    r.sc.reply(Method::ListWallets, serde_json::json!([rn]));
-    r.sc.reply(Method::GetWalletInfo, usable.clone());
-    r.sc.reply(Method::GetWalletInfo, usable);
-    r.sc.reply(
-        Method::ListDescriptors,
-        serde_json::json!({ "wallet_name": rn, "descriptors": descs }),
-    );
-    common::c69_tick_first_address(&r.app);
-    let until = Instant::now() + Duration::from_secs(60);
-    while button(&r.app, "Open your Refugium").and_then(|f| f.accessible_enabled()) != Some(true) {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the ready note did not show");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    button(&r.app, "Open your Refugium")
-        .unwrap()
-        .invoke_accessible_default_action();
-    let until = Instant::now() + Duration::from_secs(60);
-    while r.app.global::<ShellBridge>().get_route() != Route::Dashboard {
-        slint::quit_event_loop().unwrap();
-        slint::run_event_loop_until_quit().unwrap();
-        assert!(Instant::now() < until, "the dashboard did not open");
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    let rb = r.app.global::<RestoreBridge>();
-    assert_eq!(rb.get_s6_kind(), 4, "Restore step 6 ended at Watching");
 }
 
 /// W2-V-07 on Receive for the card Create shows Minted in this window, with no file open
@@ -1741,7 +1297,7 @@ fn w2_receive_warns_cleared() {
 /// (rw#145 fold re-review I-1).
 #[test]
 fn w2_receive_warns_reread() {
-    let (r, d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
+    let (r, _d) = minted_with(Arc::new(Spy::default()), &handback_d_unchecked());
     let card = card_of(&r);
     let rewritten = handback_d_unchecked().replace("(00000000)", "(11111111)");
     assert_ne!(
@@ -1749,10 +1305,11 @@ fn w2_receive_warns_reread() {
         handback_d_unchecked(),
         "only the made-by build id changes"
     );
-    std::fs::write(d.0.join("refugium-handback-2290d2c2.txt"), &rewritten).unwrap();
+    put_hb(&r, &rewritten);
     let b = r.app.global::<CreateBridge>();
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert_eq!(
         r.create.receive_warnings(&card),
         ["Plate SEED D is not yet checked; Carol can check it with mr-sitting verify."]
@@ -1775,13 +1332,7 @@ const ADDRESSES: [(&str, &str); 4] = [
     ("49", "2NfirstAddress49"),
     ("44", "mfirstAddress44"),
 ];
-const W2_C_01: &str = "Wallet check before any deposit: not yet done.";
-const W2_C_05: &str = "Wallet check passed: each seat the sitting's seeds fill on the wallet card holds that seed's key.";
 const W2_C_07_HEAD: &str = "Refugium Wallet could not write the closing file ";
-const W2_W_01: &str = "The phone wallet's words were shown in the sitting. Where do they go?";
-const W2_W_03: &str = "Open the phone wallet app with those words. Which of these does it show as its first receive address?";
-const W2_W_05: &str = "Then the app uses another account or address type: set it to one of the four above, or type the words again.";
-
 /// A fake api that gives a card and prints `lines`.
 struct CardApi {
     lines: Vec<String>,
@@ -1837,7 +1388,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let d = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
     r.app.global::<CreateBridge>().invoke_export_plan();
-    r.app.global::<CreateBridge>().invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
     let (bytes, path) = r.create.with_model(&r.app, |m| {
         (
@@ -1852,15 +1403,15 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
     let mut h = handback::parse(handback_for(&bytes, &[]).as_bytes()).unwrap();
     h.hot = hot.then(|| handback::Hot {
         letter,
-        words: 12,
-        index: 3,
+        words: 24,
+        index: 5,
         word1: "L".to_owned(),
         parent_passphrase: false,
         seat: None,
         keys: HOT_KEYS.map(str::to_owned).to_vec(),
         verified: Some(true),
     });
-    std::fs::write(&path, handback::write(&h)).unwrap();
+    put_hb(&r, &String::from_utf8(handback::write(&h)).unwrap());
     (r, d, path)
 }
 
@@ -1868,6 +1419,7 @@ fn phone_exported(hot: bool) -> (Rig, TempDir, PathBuf) {
 fn read_it(r: &Rig) {
     r.app.global::<CreateBridge>().invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(r);
 }
 
 /// Mint through the model with `lines` printed; a node a Connect gave Synced.
@@ -1897,25 +1449,6 @@ fn mint_lines(r: &Rig, lines: Vec<String>) {
 fn press(r: &Rig, label: &str) {
     common::by_label(&r.app, label).invoke_accessible_default_action();
     settle(&r.app);
-}
-
-/// The closing-out file `pass` for the exported plan.
-fn write_i9(r: &Rig, pass: bool) {
-    use mr_codec::sitting::{closing, plan};
-    let (bytes, (cin, out)) = r.create.with_model(&r.app, |m| {
-        (
-            m.exported_plan().unwrap().to_vec(),
-            m.sit_command().unwrap().closing.unwrap(),
-        )
-    });
-    let c = closing::ClosingOut {
-        network: "signet".to_owned(),
-        plan_id: plan::parse(&bytes).unwrap().plan_id,
-        plan_sha256: sha_hex(&bytes),
-        closing_in_sha256: sha_hex(&std::fs::read(cin).unwrap()),
-        pass,
-    };
-    std::fs::write(out, closing::write_i9(&c)).unwrap();
 }
 
 #[test]
@@ -1950,133 +1483,6 @@ fn w2_wire_phone_question() {
     press(&r, "Phone wallet: No");
     assert!(!sec(&r).on);
     assert!(!has_label(&r.app, "Words: 12 words"));
-}
-
-#[test]
-fn w2_wire_phone_notice() {
-    use common::{has_label, shows_line};
-    let (r, _d, _p) = phone_exported(false);
-    read_it(&r);
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
-    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
-    assert!(shows_line(&r.app, &n.text));
-    assert!(has_label(&r.app, "Make the card without a phone wallet"));
-    press(&r, "Make the card without a phone wallet");
-    let n = r.create.with_model(&r.app, |m| m.phone_notice().unwrap());
-    assert_eq!(n.action, None);
-    assert!(shows_line(&r.app, &n.text));
-    assert!(!has_label(&r.app, "Make the card without a phone wallet"));
-}
-
-#[test]
-fn w2_wire_phone_closing_and_watch() {
-    use common::{has_label, shows_line};
-    let (r, d, _p) = phone_exported(true);
-    read_it(&r);
-    mint_lines(&r, hot_lines());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5));
-    // W2-C-01 and W2-C-02 with "Read the closing result"; no spend or watch yet.
-    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
-    assert_eq!(v.lines[0], W2_C_01);
-    assert!(
-        v.lines.iter().all(|l| shows_line(&r.app, l)),
-        "{:?}",
-        v.lines
-    );
-    assert!(has_label(&r.app, "Read the closing result"));
-    assert!(!has_label(&r.app, "Watch only; my phone spends"));
-    // No result file yet: W2-C-03 shows under it.
-    press(&r, "Read the closing result");
-    let v = r.create.with_model(&r.app, |m| m.closing_view().unwrap());
-    assert_eq!(v.lines.len(), 3);
-    assert!(
-        v.lines.iter().all(|l| shows_line(&r.app, l)),
-        "{:?}",
-        v.lines
-    );
-    // A passing result: W2-C-05, W2-W-01 and the two radios, Spend disabled with its reason.
-    assert!(!b.get_closing_pass(), "no pass glyph before the result");
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    assert!(shows_line(&r.app, W2_C_05));
-    // walk1205_p5: the passed check wears the pass glyph, not the warning triangle.
-    assert!(b.get_closing_pass());
-    assert!(!has_label(&r.app, "Read the closing result"));
-    assert!(shows_line(&r.app, W2_W_01));
-    let spend = common::by_label(&r.app, "Spend from this computer");
-    assert_eq!(spend.accessible_enabled(), Some(false));
-    assert!(
-        spend
-            .accessible_description()
-            .is_some_and(|x| !x.is_empty())
-    );
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    // Watch only: W2-W-03 and the four accounts, then None of these.
-    press(&r, "Watch only; my phone spends");
-    assert!(shows_line(&r.app, W2_W_03));
-    for (n, a) in ADDRESSES {
-        assert!(has_label(&r.app, &format!("BIP {n}: {a}")), "BIP {n}");
-    }
-    press(&r, "None of these");
-    assert!(shows_line(&r.app, W2_W_05));
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    press(&r, "BIP 84: tb1qfirstaddress84");
-    assert!(shows_line(
-        &r.app,
-        "Watching the phone wallet: its first address matches BIP 84."
-    ));
-    assert!(!shows_line(&r.app, W2_W_05));
-    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
-    // Step 6 shows the result too, not the choice.
-    assert!(b.invoke_open_step(6));
-    assert!(shows_line(&r.app, W2_C_05));
-    assert!(b.get_closing_pass(), "step 6 shows the pass glyph too");
-    drop(d);
-}
-
-/// SP-4 item 3 (T-EN-03): on step 6 of a card with a phone wallet, "Open your Refugium" is
-/// disabled with T-EN-03 until the exchange is complete; pressing it while disabled runs
-/// nothing (no Core call); once complete it is enabled.
-#[test]
-fn w2_finish_waits_for_exchange_wired() {
-    use common::shows_line;
-    let (r, d, _p) = phone_exported(true);
-    read_it(&r);
-    mint_lines(&r, hot_lines());
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    let t_en_03 = "Open your Refugium waits for the phone wallet check to pass and for your answer about where its words go.";
-    // Before the exchange is complete the later steps stay shut: First address cannot open.
-    let last = r.create.with_model(&r.app, |m| m.first_late_step() + 3);
-    assert!(
-        !b.invoke_open_step(i32::from(last)),
-        "the last step is shut"
-    );
-    let before = r.sc.calls().len();
-    b.invoke_open_refugium();
-    settle(&r.app);
-    assert_eq!(r.sc.calls().len(), before, "the handler itself refuses");
-    assert!(
-        !r.restore
-            .with_model(|m| m.held() || m.finish_note().is_some()),
-        "Restore was given no inputs"
-    );
-    // Complete the exchange: pass, Watch only, an account.
-    assert!(b.invoke_open_step(5));
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    press(&r, "Watch only; my phone spends");
-    press(&r, "BIP 84: tb1qfirstaddress84");
-    assert!(r.create.with_model(&r.app, |m| m.exchange_complete()));
-    assert!(!shows_line(&r.app, t_en_03), "T-EN-03 gone");
-    assert!(
-        r.create.with_model(&r.app, |m| m.exchange_complete()),
-        "the exchange is complete"
-    );
-    drop(d);
 }
 
 #[test]
@@ -2124,11 +1530,36 @@ fn run_until(app: &AppWindow, secs: u64, done: impl Fn(&AppWindow) -> bool + 'st
 }
 
 fn read_shown(a: &AppWindow) -> bool {
+    // RW-2: a result read stops at the compare note until the holder confirms it.
     a.global::<CreateBridge>().get_handback_notice().row_count() > 0
+        || a.global::<CreateBridge>().get_handback_refusal().as_str() == RESULT_CHECK_ASK
 }
 
-fn hb_path(d: &TempDir) -> PathBuf {
-    d.0.join("refugium-handback-2290d2c2.txt")
+/// RW-2: where the sitting's result file lands (the approval's, spec 3.3.1).
+fn hb_path(r: &Rig) -> PathBuf {
+    r.create
+        .with_model(&r.app, |m| m.offline_return_path().unwrap())
+}
+
+pub(crate) const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+
+/// RW-2: a result read that stops at the compare note (RESULT_CHECK_ASK) is confirmed, as the
+/// holder presses "The result check matches"; the callback reads again.
+fn confirm_if_asked(r: &Rig) {
+    let b = r.app.global::<CreateBridge>();
+    if b.get_handback_refusal().as_str() == RESULT_CHECK_ASK {
+        b.set_handback_refusal("".into());
+        b.invoke_confirm_result_check();
+        settle(&r.app);
+    }
+}
+
+/// RW-2: the sitting's v2 result for hand-back `text`, written where the model looks for it.
+fn put_hb(r: &Rig, text: &str) {
+    let a = r
+        .create
+        .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+    std::fs::write(hb_path(r), common::result_for(&a, text).to_string()).unwrap();
 }
 
 fn on_create(r: &Rig) {
@@ -2138,16 +1569,19 @@ fn on_create(r: &Rig) {
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
 }
 
+/// PORT w2_wire_autoread_reads_when_appears: the result is read on its own; the import makes
+/// the card and the page moves to step 6 (3.3.1: the walk starts); Back to step 4 stays there.
 #[test]
 fn w2_wire_autoread_reads_when_appears() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
     assert!(!run_until(&r.app, 2, read_shown), "nothing to read yet");
     assert_eq!(b.get_step(), 4);
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "read on its own");
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -2155,9 +1589,8 @@ fn w2_wire_autoread_reads_when_appears() {
     );
     assert_eq!(b.get_handback_refusal(), "");
     assert!(b.get_seats().iter().all(|s| s.key_readonly));
-    assert_eq!(b.get_step(), 5);
-    assert!(!b.get_minted());
-    assert!(common::has_label(&r.app, b.get_sibling_label().as_str()));
+    assert_eq!(b.get_step(), 6);
+    assert!(b.get_minted(), "the import made the card");
     assert!(b.invoke_open_step(4));
     settle(&r.app);
     assert_eq!(b.get_step(), 4, "Back stays on the seed page");
@@ -2167,23 +1600,24 @@ fn w2_wire_autoread_reads_when_appears() {
 fn w2_wire_autoread_waits_while_guide_open() {
     // An export armed the watch (Continue), then an unchanged re-export opens the guide
     // again: no hand-back may be read before the helper is launched.
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(
         !run_until(&r.app, 3, read_shown),
         "no read while the guide is open"
     );
     assert!(b.get_sitting_guide_open());
     // Continue arms the watch again, and the file already there is read.
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(
         run_until(&r.app, 8, read_shown),
         "read after Continue arms the watch"
     );
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(
         texts(b.get_handback_notice()),
@@ -2191,13 +1625,19 @@ fn w2_wire_autoread_waits_while_guide_open() {
     );
 }
 
+/// PORT w2_wire_autoread_bad_file_once: the refused file is not read again. Redraws (the
+/// autosave of the exported fixture) restore the stored refusal, so the bridge property cannot
+/// show a second read; instead the file is made unreadable with its size and mtime unchanged:
+/// a second read would refuse with a different text.
 #[test]
 fn w2_wire_autoread_bad_file_once() {
-    let (r, d) = exported();
+    use std::os::unix::fs::PermissionsExt;
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
     assert!(b.invoke_open_step(4));
-    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    let p = hb_path(&r);
+    std::fs::write(&p, "not a hand-back\n").unwrap();
     assert!(
         run_until(&r.app, 8, |a| !a
             .global::<CreateBridge>()
@@ -2207,35 +1647,40 @@ fn w2_wire_autoread_bad_file_once() {
     );
     let shown = b.get_handback_refusal().to_string();
     assert_eq!(b.get_step(), 4);
+    assert_eq!(shown, "Expected the complete offline result JSON file.");
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o000)).unwrap();
     assert!(
-        shown.starts_with(&format!("The hand-back {}", hb_path(&d).display())),
-        "{shown}"
+        std::fs::read(&p).is_err(),
+        "the probe needs a file this user cannot read (not root)"
     );
-    // A second read would show it again: clear it and watch two ticks pass.
-    b.set_handback_refusal("".into());
-    assert!(!run_until(&r.app, 3, |a| !a
-        .global::<CreateBridge>()
-        .get_handback_refusal()
-        .is_empty()));
+    run_until(&r.app, 3, |_| false);
+    assert_eq!(
+        b.get_handback_refusal().to_string(),
+        shown,
+        "not read again"
+    );
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
     // A changed file is read again.
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "the changed file is read");
+    confirm_if_asked(&r);
     settle(&r.app);
     assert_eq!(b.get_handback_refusal(), "");
 }
 
 #[test]
 fn w2_wire_autoread_button_first() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     let b = r.app.global::<CreateBridge>();
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     b.invoke_read_handback();
     settle(&r.app);
+    confirm_if_asked(&r);
     assert!(read_shown(&r.app));
     // A second read of a now-bad file would refuse and show text: it does not happen.
     assert!(b.invoke_open_step(4));
-    std::fs::write(hb_path(&d), "not a hand-back\n").unwrap();
+    std::fs::write(hb_path(&r), "not a hand-back\n").unwrap();
     assert!(!run_until(&r.app, 3, |a| !a
         .global::<CreateBridge>()
         .get_handback_refusal()
@@ -2247,35 +1692,39 @@ fn w2_wire_autoread_button_first() {
 fn w2_wire_autoread_new_export_new_path() {
     let (r, d) = exported();
     on_create(&r);
+    let old_path = hb_path(&r);
     let b = r.app.global::<CreateBridge>();
     let d2 = TempDir::new();
     r.picker.folders.borrow_mut().push(Some(d2.0.clone()));
     b.invoke_choose_sitting_folder();
     b.invoke_export_plan();
-    b.invoke_continue_sitting();
+    approve_in_ui(&r);
     assert!(b.get_sitting_exported());
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    let _ = &d;
+    std::fs::write(&old_path, "stale").unwrap();
     assert!(
         !run_until(&r.app, 3, read_shown),
         "the old folder is not watched"
     );
-    std::fs::write(hb_path(&d2), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(run_until(&r.app, 8, read_shown), "the new folder is");
+    confirm_if_asked(&r);
 }
 
 #[test]
 fn w2_wire_autoread_waits_off_create() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     r.app.global::<ShellBridge>().invoke_navigate(Route::Node);
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     assert!(!run_until(&r.app, 3, read_shown), "not on Create: no read");
     on_create(&r);
     assert!(run_until(&r.app, 8, read_shown), "back on Create: read");
+    confirm_if_asked(&r);
 }
 
 #[test]
 fn w2_wire_autoread_waits_while_hidden() {
-    let (r, d) = exported();
+    let (r, _d) = exported();
     on_create(&r);
     r.create.with_model(&r.app, |m| {
         m.type_keys_by_hand();
@@ -2283,7 +1732,7 @@ fn w2_wire_autoread_waits_while_hidden() {
     settle(&r.app);
     let b = r.app.global::<CreateBridge>();
     assert!(!b.get_sitting_exported(), "section hidden: no read button");
-    std::fs::write(hb_path(&d), HANDBACK_FIXTURE).unwrap();
+    put_hb(&r, HANDBACK_FIXTURE);
     run_until(&r.app, 3, read_shown);
     // Show the section again: an unseen read would have left the stale line (W2-HB-06).
     r.create.with_model(&r.app, |m| {
@@ -2338,8 +1787,10 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
         common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
     }
     assert!(
-        r.app.global::<CreateBridge>().invoke_open_step(4),
-        "step 4 opens"
+        r.app
+            .global::<CreateBridge>()
+            .invoke_open_step(if button == "file" { 5 } else { 4 }),
+        "the button's step opens"
     );
     let (tx, rx) = std::sync::mpsc::channel();
     let calls = Arc::new(AtomicUsize::new(0));
@@ -2374,7 +1825,7 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
             let label = match button {
                 "folder" => "Choose the sitting folder…",
                 "export" => "Export the plan and start the sitting",
-                _ => "Read a hand-back from another file…",
+                _ => "Read the sitting's result from a file…",
             };
             *en2.borrow_mut() = common::by_label(&app, label).accessible_enabled();
             press(&b);
@@ -2433,7 +1884,11 @@ fn h4_export_keeps_event_loop_running() {
     h.assert_press_returned();
     assert_eq!(h.enabled_while_open, Some(false), "the button waits");
     assert_eq!(h.calls, 1, "a second chooser opened");
-    assert_eq!(plan_files(&d.0), ["refugium-plan-2290d2c2.txt"]);
+    assert!(
+        plan_files(&d.0).is_empty(),
+        "RW-2: export writes no text plan: {:?}",
+        plan_files(&d.0)
+    );
     assert!(r.app.global::<CreateBridge>().get_sitting_exported());
 }
 
@@ -2442,8 +1897,12 @@ fn h4_handback_file_keeps_event_loop_running() {
     let (r, _d) = exported();
     let other = TempDir::new();
     let f = other.0.join("brought-from-elsewhere.txt");
-    std::fs::write(&f, HANDBACK_FIXTURE).unwrap();
+    let a = r
+        .create
+        .with_model(&r.app, |m| m.retained_offline_approval().cloned().unwrap());
+    std::fs::write(&f, common::result_for(&a, HANDBACK_FIXTURE).to_string()).unwrap();
     let h = run_held(&r, "file", Some(f));
+    confirm_if_asked(&r);
     assert!(
         h.ticks_at_release >= 3,
         "the event loop stopped while the chooser was open: {} turns",
@@ -2554,7 +2013,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
             let label = match button {
                 "folder" => "Choose the sitting folder…",
                 "export" => "Export the plan and start the sitting",
-                _ => "Read a hand-back from another file…",
+                _ => "Read the sitting's result from a file…",
             };
             let _ = (label, &en2);
             press(&b);
@@ -2587,83 +2046,6 @@ fn h4_export_answer_after_leaving_step_does_nothing() {
     );
 }
 
-/// SP-4 item 3 (architect rw161 I-2): taking the phone-wallet answer back ("None of these")
-/// after "Open your Refugium" releases what the finish gave Restore, as a new Mint does: the
-/// step 6 items under the button go and its Check or run goes on to nothing.
-#[test]
-fn w2_finish_released_when_exchange_taken_back() {
-    use mr_gui::ui::RestoreBridge;
-    let (r, d, _p) = phone_exported(true);
-    let spy = Arc::new(Spy::default());
-    r.create.set_api(spy.clone());
-    read_it(&r);
-    real_mint(&r, &spy);
-    let b = r.app.global::<CreateBridge>();
-    common::by_label(&r.app, "Return to your work").invoke_accessible_default_action();
-    assert!(b.invoke_open_step(5));
-    write_i9(&r, true);
-    press(&r, "Read the closing result");
-    press(&r, "Watch only; my phone spends");
-    b.invoke_choose_account(1);
-    settle(&r.app);
-    assert!(
-        r.create.with_model(&r.app, |m| m.exchange_complete()),
-        "BIP 84 kept"
-    );
-    common::c69_reach_step9(&r.app, &r.create, &r.sc, &|a| settle(a));
-    common::c69_tick_first_address(&r.app);
-    settle(&r.app);
-    let rb = r.app.global::<RestoreBridge>();
-    assert!(rb.get_finish_shown(), "the finish gave Restore its inputs");
-    assert_eq!(
-        rb.get_finish_note().as_str(),
-        "",
-        "no refusal: Restore holds the inputs"
-    );
-    assert!(b.invoke_open_step(5));
-    press(&r, "None of these");
-    assert!(!r.create.with_model(&r.app, |m| m.exchange_complete()));
-    assert!(
-        !rb.get_finish_shown(),
-        "taking the answer back releases them"
-    );
-    assert_ne!(r.app.global::<ShellBridge>().get_route(), Route::Dashboard);
-    drop(d);
-}
-
-/// Mint through the model with the real api (spied); a node a Connect gave Synced.
-fn real_mint(r: &Rig, spy: &Arc<Spy>) {
-    use refugium_node::core::Method;
-    let info = serde_json::json!({
-        "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": 1_790_986_000u64,
-        "mediantime": 1_790_985_000u64, "initialblockdownload": false,
-        "pruned": false, "signet_challenge": "512103ad",
-    });
-    let sc = ScriptedCore::new().synced_but(1_790_986_000, Method::GetBlockchainInfo, info.clone());
-    let cookie = || PathBuf::from("/nonexistent/signet/.cookie");
-    let mut node = refugium_node::node::Node::new(refugium_node::node::Network::signet(), cookie());
-    node.connect_with(&sc.factory(), &FixedClock(1_790_986_000), &cookie)
-        .unwrap();
-    sc.reply(Method::GetBlockchainInfo, info);
-    r.create.with_model(&r.app, |m| {
-        m.set_sibling_tick(true);
-        let mut core = sc.clone();
-        let out = big(|| {
-            m.mint(
-                &mut node,
-                &mut core,
-                &FixedClock(1_790_986_000),
-                spy.as_ref(),
-            )
-        });
-        assert!(
-            m.minted().is_some(),
-            "a card: {out:?} {:?}",
-            m.mint_shown().map(|s| s.panel().copy_all())
-        );
-    });
-}
-
 #[test]
 fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
     let r = rig_with_example(Platform::Linux);
@@ -2679,7 +2061,11 @@ fn walk1205_p3_guide_legend_names_each_token_and_no_name_reaches_the_plan() {
         b.get_sitting_legend(),
         "In the sitting, people are named by role: creator is Alice, cosigner1 is Bob, heir1 is Carol."
     );
-    let plan = std::fs::read_to_string(d.0.join("refugium-plan-2290d2c2.txt")).unwrap();
+    let plan = String::from_utf8(
+        r.create
+            .with_model(&r.app, |m| m.exported_plan().unwrap().to_vec()),
+    )
+    .unwrap();
     for name in ["Alice", "Bob", "Carol"] {
         assert!(!plan.contains(name), "the plan file holds {name}");
     }
@@ -2713,7 +2099,7 @@ fn rwa3_handback_read_is_bounded() {
     assert_eq!(texts(b.get_handback_notice()), []);
     let refusal = b.get_handback_refusal().to_string();
     assert!(
-        refusal.contains("(file is larger than 1,048,576 bytes)"),
+        refusal.contains("file is larger than 1,048,576 bytes"),
         "W2-HB-01 names the size: {refusal}"
     );
 }
@@ -3056,7 +2442,11 @@ const MATCHES: &str = "The result check matches";
 
 fn result_check_of(packet: &serde_json::Value) -> String {
     use sha2::Digest;
-    let id = format!("{:x}", sha2::Sha256::digest(packet.to_string().as_bytes()));
+    // RW-2: the result check hashes `core` (spec 3.3.1), not the whole file.
+    let id = format!(
+        "{:x}",
+        sha2::Sha256::digest(packet["core"].to_string().as_bytes())
+    );
     format!("{} {} {} {}", &id[0..4], &id[4..8], &id[8..12], &id[12..16])
 }
 
@@ -3070,7 +2460,7 @@ fn write_result(r: &Rig) -> serde_json::Value {
         )
     });
     let hb = handback_for(&plan, &[]);
-    let packet = CreateModel::offline_request(&a, Some(&hb)).unwrap();
+    let packet = common::v2_result(&a, &hb);
     std::fs::write(&path, packet.to_string()).unwrap();
     packet
 }
@@ -3080,6 +2470,8 @@ fn write_result(r: &Rig) -> serde_json::Value {
 #[test]
 fn w2_wire_rc5_result_check_is_compared_not_typed() {
     let (r, _d) = guide_rig();
+    // RW-2: the import this test reads makes the card; the finish run is not what it checks.
+    r.create.hold_finish(&r.app, true);
     let b = r.app.global::<CreateBridge>();
     let (h, t) = (
         b.get_offline_height().to_string(),
@@ -3117,6 +2509,138 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
     common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
     settle(&r.app);
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
+}
+
+/// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
+/// every item `skipped-test-network` (spec 4.4); `core` is unchanged, so the result check is too.
+fn write_skip_result(r: &Rig) {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let mut packet = common::v2_result(&a, &handback_for(&plan, &[]));
+    packet["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for item in packet["receipt"]["items"].as_array_mut().unwrap() {
+        item["state"] = serde_json::json!("skipped-test-network");
+    }
+    std::fs::write(&path, packet.to_string()).unwrap();
+}
+
+/// The rig after export, approval and the sibling ticks, up to the pressed "The result check
+/// matches" (the same steps as RC-5), with the result `write` made.
+fn imported_rig(write: impl FnOnce(&Rig)) -> (Rig, TempDir) {
+    let (r, d) = guide_rig();
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let (h, t) = (
+        b.get_offline_height().to_string(),
+        b.get_offline_time().to_string(),
+    );
+    b.invoke_review_offline(h.into(), t.into());
+    let _sf = save_to_file(&r);
+    b.invoke_approve_offline();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write(&r);
+    assert!(
+        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
+        "no result check offered: {}",
+        b.get_handback_refusal()
+    );
+    settle(&r.app);
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (r, d)
+}
+
+/// Pw22b (spec 3.3.1, the banner of OP-OK; rows Pw22 and R20 check its text): on success the GUI
+/// shows OP-OK, exactly `import_banner()`'s text, at the top of the Open walk and on the dashboard
+/// header, and it stays.
+#[test]
+fn rw2_gui_import_banner_ok_shows_on_the_walk_and_the_dashboard() {
+    let (r, _d) = imported_rig(|r| {
+        write_result(r);
+    });
+    let banner = r
+        .create
+        .with_model(&r.app, |m| m.import_banner())
+        .expect("an accepted import sets the banner");
+    assert!(
+        banner.starts_with("Every backup of this wallet was read back in the sitting: "),
+        "{banner}"
+    );
+    assert!(
+        r.app.global::<CreateBridge>().get_walk_open(),
+        "the walk starts"
+    );
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the Open walk shows OP-OK: {banner}"
+    );
+    r.app.invoke_open_profile(1);
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the dashboard header keeps OP-OK: {banner}"
+    );
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Overview);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the overview header keeps OP-OK: {banner}"
+    );
+}
+
+/// Pw22c (spec 3.3.1, OP-SKIP): a test-network skip shows OP-SKIP the same way, and each seat's
+/// line "Backup: skipped (test network)" shows on the dashboard; never "backed up".
+#[test]
+fn rw2_gui_import_banner_skip_shows_and_sets_each_seat_line() {
+    let (r, _d) = imported_rig(write_skip_result);
+    let banner = r
+        .create
+        .with_model(&r.app, |m| m.import_banner())
+        .expect("an accepted import sets the banner");
+    assert!(
+        banner.starts_with("Backups were skipped in the sitting (test network)."),
+        "{banner}"
+    );
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the Open walk shows OP-SKIP: {banner}"
+    );
+    r.app.invoke_open_profile(1);
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Dashboard);
+    settle(&r.app);
+    assert!(
+        common::shows_line(&r.app, &banner),
+        "the dashboard header keeps OP-SKIP: {banner}"
+    );
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::Overview);
+    settle(&r.app);
+    assert!(
+        common::has_label(&r.app, "Backup: skipped (test network)"),
+        "a seat line shows"
+    );
+    assert!(!common::has_label(&r.app, "Backup: backed up"));
 }
 
 /// RC-6: the sitting ran on this computer: mr-sitting marked the result it delivered in the
@@ -3237,8 +2761,8 @@ fn write_marked_result(r: &Rig, run: &Path) -> serde_json::Value {
             m.offline_return_path().unwrap(),
         )
     });
-    let packet = CreateModel::offline_request(&a, Some(&handback_for(&plan, &[]))).unwrap();
-    let id = sha2::Sha256::digest(packet.to_string().as_bytes());
+    let packet = common::v2_result(&a, &handback_for(&plan, &[]));
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
     let mark = path.with_extension("sha256");
     std::fs::write(run.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
     std::fs::write(&path, packet.to_string()).unwrap();
