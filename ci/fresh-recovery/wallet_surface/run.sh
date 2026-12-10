@@ -78,6 +78,38 @@ fi
 grep -E '^(reused|built) ' "$scratch/finalizer.log" || true
 install -m700 "$helper" "$bin/mr-sitting"
 chmod 700 "$bin/mr-finalize-sitting"
+# Q0 (architect-rw2-drivers-1209): prove this mr-sitting speaks approval route -2 before any
+# driver walks it. RF-M12 ("hand-back exists") exists only on route -2 and is checked after the
+# approval loads and before any terminal check, so it needs no PTY and writes nothing.
+route2_probe() {
+    local t h out
+    : "${MR_SRC:?set MR_SRC to the mnemonic-refugium tree the helper was built from}"
+    t=$(mktemp -d "$scratch/tmp/probe.XXXXXXXX")
+    mkdir -m700 "$t/rt" "$t/state"
+    jq -cn --rawfile plan "$MR_SRC/crates/mr-sitting/tests/fixtures/plan-c.txt" \
+        '{format:"refugium-offline-sitting-2",network:"signet",plan:$plan}' >"$t/a.json"
+    h=$(sha256sum "$t/a.json" | cut -c1-64)
+    mv "$t/a.json" "$t/refugium-approval-$h.json"
+    echo x >"$t/there"
+    # A bare approval has no wallet configuration, so the wallet's real finalizer refuses it
+    # before RF-M12; a stub that answers "ready" stands in beside a private copy of mr-sitting.
+    mkdir -m700 "$t/bin"
+    install -m700 "$bin/mr-sitting" "$t/bin/mr-sitting"
+    printf '#!/bin/sh\ncat >/dev/null\nprintf %s\n' "'\"ready\"'" >"$t/bin/mr-finalize-sitting"
+    chmod 700 "$t/bin/mr-finalize-sitting"
+    out=0
+    env XDG_RUNTIME_DIR="$t/rt" XDG_STATE_HOME="$t/state" "$t/bin/mr-sitting" sit \
+        --plan "$t/refugium-approval-$h.json" --hand-back "$t/there" </dev/null >"$t/out" 2>&1 || out=$?
+    if [[ $out != 8 ]] ||
+            [[ $(grep -c "is the hand-back of an earlier sitting of this approval that reached delivery, and mr-sitting never overwrites one" "$t/out") != 1 ]] ||
+            [[ -n $(ls -A "$t/state") ]]; then
+        echo 'FAIL mr-sitting does not speak approval route -2' >&2
+        exit 1
+    fi
+    echo "PASS mr-sitting speaks approval route -2 (RF-M12 on the hand-back probe)"
+    rm -rf -- "$t"
+}
+route2_probe
 run_personal_kits() {
     install_gui
     # The journey needs an executable terminal shim. Its private photos,
