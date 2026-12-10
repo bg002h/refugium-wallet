@@ -501,6 +501,11 @@ fn rw2_gap2a_gui_op_addr_reads_the_address_through_the_node() {
         text, "Reading this address from your node.",
         "the read ended"
     );
+    assert_eq!(
+        text,
+        refugium_view::balance::texts::disagree_for(&common::walk_test_input().refuges[0].name, 0),
+        "Core's derivation differs: T-RH-05, not an address"
+    );
     let after = sc
         .calls()
         .iter()
