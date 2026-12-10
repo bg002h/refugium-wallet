@@ -1815,7 +1815,11 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
     let mut answer = Some(answer);
     let started = Instant::now();
     let timer = Timer::default();
+    let mut quit = false;
     timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        if quit {
+            return;
+        }
         let Some(app) = weak.upgrade() else { return };
         let n = t2.fetch_add(1, Ordering::SeqCst);
         let b = app.global::<CreateBridge>();
@@ -1847,6 +1851,7 @@ fn run_held(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> Held {
             }
         }
         if n >= 60 || started.elapsed() > Duration::from_secs(30) {
+            quit = true;
             slint::quit_event_loop().unwrap();
         }
     });
@@ -2005,7 +2010,11 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
     let (t2, en2) = (ticks.clone(), enabled.clone());
     let started = Instant::now();
     let timer = Timer::default();
+    let mut quit = false;
     timer.start(TimerMode::Repeated, Duration::from_millis(20), move || {
+        if quit {
+            return;
+        }
         let Some(app) = weak.upgrade() else { return };
         let n = t2.fetch_add(1, Ordering::SeqCst);
         let b = app.global::<CreateBridge>();
@@ -2028,6 +2037,7 @@ fn run_held_leaving(r: &Rig, button: &'static str, answer: Option<PathBuf>) -> H
             press(&b);
         }
         if started.elapsed() > Duration::from_millis(1200) {
+            quit = true;
             slint::quit_event_loop().unwrap();
         }
     });
