@@ -3,6 +3,10 @@
 
 Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
        [--visible-wallet] [--drill-dir DIR]
+       offline-sitting-journey.py /path/to/bin issue --layout root|independent|example [--drill-dir DIR]
+(`issue` needs an existing, empty $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
+It starts the W3 issue case or the example case, walks one sitting, and writes <Owner>-kit.txt and
+the holder seed files after the desktop shows the wallet.)
 Requires cargo-nextest, tmux, Xvfb, xauth, xdotool, ImageMagick and pexpect.
 Only disposable test secrets are used. Every backup is made and read back (no skip): the
 driver types back, from the screen, what a holder would copy from paper.
@@ -36,6 +40,16 @@ def executable(name, store_glob):
     if not found:
         raise RuntimeError(f"{name} is required")
     return str(found)
+
+
+def plate_matches(key, label):
+    """Whether the inventory label names the plate recorded under `key`: "root 1" and "seed C"
+    are prefixes of their labels; the phone wallet's plate is titled "Phone wallet seed (Alice),
+    from seed B" on screen and "Phone wallet seed plate (HOT SEED L)" in the inventory."""
+    key, label = key.lower(), label.lower()
+    return label.startswith(key) or (
+        key.startswith("phone wallet") and label.startswith("phone wallet")
+    )
 
 
 class Interrupted(Exception):
@@ -450,7 +464,7 @@ class Walk:
                     rows.append(f"{label}\t{self.items[label]}")
                 else:
                     key = next(
-                        (k for k in self.plates if label.lower().startswith(k.lower())), None
+                        (k for k in self.plates if plate_matches(k, label)), None
                     )
                     if key:
                         rows.append(f"{label}\t{self.plates[key]}")
@@ -554,6 +568,82 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
     print("brian-liz: every backup read back; the saved GUI wallet reloaded and matched the minted card and digest.")
 
 
+def next_sitting(runtime, pane, proc):
+    """Wait until the case has started a sitting whose pane can be read."""
+    for _ in range(1200):
+        if (runtime / "tmux").exists() and not pane.exited():
+            try:
+                pane.raw()
+                return
+            except sp.CalledProcessError:
+                pass
+        if proc.poll() is not None:
+            raise RuntimeError("the Rust case ended before its next sitting")
+        time.sleep(0.25)
+    raise RuntimeError(f"no sitting appeared; runtime {sorted(x.name for x in runtime.iterdir())}")
+
+
+def wait_status(runtime, pane, want):
+    # The Rust case of `ab` removes terminal-status as soon as it sees it (before the next sitting),
+    # so the pane being dead is the end this driver trusts; the status file is read when it is there.
+    for _ in range(600):
+        status = runtime / "terminal-status"
+        if status.exists():
+            got = status.read_text()
+            assert got in want, f"terminal status {got!r}"
+            return got
+        dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
+                       "#{pane_dead}"], capture_output=True, text=True).stdout.split()
+        if dead == ["1"]:
+            return "dead"
+        # A helper that did not exit 0 waits for Enter before its window closes.
+        try:
+            if any("Press Enter to close this window" in l for l in pane.lines()):
+                pane.keys("Enter")
+        except sp.CalledProcessError:
+            pass
+        time.sleep(0.25)
+    try:
+        shown = "\n".join(pane.lines())
+    except Exception as e:
+        shown = f"(no pane: {e})"
+    raise RuntimeError(f"the helper did not end; runtime {sorted(x.name for x in runtime.iterdir())}\n{shown}")
+
+
+def write_holder_files(walk, out):
+    """Write each holder's seed files under `out` (alice, bob, carol) from the plates typed back.
+
+    Fails unless exactly the recovery drill's set was written (holders.rs `check_files`, without
+    public-kit.txt, which the Rust case writes): alice root.txt or B.txt, and phone.txt; bob C.txt;
+    carol D.txt."""
+    out = Path(out)
+    written = {}
+    for kit_name, labels in walk.kits.items():
+        who = kit_name.split("'")[0].lower()
+        person = out / who
+        person.mkdir(parents=True, exist_ok=True)
+        for label in labels:
+            for key, phrase in walk.plates.items():
+                if not plate_matches(key, label):
+                    continue
+                if key.startswith("root"):
+                    stem = "root"
+                elif key.lower().startswith("phone wallet"):
+                    stem = "phone"
+                else:
+                    stem = key.split()[1]
+                (person / f"{stem}.txt").write_text(phrase + "\n")
+                written.setdefault(who, set()).add(f"{stem}.txt")
+    ok = (
+        set(written) == {"alice", "bob", "carol"}
+        and written["bob"] == {"C.txt"}
+        and written["carol"] == {"D.txt"}
+        and written["alice"] in ({"root.txt", "phone.txt"}, {"B.txt", "phone.txt"})
+    )
+    if not ok:
+        raise RuntimeError(f"the holder files written are not the drill's set: {written}")
+
+
 def run_ab(drill, cleanup):
     """The A/B same-window case (PD-3): the Rust test owns the window; this drives its terminals."""
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -566,54 +656,15 @@ def run_ab(drill, cleanup):
     cleanup.callback(lambda: proc.poll() is None and proc.kill())
     pane = Pane(runtime / "tmux")
 
-    def next_sitting():
-        for _ in range(1200):
-            if (runtime / "tmux").exists() and not pane.exited():
-                try:
-                    pane.raw()
-                    return
-                except sp.CalledProcessError:
-                    pass
-            if proc.poll() is not None:
-                raise RuntimeError("the Rust case ended before its next sitting")
-            time.sleep(0.25)
-        raise RuntimeError(f"no sitting appeared; runtime {sorted(x.name for x in runtime.iterdir())}")
-
-    def wait_status(want):
-        # The Rust case removes terminal-status as soon as it sees it (before the next sitting), so
-        # the pane being dead is the end this driver trusts; the status file is read when it is there.
-        for _ in range(600):
-            status = runtime / "terminal-status"
-            if status.exists():
-                got = status.read_text()
-                assert got in want, f"terminal status {got!r}"
-                return got
-            dead = sp.run(["tmux", "-S", str(runtime / "tmux"), "list-panes", "-t", "walk", "-F",
-                           "#{pane_dead}"], capture_output=True, text=True).stdout.split()
-            if dead == ["1"]:
-                return "dead"
-            # A helper that did not exit 0 waits for Enter before its window closes.
-            try:
-                if any("Press Enter to close this window" in l for l in pane.lines()):
-                    pane.keys("Enter")
-            except sp.CalledProcessError:
-                pass
-            time.sleep(0.25)
-        try:
-            shown = "\n".join(pane.lines())
-        except Exception as e:
-            shown = f"(no pane: {e})"
-        raise RuntimeError(f"the helper did not end; runtime {sorted(x.name for x in runtime.iterdir())}\n{shown}")
-
     note_best_effort()
     # First sitting: interrupted at the first secret show; it leaves no hand-back.
-    next_sitting()
+    next_sitting(runtime, pane, proc)
     walk = Walk(pane, runtime, interrupt_at="secret")
     assert walk.go() == "interrupted"
-    wait_status({"-15", "143", "130", "1"} | {str(n) for n in range(256)})
+    wait_status(runtime, pane, {"-15", "143", "130", "1"} | {str(n) for n in range(256)})
     (runtime / "interrupt").unlink(missing_ok=True)
     for kit in ("a", "b"):
-        next_sitting()
+        next_sitting(runtime, pane, proc)
         ready = runtime / "desktop-shows-wallet"
 
         def desktop_ready(ready=ready):
@@ -625,35 +676,80 @@ def run_ab(drill, cleanup):
 
         walk = Walk(pane, runtime, desktop_ready=desktop_ready)
         assert walk.go() == "done"
-        wait_status({"0"})
-        out = Path(drill) / kit
-        for kit_name, labels in walk.kits.items():
-            person = out / kit_name.split("'")[0].lower()
-            person.mkdir(parents=True, exist_ok=True)
-            for label in labels:
-                for key, phrase in walk.plates.items():
-                    if label.lower().startswith(key.lower()):
-                        stem = "root" if key.startswith("root") else key.split()[1]
-                        (person / f"{stem}.txt").write_text(phrase + "\n")
-                    elif key.lower().startswith("hot") and label.lower().startswith("phone wallet"):
-                        (person / "phone.txt").write_text(phrase + "\n")
+        wait_status(runtime, pane, {"0"})
+        write_holder_files(walk, Path(drill) / kit)
         ready.unlink(missing_ok=True)
     # Only after both sittings: the Rust case is still waiting for sitting b after a.
     assert proc.wait(timeout=600) == 0, "the same-window case failed"
     print("ab: interrupted helper left no hand-back; A and B walked SI-1 to SI-10 on the pty.")
 
 
+def run_issue(binaries, layout, drill, cleanup):
+    """One approved sitting for the recovery drill (W3) or the example shape: the Rust case approves
+    on the model and starts terminal.py itself; this walks the pane, then writes the kit files."""
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    if not runtime.is_dir() or any(runtime.iterdir()):
+        raise RuntimeError("issue needs XDG_RUNTIME_DIR to be an existing, empty directory")
+    (runtime / "terminal-pty").write_text("pty\n")
+    socket = runtime / "tmux"
+    cleanup.callback(
+        lambda: sp.run(["tmux", "-S", str(socket), "kill-server"], check=False,
+                       stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+    )
+    env = dict(os.environ, MR_SITTING_BIN=str(Path(binaries) / "mr-sitting"))
+    if layout == "example":
+        case = ["cargo", "nextest", "run", "--locked", "-p", "mr-gui", "--test", "gui_tests",
+                "--run-ignored", "only", "--no-tests=fail", "-E",
+                "test(=w2_cross_repo_sitting::w2_cross_repo_mr_sitting)"]
+    else:
+        env["RW_DRILL_DIR"] = str(drill)
+        case = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--features",
+                "test-regtest", "--test", "regtest_recovery", "--run-ignored", "only",
+                "--no-tests=fail", "-E", f"test(=issue_{layout}_kit)"]
+    proc = sp.Popen(case, cwd=REPO, env=env)
+    cleanup.callback(lambda: proc.poll() is None and proc.kill())
+    pane = Pane(socket)
+    note_best_effort()
+    next_sitting(runtime, pane, proc)
+
+    def desktop_ready():
+        ready = runtime / "desktop-shows-wallet"
+        for _ in range(2400):
+            if ready.exists():
+                break
+            time.sleep(0.25)
+        else:
+            raise RuntimeError("the desktop never showed the wallet")
+        kits = runtime / "kits"
+        kits.mkdir(mode=0o700, exist_ok=True)
+        walk.kit_files(kits)
+        if layout != "example":
+            write_holder_files(walk, Path(drill) / layout)
+        (runtime / "kits-written").write_text("1")
+
+    walk = Walk(pane, runtime, desktop_ready=desktop_ready)
+    assert walk.go() == "done"
+    assert walk.saw_skip, "the SI-SKIP line was not shown"
+    assert walk.identity, "SI-10 did not print the result check"
+    wait_status(runtime, pane, {"0"})
+    assert proc.wait(timeout=600) == 0, f"the issue case for {layout} failed"
+    print(f"issue {layout}: every backup read back on the pty; the model imported the result.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binaries", type=Path)
-    parser.add_argument("layout", nargs="?", choices=["brian-liz", "ab"], default="brian-liz")
+    parser.add_argument("layout", nargs="?", choices=["brian-liz", "ab", "issue"], default="brian-liz")
     parser.add_argument("--gui", action="store_true",
                         help="Run the Brian/Liz journey through the production GUI on a private X11 display.")
     parser.add_argument("--spend-kits", action="store_true",
                         help="Spend regtest funds from each captured personal kit in isolation.")
     parser.add_argument("--visible-wallet", action="store_true",
                         help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
-    parser.add_argument("--drill-dir", type=Path, help="ab: where the Rust case writes its kits.")
+    parser.add_argument("--drill-dir", type=Path,
+                        help="ab, issue root|independent: where the Rust case writes its kits.")
+    parser.add_argument("--layout", dest="issue_layout", choices=["root", "independent", "example"],
+                        help="issue: which case to start.")
     args = parser.parse_args()
     if args.visible_wallet:
         args.spend_kits = True
@@ -662,6 +758,13 @@ if __name__ == "__main__":
             parser.error("ab needs --drill-dir")
         with ExitStack() as cleanup:
             run_ab(args.drill_dir, cleanup)
+    elif args.layout == "issue":
+        if not args.issue_layout:
+            parser.error("issue needs --layout root|independent|example")
+        if args.issue_layout != "example" and not args.drill_dir:
+            parser.error("issue --layout root|independent needs --drill-dir")
+        with ExitStack() as cleanup:
+            run_issue(args.binaries.resolve(), args.issue_layout, args.drill_dir, cleanup)
     else:
         if not args.gui:
             parser.error("brian-liz needs the real --gui journey")

@@ -11,7 +11,7 @@ enum Start {
     Approved,
 }
 
-struct WindowIssuer<'a>(&'a Rig, bool, Start);
+struct WindowIssuer<'a>(&'a Rig, Start);
 
 impl GuiIssuer for WindowIssuer<'_> {
     fn launch(&self, model: &mut CreateModel, folder: &Path) -> Sitting {
@@ -23,7 +23,7 @@ impl GuiIssuer for WindowIssuer<'_> {
         let _ = std::fs::remove_file(&status);
         let listener = UnixListener::bind(&sock).unwrap();
         listener.set_nonblocking(true).unwrap();
-        let _sf = open_sitting(r, folder, self.2, &mut None);
+        let _sf = open_sitting(r, folder, self.1, &mut None);
         let end = Instant::now() + Duration::from_secs(15);
         let stream = loop {
             match listener.accept() {
@@ -37,52 +37,6 @@ impl GuiIssuer for WindowIssuer<'_> {
         std::fs::remove_file(sock).unwrap();
         *model = r.create.with_model(&r.app, |m| m.clone());
         Sitting::from_gui(stream, status)
-    }
-
-    fn cancel_after_draws(&self) -> bool {
-        self.1
-    }
-
-    fn check_cancelled(&self) {
-        let r = self.0;
-        read_it(r);
-        assert!(
-            r.create
-                .with_model(&r.app, |m| m.minted().is_none() && !m.backups_complete())
-        );
-        assert!(
-            r.clip.0.borrow().is_empty(),
-            "cancellation copied data to the GUI clipboard"
-        );
-    }
-
-    fn read_and_mint(&self, model: &mut CreateModel) {
-        let r = self.0;
-        read_it(r);
-        let b = r.app.global::<CreateBridge>();
-        b.invoke_set_sibling(true);
-        // Creation stamps the same scripted tip used by the issued-kit oracle.
-        r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
-        b.invoke_mint();
-        settle(&r.app);
-        *model = r.create.with_model(&r.app, |m| m.clone());
-        assert!(model.minted().is_some(), "fresh hand-back did not mint");
-    }
-
-    fn read_closing(&self, model: &mut CreateModel) {
-        let r = self.0;
-        if !r
-            .create
-            .with_model(&r.app, |m| m.spend_or_watch().is_some())
-        {
-            r.app.global::<CreateBridge>().invoke_closing_do();
-            settle(&r.app);
-        }
-        *model = r.create.with_model(&r.app, |m| m.clone());
-        assert!(
-            model.spend_or_watch().is_some(),
-            "GUI did not accept the helper's closing result"
-        );
     }
 }
 
@@ -255,7 +209,7 @@ fn fresh_approved_sitting_reaches_real_helper() {
     r.create.set_env(EnvSnapshot::from_process());
     let folder = TempDir::new();
     let mut m = CreateModel::new();
-    let mut s = WindowIssuer(&r, false, Start::Approved).launch(&mut m, &folder.0);
+    let mut s = WindowIssuer(&r, Start::Approved).launch(&mut m, &folder.0);
     let seen =
         s.wait_for("Use a terminal for approved wallet creation and creator-sheet verification.");
     assert!(
