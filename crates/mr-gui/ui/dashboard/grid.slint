@@ -1476,6 +1476,7 @@ component GridRow inherits Rectangle {
         // The cells end where the right-edge marker begins (its 100 px and a 4 px gap), so the marker never
         // paints over a cell's ring or glyph (G1-N5).
         cells-clip := Rectangle {
+            x: 0px;
             width: root.track-w - (root.r.marker-kind > 0 ? 104px : 0px);
             height: parent.height;
             clip: true;
