@@ -2818,3 +2818,60 @@ fn w2_wire_rc12_an_open_local_terminal_does_not_vouch_for_a_result() {
         "the terminal was still open when the result was read"
     );
 }
+
+// ---- walk-create F13 rows ----
+const F13_TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+fn f13_tick_on(app: &AppWindow) -> bool {
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(app);
+    common::has_label(app, F13_TICK)
+}
+
+/// F13 RED: every seed drawn or grown, approval made (sitting launched): the box is not shown.
+#[test]
+fn f13_no_tick_after_approval_when_nothing_brought() {
+    let (r, _d) = exported();
+    let b = r.app.global::<CreateBridge>();
+    assert!(b.get_offline_return(), "the approval is held");
+    r.create.with_model(&r.app, |m| {
+        assert!(!m.other_cards_asked(), "nothing is Brought")
+    });
+    let mut shown = Vec::new();
+    for n in [4, 5] {
+        b.invoke_open_step(n);
+        let on = f13_tick_on(&r.app);
+        if on {
+            shown.push(n);
+        }
+    }
+    assert!(
+        shown.is_empty(),
+        "the other-cards tick was shown at steps {shown:?} with no seed Brought"
+    );
+}
+
+/// F13 probe: a Brought seed at the seat step, before Export: the holder can reach the tick
+/// that Export waits on.
+#[test]
+fn f13_tick_shown_before_export_when_brought() {
+    let r = with_carol_brought(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    r.create.with_model(&r.app, |m| {
+        assert!(m.other_cards_asked(), "a seed is Brought")
+    });
+    let seat = r.create.with_model(&r.app, |m| m.seat_step());
+    assert!(b.invoke_open_step(seat as i32));
+    settle(&r.app);
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        "The sitting waits for your answer about other cards (step 4).",
+        "Export waits on the tick"
+    );
+    assert!(!b.get_bar_primary_enabled());
+    assert!(
+        f13_tick_on(&r.app),
+        "Export waits on a tick the holder cannot see"
+    );
+}
