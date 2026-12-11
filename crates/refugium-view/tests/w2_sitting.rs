@@ -5808,8 +5808,8 @@ fn rv_import_refuses_altered_receipt_hashes() {
     try_import(&mut ex.m, &file).unwrap();
 }
 
-/// The golden result of mnemonic-refugium f50553f1 (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
-/// copied byte for byte; sha256 dde56f4d3bd54cc7eea698d745b50ad401903056d7d4aa716788db6a68cb37c3).
+/// The golden result of mnemonic-refugium 7ff1987c (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
+/// copied byte for byte; sha256 04aca51b4dd11598a0417efad079c3a25c4c927e3d88c7714d5825d6c8347dfb).
 const MR_GOLDEN: &str = include_str!("fixtures/receipt-v1.golden.json");
 
 #[test]
@@ -5817,7 +5817,7 @@ fn rv_import_takes_mr_golden_receipt() {
     use refugium_view::create::sitting::offline::check_sitting_receipt;
     let file: serde_json::Value = serde_json::from_str(MR_GOLDEN).unwrap();
     let count = file["receipt"]["items"].as_array().unwrap().len();
-    assert_eq!(count, 73, "the golden's item count");
+    assert_eq!(count, 74, "the golden's item count");
     assert_eq!(
         check_sitting_receipt(&file["core"], &file["receipt"], "signet"),
         Ok(count),
