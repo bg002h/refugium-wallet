@@ -21,6 +21,7 @@ trap cleanup EXIT
 # from this tree, on a disk that can run it (a symlink would resolve to the original's folder).
 issue_kit() {
   local layout=$1 target=${CARGO_TARGET_DIR:-target} bin rt
+  python3 -B scripts/test_offline_sitting_journey.py || return 1
   cargo build --locked -p refugium-view --bin mr-finalize-sitting || return 1
   bin=$(mktemp -d "$target/rw-issue-bin.XXXXXXXX") || return 1
   rt=$(mktemp -d /dev/shm/rw-issue.XXXXXXXX) || return 1

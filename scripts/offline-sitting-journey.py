@@ -226,9 +226,20 @@ class Walk:
             ):
                 time.sleep(0.1)
 
-        def scanned(_t):
-            p.paste(self.items[self.shown])
+        def scanned(t):
+            # The prompt names the item: type that one, not the last one an Enter screen showed.
+            named = re.findall(r'type or scan the strings of "(.+?)" from this copy', t)
+            label = named[-1] if named and named[-1] in self.items else self.shown
+            p.paste(self.items[label])
             p.keys("Enter")
+            # One prompt, one answer: the typed line keeps the prompt on screen until the check
+            # answers, and a second answer would skip the next backup's screen (rw nightly 12-11).
+            end = time.monotonic() + 20
+            while time.monotonic() < end and not re.search(
+                re.escape(f"{label} is checked: it matches") + r"|DID NOT|COULD NOT",
+                "\n".join(p.lines()),
+            ):
+                time.sleep(0.1)
 
         def sealed(_t):
             p.paste("sealed")
