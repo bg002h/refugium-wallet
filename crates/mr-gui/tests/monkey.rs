@@ -991,6 +991,8 @@ fn script(a0: &str) -> ScriptedCore {
 struct Real {
     app: AppWindow,
     clock: TestClock,
+    /// The walk's in-memory clipboard.
+    clipboard: MemClipboard,
     /// Pumps that gave up waiting for the jobs to end.
     settle_timeouts: usize,
     /// Set once the walk starts (see `settle`).
@@ -1082,20 +1084,23 @@ impl Real {
         app.window()
             .set_size(slint::LogicalSize::new(1440.0, 4000.0));
         let clock = TestClock::default();
-        let installed = shell::install_round(
+        // The clipboard is the one seam swapped: in memory, not the desktop's
+        // (which every walk process shares), for every screen that reads it.
+        let clipboard = MemClipboard::default();
+        let installed = shell::install_round_with_clipboard(
             &app,
             fixtures::profiles(),
             Box::new(sc.factory()),
             Rc::new(clock.clone()),
+            Rc::new(clipboard.clone()),
         );
         std::mem::forget(installed);
-        // The clipboard is the one seam swapped: in memory, not the desktop's.
-        mr_gui::round_fields::install(&app, Rc::new(MemClipboard::default()));
         app.show().unwrap();
         std::mem::forget(sc);
         let mut r = Real {
             app,
             clock,
+            clipboard,
             settle_timeouts: 0,
             armed: false,
         };
@@ -1654,6 +1659,21 @@ fn work_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
+}
+
+/// Restore's "Paste" of a public kit reads the walk's in-memory clipboard, not
+/// the desktop's: on Windows the desktop's clipboard is one for every walk
+/// process of `monkey_default_run`, so the same seed gave different action
+/// lists (nightly 2026-12-11, "The clipboard contains no text." against
+/// "Correct the refused manual input before adding scans.").
+#[test]
+fn monkey_paste_public_kit_reads_the_walks_clipboard() {
+    let r = Real::new(0);
+    mr_gui::clipboard::Clipboard::set_text(&r.clipboard, "a text that is no public record");
+    r.app.global::<RestoreBridge>().invoke_paste_public_kit();
+    let line = r.app.global::<RestoreBridge>().get_scan_feedback();
+    assert_ne!(line.as_str(), "The clipboard contains no text.");
+    assert!(!line.is_empty(), "no feedback line after the paste");
 }
 
 /// `MONKEY_SEED=<n> MONKEY_ACTIONS=<k>` runs one walk; `MONKEY_REPLAY=<log>`
