@@ -4498,7 +4498,7 @@ needs attention". The disc keeps its numeral and its current, reached or locked 
 rules: step 1 is done while a preset is chosen. Step 2 is done while step 2's gate passes.
 Step 3 needs attention while any of its key fields shows the Cleared text ("Key fields
 after a change"); otherwise it is done while every seat has an accepted key record and the
-other-cards tick is ticked. Step 4 is done while a card is Minted; it needs attention from
+other-cards tick is ticked (the tick counts only while it is shown: shown only while the other-cards question is asked (DS-14: a seed is Brought or the phone wallet is brought) and no offline approval or Minted card holds its answer (walk-create F13, Brian 2026-12-11)). Step 4 is done while a card is Minted; it needs attention from
 a change that clears a Minted card ("Gating this round") until the next Mint gives
 Minted. Step 5 is done once a later step is reached (architect Q21, G5-5). A step with none of these has no status.
 
@@ -4814,7 +4814,7 @@ learn of the other. This version cannot take a list of your other cards, so it c
 this card only when you have none." and the tick "No other mr1 or md1 card of mine is on
 these paths" (it sets `no_other_cards_on_these_paths` for a Mint). They stand last on
 step 3 whatever the path line shows: the paths, the wait for the node, or another result
-[D24-E33 (11)]. (mr1 spec §7
+[D24-E33 (11)]. Shown only while the other-cards question is asked (DS-14: a seed is Brought or the phone wallet is brought) and no offline approval or Minted card holds its answer (walk-create F13, Brian 2026-12-11). (mr1 spec §7
 `create`: "The sibling question is mandatory … pass every existing `mr1` or md1 card of
 the owner's **on these origin paths, whatever its keys** …, or attest there are none
 (`--no-other-cards-on-these-paths`)"; §4's harm: "funds nobody can recover: a second set
@@ -5203,7 +5203,7 @@ No line mr printed is reworded; "Kept at" of §8 step 5 is not shown this round.
 
 **Gating this round.** Step 2 opens after step 1, step 3 after step 2 (step 2's gate
 [D24-E23]); step 4's Mint is enabled when no job runs (§4.2.1), the other-cards tick is
-ticked [D24-E24], every first-word check is ticked [D24-E25], every seat has a key record
+ticked [D24-E24] (the tick is shown only while the other-cards question is asked (DS-14: a seed is Brought or the phone wallet is brought) and no offline approval or Minted card holds its answer (walk-create F13, Brian 2026-12-11)), every first-word check is ticked [D24-E25], every seat has a key record
 and the node is Synced; otherwise it is disabled with the first that applies of: while a
 job runs, that job's line; "Mint waits for your answer about other cards (step 3)."
 [D24-E24]; "Mint waits until you tick each seed's first-word check." [D24-E25]; "Mint

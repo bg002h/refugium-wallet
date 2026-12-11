@@ -2484,7 +2484,7 @@ fn write_result(r: &Rig) -> serde_json::Value {
     packet
 }
 
-/// RC-5: the sitting ran elsewhere (no local start): the ticks show while the sitting runs,
+/// RC-5: the sitting ran elsewhere (no local start): the first-word ticks show while the sitting runs,
 /// the watch reads the result by itself, shows its result check and one button; no typed field.
 #[test]
 fn w2_wire_rc5_result_check_is_compared_not_typed() {
@@ -2505,10 +2505,9 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
         .invoke_navigate(Route::CreateSetup);
     settle(&r.app);
     assert!(
-        common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
-        "the other-cards tick shows before the result is there"
+        !common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
+        "the other-cards tick is not asked with nothing Brought (DS-14, walk-create F13)"
     );
-    b.invoke_set_sibling(true);
     for word in b.get_first_words().iter() {
         b.invoke_toggle_first_word(word.letter);
     }

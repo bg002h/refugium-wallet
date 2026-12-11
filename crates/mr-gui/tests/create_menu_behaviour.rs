@@ -1668,7 +1668,7 @@ fn unit_switch_empties_typed_decay_wait() {
 
 const TICK_LABEL: &str = "No other mr1 or md1 card of mine is on these paths";
 
-/// Build my own at step 4 with one seed, on a 1440 px wide window `height`
+/// Build my own at step 4 with one Brought seed, on a 1440 px wide window `height`
 /// tall.
 fn step4_holder(height: f32) -> AppWindow {
     let sc = script();
@@ -1676,6 +1676,10 @@ fn step4_holder(height: f32) -> AppWindow {
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, height));
     let _ = one_seed_state(&app);
+    // DS-14 (walk-create F13): the tick is shown only while the question is asked, so the seed
+    // is Brought (the third radio).
+    app.global::<CreateBridge>().invoke_set_seed_make(1, 2);
+    settle(&app);
     assert!(app.global::<CreateBridge>().invoke_open_step(4));
     settle(&app);
     app
@@ -1687,9 +1691,6 @@ fn step4_holder(height: f32) -> AppWindow {
 fn bmo_step4_tick_reachable_normal_window() {
     for h in [900.0f32, 700.0] {
         let app = step4_holder(h);
-        assert!(!has_label(&app, TICK_LABEL), "the sitting has not returned");
-        common::records_everywhere(&app);
-        settle(&app);
         let w = app.window();
         let at = slint::LogicalPosition::new(800.0, h / 2.0);
         let mut found = None;
@@ -1741,9 +1742,6 @@ fn bmo_step4_tick_reachable_normal_window() {
 fn bmo_step4_tick_by_keyboard_normal_window() {
     for h in [900.0f32, 700.0] {
         let app = step4_holder(h);
-        assert!(!has_label(&app, TICK_LABEL), "the sitting has not returned");
-        common::records_everywhere(&app);
-        settle(&app);
         let b = app.global::<CreateBridge>();
         assert!(!b.get_sibling());
         let mut reached = false;
