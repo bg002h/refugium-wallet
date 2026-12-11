@@ -46,6 +46,9 @@ pub struct Kept {
     pub refuges: Vec<String>,
     /// [W3e] A later one-key path is an heir's (as the title line's words).
     pub roles_known: bool,
+    /// Walk-create F10: the approval's node tip when every seed was born in the sitting
+    /// that made this card (Create's finish only).
+    pub born: Option<refugium_node::node::Tip>,
 }
 
 /// What step 6 shows.
@@ -344,12 +347,18 @@ impl RestoreModel {
             .to_owned();
         let descriptors = r.export.as_ref()?.descriptors.clone();
         let refuges = self.refuge_titles();
+        let born = self
+            .held_born
+            .as_ref()
+            .filter(|(_, card)| self.parked.is_some() && r.inputs.card == *card)
+            .map(|(t, _)| *t);
         Some(Kept {
             wallet: run::wallet_name(&set_id),
             set_id,
             descriptors,
             refuges,
             roles_known: self.roles_known,
+            born,
         })
     }
 
@@ -443,6 +452,7 @@ impl RestoreModel {
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
             cancel,
+            scan_from: run::scan_from(kept.born, node.session_tip()),
         })
     }
 

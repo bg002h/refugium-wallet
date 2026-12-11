@@ -4330,6 +4330,7 @@ impl CreateModel {
             set_id: m.view.set_id.clone(),
             keys: m.keys.clone(),
             stdout: m.stdout.clone(),
+            born: self.born_in_sitting(),
         })
     }
 

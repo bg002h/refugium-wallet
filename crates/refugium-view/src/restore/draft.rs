@@ -158,6 +158,7 @@ impl RestoreModel {
                     .iter()
                     .map(|v| v.text().to_owned())
                     .collect(),
+                born: None,
             },
         }));
         // A Shape has no preset entry, so no card is known to hold heirs alone (SH-1a).
