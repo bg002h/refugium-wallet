@@ -6286,3 +6286,233 @@ fn rw2_receive_limit_of_the_imported_card() {
         "the limit lifted"
     );
 }
+
+// ---- architect arch-f10f13-1211 scratch rows (walk-create F10) ---------------------------------
+
+/// An accepted v2 import of the example wallet (every seed drawn), approved at `r`.
+fn f10_imported_at(r: &refugium_view::create::sitting::ChainRef) -> CreateModel {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    all_to(&mut ex.m, Make::Draws);
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let path = ex.m.approve_offline_chain(r).unwrap();
+    let a: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let mut packet = v2_result(&a, &h);
+    let seeds: Vec<serde_json::Value> = handback::parse(h.as_bytes())
+        .unwrap()
+        .keys
+        .iter()
+        .map(|k| {
+            serde_json::json!({"letter":k.letter.to_string(),"holder":k.person,
+                "origin":"drawn","passphrase":"none"})
+        })
+        .collect();
+    packet["receipt"]["seeds"] = serde_json::json!(seeds);
+    let _ = ex.m.import_offline_result(&packet);
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some(), "the import minted the card");
+    ex.m
+}
+
+/// Create's finish, then Restore's Check and Watch on a node at `tip_blocks`; the objects of
+/// every `importdescriptors` call.
+fn f10_finish_imports(m: &CreateModel, tip_blocks: u64) -> Vec<serde_json::Value> {
+    f10_finish_run(m, tip_blocks, false).0
+}
+
+/// As `f10_finish_imports`; `found`: the import finds a transaction, so item 7 runs one pass.
+/// Gives the import objects and each `rescanblockchain` call's params.
+fn f10_finish_run(
+    m: &CreateModel,
+    tip_blocks: u64,
+    found: bool,
+) -> (Vec<serde_json::Value>, Vec<Vec<serde_json::Value>>) {
+    use refugium_node::fake::Event;
+    use serde_json::json;
+    let src = m.finish_source().unwrap();
+    let n = format!("watch-{}", &src.set_id[..8]);
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let mut r = refugium_view::restore::RestoreModel::new();
+    r.hold(held);
+    let info = json!({
+        "chain": "signet", "blocks": tip_blocks, "headers": tip_blocks, "time": NOW,
+        "mediantime": NOW - 300, "initialblockdownload": false,
+        "pruned": false, "signet_challenge": "512103ad",
+    });
+    let sc = ScriptedCore::new().synced_but(NOW, Method::GetBlockchainInfo, info.clone());
+    let mut node = idle_node();
+    node.connect_with(&sc.factory(), &FixedClock(NOW), &cookie)
+        .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    sc.reply(Method::GetBlockchainInfo, info);
+    let mut core = sc.clone();
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(s, || {
+                r.check(
+                    &mut node,
+                    &mut core,
+                    &FixedClock(NOW),
+                    &refugium_view::restore::RealApi,
+                )
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+    })
+    .unwrap();
+    sc.clear();
+    assert!(
+        r.step5(&node).state.watchable(),
+        "{:?}",
+        r.step5(&node).state
+    );
+    let wi = json!({
+        "walletname": n, "private_keys_enabled": false, "descriptors": true,
+        "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": "00", "height": tip_blocks },
+    });
+    sc.reply(Method::ListWallets, json!([n]));
+    sc.reply(Method::GetWalletInfo, wi.clone());
+    sc.reply(Method::GetWalletInfo, wi.clone());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": n, "descriptors": [] }),
+    );
+    sc.reply(Method::GetWalletInfo, wi.clone());
+    let ok: Vec<serde_json::Value> = (0..64).map(|_| json!({ "success": true })).collect();
+    sc.reply(Method::ImportDescriptors, serde_json::Value::Array(ok));
+    if found {
+        let mut w1 = wi.clone();
+        w1["txcount"] = json!(1);
+        sc.reply(Method::GetWalletInfo, w1.clone());
+        sc.reply(
+            Method::RescanBlockchain,
+            json!({ "start_height": 0, "stop_height": tip_blocks }),
+        );
+        sc.reply(Method::GetWalletInfo, w1);
+    } else {
+        sc.reply(Method::GetWalletInfo, wi);
+    }
+    let mut core = sc.clone();
+    r.watch(
+        &mut node,
+        &mut core,
+        &FixedClock(NOW),
+        std::time::Duration::ZERO,
+    )
+    .unwrap();
+    let rescans: Vec<Vec<serde_json::Value>> = sc
+        .events()
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Call {
+                method: Method::RescanBlockchain,
+                params,
+                ..
+            } => Some(params),
+            _ => None,
+        })
+        .collect();
+    let objects: Vec<serde_json::Value> = sc
+        .events()
+        .into_iter()
+        .filter_map(|e| match e {
+            Event::Call {
+                method: Method::ImportDescriptors,
+                params,
+                ..
+            } => Some(params),
+            _ => None,
+        })
+        .flat_map(|p| p[0].as_array().cloned().unwrap_or_default())
+        .collect();
+    assert!(!objects.is_empty(), "the run imported nothing");
+    (objects, rescans)
+}
+
+const ARCH_REF: Tip = Tip {
+    blocks: 200000,
+    mediantime: NOW - 600,
+};
+
+/// F10 (Brian 2026-12-11): every seed born in this sitting, the approval's reference read from
+/// the node: the import scans from that reference less one day, not from the genesis block.
+#[test]
+fn f10_born_in_sitting_import_starts_at_the_approval() {
+    let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+        tip: ARCH_REF,
+        node: Some(ARCH_REF),
+        typing_confirmed: false,
+    });
+    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 200010)
+        .iter()
+        .map(|o| o["timestamp"].clone())
+        .collect();
+    let want = serde_json::json!(NOW - 600 - 86_400);
+    assert!(
+        stamps.iter().all(|t| *t == want),
+        "import timestamps {stamps:?}, want every one {want}"
+    );
+}
+
+/// F10: a typed reference with no node fact is not a fact the wallet holds: a full scan.
+#[test]
+fn f10_typed_reference_scans_the_whole_chain() {
+    let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+        tip: ARCH_REF,
+        node: None,
+        typing_confirmed: false,
+    });
+    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 200010)
+        .iter()
+        .map(|o| o["timestamp"].clone())
+        .collect();
+    assert!(
+        stamps.iter().all(|t| *t == serde_json::json!(0)),
+        "import timestamps {stamps:?}, want every one 0"
+    );
+}
+
+/// F10: the reference ahead of the node's tip (another node, or one behind): a full scan.
+#[test]
+fn f10_reference_past_the_tip_scans_the_whole_chain() {
+    let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+        tip: ARCH_REF,
+        node: Some(ARCH_REF),
+        typing_confirmed: false,
+    });
+    let stamps: Vec<serde_json::Value> = f10_finish_imports(&m, 199_990)
+        .iter()
+        .map(|o| o["timestamp"].clone())
+        .collect();
+    assert!(
+        stamps.iter().all(|t| *t == serde_json::json!(0)),
+        "import timestamps {stamps:?}, want every one 0"
+    );
+}
+
+/// F10: item 7's pass after a born-in-sitting import starts at the approval's height less 144.
+#[test]
+fn f10_born_in_sitting_pass_starts_at_the_approval() {
+    let m = f10_imported_at(&refugium_view::create::sitting::ChainRef {
+        tip: ARCH_REF,
+        node: Some(ARCH_REF),
+        typing_confirmed: false,
+    });
+    let (_, rescans) = f10_finish_run(&m, 200010, true);
+    assert_eq!(
+        rescans,
+        vec![vec![serde_json::json!(200000 - 144)]],
+        "one pass, from the approval's height less 144"
+    );
+}
