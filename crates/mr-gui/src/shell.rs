@@ -62,6 +62,24 @@ pub fn install_round(
     node: NodeFactory,
     clock: Rc<dyn MonotonicClock>,
 ) -> Installed {
+    install_round_with_clipboard(
+        app,
+        profiles,
+        node,
+        clock,
+        Rc::new(SystemClipboard::default()),
+    )
+}
+
+/// [`install_round`] over the given clipboard (the one seam a test swaps, so a
+/// walk never reaches the desktop's clipboard, which every process shares).
+pub fn install_round_with_clipboard(
+    app: &AppWindow,
+    profiles: Vec<ProfileView>,
+    node: NodeFactory,
+    clock: Rc<dyn MonotonicClock>,
+    clipboard: Rc<dyn crate::clipboard::Clipboard>,
+) -> Installed {
     let items: Vec<ProfileItem> = profiles.iter().map(profile_item).collect();
     let view: SharedView = Rc::new(RefCell::new(AppView::new(profiles)));
     app.set_profiles(ModelRc::new(VecModel::from(items)));
@@ -85,7 +103,6 @@ pub fn install_round(
     crate::help::install(app);
     dashboard::install(app, &view);
     wizard::install(app, &view);
-    let clipboard: Rc<dyn crate::clipboard::Clipboard> = Rc::new(SystemClipboard::default());
     round_fields::install(app, clipboard.clone());
     let node = node_screen::install(app, &view, node);
     let create = create_round::install(app, node.clone());
