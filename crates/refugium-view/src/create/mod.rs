@@ -2095,7 +2095,7 @@ impl CreateModel {
     /// another card's paths, and the import never asks it.
     pub fn other_cards_shown(&self) -> bool {
         self.other_cards_asked()
-            && self.retained_offline_approval().is_none()
+            && (self.retained_offline_approval().is_none() || !self.sibling)
             && self.minted.is_none()
     }
 
