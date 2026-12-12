@@ -39,6 +39,21 @@ const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This 
 const OP_SKIP_SEAT: &str = "Backup: skipped (test network)";
 /// The state of an item the sitting did not check (test network skip).
 const SKIPPED: &str = "skipped-test-network";
+/// The state of a public item printed in the sitting whose read-back the holder skipped (spec 4.4).
+const PRINTED: &str = "printed-not-read-back";
+/// Spec 4.1 `receipt_states` (D28): every receipt `state` this Refugium Wallet takes at import.
+/// mr-sitting offers the printed read-back skip only when the approval names PRINTED here.
+const RECEIPT_STATES: [&str; 3] = ["verified", PRINTED, SKIPPED];
+
+/// Whether `a` is the approval `made`, or `made` without `receipt_states` (an approval written by a
+/// Refugium Wallet from before D28, spec 4.1: still prepared, finalized and imported).
+fn same_approval(made: &Value, a: &Value) -> bool {
+    let mut older = made.clone();
+    if let Some(o) = older.as_object_mut() {
+        o.remove("receipt_states");
+    }
+    made == a || older == *a
+}
 
 /// Spec 4.4's import checks on a result's receipt, in the order of 3.3.1: RF-G5 first, then
 /// RF-G4. `core` is the result's `core`; `plan_network` is the network line of the approval's
@@ -81,7 +96,16 @@ pub fn check_sitting_receipt(
     }
     // Items 0..n-1: one per inventory item, with its kit and label.
     for (i, (item, t)) in items.iter().zip(&triples).enumerate() {
-        if item["index"] != json!(i) || item["kit"] != t[0] || item["label"] != t[1] {
+        // A printed item's read-back may be skipped only for a public string of the inventory
+        // (mr1, mk1, md1): the receipt's own `kind` is not trusted for it.
+        let public = ["mr1", "mk1", "md1"]
+            .iter()
+            .any(|p| t[2].as_str().is_some_and(|v| v.starts_with(p)));
+        if item["index"] != json!(i)
+            || item["kit"] != t[0]
+            || item["label"] != t[1]
+            || (item["state"] == PRINTED && !public)
+        {
             return wrong();
         }
     }
@@ -112,8 +136,12 @@ pub fn check_sitting_receipt(
             let Some(recovery) = receipt["recovery"].as_array() else {
                 return wrong();
             };
-            if items.iter().any(|i| i["state"] != "verified")
-                || recovery.iter().any(|r| r["restorable"] != json!(true))
+            if items.iter().any(|i| {
+                i["state"] != "verified"
+                    && !(i["state"] == PRINTED
+                        && ["mr1", "mk1", "md1", "label"]
+                            .contains(&i["kind"].as_str().unwrap_or("")))
+            }) || recovery.iter().any(|r| r["restorable"] != json!(true))
             {
                 return wrong();
             }
@@ -378,6 +406,7 @@ impl CreateModel {
             "height":r.tip.blocks, "median_time":r.tip.mediantime,"clock":self.now,
             "names":self.offline_names()?, "policy":self.shapes_text(r.tip),
             "kits":self.sitting_public_kits(),"consents":self.consents,
+            "receipt_states":RECEIPT_STATES,
             "configuration":self.approval_configuration()?,
             "plan":std::str::from_utf8(plan).map_err(|_| INVALID)?
         });
@@ -431,7 +460,7 @@ impl CreateModel {
             let mut retained = self.clone();
             retained.set_now(existing["clock"].as_u64().ok_or(INVALID)?);
             return match retained.approval_value(&approved, bytes) {
-                Ok(v) if v == *existing => Ok(v),
+                Ok(v) if same_approval(&v, existing) => Ok(existing.clone()),
                 _ => Err(CHANGED_AFTER.into()),
             };
         }
@@ -657,7 +686,7 @@ impl CreateModel {
         }
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
-        if &m.approval_value(&r, bytes)? != a {
+        if !same_approval(&m.approval_value(&r, bytes)?, a) {
             return Err(INVALID.into());
         }
         m.check_offline_plan(bytes, tip)?;
@@ -1125,11 +1154,31 @@ impl CreateModel {
         let items = receipt["items"].as_array().map_or(&[][..], Vec::as_slice);
         let kits: std::collections::BTreeSet<&str> =
             items.iter().filter_map(|i| i["kit"].as_str()).collect();
-        let mut text = format!(
-            "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
-            items.len(),
-            kits.len()
-        );
+        let unread: Vec<String> = items
+            .iter()
+            .filter(|i| i["state"] == PRINTED)
+            .map(|i| {
+                format!(
+                    "{} · {}",
+                    i["kit"].as_str().unwrap_or_default(),
+                    i["label"].as_str().unwrap_or_default()
+                )
+            })
+            .collect();
+        let mut text = if unread.is_empty() {
+            format!(
+                "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
+                items.len(),
+                kits.len()
+            )
+        } else {
+            format!(
+                "{} backups in {} kits were made in the sitting. Every one was read back except these printed public items, whose read-back was skipped: {}.",
+                items.len(),
+                kits.len(),
+                unread.join("; ")
+            )
+        };
         let letters: Vec<&str> = receipt["seeds"]
             .as_array()
             .map_or(&[][..], Vec::as_slice)

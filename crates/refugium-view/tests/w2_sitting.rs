@@ -6900,3 +6900,140 @@ fn edit_after_the_import_does_not_report_a_changed_approval() {
         "changed reported after import"
     );
 }
+
+/// BW 4.4 (architect-public-kit-skip-1212): a public item whose printed page was not read back is
+/// taken, and OP-OK names it instead of saying every backup was read back; the state on a seed
+/// item, or in a skipped receipt, is still RF-G4.
+#[test]
+fn rv_import_printed_not_read_back_public_item() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let items = file["receipt"]["items"].as_array().unwrap().clone();
+    let public = items
+        .iter()
+        .position(|i| i["kind"] == "mr1" || i["kind"] == "mk1")
+        .expect("a public item");
+    let seed = items
+        .iter()
+        .position(|i| i["kind"] == "seed")
+        .expect("a seed item");
+    let mut on_seed = file.clone();
+    on_seed["receipt"]["items"][seed]["state"] = serde_json::json!("printed-not-read-back");
+    on_seed["receipt"]["items"][seed]["copies"] = serde_json::json!([]);
+    assert_eq!(
+        ex.m.import_offline_result(&on_seed),
+        Err(RF_G4.to_owned()),
+        "a seed item"
+    );
+    let mut ok = file.clone();
+    ok["receipt"]["items"][public]["state"] = serde_json::json!("printed-not-read-back");
+    ok["receipt"]["items"][public]["copies"] = serde_json::json!([]);
+    try_import(&mut ex.m, &ok).unwrap();
+    assert!(ex.m.minted().is_some());
+    // Every accepted kind (s2 I-1): mr1, mk1 from the inventory; md1 and label as SI-7b items.
+    for kind in ["mr1", "mk1", "md1", "label"] {
+        let (mut ex, _d, a, h) = b_rig();
+        let mut f = v2_result(&a, &h);
+        let arr = f["receipt"]["items"].as_array().unwrap().clone();
+        if kind == "mr1" || kind == "mk1" {
+            let Some(p) = arr.iter().position(|i| i["kind"] == kind) else {
+                continue;
+            };
+            f["receipt"]["items"][p]["state"] = serde_json::json!("printed-not-read-back");
+            f["receipt"]["items"][p]["copies"] = serde_json::json!([]);
+        } else {
+            let n = arr.len();
+            f["receipt"]["seeds"] = serde_json::json!([{"letter":"root N"}]);
+            f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":kind,"state":"printed-not-read-back","copies":[]}));
+        }
+        assert!(try_import(&mut ex.m, &f).is_ok(), "PRINTED {kind} refused");
+    }
+    // A skipped receipt (s2 I-2): one PRINTED public item among skipped ones is still RF-G4.
+    let (mut ex2, _d2, a2, h2) = b_rig();
+    let mut mixed = v2_result(&a2, &h2);
+    mixed["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in mixed["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    mixed["receipt"]["items"][public]["state"] = serde_json::json!("printed-not-read-back");
+    assert_eq!(
+        ex2.m.import_offline_result(&mixed),
+        Err(RF_G4.to_owned()),
+        "PRINTED in a skipped receipt"
+    );
+    let kits: std::collections::BTreeSet<&str> =
+        items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
+    assert_eq!(
+        ex.m.import_banner(),
+        Some(format!(
+            "{} backups in {} kits were made in the sitting. Every one was read back except these printed public items, whose read-back was skipped: {} · {}.{OP_KIT_NOTES}",
+            items.len(),
+            kits.len(),
+            items[public]["kit"].as_str().unwrap(),
+            items[public]["label"].as_str().unwrap()
+        ))
+    );
+}
+
+/// BW 4.4 (walk-qr3 W7, rw#299 s1 I1): the receipt's own `kind` is not trusted for an inventory
+/// item; a seed item labelled mr1 with PRINTED is RF-G4 and nothing is imported.
+#[test]
+fn rv_import_printed_not_read_back_kind_from_inventory() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let items = file["receipt"]["items"].as_array().unwrap().clone();
+    let seed = items
+        .iter()
+        .position(|i| i["kind"] == "seed")
+        .expect("a seed item");
+    let mut bad = file.clone();
+    bad["receipt"]["items"][seed]["kind"] = serde_json::json!("mr1");
+    bad["receipt"]["items"][seed]["state"] = serde_json::json!("printed-not-read-back");
+    bad["receipt"]["items"][seed]["copies"] = serde_json::json!([]);
+    assert_eq!(
+        try_import(&mut ex.m, &bad).err(),
+        Some(RF_G4.to_owned()),
+        "a seed inventory item relabelled mr1 was taken"
+    );
+    assert!(ex.m.minted().is_none(), "something was imported");
+}
+
+/// BW 4.1 `receipt_states` (D28, architect-skip-capability-1212): the approval names the receipt
+/// states this Refugium Wallet takes at import, so mr-sitting may offer the printed read-back skip;
+/// any other list is refused offline. An approval without it (written before D28 and kept in the
+/// draft over the update) is still ready offline, previewed unchanged and imported.
+#[test]
+fn rv_approval_names_receipt_states() {
+    use refugium_view::create::sitting::ChainRef;
+    let (ex, _d, a, h) = b_rig();
+    assert_eq!(
+        a["receipt_states"],
+        serde_json::json!(["verified", "printed-not-read-back", "skipped-test-network"])
+    );
+    assert_eq!(CreateModel::offline_request(&a, None).unwrap(), "ready");
+    let mut other = a.clone();
+    other["receipt_states"] = serde_json::json!(["verified", "skipped-test-network"]);
+    assert!(CreateModel::offline_request(&other, None).is_err());
+    // An approval from before D28, kept in the draft across the update.
+    let mut older = a.clone();
+    older.as_object_mut().unwrap().remove("receipt_states");
+    assert_eq!(CreateModel::offline_request(&older, None).unwrap(), "ready");
+    let mut draft: serde_json::Value = serde_json::from_slice(&ex.m.to_draft()).unwrap();
+    draft["sitting"]["offline_approval"] = older.clone();
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    assert!(m.from_draft(draft.to_string().as_bytes()));
+    assert_eq!(m.retained_offline_approval(), Some(&older));
+    let at = ChainRef {
+        tip: Tip {
+            blocks: 200000,
+            mediantime: NOW - 600,
+        },
+        node: None,
+        typing_confirmed: false,
+    };
+    assert_eq!(m.preview_offline_chain(&at), Ok(older.clone()));
+    try_import(&mut m, &v2_result(&older, &h)).unwrap();
+    assert!(m.minted().is_some());
+}
