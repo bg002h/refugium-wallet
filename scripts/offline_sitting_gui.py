@@ -497,6 +497,10 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.wait(
             lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
         )
+        # DS-14 (walk-create F13): no seed here is Brought, so the other-cards check is not asked.
+        # Asserted here, with the approval still held and the import not yet run: in accept() the
+        # card is already Minted and the check could not show.
+        assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
         print(
             "Actual GUI added Owner and heir on Start, named Brian and Liz, saved the Refugium and launched the approved sitting.",
             flush=True,

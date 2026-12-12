@@ -2579,6 +2579,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         // Step 2: the cleared-keys notice and the glance card (D24-E23).
         b.set_cleared_notice(m.cleared_notice().unwrap_or_default().into());
         b.set_sibling(m.sibling_tick());
+        b.set_other_cards_shown(m.other_cards_shown());
 
         // Step 3's path line.
         match m.path_line(node) {

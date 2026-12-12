@@ -867,6 +867,8 @@ export global CreateBridge {
     in property <[CrRow]> rows;
     in-out property <[CrSeat]> seats;
     in property <bool> sibling;
+    // DS-14 (walk-create F13): the other-cards question is shown only while it is asked.
+    in property <bool> other-cards-shown;
     in property <string> sibling-label;
     in property <[string]> letter-table;
     // Step 2 (D24-E23): the cleared-keys notice, the glance card, the letter
@@ -2664,7 +2666,6 @@ component SittingControls inherits VerticalLayout {
                 command: CreateBridge.sitting-command;
                 copy => { CreateBridge.copy-sit-command(); }
             }
-            if CreateBridge.offline-return: OtherCards { }
             if CreateBridge.offline-return: VerticalLayout {
                 for w in CreateBridge.first-words: TickBox { label: w.label; checked: w.ticked; toggled => { CreateBridge.toggle-first-word(w.letter); } }
             }
@@ -2830,7 +2831,7 @@ component Step3 inherits VerticalLayout {
             if CreateBridge.step3-details-open: ArriveIn { length: Motion.reveal; MrPanel { view: CreateBridge.path-panel; } }
         }
         if !NodeBridge.synced: NodeOpener { }
-        if !CreateBridge.wallet-sitting: OtherCards { }
+        if CreateBridge.other-cards-shown: OtherCards { }
     }
 }
 
@@ -3089,7 +3090,7 @@ component Step4 inherits VerticalLayout {
                 if !l.warning: Body { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
             }
-            OtherCards { }
+            if CreateBridge.other-cards-shown: OtherCards { }
         }
         if CreateBridge.summary-shown: MintSummaryCard { }
         if CreateBridge.bmo: PlateBlock { }
