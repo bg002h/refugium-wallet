@@ -188,6 +188,8 @@ pub struct RestoreModel {
     /// Whether the card's later one-key paths are known to be heirs': a
     /// finished setup made from a preset (D24-E38). Dropped with the card.
     roles_known: bool,
+    /// Walk-create F10: the held finish's born-in-sitting tip, with the card it was held with.
+    held_born: Option<(refugium_node::node::Tip, Vec<String>)>,
     /// Create's finish (SP-4 item 3): the holder's own inputs, set aside while the fields above
     /// hold the finish's inputs read-only. Every save-load reader sees these, never the held ones.
     parked: Option<Box<Parked>>,
@@ -216,6 +218,8 @@ pub struct HeldInputs {
     pub plates: Vec<String>,
     /// One value per seat check.
     pub seat_checks: Vec<String>,
+    /// Walk-create F10: the approval's node tip when every seed was born in the sitting.
+    pub born: Option<refugium_node::node::Tip>,
 }
 
 /// Immutable original public material of a saved finished wallet.
@@ -459,6 +463,7 @@ impl RestoreModel {
             g.edit(v);
             g
         };
+        self.held_born = h.born.map(|t| (t, h.card.clone()));
         self.card = text(&h.card.join("\n"));
         self.digest = text(&h.digest);
         self.plates = h.plates.iter().map(|p| Entry { text: text(p) }).collect();
@@ -485,6 +490,7 @@ impl RestoreModel {
     /// finish's inputs did.
     pub fn release_held(&mut self) {
         self.finish_note = None;
+        self.held_born = None;
         if let Some(p) = self.parked.take() {
             self.card = p.card;
             self.digest = p.digest;
