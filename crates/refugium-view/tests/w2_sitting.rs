@@ -6737,3 +6737,122 @@ fn f10_released_finish_restores_with_a_full_scan() {
         "import timestamps {stamps:?}, want every one 0"
     );
 }
+
+/// W2-28 item 4 (architect 2026-12-11): an edit after the approval keeps it, but while the
+/// settings differ from it (the import's RF-G8 test) step 5 does not open and the seat step's
+/// bar says why; undoing the edit opens step 5 on the same approval.
+#[test]
+fn edit_after_offline_approval_closes_step_5_with_the_reason() {
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    assert!(ex.m.open_step(ex.m.seat_step()));
+    assert!(ex.m.step_open(5));
+    // The review's sequence: switch Carol's seed to Brought after the approval.
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(ex.m.sibling_tick(), "the rig ticked other cards");
+    assert!(
+        !ex.m.step_open(5),
+        "step 5 opens on an approval the import would refuse"
+    );
+    let bar = ex.m.action_bar(&idle_node());
+    assert_eq!(
+        bar.primary.map(|b| (b.label, b.enabled)),
+        Some(("Continue to Sitting".to_owned(), false))
+    );
+    let changed = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
+    assert_eq!(bar.reason.as_deref(), Some(changed));
+    // The changed settings come first when the other-cards question also waits.
+    ex.m.set_sibling_tick(false);
+    assert_eq!(
+        ex.m.action_bar(&idle_node()).reason.as_deref(),
+        Some(changed)
+    );
+    ex.m.set_sibling_tick(true);
+    assert_eq!(
+        ex.m.retained_offline_approval(),
+        Some(&a),
+        "the approval is kept (W2-28 item 4)"
+    );
+    // Undone: step 5 opens again on the same approval, with no reason.
+    assert!(ex.m.set_seed_make(carol, Make::Draws));
+    assert!(ex.m.step_open(5));
+    let bar = ex.m.action_bar(&idle_node());
+    assert_eq!(bar.primary.map(|b| b.enabled), Some(true));
+    assert_eq!(bar.reason, None);
+}
+
+/// The other-cards tick is the returning creator's answer, not an approved setting (the
+/// import takes the live tick): toggling it after the approval keeps step 5 open.
+#[test]
+fn other_cards_tick_after_offline_approval_keeps_step_5() {
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    assert!(ex.m.open_step(ex.m.seat_step()));
+    ex.m.set_sibling_tick(false);
+    assert!(!ex.m.other_cards_asked());
+    assert!(ex.m.step_open(5), "the tick alone closed step 5");
+    assert_eq!(ex.m.action_bar(&idle_node()).reason, None);
+}
+
+/// A held approval with a Brought seed whose other-cards tick is taken back: the seat step's
+/// bar names the question that blocks step 5 (walk-create F13 F1 observation: reason was empty).
+#[test]
+fn held_offline_approval_untick_names_the_other_cards_question() {
+    use refugium_view::create::RealApi;
+    let mut ex = example();
+    let d = person(&mut ex.m, "Dave", &[Role::Heir]);
+    add_path(&mut ex.m, ex.vault, &[d], PathKind::SecondaryHeir);
+    all_to(&mut ex.m, Make::Draws);
+    assert!(ex.m.set_seed_make(seed(ex.c, SeedKind::Heir), Make::Existing));
+    ex.m.set_sibling_tick(true);
+    let dir = TempDir::new();
+    ex.m.choose_sitting_folder(dir.path());
+    assert!(matches!(
+        ex.m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    assert!(ex.m.open_step(ex.m.seat_step()));
+    ex.m.set_sibling_tick(false);
+    assert!(!ex.m.step_open(5));
+    assert_eq!(
+        ex.m.action_bar(&idle_node()).reason.as_deref(),
+        Some("The sitting waits for your answer about other cards (step 4).")
+    );
+}
+
+/// Adding a person, a refuge and a path and removing them again after the approval moves only
+/// the id counters: it is undone, and the same result imports (W2-28 item 4 "until the edit is
+/// undone").
+#[test]
+fn add_and_remove_a_person_after_offline_approval_is_undone() {
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    let eve = ex.m.add_person();
+    ex.m.remove_person(eve);
+    assert!(ex.m.step_open(5), "a removed person still closes step 5");
+    let r = ex.m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut ex.m, r, &[ex.c], PathKind::PrimaryHeir);
+    ex.m.remove_refuge(r);
+    assert!(ex.m.step_open(5), "a removed refuge still closes step 5");
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    assert!(ex.m.minted().is_some());
+}

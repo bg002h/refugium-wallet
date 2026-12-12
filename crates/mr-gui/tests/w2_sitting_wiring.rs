@@ -2893,3 +2893,51 @@ fn f13_brought_after_approval_box_shown_while_waiting() {
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     assert!(f13_tick_on(&r.app), "the tick is not on screen");
 }
+
+/// Architect 2026-12-11 (stale approval, W2-28 item 4): the rw#295 review's sequence on screen.
+/// Approved with no seed Brought; Carol switched to Brought and the tick ticked: step 5 stays
+/// closed and the bar says why; switching her back opens step 5 on the same approval.
+#[test]
+fn brought_after_approval_closes_step_5_until_undone() {
+    let (r, _d) = exported();
+    let b = r.app.global::<CreateBridge>();
+    let (carol, was, a) = r.create.with_model(&r.app, |m| {
+        let carol = m.build_seeds()[2];
+        (
+            carol,
+            m.seed_make(carol),
+            m.retained_offline_approval().cloned(),
+        )
+    });
+    assert!(a.is_some(), "the approval is held");
+    assert_ne!(was, Some(Make::Existing), "Carol's seed is not Brought yet");
+    r.create.with_model(&r.app, |m| {
+        assert!(m.set_seed_make(carol, Make::Existing));
+        m.set_sibling_tick(true);
+    });
+    settle(&r.app);
+    assert!(b.invoke_open_step(4));
+    settle(&r.app);
+    assert!(
+        !b.invoke_open_step(5),
+        "step 5 opened on an approval the import refuses"
+    );
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported."
+    );
+    assert!(!b.get_bar_primary_enabled());
+    r.create.with_model(&r.app, |m| {
+        assert_eq!(
+            m.retained_offline_approval().cloned(),
+            a,
+            "the approval is kept"
+        );
+        assert!(m.set_seed_make(carol, was.unwrap()));
+    });
+    settle(&r.app);
+    assert!(
+        b.invoke_open_step(5),
+        "undone: step 5 opens on the same approval"
+    );
+}
