@@ -4093,3 +4093,103 @@ fn edge_indicators_stack_in_a_narrow_grid() {
     );
     assert!(l.w > 450.0, "each as wide as the bar: {l:?}");
 }
+
+/// Dashboard visual regression R4 (R1): a row that shows the "more" marker draws its cells at the same x as a row
+/// without one: the cells' clip box sits at the track's left edge, not 52 px in.
+#[test]
+fn dashvis_marker_row_cell_x_matches_axis() {
+    let app = dashboard_at(960.0);
+    synth(
+        &app,
+        &[
+            &[Syn("M, A", 100.0, 190.0, 0), Syn("M, B", 1100.0, 190.0, 0)],
+            &[Syn("N, A", 100.0, 190.0, 0)],
+        ],
+    );
+    let g = bridge(&app);
+    g.set_scroll_width(1300.0);
+    mr_gui::grid_round::refresh_markers(&app);
+    pump_until(&app, "markers", |_| true);
+    let rows = app.global::<GridBridge>().get_rows();
+    assert!(
+        rows.row_data(0).unwrap().marker_kind > 0,
+        "row M shows its marker"
+    );
+    assert_eq!(rows.row_data(1).unwrap().marker_kind, 0, "row N shows none");
+    assert_eq!(
+        cell_named(&app, "M, A").absolute_position().x,
+        cell_named(&app, "N, A").absolute_position().x,
+        "same x with and without the marker"
+    );
+}
+
+/// Dashboard visual regression R2: the Move soon shield image lies inside its box.
+#[test]
+fn dashvis_move_soon_shield_fits_box() {
+    let app = dashboard_at(1440.0);
+    synth(&app, &[&[Syn("S, A", 100.0, 190.0, 0)]]);
+    edit_cell(&app, 0, 0, |c| c.tag_kind = 3);
+    pump_until(&app, "the tag", |_| true);
+    let boxes: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&app, "MoveSoonMark").collect();
+    assert!(!boxes.is_empty(), "a Move soon mark is on screen");
+    let b = boxes[0].clone();
+    let (bp, bs) = (b.absolute_position(), b.size());
+    let image = ElementHandle::find_by_element_type_name(&app, "Image")
+        .find(|i| {
+            let p = i.absolute_position();
+            (p.x - bp.x).abs() < 10.0 && (p.y - bp.y).abs() < 10.0
+        })
+        .unwrap_or_else(|| {
+            let all: Vec<_> = ElementHandle::find_by_element_type_name(&app, "Image")
+                .map(|i| (i.absolute_position(), i.size()))
+                .collect();
+            panic!("the shield image; box {bp:?} {bs:?}; images {all:?}")
+        });
+    let (ip, is) = (image.absolute_position(), image.size());
+    assert!(
+        ip.x >= bp.x - 0.1
+            && ip.y >= bp.y - 0.1
+            && ip.x + is.width <= bp.x + bs.width + 0.1
+            && ip.y + is.height <= bp.y + bs.height + 0.1,
+        "image {ip:?} {is:?} inside box {bp:?} {bs:?}"
+    );
+}
+
+/// Dashboard visual regression I1 (rw#296 review): the shield art is fixed light-on-dark, so the Move soon box keeps
+/// a dark ground in every theme. Paper's Map view is the station map (no grid pill), so the ground is read from
+/// the component's source: it must not follow the theme.
+#[test]
+fn dashvis_move_soon_shield_ground_is_dark_on_paper() {
+    let block = include_str!("../ui/widgets.slint")
+        .split("export component MoveSoonMark")
+        .nth(1)
+        .and_then(|s| s.split("Image {").next())
+        .expect("the mark's source");
+    let ground = block
+        .lines()
+        .find(|l| l.trim_start().starts_with("background:"))
+        .expect("the mark's ground");
+    assert!(
+        ground.trim() == "background: #102a40;",
+        "the shield ground must be the fixed dark #102a40 in every theme, not {ground:?}"
+    );
+}
+
+/// Dashboard visual regression R3: with the edge bar hidden, the timeline panel follows the view buttons at the
+/// page's one 12 px gap, with no empty band between.
+#[test]
+fn dashvis_hidden_edge_bar_leaves_no_band() {
+    let app = dashboard_at(1440.0);
+    let map = by_role(&app, AccessibleRole::Button, "Map, selected")
+        .or_else(|| by_role(&app, AccessibleRole::Button, "Map"))
+        .expect("the Map button");
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .expect("the grid panel");
+    let gap = panel.absolute_position().y - (map.absolute_position().y + map.size().height);
+    assert!(
+        (gap - 12.0).abs() < 0.6,
+        "gap above the panel is 12 px, was {gap}"
+    );
+}

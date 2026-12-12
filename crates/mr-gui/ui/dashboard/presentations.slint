@@ -58,9 +58,9 @@ component EpochMatrix inherits VerticalLayout {
         GridBridge.focus-k = k;
         GridBridge.focus-e = e;
     }
-    EdgeBar {
+    if GridBridge.any-warn && GridBridge.footer.length > root.capacity: EdgeBar {
         info: root.edges;
-        active: GridBridge.any-warn && GridBridge.footer.length > root.capacity;
+        active: true;
         go-left => { root.bring(root.edges.left-i, root.edges.left-k, root.edges.left-e); }
         go-right => { root.bring(root.edges.right-i, root.edges.right-k, root.edges.right-e); }
     }
@@ -236,9 +236,9 @@ export component DashboardPresentation inherits VerticalLayout {
         spacing: Theme.sp-8;
         // Brian 2026-12-04: a warned epoch scrolled out of the track gets an edge indicator on its side.
         property <GridEdgeInfo> edges: GridBridge.x-edges(GridBridge.rows, GridBridge.scroll-x, GridBridge.scroll-x + GridBridge.track-w - 228px);
-        EdgeBar {
+        if GridBridge.any-warn && GridBridge.scroll-width > GridBridge.track-w - 104px: EdgeBar {
             info: parent.edges;
-            active: GridBridge.any-warn && GridBridge.scroll-width > GridBridge.track-w - 104px;
+            active: true;
             go-left => { GridBridge.focus-k = parent.edges.left-k; GridBridge.focus-e = parent.edges.left-e; }
             go-right => { GridBridge.focus-k = parent.edges.right-k; GridBridge.focus-e = parent.edges.right-e; }
         }

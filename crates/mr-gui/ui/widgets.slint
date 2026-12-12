@@ -119,9 +119,12 @@ export component MoveSoonMark inherits Rectangle {
     width: 18px;
     height: 18px;
     border-radius: Theme.r-4;
+    // the shield art is fixed light-on-dark; it needs a dark ground in every theme
     background: #102a40;
     accessible-role: none;
     Image {
+        width: parent.width;
+        height: parent.height;
         source: @image-url("../../../design/assets/small-marks/countdown-clock-shield-amber.svg");
         image-fit: contain;
         accessible-role: none;
