@@ -3304,7 +3304,9 @@ impl CreateModel {
             5 => {
                 self.step_open(4)
                     && !self.other_cards_waits()
-                    && (!self.needs_wallet_sitting() || self.retained_offline_approval().is_some())
+                    && (!self.needs_wallet_sitting()
+                        || (self.retained_offline_approval().is_some()
+                            && !self.offline_approval_changed()))
             }
             6 => self.step_open(5) && self.minted.is_some(),
             _ => false,
@@ -3456,7 +3458,14 @@ impl CreateModel {
         let (primary, mint_secondary, reason) = match q {
             _ if n == self.seat_step() && self.needs_wallet_sitting() => {
                 if self.retained_offline_approval().is_some() {
-                    (Some(next(5)), None, None)
+                    // W2-28 item 4: the changed settings first, then the other-cards question.
+                    let reason = if self.offline_approval_changed() {
+                        Some(sitting::offline::CHANGED_AFTER.to_owned())
+                    } else {
+                        self.other_cards_waits()
+                            .then(|| RF_S4_OTHER_CARDS.to_owned())
+                    };
+                    (Some(next(5)), None, reason)
                 } else {
                     (
                         Some(BarButton {
