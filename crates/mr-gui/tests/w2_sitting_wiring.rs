@@ -2874,3 +2874,19 @@ fn f13_tick_shown_before_export_when_brought() {
         "Export waits on a tick the holder cannot see"
     );
 }
+
+#[test]
+fn f13_brought_after_approval_box_shown_while_waiting() {
+    let (r, _d) = exported();
+    r.create.with_model(&r.app, |m| {
+        let carol = m.build_seeds()[2];
+        assert!(m.set_seed_make(carol, Make::Existing));
+    });
+    settle(&r.app);
+    r.create.with_model(&r.app, |m| {
+        assert!(m.other_cards_asked() && !m.sibling_tick());
+        assert!(m.other_cards_shown(), "asked, unticked, and the box is hidden");
+    });
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
+    assert!(f13_tick_on(&r.app), "the tick is not on screen");
+}
