@@ -6856,3 +6856,47 @@ fn add_and_remove_a_person_after_offline_approval_is_undone() {
     ex.m.import_offline_result(&packet).unwrap();
     assert!(ex.m.minted().is_some());
 }
+
+#[test]
+fn other_edits_after_offline_approval_close_step_5_until_undone() {
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    assert!(ex.m.open_step(ex.m.seat_step()));
+    assert!(ex.m.step_open(5));
+    let eve = ex.m.add_person();
+    assert!(!ex.m.step_open(5), "a kept new person");
+    ex.m.remove_person(eve);
+    assert!(ex.m.step_open(5), "undone");
+    let r = ex.m.add_refuge(Band::Vault).unwrap();
+    assert!(!ex.m.step_open(5), "a kept new refuge");
+    ex.m.remove_refuge(r);
+    assert!(ex.m.step_open(5), "undone");
+    let d = ex.m.people()[0];
+    ex.m.set_name(d, "Renamed");
+    assert!(!ex.m.step_open(5), "a renamed person");
+}
+
+#[test]
+fn edit_after_the_import_does_not_report_a_changed_approval() {
+    let (mut ex, _dir) = offline_rig();
+    let tip = tip_at(200_000, NOW - 600);
+    let v = ex.m.preview_offline_sitting(tip).unwrap();
+    ex.m.accept_offline_preview(&v).unwrap();
+    let a = ex.m.retained_offline_approval().unwrap().clone();
+    let h = handback_for(ex.m.exported_plan().unwrap(), &[], false);
+    let packet = v2_result(&a, &h);
+    assert_eq!(
+        ex.m.import_offline_result(&packet),
+        Err(RESULT_CHECK_ASK.to_owned())
+    );
+    ex.m.confirm_offline_result_check();
+    ex.m.import_offline_result(&packet).unwrap();
+    let carol = seed(ex.c, SeedKind::Heir);
+    assert!(ex.m.set_seed_make(carol, Make::Existing));
+    assert!(
+        !ex.m.offline_approval_changed(),
+        "changed reported after import"
+    );
+}
