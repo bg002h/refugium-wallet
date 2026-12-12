@@ -115,7 +115,7 @@ scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bit
                                                # 31.1.0 or 26.0.0 (CI: the nightly regtest job)
 ```
 
-This table lists the scripts a contributor runs by hand; the rest are CI and test helpers that the workflows in `.github/workflows/` and other scripts call.
+This block lists the scripts a contributor runs to check a change; `scripts/` also holds other CI helpers, design-plan gate scripts and manual drills that it does not list.
 
 Windows: `crates/mr-gui/tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
