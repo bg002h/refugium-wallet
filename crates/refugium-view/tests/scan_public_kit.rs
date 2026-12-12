@@ -141,6 +141,7 @@ fn scan_refuses_held_fields_and_busy_node() {
         digest: String::new(),
         plates: vec![],
         seat_checks: vec![],
+        born: None,
     });
     assert!(m.scan_public_records(&n, SC0).is_err());
     m.release_held();

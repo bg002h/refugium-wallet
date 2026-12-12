@@ -18,6 +18,8 @@ pub struct FinishSource {
     pub keys: Vec<String>,
     /// That Mint's printed lines.
     pub stdout: Vec<String>,
+    /// Walk-create F10: the approval's node tip when every seed was born in the sitting.
+    pub born: Option<refugium_node::node::Tip>,
 }
 
 /// Turn the codec's printed extra-plate label (independent seed or root child)
@@ -90,6 +92,7 @@ pub fn held_inputs(src: &FinishSource) -> Result<HeldInputs, String> {
         digest: src.digest.clone(),
         plates,
         seat_checks: seat_checks(&src.stdout, &src.set_id),
+        born: src.born,
     })
 }
 

@@ -283,7 +283,8 @@ fn create_screens_render_model() {
     // other-cards tick (D24-E24).
     settle(&app);
     assert!(common::shows_line(&app, create::KEY_RECORD_TEXT));
-    assert!(common::shows_line(
+    // DS-14 (walk-create F13): nothing is Brought here, so the question is not asked.
+    assert!(!common::shows_line(
         &app,
         "No other mr1 or md1 card of mine is on these paths"
     ));
@@ -1155,7 +1156,6 @@ fn create_step3_page_on_screen() {
             .reduce(f32::min)
     };
     let first = |ty: &str| of_type(&app, ty).first().map(|e| e.absolute_position().y);
-    let tick = by_role(&app, AccessibleRole::Checkbox, TICK).map(|e| e.absolute_position().y);
     let key_field = |spoken: &str| {
         ElementHandle::find_by_accessible_label(&app, spoken)
             .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
@@ -1175,9 +1175,6 @@ fn create_step3_page_on_screen() {
             "Show details",
             by_role(&app, AccessibleRole::Button, "Show details").map(|e| e.absolute_position().y),
         ),
-        ("Other Refugium cards", top("Other Refugium cards")),
-        ("its text", top(create::OTHER_CARDS_TEXT)),
-        ("the tick", tick),
     ];
     let missing: Vec<&str> = tops
         .iter()
@@ -1233,11 +1230,12 @@ fn create_step3_page_on_screen() {
     if !items.iter().any(|t| t.text == "Key record" && !t.input) {
         failures.push("no field labelled \"Key record\"".to_owned());
     }
-    match items.iter().find(|t| t.text == "Other Refugium cards") {
-        Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
-        other => failures.push(format!("the title's look: {other:?}")),
+    // DS-14 (walk-create F13): the keys are typed by hand, so the other-cards question is not
+    // asked; its layout is checked on a Brought seed (`f13_other_cards_layout_brought_on_screen`).
+    if items.iter().any(|t| t.text == "Other Refugium cards") {
+        failures.push("the other-cards block shown with nothing Brought".to_owned());
     }
-    // The node lost: no Path line, the waiting text, then the other cards last.
+    // The node lost: no Path line, the waiting text.
     sc.clear();
     sc.fail(
         Method::GetNetworkInfo,
@@ -1257,37 +1255,80 @@ fn create_step3_page_on_screen() {
                 .starts_with("The path for each seat's key shows once your node is synced")
         })
         .map(|t| t.rect.1);
-    let title = items
-        .iter()
-        .find(|t| t.text == "Other Refugium cards")
-        .map(|t| t.rect.1);
-    let text = items
-        .iter()
-        .find(|t| t.text == create::OTHER_CARDS_TEXT)
-        .map(|t| t.rect.1);
-    let tick_el = by_role(&app, AccessibleRole::Checkbox, TICK);
-    let tick = tick_el.as_ref().map(|e| e.absolute_position().y);
-    // Nothing of the step below the tick's bottom (its own check mark is
-    // inside it).
-    let tick_bottom = tick_el
-        .as_ref()
-        .map_or(0.0, |e| e.absolute_position().y + e.size().height);
-    match (wait, title, text, tick) {
-        (Some(w), Some(a), Some(c), Some(t)) if w < a && a < c && c < t => {
-            let page = of_type(&app, "RoundPage");
-            let below: Vec<String> = common::text_items(app.window())
-                .into_iter()
-                .filter(|i| {
-                    i.within("Step3") && i.rect.1 > tick_bottom + 0.5 && i.color.alpha() > 0
-                })
-                .map(|i| i.text)
-                .collect();
-            if !below.is_empty() || page.is_empty() {
-                failures.push(format!("below the tick while waiting: {below:?}"));
-            }
-        }
-        other => failures.push(format!("waiting: {other:?}")),
+    if wait.is_none() {
+        failures.push("no waiting text".to_owned());
     }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// DS-14 (walk-create F13), moved here from `create_step3_page_on_screen`: with a seed Brought
+/// (and no approval yet) the "Other Refugium cards" title, its text and the tick stand in that
+/// order, the title in Cinzel 19, and nothing of the step below the tick; also while the node is
+/// lost.
+#[test]
+fn f13_other_cards_layout_brought_on_screen() {
+    use refugium_view::create::menu::seeds::{Make, SeedKind};
+    let sc = script();
+    let app = open_create(&sc);
+    fill_steps_1_and_2(&app);
+    common::kept_create().with_model(&app, |m| {
+        m.keys_by_sitting();
+        let heir = m
+            .build_seeds()
+            .into_iter()
+            .find(|s| s.kind == SeedKind::Heir)
+            .expect("an heir seed");
+        assert!(m.set_seed_make(heir, Make::Existing));
+    });
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    let mut failures = Vec::new();
+    let order = |app: &AppWindow, failures: &mut Vec<String>, when: &str| {
+        let items = common::text_items(app.window());
+        let top = |t: &str| {
+            items
+                .iter()
+                .filter(|i| i.text == t && i.color.alpha() > 0)
+                .map(|i| i.rect.1)
+                .reduce(f32::min)
+        };
+        let tick_el = by_role(app, AccessibleRole::Checkbox, TICK);
+        let tick = tick_el.as_ref().map(|e| e.absolute_position().y);
+        match (
+            top("Other Refugium cards"),
+            top(create::OTHER_CARDS_TEXT),
+            tick,
+        ) {
+            (Some(a), Some(c), Some(t)) if a < c && c < t => {}
+            other => failures.push(format!("{when}: title, text, tick: {other:?}")),
+        }
+        match items.iter().find(|t| t.text == "Other Refugium cards") {
+            Some(t) if t.family.as_deref() == Some("Cinzel") && t.size == Some(19.0) => {}
+            other => failures.push(format!("{when}: the title's look: {other:?}")),
+        }
+        let tick_bottom = tick_el
+            .as_ref()
+            .map_or(0.0, |e| e.absolute_position().y + e.size().height);
+        let below: Vec<String> = items
+            .into_iter()
+            .filter(|i| i.within("Step3") && i.rect.1 > tick_bottom + 0.5 && i.color.alpha() > 0)
+            .map(|i| i.text)
+            .collect();
+        if !below.is_empty() {
+            failures.push(format!("{when}: below the tick: {below:?}"));
+        }
+    };
+    order(&app, &mut failures, "synced");
+    sc.clear();
+    sc.fail(
+        Method::GetNetworkInfo,
+        refugium_node::core::Failure::NoReply,
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert_ne!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    order(&app, &mut failures, "node lost");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -1460,15 +1501,10 @@ fn create_step3_details_on_screen() {
         .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
         .map(|e| e.absolute_position().y + e.size().height)
         .unwrap();
-    let other = plain_texts(&app, "Other Refugium cards")
-        .first()
-        .map(|t| t.rect.1)
-        .unwrap();
     let y = show[0].absolute_position().y;
-    if y < heir_field || y > other {
+    if y < heir_field {
         failures.push(format!(
-            "\"Show details\" at {y}, not between Heir's field ({heir_field}) and Other Refugium \
-             cards ({other})"
+            "\"Show details\" at {y}, above Heir's field ({heir_field})"
         ));
     }
     show[0].invoke_accessible_default_action();

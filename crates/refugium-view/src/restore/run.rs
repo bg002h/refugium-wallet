@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use mr_codec::api::WatchDescriptor;
 use refugium_node::core::{Core, Method};
 use refugium_node::job::{JobEnd, JobRun};
-use refugium_node::node::{Clock, Node, NodeValues, Ticket};
+use refugium_node::node::{Clock, Node, NodeValues, Ticket, Tip};
 use refugium_node::reply::{self, Reply};
 use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
@@ -81,9 +81,42 @@ pub struct RunCall {
     /// Whether item 3 shows the wallet-file screen before a creation.
     pub(crate) screen: bool,
     pub(crate) resume: Resume,
+    /// Walk-create F10: where an import (item 6) and its item 7 passes start, when every
+    /// seed was born in the sitting; `None`: the whole chain.
+    pub(crate) scan_from: Option<ScanFrom>,
     /// Set by Cancel while a scan record write waits for the lock (erratum
     /// D24-E10).
     pub(crate) cancel: Arc<AtomicBool>,
+}
+
+/// Walk-create F10 (Brian 2026-12-11): the margin before the approval's node median time,
+/// and before its height, that an import and its passes also scan (reorgs, Core's own
+/// 2-hour window comes on top).
+pub const BORN_MARGIN_SECS: u64 = 86_400;
+/// As [`BORN_MARGIN_SECS`], in blocks.
+pub const BORN_MARGIN_BLOCKS: u64 = 144;
+
+/// Where a born-in-sitting import starts: `importdescriptors`' `timestamp` and the
+/// `start_height` of item 7's passes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScanFrom {
+    /// `importdescriptors`' `timestamp`.
+    pub time: u64,
+    /// Each item 7 pass's `start_height`.
+    pub height: u64,
+}
+
+/// The scan start for a born-in-sitting card: `None` (the whole chain) without one, without a
+/// session tip, or when the approval's reference is past this node's tip.
+pub(crate) fn scan_from(born: Option<Tip>, tip: Option<Tip>) -> Option<ScanFrom> {
+    let (b, t) = (born?, tip?);
+    if b.blocks > t.blocks || b.mediantime > t.mediantime {
+        return None;
+    }
+    Some(ScanFrom {
+        time: b.mediantime.saturating_sub(BORN_MARGIN_SECS),
+        height: b.blocks.saturating_sub(BORN_MARGIN_BLOCKS),
+    })
 }
 
 impl RunCall {
@@ -310,8 +343,10 @@ impl Steps<'_, '_> {
     /// `rescanblockchain` with no arguments: its `stop_height`, `None` when
     /// null or absent ("May be null in rare cases if there was a reorg",
     /// Core 26.0 and 31.1 help).
-    fn rescan_pass(&mut self) -> Step<Option<u64>> {
-        let raw = self.call(true, Method::RescanBlockchain, vec![])?;
+    /// Walk-create F10: `start`, when given, is its `start_height`.
+    fn rescan_pass(&mut self, start: Option<u64>) -> Step<Option<u64>> {
+        let params = start.map(|h| vec![json!(h)]).unwrap_or_default();
+        let raw = self.call(true, Method::RescanBlockchain, params)?;
         Ok(value(&raw).and_then(|v| v.get("stop_height").and_then(Value::as_u64)))
     }
 
@@ -407,8 +442,13 @@ impl Steps<'_, '_> {
             let objects: Vec<Value> = batch
                 .iter()
                 .map(|w| {
-                    serde_json::from_str(&mr_codec::export::import_object(&w.descriptor))
-                        .unwrap_or(Value::Null)
+                    let mut o: Value =
+                        serde_json::from_str(&mr_codec::export::import_object(&w.descriptor))
+                            .unwrap_or(Value::Null);
+                    if let (Some(s), Some(m)) = (self.call.scan_from, o.as_object_mut()) {
+                        m.insert("timestamp".to_owned(), json!(s.time));
+                    }
+                    o
                 })
                 .collect();
             let raw = self.call(true, Method::ImportDescriptors, vec![Value::Array(objects)])?;
@@ -442,6 +482,7 @@ impl Steps<'_, '_> {
     /// `lastprocessedblock` height of the `getwalletinfo` after it, and the
     /// last `getwalletinfo` shows `scanning` false.
     fn item_7(&mut self, before: u64, stop: Option<Option<u64>>) -> Step<bool> {
+        let import = stop.is_none();
         let mut before = before;
         let mut stop = stop;
         let mut evidence = true;
@@ -454,7 +495,13 @@ impl Steps<'_, '_> {
                 break;
             }
             (self.report)(Progress::ScanningAgain);
-            stop = Some(self.rescan_pass()?);
+            // Walk-create F10: after a born-in-sitting import (item 6; item 5c gives a `stop`), each
+            // pass starts at the scan-from height when this wallet has processed that far.
+            let start = match (import, self.call.scan_from, last_processed(&info)) {
+                (true, Some(s), Some(h)) if s.height <= h => Some(s.height),
+                _ => None,
+            };
+            stop = Some(self.rescan_pass(start)?);
             before = last;
             (last, info) = self.txcount_info()?;
         }
@@ -541,7 +588,7 @@ impl Steps<'_, '_> {
             let before = self.txcount()?;
             self.pending_start(true)?;
             (self.report)(Progress::Rescan);
-            let stop = self.rescan_pass()?;
+            let stop = self.rescan_pass(None)?;
             let evidence = self.item_7(before, Some(stop))?;
             return Ok(self.scan_ended(evidence));
         }

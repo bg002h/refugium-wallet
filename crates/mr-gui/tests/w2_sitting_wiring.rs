@@ -2484,7 +2484,7 @@ fn write_result(r: &Rig) -> serde_json::Value {
     packet
 }
 
-/// RC-5: the sitting ran elsewhere (no local start): the ticks show while the sitting runs,
+/// RC-5: the sitting ran elsewhere (no local start): the first-word ticks show while the sitting runs,
 /// the watch reads the result by itself, shows its result check and one button; no typed field.
 #[test]
 fn w2_wire_rc5_result_check_is_compared_not_typed() {
@@ -2505,10 +2505,9 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
         .invoke_navigate(Route::CreateSetup);
     settle(&r.app);
     assert!(
-        common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
-        "the other-cards tick shows before the result is there"
+        !common::has_label(&r.app, refugium_view::create::SIBLING_TICK),
+        "the other-cards tick is not asked with nothing Brought (DS-14, walk-create F13)"
     );
-    b.invoke_set_sibling(true);
     for word in b.get_first_words().iter() {
         b.invoke_toggle_first_word(word.letter);
     }
@@ -2817,4 +2816,80 @@ fn w2_wire_rc12_an_open_local_terminal_does_not_vouch_for_a_result() {
         !dirs[1].0.join("term.done").exists(),
         "the terminal was still open when the result was read"
     );
+}
+
+// ---- walk-create F13 rows ----
+const F13_TICK: &str = "No other mr1 or md1 card of mine is on these paths";
+
+fn f13_tick_on(app: &AppWindow) -> bool {
+    app.global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(app);
+    common::has_label(app, F13_TICK)
+}
+
+/// F13 RED: every seed drawn or grown, approval made (sitting launched): the box is not shown.
+#[test]
+fn f13_no_tick_after_approval_when_nothing_brought() {
+    let (r, _d) = exported();
+    let b = r.app.global::<CreateBridge>();
+    assert!(b.get_offline_return(), "the approval is held");
+    r.create.with_model(&r.app, |m| {
+        assert!(!m.other_cards_asked(), "nothing is Brought")
+    });
+    let mut shown = Vec::new();
+    for n in [4, 5] {
+        b.invoke_open_step(n);
+        let on = f13_tick_on(&r.app);
+        if on {
+            shown.push(n);
+        }
+    }
+    assert!(
+        shown.is_empty(),
+        "the other-cards tick was shown at steps {shown:?} with no seed Brought"
+    );
+}
+
+/// F13 probe: a Brought seed at the seat step, before Export: the holder can reach the tick
+/// that Export waits on.
+#[test]
+fn f13_tick_shown_before_export_when_brought() {
+    let r = with_carol_brought(Platform::Other);
+    let b = r.app.global::<CreateBridge>();
+    r.create.with_model(&r.app, |m| {
+        assert!(m.other_cards_asked(), "a seed is Brought")
+    });
+    let seat = r.create.with_model(&r.app, |m| m.seat_step());
+    assert!(b.invoke_open_step(seat as i32));
+    settle(&r.app);
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        "The sitting waits for your answer about other cards (step 4).",
+        "Export waits on the tick"
+    );
+    assert!(!b.get_bar_primary_enabled());
+    assert!(
+        f13_tick_on(&r.app),
+        "Export waits on a tick the holder cannot see"
+    );
+}
+
+#[test]
+fn f13_brought_after_approval_box_shown_while_waiting() {
+    let (r, _d) = exported();
+    r.create.with_model(&r.app, |m| {
+        let carol = m.build_seeds()[2];
+        assert!(m.set_seed_make(carol, Make::Existing));
+    });
+    settle(&r.app);
+    r.create.with_model(&r.app, |m| {
+        assert!(m.other_cards_asked() && !m.sibling_tick());
+        assert!(
+            m.other_cards_shown(),
+            "asked, unticked, and the box is hidden"
+        );
+    });
+    assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
+    assert!(f13_tick_on(&r.app), "the tick is not on screen");
 }

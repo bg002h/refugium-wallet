@@ -2090,6 +2090,15 @@ impl CreateModel {
         self.entry == Entry::BuildMyOwn && self.any_make(|m| m == menu::seeds::Make::Existing)
     }
 
+    /// DS-14 (walk-create F13): "Other Refugium cards" shows only while the question is asked and
+    /// no approval holds its answer; a seed drawn or grown in the sitting cannot already be on
+    /// another card's paths, and the import never asks it.
+    pub fn other_cards_shown(&self) -> bool {
+        self.other_cards_asked()
+            && (self.retained_offline_approval().is_none() || !self.sibling)
+            && self.minted.is_none()
+    }
+
     /// RF-S4: the question is asked and the tick is not set.
     fn other_cards_waits(&self) -> bool {
         self.other_cards_asked() && !self.sibling
@@ -4330,6 +4339,7 @@ impl CreateModel {
             set_id: m.view.set_id.clone(),
             keys: m.keys.clone(),
             stdout: m.stdout.clone(),
+            born: self.born_in_sitting(),
         })
     }
 
