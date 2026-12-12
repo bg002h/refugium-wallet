@@ -119,7 +119,8 @@ export component MoveSoonMark inherits Rectangle {
     width: 18px;
     height: 18px;
     border-radius: Theme.r-4;
-    background: Theme.nav-active;
+    // the shield art is fixed light-on-dark; it needs a dark ground in every theme
+    background: #102a40;
     accessible-role: none;
     Image {
         width: parent.width;
