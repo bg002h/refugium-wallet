@@ -22,7 +22,7 @@ to the shared Refugium architecture guide.
 - Logo concept: [design/assets/refugium-logo-concept.png](design/assets/refugium-logo-concept.png)
 
 Private until ready. The intended product serves mainnet cold storage; the
-connected workflow in this design branch supports Signet and Testnet4.
+connected workflow currently supports Signet and Testnet4.
 
 The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
 `mr-gui --network testnet4`. Each window uses its selected chain throughout
@@ -114,6 +114,8 @@ scripts/ci-fetch.sh [--nix]                    # CI: the one online, credentiale
 scripts/regtest.sh <core-bin-dir>              # the ignored regtest rows on Bitcoin Core
                                                # 31.1.0 or 26.0.0 (CI: the nightly regtest job)
 ```
+
+This table lists the scripts a contributor runs by hand; the rest are CI and test helpers that the workflows in `.github/workflows/` and other scripts call.
 
 Windows: `crates/mr-gui/tests/launcher_windows.rs` drives the real `MessageBoxW` (read back
 through a debug-only hook) and G-5a's three console cases. CI runs it natively on
