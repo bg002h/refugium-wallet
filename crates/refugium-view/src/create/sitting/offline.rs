@@ -96,7 +96,16 @@ pub fn check_sitting_receipt(
     }
     // Items 0..n-1: one per inventory item, with its kit and label.
     for (i, (item, t)) in items.iter().zip(&triples).enumerate() {
-        if item["index"] != json!(i) || item["kit"] != t[0] || item["label"] != t[1] {
+        // A printed item's read-back may be skipped only for a public string of the inventory
+        // (mr1, mk1, md1): the receipt's own `kind` is not trusted for it.
+        let public = ["mr1", "mk1", "md1"]
+            .iter()
+            .any(|p| t[2].as_str().is_some_and(|v| v.starts_with(p)));
+        if item["index"] != json!(i)
+            || item["kit"] != t[0]
+            || item["label"] != t[1]
+            || (item["state"] == PRINTED && !public)
+        {
             return wrong();
         }
     }

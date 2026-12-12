@@ -6983,7 +6983,10 @@ fn rv_import_printed_not_read_back_kind_from_inventory() {
     let (mut ex, _d, a, h) = b_rig();
     let file = v2_result(&a, &h);
     let items = file["receipt"]["items"].as_array().unwrap().clone();
-    let seed = items.iter().position(|i| i["kind"] == "seed").expect("a seed item");
+    let seed = items
+        .iter()
+        .position(|i| i["kind"] == "seed")
+        .expect("a seed item");
     let mut bad = file.clone();
     bad["receipt"]["items"][seed]["kind"] = serde_json::json!("mr1");
     bad["receipt"]["items"][seed]["state"] = serde_json::json!("printed-not-read-back");
