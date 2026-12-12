@@ -4156,6 +4156,26 @@ fn dashvis_move_soon_shield_fits_box() {
     );
 }
 
+/// Dashboard visual regression I1 (rw#296 review): the shield art is fixed light-on-dark, so the Move soon box keeps
+/// a dark ground in every theme. Paper's Map view is the station map (no grid pill), so the ground is read from
+/// the component's source: it must not follow the theme.
+#[test]
+fn dashvis_move_soon_shield_ground_is_dark_on_paper() {
+    let block = include_str!("../ui/widgets.slint")
+        .split("export component MoveSoonMark")
+        .nth(1)
+        .and_then(|s| s.split("Image {").next())
+        .expect("the mark's source");
+    let ground = block
+        .lines()
+        .find(|l| l.trim_start().starts_with("background:"))
+        .expect("the mark's ground");
+    assert!(
+        ground.trim() == "background: #102a40;",
+        "the shield ground must be the fixed dark #102a40 in every theme, not {ground:?}"
+    );
+}
+
 /// Dashboard visual regression R3: with the edge bar hidden, the timeline panel follows the view buttons at the
 /// page's one 12 px gap, with no empty band between.
 #[test]
