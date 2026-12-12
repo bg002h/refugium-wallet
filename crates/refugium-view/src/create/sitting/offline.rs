@@ -883,6 +883,30 @@ impl CreateModel {
         self.sitting.exported.as_ref()?.approval.as_ref()
     }
 
+    /// Walk-create F10 (Brian 2026-12-11, "not born in same sitting"): the node's tip at the
+    /// approval when the Minted card came from this approval's sitting and every seed of it was
+    /// born there (no `make existing` key, no `record-seed` block, no brought phone wallet).
+    /// `None` otherwise, and when the approval holds no node value (a typed reference alone).
+    pub fn born_in_sitting(&self) -> Option<Tip> {
+        self.minted.as_ref()?;
+        self.sitting.read.as_ref()?;
+        let a = self.retained_offline_approval()?;
+        let p = plan::parse(a["plan"].as_str()?.as_bytes()).ok()?;
+        let born = p
+            .keys
+            .iter()
+            .all(|k| matches!(k.make, plan::Make::Draws | plan::Make::GrownRoot(_)))
+            && p.records.is_empty()
+            && !matches!(
+                p.hot.as_ref().map(|h| &h.parent),
+                Some(plan::HotParent::Brought { .. })
+            );
+        if !born {
+            return None;
+        }
+        chain_ref_of(a)?.node
+    }
+
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`, as mr-gui passes it to the
     /// sitting): mr-sitting marks there the result it delivered on this computer, and the import
     /// takes a marked result at the return path with no comparison (one computer, one source).
