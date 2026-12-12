@@ -2885,7 +2885,10 @@ fn f13_brought_after_approval_box_shown_while_waiting() {
     settle(&r.app);
     r.create.with_model(&r.app, |m| {
         assert!(m.other_cards_asked() && !m.sibling_tick());
-        assert!(m.other_cards_shown(), "asked, unticked, and the box is hidden");
+        assert!(
+            m.other_cards_shown(),
+            "asked, unticked, and the box is hidden"
+        );
     });
     assert!(r.app.global::<CreateBridge>().invoke_open_step(4));
     assert!(f13_tick_on(&r.app), "the tick is not on screen");
