@@ -4111,7 +4111,10 @@ fn dashvis_marker_row_cell_x_matches_axis() {
     mr_gui::grid_round::refresh_markers(&app);
     pump_until(&app, "markers", |_| true);
     let rows = app.global::<GridBridge>().get_rows();
-    assert!(rows.row_data(0).unwrap().marker_kind > 0, "row M shows its marker");
+    assert!(
+        rows.row_data(0).unwrap().marker_kind > 0,
+        "row M shows its marker"
+    );
     assert_eq!(rows.row_data(1).unwrap().marker_kind, 0, "row N shows none");
     assert_eq!(
         cell_named(&app, "M, A").absolute_position().x,
@@ -4165,5 +4168,8 @@ fn dashvis_hidden_edge_bar_leaves_no_band() {
         .next()
         .expect("the grid panel");
     let gap = panel.absolute_position().y - (map.absolute_position().y + map.size().height);
-    assert!((gap - 12.0).abs() < 0.6, "gap above the panel is 12 px, was {gap}");
+    assert!(
+        (gap - 12.0).abs() < 0.6,
+        "gap above the panel is 12 px, was {gap}"
+    );
 }
