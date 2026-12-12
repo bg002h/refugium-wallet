@@ -244,7 +244,7 @@ fn chain_ref_of(a: &Value) -> Option<ChainRef> {
 }
 
 pub(super) const HELD_EXPORT: &str = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
-const CHANGED_AFTER: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
+pub(in crate::create) const CHANGED_AFTER: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
 const NOTHING_TO_SET_ASIDE: &str = "There is no pending approval to set aside.";
 
 // A transfer folder may already contain an interrupted copy. Reuse only identical regular files.
@@ -883,6 +883,35 @@ impl CreateModel {
         self.sitting.exported.as_ref()?.approval.as_ref()
     }
 
+    /// The import's RF-G8 test: the settings differ from approval `a`. Compared are the approved
+    /// `configuration` and consents; the other-cards tick (the returning creator's answer, which
+    /// the import takes from this model) and the three id counters (they allocate ids and set no
+    /// wallet setting) are taken from `a`, so adding and removing a person, refuge or path is undone.
+    fn settings_differ(&self, a: &Value) -> Result<bool, String> {
+        let approved = &a["configuration"];
+        let mut c = self.approval_configuration()?;
+        c["sibling"] = approved["sibling"].clone();
+        c["people"]["next_id"] = approved["people"]["next_id"].clone();
+        c["plane"]["next_id"] = approved["plane"]["next_id"].clone();
+        c["plane"]["next_path"] = approved["plane"]["next_path"].clone();
+        Ok(c != *approved || json!(self.consents) != a["consents"])
+    }
+
+    /// W2-28 item 4: an approval is held and not imported, and the settings changed since (the
+    /// import would refuse with RF-G8). Step 5 stays closed meanwhile.
+    pub fn offline_approval_changed(&self) -> bool {
+        let Some(e) = self.sitting.exported.as_ref() else {
+            return false;
+        };
+        let Some(a) = e.approval.as_ref() else {
+            return false;
+        };
+        e.accepted.is_none()
+            && self.minted.is_none()
+            && self.sitting.read.is_none()
+            && self.settings_differ(a).unwrap_or(true)
+    }
+
     /// Walk-create F10 (Brian 2026-12-11, "not born in same sitting"): the node's tip at the
     /// approval when the Minted card came from this approval's sitting and every seed of it was
     /// born there (no `make existing` key, no `record-seed` block, no brought phone wallet).
@@ -1284,13 +1313,7 @@ impl CreateModel {
         self.sitting.pending = None;
         // Acknowledgments belong to the returning creator. All policy and key fields
         // still have to match the exact approved draft.
-        let mut configuration = self.approval_configuration()?;
-        configuration["sibling"] = a["configuration"]["sibling"].clone();
-        if self.minted.is_some()
-            || self.sitting.read.is_some()
-            || configuration != a["configuration"]
-            || json!(self.consents) != a["consents"]
-        {
+        if self.minted.is_some() || self.sitting.read.is_some() || self.settings_differ(a)? {
             return Err(RF_G8.into());
         }
         let (mut next, expected, kits) =

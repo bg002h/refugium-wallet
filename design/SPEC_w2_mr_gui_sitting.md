@@ -1231,7 +1231,11 @@ section of this spec describes. Where it differs from W2-10 or W2-9, this sectio
    after the approval was made. Undo the change to use that approval again, or set the approval
    aside first; backups already made from it could then not be imported." Export of a changed plan
    is refused with the same advice while the approval is pending; an unchanged plan exports as
-   before. A new approval needs the explicit action of item 3.
+   before. While the settings differ from the approval by the import's test (its configuration
+   and consents, with the other-cards tick and the id counters taken from the approval, so an
+   added and removed person, refuge or path is undone), step 5 does not open and the seat step's
+   "Continue to Sitting" is disabled with the preview's text above as its reason, before the
+   other-cards reason (architect 2026-12-11). A new approval needs the explicit action of item 3.
 5. **The creator photo is its own status.** A verified creator recovery photo (the receipt of
    W2-10's creator check) shows "Creator recovery photo verified" and marks no plate: W2-V-01 and
    Receive's W2-V-07 stay for every plate not read back by a verify code or the holder's word.
@@ -1253,7 +1257,9 @@ Rows: `retained_offline_approval_keeps_its_tip_and_locks`, `retained_offline_app
 `typed_height_and_date_that_disagree_ask_if_it_is_a_typing_mistake`, `typed_values_that_fit_the_node_do_not_ask`,
 `approval_records_where_the_chain_reference_came_from`, `edit_after_offline_approval_does_not_silently_drop_it`,
 `edit_after_offline_approval_refuses_the_import_until_it_is_undone`, `edit_after_offline_approval_needs_the_explicit_action_for_a_new_one`,
+`edit_after_offline_approval_closes_step_5_with_the_reason`, `other_cards_tick_after_offline_approval_keeps_step_5`,
+`held_offline_approval_untick_names_the_other_cards_question`, `add_and_remove_a_person_after_offline_approval_is_undone`,
 `creator_photo_status_asks_once_for_another_backup_check`, `creator_photo_receipt_clears_only_the_matching_wallet_recovery_prompts`
 (all `crates/refugium-view/tests/w2_sitting.rs`); `catalog_heir_deadline_at_or_below_the_tip_is_refused`,
 `catalog_heir_deadline_within_144_blocks_of_the_tip_warns`, `catalog_heir_deadline_at_the_tip_is_refused_at_the_offline_approval`,
-`walkthrough_catalog_edit_keeps_the_offline_approval_and_refuses_a_new_one` (`crates/refugium-view/tests/create_menu.rs`).
+`walkthrough_catalog_edit_keeps_the_offline_approval_and_refuses_a_new_one` (`crates/refugium-view/tests/create_menu.rs`); `brought_after_approval_closes_step_5_until_undone` (`crates/mr-gui/tests/w2_sitting_wiring.rs`).
