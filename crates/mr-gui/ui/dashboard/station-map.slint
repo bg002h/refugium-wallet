@@ -100,9 +100,9 @@ export component StationMap inherits VerticalLayout {
             if GridBridge.tip-x >= 0px: Note { x: root.axis(GridBridge.tip-x); width: 65px; text: "Today"; color: Theme.amber; vertical-alignment: center; }
         }
     }
-    EdgeBar {
+    if GridBridge.any-warn && root.full > root.track + 1px: EdgeBar {
         info: root.edges;
-        active: GridBridge.any-warn && root.full > root.track + 1px;
+        active: true;
         go-left => { GridBridge.focus-k = root.edges.left-k; GridBridge.focus-e = root.edges.left-e; }
         go-right => { GridBridge.focus-k = root.edges.right-k; GridBridge.focus-e = root.edges.right-e; }
     }
