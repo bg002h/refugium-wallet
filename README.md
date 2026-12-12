@@ -14,8 +14,8 @@ remain separate planned work.
 Process: brainstorm, spec, plan, then code.
 
 Developers and new agents should start with [AGENTS.md](AGENTS.md), which routes
-to the shared Refugium architecture guide, exact source/consumer revisions and
-an onboarding prompt.
+to [CLAUDE.md](CLAUDE.md) (this repository's rules, gates and known hazards) and
+to the shared Refugium architecture guide.
 
 - UI spec (draft): [design/SPEC_ui_refugium_wallet.md](design/SPEC_ui_refugium_wallet.md)
 - Mockups (sample data): https://claude.ai/artifact/QxUR3e8JftLsjoyyL2pE74
