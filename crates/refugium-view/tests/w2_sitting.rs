@@ -6930,6 +6930,38 @@ fn rv_import_printed_not_read_back_public_item() {
     ok["receipt"]["items"][public]["copies"] = serde_json::json!([]);
     try_import(&mut ex.m, &ok).unwrap();
     assert!(ex.m.minted().is_some());
+    // Every accepted kind (s2 I-1): mr1, mk1 from the inventory; md1 and label as SI-7b items.
+    for kind in ["mr1", "mk1", "md1", "label"] {
+        let (mut ex, _d, a, h) = b_rig();
+        let mut f = v2_result(&a, &h);
+        let arr = f["receipt"]["items"].as_array().unwrap().clone();
+        if kind == "mr1" || kind == "mk1" {
+            let Some(p) = arr.iter().position(|i| i["kind"] == kind) else {
+                continue;
+            };
+            f["receipt"]["items"][p]["state"] = serde_json::json!("printed-not-read-back");
+            f["receipt"]["items"][p]["copies"] = serde_json::json!([]);
+        } else {
+            let n = arr.len();
+            f["receipt"]["seeds"] = serde_json::json!([{"letter":"root N"}]);
+            f["receipt"]["items"].as_array_mut().unwrap().push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":kind,"state":"printed-not-read-back","copies":[]}));
+        }
+        assert!(try_import(&mut ex.m, &f).is_ok(), "PRINTED {kind} refused");
+    }
+    // A skipped receipt (s2 I-2): one PRINTED public item among skipped ones is still RF-G4.
+    let (mut ex2, _d2, a2, h2) = b_rig();
+    let mut mixed = v2_result(&a2, &h2);
+    mixed["receipt"]["test_network_skip"] = serde_json::json!(true);
+    for i in mixed["receipt"]["items"].as_array_mut().unwrap() {
+        i["state"] = serde_json::json!("skipped-test-network");
+        i["copies"] = serde_json::json!([]);
+    }
+    mixed["receipt"]["items"][public]["state"] = serde_json::json!("printed-not-read-back");
+    assert_eq!(
+        ex2.m.import_offline_result(&mixed),
+        Err(RF_G4.to_owned()),
+        "PRINTED in a skipped receipt"
+    );
     let kits: std::collections::BTreeSet<&str> =
         items.iter().map(|i| i["kit"].as_str().unwrap()).collect();
     assert_eq!(
@@ -6942,6 +6974,26 @@ fn rv_import_printed_not_read_back_public_item() {
             items[public]["label"].as_str().unwrap()
         ))
     );
+}
+
+/// BW 4.4 (walk-qr3 W7, rw#299 s1 I1): the receipt's own `kind` is not trusted for an inventory
+/// item; a seed item labelled mr1 with PRINTED is RF-G4 and nothing is imported.
+#[test]
+fn rv_import_printed_not_read_back_kind_from_inventory() {
+    let (mut ex, _d, a, h) = b_rig();
+    let file = v2_result(&a, &h);
+    let items = file["receipt"]["items"].as_array().unwrap().clone();
+    let seed = items.iter().position(|i| i["kind"] == "seed").expect("a seed item");
+    let mut bad = file.clone();
+    bad["receipt"]["items"][seed]["kind"] = serde_json::json!("mr1");
+    bad["receipt"]["items"][seed]["state"] = serde_json::json!("printed-not-read-back");
+    bad["receipt"]["items"][seed]["copies"] = serde_json::json!([]);
+    assert_eq!(
+        try_import(&mut ex.m, &bad).err(),
+        Some(RF_G4.to_owned()),
+        "a seed inventory item relabelled mr1 was taken"
+    );
+    assert!(ex.m.minted().is_none(), "something was imported");
 }
 
 /// BW 4.1 `receipt_states` (D28, architect-skip-capability-1212): the approval names the receipt
