@@ -266,7 +266,7 @@ class Walk:
             (r"Paper or steel\? Press Enter for paper", enter),
             (r"Press Enter when the backup is done", shown),
             (r"written correctly\? y = yes", yes),
-            (r"type (?:it|its \d+ words) from the paper(?: or steel)?, not from memory", typed),
+            (r"type (?:it|its \d+ words)\s+from\s+the\s+paper(?:\s+or\s+steel)?,\s+not\s+from\s+memory", typed),
             (r"its passphrase, as .{0,40} types it to sign", enter),
             (r"Type seed [A-Z]'s passphrase again", enter),
             (r"type or scan the strings of", scanned),
