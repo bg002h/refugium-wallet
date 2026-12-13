@@ -212,7 +212,7 @@ class Walk:
             p.keys("Enter")
 
         def typed(t):
-            key = re.findall(r"check (seed [A-Z]|root \d+)'s plate", t)
+            key = re.findall(r"(?i:check) (seed [A-Z]|root \d+)(?:'s plate| from its backup)", t)
             named = key[-1] if key else self.last_plate
             if named not in self.plates:
                 self.fail(f"asked to type {named}'s plate, which was never shown on screen")
@@ -266,7 +266,7 @@ class Walk:
             (r"Paper or steel\? Press Enter for paper", enter),
             (r"Press Enter when the backup is done", shown),
             (r"written correctly\? y = yes", yes),
-            (r"type it from the paper, not from memory", typed),
+            (r"type (?:it|its \d+ words)\s+from\s+the\s+paper(?:\s+or\s+steel)?,\s+not\s+from\s+memory", typed),
             (r"its passphrase, as .{0,40} types it to sign", enter),
             (r"Type seed [A-Z]'s passphrase again", enter),
             (r"type or scan the strings of", scanned),

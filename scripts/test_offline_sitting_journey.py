@@ -77,5 +77,68 @@ class ScannedTests(unittest.TestCase):
         self.assertEqual(pane.pastes, [VALUE])
 
 
+# The r2 seed read-back screen of mr-sitting at mr master 29175c64 (walk-qr3 W6, mr#306).
+SEED_FORM = [
+    "Check seed C from its backup",
+    "Use SEED C. Scan its ms1 or CompactSeedQR (hex scanner, or type raw12/raw24",
+    "for binary). Or type its 24 words from the paper or steel, not from memory.",
+    "Seed words or ms1",
+    "Finish with an empty line. If the scanner sends Enter, press Enter once",
+    "more.",
+    "Then mr-sitting asks the passphrase of seed C",
+]
+WORDS = "abandon " * 23 + "art"
+
+
+class EchoPane:
+    """A terminal that shows the seed form until a line is typed, then the match."""
+
+    def __init__(self):
+        self.pastes = []
+
+    def paste(self, text):
+        self.pastes.append(text)
+
+    def keys(self, k):
+        pass
+
+    def lines(self):
+        if self.pastes:
+            return ["seed C's backup MATCHED"]
+        return list(SEED_FORM)
+
+
+class SeedFormTests(unittest.TestCase):
+    def answer(self, lines, plates, last="seed C"):
+        pane = EchoPane()
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        walk.plates = plates
+        walk.last_plate = last
+        self.assertTrue(walk.answer(lines), "the seed read-back screen has no known prompt")
+        return pane
+
+    def test_rw_nightly_1213_seed_form_is_a_known_prompt(self):
+        """Nightly 2026-12-13: mr-sitting's r2 seed form (W6) was 'no known prompt for 30 seconds'."""
+        pane = self.answer(SEED_FORM, {"seed C": WORDS})
+        self.assertEqual(pane.pastes, [WORDS + "\n"])
+
+    def test_rw_nightly_1213_seed_form_names_the_plate_it_checks(self):
+        """The title names the plate: type that one, not the last one shown."""
+        pane = self.answer(SEED_FORM, {"seed C": WORDS, "seed D": "zoo " * 24}, last="seed D")
+        self.assertEqual(pane.pastes, [WORDS + "\n"])
+
+    def test_rw_nightly_1213_seed_form_known_when_the_sentence_wraps_at_another_word(self):
+        """A narrower terminal wraps 'not from memory' elsewhere (the local walk of 1213, root 1)."""
+        wrapped = [
+            "Check root 1 from its backup",
+            "Use KEEP; DO NOT LOAD. Scan its ms1 or CompactSeedQR (hex scanner, or type",
+            "raw12/raw24 for binary). Or type its 24 words from the paper or steel, not",
+            "from memory.",
+            "Seed words or ms1",
+        ]
+        pane = self.answer(wrapped, {"root 1": WORDS}, last="root 1")
+        self.assertEqual(pane.pastes, [WORDS + "\n"])
+
+
 if __name__ == "__main__":
     unittest.main()
