@@ -127,6 +127,18 @@ class SeedFormTests(unittest.TestCase):
         pane = self.answer(SEED_FORM, {"seed C": WORDS, "seed D": "zoo " * 24}, last="seed D")
         self.assertEqual(pane.pastes, [WORDS + "\n"])
 
+    def test_rw_nightly_1213_seed_form_known_when_the_sentence_wraps_at_another_word(self):
+        """A narrower terminal wraps 'not from memory' elsewhere (the local walk of 1213, root 1)."""
+        wrapped = [
+            "Check root 1 from its backup",
+            "Use KEEP; DO NOT LOAD. Scan its ms1 or CompactSeedQR (hex scanner, or type",
+            "raw12/raw24 for binary). Or type its 24 words from the paper or steel, not",
+            "from memory.",
+            "Seed words or ms1",
+        ]
+        pane = self.answer(wrapped, {"root 1": WORDS}, last="root 1")
+        self.assertEqual(pane.pastes, [WORDS + "\n"])
+
 
 if __name__ == "__main__":
     unittest.main()
