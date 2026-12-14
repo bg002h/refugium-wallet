@@ -3381,10 +3381,22 @@ fn rate_two_coins_line(label_paths: &str, second_matches: bool) -> String {
     p.inputs[1].witness_utxo.as_mut().unwrap().script_pubkey = second;
     script_funded_psbt(&sc, "0.00000364", 1, &p.serialize());
     script_decode_weight(&sc, &outputs, &inputs, "0.00000364", None);
-    build(&mut s, &b, &m, &mut node, &sc, &Constructed::address(change_addr)).unwrap();
+    build(
+        &mut s,
+        &b,
+        &m,
+        &mut node,
+        &sc,
+        &Constructed::address(change_addr),
+    )
+    .unwrap();
     let v = view(&s, &b, &m, &node);
     let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
-    r.lines.iter().find(|l| l.starts_with("Fee: ")).cloned().unwrap()
+    r.lines
+        .iter()
+        .find(|l| l.starts_with("Fee: "))
+        .cloned()
+        .unwrap()
 }
 
 /// RW-04 with several inputs: one input whose `desc` is for another coin hides the rate;
