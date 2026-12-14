@@ -23,6 +23,10 @@ missing_docs = "warn"
 # graph; the feature is additive.
 serde_json = { version = "1.0.151", features = ["raw_value"] }
 
+[target.'cfg(unix)'.dependencies]
+# Open the selected cookie without waiting for another process on a FIFO.
+libc = "0.2"
+
 [features]
 # PMD-1: the Regtest network value, for the regtest rows only. No Cargo.toml
 # enables it; only scripts/regtest.sh does, on its command line.

@@ -2,6 +2,7 @@
 //! "Cookie file").
 
 use std::fmt;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::core::Failure;
@@ -29,9 +30,39 @@ impl fmt::Debug for Cookie {
     }
 }
 
-/// Read the cookie file: its first line, as Core's own clients read it.
-pub fn read(path: &Path) -> std::io::Result<Cookie> {
-    let text = std::fs::read_to_string(path)?;
+/// Read the first line of a regular cookie file no larger than 4 KiB.
+pub fn read(path: &Path) -> io::Result<Cookie> {
+    const LIMIT: u64 = 4096;
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        // A FIFO would otherwise wait for a writer before we can inspect its type.
+        options.custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY);
+    }
+    let file = options.open(path)?;
+    let meta = file.metadata()?;
+    // Keep the system's folder error for U1a.
+    #[cfg(unix)]
+    if meta.is_dir() {
+        return Err(io::Error::from_raw_os_error(libc::EISDIR));
+    }
+    if !meta.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected a regular cookie file",
+        ));
+    }
+    let too_large = || io::Error::new(io::ErrorKind::InvalidData, "cookie file exceeds 4096 bytes");
+    if meta.len() > LIMIT {
+        return Err(too_large());
+    }
+    // Bound the read itself even if the file grows after the metadata check.
+    let mut text = String::new();
+    if file.take(LIMIT + 1).read_to_string(&mut text)? as u64 > LIMIT {
+        return Err(too_large());
+    }
     let line = text.lines().next().unwrap_or_default();
     Ok(Cookie::new(line))
 }
@@ -52,8 +83,8 @@ pub enum ReadKind {
 pub struct CookieReadError {
     /// Which ending the text gets.
     pub kind: ReadKind,
-    /// The error's text, as the system gives it (the `std::io::Error`'s
-    /// `Display`).
+    /// The error's text (the `std::io::Error`'s `Display`): the system's, or
+    /// one of [`read`]'s own two texts.
     pub text: String,
 }
 

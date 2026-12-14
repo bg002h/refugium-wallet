@@ -9,7 +9,7 @@ use crate::checks;
 use crate::cookie::{CookieReadError, ReadKind};
 use crate::core::{CallResult, Failure, Method};
 use crate::job::JobKind;
-use crate::node::{Clock, Network};
+use crate::node::{Clock, Network, Tip};
 
 /// Why Bitcoin Core cannot be reached (UI §4.2.1 table "Node not reachable").
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -255,8 +255,17 @@ pub struct CallContext<'a> {
 /// Classify one reply by "Replies after Connect": the first row that matches
 /// decides (R12, R13, R1, R2, R3, R4, R6, R8, R9, R10, R14, R11).
 pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -> Reply {
+    classify_with_tip(ctx, result, clock).0
+}
+
+/// Carry the accepted R14 tip through to the job without checking its age a second time.
+pub(crate) fn classify_with_tip(
+    ctx: &CallContext<'_>,
+    result: &CallResult,
+    clock: &dyn Clock,
+) -> (Reply, Option<Tip>) {
     let unreachable = |reason| Reply::NotReachable { reason };
-    match result {
+    let reply = match result {
         Err(Failure::CookieMissing) => unreachable(Reason::U1 {
             path: ctx.cookie_file.to_path_buf(),
         }),
@@ -272,7 +281,13 @@ pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -
         Err(Failure::Rpc { code: -28, message }) => unreachable(Reason::U4 {
             message: message.clone(),
         }),
-        Err(Failure::Rpc { code: -18, .. }) => unreachable(Reason::U6),
+        // A run trying to load N can get -18 when Core cannot load that wallet.
+        // Preserve the refusal in R8 instead of claiming that Core restarted.
+        Err(Failure::Rpc { code: -18, .. })
+            if ctx.kind != JobKind::Run || ctx.method != Method::LoadWallet =>
+        {
+            unreachable(Reason::U6)
+        }
         Err(Failure::NoReply) => unreachable(Reason::U2 { port: ctx.port }),
         Err(Failure::Http { status: 503 }) => unreachable(Reason::U3),
         Err(Failure::Rpc { code: -35, .. })
@@ -290,12 +305,12 @@ pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -
         Err(f) => job_error(ctx.method, f),
         Ok(raw) => {
             if !(ctx.first && ctx.kind.reads_tip() && ctx.method == Method::GetBlockchainInfo) {
-                return Reply::Used;
+                return (Reply::Used, None);
             }
             match checks::chain_info(raw) {
                 None => job_error(ctx.method, &Failure::Http { status: 200 }),
                 Some(info) => match checks::tip_checks(&info, ctx.network, clock) {
-                    Ok(_) => Reply::Used,
+                    Ok(tip) => return (Reply::Used, Some(tip)),
                     Err(fail) => Reply::TipCheckFailed {
                         check: fail.check(),
                         text: fail.text(ctx.button.unwrap_or("Retry")),
@@ -303,7 +318,8 @@ pub fn classify(ctx: &CallContext<'_>, result: &CallResult, clock: &dyn Clock) -
                 },
             }
         }
-    }
+    };
+    (reply, None)
 }
 
 fn job_error(method: Method, f: &Failure) -> Reply {

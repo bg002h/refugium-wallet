@@ -6,7 +6,6 @@
 use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
-use crate::checks;
 use crate::core::{Core, Failure, Method};
 use crate::node::{Clock, Ticket, Tip};
 use crate::reply::{self, CallContext, Reason, Reply};
@@ -277,13 +276,11 @@ impl<'a> JobRun<'a> {
             cookie_file: &values.cookie_file,
             network: self.ticket.network(),
         };
-        let r = reply::classify(&ctx, &result, self.clock);
+        let (r, checked_tip) = reply::classify_with_tip(&ctx, &result, self.clock);
         match (r, result) {
             (Reply::Used, Ok(raw)) => {
-                if first && method == Method::GetBlockchainInfo && kind.reads_tip() {
-                    self.tip = checks::chain_info(&raw).and_then(|i| {
-                        checks::tip_checks(&i, self.ticket.network(), self.clock).ok()
-                    });
+                if let Some(tip) = checked_tip {
+                    self.tip = Some(tip);
                 }
                 Ok(raw)
             }
