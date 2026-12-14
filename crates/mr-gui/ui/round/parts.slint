@@ -33,6 +33,9 @@ export struct FieldEdit {
     text: string,
     // The rule's text after a refusal, else empty.
     message: string,
+    // Whether a seed refusal: the field then stays refused (swallows every
+    // edit, keeps the text) until Enter or focus loss.
+    latch: bool,
 }
 
 // One panel line, as refugium-view's `mr_panel::PanelLine`.
@@ -62,6 +65,10 @@ export global RoundBridge {
     // each class's limit). Rust also clears the clipboard after a paste the
     // seed rule refused.
     callback guard(string, int) -> FieldEdit;
+    // `guard` for a field that takes public records: the seed rule also
+    // refuses a seed backup in a SeedQR form, and at Enter (the bool) a value
+    // of list words only, with the seed-backup line.
+    callback guard-public(string, int, bool) -> FieldEdit;
     // The length rule alone (100 characters), on a password field's whole text.
     callback guard-secret(string) -> FieldEdit;
     // "Copy all": put this text on the clipboard.
@@ -410,10 +417,25 @@ export component GuardedField inherits VerticalLayout {
     // A one-line field that holds a name (the length rule's Name class).
     in property <bool> holds-name: false;
     in property <bool> enabled: true;
+    // A field that takes public records (Restore's scan field and its steps
+    // 2 to 4 entry fields): it also refuses a seed backup in a SeedQR form (a
+    // piece of 48 or 96 digits or of 32 or 64 hex digits, a control character
+    // other than a tab or a line end) and, at Enter, a value of list words
+    // only.
+    in property <bool> public-record: false;
     // False in a dialog: the page under it is not scrolled to its field.
     in property <bool> in-page: true;
     in-out property <string> text;
     out property <string> message;
+    // After a seed refusal the field stays refused until Enter or focus
+    // loss: a keyboard-wedge scanner's remaining keys are dropped and the
+    // warning stays.
+    property <bool> latched: false;
+    // After a latched Enter, Enter on the empty field submits nothing until
+    // the next accepted edit (a scanner's CR+LF suffix is two Enters).
+    property <bool> enter-spent: false;
+    // The length rule's class: 0 a one-line value, 1 a name, 2 multi-line.
+    property <int> class: root.multi-line ? 2 : root.holds-name ? 1 : 0;
     // After every edit, with the text the field then holds (empty after a
     // refusal).
     callback edited(string);
@@ -457,8 +479,16 @@ export component GuardedField inherits VerticalLayout {
             // its edge; the frame and its ring reach 14 px further on a
             // multi-line field, under the status bar (whole-diff r1 I-1). The
             // round page keeps the whole frame in view.
+            // No undo or redo (rw#305 r1 I-3): Slint 1.18.1 keeps a refused
+            // edit's undo item, and Ctrl+Z on it panics.
+            key-pressed(e) => {
+                if (e.modifiers.control && (e.text == "z" || e.text == "Z" || e.text == "y" || e.text == "Y")) {
+                    return accept;
+                }
+                return reject;
+            }
             changed has-focus => {
-                if (!self.has-focus) { root.left(); }
+                if (!self.has-focus) { root.latched = false; root.enter-spent = false; root.left(); }
                 Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = frame.absolute-position.y;
@@ -466,13 +496,41 @@ export component GuardedField inherits VerticalLayout {
                     PanelFocus.serial += 1;
                 }
             }
-            accepted => { root.accepted(); }
+            accepted => {
+                if (root.latched) {
+                    // The scanner's Enter ends the refusal; nothing is submitted.
+                    root.latched = false;
+                    root.enter-spent = true;
+                    return;
+                }
+                if (root.enter-spent && self.text == "") { return; }
+                // The rules again on the whole value.
+                let r = root.public-record ? RoundBridge.guard-public(self.text, root.class, true) : RoundBridge.guard(self.text, root.class);
+                if (!r.accepted) {
+                    root.message = r.message;
+                    self.text = r.text;
+                    root.latched = r.latch && self.has-focus;
+                    root.edited(self.text);
+                    return;
+                }
+                root.accepted();
+            }
             edited => {
                 // Rust decides what the field holds after this edit.
-                let r = RoundBridge.guard(self.text, root.multi-line ? 2 : root.holds-name ? 1 : 0);
+                let r = root.public-record ? RoundBridge.guard-public(self.text, root.class, false) : RoundBridge.guard(self.text, root.class);
+                if (root.latched) {
+                    if (!r.accepted && r.latch) { root.message = r.message; }
+                    self.text = "";
+                    root.edited(self.text);
+                    return;
+                }
                 root.message = r.message;
                 if (!r.accepted) {
                     self.text = r.text;
+                    // Only a focused field has a scanner typing into it.
+                    root.latched = r.latch && self.has-focus;
+                } else {
+                    root.enter-spent = false;
                 }
                 root.edited(self.text);
             }

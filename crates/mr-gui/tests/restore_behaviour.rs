@@ -1320,3 +1320,35 @@ fn cx1205_rwa4_public_paste_keeps_other_clipboard() {
     assert_eq!(clip.text.borrow().as_deref(), Some("copied later"));
     assert_eq!(clip.clears.get(), 0);
 }
+
+/// rw#305 r1 I-5 (architect-rw305-r1-1213): steps 2 to 4's entry fields
+/// refuse a seed backup in a SeedQR form, with the seed-backup line.
+#[test]
+fn restore_entry_fields_refuse_a_seedqr() {
+    let sc = script();
+    let app = open_restore(&sc);
+    let b = app.global::<RestoreBridge>();
+    let card = refugium_view::field_guard::public_record_refusal_text();
+    let digits48 = "0".repeat(46) + "03";
+    let mut failures = Vec::new();
+    let mut try_field = |app: &AppWindow, label: &str| {
+        let e = by_role(app, AccessibleRole::TextInput, label)
+            .unwrap_or_else(|| panic!("no field {label:?}"));
+        e.set_accessible_value(digits48.as_str());
+        let now = e.accessible_value().unwrap_or_default();
+        if !now.is_empty() || !has_label(app, &card) {
+            failures.push(format!("{label}: kept {now:?}"));
+        }
+        e.set_accessible_value("");
+    };
+    assert_eq!(b.get_step(), 2);
+    try_field(&app, "Refugium plate strings");
+    try_field(&app, "Refugium digest (in your kit notes: 'card digest')");
+    assert!(b.invoke_open_step(3));
+    b.invoke_add_plate();
+    try_field(&app, "Key plate");
+    assert!(b.invoke_open_step(4));
+    b.invoke_add_seat_check();
+    try_field(&app, "Seat check");
+    assert!(failures.is_empty(), "{failures:#?}");
+}
