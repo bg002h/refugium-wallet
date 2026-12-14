@@ -4443,7 +4443,20 @@ fn round_fields_take_seed_rule() {
             if !now.is_empty() {
                 failures.push(format!("{name}: {label:?} kept {now:?}"));
             }
-            if !has_label(app, SEED_TEXT) {
+            // Restore steps 2 to 4 take public records: the seed-backup line
+            // comes before the rule's text (rw#305 r1 I-5).
+            const PUBLIC: [&str; 4] = [
+                "Refugium plate strings",
+                "Refugium digest (in your kit notes: 'card digest')",
+                "Key plate",
+                "Seat check",
+            ];
+            let want = if name.starts_with("Restore step") && PUBLIC.contains(&label.as_str()) {
+                refugium_view::field_guard::public_record_refusal_text()
+            } else {
+                SEED_TEXT.to_owned()
+            };
+            if !has_label(app, &want) {
                 failures.push(format!("{name}: {label:?} shows no seed-rule text"));
             }
             e.set_accessible_value(old);

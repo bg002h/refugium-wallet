@@ -28,12 +28,10 @@ where
 {
     let bridge = window.global::<RoundBridge>();
     let c = clipboard.clone();
-    bridge.on_guard(move |text, class| {
-        if class == PUBLIC_RECORD_CLASS {
-            guard_public_record(&text, c.as_ref())
-        } else {
-            guard(&text, class_of(class), c.as_ref())
-        }
+    bridge.on_guard(move |text, class| guard(&text, class_of(class), c.as_ref()));
+    let c = clipboard.clone();
+    bridge.on_guard_public(move |text, class, at_enter| {
+        guard_public_record(&text, class_of(class), at_enter, c.as_ref())
     });
     bridge.on_guard_secret(|text| guard_secret(&text));
     let c = clipboard.clone();
@@ -44,9 +42,6 @@ where
         clear.start(clipboard.clone(), text.to_string());
     });
 }
-
-/// `GuardedField`'s class number for a public-record scan field.
-const PUBLIC_RECORD_CLASS: i32 = 3;
 
 /// `GuardedField`'s class number (`ui/round/parts.slint`): 1 a name, 2 a
 /// multi-line field, anything else a one-line value.
@@ -91,13 +86,19 @@ pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldE
     }
 }
 
-/// [`guard`] for a public-record scan field: the seed rule also refuses a
-/// SeedQR in digits or hex ([`field_guard::check_public_record`]), with the
-/// seed-backup line before the rule's text. The length rule is the
-/// one-line class's.
-pub fn guard_public_record(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
-    match field_guard::check_public_record(text) {
-        Ok(()) => guard(text, FieldClass::Line, clipboard),
+/// [`guard`] for a field that takes public records: the seed rule also
+/// refuses a seed backup in a SeedQR form, and at Enter (`at_enter`) a value
+/// of list words only ([`field_guard::check_public_record`]), with the
+/// seed-backup line before the rule's text. The length rule is the field's
+/// class's.
+pub fn guard_public_record(
+    text: &str,
+    class: FieldClass,
+    at_enter: bool,
+    clipboard: &dyn Clipboard,
+) -> FieldEdit {
+    match field_guard::check_public_record(text, at_enter) {
+        Ok(()) => guard(text, class, clipboard),
         Err(_) => {
             if pasted_from(text, clipboard) {
                 clipboard.clear();

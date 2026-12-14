@@ -289,6 +289,7 @@ component Step2 inherits VerticalLayout {
         if RestoreBridge.inputs-reason != "": Muted { text: RestoreBridge.inputs-reason; }
         GuardedField {
             label: RestoreBridge.card-label;
+            public-record: true;
             multi-line: true;
             min-height: 120px;
             enabled: RestoreBridge.inputs-enabled;
@@ -298,6 +299,7 @@ component Step2 inherits VerticalLayout {
         for r in RestoreBridge.card-refusals: restore-card-refusals := SelectableNotice { text: r; }
         GuardedField {
             label: RestoreBridge.digest-label;
+            public-record: true;
             enabled: RestoreBridge.inputs-enabled;
             text <=> RestoreBridge.digest-text;
             edited(t) => { RestoreBridge.edit-digest(t); }
@@ -328,6 +330,7 @@ component Step3 inherits VerticalLayout {
                     if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
                 }
                 label: RestoreBridge.plate-label;
+                public-record: true;
                 multi-line: true;
                 min-height: 96px;
                 enabled: RestoreBridge.inputs-enabled;
@@ -368,6 +371,7 @@ component Step4 inherits VerticalLayout {
                     if (root.focus-entry == i) { self.focus(); root.focus-entry = -1; }
                 }
                 label: RestoreBridge.seat-check-label;
+                public-record: true;
                 enabled: RestoreBridge.inputs-enabled;
                 text <=> e.text;
                 edited(t) => { RestoreBridge.edit-seat-check(i, t); }

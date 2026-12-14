@@ -170,25 +170,54 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
     Ok(())
 }
 
-/// The seed rule for a field that scans public records: [`check`], and also
-/// `Err` for a value of only 48 or 96 decimal digits (a Standard SeedQR), only
-/// 32 or 64 hex digits (a CompactSeedQR from a hex-mode reader), or holding a
-/// control character (a binary QR read as text). No public record takes any
-/// of these forms (a card digest is 16 hex digits). Other fields keep
-/// [`check`] alone: a txid or block hash is 64 hex digits and a height is
-/// digits.
-pub fn check_public_record(text: &str) -> Result<(), SeedRefused> {
+/// The seed rule for a field that takes public records (Restore's scan field
+/// and its steps 2 to 4 entry fields): [`check`], and also `Err` when a
+/// whitespace piece is a SeedQR's digits ([`is_seedqr_piece`]), when the text
+/// holds a control character other than a tab or a line end (a binary QR read
+/// as text), and, at Enter (`at_enter`), when every word is a list word (a
+/// word-list QR with one word per line: a scanner ends each line with Enter).
+/// No public record takes any of these forms (a card digest is 16 hex
+/// digits). Other fields keep [`check`] alone: a txid or block hash is 64 hex
+/// digits and a height is digits.
+pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), SeedRefused> {
     check(text)?;
-    let v = text.trim();
-    let digits = v.bytes().all(|b| b.is_ascii_digit());
-    let hex = v.bytes().all(|b| b.is_ascii_hexdigit());
-    if (digits && matches!(v.len(), 48 | 96))
-        || (hex && matches!(v.len(), 32 | 64))
-        || text.chars().any(char::is_control)
+    if text.split_whitespace().any(is_seedqr_piece)
+        || text.chars().any(|c| c.is_control() && !is_rule_space(c))
+        || (at_enter && only_list_words(text))
     {
         return Err(SeedRefused);
     }
     Ok(())
+}
+
+/// 48 or 96 decimal digits (a Standard SeedQR), or 32 or 64 hex digits (a
+/// CompactSeedQR from a hex-mode reader); not 32 hex digits whose two halves
+/// are equal (one card digest scanned twice).
+fn is_seedqr_piece(piece: &str) -> bool {
+    let digits = piece.bytes().all(|b| b.is_ascii_digit());
+    let hex = piece.bytes().all(|b| b.is_ascii_hexdigit());
+    (digits && matches!(piece.len(), 48 | 96))
+        || (hex && piece.len() == 64)
+        || (hex && piece.len() == 32 && !piece[..16].eq_ignore_ascii_case(&piece[16..]))
+}
+
+/// Whether the text has a word and every word is a list word (words as
+/// [`check`] splits them; a list's number is not a word).
+fn only_list_words(text: &str) -> bool {
+    let mut any = false;
+    for piece in text.split_whitespace() {
+        for part in after_list_number(piece).split([',', ';', ':', '=']) {
+            let token = part.trim_matches(|c: char| !c.is_alphanumeric());
+            if token.is_empty() {
+                continue;
+            }
+            if !is_list_word(token) {
+                return false;
+            }
+            any = true;
+        }
+    }
+    any
 }
 
 /// What a public-record scan field shows after a refusal: the line, then the

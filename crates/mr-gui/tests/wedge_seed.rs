@@ -10,6 +10,7 @@ use crate::common;
 use std::rc::Rc;
 
 use common::has_label;
+use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use i_slint_core::platform::Clipboard as Which;
 use mr_gui::clipboard::Clipboard;
 use mr_gui::ui::RoundPartsWindow;
@@ -189,7 +190,7 @@ fn moh_public_scan_refuses_seed_backups() {
     let digits96 = "0".repeat(94) + "03";
     let digits48 = "0".repeat(46) + "03";
     let hex64 = "00000000000000000000000000000000000000000000000000000000000000AB".to_owned();
-    let hex32 = "0123456789abcdef0123456789abcdef".to_owned();
+    let hex32 = "0123456789abcdeffedcba9876543210".to_owned();
     let cases = [
         ("ms1", MS1.to_owned()),
         ("15 words", fifteen_words()),
@@ -226,4 +227,213 @@ fn moh_public_scan_takes_public_records() {
         assert_eq!(w.get_field_text(), s);
         assert!(!has_label(&w, &public_message()));
     }
+}
+
+// ---- rw#305 r1 rows (architect-rw305-r1-1213) ----
+
+/// Run the change handlers an event loop runs between events.
+fn pump() {
+    slint::platform::update_timers_and_animations();
+}
+
+fn chord(w: &RoundPartsWindow, mods: &[Key], k: &str) {
+    let win = w.window();
+    for m in mods {
+        win.dispatch_event(WindowEvent::KeyPressed { text: (*m).into() });
+    }
+    win.dispatch_event(WindowEvent::KeyPressed { text: k.into() });
+    win.dispatch_event(WindowEvent::KeyReleased { text: k.into() });
+    for m in mods.iter().rev() {
+        win.dispatch_event(WindowEvent::KeyReleased { text: (*m).into() });
+    }
+}
+
+/// s1 I-1: a tab or a line end is not a control character for the rule.
+#[test]
+fn public_scan_takes_a_record_pasted_with_cr_or_tab() {
+    let w = window(true);
+    for s in ["mr1qqqqqqqqqqqqqqqqqqqq\r\n", "0123456789abcdef\tmr1qqqq"] {
+        paste(&w, s);
+        assert!(
+            !has_label(&w, &public_message()),
+            "{s:?}: the seed-backup card"
+        );
+        assert_ne!(w.get_field_text(), "", "{s:?}: the field was cleared");
+        assert_eq!(
+            PlatformClipboard.text().as_deref(),
+            Some(s),
+            "{s:?}: the clipboard was cleared"
+        );
+        w.set_field_text("".into());
+    }
+}
+
+/// s2 I-3: any other control character (a binary QR read as text) is refused.
+#[test]
+fn public_scan_refuses_a_control_character() {
+    let w = window(true);
+    paste(&w, "mr1qqqq\u{1}qqqq");
+    refused(&w, &public_message(), "a control character");
+}
+
+/// s1 I-2: the SeedQR test runs on each whitespace piece.
+#[test]
+fn public_scan_refuses_a_seedqr_beside_a_record() {
+    let w = window(true);
+    type_all(&w, "mk1qqqq ");
+    type_all(&w, &("0".repeat(46) + "03"));
+    refused(&w, &public_message(), "48 digits typed after a record");
+    enter(&w);
+    assert_eq!(w.get_accepted_count(), 0, "Enter submitted a value");
+    enter(&w);
+    paste(&w, &format!("mk1qqqq\n{}", "0".repeat(94) + "03"));
+    refused(&w, &public_message(), "96 digits pasted after a record");
+}
+
+/// s1 M-1: one card digest scanned twice with no Enter is not a seed backup.
+#[test]
+fn public_scan_takes_one_digest_scanned_twice() {
+    let w = window(true);
+    let twice = "0123456789abcdef0123456789ABCDEF";
+    type_all(&w, twice);
+    assert_eq!(w.get_field_text(), twice);
+    assert!(!has_label(&w, &public_message()));
+}
+
+/// s1 I-4: a word-list QR with one word per line, each line ended by Enter.
+#[test]
+fn public_scan_refuses_words_one_per_line_at_enter() {
+    let w = window(true);
+    for i in 1..=12 {
+        type_all(&w, &format!("{i}. abandon"));
+        enter(&w);
+    }
+    assert_eq!(
+        w.get_accepted_count(),
+        0,
+        "submitted {:?}",
+        w.get_accepted_text()
+    );
+    refused(&w, &public_message(), "12 words one per line");
+    // A record is still taken at Enter.
+    enter(&w);
+    type_all(&w, "mr1qqqq");
+    enter(&w);
+    assert_eq!(w.get_accepted_text(), "mr1qqqq|");
+}
+
+/// s1 I-3 (option a): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y do nothing in a
+/// guarded field, so a refusal's stale undo item is never reached.
+#[test]
+fn guarded_field_takes_no_undo_or_redo() {
+    let w = window(false);
+    paste(&w, MS1);
+    pump();
+    chord(&w, &[Key::Control], "z");
+    pump();
+    assert_eq!(w.get_field_text(), "", "undo after a refused paste");
+    enter(&w);
+    type_all(&w, MS1);
+    pump();
+    chord(&w, &[Key::Control], "z");
+    pump();
+    assert_eq!(w.get_field_text(), "", "undo after a latched scan");
+    enter(&w);
+    pump();
+    type_all(&w, "abc");
+    pump();
+    chord(&w, &[Key::Control], "z");
+    chord(&w, &[Key::Control], "z");
+    chord(&w, &[Key::Control, Key::Shift], "Z");
+    chord(&w, &[Key::Control], "y");
+    pump();
+    assert_eq!(w.get_field_text(), "abc", "undo or redo changed the field");
+}
+
+/// s2 I-1 and s1 M-3: neither a latched Enter nor a second Enter (a CR+LF
+/// suffix) submits; the next value does.
+#[test]
+fn latched_enter_submits_nothing() {
+    let w = window(false);
+    type_all(&w, MS1);
+    enter(&w);
+    enter(&w);
+    assert_eq!(
+        w.get_accepted_count(),
+        0,
+        "submitted {:?}",
+        w.get_accepted_text()
+    );
+    type_all(&w, "ok");
+    enter(&w);
+    assert_eq!(w.get_accepted_text(), "ok|");
+}
+
+/// s2 M-1: focus loss ends the latch.
+#[test]
+fn focus_loss_ends_the_latch() {
+    let w = window(false);
+    type_all(&w, "ms1");
+    refused(&w, SEED_RULE_TEXT, "ms1");
+    key(w.window(), Key::Tab.into());
+    key(w.window(), Key::Backtab.into());
+    type_all(&w, "ok");
+    assert_eq!(w.get_field_text(), "ok", "the latch outlived focus loss");
+}
+
+/// s1 M-2: a too-long paste while latched keeps the seed warning.
+#[test]
+fn paste_while_latched_keeps_the_warning() {
+    let w = window(false);
+    type_all(&w, "ms1");
+    paste(&w, &"x".repeat(5000));
+    assert_eq!(w.get_field_text(), "");
+    assert!(
+        has_label(&w, SEED_RULE_TEXT),
+        "the seed warning was replaced"
+    );
+}
+
+/// s1 I-5: a multi-line public-record field keeps the multi-line length class.
+#[test]
+fn public_record_block_field_keeps_its_length_class() {
+    let w = window(true);
+    w.set_multi_line(true);
+    let card = ["mr1q qqqq qqqq qqqq"; 300].join("\n");
+    paste(&w, &card);
+    assert_eq!(
+        w.get_field_text().len(),
+        card.len(),
+        "a long card was refused"
+    );
+}
+
+/// A refusal at Enter drops the keys up to the next Enter, as an edit's does
+/// (the next lines of a word-per-line QR).
+#[test]
+fn enter_refusal_drops_keys_until_the_next_enter() {
+    let w = window(true);
+    type_all(&w, "abandon");
+    enter(&w);
+    refused(&w, &public_message(), "one list word at Enter");
+    type_all(&w, "2. abandon");
+    refused(&w, &public_message(), "the next line");
+    enter(&w);
+    type_all(&w, "mr1qqqq");
+    assert_eq!(w.get_field_text(), "mr1qqqq");
+}
+
+/// s2 I-2 (Decision 2): an edit that reaches an unfocused field (through
+/// its accessible value, as the screen tour sets one) refuses and does not
+/// latch.
+#[test]
+fn unfocused_field_does_not_latch() {
+    let w = window(false);
+    let f2 = ElementHandle::find_by_accessible_label(&w, "Second field")
+        .find(|e| e.accessible_role() == Some(AccessibleRole::TextInput))
+        .unwrap();
+    f2.set_accessible_value(MS1);
+    assert_eq!(w.get_field2_text(), "");
+    f2.set_accessible_value("ok");
+    assert_eq!(w.get_field2_text(), "ok", "an unfocused field latched");
 }

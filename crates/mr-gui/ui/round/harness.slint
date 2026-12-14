@@ -13,6 +13,12 @@ export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
     in property <PanelView> panel;
     in property <bool> public-record <=> field.public-record;
+    in property <bool> multi-line <=> field.multi-line;
+    // Enter on the field, as Restore's scan field takes it: each value
+    // submitted, then the field cleared (rw#305 r1 N-1).
+    out property <int> accepted-count: 0;
+    out property <string> accepted-text;
+    in-out property <string> field2-text <=> field2.text;
     title: "Refugium";
     background: Theme.ground;
     preferred-width: 900px;
@@ -25,7 +31,15 @@ export component RoundPartsWindow inherits Window {
                 padding: Theme.sp-32;
                 spacing: Theme.sp-20;
                 alignment: start;
-                field := GuardedField { label: "Test field"; }
+                field := GuardedField {
+                    label: "Test field";
+                    accepted => {
+                        root.accepted-count += 1;
+                        root.accepted-text += self.text + "|";
+                        self.text = "";
+                    }
+                }
+                field2 := GuardedField { label: "Second field"; }
                 MrWorking { }
                 MrPanel { view: root.panel; }
             }
