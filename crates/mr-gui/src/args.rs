@@ -270,7 +270,12 @@ mod tests {
                 Mode::UiChild { network: selected, .. } if selected == network)
             );
         }
-        for name in ["main", "testnet", "test", "regtest", ""] {
+        let drill = parse(&s(&["--network", "regtest"]), false);
+        #[cfg(all(feature = "test-regtest", debug_assertions))]
+        assert!(matches!(drill, Mode::Launch(opts) if opts.network == Network::regtest()));
+        #[cfg(not(all(feature = "test-regtest", debug_assertions)))]
+        assert!(matches!(drill, Mode::Usage(_)));
+        for name in ["main", "testnet", "test", ""] {
             assert!(matches!(
                 parse(&s(&["--network", name]), false),
                 Mode::Usage(_)

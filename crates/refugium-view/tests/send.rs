@@ -3410,3 +3410,152 @@ fn review_rate_needs_every_input_bound_and_a_path() {
         "Fee: 0.00000364 sBTC"
     );
 }
+
+// ---- rw-7 (RW-02; grade R2a-R2d): the heir path of an owner-heir wallet ---------------
+// Scratch RED rows for design/FIX_rw_daybreak_heir_payment.md (appended to tests/send.rs).
+
+const HEIR_OWNER: &str =
+    "[9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98";
+const HEIR_HEIR: &str =
+    "[5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18";
+const HEIR_OWNER_C: &str = "038f7b26a68bdc08f7f57f085c0eb715438b0b2ef1a6146f883d4d7fe33ad3801a";
+const HEIR_HEIR_C: &str = "03700c4c1d8eb7bb4d654787155e15ecd3cc248c35bb0fa350fb41877047803185";
+
+fn owner_heir(owner: &str, heir: &str, h: u32) -> String {
+    format!("wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({h}))))")
+}
+
+/// A Build of an owner-heir member (0, 0) whose lock is `after(lock)` on a tip of
+/// TIP_HEIGHT (324,700); Core's PSBT carries `psbt_lock`. Returns the
+/// `walletcreatefundedpsbt` named arguments and the Review's (fee line, Not signed text), or
+/// the result lines when no Review shows.
+fn heir_build(
+    lock: u32,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+) -> (
+    serde_json::Map<String, Value>,
+    Result<(String, String), Vec<String>>,
+) {
+    use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
+    let receive = owner_heir(HEIR_OWNER, HEIR_HEIR, lock);
+    let change_desc = owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, lock);
+    let paths = format!(
+        "@0 any time; @1 from height {} (reached)",
+        refugium_view_fmt(lock)
+    );
+    let descs = vec![
+        wd(&member(0, &paths), &receive, false),
+        wd("", &change_desc, true),
+    ];
+    let script = receive
+        .parse::<Descriptor<DefiniteDescriptorKey>>()
+        .unwrap()
+        .script_pubkey();
+    let outs = [
+        send_support::out_desc(1, 0, "0.00200000", 1, &[&receive], Some(&receive))
+            .replace(&coin_script().to_hex_string(), &script.to_hex_string()),
+    ];
+    let (mut s, b, m, mut node, sc) = watching_set(descs, &outs);
+    assert!(s.choose_from(&b, &m, &node, 0), "From member (0, 0)");
+    assert!(!s.edit_pay_to(PAY));
+    assert!(!s.edit_amount("0.0015"));
+    assert!(!s.edit_fee(typed));
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    sc.reply(
+        Method::DeriveAddresses,
+        json!(["tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"]),
+    );
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    script_unspent(&sc, &outs);
+    let fee_sats = send::parse_amount(fee).unwrap();
+    let change = send::amount_string(50_000 - fee_sats);
+    let outputs = [
+        (PAY, "0.00150000"),
+        (
+            "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu",
+            change.as_str(),
+        ),
+    ];
+    let inputs = ["0.00200000"];
+    let mut p = Psbt::deserialize(&fixture_psbt(&outputs, &inputs)).unwrap();
+    p.inputs[0].witness_utxo.as_mut().unwrap().script_pubkey = script;
+    p.unsigned_tx.lock_time = miniscript::bitcoin::absolute::LockTime::from_height(psbt_lock).unwrap();
+    script_funded_psbt(&sc, fee, 1, &p.serialize());
+    script_decode_weight(&sc, &outputs, &inputs, fee, Some(500));
+    build(
+        &mut s,
+        &b,
+        &m,
+        &mut node,
+        &sc,
+        &Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"),
+    )
+    .unwrap();
+    let (_, params) = funded_call(&sc);
+    let v = view(&s, &b, &m, &node);
+    let review = match v.review {
+        Some(r) => Ok((
+            r.lines.iter().find(|l| l.starts_with("Fee: ")).cloned().unwrap(),
+            r.not_signed,
+        )),
+        None => Err(v.result),
+    };
+    (params, review)
+}
+
+fn refugium_view_fmt(h: u32) -> String {
+    let d = h.to_string();
+    let mut out = String::new();
+    for (i, c) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// R2d row 1 (R2a, R2b): the lock is reached (h == the tip): `locktime` is h and the Not
+/// signed text names the heir's path.
+#[test]
+fn send_heir_lock_reached_sets_locktime() {
+    let (params, review) = heir_build(324_700, 324_700, "1.5", "0.00000340");
+    assert_eq!(params["locktime"], json!(324_700), "the locktime argument");
+    let (_, not_signed) = review.unwrap();
+    assert_eq!(
+        not_signed,
+        "Not signed. This PSBT can be signed by a path that spends at any time: Owner, or by the heir's path, whose lock at block 324,700 is reached. Refugium Wallet cannot sign or broadcast in this version."
+    );
+}
+
+/// R2d row 2: h == tip + 1 keeps `locktime` 0 and the unchanged text.
+#[test]
+fn send_heir_lock_one_block_ahead_keeps_zero() {
+    let (params, review) = heir_build(324_701, 0, "1.5", "0.00000340");
+    assert_eq!(params["locktime"], json!(0), "the locktime argument");
+    let (_, ns) = review.unwrap();
+    assert_eq!(ns, not_signed("Owner"));
+}
+
+/// R2c: the lock is reached, a typed rate below the owner path's rate: the range.
+#[test]
+fn send_heir_lock_reached_fee_range() {
+    let (_, review) = heir_build(324_700, 324_700, "2", "0.00000340");
+    let (fee, _) = review.unwrap();
+    assert_eq!(
+        fee,
+        "Fee: 0.00000340 sBTC (2.000 to 2.098 sat/vB, by the path that signs)"
+    );
+}
+
+/// R2a bytes check: the lock is reached but Core's PSBT carries locktime 0: Build stops.
+#[test]
+fn send_heir_psbt_locktime_must_match() {
+    let (params, review) = heir_build(324_700, 0, "1.5", "0.00000340");
+    assert_eq!(params["locktime"], json!(324_700), "the locktime argument");
+    assert!(review.is_err(), "no Review: {review:?}");
+}
