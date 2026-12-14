@@ -4,8 +4,10 @@ Author: Claude Opus 5.5 (`claude-opus-5-5`), 2026-12-13. Draft for review and fo
 Round-1 fold: Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2026-12-13, from the architect's rulings (Claude Opus 5.5,
 `agent-reports/architect-moh-spec-r1-1213.md`), Brian's rulings on STOP-1 to STOP-4, D1, C1 and E16, and review r1
 (lens J and lens S).
+Round-2 fold: Claude Sonnet 5.5 (`claude-sonnet-5-5`), 2026-12-13, from review r2 (lens J and lens S) and Brian's two
+rulings after it (D1 per seed kind; seed kinds on this route).
 Companion: mnemonic-refugium PR on branch `spec/minimal-owner-heir` (mr errata, `design/SPEC_mr_sitting.md` §20
-E-SIT-73 to E-SIT-80 and the erratum notes it adds to three other mr specs).
+E-SIT-73 to E-SIT-81 and the erratum notes it adds to three other mr specs).
 
 **Bases.** rw `origin/main` 9397132f; mr `origin/master` 88a355c6b; coordinator branch a2c8994be (cited `co:`; the D12
 lines and Brian's rulings of 2026-12-13 are cited at 5b86b3192).
@@ -53,10 +55,13 @@ spec waits for a ruling; the build starts after the journey walk.
   plate of a passphrase seed goes on every page like every other. On this route NEVER_STORE
   (mr:crates/mr-codec/src/kits.rs:31@88a355c6b) warns and does not refuse. Two warning lines carry it: one beside the
   switch when it is turned on (A4), and one printed on each kit page that carries a passphrase seed's plate (K1). Both
-  are based on PASSPHRASE_TEST_NOTE and add no screen and no Enter.
-- **Further rulings of 2026-12-13 folded here:** D1 applies to every preset (section 2, build impact 1); a typed height
-  is checked against a release checkpoint (A6, E16); Receive stays off until one kit page is printed and checked
-  (A9, E18); kit statuses are saved in the `.refugium` file (A10); A8 opens A10 first.
+  are based on PASSPHRASE_TEST_NOTE, name its remedy that is left (use a long passphrase; never store it with the kit),
+  and add no screen and no Enter. K3, an existing screen, shows one more line for a kit that holds a backup of such a
+  seed (review r2 lens J I-4).
+- **Further rulings of 2026-12-13 folded here:** D1 applies to every preset, with a default per seed kind (Creator and
+  Heir Grown, Cosigner and Emergency Drawn; section 2, build impact 1); on this route A4 offers only Grown and Drawn
+  (A4); a typed height is checked against a release checkpoint (A6, E16); Receive stays off until one kit page is
+  printed and checked (A9, E18); kit statuses are saved in the `.refugium` file (A10); A8 opens A10 first.
 
 ## 1. Scope and the items implemented
 
@@ -69,7 +74,7 @@ items of section 2. Sources: the brainstorm (binding) and today's recon
 
 | Item | What this spec does | Brainstorm |
 |---|---|---|
-| D1 | The seeds of every preset card start on "Grown from root 1" (Build my own keeps Drawn) | co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:45-48@a2c8994be ; co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:152-153@5b86b3192 |
+| D1 | On every preset card the Creator and Heir seeds start on "Grown from root 1" and the Cosigner and Emergency seeds start Drawn (Build my own keeps Drawn) | co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:45-48@a2c8994be ; co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:152-153@5b86b3192 ; co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:170-173@4b08423f8 |
 | D2 | One backup-form question; Enter = printed paper with an ms1 QR (and the CompactSeedQR beside it) | co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:49-52@a2c8994be |
 | D3 | Enter = dice, hand-checkable; the roll-to-bit lines stay on the root's record screen | co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:54-56@a2c8994be |
 | A1 | No root label plate question, no md1 card question in this journey | co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:58-59@a2c8994be ; co:coordinator/brainstorms/minimal-owner-heir-2026-12-13.md:70@a2c8994be |
@@ -105,10 +110,16 @@ GUI it is a "More" disclosure under the instruction.
 
 ## 2. Global items (all presets)
 
-- **D1 (grown by default).** Every preset card's seeds start on "Grown from root 1" (Brian 2026-12-13: "Yes", asked
-  whether every preset should default to grown from one root). Build my own keeps "Drawn in the sitting" as its default
-  (it is not a preset card). A preset other than owner-heir then reaches today's sitting with grown seeds; nothing else
-  of its journey changes.
+- **D1 (grown by default, by seed kind).** On every preset card a Creator (owner) seed and an Heir seed start on "Grown
+  from root 1", and a Cosigner seed and an Emergency seed start on "Drawn in the sitting" (Brian 2026-12-13: "Yes",
+  asked whether every preset should default to grown from one root; then, asked whether co-signer and emergency seeds
+  should start Drawn, since one root 1 backup would otherwise yield every key of a 2-of-3 or 3-of-5 card: "Co-signer/
+  emergency Drawn (Recommended)"). The seed's kind decides its default (rw:crates/refugium-view/src/create/menu/seeds.rs:12-21@9397132f).
+  On 2of3-heir the Creator and Heir rows start Grown and both Cosigner rows start Drawn; on 3of5-2heirs the Creator and
+  both Heir rows start Grown and the four Cosigner rows start Drawn. Build my own keeps "Drawn in the sitting" for every
+  kind (it is not a preset card). A preset other than owner-heir reaches today's sitting with these defaults; a
+  Cosigner or Emergency row is today's Drawn row, so the rest of that journey is today's, and a holder may change any
+  row.
 - **D7 (word budget).** Binding on every screen of every journey. This spec cuts the screens of section 3 to 5. A later
   wording pass cuts the rest: GUI Start, Node page, steps 1 to 6 of Build my own and of the other presets, the
   restore panel for an offline packet, the wallet pages; sitting host checks (`net.rs`), steel and kit-day screens
@@ -158,25 +169,34 @@ clicking the step 3 tab shows today's read-only page. Next: A4.
 
 > Instruction: Both seeds grow from root 1, so one backup restores both. Press Export when ready.
 
-When any row is not "Grown from root 1" the instruction reads:
+That line shows while both rows are Grown and every switch is off. When any row is "Drawn in the sitting" the
+instruction reads:
 
 > Instruction: Grown seeds share root 1's backup; a Drawn seed gets its own. Press Export when ready.
 
-Acted on: two rows, "<owner>'s seed (seed B)" and "<heir>'s seed (seed C)", each with today's radios W2-S-02
-"Grown from root 1" (selected by default for this preset, D1), W2-S-01 "Drawn in the sitting", W2-S-03 "Brought", and
-a "Passphrase" switch, off (STOP-2 (a)). The heir's row has the switch too (STOP-4); root 1 has no row and never has a
-passphrase on this route. Turning a switch on shows one line beside it, with no extra screen and no extra Enter, and
-turning it off removes the line:
+When any row's passphrase switch is on, this instruction reads instead of both lines above (it holds whatever the
+radios are; a Drawn row's own backup is said by its hint line):
 
-> Shows: A passphrase seed's key plate kept with its backup lets anyone holding both test passphrase guesses offline.
+> Instruction: Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready.
 
-The line is PASSPHRASE_TEST_NOTE's warning (mr:crates/mr-codec/src/kits.rs:35@88a355c6b) cut to one sentence. It warns
-and does not refuse (STOP-4): the switch stays on. A row set to "Drawn in the sitting" shows one hint line:
+Acted on: two rows, "<owner>'s seed (seed B)" and "<heir>'s seed (seed C)". On this route each row offers only two
+radios: W2-S-02 "Grown from root 1" (selected by default: the owner's seed is a Creator seed and the heir's an Heir
+seed, D1) and W2-S-01 "Drawn in the sitting". W2-S-03 "Brought" and W2-S-00 "Made elsewhere" are not offered here:
+they belong to Build my own (Brian 2026-12-13). Each row also has a "Passphrase" switch, off (STOP-2 (a)). The heir's
+row has the switch too (STOP-4); root 1 has no row and never has a passphrase on this route. Turning a switch on shows
+one line beside it, with no extra screen and no extra Enter, and turning it off removes the line:
+
+> Shows: Every kit page holds this seed's key plate. Anyone holding a page and a backup of this seed can test passphrase guesses offline. Use a long passphrase.
+
+The line is PASSPHRASE_TEST_NOTE's warning (mr:crates/mr-codec/src/kits.rs:35@88a355c6b) in three sentences: the
+plate is on every page (it is never the holder's choice here, STOP-4), what a holder of both can do, and the remedy of
+the note that is left (use a strong passphrase). It warns and does not refuse (STOP-4): the switch stays on. A row set
+to "Drawn in the sitting" shows one hint line:
 
 > Shows: Drawn: this seed gets its own backup, made and checked in the sitting.
 
-"More options" (closed) holds today's letters and labels, the phone wallet question (default no), W2-S-00 "Made
-elsewhere", and the sitting folder line "Sitting folder: <folder>" with "Change". More: W2-P-01 and W2-P-02
+"More options" (closed) holds today's letters and labels, the phone wallet question (default no), and the sitting
+folder line "Sitting folder: <folder>" with "Change". More: W2-P-01 and W2-P-02
 (rw:crates/refugium-view/src/create/texts.rs:815-817@9397132f); and for the switch: "With a passphrase, the seed's
 words alone give a different key: you type the passphrase on the signing device after loading the seed. Lose the
 passphrase and that seed's key can never sign." Default: primary "Export and start the sitting". Other: "Back".
@@ -225,12 +245,26 @@ fifth of the expected count), with the checkpoint standing as the approval and t
 a misfit when the height is below the checkpoint's, the date is before the checkpoint's day, or height and date
 disagree. On a misfit Approve stays disabled and the page shows:
 
-> Instruction: Block <height> does not fit <date>. Type the height again, or press These values are right.
+> Instruction: Block <height> does not fit <date>. Retype the height or the date, or press These values are right.
 
-The button "These values are right" records `typing_confirmed` as W2-28 item 2 does and enables Approve. Editing a
-field checks again. A typed height that differs from an unsynced node's keeps W2-28 item 2's doubt question and its
-"These values are right" button (rw:design/SPEC_w2_mr_gui_sitting.md:1211-1216@9397132f); when both checks apply, one
-press answers both. The checkpoint check applies only to a typed height; a node's height is not checked.
+This one line serves every misfit, because the fault can be the height or the date: a computer's clock that is wrong
+(a flat clock battery gives 2000 or 1970; a clock a year off) leaves the height right and the date wrong, and a date
+before the checkpoint's day is that case. (Brian ruled the line "Block <height> does not fit <date>. Type the height
+again, or press These values are right."; this fold changes two words, "Retype the height or the date", from review r2
+lens S I-2 and lens J I-5, and the journey walk may restore his words.) The line's More: "The date comes from this
+computer's clock. If the clock is wrong, type the right date." The button "These values are right" records
+`typing_confirmed` as W2-28 item 2 does and enables Approve; it is for a height and date the holder has checked.
+Editing a field checks again. A typed height that differs from an unsynced node's keeps
+W2-28 item 2's doubt question and its "These values are right" button
+(rw:design/SPEC_w2_mr_gui_sitting.md:1211-1216@9397132f); when both checks apply, one press answers both. The checkpoint
+check applies only to a typed height; a node's height is not checked.
+
+**One line at a time (D7).** The page shows one of these lines at a time, the first that applies, in this order: H1, H2
+(the height); H3 (the date); then C1's line, or W2-28 item 2's doubt question when no C1 misfit applies. Each is shown
+until its fault is fixed; fixing one shows the next that applies, and Approve stays disabled while any shows. So a
+refused height shows H1 or H2 first even when the date is unreadable (H3 shows after the height is fixed); an
+unreadable date shows H3 and no C1 line (the date is needed to check the height against); and when C1's misfit and the
+doubt question both apply, C1's line shows and its "These values are right" answers both.
 
 **A7. The sitting runs.** Step 5, today's launched page (G15). The instruction depends on today's route (rw:crates/refugium-view/src/create/texts.rs:898-912@9397132f):
 
@@ -486,8 +520,9 @@ Next: A10, which opens first (E17, E18); A10's "Continue" goes to A9.
 Acted on: "Create the wallet" (primary), then one row per seed: "Seed B, <owner>: loaded in the sitting" with
 "Register" and "Load and register"; "Seed C, <heir>: loads from seed C's backup page" with "Load and register" and
 "Later". More: today's OP-2 text. Next: the device walk (W1 to W4) per row; "Open your Refugium"; A10 any time.
-The wallet page's "Receive" button is disabled (E18) while no kit's public page is printed and checked; the lines below
-show on A9 and on the wallet page, beside "Receive" there. While no page is checked:
+For a wallet made from an approval with `preset owner-heir` (the only wallets that meet A10; E17, E18), the wallet
+page's "Receive" button is disabled (E18) while no kit's public page is printed and checked; the lines below show on A9
+and on the wallet page, beside "Receive" there. While no page is checked:
 
 > Shows: No kit page is printed and checked yet: until one is, this wallet lives only on this computer.
 
@@ -527,6 +562,8 @@ More: today's text (the Coldcard Skip Checks sentence). **W4. Address**, today's
 
 > Instruction: On the device, show the first address of <refuge> (index 0). Does it show this one?
 
+While E18 holds, W4's More adds: "Do not send coins here until a kit page is printed and checked."
+
 ## 4. KITS (GUI, the day of the sitting or any later day; D5)
 
 **A10. Kits.** A new page, opened first after A8 (its "Continue" goes to A9) and later by a "Kits" button on the wallet
@@ -537,8 +574,13 @@ page and on step 6.
 Acted on: one row per kit. "<owner>'s kit: root 1's backup (only when a seed is grown), made in the sitting, and this
 public page." and "<heir>'s kit: seed C's backup, made in the sitting, and this public page. Sealed." (a Drawn seed B
 adds "seed B's backup" to the owner's row). Each row: "Print public page", "Check the page", and its status. Each
-row's status (printed and checked; printed, not read back; Packed or Sealed) is saved in the `.refugium` file with the
-rest of the Refugium, so E17 and E18 hold after the file is closed and opened again. More: "A public page holds no
+row keeps two saved facts: the check (not printed; printed, not read back; printed and checked) and a Packed (or Sealed)
+box. The box can be ticked only after the page is printed (before that it is disabled); it can be un-ticked, and it
+never changes the check. "Receive" works when any row's check is "printed and checked", whatever its box (E18). E17's
+line shows until every row's box is ticked. Both facts are saved in the `.refugium` file with the rest of the Refugium
+by today's autosave after each change, with no Save press (rw:crates/mr-gui/src/save_load.rs:9@9397132f), so E17 and
+E18 hold after the file is closed and opened again and a crash between a change and a Save loses nothing the autosave
+had written. More: "A public page holds no
 secret: whoever finds it sees this wallet's coins, never spends them." then today's "Who can recover what" text
 (mr:crates/mr-sitting/src/session/si_end_r2.rs:10@88a355c6b). The page shows, for each kit, the items of its public
 page: the Refugium card (mr1) and the key plates (mk1) of every seat, passphrase seeds included (STOP-3 (a) as amended
@@ -556,11 +598,11 @@ QR code with its string under it, then, for each seat whose switch is on in the 
 (STOP-4, based on PASSPHRASE_TEST_NOTE, mr:crates/mr-codec/src/kits.rs:35@88a355c6b; `<L>` the seat's letter), then the
 kit notes:
 
-> Printed: Seed <L> has a passphrase. Anyone holding this page and a backup that regrows seed <L> can test passphrase guesses offline. Never store the passphrase with the kit.
+> Printed: Seed <L> has a passphrase. Anyone holding this page and a backup that regrows seed <L> can test passphrase guesses offline. Use a long passphrase and never store it with the kit.
 
 On a restored wallet's "Public page" the state is unknown, so the page prints one general line instead:
 
-> Printed: If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Never store a passphrase with the kit.
+> Printed: If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.
 
 With every switch off and on a created wallet, no warning line is printed. Every string comes from the accepted
 result; each seat's passphrase state comes from the accepted approval's `sitting.make` entries, never from the draft.
@@ -585,7 +627,8 @@ Other: "Skip the check" sets this status, and the row keeps "Check the page":
 
 > Shows: <kit>: public page printed, not read back.
 
-Only "printed and checked" lets "Receive" work (E18); "not read back" does not. Next: K3.
+Only "printed and checked" lets "Receive" work (E18); "not read back" does not. The Packed box (K3) is a separate
+fact (A10): skipping the check and then ticking Packed leaves "Receive" off. Next: K3.
 
 **K3. Pack the kit.**
 
@@ -594,7 +637,14 @@ Only "printed and checked" lets "Receive" work (E18); "not read back" does not. 
 
 With both seeds Drawn there is no root 1: the first line reads "seed B's backup" where it reads "root 1's backup". The
 second line is a Sealed heir kit's (today's SI-BAG, minus the typed word). Acted on: a "Packed" (or "Sealed") check
-box; it replaces typing `sealed`. Next: A10.
+box; it replaces typing `sealed`. It is disabled until the page is printed (A10). Next: A10.
+
+For each seat whose switch is on in the accepted approval and whose key plate is on this page, when this kit holds a
+backup that regrows that seed (root 1's backup when the seed is grown; the seed's own backup when it is Drawn), K3
+also shows one line (<L> the seat's letter), so the holder sees that packing them together is the risk the page warns
+of:
+
+> Shows: Seed <L> has a passphrase, and this kit holds its key plate and a backup of it. Use a long passphrase; never store it here.
 
 ## 5. RESTORE
 
@@ -611,8 +661,8 @@ Acted on: the "Scan a public record" field and the list of records read. "More o
 checks at once: today's "Review and check" and "Check" clicks go. The field applies the seed rule
 (rw:crates/refugium-view/src/field_guard.rs:5-15@9397132f) on every edit and again to the whole value at Enter. For
 this field the rule also refuses a value of only 48 or 96 decimal digits (a Standard SeedQR), a value of only 32 or 64
-hex digits (a CompactSeedQR from a hex-mode reader), and a value holding a control character (a binary QR read as
-text). No public record takes any of these forms. A refused value is cleared, never added to the list or the restore
+hex digits (a CompactSeedQR from a hex-mode reader), and a value holding any character outside printable ASCII
+(a binary QR read as text; no public record holds one). No public record takes any of these forms. A refused value is cleared, never added to the list or the restore
 draft, and never echoed; the clipboard is cleared as today. After a refusal the field drops every key until the next
 Enter (the rest of a scanner's string), and the line below stays until the holder's next scan. The field then shows:
 
@@ -642,12 +692,14 @@ seed C's page, W2r, W3, W4. No offline computer, no `restore-sheet`, no seat che
 no backup pages. It knows each seat's letter (the card's seat map, mr:crates/mr-codec/src/card.rs:974@88a355c6b), each
 seat's fingerprint (the card and the key plates read at R3) and what each seat spends (the card's paths: seat @0
 "spends any time", seat @1 "spends after block <lock>"). R5 is built from these each time the wallet opens; no mr
-format changes. The wallet page shows one button, "Set up a signing device", and no per-seed rows: the GUI cannot tell
+format changes. R5 applies only when the card's policy is the owner-heir or owner-heir-tr template (two seats; seat @0
+spends any time, seat @1 after one absolute lock). For any other restored card the wallet page keeps today's device
+walk and shows no R5 button. The wallet page shows one button, "Set up a signing device", and no per-seed rows: the GUI cannot tell
 who restored. A finished setup is saved as today's walk record under the matched seat's letter.
 
 **W1r. Load.**
 
-> Instruction: Scan the CompactSeedQR on your page titled SEED, or type its words. Never load KEEP; DO NOT LOAD.
+> Instruction: Scan the CompactSeedQR on page SEED B or SEED C, or type its words. Never load KEEP; DO NOT LOAD.
 
 Buttons: "Loaded" (primary) and "The device already holds my seed", both to W2r; "My only page says KEEP; DO NOT
 LOAD", to W1g. More: "A page titled KEEP; DO NOT LOAD is a root: it regrows seeds and never goes on a signing
@@ -669,7 +721,8 @@ seat's button leads to W3 and W4 for that seat (today's texts), then the wallet.
 
 > Instruction: No match. Type the seed's passphrase on the device if it has one; else wipe it and load again.
 
-with "Back" to W1r.
+with the seat buttons kept under it (a passphrase typed on the device is then checked again by a seat's button) and
+"Back" to W1r.
 
 ## 6. Edge cases (decided)
 
@@ -682,7 +735,7 @@ with "Back" to W1r.
 | E5 | An independent seed is chosen (A4 "Drawn in the sitting") | B4 and B5 draw it; it gets its own backup (B8, B9), not skippable; B10 (seed B) or B11 (seed C) follows its check; with `both`, its paper check. Test networks keep today's whole-sitting `skip` |
 | E6 | Read-back mismatch | B9m; no Enter skips a seed backup |
 | E7 | Quit mid-sitting | Ctrl-Q or Ctrl-C: today's quit question; `q` in B9m or `stop` at B3w: B-STOP's stop, exit 130; nothing delivered, as today. Never after delivery (B14) |
-| E8 | Kit page check skipped | K2's "not read back" status; the row keeps offering the check; "Receive" stays off (E18) |
+| E8 | Kit page check skipped | K2's "not read back" check; the row keeps offering the check; "Receive" stays off (E18), even when the row's Packed box is ticked |
 | E9 | Heir with words only, no QR scanner | R3 and H3 accept typed strings; W1 offers typing the 24 words on the device; on a restored wallet, W1r offers the words too |
 | E10 | Device shows another fingerprint | Sitting: B10 or B11's `d` line; GUI: W2's "It does not match" line, or on a restored wallet W2r's "None of these" line |
 | E11 | The heir's device is not at the sitting | B11: Enter; the heir loads later (W1) |
@@ -690,10 +743,10 @@ with "Back" to W1r.
 | E13 | A seed's passphrase is turned on | STOP-2 (a): B5p after the last roll; B10, B11, their `d` line and W2 tell the holder to type the passphrase on the device; the fingerprint shown is the one with the passphrase |
 | E14 | Kits made on a later day | A10 opens from the wallet page any day; the public pages come from the accepted result |
 | E15 | A holder loads root 1 (KEEP; DO NOT LOAD) onto a device | W1r forbids it by title; root 1's fingerprint matches no seat, so W2r's "None of these" line says to wipe the device; W1r's More says wipe now |
-| E16 | A typed height (no node) does not fit the date, or is below the release checkpoint | A6 shows C1's line; Approve stays disabled until the height is typed again or "These values are right" is pressed |
-| E17 | Kits not made | Until every kit row is Packed (or Sealed), A9 and the wallet page show "Kits not made yet. Print each kit's public page from Kits."; the statuses are saved in the `.refugium` file |
-| E18 | Desktop lost before any public page is printed and checked | Until one kit page is printed and checked, "Receive" is off and A9 and the wallet page show "No kit page is printed and checked yet: until one is, this wallet lives only on this computer."; A8 opens A10 first. A skipped check (K2) does not count. A restored wallet is exempt (R4) |
-| E19 | A seed's passphrase switch is on | A4 shows its warning line beside the switch; every kit page prints K1's warning line; the key plate is on every page; nothing is refused (STOP-4) |
+| E16 | A typed height (no node) does not fit the date, or is below the release checkpoint, or the date is before the checkpoint's day (a wrong computer clock) | A6 shows C1's one line (it names the height and the date); Approve stays disabled until either is retyped to fit or "These values are right" is pressed. A6 shows one line at a time in the order H1, H2, H3, then C1 |
+| E17 | Kits not made | Only for a wallet made from an approval with `preset owner-heir`: until every kit row's Packed (or Sealed) box is ticked, A9 and the wallet page show "Kits not made yet. Print each kit's public page from Kits."; the checks and boxes are saved in the `.refugium` file at each change. A restored wallet shows no E17 line |
+| E18 | Desktop lost before any public page is printed and checked | Only a wallet made from an approval with `preset owner-heir` has this rule; every other wallet's Receive is unchanged (a wallet from another preset, the legacy plan route or Build my own, and a restored wallet). Until one kit page is printed and checked, "Receive" is off and A9 and the wallet page show "No kit page is printed and checked yet: until one is, this wallet lives only on this computer."; A8 opens A10 first. A skipped check (K2) does not count, and ticking Packed does not make it count; W4's More says not to send coins here. A restored wallet is exempt (R4) |
+| E19 | A seed's passphrase switch is on | A4 shows its warning line beside the switch (it names the remedy, a long passphrase); every kit page prints K1's warning line (same remedy, and never store the passphrase with the kit); K3 shows its line for a kit that holds a backup regrowing the seed; the key plate is on every page; nothing is refused (STOP-4) |
 
 ## 7. Refusals, warnings and exit codes that change
 
@@ -705,8 +758,8 @@ with "Back" to W1r.
 - Warnings: B3w's three lines replace the visible text of today's three tip warnings (their full text moves to `?`);
   conditions and the typed acknowledgement are unchanged, and each line names its remedy. B3d's question replaces
   MISTAKE_ASK (mr:crates/mr-sitting/src/tipcheck.rs:170@88a355c6b). New GUI lines: K2's no-match line; W2's two
-  mismatch lines; A4's passphrase warning and K1's printed passphrase warnings (warn, never refuse); E17's and E18's
-  lines.
+  mismatch lines; A4's passphrase warning, K1's printed passphrase warnings and K3's passphrase line (warn, never refuse; each
+  names the remedy, a long passphrase); E17's and E18's lines (for an owner-heir wallet only) and W4's More line.
 - Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.
 
 ## 8. Pictures (D8)
@@ -728,8 +781,8 @@ thick rounded outlines, no brand names or logos, no readable text, plain light b
 | # | Test or driver | Rule |
 |---|---|---|
 | T1 | rw:scripts/offline-sitting-journey.py:254-283@9397132f | The owner-heir walk answers B2 to B14: drop the patterns for the typed tip (256-258), "Dice entry complete" (262), the passphrase question (263), the inventory and y/n questions (264-265), per-item form (266), "written correctly" (268), the passphrase echo (270-271), public strings (272), `sealed` (273); add Enter at B3, B7, B8 and the viewer line, B10, B11. Other walks: Enter at B3 for every policy with a lock (D11); the rest unchanged |
-| T2 | rw:scripts/offline_sitting_gui.py:387-535@9397132f | Owner-heir: no "Grown from root 1" clicks (421-433; assert both radios start grown), no folder chooser (333, 436), no "Before your sitting" page (444-470), save before approval (487-495) |
-| T3 | rw:scripts/visible_wallet_journey.py:196-342@9397132f | Restore by R1 to R4 (no `restore-sheet`, lines 60-70 not run for owner-heir); Open walk reads A9's rows; heir walk H1 to H5 through R5 (W1r from seed C's page, W2r picks seat @1); owner walk R4 then R5 through W1g |
+| T2 | rw:scripts/offline_sitting_gui.py:387-535@9397132f | Owner-heir: no "Grown from root 1" clicks (421-433; assert both radios start grown), no folder chooser (333, 436), no "Before your sitting" page (444-470), save before approval (487-495); after the result is read (A8) the next screen is A10, and its Continue goes to A9 |
+| T3 | rw:scripts/visible_wallet_journey.py:196-352@9397132f | Restore by R1 to R4 (no `restore-sheet`, lines 60-70 not run for owner-heir); Open walk reads A9's rows; heir walk H1 to H5 through R5 (W1r from seed C's page, W2r picks seat @1); owner walk R4 then R5 through W1g. The creation walk (316-352): after A8 the driver is on A10: K1 save, K2 types each string from the saved page, K3 ticks Packed, Continue to A9, then Receive; a second run presses "Skip the check" and asserts Receive stays disabled with E18's line (R-28) |
 | T4 | rw:crates/refugium-view/tests/create_menu.rs:3369@9397132f | `s2_picker_sanitising_reason_and_editor`: keeps Drawn as the default for Build my own; every preset card's default moves to a new row (R-1) |
 | T5 | rw:crates/mr-gui/tests/intro_3panel.rs:121-127@9397132f | `intro_a_first_launch_shows_step_1_on_start`: reversed: first launch shows no dialog (A5) |
 | T6 | rw:crates/mr-gui/tests/w2_sitting_wiring.rs:2273@9397132f | `approve_without_save_file_opens_save_first`: the save opens at Export (A5), before A6 |
@@ -742,19 +795,20 @@ thick rounded outlines, no brand names or logos, no readable text, plain light b
 | T13 | mr:crates/mr-sitting/src/session/backups_r2_tests.rs:16@88a355c6b | STOP_Q constant: B-STOP's text; label, md1, form and bag rows unchanged (other presets); new owner-heir rows |
 | T14 | mr:crates/mr-sitting/tests/common/drive.rs:1@88a355c6b | The shared driver keeps today's prompts for other presets; an owner-heir arm answers B2 to B14 |
 | T15 | mr:crates/mr-sitting/src/session/qr3_backups_tests.rs:1@88a355c6b | Public-item print rows unchanged for other presets; an owner-heir approval never shows the print question |
-| T16 | rw:crates/refugium-view/tests/w2_sitting.rs:179-192@9397132f | `w2_make_defaults`: asserts every seed kind starts Draws; for a path from a preset card every seed starts Grown (D1), Build my own keeps Draws. Other tests that rely on a preset's Drawn default move as the build finds them |
+| T16 | rw:crates/refugium-view/tests/w2_sitting.rs:179-192@9397132f | `w2_make_defaults`: asserts every seed kind starts Draws; for a path from a preset card a Creator seed and an Heir seed start Grown and a Cosigner seed and an Emergency seed start Draws (D1, per kind), Build my own keeps Draws for every kind. Other tests that rely on a preset's Drawn default for a Creator or Heir seed move as the build finds them |
+| T17 | rw:scripts/offline-sitting-journey.py:759@9397132f | The `--receive` flow (creation and two optical restores into Receive) does the same kit steps as T3's creation walk: A10's K1, K2, K3, then Continue, so Receive is enabled |
 
 ## 10. Build impact (each one FOLLOWUPS `owed-to-build` line)
 
-1. rw: `Make::default_for` gives Grown for every seed of every preset card (D1), and keeps Draws for Build my own; today it takes only the seed's kind (rw:crates/refugium-view/src/create/menu/seeds.rs:244-247@9397132f), so it learns whether the path came from a preset card. Tests: T4, T16.
+1. rw: `Make::default_for` gives Grown for a Creator seed and an Heir seed on a preset card, Draws for a Cosigner seed and an Emergency seed on a preset card, and Draws for every kind on Build my own (D1); today it takes only the seed's kind and gives Draws (rw:crates/refugium-view/src/create/menu/seeds.rs:244-247@9397132f), so it learns whether the path came from a preset card. Tests: T4, T16, R-1, R-31.
 2. rw: A1 no first-launch dialog; A3 default names; A3 passes step 3 by for a preset.
-3. rw: A4 layout: two rows, Drawn hint, "More options"; the per-seed "Passphrase" switch (STOP-2 (a)) on every seat's row, the heir's included, with its warning line (STOP-4); the draft and approval carry it in `sitting.make`.
+3. rw: A4 layout: two rows with only the Grown and Drawn radios (no Brought, no Made elsewhere on this route), Drawn hint, "More options"; the per-seed "Passphrase" switch (STOP-2 (a)) on every seat's row, the heir's included, with its warning line (STOP-4); the draft and approval carry it in `sitting.make`; A4's three instruction variants.
 4. rw: A5 save at Export; the sitting folder `<stem>-sitting` next to the file; no folder chooser by default.
-5. rw: A6 replaces SittingGuide and the approval screen for every preset; no Unix-seconds field anywhere; the no-node form (STOP-1 (a)) with H1 to H3; the per-network checkpoint table (main, testnet, signet) and its check by tipcheck's rule (C1, E16); the release checklist step that refreshes the checkpoints from a synced node of each network.
+5. rw: A6 replaces SittingGuide and the approval screen for every preset; no Unix-seconds field anywhere; the no-node form (STOP-1 (a)) with H1 to H3; the per-network checkpoint table (main, testnet, signet) and its check by tipcheck's rule (C1, E16); the release checklist step that refreshes the checkpoints from a synced node of each network; A6's one-line-at-a-time order (H1, H2, H3, then C1) and C1's line with its More.
 6. rw: A7 per route, A8, A9 cut texts; W1 to W4 instruction lines with the old texts behind More; seed C's load text uses its page; W2's two mismatch lines.
-7. rw: A10 Kits page (opened first after A8), K1 HTML public page (QR per item, strings from the accepted result, the passphrase warning lines), K2 check with skip and status, K3 check box; each kit's status saved in the `.refugium` file; E17 and E18 lines; "Receive" disabled until one kit page is printed and checked.
+7. rw: A10 Kits page (opened first after A8), K1 HTML public page (QR per item, strings from the accepted result, the passphrase warning lines), K2 check with skip and status, K3 check box and its passphrase line; each kit's two facts (the check; the Packed box) saved in the `.refugium` file by the autosave at each change; E17 and E18 lines and W4's More line, for a wallet made from an approval with `preset owner-heir` only; "Receive" disabled until one kit page is printed and checked.
 8. rw: the owner-heir approval's kit inventory for the sitting lists secret backups only (D5); public items are the GUI's.
-9. rw: R3 checks at once; R4 one click watches and creates the wallet. R5: the restored owner-heir wallet's device walk (W1r, W1g, W2r) from the card's seat letters, fingerprints and paths; no hand-back read. R3, H3 and K2 refuse and clear seed backups (the seed rule widened to SeedQR forms, drop-until-Enter).
+9. rw: R3 checks at once; R4 one click watches and creates the wallet. R5: the restored owner-heir (or owner-heir-tr) wallet's device walk (W1r, W1g, W2r) from the card's seat letters, fingerprints and paths, with today's device walk for any other restored card; no hand-back read. R3, H3 and K2 refuse and clear seed backups (the seed rule widened to SeedQR forms and to any character outside printable ASCII, drop-until-Enter).
 10. mr: owner-heir route order of 3.2 (B2 list, B6 merge, B7 one form, B8 by-hand line, B9 match without Enter); one backup at a time, the `steel` and `both` order.
 11. mr: B3 prefilled tip check with `e`, B3d and B3w lines (with `stop`), D11, every policy with a lock; the approval review line shows dates.
 12. mr: B5p after the last roll; no passphrase question unless a seed's switch is on; the switch's reading from `sitting.make`.
@@ -771,7 +825,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 |---|---|---|
 | A1 first launch | R-2 `moh_a1_first_launch_shows_no_intro` | Start shows; no dialog; "How Refugium works" opens it |
 | A3 names, step 3 | R-3 `moh_a3_preset_defaults_names_and_passes_step_3` | Owner, Heir; Continue lands on step 4 |
-| A4 defaults (D1) | R-1 `moh_a4_every_preset_seeds_default_grown` | every preset card's rows `Make::Grown` (owner-heir and at least one other preset); Build my own rows `Make::Draws` |
+| A4 defaults (D1) | R-1 `moh_a4_every_preset_seeds_default_by_kind` | every preset card's Creator and Heir rows `Make::Grown` and its Cosigner and Emergency rows `Make::Draws` (owner-heir and at least one other preset); Build my own rows `Make::Draws` |
 | A4 Drawn hint | R-4 `moh_a4_drawn_seed_shows_own_backup_hint` | the hint line under a Drawn row |
 | A5 save first, folder | R-5 `moh_a5_export_saves_first_and_folder_is_next_to_file` | dialog at Export; plan in `<stem>-sitting/` |
 | A6 node tip | R-6 `moh_a6_approval_shows_node_tip_as_date` | first line with `<height>` and `<date>`; no 10-digit number on the page |
@@ -781,7 +835,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | K2 skip | R-10 `moh_k2_skip_marks_not_read_back` | status "public page printed, not read back" |
 | K2 mismatch | R-11 `moh_k2_unknown_string_line` | K2's no-match line; nothing ticks |
 | R3, R4 | R-12 `moh_r3_scan_checks_at_once_and_watch_creates` | no "Review and check" click; one click makes the wallet |
-| R5 | R-13 `moh_r5_restored_wallet_offers_device_setup` | a restored owner-heir wallet shows "Set up a signing device" and no seed rows; W1r's line; no `mr-sitting child` on W1r |
+| R5 | R-13 `moh_r5_restored_wallet_offers_device_setup` | a restored owner-heir wallet shows "Set up a signing device" and no seed rows; W1r's line; no `mr-sitting child` on W1r; a restored `2of3-heir` card shows today's device walk and no R5 button, never W2r's labels |
 | W2r | R-14 `moh_r5_w2r_matches_fingerprint_to_seat` | one button per seat with its fingerprint from the plates; a pick leads to W3 for that seat; "None of these" shows the no-match line; root 1's fingerprint is not offered |
 | W1g | R-15 `moh_r5_w1g_letter_equals_sitting_letter` | create then restore: each W1g command's `--letters` equals the letter the sitting gave that seat |
 | A7 | R-16 `moh_a7_instruction_per_route` | three routes, three lines; the copy route shows the read button |
@@ -791,14 +845,17 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | K1 | R-20 `moh_k1_save_path_and_browser_open` | the save dialog prefilled `<folder>/<kit title> public page.html`; the file opens in the browser |
 | K3 | R-21 `moh_k3_packed_checkbox` | the check box sets "Packed" ("Sealed" for a Sealed heir kit); no typed word |
 | A4 switch | R-22 `moh_a4_passphrase_switch_records_in_approval` | every seat's row, the heir's included, has the switch, off by default; on is recorded in the draft and in the approval's `sitting.make` entry; root 1 has none |
-| A6 checkpoint (C1) | R-23 `moh_a6_typed_height_misfit_asks` | typed 92,700 on signet: C1's line shows and Approve is disabled; a height that fits its date passes; "These values are right" enables Approve and records `typing_confirmed`; regtest is not checked; a node's height is not checked |
-| R3, H3, K2 seed scan | R-24 `moh_public_scan_refuses_seed_backups` | ms1, 24 words, 96 digits, 64 hex and a wedge-typed ms1 (one key per edit): each clears, the line shows and stays, nothing is listed or stored |
+| A6 checkpoint (C1) | R-23 `moh_a6_typed_height_misfit_asks` | typed 92,700 on signet: C1's line shows and Approve is disabled; a height that fits its date passes; "These values are right" enables Approve and records `typing_confirmed`; regtest is not checked; a node's height is not checked; a right height with a date two years before the checkpoint shows C1's line (it names the date), and editing the date to today's clears it |
+| R3, H3, K2 seed scan | R-24 `moh_public_scan_refuses_seed_backups` | ms1, 24 words, 96 digits, 64 hex, a value with a non-ASCII character (a binary QR read as text) and a wedge-typed ms1 (one key per edit): each clears, the line shows and stays, nothing is listed or stored |
 | W2 | R-25 `moh_w2_mismatch_line_names_seed_and_passphrase` | the two mismatch lines of W2 with <L> filled |
-| K1 notes | R-26 `moh_k1_page_items_and_passphrase_plates` | a page lists the items it prints; with a switch on for any seat, every page carries every seat's key plate and, per such seat, K1's printed warning line; with every switch off, no warning line |
-| A8, A10, E17, E18 | R-27 `moh_kits_status_persists_and_reminds` | A8's Next opens A10 first; each kit status is saved in the `.refugium` file and read back after a reopen; E17's line shows until every row is Packed |
-| E18 | R-28 `moh_receive_off_until_kit_page_checked` | "Receive" is disabled with E18's line until one kit page is printed and checked; a skipped check keeps it off; a restored wallet has it on |
-| A4 warning | R-29 `moh_a4_passphrase_switch_shows_warning` | the switch on shows A4's warning line beside it, with no extra screen and no extra Enter; off removes it; the switch stays on |
-| K1 restored | R-30 `moh_k1_restored_page_general_warning` | a restored wallet's "Public page" holds the card and exactly the key plates read at R3, and K1's general warning line |
+| K1 notes | R-26 `moh_k1_page_items_and_passphrase_plates` | a page lists the items it prints; with a switch on for any seat, every page carries every seat's key plate and, per such seat, K1's printed warning line, ending "Use a long passphrase and never store it with the kit."; K3 shows its line for a seat whose passphrase and key plate sit with a backup of it; with every switch off, no warning line |
+| A8, A10, E17, E18 | R-27 `moh_kits_status_persists_and_reminds` | A8's Next opens A10 first; each kit's check and Packed box are saved in the `.refugium` file at each change, with no Save press, and read back after a reopen; E17's line shows until every row's box is ticked |
+| E18 | R-28 `moh_receive_off_until_kit_page_checked` | "Receive" is disabled with E18's line until one kit page is printed and checked; a skipped check keeps it off; ticking Packed after "Skip the check" leaves Receive off; ticking Packed before printing is refused (the box is disabled); one row checked turns Receive on whatever its box; W4's address screen carries its More sentence while E18 holds; a Build my own wallet and a restored wallet show Receive on and no E17 or E18 line |
+| A4 warning | R-29 `moh_a4_passphrase_switch_shows_warning` | the switch on shows A4's warning line beside it, ending "Use a long passphrase.", with no extra screen and no extra Enter; off removes it; the switch stays on; with a switch on, A4's instruction is "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready." |
+| K1 restored | R-30 `moh_k1_restored_page_general_warning` | a restored wallet's "Public page" holds the card and exactly the key plates read at R3, and K1's general warning line (ending "Use a long passphrase and never store it with the kit.") |
+| D1 per kind | R-31 `moh_d1_quorum_presets_default_by_kind` | `2of3-heir`: the Creator and Heir rows start Grown and both Cosigner rows start Draws; `3of5-2heirs`: the Creator and both Heir rows start Grown and the four Cosigner rows start Draws; no Emergency row starts Grown; a holder can change any row |
+| A6 one line at a time | R-32 `moh_a6_one_line_order_h1_h2_h3_c1` | each pair shows one line: H1 with H3 shows H1; H2 with H3 shows H2; H3 with a misfit shows H3 and no C1 line; C1's misfit with the doubt question shows C1's line, and "These values are right" clears both; fixing a shown line shows the next that applies; "both checks apply, one press answers both" |
+| A4 kinds | R-33 `moh_a4_owner_heir_offers_grown_and_drawn_only` | on the owner-heir route each A4 row offers exactly W2-S-02 and W2-S-01 and the Passphrase switch; no "Brought", no "Made elsewhere" anywhere on A4 or in its More options; Build my own still offers both |
 | B2 to B14 order | M-1 `moh_sitting_owner_heir_screen_order` | the screens of 3.2 in order, nothing from "Not shown" |
 | B3 Enter | M-2 `moh_b3_enter_confirms_approved_tip` | no HEIGHT_ASK; confirmed tip equals the approval's |
 | B3 e, B3d | M-3 `moh_b3_edit_asks_and_doubts` | HEIGHT_ASK, DATE_ASK, B3d's line on a low height |
@@ -833,9 +890,10 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 To rw specs (this branch carries them as entries here; each cited text reads as below for an `owner-heir` journey):
 
 - **E-MOH-1** (rw:design/SPEC_w2_mr_gui_sitting.md:92-94@9397132f, and the coordinator's backup-workflow spec
-  co:coordinator/design/SPEC_backup_workflow_v0_1.md:198@a2c8994be, which made every seed start Drawn): the seeds of
-  every preset card start on "Grown from root 1"; Build my own keeps Drawn. Brian: "Set all defaults to grown from a
-  single root", then "Yes" to every preset.
+  co:coordinator/design/SPEC_backup_workflow_v0_1.md:198@a2c8994be, which made every seed start Drawn): on every
+  preset card a Creator seed and an Heir seed start on "Grown from root 1" and a Cosigner seed and an Emergency seed start
+  Drawn; Build my own keeps Drawn for every kind. Brian: "Set all defaults to grown from a single root", then "Yes" to
+  every preset, then "Co-signer/emergency Drawn (Recommended)".
 - **E-MOH-2** (rw:design/SPEC_w2_mr_gui_sitting.md:1203-1210@9397132f, W2-28 item 1, and
   co:coordinator/design/SPEC_backup_workflow_v0_1.md:210-211@a2c8994be, SH-5): the guide's height and median-time
   fields go; A6 rules STOP-1 (a) and adds the checkpoint check. Brian: "Let us prefill in date in human readable form
@@ -861,7 +919,8 @@ pointer note at the top of `SPEC_offline_sitting_finalization.md`, `SPEC_w1t_mr_
 `scripts/spec-gate-minimal-owner-heir.sh` checks: every cite resolves (the file exists at the sha, or on disk for
 `@WT`, and has the cited last line); every `> Instruction:` line has at most 20 words after its fills are replaced by
 their longest values (its table); no `> Instruction:`, `> Shows:` or `> Printed:` line holds a 10-digit number; every
-path of section 9 resolves; every TRACE row id and name of section 11 is unique; no draft-status mark of the first
+path of section 9 resolves; every TRACE row id and name of section 11 is unique and the ids run 1 to n; every `> Shows:` or `> Printed:` line that
+says "passphrase guesses" also says "Use a long passphrase"; no draft-status mark of the first
 draft is left (the script's check 6 names them). It does not check: that a cited line says what the spec says of it; screen texts that are not
 `>` lines (button labels, More texts); the TRACE row names against any test; the pictures; the order of 3.2 against
 the code; the mr errata (the mr branch's own text).

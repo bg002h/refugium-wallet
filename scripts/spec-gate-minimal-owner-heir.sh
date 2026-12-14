@@ -11,6 +11,9 @@
 #   4. Every row of section 9 ("Tests that change") carries at least one cite (so check 1 covers it).
 #   5. Every TRACE row of section 11 has a unique id (R-n, M-n) and a unique `moh_` name.
 #   6. No "provisional" mark and no "[STOP" bracket is left anywhere (every STOP is ruled).
+#   7. Every `> Shows:` or `> Printed:` line that says "passphrase guesses" names its remedy
+#      ("Use a long passphrase"), per the standing rule that a warning names the next step.
+#   8. The ids R-n and M-n of section 11 run 1..n with no gap.
 #
 # NOT covered: that a cited line says what the spec says of it; text that is not a `>` line
 # (button labels, More texts, prose); TRACE row names against real tests; pictures; screen order
@@ -103,6 +106,15 @@ for n, line in enumerate(text, 1):
 for n, line in enumerate(text, 1):
     if re.search(r"provisional|\[STOP", line, re.I):
         print(f"FAIL provisional L{n}: {line.strip()[:80]}"); fails += 1
+for n, line in enumerate(text, 1):
+    s = line.strip()
+    if (s.startswith("> Shows:") or s.startswith("> Printed:")) and "passphrase guesses" in s \
+            and "Use a long passphrase" not in s:
+        print(f"FAIL remedy L{n}: a passphrase warning names no remedy: {s[:80]}"); fails += 1
+for letter in "RM":
+    nums = sorted(int(i.split("-")[1]) for i in ids if i.startswith(letter + "-"))
+    if nums != list(range(1, len(nums) + 1)):
+        print(f"FAIL ids: {letter}-n ids are not 1..{len(nums)}: {nums}"); fails += 1
 print(f"trace_rows={len(ids)}")
 print(f"cites={cites} instruction_lines={words} section9_rows={rows9} fails={fails}")
 print("NOT covered: cited text vs the spec's claim; non-'>' text; TRACE names vs tests; pictures; order vs code; bare ':<line>' continuations.")
