@@ -31,6 +31,11 @@ use crate::create::menu::path::commas;
 /// §4.6.1: the seed rule's text, verbatim.
 pub const SEED_RULE_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
+/// The line a public-record scan field shows, before [`SEED_RULE_TEXT`], when
+/// it refuses a seed backup (architect-moh-spec-r1-1213 point 5).
+pub const SEED_BACKUP_LINE: &str =
+    "That is a seed backup. Treat that seed as exposed, and never scan it here.";
+
 /// The fewest consecutive list words the rule refuses.
 pub const SEED_RUN: usize = 6;
 

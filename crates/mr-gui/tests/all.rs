@@ -58,6 +58,7 @@ mod w2_receive_warns_screen;
 mod w2_sitting_behaviour;
 mod w2_sitting_wiring;
 mod w38_xvfb;
+mod wedge_seed;
 mod wizard_accessibility;
 mod wizard_behaviour;
 mod wizard_contrast;

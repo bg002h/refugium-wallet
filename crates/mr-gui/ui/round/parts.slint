@@ -410,6 +410,9 @@ export component GuardedField inherits VerticalLayout {
     // A one-line field that holds a name (the length rule's Name class).
     in property <bool> holds-name: false;
     in property <bool> enabled: true;
+    // A field that scans public records: it also refuses a seed backup in a
+    // SeedQR form (48 or 96 digits, 32 or 64 hex digits, a control character).
+    in property <bool> public-record: false;
     // False in a dialog: the page under it is not scrolled to its field.
     in property <bool> in-page: true;
     in-out property <string> text;

@@ -12,6 +12,7 @@ import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, Pill, RoundBri
 export component RoundPartsWindow inherits Window {
     in-out property <string> field-text <=> field.text;
     in property <PanelView> panel;
+    in property <bool> public-record <=> field.public-record;
     title: "Refugium";
     background: Theme.ground;
     preferred-width: 900px;
