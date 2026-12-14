@@ -38,6 +38,8 @@ marker_stub='open("'"$work"'/ran", "w").close()'
 runbranch "$canary_stub"
 t1() { [[ $RC == 1 ]] && has 'stage offline-sitting-journey.py line 3' && has 'stage offline-sitting-journey.py line 2' && has "$fail_line" && [[ $OUT != *CANARY* && $OUT != *abandon* ]]; }
 check visible_wallet_diag_prints_stage t1
+t1b() { local s f; s=$(grep -nxF 'stage offline-sitting-journey.py line 3' <<<"$OUT" | cut -d: -f1); f=$(grep -nxF "$fail_line" <<<"$OUT" | cut -d: -f1); [[ -n $s && -n $f && $s -lt $f ]]; }
+check visible_wallet_diag_stage_before_fail t1b
 
 # RW-24: only allowlisted script names print, and at most the last six frames.
 fake=$'import sys\nfor n in range(1, 9):\n    print(\'  File "/w/scripts/kit_spend.py", line %d, in g\' % (n * 10))\nprint(\'  File "/w/scripts/other.py", line 77, in h\')\nsys.exit(1)'
