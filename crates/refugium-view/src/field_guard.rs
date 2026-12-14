@@ -14,6 +14,12 @@
 //! over a multi-line field's lines is refused too. The GUI's field (in
 //! `mr-gui`) also clears the clipboard after a refused paste.
 //!
+//! The GUI's field stays refused after a seed refusal (it drops every edit
+//! and keeps the text of [`SEED_RULE_TEXT`]) until Enter or focus loss, and
+//! applies the rule again to the whole value at Enter: a keyboard-wedge
+//! scanner types one key per edit. A field that scans public records also
+//! refuses a SeedQR in digits or hex ([`check_public_record`]).
+//!
 //! The length rule: a field refuses and clears a text longer than its class
 //! takes ([`FieldClass::max_chars`]), with [`too_long_text`]. It runs after
 //! the seed rule, which wins on a text both refuse. It leaves the clipboard
@@ -30,6 +36,11 @@ use crate::create::menu::path::commas;
 
 /// §4.6.1: the seed rule's text, verbatim.
 pub const SEED_RULE_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+
+/// The line a public-record scan field shows, before [`SEED_RULE_TEXT`], when
+/// it refuses a seed backup (architect-moh-spec-r1-1213 point 5).
+pub const SEED_BACKUP_LINE: &str =
+    "That is a seed backup. Treat that seed as exposed, and never scan it here.";
 
 /// The fewest consecutive list words the rule refuses.
 pub const SEED_RUN: usize = 6;
@@ -157,6 +168,62 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
         }
     }
     Ok(())
+}
+
+/// The seed rule for a field that takes public records (Restore's scan field
+/// and its steps 2 to 4 entry fields): [`check`], and also `Err` when a
+/// whitespace piece is a SeedQR's digits ([`is_seedqr_piece`]), when the text
+/// holds a control character other than a tab or a line end (a binary QR read
+/// as text), and, at Enter (`at_enter`), when every word is a list word (a
+/// word-list QR with one word per line: a scanner ends each line with Enter).
+/// No public record takes any of these forms (a card digest is 16 hex
+/// digits). Other fields keep [`check`] alone: a txid or block hash is 64 hex
+/// digits and a height is digits.
+pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), SeedRefused> {
+    check(text)?;
+    if text.split_whitespace().any(is_seedqr_piece)
+        || text.chars().any(|c| c.is_control() && !is_rule_space(c))
+        || (at_enter && only_list_words(text))
+    {
+        return Err(SeedRefused);
+    }
+    Ok(())
+}
+
+/// 48 or 96 decimal digits (a Standard SeedQR), or 32 or 64 hex digits (a
+/// CompactSeedQR from a hex-mode reader); not 32 hex digits whose two halves
+/// are equal (one card digest scanned twice).
+fn is_seedqr_piece(piece: &str) -> bool {
+    let digits = piece.bytes().all(|b| b.is_ascii_digit());
+    let hex = piece.bytes().all(|b| b.is_ascii_hexdigit());
+    (digits && matches!(piece.len(), 48 | 96))
+        || (hex && piece.len() == 64)
+        || (hex && piece.len() == 32 && !piece[..16].eq_ignore_ascii_case(&piece[16..]))
+}
+
+/// Whether the text has a word and every word is a list word (words as
+/// [`check`] splits them; a list's number is not a word).
+fn only_list_words(text: &str) -> bool {
+    let mut any = false;
+    for piece in text.split_whitespace() {
+        for part in after_list_number(piece).split([',', ';', ':', '=']) {
+            let token = part.trim_matches(|c: char| !c.is_alphanumeric());
+            if token.is_empty() {
+                continue;
+            }
+            if !is_list_word(token) {
+                return false;
+            }
+            any = true;
+        }
+    }
+    any
+}
+
+/// What a public-record scan field shows after a refusal: the line, then the
+/// seed rule's text.
+pub fn public_record_refusal_text() -> String {
+    format!("{SEED_BACKUP_LINE} {SEED_RULE_TEXT}")
 }
 
 /// A whitespace piece after a list's number at its start (`1`, `1.`, `1)`, `1.bacon`): the
