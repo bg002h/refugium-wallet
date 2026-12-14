@@ -34,7 +34,7 @@ Left out on purpose (other rows of the PR plan or ruled out):
 - `w2_sitting_behaviour.rs` (all four hunks), `w2_sitting_wiring.rs` hunk 1 (the `MR_SITTING` stub's `--sitting-format` line),
   `sitting_spawn.rs`, `recovery_support/ceremony.rs`: RW-01, rw-1.
 - The layer's own RW-13 text ("This version of Refugium Wallet does not recognize a backup status. ...") and its test
-  `rv_import_preserves_backups_on_an_unknown_receipt_state`: replaced by R13c and the five rows of section 6.1.
+  `rv_import_preserves_backups_on_an_unknown_receipt_state`: replaced by R13c and the six rows of sections 6.1 and 6.2.
 
 ## 2. Hunks shared with rw-1 (rw-1 lands first)
 
@@ -135,8 +135,15 @@ the rw-4 PR merges, citing the merge sha. Exact edits (line numbers at coordinat
   `refugium-sitting-receipt-` other than `-1`) | "This result was written by a newer mr-sitting than this Refugium Wallet reads,
   so it is not taken. Keep every plate and paper of that sitting, and the result file. Update Refugium Wallet, then import the
   same result file." | Sitting page |` (the case column's wording is this author's; the text column is R13c).
-- Not changed: line 400 ("receipt checks (section 4.4, RF-G5 checked first, then RF-G4)"); see the report's open question. The coverage TSV (`PLAN_backup_workflow_v0_1-coverage.tsv`) gets no row from this
-  doc; see the report's open question.
+- S3, line 400: `receipt checks (section 4.4, RF-G5 checked first, then RF-G4)` becomes `receipt checks (section 4.4, RF-G5 checked
+  first, then RF-G4, then RF-G4u)` (ruling F4).
+- S4, `design/PLAN_backup_workflow_v0_1-coverage.tsv`, a new line after line 159 (the RF-G4 row), three tab-separated columns:
+  the first 60 characters of the S2 row, `5`, and `owner:rw-4 refugium-view tests/w2_sitting.rs rv_import_unknown_state_keeps_backups,
+  rv_import_later_receipt_format_keeps_backups, rv_import_unknown_state_after_integrity, rv_import_unknown_state_skip_on_main_rf_g5,
+  rv_import_non_text_state_rf_g4, rv_import_other_receipt_format_rf_g4` (the `owner:` form: the cov stage takes only plan-row ids
+  otherwise). Column 1 is exactly: `| RF-G4u | import, a result of a later mr-sitting (an item `
+  Line 400's existing TSV quote (TSV:106) stays a prefix of the new line, so it needs no change.
+- The plan gate's `spec` and `cov` stages already fail at coordinator HEAD (BASE spec blob drift; TSV:135); the companion commit shows no NEW cov failure.
 
 ## 5. Holder-visible changes and the journey drivers (journey CI rule)
 
@@ -177,14 +184,14 @@ CARGO_PROFILE_DEV_DEBUG=line-tables-only CARGO_PROFILE_TEST_DEBUG=line-tables-on
 | `walk_address_refusal_expires_with_its_epoch` (RW-10) | tests/walk_address_job.rs | `:134:5: assertion failed: m.walk_address_due(0, &node)` |
 | `walk_address_result_belongs_to_its_requested_epoch` (RW-10) | same | `:154:9: assertion failed: m.walk_address_due(0, &node)` |
 | `approve_note_waits_for_the_approval` (RW-12, renamed from `approve_note_names_the_saved_file`) | mr-gui tests/create_round_behaviour.rs | `:2123:5: assertion ... failed: only a draft was saved` `left: "This approval is saved in pw14.refugium. ..."` `right: ""` |
-| `cancelled_approval_is_not_resumed_by_ordinary_save` (RW-12) | mr-gui tests/w2_sitting_wiring.rs | `:2365:5` `left: "This approval is saved in w2-test.refugium. ..."` `right: ""` |
-| `save_job_not_started_drops_the_waiting_approval` (RW-11) | same | `:2343:5: an unrelated Save resumed the approval: ` |
+| `cancelled_approval_is_not_resumed_by_ordinary_save` (RW-12) | mr-gui tests/w2_sitting_wiring.rs | `:2387:5` `left: "This approval is saved in w2-test.refugium. ..."` `right: ""` |
+| `save_job_not_started_drops_the_waiting_approval` (RW-11) | same | `:2358:5: an unrelated Save resumed the approval: ` |
 | `slp7_weak_rule` (RW-16, changed row) | refugium-view tests/save_file.rs | does not compile on the base: no function `weak_warning_for` (E0599), RUN-S below |
 
 Measured (author's runs; logs in /scratch/cache/fix-rw-daybreak-create-save/scratch, not committed):
 - V on base + tests (before `rv_import_non_text_state_rf_g4` was added): rc=100, "10 tests run: 4 passed, 6 failed, 335 skipped"
   (the six RED rows above in refugium-view; passing: the three RW-13 guards and `rw2_receive_limit_of_the_imported_card`).
-  `rv_import_non_text_state_rf_g4` then ran alone on the same base: PASS (a guard).
+  `rv_import_non_text_state_rf_g4` then ran alone on the same base: PASS (a guard) (11 run, 5 passed, with it).
 - G on base + tests + hook: rc=100, "5 tests run: 2 passed, 3 failed, 846 skipped" (the three mr-gui RED rows above;
   `scpp_walk_start_to_finish` and `scpp_header_receive_later_epoch` pass: test-only change).
 - RUN-S: see section 6.4.
@@ -239,7 +246,7 @@ This is not the full gate (section 8).
   a new `scpp_walk_start_to_finish` (D2).
 - mr-gui tests/w2_sitting_wiring.rs: two new rows (RW-11, RW-12).
 - refugium-view tests/create_6_9.rs `rv_epoch_change_reapplies_limit`: new assertions for D3.
-- refugium-view tests/w2_sitting.rs: five new RW-13 rows and helpers `RF_G4U`, `refused_with`; one line in
+- refugium-view tests/w2_sitting.rs: six new RW-13 rows and helpers `RF_G4U`, `refused_with`; one line in
   `rw2_receive_limit_of_the_imported_card` (D3).
 - refugium-view tests/walk_address_job.rs: two new rows (RW-10). tests/screens_plan.rs: one new row (RW-08). tests/save_file.rs:
   `slp7_weak_rule` also checks `weak_warning_for` (RW-16).
