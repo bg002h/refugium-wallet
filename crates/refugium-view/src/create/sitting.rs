@@ -1224,8 +1224,7 @@ impl CreateModel {
             let read = read_capped(from.unwrap_or(&result))
                 .map_err(|e| e.to_string())
                 .and_then(|v| {
-                    serde_json::from_slice(&v)
-                        .map_err(|_| "Expected the complete offline result JSON file.".to_owned())
+                    serde_json::from_slice(&v).map_err(|_| offline::NOT_A_RESULT.to_owned())
                 })
                 .and_then(|v| self.import_offline(&v, from.is_none_or(|p| p == result.as_path())));
             return match read {
