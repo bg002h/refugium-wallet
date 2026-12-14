@@ -28,7 +28,13 @@ where
 {
     let bridge = window.global::<RoundBridge>();
     let c = clipboard.clone();
-    bridge.on_guard(move |text, class| guard(&text, class_of(class), c.as_ref()));
+    bridge.on_guard(move |text, class| {
+        if class == PUBLIC_RECORD_CLASS {
+            guard_public_record(&text, c.as_ref())
+        } else {
+            guard(&text, class_of(class), c.as_ref())
+        }
+    });
     bridge.on_guard_secret(|text| guard_secret(&text));
     let c = clipboard.clone();
     bridge.on_copy(move |text| c.set_text(&text));
@@ -38,6 +44,9 @@ where
         clear.start(clipboard.clone(), text.to_string());
     });
 }
+
+/// `GuardedField`'s class number for a public-record scan field.
+const PUBLIC_RECORD_CLASS: i32 = 3;
 
 /// `GuardedField`'s class number (`ui/round/parts.slint`): 1 a name, 2 a
 /// multi-line field, anything else a one-line value.
@@ -59,11 +68,13 @@ pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldE
                 accepted: true,
                 text: text.into(),
                 message: SharedString::new(),
+                latch: false,
             },
             Err(long) => FieldEdit {
                 accepted: false,
                 text: SharedString::new(),
                 message: long.text().into(),
+                latch: false,
             },
         },
         Err(r) => {
@@ -74,6 +85,28 @@ pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldE
                 accepted: false,
                 text: SharedString::new(),
                 message: r.text().into(),
+                latch: true,
+            }
+        }
+    }
+}
+
+/// [`guard`] for a public-record scan field: the seed rule also refuses a
+/// SeedQR in digits or hex ([`field_guard::check_public_record`]), with the
+/// seed-backup line before the rule's text. The length rule is the
+/// one-line class's.
+pub fn guard_public_record(text: &str, clipboard: &dyn Clipboard) -> FieldEdit {
+    match field_guard::check_public_record(text) {
+        Ok(()) => guard(text, FieldClass::Line, clipboard),
+        Err(_) => {
+            if pasted_from(text, clipboard) {
+                clipboard.clear();
+            }
+            FieldEdit {
+                accepted: false,
+                text: SharedString::new(),
+                message: field_guard::public_record_refusal_text().into(),
+                latch: true,
             }
         }
     }
@@ -88,11 +121,13 @@ pub fn guard_secret(text: &str) -> FieldEdit {
             accepted: true,
             text: text.into(),
             message: SharedString::new(),
+            latch: false,
         },
         Err(long) => FieldEdit {
             accepted: false,
             text: SharedString::new(),
             message: long.text().into(),
+            latch: false,
         },
     }
 }

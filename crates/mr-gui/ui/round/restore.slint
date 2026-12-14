@@ -237,6 +237,7 @@ component ScanPanel inherits VerticalLayout {
         spacing: Theme.sp-8;
         scan := GuardedField {
             label: "Scan a public record, then Enter";
+            public-record: true;
             init => { self.focus(); }
             accepted => {
                 if (self.text != "") {

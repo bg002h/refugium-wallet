@@ -14,6 +14,12 @@
 //! over a multi-line field's lines is refused too. The GUI's field (in
 //! `mr-gui`) also clears the clipboard after a refused paste.
 //!
+//! The GUI's field stays refused after a seed refusal (it drops every edit
+//! and keeps the text of [`SEED_RULE_TEXT`]) until Enter or focus loss, and
+//! applies the rule again to the whole value at Enter: a keyboard-wedge
+//! scanner types one key per edit. A field that scans public records also
+//! refuses a SeedQR in digits or hex ([`check_public_record`]).
+//!
 //! The length rule: a field refuses and clears a text longer than its class
 //! takes ([`FieldClass::max_chars`]), with [`too_long_text`]. It runs after
 //! the seed rule, which wins on a text both refuse. It leaves the clipboard
@@ -162,6 +168,33 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
         }
     }
     Ok(())
+}
+
+/// The seed rule for a field that scans public records: [`check`], and also
+/// `Err` for a value of only 48 or 96 decimal digits (a Standard SeedQR), only
+/// 32 or 64 hex digits (a CompactSeedQR from a hex-mode reader), or holding a
+/// control character (a binary QR read as text). No public record takes any
+/// of these forms (a card digest is 16 hex digits). Other fields keep
+/// [`check`] alone: a txid or block hash is 64 hex digits and a height is
+/// digits.
+pub fn check_public_record(text: &str) -> Result<(), SeedRefused> {
+    check(text)?;
+    let v = text.trim();
+    let digits = v.bytes().all(|b| b.is_ascii_digit());
+    let hex = v.bytes().all(|b| b.is_ascii_hexdigit());
+    if (digits && matches!(v.len(), 48 | 96))
+        || (hex && matches!(v.len(), 32 | 64))
+        || text.chars().any(char::is_control)
+    {
+        return Err(SeedRefused);
+    }
+    Ok(())
+}
+
+/// What a public-record scan field shows after a refusal: the line, then the
+/// seed rule's text.
+pub fn public_record_refusal_text() -> String {
+    format!("{SEED_BACKUP_LINE} {SEED_RULE_TEXT}")
 }
 
 /// A whitespace piece after a list's number at its start (`1`, `1.`, `1)`, `1.bacon`): the

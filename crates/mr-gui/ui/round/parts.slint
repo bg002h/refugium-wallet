@@ -33,6 +33,9 @@ export struct FieldEdit {
     text: string,
     // The rule's text after a refusal, else empty.
     message: string,
+    // Whether a seed refusal: the field then stays refused (swallows every
+    // edit, keeps the text) until Enter or focus loss.
+    latch: bool,
 }
 
 // One panel line, as refugium-view's `mr_panel::PanelLine`.
@@ -417,6 +420,10 @@ export component GuardedField inherits VerticalLayout {
     in property <bool> in-page: true;
     in-out property <string> text;
     out property <string> message;
+    // After a seed refusal the field stays refused until Enter or focus
+    // loss: a keyboard-wedge scanner's remaining keys are dropped and the
+    // warning stays.
+    property <bool> latched: false;
     // After every edit, with the text the field then holds (empty after a
     // refusal).
     callback edited(string);
@@ -461,7 +468,7 @@ export component GuardedField inherits VerticalLayout {
             // multi-line field, under the status bar (whole-diff r1 I-1). The
             // round page keeps the whole frame in view.
             changed has-focus => {
-                if (!self.has-focus) { root.left(); }
+                if (!self.has-focus) { root.latched = false; root.left(); }
                 Paging.typing = self.has-focus && root.in-page;
                 if (self.has-focus && root.in-page) {
                     PanelFocus.y = frame.absolute-position.y;
@@ -469,13 +476,35 @@ export component GuardedField inherits VerticalLayout {
                     PanelFocus.serial += 1;
                 }
             }
-            accepted => { root.accepted(); }
+            accepted => {
+                if (root.latched) {
+                    // The scanner's Enter ends the refusal; nothing is submitted.
+                    root.latched = false;
+                    return;
+                }
+                // The rules again on the whole value.
+                let r = RoundBridge.guard(self.text, root.public-record ? 3 : root.multi-line ? 2 : root.holds-name ? 1 : 0);
+                if (!r.accepted) {
+                    root.message = r.message;
+                    self.text = r.text;
+                    root.edited(self.text);
+                    return;
+                }
+                root.accepted();
+            }
             edited => {
                 // Rust decides what the field holds after this edit.
-                let r = RoundBridge.guard(self.text, root.multi-line ? 2 : root.holds-name ? 1 : 0);
+                let r = RoundBridge.guard(self.text, root.public-record ? 3 : root.multi-line ? 2 : root.holds-name ? 1 : 0);
+                if (root.latched) {
+                    if (!r.accepted) { root.message = r.message; }
+                    self.text = "";
+                    root.edited(self.text);
+                    return;
+                }
                 root.message = r.message;
                 if (!r.accepted) {
                     self.text = r.text;
+                    root.latched = r.latch;
                 }
                 root.edited(self.text);
             }
