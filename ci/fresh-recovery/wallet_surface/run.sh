@@ -130,13 +130,27 @@ run_personal_kits() {
 }
 case ${1:-all} in
     --visible-wallet-only)
+        # kit_spend needs all three executables in its isolated signing process.
+        # A missing dependency is a preparation failure, never a failed signature.
+        for tool in MS MR MNEMONIC; do
+            if [[ -z ${!tool:-} || ! -f ${!tool:-} || ! -x ${!tool:-} ]]; then
+                echo "FAIL visible-wallet creation missing-signing-tool" >&2
+                echo "Set $tool to the prepared executable before the GUI journey." >&2
+                exit 2
+            fi
+        done
         install_gui
         rc=0
         REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
         # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
         grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$scratch/visible.log" || true
-        if ((rc)); then echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2; fi
+        if ((rc)); then
+            # Show only allowlisted script names and numeric traceback locations.
+            # A raw exception or screen dump may include the practice seed.
+            sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/visible.log" | tail -6 >&2
+            echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2
+        fi
         exit "$rc" ;;
     --personal-kits-only) run_personal_kits; exit 0 ;;
     --wallet-cases-only|all) ;;
