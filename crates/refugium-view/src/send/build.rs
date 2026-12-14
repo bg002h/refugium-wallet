@@ -772,7 +772,18 @@ fn fund(
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
         .ok_or(unreadable(Method::ListUnspent))?;
-    let descs: Vec<Option<&str>> = mine.iter().map(|o| o.desc.as_deref()).collect();
+    // The paid-rate estimate uses a witness plan. A descriptor for a
+    // different coin is not evidence of the weight of this payment.
+    // bytes_agree also checks this script against the actual witness UTXO.
+    let descs: Vec<Option<&str>> = mine
+        .iter()
+        .map(|o| {
+            let desc = o.desc.as_deref()?;
+            let parsed =
+                miniscript::Descriptor::<miniscript::DefiniteDescriptorKey>::from_str(desc).ok()?;
+            (parsed.script_pubkey() == o.spk).then_some(desc)
+        })
+        .collect();
     let local_weight = Psbt::deserialize(&psbt)
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());

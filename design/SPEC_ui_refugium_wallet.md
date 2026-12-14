@@ -6304,7 +6304,9 @@ up, the weight being the unsigned transaction's weight read from the result's `p
 `tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
 down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`
 and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
-When an input has no `desc` or no such path can be planned: "Fee: <fee> sBTC". (Brian 2026-11-20, "show actual fee
+When an input has no `desc`, an input's `desc` is not a native `wsh(` descriptor or does not produce that input's
+script, the From member's label has no part that ends ` any time`, or no such path can be planned: "Fee: <fee> sBTC".
+(Brian 2026-11-20, "show actual fee
 rate too"; architect-send-actual-fee-rate.) The Review also shows the inputs' count and sum. When the fee is
 more than a tenth of the amount paid: the warning "The fee is more than a tenth of
 the amount." The screen states: "Not signed. This PSBT can be signed only by a path
