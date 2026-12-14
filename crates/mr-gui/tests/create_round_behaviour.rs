@@ -2097,9 +2097,9 @@ fn c3d_item1_g5_n9_create_rail_compact() {
         assert!(*h < 60.0, "rail item {h} px tall is stretched");
     }
 }
-/// Pw14 (SH-5): once the Refugium is saved, the sitting page's note names the saved file.
+/// Pw14 (SH-5): saving a draft does not mean an approval was made.
 #[test]
-fn approve_note_names_the_saved_file() {
+fn approve_note_waits_for_the_approval() {
     let sc = script();
     let app = open_create(&sc);
     let b = app.global::<CreateBridge>();
@@ -2120,11 +2120,7 @@ fn approve_note_names_the_saved_file() {
     }
     assert!(!sl.get_save_open(), "{}", sl.get_save_message());
     let _ = dir;
-    assert_eq!(
-        b.get_approve_note().as_str(),
-        create::approve_saved_note("pw14.refugium"),
-    );
-    assert!(b.get_approve_note().contains("This approval is saved in pw14.refugium. After the sitting, open that file: it finds the result by itself."));
+    assert_eq!(b.get_approve_note().as_str(), "", "only a draft was saved");
 }
 
 /// R35 (RW-2 C): the Open walk reopens at the first screen neither done nor skipped, never

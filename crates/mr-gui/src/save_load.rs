@@ -932,6 +932,10 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
 
 /// Run `work` on a worker thread; its result comes back through `jobs_ended`.
 fn spawn(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 'static) -> bool {
+    if crate::test_hooks::on(crate::test_hooks::SAVE_JOB_NOT_STARTED) {
+        diag!("save job not started: test hook");
+        return false;
+    }
     let tx = c.borrow().save.tx.clone();
     let weak = app.as_weak();
     let started = worker::spawn_blocking(work, move |done| {

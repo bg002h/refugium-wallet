@@ -2346,6 +2346,36 @@ fn scpp_recheck_reruns_receive() {
     assert!(b.refresh_gate(&m, &node).enabled);
 }
 
+/// rw143-s1-m1: the Balance read itself can already rule out Receive, even with amounts.
+#[test]
+fn scpp_recheck_drops_receive_when_balance_rules_it_out() {
+    for d in [
+        FirstEpoch::Epoch(1),
+        FirstEpoch::None,
+        FirstEpoch::Refused("mr: no".into()),
+    ] {
+        let (mut b, m, mut node, sc, _) = address_ready();
+        let wallet = b.chain_wallet(&m, &node);
+        assert_eq!(wallet, Some((0, 0)));
+        b.set_chain(wallet);
+        script_read_a(&sc);
+        let api = Constructed::none().first(d);
+        b.read(&m, &mut node, &mut sc.clone(), &CLOCK, AT, &api)
+            .unwrap();
+        assert!(view(&b, &m, &node).sums.is_some());
+        assert!(!b.wallet_actions(&m, &node, 0, 0, "Origin").controls[0].enabled);
+        assert_eq!(b.chain_follow_up(&m, &node), None);
+        assert!(b.refresh_gate(&m, &node).enabled);
+
+        // Even if Origin becomes eligible again, a fresh Receive press is required.
+        script_read_a(&sc);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert!(b.wallet_actions(&m, &node, 0, 0, "Origin").controls[0].enabled);
+        assert_eq!(b.chain_follow_up(&m, &node), None);
+        assert!(receive_view(&b, &m, &node).address.is_none());
+    }
+}
+
 /// FOLLOWUP `receive-refusal-printed-command-fails`, the race through Recheck balance: an address
 /// shows for (0, 0); the press's Balance read ends with amounts and chains the Receive read, whose
 /// own tip has passed epoch 0's deadline (mr's first receivable epoch is 1 there). The chained read

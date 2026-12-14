@@ -123,6 +123,38 @@ fn rw2_gap2a_job_shows_the_address_only_when_core_agrees() {
     assert!(shown.ends_with(MR_ADDRESS), "{shown}");
 }
 
+#[test]
+fn walk_address_refusal_expires_with_its_epoch() {
+    let mut m = model(true);
+    let (node, _sc) = connected(324_700);
+    m.walk_mut().unwrap().set_address_line(0, "refused");
+    m.walk_mut().unwrap().set_epoch(0, 0);
+    assert!(!m.walk_address_due(0, &node));
+    m.walk_mut().unwrap().set_epoch(0, 1);
+    assert!(m.walk_address_due(0, &node));
+}
+
+/// A reply for the previous member cannot supply a new member's address or prevent its read.
+#[test]
+fn walk_address_result_belongs_to_its_requested_epoch() {
+    for address in [MR_ADDRESS, "tb1qcorederivation"] {
+        let mut m = model(true);
+        let (mut node, sc) = connected(324_700);
+        sc.reply(
+            Method::GetBlockchainInfo,
+            tip_reply(324_700, u64::from(support::TIP_TIME)),
+        );
+        sc.reply(Method::DeriveAddresses, serde_json::json!([address]));
+        let call = m.begin_walk_address(&mut node, 0).unwrap();
+        let mut core = sc.clone();
+        let done =
+            big(|| run_walk_address(call, &mut core, &CLOCK, &Api { first: 0 }, &RestoreRealApi));
+        m.walk_mut().unwrap().set_epoch(0, 1);
+        m.finish_walk_address(&mut node, done);
+        assert!(m.walk_address_due(0, &node));
+    }
+}
+
 /// Gap 2a: the wallet's first deadline is too close (mr's first receivable epoch is later than
 /// the walk's): the page shows `FIRST_ADDRESS_TOO_CLOSE` with the tip, never an address (the old
 /// `c69_register_epoch_refused_at_mint_tip`).

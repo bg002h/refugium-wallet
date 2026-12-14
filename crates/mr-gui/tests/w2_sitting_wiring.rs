@@ -2306,6 +2306,104 @@ fn approve_without_save_file_opens_save_first() {
     assert_eq!(approvals(), 1);
 }
 
+/// rw-4 RW-11 (`rw1-approve-after-save-stale`): Approve's Save whose job cannot start ends as a
+/// cancel (RF-G10); a later, unrelated Save does not resume the approval.
+#[test]
+fn save_job_not_started_drops_the_waiting_approval() {
+    let (r, d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let sl = r.app.global::<SaveLoadBridge>();
+    let approvals = || {
+        std::fs::read_dir(&d.0)
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("refugium-approval-")
+            })
+            .count()
+    };
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open(), "the Save dialog opens first");
+    let first = TempDir::new();
+    sl.set_save_to(
+        first
+            .0
+            .join("w2-spawn.refugium")
+            .display()
+            .to_string()
+            .into(),
+    );
+    sl.set_save_password("correct horse".into());
+    sl.set_save_again("correct horse".into());
+    // SAFETY: nextest runs this test alone in its process; no other thread reads the variable.
+    unsafe {
+        std::env::set_var(
+            mr_gui::test_hooks::HOOK_VAR,
+            mr_gui::test_hooks::SAVE_JOB_NOT_STARTED,
+        )
+    };
+    sl.invoke_save_press();
+    // SAFETY: as above.
+    unsafe { std::env::remove_var(mr_gui::test_hooks::HOOK_VAR) };
+    assert!(
+        !sl.get_save_open(),
+        "the dialog closes when its job cannot start"
+    );
+    let shown = b.get_offline_message().to_string();
+    let _dir = save_to_file(&r);
+    assert!(
+        b.get_sitting_guide_open(),
+        "an unrelated Save resumed the approval: {}",
+        b.get_offline_message()
+    );
+    assert_eq!(
+        approvals(),
+        0,
+        "no approval after the job that did not start"
+    );
+    assert_eq!(
+        shown,
+        "Not approved: save the Refugium to a file to approve it."
+    );
+}
+
+/// An abandoned approval save must not launch a sitting after another Save.
+/// Only an explicit fresh approval can put the approval in the saved draft.
+#[test]
+fn cancelled_approval_is_not_resumed_by_ordinary_save() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let sl = r.app.global::<SaveLoadBridge>();
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    b.invoke_approve_offline();
+    assert!(sl.get_save_open());
+    sl.invoke_save_cancel();
+    let _dir = save_to_file(&r);
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_approve_note().as_str(), "");
+    r.create
+        .with_model(&r.app, |m| assert!(m.retained_offline_approval().is_none()));
+
+    b.invoke_approve_offline();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_running() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!sl.get_running());
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    assert_eq!(
+        b.get_approve_note().as_str(),
+        refugium_view::create::approve_saved_note("w2-test.refugium")
+    );
+    assert!(b.get_approve_note().contains("This approval is saved in w2-test.refugium. After the sitting, open that file: it finds the result by itself."));
+}
+
 // ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
 
 fn guide_rig() -> (Rig, TempDir) {

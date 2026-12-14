@@ -3640,12 +3640,26 @@ fn slp7_weak_rule() {
     let mut d = SaveDialog::new(&svc);
     d.set_password("correcthorse");
     assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert_eq!(
+        SaveDialog::weak_warning_for("correcthorse", Network::Signet),
+        Some(texts::T26)
+    );
     for n in [Network::Main, Network::Testnet, Network::Regtest] {
         assert_eq!(d.weak_warning(n), Some(texts::T27), "{n:?}");
+        assert_eq!(
+            SaveDialog::weak_warning_for("correcthorse", n),
+            Some(texts::T27),
+            "{n:?}"
+        );
     }
     d.set_password("horsestaple9");
     for n in Network::ALL {
         assert_eq!(d.weak_warning(n), None, "{n:?}");
+        assert_eq!(
+            SaveDialog::weak_warning_for("horsestaple9", n),
+            None,
+            "{n:?}"
+        );
     }
 }
 

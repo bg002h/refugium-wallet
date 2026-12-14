@@ -5450,6 +5450,98 @@ fn rv_import_takes_complete_receipt() {
     );
 }
 
+/// RF-G4u (BW 4.4, rw-4 RW-13 R13c): a later mr-sitting's result is refused without telling the
+/// holder to destroy the backups it checked.
+const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Update Refugium Wallet, then import the same result file.";
+
+/// The import refused `file` with `want` and took nothing.
+#[track_caller]
+fn refused_with(ex: &mut Ex, file: &serde_json::Value, want: &str) {
+    assert_eq!(ex.m.import_offline_result(file), Err(want.to_owned()));
+    assert!(ex.m.minted().is_none());
+    assert!(ex.m.import_banner().is_none());
+    assert!(ex.m.offline_result_check().is_none());
+}
+
+/// RW-13 R13b/R13c: an intact result with an item state not in 4.4's list gets RF-G4u.
+#[test]
+fn rv_import_unknown_state_keeps_backups() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["items"][0]["state"] = serde_json::json!("new-receipt-state");
+    refused_with(&mut ex, &file, RF_G4U);
+}
+
+/// RW-13 R13b: an intact result whose receipt format is a later `refugium-sitting-receipt-`
+/// version gets RF-G4u.
+#[test]
+fn rv_import_later_receipt_format_keeps_backups() {
+    let (mut ex, _d, a, h) = b_rig();
+    for format in [
+        "refugium-sitting-receipt-2",
+        "refugium-sitting-receipt-10",
+        "refugium-sitting-receipt-",
+    ] {
+        let mut file = v2_result(&a, &h);
+        file["receipt"]["format"] = serde_json::json!(format);
+        refused_with(&mut ex, &file, RF_G4U);
+    }
+}
+
+/// RW-13 R13a: the integrity block runs first, so an altered result keeps RF-G4 whatever state
+/// or later format it also carries.
+#[test]
+fn rv_import_unknown_state_after_integrity() {
+    let (mut ex, _d, a, h) = b_rig();
+    let good = v2_result(&a, &h);
+    let mut state = flip_digit(&good, "core_sha256");
+    state["receipt"]["items"][0]["state"] = serde_json::json!("new-receipt-state");
+    refused_with(&mut ex, &state, RF_G4);
+    let mut format = flip_digit(&good, "core_sha256");
+    format["receipt"]["format"] = serde_json::json!("refugium-sitting-receipt-2");
+    refused_with(&mut ex, &format, RF_G4);
+}
+
+/// RW-13 R13a: RF-G5 stays first: a skip on main with an unknown state gets RF-G5.
+#[test]
+fn rv_import_unknown_state_skip_on_main_rf_g5() {
+    let (mut ex, _d, a, h) = b_rig();
+    let mut file = v2_result(&a, &h);
+    file["receipt"]["items"][0]["state"] = serde_json::json!("new-receipt-state");
+    file["receipt"]["network"] = serde_json::json!("main");
+    file["receipt"]["test_network_skip"] = serde_json::json!(true);
+    refused_with(&mut ex, &file, RF_G5);
+}
+
+/// RW-13: a missing or non-text item state is no later mr-sitting's state: RF-G4.
+#[test]
+fn rv_import_non_text_state_rf_g4() {
+    let (mut ex, _d, a, h) = b_rig();
+    for state in [serde_json::json!(7), serde_json::Value::Null] {
+        let mut file = v2_result(&a, &h);
+        file["receipt"]["items"][0]["state"] = state;
+        refused_with(&mut ex, &file, RF_G4);
+    }
+}
+
+/// RW-13 R13b: every other receipt format keeps RF-G4, an unknown state beside it included.
+#[test]
+fn rv_import_other_receipt_format_rf_g4() {
+    let (mut ex, _d, a, h) = b_rig();
+    for format in [
+        serde_json::json!("refugium-sitting-receipt"),
+        serde_json::json!("other-receipt-2"),
+        serde_json::json!(2),
+        serde_json::Value::Null,
+    ] {
+        let mut file = v2_result(&a, &h);
+        file["receipt"]["format"] = format.clone();
+        refused_with(&mut ex, &file, RF_G4);
+        file["receipt"]["items"][0]["state"] = serde_json::json!("new-receipt-state");
+        refused_with(&mut ex, &file, RF_G4);
+    }
+}
+
 /// R21 (RF-G5): a skip on main is refused with RF-G5, not RF-G4.
 #[test]
 fn rv_import_skipped_on_main_refused() {
@@ -6275,6 +6367,8 @@ fn rw2_receive_limit_of_the_imported_card() {
             .is_none()
     );
     let letters = m.walk().unwrap().input().refuges[0].seat_letters.clone();
+    // Stand in for the completed OP-ADDR read before matching any device.
+    m.walk_mut().unwrap().set_first_address(0, "tb1qexample");
     for l in letters {
         let w = m.walk_mut().unwrap();
         let _ = w.answer_fp(l, true);

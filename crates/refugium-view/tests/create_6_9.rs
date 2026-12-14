@@ -674,7 +674,12 @@ fn rv_epoch_change_reapplies_limit() {
     wcount(&mut w, 'A', 0);
     wcount(&mut w, 'B', 0);
     assert_eq!(w.receive_limit(0), None);
+    w.set_epoch(0, 0);
+    assert_eq!(w.input().refuges[0].first_address, "tb1qsavings0");
     w.set_epoch(0, 1);
+    assert!(w.input().refuges[0].first_address.is_empty());
+    assert_eq!(w.seed_buttons(SeedScreen::Addr('A', 0)), ["Skip", "Back"]);
+    assert!(w.answer_addr('A', 0, true).is_none());
     assert_eq!(
         w.receive_limit(0),
         Some(1),
@@ -687,7 +692,12 @@ fn rv_epoch_change_reapplies_limit() {
         "Savings moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
     );
     assert!(!w.is_counted('A', 0), "counts are keyed by epoch");
-    // Counted again at e+1: the limit lifts.
+    // Counted again against the new address at e+1: the limit lifts.
+    w.set_first_address(0, "tb1qsavings1");
+    assert!(
+        w.seed_text(SeedScreen::Addr('A', 0))
+            .ends_with("tb1qsavings1")
+    );
     wcount(&mut w, 'A', 0);
     wcount(&mut w, 'B', 0);
     assert_eq!(w.receive_limit(0), None);

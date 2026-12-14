@@ -3553,11 +3553,9 @@ fn scpp_walk_move_forward() {
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
 }
 
-/// The whole walk (plan G1): Restore, Open your Refugium, the dashboard, a stub cell, the
-/// wallet, Receive here, Send, Back, Refresh the wait, with the scripted core; each step is found
-/// by its route and its title.
+/// Keep the dashboard shortcut to a different deposit epoch as a separate routing check.
 #[test]
-fn scpp_walk_start_to_finish() {
+fn scpp_header_receive_later_epoch() {
     use refugium_view::balance::FirstEpoch::Epoch;
     let (app, sc) = wait_wallet_at(Epoch(2), Epoch(1), Some(a_of(0)));
     assert_eq!(
@@ -3580,14 +3578,81 @@ fn scpp_walk_start_to_finish() {
         a_of(0),
         "the hand-out of wallet (0, 2)"
     );
-    app.global::<ShellBridge>().invoke_close_page();
-    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
-    open_first_wallet(&app);
-    // Send, then Back to the wallet.
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 2);
+}
+
+/// Plan G1, rw143-s2-m1: from the restored wallet's cell to Receive, Send and Refresh the wait
+/// without reopening the wallet. Use Origin's real address and change derivations.
+#[test]
+fn scpp_walk_start_to_finish() {
+    use refugium_view::balance::FirstEpoch::Epoch;
+    use sha2::{Digest, Sha256};
+
+    let (app, sc) = wait_wallet_at(Epoch(0), Epoch(0), None);
+    assert_eq!(route(&app), Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 0);
+    assert_eq!(count_of(&app, T_RH_01), 1);
+    add_receive_read(&sc);
+    press(&app, T_RH_02);
+    pump_until(&app, "Origin's first address", |a| {
+        idle(a) && !a.global::<BalanceBridge>().get_address().is_empty()
+    });
+    assert_eq!(
+        app.global::<BalanceBridge>().get_address().as_str(),
+        RECEIVE0
+    );
+    assert!(common::shows_line(&app, RECEIVE0));
+
     press(&app, "Send");
     pump_until(&app, "Send", |a| route(a) == Route::RoundSend);
-    app.global::<ShellBridge>().invoke_close_page();
+    let send = app.global::<mr_gui::ui::SendBridge>();
+    send.invoke_pay_to_edited(SEND_PAY.into());
+    send.invoke_amount_edited("0.0015".into());
+    send.invoke_fee_edited("1.5".into());
+    script_send_build(&sc);
+    press(&app, "Build PSBT");
+    pump_until(&app, "payment review", |a| idle(a) && send.get_has_review());
+    // Build asked Core to fund exactly this payment: both of Origin's coins, the payee and
+    // amount typed, locktime 0 and the typed rate (the scripted reply does not depend on it).
+    let funded: Vec<serde_json::Map<String, serde_json::Value>> = sc
+        .events()
+        .into_iter()
+        .filter_map(|e| match e {
+            refugium_node::fake::Event::NamedCall {
+                method: Method::WalletCreateFundedPsbt,
+                params,
+                ..
+            } => Some(params),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(funded.len(), 1, "one Build request");
+    let req = &funded[0];
+    assert_eq!(req["locktime"], json!(0));
+    assert_eq!(req["outputs"], json!([{ SEND_PAY: "0.00150000" }]));
+    assert_eq!(req["options"]["fee_rate"], json!("1.500"));
+    assert_eq!(
+        req["inputs"],
+        json!([
+            { "txid": format!("{:064x}", 1), "vout": 0 },
+            { "txid": format!("{:064x}", 2), "vout": 0 },
+        ])
+    );
+    press(&app, "Save unsigned PSBT…");
+    pump_until(&app, "the save dialog", |_| send.get_save_open());
+    let path = root("send").join("unsigned.psbt");
+    send.set_save_path(path.display().to_string().into());
+    press(&app, "Save");
+    pump_until(&app, "saved", |_| !send.get_save_open());
+    // SHA-256 of the decoded public SEND_PSBT fixture, including payee and change.
+    let bytes = std::fs::read(path).unwrap();
+    assert_eq!(
+        format!("{:x}", Sha256::digest(&bytes)),
+        "e4960555ad62983fc83aef47fa9b538003949f71e09be4637731ff62c98a99b1"
+    );
+    press(&app, "Back to Origin");
     pump_until(&app, "the wallet", |a| route(a) == Route::Wallet);
+    assert_eq!(app.global::<ShellBridge>().get_wallet_e(), 0);
     // Refresh the wait: step 1, titled T-AC-01.
     press(&app, "Refresh the wait");
     pump_until(&app, "step 1", |a| route(a) == Route::RoundRefresh);
