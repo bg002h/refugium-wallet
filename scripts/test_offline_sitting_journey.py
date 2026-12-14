@@ -140,5 +140,56 @@ class SeedFormTests(unittest.TestCase):
         self.assertEqual(pane.pastes, [WORDS + "\n"])
 
 
+VIEWER = ["", "  ██████████████  ", "  █▀▀▀▀▀█ ▄▀ █▀▀▀▀▀█  ", "  █ ███ █ ▀▄ █ ███ █  ", ""]
+
+
+class KeyPane:
+    """A terminal that records the keys sent to it and shows a fixed screen."""
+
+    def __init__(self, screen):
+        self.screen = screen
+        self.sent = []
+        self.pastes = []
+
+    def keys(self, k):
+        self.sent.append(k)
+
+    def paste(self, text):
+        self.pastes.append(text)
+
+    def lines(self):
+        return list(self.screen)
+
+
+class KitBackupViewerTests(unittest.TestCase):
+    def test_rw_fresh_1214_kit_backup_viewer_gets_one_esc(self):
+        """Fresh-recovery 49226687688: mr#314's KIT BACKUP viewer was 'no known prompt for 30 seconds'."""
+        pane = KeyPane(VIEWER)
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        self.assertTrue(walk.answer(VIEWER))
+        self.assertEqual(pane.sent, ["Escape"])
+        # The viewer still showing on the next look: no second Esc.
+        walk.answer(VIEWER)
+        self.assertEqual(pane.sent, ["Escape"])
+
+    def test_rw_fresh_1214_viewer_esc_rearms_after_a_normal_screen(self):
+        pane = KeyPane(VIEWER)
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        walk.answer(VIEWER)
+        walk.answer(["Nothing known here"])
+        walk.answer(VIEWER)
+        self.assertEqual(pane.sent, ["Escape", "Escape"])
+
+    def test_rw_fresh_1214_viewer_footer_gets_one_esc_then_capture_continues(self):
+        """The record viewer's footer line (text screen): one Esc, then the normal prompt is answered."""
+        pane = KeyPane(["Q QR   C cell   T record   Esc back", "[ previous record   ] next   Up/Down scroll"])
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        self.assertTrue(walk.answer(pane.screen))
+        self.assertEqual(pane.sent, ["Escape"])
+        self.assertTrue(walk.answer([PROMPT[-2]]))
+        self.assertEqual(pane.sent, ["Escape", "Enter"])
+        self.assertEqual(walk.items, {LABEL: VALUE})
+
+
 if __name__ == "__main__":
     unittest.main()

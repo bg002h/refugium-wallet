@@ -114,6 +114,7 @@ class Walk:
         self.items = {}  # label -> typed string, in inventory order
         self.kits = {}  # kit name -> [labels]
         self.plates = {}  # "root 1" / "seed C" -> typed phrase
+        self.viewer_esc_sent = False
         self.last_plate = None
         self.shown = None  # the label of the public item on screen
         self.identity = None
@@ -286,6 +287,16 @@ class Walk:
     def answer(self, lines):
         """Answer the newest prompt on screen; False when none is shown."""
         text = "\n".join(lines)
+        # mr#314's KIT BACKUP viewer of a public hand copy opens before the paper prompt: Esc closes
+        # it once (nothing is typed in it), then the normal capture and read-back follow. It is the
+        # footer line of the record viewer or, when only the QR shows, its finder pattern.
+        if re.search(r"^\[ previous record\s+\] next\s+Up/Down scroll", text, re.M) or "█▀▀▀▀▀█" in text:
+            if not self.viewer_esc_sent:
+                self.viewer_esc_sent = True
+                self.pane.keys("Escape")
+                return True
+            return False
+        self.viewer_esc_sent = False
         # The inventory stays on screen under the prompts that follow it, so it is never the
         # newest prompt: read it whenever it is shown.
         if not self.kits and any(l.startswith("This wallet needs") for l in lines):
