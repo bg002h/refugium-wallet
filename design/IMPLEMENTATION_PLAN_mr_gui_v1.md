@@ -4447,8 +4447,8 @@ binds; **Superseded**: draft 24 removed or replaced what it ruled).
   - **7q** (r11 restore N1); stands: row E24 for a Check: this Check's "Set id" and
     "Card digest" lines are not shown (step 5 shows its state and results from before
     this Check was pressed, as draft 24's E24 says).
-  - **7r** (none; found writing this plan); stands: the seed rule's word list: the
-    BIP-39 English list, case-insensitive, words split on whitespace.
+  - **7r** uses the case-insensitive BIP-39 English word list. See
+    architect-secmn-stops-rw-1206 E6 and §4.6.1 for word boundaries and list numbers.
   - **7s** (r4 send M-4); stands: Pay to: spaces and line breaks removed at both ends
     before `validateaddress`.
 - **Rulings on plan review r1 (Brian 2026-10-19).**

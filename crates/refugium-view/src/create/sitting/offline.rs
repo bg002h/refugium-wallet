@@ -20,6 +20,9 @@ const RF_G2: &str = "This result comes from an older mr-sitting and carries no b
 const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
 /// RF-G4: the receipt is incomplete or wrong.
 const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+/// RF-G4u: the result of a later mr-sitting (an item `state` not in spec 4.4's list, or a later
+/// receipt format); it keeps the backups that sitting checked (rw-4 RW-13).
+const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Update Refugium Wallet, then import the same result file.";
 /// RF-G5: backups skipped on main.
 const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
 /// RF-G6: another result is already accepted (the kept text, then the PARK-1 sentence).
@@ -44,6 +47,11 @@ const PRINTED: &str = "printed-not-read-back";
 /// Spec 4.1 `receipt_states` (D28): every receipt `state` this Refugium Wallet takes at import.
 /// mr-sitting offers the printed read-back skip only when the approval names PRINTED here.
 const RECEIPT_STATES: [&str; 3] = ["verified", PRINTED, SKIPPED];
+/// The receipt format this Refugium Wallet reads. Another format that begins
+/// [`RECEIPT_FORMAT_FAMILY`] is a later mr-sitting's (RF-G4u); any other format is RF-G4.
+const RECEIPT_FORMAT: &str = "refugium-sitting-receipt-1";
+/// The prefix every receipt format of mr-sitting begins with.
+const RECEIPT_FORMAT_FAMILY: &str = "refugium-sitting-receipt-";
 
 /// Whether `a` is the approval `made`, or `made` without `receipt_states` (an approval written by a
 /// Refugium Wallet from before D28, spec 4.1: still prepared, finalized and imported).
@@ -56,7 +64,7 @@ fn same_approval(made: &Value, a: &Value) -> bool {
 }
 
 /// Spec 4.4's import checks on a result's receipt, in the order of 3.3.1: RF-G5 first, then
-/// RF-G4. `core` is the result's `core`; `plan_network` is the network line of the approval's
+/// RF-G4, with RF-G4u after the integrity block (rw-4 RW-13). `core` is the result's `core`; `plan_network` is the network line of the approval's
 /// plan (`main`, `signet`, `testnet`, `regtest`). Returns the number of `items[]`.
 pub fn check_sitting_receipt(
     core: &Value,
@@ -83,8 +91,7 @@ pub fn check_sitting_receipt(
     else {
         return wrong();
     };
-    if receipt["format"] != "refugium-sitting-receipt-1"
-        || receipt["core_sha256"] != digest(core)
+    if receipt["core_sha256"] != digest(core)
         || receipt["inventory_sha256"] != hash(inventory.as_bytes())
         || receipt["network"] != plan_network
         || !["main", "signet", "testnet", "regtest"].contains(&plan_network)
@@ -93,6 +100,24 @@ pub fn check_sitting_receipt(
         || items.len() < triples.len()
     {
         return wrong();
+    }
+    // RF-G4u, only after RF-G5 and the integrity block above (BW 4.4): a later receipt format, or
+    // an item state this version does not know, is a newer mr-sitting's result. Its backups were
+    // checked, so the holder keeps them and updates. Any other format stays RF-G4.
+    let format = receipt["format"].as_str().unwrap_or_default();
+    if format != RECEIPT_FORMAT {
+        return if format.starts_with(RECEIPT_FORMAT_FAMILY) {
+            Err(RF_G4U.into())
+        } else {
+            wrong()
+        };
+    }
+    if items.iter().any(|i| {
+        i["state"]
+            .as_str()
+            .is_some_and(|state| !RECEIPT_STATES.contains(&state))
+    }) {
+        return Err(RF_G4U.into());
     }
     // Items 0..n-1: one per inventory item, with its kit and label.
     for (i, (item, t)) in items.iter().zip(&triples).enumerate() {

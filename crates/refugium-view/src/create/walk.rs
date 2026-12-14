@@ -847,10 +847,13 @@ impl Walk {
         ))
     }
 
-    /// The answer to OP-ADDR for refuge `refuge`; returns the text shown after it (`None` when the
-    /// seed's fingerprint did not match: nothing is shown and nothing counts).
+    /// A device counts only after its fingerprint and the current member's first address match.
     pub fn answer_addr(&mut self, letter: char, refuge: usize, matched: bool) -> Option<String> {
-        let epoch = self.input.refuges.get(refuge)?.epoch;
+        let r = self.input.refuges.get(refuge)?;
+        if matched && r.first_address.is_empty() {
+            return None;
+        }
+        let epoch = r.epoch;
         let d = self.device_mut(letter);
         if !d.fp_matched {
             return None;
@@ -1071,8 +1074,13 @@ impl Walk {
     /// The refuge moved to another epoch (a new lock period): counts of the earlier epoch no
     /// longer count.
     pub fn set_epoch(&mut self, refuge: usize, epoch: u64) {
-        if let Some(r) = self.input.refuges.get_mut(refuge) {
+        if let Some(r) = self.input.refuges.get_mut(refuge)
+            && r.epoch != epoch
+        {
             r.epoch = epoch;
+            // Neither the old member's address nor its refusal applies to the new member.
+            r.first_address.clear();
+            self.lines.remove(&refuge);
         }
     }
 

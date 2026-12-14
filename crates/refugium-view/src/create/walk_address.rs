@@ -64,6 +64,7 @@ pub struct WalkAddressDone {
     /// The address, or the line to show in its place; `None` when a reply ended the job.
     result: Option<Result<String, String>>,
     k: usize,
+    e: u64,
     generation: u64,
     digest: String,
 }
@@ -97,6 +98,7 @@ pub fn run_walk_address(
         end,
         result,
         k,
+        e,
         generation,
         digest,
     }
@@ -247,6 +249,7 @@ impl CreateModel {
             end,
             result,
             k,
+            e,
             generation,
             digest,
         } = done;
@@ -257,17 +260,13 @@ impl CreateModel {
         if self.minted.as_ref().is_none_or(|m| m.view.digest != digest) {
             return;
         }
+        let Some(w) = self.walk_mut() else { return };
+        if w.input().refuges.get(k).is_none_or(|r| r.epoch != e) {
+            return;
+        }
         match result {
-            Some(Ok(address)) => {
-                if let Some(w) = self.walk_mut() {
-                    w.set_first_address(k, &address);
-                }
-            }
-            Some(Err(line)) => {
-                if let Some(w) = self.walk_mut() {
-                    w.set_address_line(k, &line);
-                }
-            }
+            Some(Ok(address)) => w.set_first_address(k, &address),
+            Some(Err(line)) => w.set_address_line(k, &line),
             None => {}
         }
     }

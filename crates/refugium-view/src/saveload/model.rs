@@ -320,7 +320,15 @@ impl SaveDialog {
 
     /// T26 on Signet, else T27, while "Password" is weak (SL-13, SL-E26); it blocks nothing.
     pub fn weak_warning(&self, network: mr_codec::api::Network) -> Option<&'static str> {
-        weak_password(&self.password).then_some(if network == mr_codec::api::Network::Signet {
+        Self::weak_warning_for(&self.password, network)
+    }
+
+    /// Evaluate an edit in place so the GUI need not copy it into a second dialog.
+    pub fn weak_warning_for(
+        password: &str,
+        network: mr_codec::api::Network,
+    ) -> Option<&'static str> {
+        weak_password(password).then_some(if network == mr_codec::api::Network::Signet {
             T26
         } else {
             T27
