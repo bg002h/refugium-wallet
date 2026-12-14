@@ -139,7 +139,7 @@ Result, rc=100:
     FAIL refugium-node::replies reply_r12_cookie_oversize_sends_nothing
       panicked at tests/replies.rs:120:5: assertion failed: matches!(ran.ended(), Some(Reply::NotReachable { reason: Reason::U1a { .. } }))
     FAIL refugium-node::replies reply_r8_core_refused
-      panicked at tests/replies.rs:393:9
+      panicked at tests/replies.rs:410:9
       left: NotReachable { reason: U6 }
      right: CoreRefused { method: LoadWallet, message: "Wallet file could not be loaded." }
     PASS refugium-node::checks testnet4_accepts_its_exact_core_chain_only
