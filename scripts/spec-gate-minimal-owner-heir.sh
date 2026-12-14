@@ -14,6 +14,8 @@
 #   7. Every `> Shows:` or `> Printed:` line that says "passphrase guesses" names its remedy
 #      ("Use a long passphrase"), per the standing rule that a warning names the next step.
 #   8. The ids R-n and M-n of section 11 run 1..n with no gap.
+#   9. No phrase the journey walk retired is left: a kit page is "made" (shown or printed), never
+#      "printed and checked" or "printed, not read back"; no "Open <path>" viewer instruction.
 #
 # NOT covered: that a cited line says what the spec says of it; text that is not a `>` line
 # (button labels, More texts, prose); TRACE row names against real tests; pictures; screen order
@@ -96,7 +98,7 @@ for n, line in enumerate(text, 1):
     if line.startswith("## "):
         in11 = line.startswith("## 11.")
     elif in11:
-        m = re.match(r"\| [^|]+ \| ([RM]-\d+) `(moh_[a-z0-9_]+)` \|", line)
+        m = re.match(r"\| [^|]+ \| ([RM]-\d+) `([a-z][a-z0-9_]+)` \|", line)
         if m:
             for kind, val, seen in (("id", m.group(1), ids), ("name", m.group(2), names)):
                 if val in seen:
@@ -111,6 +113,12 @@ for n, line in enumerate(text, 1):
     if (s.startswith("> Shows:") or s.startswith("> Printed:")) and "passphrase guesses" in s \
             and "Use a long passphrase" not in s:
         print(f"FAIL remedy L{n}: a passphrase warning names no remedy: {s[:80]}"); fails += 1
+STALE = ("printed and checked", "printed, not read back", "Open <path> in")
+for n, line in enumerate(text, 1):
+    low = line.lower()
+    for ph in STALE:
+        if ph.lower() in low:
+            print(f"FAIL stale L{n}: retired phrase {ph!r}: {line.strip()[:80]}"); fails += 1
 for letter in "RM":
     nums = sorted(int(i.split("-")[1]) for i in ids if i.startswith(letter + "-"))
     if nums != list(range(1, len(nums) + 1)):
