@@ -504,7 +504,8 @@ export component GuardedField inherits VerticalLayout {
                 root.message = r.message;
                 if (!r.accepted) {
                     self.text = r.text;
-                    root.latched = r.latch;
+                    // Only a focused field has a scanner typing into it.
+                    root.latched = r.latch && self.has-focus;
                 }
                 root.edited(self.text);
             }

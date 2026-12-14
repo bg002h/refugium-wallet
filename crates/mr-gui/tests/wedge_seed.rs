@@ -105,7 +105,11 @@ fn fifteen_words() -> String {
 
 /// The invariant: the warning shows and the field holds nothing.
 fn refused(w: &RoundPartsWindow, message: &str, what: &str) {
-    assert_eq!(w.get_field_text(), "", "{what}: the field holds a remainder");
+    assert_eq!(
+        w.get_field_text(),
+        "",
+        "{what}: the field holds a remainder"
+    );
     assert!(has_label(w, message), "{what}: the warning is missing");
 }
 
@@ -154,7 +158,10 @@ fn wedge_enter_ends_the_refusal() {
     refused(&w, SEED_RULE_TEXT, "after Enter");
     type_all(&w, "ok");
     assert_eq!(w.get_field_text(), "ok", "the next scan is taken");
-    assert!(!has_label(&w, SEED_RULE_TEXT), "an accepted edit drops the warning");
+    assert!(
+        !has_label(&w, SEED_RULE_TEXT),
+        "an accepted edit drops the warning"
+    );
 }
 
 #[test]

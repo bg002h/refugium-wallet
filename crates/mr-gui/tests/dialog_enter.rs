@@ -14,6 +14,18 @@ use mr_gui::ui::{AppWindow, SaveLoadBridge};
 use slint::ComponentHandle;
 use slint::platform::{PointerEventButton, WindowEvent};
 
+/// The guard needs a clipboard; these rows never paste.
+struct NoClipboard;
+
+impl mr_gui::clipboard::Clipboard for NoClipboard {
+    fn text(&self) -> Option<String> {
+        None
+    }
+    fn set_text(&self, _: &str) {}
+    fn set_text_excluded(&self, _: &str) {}
+    fn clear(&self) {}
+}
+
 fn app(names_a_file: bool) -> AppWindow {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_no_event_loop);
@@ -21,6 +33,9 @@ fn app(names_a_file: bool) -> AppWindow {
     app.window()
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
     app.show().unwrap();
+    // Enter applies the field rules again to the whole value; with no guard
+    // installed a field refuses every value.
+    mr_gui::round_fields::install(&app, Rc::new(NoClipboard));
     app.global::<SaveLoadBridge>()
         .on_names_a_file(move |_| names_a_file);
     app
