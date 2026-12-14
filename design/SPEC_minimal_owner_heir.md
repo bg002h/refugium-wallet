@@ -84,7 +84,7 @@ spec waits for a ruling; the build starts after the journey walk.
   found by itself (R2); the kit's page named the "wallet restore page", with a headline, every code numbered and a
   never-scan line (K1, R3); the auto-check waits for every seat's check, so R4 never claims "every seat" over an untied
   one (R3, R4); no More on R4 or W3; a wallet birth code and a month question for the scan start, with floors and a
-  missing-payments line (K1, R4, R5); the setup button primary until a seat is counted (R5); pages titled by destination,
+  missing-payments line, and a restored wallet's birth set at its first check (K1, R4, R5); the setup button primary until a seat is counted (R5); pages titled by destination,
   with 18-character short forms on steel (B8, E15); W1r asking what the holder has, and W1s (W1r); an offline-computer
   guide (W1g, A7); the root prompt ending at a complete root, root 1's page with no CompactSeedQR, and the load page on
   the offline computer (mr errata); "My device now holds my seed" (W1, W1s, W1g); W2r typed (W2r); the restored wallet's
@@ -785,7 +785,7 @@ today's "Who can recover what" text (mr:crates/mr-sitting/src/session/si_end_r2.
 each kit, the items of its wallet restore page: the Refugium card (mr1) and the key plates (mk1) of every seat, passphrase
 seeds included (STOP-3 (a) as amended by STOP-4), and the kit notes. Each seed's passphrase state comes from the
 accepted approval's `sitting.make` entries, never from the draft. On a restored wallet (no accepted approval) A10 has
-one row, "Wallet restore page": the card, the seat checks and exactly the key plates read at R3 (and code 1 when R3 read one), and no other plate, no backup status, no Mark
+one row, "Wallet restore page": code 1 (the wallet birth, or its `unknown yet` form until the check, K1), the card, the seat checks and exactly the key plates read at R3, and no other plate, no backup status, no Mark
 and no "Add a kit". Default: none. Next: K1, K2, K3.
 
 **The record (W-32, Brian: "our wallet file needs to know the status of backups/kits and allow user to report secure
@@ -827,7 +827,7 @@ owner-heir wallet, created or restored:
      "missing":"open",
      "seats":[{"letter":"B","fp":"7c1e2a90","fp_at":"2026-12-14","registered_at":"2026-12-14","address_at":"2026-12-14"}]}
 
-`birth`: code 1's fields, or null (a restore without code 1). `scan_from`: S of the first scan. `missing`: `open`,
+`birth`: code 1's fields; null while the birth is unknown (R3 read no code 1, or code 1's `unknown yet` form), until the check sets it once (**Birth after the check**, 5.3). `scan_from`: S of the first scan. `missing`: `open`,
 `dismissed`, `rescanned` or null (no line: S at or below the floor, or a created wallet). `seats`: one per seat with any
 step done on this computer, each date (UTC, ISO, shown as a date, never a number) set when W2r matched, when W3's "Done"
 was pressed and when W4 matched; a step not done is null. A created wallet's record is written at A8 (birth from the
@@ -892,7 +892,15 @@ check never needs it). Code 1 is GUI text, so mr needs no format change; its str
 wallet name the rest of the line. It passes R3's seed rule ("signet" and digits are not list words; it has no control
 character and no 48- or 96-digit or 32- or 64-hex piece). On a created wallet the GUI writes code 1 at A8 from the accepted
 approval's chain reference: the tip height, the UTC date of its median time, and, with a typed tip (no node), the computer's UTC date
-at A8; it is kept in A10's wallet-state record (`0x0012`) so a later K1 prints it.
+at A8; it is kept in A10's wallet-state record (`0x0012`) so a later K1 prints it. Code 1 is on every wallet restore page
+(fold STOP 1, Brian: "Unknown is only but always a temporary status"). A restored wallet prints the birth it holds; while
+its birth is unknown (**Birth after the check**, 5.3), code 1 is
+
+    wallet birth: <chain> unknown yet <wallet name>
+
+"yet" is there for R3's seed rule: "birth", "main" and "unknown" are list words and "yet" is not, so this form never
+lengthens a run of list words (with plain "unknown", a main wallet whose name starts with three list words would make a
+run of six, refused at R3).
 
 **K2. Check the page** (offered, may be skipped; walk-qr3 2026-12-12). Checking is from a photo or a print, never from
 the screen:
@@ -1039,7 +1047,7 @@ button"). Next: the wallet, whose
 "Set up a signing device" button opens R5. On a restored wallet "Receive" works at once: the holder holds a wallet restore
 page already (E18 does not apply).
 
-**Scan start** (RW-7). With code 1 read at R3, Watch imports from block S = min(<height>, H(<date> 00:00 UTC)) − 144 (never below
+**Scan start** (RW-7). With code 1's birth read at R3, Watch imports from block S = min(<height>, H(<date> 00:00 UTC)) − 144 (never below
 0), where H(t) is the highest block whose median time is before t, found by binary search with Core `getblockhash` and
 `getblockheader`; the import's timestamp is block S's median time and the rescan starts at S (today's ScanFrom fields,
 rw:crates/refugium-view/src/restore/run.rs:93-120@9397132f; today a restore from plates imports from 0). The minimum means a
@@ -1048,9 +1056,11 @@ is refused at R3 with:
 
 > Shows: That code is for a <chain> wallet, and this Refugium runs on <network>.
 
-Without code 1, R4 shows a month list and a year field above Watch:
+Without a birth, R4 shows a month list and a year field above Watch, with the first line when R3 read no code 1 and the
+second when it read code 1's `unknown yet` form:
 
 > Instruction: Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.
+> Instruction: Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.
 
 With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's floor: main 1,000,000,
 signet 300,000, testnet4 120,000, regtest 0; a floor above the tip counts as 0. The field takes any month, before the floor
@@ -1092,6 +1102,18 @@ The scan button rescans from the floor and the line goes; "Nothing is missing" h
 `.refugium` file (`0x0012`); until one is pressed the line stays, after reopening too. Heights show with thousands separators; no
 holder screen shows a Unix time. The minimal wallet page shows totals only, with no coin list (RW-8, ruled: later, the FOLLOWUPS
 line `moh-rw8-coin-list`); this line reads against those totals.
+
+**Birth after the check** (fold STOP 1; Brian: "Unknown is only but always a temporary status. Once checked, birthday is
+equivalent to day before first transaction"). A restored wallet whose birth is unknown is checked at the first of: the end of
+a scan that started at or below the floor (the first scan or the "Scan again" rescan; a floor above the tip counts as 0;
+the end is today's scan end, rw:crates/refugium-view/src/restore/scan_record.rs:5@9397132f, so a cut-off scan counts for
+nothing), or a press of "Nothing is missing". A scan that started above the floor checks nothing by itself. At the check the
+GUI reads the wallet's transactions with Core `listsinceblock` (no arguments: every transaction); F is the lowest
+`blockheight` of a confirmed one, or the tip's height when there is none. The birth is block b = F − 144 (never below 0; 144
+blocks is the day of `BORN_MARGIN_BLOCKS`, rw:crates/refugium-view/src/restore/run.rs:97@9397132f) with the UTC date of b's
+median time. It is saved once in `0x0012` and never changes; the next K1 prints it. A restore from that page starts at
+or before b − 144, so never after the first transaction. The check never changes a created wallet's birth (A8) or a birth
+read from code 1 at R3. A page printed before the check keeps its `unknown yet` code 1 and still restores (E33).
 
 **W1r. What you have** (RW-11, Brian: "Those three buttons make no sense. Explain each": W1r now asks the question the three
 answers belong to).
@@ -1205,10 +1227,12 @@ seed whose fingerprint W2r already matched, so a careless "Yes" cannot send fund
 | E26 | A backup or a kit is marked "securely destroyed" or "stolen or lost" | Stored in the `.refugium` file and shown with its date; no other rule changes; what the wallet does is decided later (W-32) |
 | E27 | R2 finds no node, an unsynced one, or several | None: today's form with the no-node line and "Try again"; one unsynced: today's syncing line; two or more: the list, the remembered one first, the first preselected; a node of another network or with another genesis (a custom signet) is dropped; a node typed in the form is checked as today (RW-2) |
 | E28 | The wallet restore page lacks a seat's check (printed before codes were numbered) | R3 does not check by itself and its panel lists the missing "Seat check <L>" codes; today's "Review and check" and "Check" then give R4's amber NOT_TIED_TEXT with Watch kept; a refused plate shows today's refusal and Watch stays off (RW-5) |
-| E29 | Code 1 is not read, or is for another chain | Not read: R4 asks the month and year, empty means the network's floor; another chain: R3 refuses it with its line; a wrong-high height can only move the start earlier (RW-7) |
+| E29 | Code 1 is not read, reads `unknown yet`, or is for another chain | Not read or `unknown yet`: R4 asks the month and year, empty means the network's floor; another chain: R3 refuses it with its line; a wrong-high height can only move the start earlier (RW-7) |
 | E30 | No signing device is set up on a restored wallet | R5's line shows and "Set up a signing device" is the primary button until W4 matches for one seat (RW-9a) |
 | E31 | The 8 characters typed at W2r match no seat | W2r's two no-match lines; the field stays for a new try, "Back" goes to W1r (RW-17) |
 | E32 | The holder has no offline computer | W1g and A7's no-terminal variant show the guide line; "How" opens the six steps (RW-12) |
+| E33 | A restored wallet's page was printed before the check | Its code 1 reads `unknown yet`: a restore from it asks the month (R4); K2 of that print shows its no-match line for code 1 only; printing again gives the birth (Birth after the check) |
+| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and still counts as the check, so the birth is set after them; the holder types an earlier month at R4 (it takes any month). Mainnet's floor is above every wallet of this software (Brian, RW-7) |
 
 ## 7. Refusals, warnings and exit codes that change
 
@@ -1317,6 +1341,7 @@ thick rounded outlines, no brand names or logos, no readable text, plain light b
 29. mr: `mr-sitting child` terminal load page (B8's drawing code, the CompactSeedQR encoder of B10); errata entry E-SIT-85. Toolkit manual: the `mr-sitting child` page's output description. Test: M-39.
 30. rw: the "My device now holds my seed" label on W1, W1s and W1g; W2r's field, matching and lines; W3's spends line on this route. Tests: R-58, R-59, R-14.
 31. rw: A5 at Watch on restore; `KIND_WALLET_STATE = 0x0012` (format.rs, SL-2's list, E-MOH-10); its writer at A8 and at Watch; per-seat dates from W2r, W3 and W4. Tests: R-60, R-61.
+32. rw: code 1's `unknown yet` form (K1's writer, R3's parser, R4's second line); the check (a scan's end with S at or below the floor, or "Nothing is missing"); `refugium-node` Core method `listsinceblock` (the Method enum has none today, rw:crates/refugium-node/src/core.rs:14-34@9397132f); the birth b = F − 144, saved once in `0x0012`. Tests: R-62, R-63, R-64.
 
 ## 11. Spec sentence to test
 
@@ -1353,7 +1378,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | A8, A10, E17, E18 | R-27 `moh_kits_status_persists_and_reminds` | A8's Next opens A10 first; each kit's check and Packed box are saved in the `.refugium` file at each change, with no Save press, and read back after a reopen; E17's line shows until every row's box is ticked |
 | E18 | R-28 `moh_receive_off_until_kit_page_checked` | "Receive" is disabled with E18's line until one kit page is made and checked; a skipped check keeps it off; ticking Packed after "Skip the check" leaves Receive off; ticking Packed before the page is made is refused (the box is disabled); one row checked turns Receive on whatever its box; W4's address screen carries its More sentence while E18 holds; a Build my own wallet and a restored wallet show Receive on and no E17 or E18 line |
 | A4 warning | R-29 `moh_a4_passphrase_switch_shows_warning` | the switch on shows A4's warning line beside it, ending "Use a long passphrase.", with no extra screen and no extra Enter; off removes it; the switch stays on; with a switch on, A4's instruction is "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready." |
-| K1 restored | R-30 `moh_k1_restored_page_general_warning` | a restored wallet's "Wallet restore page" holds the card, the seat checks and exactly the key plates read at R3 (and code 1 when R3 read one), and K1's general warning line (ending "Use a long passphrase and never store it with the kit.") |
+| K1 restored | R-30 `moh_k1_restored_page_general_warning` | a restored wallet's "Wallet restore page" holds code 1, the card, the seat checks and exactly the key plates read at R3, and K1's general warning line (ending "Use a long passphrase and never store it with the kit.") |
 | D1 per kind | R-31 `moh_d1_quorum_presets_default_by_kind` | `2of3-heir`: the Creator and Heir rows start Grown and both Cosigner rows start Draws; `3of5-2heirs`: the Creator and both Heir rows start Grown and the four Cosigner rows start Draws; no Emergency row starts Grown; a holder can change any row |
 | A6 one line at a time | R-32 `moh_a6_one_line_order_h1_h2_h3_c1` | each pair shows one line: H1 with H3 shows H1; H2 with H3 shows H2; H3 with a misfit shows H3 and no C1 line; C1's misfit with the doubt question shows C1's line, and "These values are right" clears both; fixing a shown line shows the next that applies; "both checks apply, one press answers both" |
 | A4 kinds | R-33 `moh_a4_owner_heir_offers_grown_and_drawn_only` | on the owner-heir route each A4 row offers exactly W2-S-02 and W2-S-01 and the Passphrase switch; no "Brought", no "Made elsewhere" anywhere on A4 or in its More options; Build my own still offers both |
@@ -1385,6 +1410,9 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | W2r typed (RW-17) | R-59 `moh_w2r_typed_fingerprint` | seat @0's fingerprint typed in upper case with a space after 4 characters (e.g. "7C1E 2A90" for 7c1e2a90) goes to W3 with "This device spends any time."; the heir seat shows "spends after block <lock>"; "deadbeef" (no seat) shows both no-match lines and keeps the field; "7c1e2a9" and "7c1e2a9g" show the format line; create's W2 is unchanged |
 | Watch saves first (RW-21) | R-60 `moh_restore_watch_saves_file_first` | Watch shows A5 prefilled `<config_dir>/Owner and Heir.refugium` from code 1; without code 1 the name is `watch-<id8>.refugium`; Cancel returns to R4 with no Core wallet created; after Save the file has `0x0012` with birth and `scan_from`; after W2r, W3 and W4 the seat's three dates are set; close and reopen restores the wallet page, the missing line state and the counted seat |
 | Heir inherits (H1 to H5) | R-61 `moh_heir_restore_inherits_restore_rules` | the heir fixture page restores through H1 to H5: R2 passed by (fake single node); the never-scan line; the auto-check after both seat-check codes; the A5 name from code 1; W1r to W1s; W2r typed with the heir seat's "spends after block <lock>"; W4 counts the seat and the primary button turns secondary |
+| Unknown yet code 1 (fold STOP 1) | R-62 `moh_restored_page_code1_unknown_yet` | a restored fixture wallet whose R3 read no code 1: K1's view and HTML print `Code 1 of <N>: Wallet birth` with `wallet birth: signet unknown yet watch-<id8>`, and the codes' numbers equal a created wallet's page with the same seats and plates; R3 reading that page lists no code 1 under "Still needed", holds no birth, and R4 shows "Code 1 has no birth date yet. ..."; `wallet birth: main unknown yet Family trust account` passes the seed rule |
+| Birth set at the check (fold STOP 1) | R-63 `moh_birth_set_at_check_day_before_first_tx` | fake node, signet, no code 1: (a) empty month (S = 300,000), one transaction at block 300,500: after the scan's end `0x0012`'s birth is 300,356 with block 300,356's UTC date, K1 prints it, and a restore from that page starts at or before 300,212; (b) a month typed (S above the floor): after the first scan's end the birth is null and code 1 reads `unknown yet`, then "Nothing is missing" sets it; (c) as (b), but "Scan again from block 300,000" sets it at the rescan's end, not at the press; (d) a scan cut off before its end sets nothing, and a later check changes nothing |
+| No transaction yet; births kept (fold STOP 1) | R-64 `moh_birth_check_without_transaction_and_kept_births` | a check with no confirmed transaction (fake tip 310,000) sets the birth to 309,856 with its UTC date; a created wallet's birth (A8) and a birth read from code 1 are unchanged after a floor rescan and after a transaction |
 | B1 to B14 order | M-1 `moh_sitting_owner_heir_screen_order` | the screens of 3.2 in order (B1, B3, B2, B4, ...), nothing from "Not shown"; the T1 walk answers B3 before B2 |
 | B3 Enter | M-2 `moh_b3_enter_confirms_approved_tip` | no HEIGHT_ASK; confirmed tip equals the approval's |
 | B3 e, B3d | M-3 `moh_b3_edit_asks_and_doubts` | HEIGHT_ASK, DATE_ASK, B3d's line on a low height |
