@@ -4953,14 +4953,17 @@ fn scpp_action_step2_fee_rate() {
     let ask = Arc::new(Mutex::new((FirstEpoch::Epoch(2), FirstEpoch::Epoch(1))));
     let fake = e2_fake(&ask);
     let desc = "wsh(or_d(pk([9a6a2580/270028h/1h/0h/1/0]033919738faf405d3dd9906ede0a0b13942aa5e6ba1ce9906a5dd4b4cc08b24d98),and_v(v:pkh([5d388376/270028h/1h/1h/1/0]037aaef61941a909ec503895dcfd334918ae62138361f3224d328348c0bc06de18),after(1260000))))#shklljz2";
-    let outs = [send_support::out_desc(
-        1,
-        0,
-        "0.00150000",
-        3,
-        &["wsh(k0e0)#aaaaaaaa"],
-        Some(desc),
-    )];
+    // Bind the descriptor to the same fixture coin in both replies.
+    let script = desc
+        .parse::<miniscript::Descriptor<miniscript::DefiniteDescriptorKey>>()
+        .unwrap()
+        .script_pubkey();
+    let outs = [
+        send_support::out_desc(1, 0, "0.00150000", 3, &["wsh(k0e0)#aaaaaaaa"], Some(desc)).replace(
+            &send_support::coin_script().to_hex_string(),
+            &script.to_hex_string(),
+        ),
+    ];
     let mut f = act_outs(
         &wallets,
         Vec::new(),
@@ -4976,15 +4979,14 @@ fn scpp_action_step2_fee_rate() {
     f.sc.reply(Method::DeriveAddresses, json!([TARGET]));
     f.sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
     f.sc.reply_text(Method::ListUnspent, &unspent(&outs));
-    send_support::script_built_weight(
-        &f.sc,
-        "0.00000209",
-        -1,
-        &[(TARGET, "0.00149791")],
-        &["0.00150000"],
-        "0.00000209",
-        Some(376),
-    );
+    let outputs = [(TARGET, "0.00149791")];
+    let inputs = ["0.00150000"];
+    let mut p =
+        miniscript::bitcoin::Psbt::deserialize(&send_support::fixture_psbt(&outputs, &inputs))
+            .unwrap();
+    p.inputs[0].witness_utxo.as_mut().unwrap().script_pubkey = script;
+    send_support::script_funded_psbt(&f.sc, "0.00000209", -1, &p.serialize());
+    send_support::script_decode_weight(&f.sc, &outputs, &inputs, "0.00000209", Some(376));
     f.go(&fake).unwrap();
     let s = f.view().step2.expect("step 2");
     assert_eq!(s.lines[2], "Fee: 0.00000209 sBTC (1.595 sat/vB)");

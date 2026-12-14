@@ -954,6 +954,63 @@ fn send_build_psbt_checked() {
     }
 }
 
+/// The fee must be an exact non-negative decimal. A prior transaction alone
+/// cannot stand in for decodepsbt's per-input witness amount.
+#[test]
+fn send_build_requires_readable_fee_and_witness_amount() {
+    let change = addr(1, 0);
+    let outputs = [(PAY, "0.00150000"), (change.as_str(), "0.00049859")];
+    let psbt = fixture_psbt(&outputs, &["0.00150000", "0.00050000"]);
+    for (case, fee) in [
+        ("missing fee", ""),
+        ("negative fee", r#""fee":-0.00000141,"#),
+        ("exponent fee", r#""fee":1.41e-6,"#),
+        ("non_witness_utxo only", r#""fee":0.00000141,"#),
+    ] {
+        let (mut s, b, m, mut node, sc) = send_ready();
+        script_tip(&sc);
+        script_validate(&sc, PAY, true);
+        script_addressinfo(&sc, PAY, false);
+        script_change(&sc, 0);
+        script_unspent(&sc, &outputs_confirmed());
+        sc.reply_text(
+            Method::WalletCreateFundedPsbt,
+            &format!(r#"{{"psbt":"{}",{fee}"changepos":1}}"#, b64(&psbt)),
+        );
+        let last = if case == "non_witness_utxo only" {
+            sc.reply_text(
+                Method::DecodePsbt,
+                &format!(
+                    r#"{{
+                    "tx":{{"vout":[
+                        {{"value":0.00150000,"scriptPubKey":{{"address":"{PAY}"}}}},
+                        {{"value":0.00049859,"scriptPubKey":{{"address":"{change}"}}}}
+                    ]}},
+                    "inputs":[
+                        {{"witness_utxo":{{"amount":0.00150000}}}},
+                        {{"non_witness_utxo":{{"vout":[{{"value":0.00050000}}]}}}}
+                    ]
+                }}"#
+                ),
+            );
+            Method::DecodePsbt
+        } else {
+            Method::WalletCreateFundedPsbt
+        };
+        build(&mut s, &b, &m, &mut node, &sc, &change_api()).unwrap();
+        let v = view(&s, &b, &m, &node);
+        assert_eq!(
+            v.result,
+            [format!(
+                "Bitcoin Core answered {} with an error: HTTP 200.",
+                last.name()
+            )],
+            "{case}"
+        );
+        assert!(v.review.is_none() && v.save_label.is_none(), "{case}");
+    }
+}
+
 /// Bug hunt 2026-11-25 fix review r3 F1: the checks read the PSBT bytes the wallet keeps and
 /// saves, not only `decodepsbt`'s account of them. Here `decodepsbt` always describes the honest
 /// transaction; the bytes Core's `walletcreatefundedpsbt` returned say otherwise, and Build keeps
@@ -2014,19 +2071,46 @@ fn rate_fee_line(
     fee: &str,
     typed: &str,
 ) -> String {
+    rate_fee_line_for_script(paths, desc, weight, fee, typed, true)
+}
+
+#[test]
+fn review_hides_rate_for_another_coin_script() {
+    let wrong = rate_fee_line_for_script(
+        "@0 any time",
+        Some(RATE_OR_D),
+        Some(500),
+        "0.00000364",
+        "2",
+        false,
+    );
+    let unavailable = rate_fee_line("@0 any time", None, Some(500), "0.00000364", "2");
+    assert_eq!(wrong, unavailable);
+}
+
+fn rate_fee_line_for_script(
+    paths: &str,
+    desc: Option<&str>,
+    weight: Option<u64>,
+    fee: &str,
+    typed: &str,
+    matches_coin: bool,
+) -> String {
     let parent = "wsh(pk(A00))#aaaaaaaa";
     let descs = vec![
         wd(&member(0, paths), parent, false),
         wd("", "wsh(pk(A00c))#aaaaaaab", true),
     ];
-    let outs = [send_support::out_desc(
-        1,
-        0,
-        "0.00200000",
-        1,
-        &[parent],
-        desc,
-    )];
+    use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
+    let script = desc
+        .filter(|_| matches_coin)
+        .and_then(|d| d.parse::<Descriptor<DefiniteDescriptorKey>>().ok())
+        .map(|d| d.script_pubkey())
+        .unwrap_or_else(coin_script);
+    let outs = [
+        send_support::out_desc(1, 0, "0.00200000", 1, &[parent], desc)
+            .replace(&coin_script().to_hex_string(), &script.to_hex_string()),
+    ];
     let (mut s, b, m, mut node, sc) = watching_set(descs, &outs);
     assert!(s.choose_from(&b, &m, &node, 0));
     assert!(!s.edit_pay_to(PAY));
@@ -2045,21 +2129,18 @@ fn rate_fee_line(
     let (whole, frac) = fee.split_once('.').unwrap();
     let fee_sats = whole.parse::<u64>().unwrap() * 100_000_000 + frac.parse::<u64>().unwrap();
     let change = format!("0.{:08}", 50_000 - fee_sats);
-    script_built_weight(
-        &sc,
-        fee,
-        1,
-        &[
-            (PAY, "0.00150000"),
-            (
-                "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu",
-                change.as_str(),
-            ),
-        ],
-        &["0.00200000"],
-        fee,
-        weight,
-    );
+    let outputs = [
+        (PAY, "0.00150000"),
+        (
+            "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu",
+            change.as_str(),
+        ),
+    ];
+    let inputs = ["0.00200000"];
+    let mut p = Psbt::deserialize(&fixture_psbt(&outputs, &inputs)).unwrap();
+    p.inputs[0].witness_utxo.as_mut().unwrap().script_pubkey = script;
+    script_funded_psbt(&sc, fee, 1, &p.serialize());
+    script_decode_weight(&sc, &outputs, &inputs, fee, weight);
     build(
         &mut s,
         &b,

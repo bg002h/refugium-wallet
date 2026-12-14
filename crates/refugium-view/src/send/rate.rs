@@ -122,6 +122,37 @@ mod tests {
         format!("wsh(or_d(pk({G}),and_v(v:pk({G2}),older(1))))")
     }
 
+    #[test]
+    fn paid_rate_needs_native_wsh_on_every_input() {
+        let wsh = desc();
+        assert!(vsize(500, &[Some(&wsh)]).is_some());
+        for other in [
+            format!("sh({wsh})"),
+            format!("sh(pk({G}))"),
+            format!("pkh({G})"),
+            format!("wpkh({G})"),
+        ] {
+            assert!(Descriptor::<DefiniteDescriptorKey>::from_str(&other).is_ok());
+            assert_eq!(vsize(500, &[Some(&wsh), Some(&other)]), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn paid_rate_needs_path_information() {
+        assert_eq!(shown(300, Some(100), 2000, 0), None);
+        assert_eq!(
+            shown(300, Some(100), 2000, 1),
+            Some(FeeRateShown::One(3000))
+        );
+        assert_eq!(
+            shown(300, Some(100), 2000, 2),
+            Some(FeeRateShown::Range {
+                typed: 2000,
+                paid: 3000
+            })
+        );
+    }
+
     /// The step 1 fee estimate: a one-input sweep of a P2WSH wallet is about 100 to 140 vB,
     /// grows with the inputs, and a descriptor that does not parse has none.
     #[test]
