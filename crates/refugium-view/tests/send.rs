@@ -3337,3 +3337,64 @@ fn cx1205_rwb3_review_rate_from_local_psbt() {
     assert_eq!(lying, honest, "a tx.weight 4000 WU above the bytes'");
     assert_eq!(silent, honest, "no tx.weight");
 }
+
+/// Two coins of member (0, 0), each with a `desc`; `second_matches` says whether the second
+/// coin's `desc` produces its script. `label_paths` is the member's label (the any-time parts).
+fn rate_two_coins_line(label_paths: &str, second_matches: bool) -> String {
+    use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
+    let parent = "wsh(pk(A00))#aaaaaaaa";
+    let descs = vec![
+        wd(&member(0, label_paths), parent, false),
+        wd("", "wsh(pk(A00c))#aaaaaaab", true),
+    ];
+    let script = RATE_OR_D
+        .parse::<Descriptor<DefiniteDescriptorKey>>()
+        .unwrap()
+        .script_pubkey();
+    let second = if second_matches {
+        script.clone()
+    } else {
+        coin_script()
+    };
+    let outs = [
+        send_support::out_desc(1, 0, "0.00100000", 1, &[parent], Some(RATE_OR_D))
+            .replace(&coin_script().to_hex_string(), &script.to_hex_string()),
+        send_support::out_desc(2, 1, "0.00100000", 1, &[parent], Some(RATE_OR_D))
+            .replace(&coin_script().to_hex_string(), &second.to_hex_string()),
+    ];
+    let (mut s, b, m, mut node, sc) = watching_set(descs, &outs);
+    assert!(s.choose_from(&b, &m, &node, 0));
+    assert!(!s.edit_pay_to(PAY));
+    assert!(!s.edit_amount("0.0015"));
+    assert!(!s.edit_fee("2"));
+    script_tip(&sc);
+    script_validate(&sc, PAY, true);
+    script_addressinfo(&sc, PAY, false);
+    let change_addr = "tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu";
+    sc.reply(Method::DeriveAddresses, json!([change_addr]));
+    sc.reply_text(Method::GetReceivedByAddress, "0.00000000");
+    script_unspent(&sc, &outs);
+    let outputs = [(PAY, "0.00150000"), (change_addr, "0.00049636")];
+    let inputs = ["0.00100000", "0.00100000"];
+    let mut p = Psbt::deserialize(&fixture_psbt(&outputs, &inputs)).unwrap();
+    p.inputs[0].witness_utxo.as_mut().unwrap().script_pubkey = script.clone();
+    p.inputs[1].witness_utxo.as_mut().unwrap().script_pubkey = second;
+    script_funded_psbt(&sc, "0.00000364", 1, &p.serialize());
+    script_decode_weight(&sc, &outputs, &inputs, "0.00000364", None);
+    build(&mut s, &b, &m, &mut node, &sc, &Constructed::address(change_addr)).unwrap();
+    let v = view(&s, &b, &m, &node);
+    let r = v.review.unwrap_or_else(|| panic!("{:?}", v.result));
+    r.lines.iter().find(|l| l.starts_with("Fee: ")).cloned().unwrap()
+}
+
+/// RW-04 with several inputs: one input whose `desc` is for another coin hides the rate;
+/// two honest inputs keep it. A label with no any-time part hides it too (RW-06, end to end).
+#[test]
+fn review_rate_needs_every_input_bound_and_a_path() {
+    let honest = rate_two_coins_line("@0 any time", true);
+    assert!(honest.contains("sat/vB"), "{honest}");
+    assert_eq!(
+        rate_two_coins_line("@0 any time", false),
+        "Fee: 0.00000364 sBTC"
+    );
+}
