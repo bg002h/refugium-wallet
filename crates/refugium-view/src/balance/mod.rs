@@ -1091,15 +1091,21 @@ impl BalanceModel {
         self.chain = wallet;
     }
 
-    /// After a chained Balance read ended: the wallet to run the Receive read for when the read
-    /// ended with amounts; `None` (and the chain dropped) otherwise. The chain stays set while
-    /// the Receive read runs, so that Recheck balance stays dimmed; its end drops it.
+    /// Recheck balance chains to Receive only while the refreshed wallet still accepts deposits.
+    /// Keep the chain until the Receive read ends so that Recheck balance stays dimmed (SP-7).
     pub fn chain_follow_up(&mut self, restore: &RestoreModel, node: &Node) -> Option<(usize, u64)> {
-        let wallet = self.chain?;
-        if self.latest_counted(restore, node).is_some() {
-            Some(wallet)
+        let (k, e) = self.chain?;
+        // The same control as the wallet's Receive button. The title only formats off reasons.
+        if self
+            .wallet_actions(restore, node, k, e, "")
+            .controls
+            .first()
+            .is_some_and(|control| control.enabled)
+        {
+            Some((k, e))
         } else {
-            self.chain = None;
+            // A later read must not bring back an address we could no longer recheck.
+            self.forget_receive();
             None
         }
     }

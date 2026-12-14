@@ -2346,7 +2346,16 @@ fn draw(app: &AppWindow, c: &Shared) {
     public_kit::close_stale(app, ctl);
     let m = &ctl.model;
     b.set_approve_note(
-        if ctl.save.session.is_open() && !ctl.save.session.file_name().is_empty() {
+        if m.retained_offline_approval().is_some()
+            && !m.offline_approval_changed()
+            && ctl.save.session.is_open()
+            && !ctl.save.session.file_name().is_empty()
+            && !ctl.save.session.save_failed()
+            && !ctl
+                .save
+                .session
+                .is_due(&zeroize::Zeroizing::new(m.to_draft()))
+        {
             create::approve_saved_note(ctl.save.session.file_name())
         } else {
             String::new()

@@ -256,12 +256,8 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
         probe.set_path(&text);
         probe.synced_warning().unwrap_or_default().into()
     });
-    let svc = ctl.borrow().save.svc.clone();
-    b.on_password_warning(move |text| {
-        let mut probe = SaveDialog::new(&svc.borrow());
-        probe.set_password(&text);
-        probe
-            .weak_warning(session_network())
+    b.on_password_warning(|text| {
+        SaveDialog::weak_warning_for(text.as_str(), session_network())
             .unwrap_or_default()
             .into()
     });
@@ -932,6 +928,10 @@ fn delete_confirm(app: &AppWindow, c: &Shared) {
 
 /// Run `work` on a worker thread; its result comes back through `jobs_ended`.
 fn spawn(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send + 'static) -> bool {
+    if crate::test_hooks::on(crate::test_hooks::SAVE_JOB_NOT_STARTED) {
+        diag!("save job not started: test hook");
+        return false;
+    }
     let tx = c.borrow().save.tx.clone();
     let weak = app.as_weak();
     let started = worker::spawn_blocking(work, move |done| {
@@ -1081,9 +1081,10 @@ fn save_press(app: &AppWindow, c: &Shared) {
     if let Some(job) = job
         && !spawn(app, c, move || JobDone::Create(job.run()))
     {
-        c.borrow_mut().save.save_dialog = None;
-        b.set_save_open(false);
-        clear_save_fields(app);
+        // The failed job cannot finish. Take the cancel path so the pending
+        // approval cannot be resumed by a later, unrelated successful Save.
+        b.invoke_save_cancel();
+        return;
     }
     refresh(app, c);
 }

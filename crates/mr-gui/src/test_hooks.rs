@@ -47,6 +47,10 @@ pub const MESSAGE_CHILD_FAIL: &str = "message-child-fail";
 /// The message-only child signals and exits 0, as if the user closed it.
 pub const MESSAGE_CHILD_OK: &str = "message-child-ok";
 
+/// Every save-dialog job fails to start, as if the OS refused the thread (`save_load::spawn`
+/// returns false; rw-4 RW-11).
+pub const SAVE_JOB_NOT_STARTED: &str = "save-job-not-started";
+
 /// The three-panel intro shows by itself on Start (debug builds: only with this hook on, so
 /// the tests that drive the real binary, which click and count files on Start, see none).
 pub const INTRO_AUTO: &str = "intro-auto";
