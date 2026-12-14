@@ -63,7 +63,8 @@ pub(crate) fn rate_milli(fee_sats: u64, vsize: u64) -> Option<u64> {
     u64::try_from(r).ok()
 }
 
-/// What the fee line shows: the range when the label has two or more any-time parts and the
+/// What the fee line shows: the range when the label has two or more any-time parts, or the
+/// PSBT's `locktime` is a lock height (`lock_set`: the heir's path can sign too), and the
 /// rate is above the typed one (which part signs decides the paid rate; no path pays less than
 /// typed), one value for a known single path or equal rates. Without a readable
 /// any-time path the fee remains visible, but the rate could require a range.
@@ -72,12 +73,13 @@ pub(crate) fn shown(
     vsize: Option<u64>,
     typed: u64,
     any_time_parts: usize,
+    lock_set: bool,
 ) -> Option<FeeRateShown> {
     if any_time_parts == 0 {
         return None;
     }
     let rate = rate_milli(fee_sats, vsize?)?;
-    Some(if any_time_parts >= 2 && rate > typed {
+    Some(if (any_time_parts >= 2 || lock_set) && rate > typed {
         FeeRateShown::Range { typed, paid: rate }
     } else {
         FeeRateShown::One(rate)
@@ -147,13 +149,13 @@ mod tests {
 
     #[test]
     fn paid_rate_needs_path_information() {
-        assert_eq!(shown(300, Some(100), 2000, 0), None);
+        assert_eq!(shown(300, Some(100), 2000, 0, false), None);
         assert_eq!(
-            shown(300, Some(100), 2000, 1),
+            shown(300, Some(100), 2000, 1, false),
             Some(FeeRateShown::One(3000))
         );
         assert_eq!(
-            shown(300, Some(100), 2000, 2),
+            shown(300, Some(100), 2000, 2, false),
             Some(FeeRateShown::Range {
                 typed: 2000,
                 paid: 3000

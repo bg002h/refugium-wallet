@@ -90,6 +90,8 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
                 opts.network = match args.get(i + 1).map(String::as_str) {
                     Some("testnet4") => refugium_node::node::Network::testnet4(),
                     Some("signet") => refugium_node::node::Network::signet(),
+                    #[cfg(all(feature = "test-regtest", debug_assertions))]
+                    Some("regtest") => refugium_node::node::Network::regtest(),
                     _ => return Mode::Usage("--network expects signet or testnet4".into()),
                 };
                 i += 1;
@@ -270,7 +272,12 @@ mod tests {
                 Mode::UiChild { network: selected, .. } if selected == network)
             );
         }
-        for name in ["main", "testnet", "test", "regtest", ""] {
+        let drill = parse(&s(&["--network", "regtest"]), false);
+        #[cfg(all(feature = "test-regtest", debug_assertions))]
+        assert!(matches!(drill, Mode::Launch(opts) if opts.network == Network::regtest()));
+        #[cfg(not(all(feature = "test-regtest", debug_assertions)))]
+        assert!(matches!(drill, Mode::Usage(_)));
+        for name in ["main", "testnet", "test", ""] {
             assert!(matches!(
                 parse(&s(&["--network", name]), false),
                 Mode::Usage(_)

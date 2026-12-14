@@ -92,6 +92,16 @@ pub fn not_signed(parts: &[String]) -> String {
     )
 }
 
+/// Review's last line when the PSBT's `locktime` is the reached lock height `h` of an owner-heir
+/// From member (H1): the any-time parts as in [`not_signed`], then the heir's path.
+pub fn not_signed_at(parts: &[String], h: u32) -> String {
+    format!(
+        "Not signed. This PSBT can be signed by a path that spends at any time: {}, or by the heir's path, whose lock at {} is reached. Refugium Wallet cannot sign or broadcast in this version.",
+        parts.join(" or "),
+        crate::dashboard::format::block(i64::from(h))
+    )
+}
+
 /// The save dialog's heading (canvas Q11, board R1 f3 and D6 f2).
 pub const SAVE_HEADING: &str = "Save unsigned PSBT";
 /// Under the Send form and its Review (canvas Q11, board R1 f1 and f2).

@@ -31,3 +31,23 @@ DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" \
 Selecting `nightly cli` or `nightly wallet` runs the personal-kit journey once. A separate issuer funds a random change index from 1,000 through 1,999 and retains the expected outpoint. Liz receives only her freshly captured kit photo and a clean copy of the public chain at that block. She runs `mr export` for the Refugium wallet. Both the main scan and its end-of-window probe must finish empty before the drill follows the printed next-window instruction. The heir derives the matching signing descriptor, builds a payment from the discovered coin, and signs it. The issuing node compares the outpoint, amount, change address and index to its own record and confirms the payment after the heir lock matures.
 
 The test exercises one additional 1,000-address window. An empty window can also precede funds farther away. The scenario excludes auxiliary BIP85 child wallets.
+
+### Visible GUI payment on a mature chain
+
+Fresh-recovery's nightly `wallet` surface builds the debug GUI and its finalizer with the
+test-only `test-regtest` feature. The normal GUI still rejects `--network regtest`.
+The driver edits the Owner and heir deadline in the running application to
+33,000 blocks, beyond the initial 180-day deposit lead. An unexpected lock
+warning stops this drill. The separate personal-kit drill keeps its default
+preset and tests early rejection. The GUI backup journey keeps the signet run
+(`--visible-wallet`).
+
+Creation and both clean restores must agree with the address derived by
+Core from the public account keys and the chosen policy. The spending restore
+receives a coin and the private chain advances to the deadline. The GUI builds
+a payment and each isolated holder signs that exact PSBT independently.
+The check requires unchanged transaction identity, the right P2WSH branch
+for each holder and a positive Core `testmempoolaccept` for both alternatives.
+Neither transaction is broadcast. The signer is the kit test harness.
+`mature-evidence-check.sh` requires exactly one EVIDENCE line per holder and no
+failed stage; `test-mature-evidence-check.sh` (rows E1-E3) is run by hand.

@@ -25,6 +25,17 @@ use crate::wizard::texts::fill;
 /// Reference tip for an offline sitting's path request. The codec shares key encoding
 /// between the two testnets, but its built-in Testnet anchor is testnet3's genesis.
 fn sitting_anchor() -> Option<Tip> {
+    // No public anchor exists for private regression chains. The drill
+    // starts from Core's regtest genesis and checks the chain on Connect.
+    #[cfg(all(feature = "test-regtest", debug_assertions))]
+    if refugium_node::node::Network::session() == refugium_node::node::Network::regtest() {
+        return Some(Tip {
+            blocks: 0,
+            mediantime: mr_codec::tip::genesis_time(crate::restore::session_network())
+                .try_into()
+                .ok()?,
+        });
+    }
     if refugium_node::node::Network::session() == refugium_node::node::Network::testnet4() {
         return Some(Tip {
             blocks: 0,
@@ -1213,8 +1224,7 @@ impl CreateModel {
             let read = read_capped(from.unwrap_or(&result))
                 .map_err(|e| e.to_string())
                 .and_then(|v| {
-                    serde_json::from_slice(&v)
-                        .map_err(|_| "Expected the complete offline result JSON file.".to_owned())
+                    serde_json::from_slice(&v).map_err(|_| offline::NOT_A_RESULT.to_owned())
                 })
                 .and_then(|v| self.import_offline(&v, from.is_none_or(|p| p == result.as_path())));
             return match read {

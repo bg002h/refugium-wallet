@@ -14,15 +14,27 @@ const INVALID: &str =
 const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>, or copy it from the computer that approved it), then read the result there.";
 /// RF-G1 with no open file (ruling 2026-12-09).
 const RF_G1_NO_FILE: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
-/// RF-G2: a v1 file or no receipt.
+/// The result format this Refugium Wallet reads (spec 4.3).
+const RESULT_FORMAT: &str = "refugium-offline-result-2";
+/// The older result format, a bare packet with no receipt (RF-G2).
+const RESULT_FORMAT_V1: &str = "refugium-offline-result-1";
+/// The prefix every result format of mr-sitting begins with: one not named above is a later
+/// mr-sitting's (RF-G4u).
+const RESULT_FORMAT_FAMILY: &str = "refugium-offline-result-";
+/// A file that is not a sitting result: not JSON, or JSON with no result `format`.
+pub(super) const NOT_A_RESULT: &str = "Expected the complete offline result JSON file.";
+/// RF-G2: a v1 file, or a v2 file with no receipt or core.
 const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
 /// RF-G3: a result for another approval.
 const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
 /// RF-G4: the receipt is incomplete or wrong.
 const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
-/// RF-G4u: the result of a later mr-sitting (an item `state` not in spec 4.4's list, or a later
-/// receipt format); it keeps the backups that sitting checked (rw-4 RW-13).
-const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Update Refugium Wallet, then import the same result file.";
+/// RF-G4u: the result of a later mr-sitting (an item `state` not in spec 4.4's list, a later
+/// receipt format, or a later result format); it keeps the backups that sitting checked (rw-4
+/// RW-13). The last-screen sentence is Brian's of 2026-12-14: after an update that ends the
+/// session, the same result may ask for the result check again (RESULT_CHECK_ASK; not when the
+/// file was delivered here).
+const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Keep mr-sitting's last screen open, or the recovery sheet, to compare the result check. Update Refugium Wallet, then import the same result file.";
 /// RF-G5: backups skipped on main.
 const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
 /// RF-G6: another result is already accepted (the kept text, then the PARK-1 sentence).
@@ -1348,8 +1360,9 @@ impl CreateModel {
     }
 
     /// `at_return_path`: the file is the one at [`Self::offline_return_path`], not one the holder chose.
-    /// Checks in the order of spec 3.3.1: RF-G1, RF-G2, RF-G3, RF-G6, RF-G8, the re-made `core`
-    /// (RF-G7), the receipt (RF-G5, then RF-G4), then the compare.
+    /// Checks in the order of spec 3.3.1: RF-G1, the result format (RF-G2; a later one RF-G4u),
+    /// RF-G3, RF-G6, RF-G8, the re-made `core` (RF-G7), the receipt (RF-G5, then RF-G4, then
+    /// RF-G4u), then the compare.
     pub(super) fn import_offline(
         &mut self,
         file: &Value,
@@ -1357,10 +1370,21 @@ impl CreateModel {
     ) -> Result<(), String> {
         let e = self.sitting.exported.clone().ok_or_else(|| self.rf_g1())?;
         let a = e.approval.as_ref().ok_or_else(|| self.rf_g1())?;
-        if file["format"] != "refugium-offline-result-2"
-            || !file["receipt"].is_object()
-            || !file["core"].is_object()
-        {
+        // A later result format is a newer mr-sitting's: none of its fields is read, so it gets
+        // RF-G4u here, before RF-G3. A file with no result format is no result (never RF-G2's
+        // destroy advice).
+        let format = file["format"].as_str().unwrap_or_default();
+        if format != RESULT_FORMAT {
+            return Err(if format == RESULT_FORMAT_V1 {
+                RF_G2
+            } else if format.starts_with(RESULT_FORMAT_FAMILY) {
+                RF_G4U
+            } else {
+                NOT_A_RESULT
+            }
+            .into());
+        }
+        if !file["receipt"].is_object() || !file["core"].is_object() {
             return Err(RF_G2.into());
         }
         let packet = &file["core"];

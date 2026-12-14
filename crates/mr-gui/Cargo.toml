@@ -33,6 +33,10 @@ path = "tests/all.rs"
 name = "zero_free_residue"
 path = "tests/zero_free_residue.rs"
 
+[features]
+# Only for the private, debug-build visible-wallet drill.
+test-regtest = ["refugium-view/test-regtest", "refugium-node/test-regtest"]
+
 [dependencies]
 slint = { workspace = true }
 # B1: the generated Slint module, compiled once in its own crate.

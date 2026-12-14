@@ -2,7 +2,7 @@
 """Drive a fresh signet sitting on a real pty (approval route -2, SI-1 to SI-10) and a desktop import.
 
 Usage: offline-sitting-journey.py /path/to/paired/linux/bin [brian-liz|ab] [--gui] [--spend-kits]
-       [--visible-wallet] [--drill-dir DIR]
+       [--visible-wallet | --visible-wallet-mature] [--drill-dir DIR]
        offline-sitting-journey.py /path/to/bin issue --layout root|independent|example [--drill-dir DIR]
 (`issue` needs an existing, empty $XDG_RUNTIME_DIR; --drill-dir is required for root and independent.
 It starts the W3 issue case or the example case, walks one sitting, and writes <Owner>-kit.txt and
@@ -105,11 +105,12 @@ class Pane:
 class Walk:
     """One sitting: answers each prompt the way a holder would, and records what it typed."""
 
-    def __init__(self, pane, work, interrupt_at=None, desktop_ready=None):
+    def __init__(self, pane, work, interrupt_at=None, desktop_ready=None, *, reject_lock_warning=False):
         self.pane = pane
         self.work = Path(work)
         self.interrupt_at = interrupt_at
         self.desktop_ready = desktop_ready
+        self.reject_lock_warning = reject_lock_warning
         self.rolls = secrets.choice
         self.items = {}  # label -> typed string, in inventory order
         self.kits = {}  # kit name -> [labels]
@@ -176,6 +177,8 @@ class Walk:
             p.keys("Enter")
 
         def keep(_t):
+            if self.reject_lock_warning:
+                raise RuntimeError("unexpected lock warning in the mature-payment drill")
             p.paste("KEEP APPROVED LOCKS")
             p.keys("Enter")
 
@@ -536,7 +539,7 @@ def note_best_effort():
     print(f"NOTE PTY sitting ran --best-effort-memory (RLIMIT_MEMLOCK {shown})", flush=True)
 
 
-def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
+def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=False):
     env = dict(os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT="brian-liz")
     driver = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--test", "w2_sitting",
               "--run-ignored", "only", "-E", "test(offline_sitting_journey)"]
@@ -545,11 +548,19 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
     xvfb, xdotool, xenv = start_x(work, env, cleanup)
     from offline_sitting_gui import Desktop
 
-    window = Desktop(work, binaries, xenv, xdotool, cleanup)
-    window.begin()
+    # The mature drill runs on a private regtest chain whose heir lock is GUI_HEIGHT; the signet
+    # drill (--visible-wallet) and the other journeys keep signet and the preset's own lock.
+    network = "regtest" if mature else "signet"
+    window = Desktop(work, binaries, xenv, xdotool, cleanup, network=network)
+    if mature:
+        from visible_wallet_journey import kit_spend
+
+        window.begin(heir_height=kit_spend.GUI_HEIGHT)
+    else:
+        window.begin()
     (approval,) = work.glob("refugium-approval-*.json")
     doc = json.loads(approval.read_text())
-    assert doc["network"] == "signet" and doc["format"] == "refugium-offline-sitting-2"
+    assert doc["network"] == network and doc["format"] == "refugium-offline-sitting-2"
     assert not list(work.glob("*closing*")) and not list(work.glob("*result*"))
     gui_args = json.loads((work / "helper-args.json").read_text())
     assert Path(gui_args[gui_args.index("--plan") + 1]).samefile(approval)
@@ -569,7 +580,7 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
     def desktop_shows_wallet():
         window.accept()
 
-    walk = Walk(pane, work, desktop_ready=desktop_shows_wallet)
+    walk = Walk(pane, work, desktop_ready=desktop_shows_wallet, reject_lock_warning=mature)
     note_best_effort()
     assert walk.go() == "done"
     assert walk.saw_skip, "the SI-SKIP line was not shown"
@@ -577,10 +588,10 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet):
     (work / "offline-comparison.txt").write_text(walk.identity[1])
     walk.kit_files(work)
     assert list(work.glob("refugium-result-*.json"))
-    if visible_wallet:
+    if visible_wallet or mature:
         from visible_wallet_journey import journeys
 
-        journeys(window, work, binaries, xvfb, xdotool)
+        journeys(window, work, binaries, xvfb, xdotool, mature=mature)
         return
     sp.run(driver, cwd=REPO, env=env, check=True)
     if spend_kits:
@@ -766,14 +777,17 @@ if __name__ == "__main__":
                         help="Run the Brian/Liz journey through the production GUI on a private X11 display.")
     parser.add_argument("--spend-kits", action="store_true",
                         help="Spend regtest funds from each captured personal kit in isolation.")
-    parser.add_argument("--visible-wallet", action="store_true",
-                        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--visible-wallet", action="store_true",
+                       help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
+    modes.add_argument("--visible-wallet-mature", action="store_true",
+                       help="Run the visible-wallet journey on a private regtest chain to the heir's lock and test both holders' signed GUI payment.")
     parser.add_argument("--drill-dir", type=Path,
                         help="ab, issue root|independent: where the Rust case writes its kits.")
     parser.add_argument("--layout", dest="issue_layout", choices=["root", "independent", "example"],
                         help="issue: which case to start.")
     args = parser.parse_args()
-    if args.visible_wallet:
+    if args.visible_wallet or args.visible_wallet_mature:
         args.spend_kits = True
     if args.layout == "ab":
         if not args.drill_dir:
@@ -795,4 +809,4 @@ if __name__ == "__main__":
             ExitStack() as cleanup,
         ):
             run_brian_liz(Path(tmp), args.binaries.resolve(), cleanup, args.spend_kits,
-                          args.visible_wallet)
+                          args.visible_wallet, args.visible_wallet_mature)

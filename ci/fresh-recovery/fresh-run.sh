@@ -34,6 +34,7 @@ for name in MD MK MS MNEMONIC MT MR MR_SITTING; do
 done
 status=0
 personal_kits=false
+mature=false
 for surface in "$@"; do
     case $surface in
         cli)
@@ -43,7 +44,7 @@ for surface in "$@"; do
         gui-journey) cmd=(bash "$root/wallet_surface/run.sh" --visible-wallet-only);;
         wallet)
             cmd=(bash "$root/wallet_surface/run.sh" --wallet-cases-only)
-            if [[ $mode == nightly ]]; then personal_kits=true; fi;;
+            if [[ $mode == nightly ]]; then personal_kits=true; mature=true; fi;;
         utility) cmd=(bash "$root/utility_surface/run.sh");;
         engraving) cmd=(bash "$root/engraving_surface/run.sh");;
         *) printf 'Unknown surface\n' >&2; exit 2;;
@@ -60,6 +61,15 @@ if [[ $personal_kits == true ]]; then
         echo 'PASS fresh personal-kit recovery and blind CLI discovery'
     else
         echo 'FAIL fresh personal-kit recovery and blind CLI discovery' >&2
+        status=1
+    fi
+fi
+# The heir's GUI payment on a private regtest chain at the heir's lock (OQ-1): nightly, wallet surface.
+if [[ $mature == true ]]; then
+    if bash "$root/wallet_surface/run.sh" --visible-wallet-mature-only; then
+        echo 'PASS fresh heir GUI payment on a mature chain'
+    else
+        echo 'FAIL fresh heir GUI payment on a mature chain' >&2
         status=1
     fi
 fi

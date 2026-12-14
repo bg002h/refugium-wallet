@@ -6271,7 +6271,9 @@ gives them), on wallet N:
   (MD23-17), whose input size Core takes from the descriptor's maximum satisfaction;
 - `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
   sum;
-- `locktime`: 0 (*pending* MD23-14);
+- `locktime`: the after() height when every From member's descriptor is the owner-heir template
+  `wsh(or_d(pk(<owner>),and_v(v:pkh(<heir>),after(<h>))))` with the same <h>, <h> is at most the tip's height and below
+  500000000; otherwise 0 (MD23-14, amended 2026-12-14 by D9);
 - `options`: `{"add_inputs": false, "changeAddress": <change address>, "fee_rate":
   <Fee rate>, "replaceable": true}`, plus `"subtractFeeFromOutputs": [0]` with "Send
   everything";
@@ -6284,8 +6286,8 @@ include more coins manually").
 
 **The bytes check.** Before the Review shows, the result's `psbt` bytes (what is kept, saved and handed to the
 signer) must be the transaction Build asked for and `decodepsbt` described; Refugium does not read them only through
-the node's account. The bytes parse as a BIP 174 PSBT whose unsigned transaction has `locktime` 0 and spends
-`decodepsbt`'s `tx.vin` in order; every input's sequence is 0xfffffffd (`replaceable` true with no locktime); every
+the node's account. The bytes parse as a BIP 174 PSBT whose unsigned transaction has the `locktime` above and spends
+`decodepsbt`'s `tx.vin` in order; every input's sequence is 0xfffffffd (`replaceable` true); every
 input carries a `witness_utxo` whose amount is `decodepsbt`'s and `listunspent`'s for that output and whose script is
 `listunspent`'s `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the transaction it
 spends, whose output at the input's `vout` is exactly the `witness_utxo`; an input's sighash type, when given, is
@@ -6302,8 +6304,8 @@ by its smallest path that spends at any time (each input's `listunspent` `desc`,
 with every key and no timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
 up, the weight being the unsigned transaction's weight read from the result's `psbt` bytes (not `decodepsbt`'s
 `tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
-down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`
-and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
+down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`,
+or the `locktime` is a lock height, and that rate is above the typed Fee rate: "Fee: <fee> sBTC (<typed> to <rate> sat/vB, by the path that signs)".
 When an input has no `desc`, an input's `desc` is not a native `wsh(` descriptor or does not produce that input's
 script, the From member's label has no part that ends ` any time`, or no such path can be planned: "Fee: <fee> sBTC".
 (Brian 2026-11-20, "show actual fee
@@ -6311,8 +6313,12 @@ rate too"; architect-send-actual-fee-rate.) The Review also shows the inputs' co
 more than a tenth of the amount paid: the warning "The fee is more than a tenth of
 the amount." The screen states: "Not signed. This PSBT can be signed only by a path
 that spends at any time: <each part of the From member's label that ends ` any
-time`, verbatim, joined by " or ">. Refugium cannot sign or broadcast in this
-version."
+time`, verbatim, joined by " or ">. Refugium Wallet cannot sign or broadcast in this
+version." When the `locktime` is a lock height <h>: "Not signed. This PSBT can be signed by a path that spends at any
+time: <each part of the From member's label that ends ` any time`, verbatim, joined by " or ">, or by the heir's path,
+whose lock at block <h> is reached. Refugium Wallet cannot sign or broadcast in this version." (<h> with thousands
+separators: "block 33,000"). The slot is filled exactly as the locktime-0 text's slot is (SPEC_screens_plan.md E17: the
+role words, "Owner").
 
 **Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`,
 asks before replacing a file, and writes the PSBT's bytes (the result's base64
@@ -6525,7 +6531,8 @@ since `mr` reads its secret lines from stdin.**
 - **MD23-14 Which spending path a PSBT is for.** (a) Only the path that spends at any
   time (`locktime` 0, Core's default sequence) [§12.3]; (b) also `after()` and
   `older()` paths, which need the locktime or sequence set per path. **Recommend (a)**
-  this round.
+  this round. Amended 2026-12-14 (D9, Brian 2026-12-13: heir restore is GUI and signing device only): (b) for the owner-heir template
+  once its lock is reached; other `after()` and `older()` paths stay (a).
 - **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
   index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
   **Recommend (a)**: mr's closing checklist asks that change go to the current epoch

@@ -169,6 +169,17 @@ class KeyPane:
         return list(self.screen)
 
 
+class PaymentLockTests(unittest.TestCase):
+    def test_mature_drill_does_not_acknowledge_a_lock_warning(self):
+        pane = KeyPane(["To keep the approved locks and go on, type KEEP APPROVED LOCKS:"])
+        with tempfile.TemporaryDirectory() as work:
+            walk = journey.Walk(pane, work, reject_lock_warning=True)
+            with self.assertRaisesRegex(RuntimeError, "unexpected lock warning"):
+                walk.answer(pane.lines())
+        self.assertEqual(pane.pastes, [])
+        self.assertEqual(pane.sent, [])
+
+
 class KitBackupViewerTests(unittest.TestCase):
     def test_rw_fresh_1214_kit_backup_viewer_gets_one_esc(self):
         """Fresh-recovery 49226687688: mr#314's KIT BACKUP viewer was 'no known prompt for 30 seconds'."""

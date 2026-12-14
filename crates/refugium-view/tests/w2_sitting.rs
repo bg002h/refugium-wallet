@@ -5451,8 +5451,8 @@ fn rv_import_takes_complete_receipt() {
 }
 
 /// RF-G4u (BW 4.4, rw-4 RW-13 R13c): a later mr-sitting's result is refused without telling the
-/// holder to destroy the backups it checked.
-const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Update Refugium Wallet, then import the same result file.";
+/// holder to destroy the backups it checked. Its third sentence is Brian's of 2026-12-14 (rw#313 s1 M-1).
+const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Keep mr-sitting's last screen open, or the recovery sheet, to compare the result check. Update Refugium Wallet, then import the same result file.";
 
 /// The import refused `file` with `want` and took nothing.
 #[track_caller]
@@ -5485,6 +5485,65 @@ fn rv_import_later_receipt_format_keeps_backups() {
         let mut file = v2_result(&a, &h);
         file["receipt"]["format"] = serde_json::json!(format);
         refused_with(&mut ex, &file, RF_G4U);
+    }
+}
+
+/// M-3 (architect-rw-later-formats-1214 Q1): a result whose outer `format` is a later
+/// `refugium-offline-result-` version gets RF-G4u where RF-G2 is checked, whatever it holds
+/// (its fields are not read, so not RF-G3 either); RF-G1 still comes first.
+#[test]
+fn rv_import_later_result_format_keeps_backups() {
+    let (mut ex, _d, a, h) = b_rig();
+    let good = v2_result(&a, &h);
+    for format in [
+        "refugium-offline-result-3",
+        "refugium-offline-result-10",
+        "refugium-offline-result-",
+    ] {
+        let mut file = good.clone();
+        file["format"] = serde_json::json!(format);
+        refused_with(&mut ex, &file, RF_G4U);
+        // A later format may move `core` and `receipt`.
+        let moved = serde_json::json!({"format": format, "result": good["core"].clone()});
+        refused_with(&mut ex, &moved, RF_G4U);
+    }
+    let (_o, _d2, mut other) = import_rig(200001);
+    other["format"] = serde_json::json!("refugium-offline-result-3");
+    refused_with(&mut ex, &other, RF_G4U);
+    let mut none = example();
+    let mut later = good.clone();
+    later["format"] = serde_json::json!("refugium-offline-result-3");
+    assert_eq!(none.m.import_offline_result(&later), Err(RF_G1.to_owned()));
+}
+
+/// M-3 (architect-rw-later-formats-1214 Q1): a JSON file that is not a sitting result (the
+/// approval picked by mistake, the receipt alone, no `format`) gets the read refusal, never
+/// RF-G2's "Destroy every plate".
+#[test]
+fn rv_import_not_a_result_file() {
+    const NOT_A_RESULT: &str = "Expected the complete offline result JSON file.";
+    let mut ex = example();
+    let (a, h, dir) = approval_and_handback(&mut ex, Make::Draws);
+    let picked = dir.path().join("picked-approval.json");
+    std::fs::write(&picked, a.to_string()).unwrap();
+    assert_eq!(
+        ex.m.read_handback(Some(&picked)),
+        ReadOutcome::Refused(NOT_A_RESULT.to_owned()),
+        "the approval file picked as the result"
+    );
+    let good = v2_result(&a, &h);
+    let mut numeric = good.clone();
+    numeric["format"] = serde_json::json!(2);
+    let mut unformatted = good.clone();
+    unformatted.as_object_mut().unwrap().remove("format");
+    for file in [
+        good["receipt"].clone(),
+        numeric,
+        unformatted,
+        serde_json::json!({}),
+        serde_json::json!([]),
+    ] {
+        refused_with(&mut ex, &file, NOT_A_RESULT);
     }
 }
 
