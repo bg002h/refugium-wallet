@@ -14,7 +14,7 @@ from pathlib import Path
 class Desktop:
     """The GUI owns the plan and imports the result of the terminal it launched."""
 
-    def __init__(self, work, binaries, xenv, xdotool, cleanup):
+    def __init__(self, work, binaries, xenv, xdotool, cleanup, *, network="signet"):
         import gi
 
         gi.require_version("Atspi", "2.0")
@@ -179,7 +179,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         GLib.log_set_handler("atspi", GLib.LogLevelFlags.LEVEL_WARNING, lambda *_: None)
         Atspi.init()
         time.sleep(0.3)
-        process([str(binaries / "mr-gui"), "--network", "signet", "--diagnostic"])
+        process([str(binaries / "mr-gui"), "--network", network, "--diagnostic"])
         self.window = self.wait(
             lambda: self.windows("Refugium Wallet"), "wallet window"
         )[-1]
@@ -394,7 +394,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
         self.focus(self.window)
 
-    def begin(self):
+    def begin(self, *, heir_height=None):
         self.wait(
             lambda: (
                 self.find("Create a Refugium", ("button",))
@@ -422,9 +422,17 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             lambda: self.find("Spending path 1") and self.find("Spending path 2"),
             "both preset spending paths",
         )
-        # SH-3: a preset refuge's spending paths stay read-only.
-        # (no assert on "Edit": other controls on the page carry that word in their names)
-        print("Refuges page Edit-named buttons:", [o.get_name() for o in self.find("Edit", ("button",))], flush=True)
+        if heir_height is not None:
+            # Exercise the real preset editor. Only the visible-wallet drill
+            # uses a shorter deadline on its private regtest chain.
+            self.press("Edit spending path 2 of")
+            deadline = self.wait(
+                lambda: self.find("Earliest spending block at Origin", ("entry",)),
+                "heir deadline",
+            )[0]
+            self.write(deadline, str(heir_height))
+            self.press("Apply and close")
+            self.wait(lambda: not self.find("Apply and close", ("button",)), "saved deadline")
         self.press("Continue to Seeds")
         assert not self.find("Continue to Check and mint", ("button",))
         # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
@@ -469,7 +477,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             time.sleep(0.2)
         self.write(
             self.wait(lambda: self.find("Block height", ("entry",)), "block height")[0],
-            "200000",
+            "1" if heir_height is not None else "200000",
         )
         self.write(self.find("Median block time", ("entry",))[0], "1700000000")
 

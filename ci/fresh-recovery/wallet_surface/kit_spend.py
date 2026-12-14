@@ -18,6 +18,11 @@ sys.path.insert(0, str(HERE.parent))
 from run_mr import payload, require, rpc, run
 
 HEIGHT = 1_260_000
+# The visible drill funds at height 2 and matures the coinbase.
+# The separate full-duration personal-kit drill keeps the shipping preset.
+# Stay beyond the wallet's 180-day lead (25,920 blocks) at creation.
+# The first epoch remains receivable. Mine to this height before Send.
+GUI_HEIGHT = 33_000
 PEOPLE = ("Brian", "Liz")
 # Public, deterministic regtest payee, independent of either kit.
 PAYEE = "wpkh(0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798)"
@@ -138,7 +143,7 @@ def sheet_manifest(codes):
     return json.loads(raw)
 
 
-def read_kit(name):
+def read_kit(name, *, network="signet"):
     """Route 2 has no holder photograph. The PTY driver wrote <Name>-kit.txt (the strings the
     holder typed back; mounted at /kit) and the wallet wrote <Name>-public-kit.txt (/public-kit)."""
     lines = Path("/kit").read_text().splitlines()
@@ -174,7 +179,7 @@ def read_kit(name):
     if name == "Brian":
         # key B is the child of Root 1 (mr child, root words on stdin, then the passphrase prompts)
         out = run(
-            ["/tools/mr", "child", "--network", "signet", "--letters", "B", *cards],
+            ["/tools/mr", "child", "--network", network, "--letters", "B", *cards],
             mine[0] + "\n\n\n\n",
         )
         (phrase,) = [
@@ -191,8 +196,8 @@ def read_kit(name):
     return rows, phrase
 
 
-def kit_inputs(name):
-    rows, phrase = read_kit(name)
+def kit_inputs(name, *, network="signet"):
+    rows, phrase = read_kit(name, network=network)
     cards = [r for r in rows if r.startswith("mr1")]
     require(cards, "personal kit lacks wallet card")
     keys = {}
@@ -210,19 +215,20 @@ def kit_inputs(name):
     return [*common, *checks], phrase
 
 
-def descriptors(name):
-    common, phrase = kit_inputs(name)
+def descriptors(name, *, gui=False):
+    network = "regtest" if gui else "signet"
+    common, phrase = kit_inputs(name, network=network)
     args = [
         "/tools/mr",
         "member",
         "--network",
-        "signet",
+        network,
         "--epoch",
         "0",
         "--slot",
         "0",
         "--height",
-        "200000",
+        "1" if gui else "200000",
         "--time",
         "1700000000",
         "--for-spend",
@@ -230,10 +236,13 @@ def descriptors(name):
     ]
     records = json.loads(run(args, phrase + "\n\n").stdout)
     require(len(records) == 2, "personal kit must reconstruct receive and change")
-    return signing_records(name, phrase, [rec["desc"] for rec in records], [0, 1])
+    return signing_records(
+        name, phrase, [rec["desc"] for rec in records], [0, 1],
+        expected_height=GUI_HEIGHT if gui else HEIGHT,
+    )
 
 
-def signing_records(name, phrase, descriptors, span):
+def signing_records(name, phrase, descriptors, span, *, expected_height=HEIGHT):
     seat = PEOPLE.index(name)
 
     def derive(kind):
@@ -260,7 +269,7 @@ def signing_records(name, phrase, descriptors, span):
     private = []
     for descriptor in descriptors:
         desc = descriptor.split("#")[0]
-        require(f"after({HEIGHT})" in desc, "unexpected heir lock in recovered wallet")
+        require(f"after({expected_height})" in desc, "unexpected heir lock in recovered wallet")
         matches = [
             k
             for k in re.findall(r"tpub[1-9A-HJ-NP-Za-km-z]+", desc)
@@ -497,7 +506,7 @@ def settle():
     )
 
 
-def orchestrate(work, gui_request=None, holder=None):
+def orchestrate(work, gui_request=None, holder=None, *, mature=False):
     tools = {n: Path(os.environ["CORE_BIN"]) / n for n in ("bitcoind", "bitcoin-cli")}
     tools.update({n.lower(): Path(os.environ[n]) for n in ("MS", "MR", "MNEMONIC")})
     with tempfile.TemporaryDirectory(dir=work) as tmp:
@@ -563,7 +572,7 @@ def orchestrate(work, gui_request=None, holder=None):
         if gui_request is not None:
             require(holder in PEOPLE, "unknown GUI signer")
             phase(
-                "gui-" + holder,
+                ("gui-mature-" if mature else "gui-") + holder,
                 [
                     ("--bind", base / "chain", "/node"),
                     ("--ro-bind", work / (holder + "-kit.txt"), "/kit"),
@@ -683,8 +692,9 @@ if __name__ == "__main__":
                 discover()
             elif name == "fund":
                 fund()
-            elif name in ("gui-Brian", "gui-Liz"):
-                holder = name.removeprefix("gui-")
+            elif name in ("gui-Brian", "gui-Liz", "gui-mature-Brian", "gui-mature-Liz"):
+                mature = name.startswith("gui-mature-")
+                holder = name.removeprefix("gui-mature-" if mature else "gui-")
                 packet = Path("/request").read_text()
                 # The unsigned transaction comes unchanged from the GUI. The only
                 # signing input mounted here is one personal kit.
@@ -705,7 +715,7 @@ if __name__ == "__main__":
                 result = rpc(
                     "descriptorprocesspsbt",
                     packet,
-                    descriptors(holder),
+                    descriptors(holder, gui=mature),
                     "DEFAULT",
                     True,
                     False,

@@ -90,6 +90,8 @@ pub fn parse(args: &[String], software_env: bool) -> Mode {
                 opts.network = match args.get(i + 1).map(String::as_str) {
                     Some("testnet4") => refugium_node::node::Network::testnet4(),
                     Some("signet") => refugium_node::node::Network::signet(),
+                    #[cfg(all(feature = "test-regtest", debug_assertions))]
+                    Some("regtest") => refugium_node::node::Network::regtest(),
                     _ => return Mode::Usage("--network expects signet or testnet4".into()),
                 };
                 i += 1;

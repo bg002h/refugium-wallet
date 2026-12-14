@@ -23,7 +23,25 @@ SURFACE = Path(__file__).resolve().parents[1] / "ci/fresh-recovery/wallet_surfac
 sys.path.insert(0, str(SURFACE))
 import kit_spend
 
+# Every network-dependent value is chosen by the mode (signet: --visible-wallet; regtest, the
+# mature drill: --visible-wallet-mature), never replaced.
 ADDRESS = re.compile(r"tb1q[ac-hj-np-z02-9]{58}")
+ADDRESS_REGTEST = re.compile(r"bcrt1q[ac-hj-np-z02-9]{58}")
+# The Review's Not signed line, locktime 0 (signet mode: the heir's lock cannot be reached).
+NOT_SIGNED_ZERO = re.compile(
+    r"Not signed\. This PSBT can be signed only by a path that spends at any time: [^.]+\. "
+    r"Refugium Wallet cannot sign or broadcast in this version\."
+)
+# ... and with the lock reached (mature mode).
+NOT_SIGNED_HEIR = re.compile(
+    r"Not signed\. This PSBT can be signed by a path that spends at any time: [^.]+, "
+    r"or by the heir's path, whose lock at block "
+    + re.escape(f"{kit_spend.GUI_HEIGHT:,}")
+    + r" is reached\. Refugium Wallet cannot sign or broadcast in this version\."
+)
+FEE_RANGE = re.compile(
+    r"Fee: 0\.[0-9]{8} sBTC \(2\.000 to [0-9]+\.[0-9]{3} sat/vB, by the path that signs\)"
+)
 PUBLIC = re.compile(
     r"(?:mr1[a-z0-9]+|@[01]=mk1[a-z0-9]+|--seat-check [a-f0-9]+:@[01]=sc:[a-z0-9-]+|card digest: [a-f0-9]+)"
 )
@@ -44,7 +62,7 @@ def public_rows(rows):
     return clean
 
 
-def kit(case, work, binaries, out):
+def kit(case, work, binaries, out, mature=False):
     optical = codes(work / "creator.png")
     if case == "watch-only":
         # Read the engraved public key/card QRs directly. Seat checks are
@@ -66,7 +84,7 @@ def kit(case, work, binaries, out):
             [
                 "restore-sheet",
                 "--network",
-                "signet",
+                "regtest" if mature else "signet",
                 "--scan",
                 "--public-out",
                 str(out),
@@ -91,13 +109,15 @@ def kit(case, work, binaries, out):
 
 
 class Core:
-    def __init__(self, directory):
+    def __init__(self, directory, mature=False):
         self.dir = directory
+        self.mature = mature
+        self.chain = "regtest" if mature else "signet"
         self.bin = Path(os.environ["CORE_BIN"])
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             self.port = str(sock.getsockname()[1])
-        self.flags = ["-signet", f"-datadir={directory}", f"-rpcport={self.port}"]
+        self.flags = [f"-{self.chain}", f"-datadir={directory}", f"-rpcport={self.port}"]
 
     def rpc(self, method, *args, wait=False):
         data = "\n".join(v if isinstance(v, str) else json.dumps(v) for v in args)
@@ -114,19 +134,36 @@ class Core:
             return out
 
     def mine(self, count, desc):
-        for _ in range(count):
-            assert len(self.rpc("generatetodescriptor", 1, desc, 150000000)) == 1
+        if not self.mature:
+            for _ in range(count):
+                assert len(self.rpc("generatetodescriptor", 1, desc, 150000000)) == 1
+            return
+        while count > 0:
+            n = min(count, 2048)
+            hashes = self.rpc("generatetodescriptor", n, desc)
+            if len(hashes) != n:
+                raise RuntimeError("incomplete regtest block batch")
+            count -= n
 
 
 @contextmanager
-def node(directory, resume=False):
+def node(directory, resume=False, mature=False):
     directory.mkdir(exist_ok=resume)
-    core = Core(directory)
+    core = Core(directory, mature)
     proc = subprocess.Popen(
         [
             core.bin / "bitcoind",
             *core.flags,
-            "-signetchallenge=51",
+            *(
+                [
+                    # Regtest audits its entire block index on every block by default
+                    # (kit_spend.py's node, the same comment): keep normal validation
+                    # throughout the climb to the heir's lock.
+                    "-checkblockindex=0",
+                ]
+                if mature
+                else ["-signetchallenge=51"]
+            ),
             "-networkactive=0",
             "-listen=0",
             "-dnsseed=0",
@@ -148,7 +185,7 @@ def node(directory, resume=False):
         proc.wait(timeout=30)
 
 
-def oracle(work, core):
+def oracle(work, core, mature=False):
     (packet,) = work.glob("refugium-result-*.json")
     bindings = re.findall(
         r"^record @([01])=\[[^\]]+\](tpub[1-9A-HJ-NP-Za-km-z]+)$",
@@ -157,7 +194,8 @@ def oracle(work, core):
     )
     assert sorted(s for s, _ in bindings) == ["0", "1"]
     owner, heir = [key + "/0/0" for _, key in sorted(bindings)]
-    policy = f"wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({kit_spend.HEIGHT}))))"
+    height = kit_spend.GUI_HEIGHT if mature else kit_spend.HEIGHT
+    policy = f"wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({height}))))"
     (address,) = core.rpc(
         "deriveaddresses", core.rpc("getdescriptorinfo", policy)["descriptor"]
     )
@@ -165,9 +203,11 @@ def oracle(work, core):
 
 
 class Walk:
-    def __init__(self, desktop, case):
+    def __init__(self, desktop, case, mature=False):
         self.d = desktop
         self.case = case
+        self.mature = mature
+        self.address = ADDRESS_REGTEST if mature else ADDRESS
         self.stage = "start"
 
     def buttons(self, label):
@@ -189,9 +229,9 @@ class Walk:
     def connect(self, core):
         self.stage = "connect"
         self.field("Port", core.port)
-        self.field("Cookie file", str(core.dir / "signet/.cookie"))
+        self.field("Cookie file", str(core.dir / core.chain / ".cookie"))
         self.press("Connect")
-        self.d.wait(lambda: self.d.find("synced to block"), "local signet connected")
+        self.d.wait(lambda: self.d.find("synced to block"), f"local {core.chain} connected")
 
     def restore(self, core, records):
         self.stage = "open-plates"
@@ -221,7 +261,7 @@ class Walk:
             addresses = {
                 o.get_name()
                 for o in self.d.nodes()
-                if ADDRESS.fullmatch(o.get_name() or "")
+                if self.address.fullmatch(o.get_name() or "")
             }
             assert len(addresses) <= 1
             return next(iter(addresses), None)
@@ -235,7 +275,12 @@ class Walk:
         (out,) = [
             o for o in coin["vout"] if o["scriptPubKey"].get("address") == address
         ]
-        core.mine(100, "raw(6a)")
+        # Signet: mature the coinbase only (the heir's lock stays out of reach). Regtest: climb to
+        # the heir's lock, so Send sets the locktime to it.
+        core.mine(
+            kit_spend.GUI_HEIGHT - core.rpc("getblockcount") if self.mature else 100,
+            "raw(6a)",
+        )
         self.stage = "build-gui-payment"
         self.press("Recheck balance")
         self.press("Send")
@@ -245,6 +290,31 @@ class Walk:
         self.press("Send everything from this wallet")
         self.field("Fee rate", "2")
         self.press("Build PSBT")
+        # The Review's Not signed and Fee lines (public text) go to the parent, which checks them.
+        self.stage = "read-review"
+
+        def review():
+            lines = {"Not signed. ": set(), "Fee: ": set()}
+            for o in self.d.nodes():
+                try:
+                    for line in (o.get_name() or "").splitlines():
+                        for prefix, found in lines.items():
+                            if line.startswith(prefix):
+                                found.add(line)
+                except Exception:  # noqa: BLE001 -- a node can vanish while the window re-renders
+                    continue
+            return lines if all(len(v) == 1 for v in lines.values()) else None
+
+        shown = self.d.wait(review, "Review lines")
+        (case_dir / "review.json").write_text(
+            json.dumps(
+                {
+                    "not_signed": next(iter(shown["Not signed. "])),
+                    "fee": next(iter(shown["Fee: "])),
+                }
+            )
+        )
+        self.stage = "build-gui-payment"
         self.press("Save unsigned PSBT…")
         path = case_dir / "unsigned.psbt"
         self.field("Save to", str(path))
@@ -306,7 +376,7 @@ def creation(walk, core, expected):
     # The address is read from Bitcoin Core's watch wallet: Check, then Create the wallet.
     named = []
     for _ in range(200):
-        named = shown(ADDRESS.pattern)
+        named = shown(walk.address.pattern)
         if named:
             break
         for label in ("Create the wallet", "Check"):
@@ -315,7 +385,7 @@ def creation(walk, core, expected):
                 break
         time.sleep(0.4)
     d.wait(lambda: named, "OP-ADDR address")
-    address = ADDRESS.search(named[0])[0]
+    address = walk.address.search(named[0])[0]
     assert address == expected, "OP-ADDR address is not the oracle's first address"
     walk.press("Yes, it matches")
     walk.stage = "open-walk-counted"
@@ -356,7 +426,7 @@ def report(case, result, stage):
     print(f"{result} visible-wallet {case} {stage}", flush=True)
 
 
-def restore_case(case_dir, binaries, xvfb, xd, case):
+def restore_case(case_dir, binaries, xvfb, xd, case, mature=False):
     # A fresh process also gives AT-SPI a fresh bus registry.
     with ExitStack() as cleanup:
         # This display, socket directory, cookie, DBus, and loopback network
@@ -399,10 +469,13 @@ def restore_case(case_dir, binaries, xvfb, xd, case):
         )
         cleanup.callback(server.wait, timeout=10)
         cleanup.callback(server.terminate)
-        d = Desktop(case_dir, binaries, env, xd, cleanup)
-        walk = Walk(d, case)
+        if mature:
+            d = Desktop(case_dir, binaries, env, xd, cleanup, network="regtest")
+        else:
+            d = Desktop(case_dir, binaries, env, xd, cleanup)
+        walk = Walk(d, case, mature)
         try:
-            with node(case_dir / "chain") as core:
+            with node(case_dir / "chain", mature=mature) as core:
                 walk.restore(
                     core,
                     public_rows((case_dir / "public-kit").read_text().splitlines()),
@@ -438,14 +511,101 @@ def restore_case(case_dir, binaries, xvfb, xd, case):
             raise
 
 
-def journeys(window, work, binaries, xvfb, xd):
+def signet_signing(core, work, packet, unsigned, not_signed):
+    """Signet mode: the ~102-block chain never reaches the heir's lock, so the GUI payment has
+    `locktime` 0 and only the owner path can sign. Brian signs and Core accepts; Liz does not sign
+    and the Review must say so (F1)."""
+    ok = True
+    try:
+        signed = kit_spend.orchestrate(work, packet, "Brian")
+        (check,) = core.rpc("testmempoolaccept", [signed])
+        assert check["allowed"] is True
+        report("spending", "PASS", "sign-gui-payment")
+    except Exception:  # noqa: BLE001 -- report each signer independently
+        traceback.print_exc()
+        report("spending", "FAIL", "sign-gui-payment")
+        ok = False
+    if unsigned["locktime"] == 0 and NOT_SIGNED_ZERO.fullmatch(not_signed):
+        report("heir", "PASS", "lock-not-reached")
+    else:
+        report("heir", "FAIL", "lock-not-reached")
+        ok = False
+    return ok
+
+
+def mature_signing(core, work, packet, unsigned, review):
+    """Mature mode: the private regtest chain is at the heir's lock. The Review must name the
+    heir's path and the fee range; then each holder signs the GUI's exact payment, Core would
+    accept it, and nothing is broadcast."""
+    ok = True
+    if not NOT_SIGNED_HEIR.fullmatch(review["not_signed"]):
+        report("heir", "FAIL", "review-names-heir-path")
+        ok = False
+    if not FEE_RANGE.fullmatch(review["fee"]):
+        report("heir", "FAIL", "review-fee-range")
+        ok = False
+    if core.rpc("getblockcount") != kit_spend.GUI_HEIGHT:
+        raise ValueError("test chain did not reach the heir deadline")
+    (coin,) = unsigned["vin"]
+    for holder, label in (("Brian", "spending"), ("Liz", "heir")):
+        failure = "sign-gui-payment"
+        try:
+            signed = kit_spend.orchestrate(work, packet, holder, mature=True)
+            tx = core.rpc("decoderawtransaction", signed)
+            # Native P2WSH signatures affect the witness only.
+            # Neither signer may replace the GUI payment.
+            failure = "changed-gui-payment"
+            if tx["txid"] != unsigned["txid"]:
+                raise ValueError("signed transaction differs from GUI payment")
+            failure = "gui-payment-locktime"
+            if tx["locktime"] != kit_spend.GUI_HEIGHT or any(
+                v["sequence"] == 0xFFFFFFFF for v in tx["vin"]
+            ):
+                raise ValueError("incorrect locktime or final sequence")
+            # The independent address oracle fixes the exact
+            # or_d(pk(owner),and_v(v:pkh(heir),after(H))) policy.
+            # For the heir, the empty item dissatisfies pk(owner).
+            failure = "wrong-spending-branch"
+            (vin,) = tx["vin"]
+            witness = vin["txinwitness"]
+            if holder == "Brian":
+                if len(witness) != 2:
+                    raise ValueError("expected immediate owner path")
+            elif len(witness) != 4 or witness[2] != "":
+                raise ValueError("expected delayed heir path")
+            failure = "core-rejected-gui-payment"
+            (check,) = core.rpc("testmempoolaccept", [signed])
+            if check.get("allowed") is not True:
+                raise ValueError("signed payment not accepted")
+            # Nothing was broadcast: the mempool is empty and the coin is unspent.
+            failure = "payment-broadcast"
+            if core.rpc("getrawmempool") != []:
+                raise ValueError("the mempool is not empty")
+            if not isinstance(core.rpc("gettxout", coin["txid"], coin["vout"]), dict):
+                raise ValueError("the coin is not unspent")
+        except Exception:  # noqa: BLE001 -- report each signer independently
+            traceback.print_exc()
+            report(label, "FAIL", failure)
+            ok = False
+            continue
+        print(
+            f"EVIDENCE visible-wallet-mature {label} "
+            f"txid={tx['txid']} locktime={tx['locktime']} witness-items={len(witness)} "
+            "testmempoolaccept-allowed=true broadcast=none",
+            flush=True,
+        )
+        report(label, "PASS", "sign-gui-payment")
+    return ok
+
+
+def journeys(window, work, binaries, xvfb, xd, mature=False):
     if not __debug__:
         raise RuntimeError("Wallet checks require Python assertions")
     ok = True
     created_address = None
-    with node(work / "issuer-chain") as core:
-        expected = oracle(work, core)
-        walk = Walk(window, "creation")
+    with node(work / "issuer-chain", mature=mature) as core:
+        expected = oracle(work, core, mature)
+        walk = Walk(window, "creation", mature)
         try:
             created_address = creation(walk, core, expected)
             if created_address != expected:
@@ -467,14 +627,14 @@ def journeys(window, work, binaries, xvfb, xd):
 
     # Route 2: each holder signs from <Name>-kit.txt and <Name>-public-kit.txt. The public rows
     # are the creator sheet's public QR records, read as the watch-only case reads them.
-    kit("watch-only", work, binaries, work / "Brian-public-kit.txt")
+    kit("watch-only", work, binaries, work / "Brian-public-kit.txt", mature)
     shutil.copy(work / "Brian-public-kit.txt", work / "Liz-public-kit.txt")
     for case in ("watch-only", "spending"):
         with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="rw-restore-") as path:
             case_dir = Path(path)
             stage = "recover-photo"
             try:
-                kit(case, work, binaries, case_dir / "public-kit")
+                kit(case, work, binaries, case_dir / "public-kit", mature)
                 stage = "restore-window"
                 # Hide all original photos, files and GUI/node state from the restored wallet.
                 # Each new user journey starts with only its optical public transfer.
@@ -523,6 +683,7 @@ def journeys(window, work, binaries, xvfb, xd):
                         str(binaries),
                         str(xvfb),
                         str(xd),
+                        "regtest" if mature else "signet",
                     ],
                     env=env,
                     check=False,
@@ -543,37 +704,16 @@ def journeys(window, work, binaries, xvfb, xd):
                     continue
                 if case == "spending":
                     packet = case_dir / "packet"
-                    with node(case_dir / "chain", resume=True) as core:
-                        for holder, label in (("Brian", "spending"), ("Liz", "heir")):
-                            failure = "sign-gui-payment"
-                            if (
-                                holder == "Liz"
-                                and core.rpc("decodepsbt", packet.read_text())["tx"][
-                                    "locktime"
-                                ]
-                                == 0
-                            ):
-                                failure = "gui-payment-has-zero-locktime"
-                            try:
-                                signed = kit_spend.orchestrate(work, packet, holder)
-                                if holder == "Brian":
-                                    (check,) = core.rpc("testmempoolaccept", [signed])
-                                    assert check["allowed"] is True
-                                else:
-                                    # CLTV can be signed before maturity. A future-dated
-                                    # transaction signed here is never broadcast.
-                                    tx = core.rpc("decoderawtransaction", signed)
-                                    assert (
-                                        kit_spend.HEIGHT <= tx["locktime"] < 500000000
-                                    )
-                                    assert all(
-                                        v["sequence"] != 0xFFFFFFFF for v in tx["vin"]
-                                    )
-                                report(label, "PASS", "sign-gui-payment")
-                            except Exception:  # noqa: BLE001 -- report each signer independently
-                                traceback.print_exc()
-                                report(label, "FAIL", failure)
-                                ok = False
+                    review = json.loads((case_dir / "review.json").read_text())
+                    not_signed = review["not_signed"]
+                    with node(case_dir / "chain", resume=True, mature=mature) as core:
+                        unsigned = core.rpc("decodepsbt", packet.read_text())["tx"]
+                        if mature:
+                            ok &= mature_signing(
+                                core, work, packet, unsigned, review
+                            )
+                        else:
+                            ok &= signet_signing(core, work, packet, unsigned, not_signed)
             except Exception:  # noqa: BLE001 -- preserve results of the other restore
                 traceback.print_exc()
                 report(case, "FAIL", stage)
@@ -584,5 +724,10 @@ def journeys(window, work, binaries, xvfb, xd):
 
 if __name__ == "__main__":
     restore_case(
-        Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[1]
+        Path(sys.argv[2]),
+        Path(sys.argv[3]),
+        sys.argv[4],
+        sys.argv[5],
+        sys.argv[1],
+        sys.argv[6] == "regtest",
     )

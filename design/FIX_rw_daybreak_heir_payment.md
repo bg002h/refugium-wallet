@@ -134,7 +134,7 @@ Wallet cannot sign). No other screen changes. The GUI's `--network regtest` exis
   - Every FAIL line of this section, in either mode, also sets `ok = False`, so the journey ends with
     `Visible GUI journey failed` and a non-zero exit.
 - `scripts/test_offline_sitting_journey.py`: the layer's `PaymentLockTests` class.
-- `ci/fresh-recovery/wallet_surface/run.sh`: `wallet_features=(--features test-regtest)` only when `$1` is
+- `ci/fresh-recovery/wallet_surface/run.sh` (with its new `ci/fresh-recovery/wallet_surface/mature-evidence-check.sh`): `wallet_features=(--features test-regtest)` only when `$1` is
   `--visible-wallet-mature-only` (layer hunk, condition changed), in both the cache key and the build. A new case
   `--visible-wallet-mature-only` runs the journey with `--visible-wallet-mature` into `$scratch/visible-mature.log`, with
   the same tool check and traceback lines that rw-6 adds to `--visible-wallet-only` (one shared function, see section 9),
@@ -160,7 +160,7 @@ Wallet cannot sign). No other screen changes. The GUI's `--network regtest` exis
 Rust rows are appended to `crates/refugium-view/tests/send.rs` (helper `heir_build(lock, psbt_lock, typed, fee)`: an
 owner-heir From member, keys of RATE_OR_D, tip TIP_HEIGHT 324,700, the coin's script and the PSBT's witness_utxo script
 both the descriptor's own, the PSBT's locktime `psbt_lock`). They were run here as scratch code on e20d6b2d, then on a
-scratch prototype (the layer's build.rs hunk plus a minimal H1/H3); nothing of either is committed. The four rows and `heir_build` exist in the base nowhere; their full text is Appendix H.
+scratch prototype (the layer's build.rs hunk plus a minimal H1/H3); nothing of either is committed. The four rows and `heir_build` do not exist in the base; their full text is Appendix H.
 
 Command (RED and GREEN):
 `nix develop .# -c cargo nextest run --locked -p refugium-view --test send --lib -E 'test(/^send_heir_/) | test(send_selects_only_a_common_reached_height)'`
@@ -278,8 +278,8 @@ Lands after rw-6 and rw-2; rebase on each.
 
 ## 10. Review class
 
-`review-class.sh` on a temporary commit touching the 17 files above (then reset): B (send/build.rs, send/mod.rs,
-send/rate.rs, send/texts.rs, create/sitting.rs), C (mr-gui/src/args.rs), D (11). Class **B, +A by override** (H1 is new
+`review-class.sh` on a temporary commit touching the 18 files above (then reset): B (send/build.rs, send/mod.rs,
+send/rate.rs, send/texts.rs, create/sitting.rs), C (mr-gui/src/args.rs), D (12). Class **B, +A by override** (H1 is new
 holder text; the spec changes). Review: Opus FIX review (funds path), s1 design/threat slice with executed probes, s2
 tests-can-fail against mutation survivors.
 
