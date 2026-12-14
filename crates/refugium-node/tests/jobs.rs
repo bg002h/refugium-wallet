@@ -443,6 +443,37 @@ fn node_states_table() {
 }
 
 #[test]
+fn first_tip_at_age_limit_is_the_one_the_job_keeps() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct BoundaryClock(AtomicBool);
+    impl refugium_node::node::Clock for BoundaryClock {
+        fn now(&self) -> u64 {
+            support::TIP_TIME
+                + refugium_node::checks::TIP_AGE_LIMIT_SECS
+                + u64::from(self.0.swap(true, Ordering::Relaxed))
+        }
+    }
+    let mut n = synced_node();
+    let sc = ScriptedCore::new();
+    sc.reply(Method::GetBlockchainInfo, bci());
+    let t = n.begin_job(JobKind::ReceiveRead).unwrap();
+    let mut core = (sc.factory())(t.values());
+    let clock = BoundaryClock(AtomicBool::new(false));
+    let mut run = JobRun::new(&t, core.as_mut(), &clock);
+    run.call(None, Method::GetBlockchainInfo, vec![]).unwrap();
+    assert_eq!(
+        run.tip(),
+        Some(Tip {
+            blocks: 324_700,
+            mediantime: support::TIP_TIME - 600
+        })
+    );
+    let end = run.end();
+    n.finish_job(t, end);
+}
+
+#[test]
 fn session_tip_latest_job() {
     let tip = |blocks: u64| Tip {
         blocks,

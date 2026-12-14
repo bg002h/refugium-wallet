@@ -759,6 +759,55 @@ fn cookie_read_failure_kinds() {
     );
 }
 
+#[test]
+fn cookie_size_limit_and_redaction() {
+    let path = support::dir("cookie-size-limit").join(".cookie");
+    let first = "__cookie__:aaaa";
+    let body = format!("{first}\r\n{}", "x".repeat(4096 - first.len() - 2));
+    std::fs::write(&path, &body).unwrap();
+    let cookie = cookie::read_or_failure(&path).unwrap();
+    assert_eq!(cookie.text(), first);
+    assert_eq!(format!("{cookie:?}"), "Cookie(…)");
+    std::fs::write(&path, body + "x").unwrap();
+    assert_eq!(
+        cookie::read_or_failure(&path).unwrap_err(),
+        unreadable(ReadKind::Other, "cookie file exceeds 4096 bytes")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cookie_fifo_refused_without_a_writer() {
+    let path = support::dir("cookie-fifo").join(".cookie");
+    assert!(
+        std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .unwrap()
+            .success()
+    );
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(cookie::read_or_failure(&path));
+    });
+    assert_eq!(
+        rx.recv_timeout(Duration::from_secs(5))
+            .unwrap()
+            .unwrap_err(),
+        unreadable(ReadKind::Other, "expected a regular cookie file")
+    );
+}
+
+/// The read itself is bounded: a procfs file reports length 0 but holds more than 4096 bytes.
+#[cfg(target_os = "linux")]
+#[test]
+fn cookie_read_bounded_when_length_lies() {
+    assert_eq!(
+        cookie::read_or_failure(Path::new("/proc/self/smaps")).unwrap_err(),
+        unreadable(ReadKind::Other, "cookie file exceeds 4096 bytes")
+    );
+}
+
 /// U1 and U1a on real files (Linux: the literal texts are Linux's).
 #[cfg(target_os = "linux")]
 #[test]
