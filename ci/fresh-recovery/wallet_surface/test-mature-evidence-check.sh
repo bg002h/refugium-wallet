@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rows E1-E3 for ci/fresh-recovery/wallet_surface/mature-evidence-check.sh (design/FIX_rw_daybreak_heir_payment.md
+# Rows E1-E3 for ci/fresh-recovery/wallet_surface/mature-evidence-check.sh (the rw-7 FIX document,
 # section 5). Each row writes a canned log with printf, runs the check on it, and compares its output and exit code.
 # Run by hand (no CI job runs it). Exits nonzero, naming the row, on any failure.
 # usage: bash ci/fresh-recovery/wallet_surface/test-mature-evidence-check.sh   (from the repository root)

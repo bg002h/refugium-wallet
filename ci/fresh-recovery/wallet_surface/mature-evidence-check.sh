@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The mature visible-wallet drill's evidence check (design/FIX_rw_daybreak_heir_payment.md section 4).
+# The mature visible-wallet drill's evidence check (the rw-7 FIX document, section 4).
 # Exits 0 when the journey log holds exactly two EVIDENCE lines, one `spending` and one `heir`, and no line that
 # starts `FAIL visible-wallet `; otherwise prints `FAIL visible wallet mature evidence` and exits 1.
 # usage: mature-evidence-check.sh <journey log>
