@@ -191,5 +191,30 @@ class KitBackupViewerTests(unittest.TestCase):
         self.assertEqual(walk.items, {LABEL: VALUE})
 
 
+class SheetViewerWrapTests(unittest.TestCase):
+    def test_rw_sheet_photo_1214_wrapped_viewer_line_still_rasterizes_the_sheet(self):
+        """mr#317's viewer line wraps on the screen; the page must still be copied and rasterized before Enter."""
+        work = Path(tempfile.mkdtemp())
+        page = work / "creator-recovery.html"
+        page.write_text("<svg></svg>")
+        orig = work / "orig" / "creator-recovery.html"
+        orig.parent.mkdir()
+        orig.write_text("<svg></svg>")
+        screen = [
+            "Private recovery sheet",
+            f"Open {orig} in a local offline viewer and print one page. Close the viewer and press Enter to remove the RAM copy. The print system (CUPS) keeps each printed page as a file on this computer's disk for a day, and clearing the queue does not",
+            "remove it; this program cannot check that file. After printing, run lpstat -W all -o, then cancel -x <job> for each of your jobs it lists.",
+            "press Enter to go on",
+            "Enter  Continue    Esc  All steps    Ctrl-G  Glossary    Ctrl-Q  Quit",
+        ]
+        pane = KeyPane(screen)
+        walk = journey.Walk(pane, str(work))
+        rasterized = []
+        walk.rasterize = lambda html, out, density=450: rasterized.append(out)
+        walk.answer(screen)
+        self.assertEqual(rasterized, [work / "creator.png"])
+        self.assertEqual(pane.sent, ["Enter"])
+
+
 if __name__ == "__main__":
     unittest.main()
