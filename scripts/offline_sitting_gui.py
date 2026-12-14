@@ -322,7 +322,17 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
     def portal_picker(self):
         """The folder chooser of an installed xdg-desktop-portal-gtk: a large unnamed window."""
         found = []
-        for w in self.command([self.xd, "search", "--class", "Xdg-desktop-portal-gtk"]).split():
+        # xdotool search exits 1 when nothing matches: the portal window is simply not up yet, so
+        # report no picker and let wait() poll (it still raises after its timeout, naming the picker).
+        ids = subprocess.run(
+            [self.xd, "search", "--class", "Xdg-desktop-portal-gtk"],
+            check=False,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).stdout
+        for w in ids.split():
             size = self.tool("getwindowgeometry", w).split("Geometry:")[-1].strip()
             if int(size.split("x")[0]) > 200:
                 found.append(w)
