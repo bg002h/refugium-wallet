@@ -5542,6 +5542,47 @@ fn rv_import_other_receipt_format_rf_g4() {
     }
 }
 
+/// RW-13 R13a: every member of the integrity block keeps RF-G4 beside an unknown state or a later format.
+#[test]
+fn rv_import_each_integrity_failure_keeps_rf_g4_beside_a_later_writer() {
+    let (mut ex, _d, a, h) = b_rig();
+    let breaks: [fn(&mut serde_json::Value); 5] = [
+        |f| f["receipt"]["inventory_sha256"] = serde_json::json!("00"),
+        |f| f["receipt"]["network"] = serde_json::json!("regtest-x"),
+        |f| f["receipt"]["wallet_check"] = serde_json::json!("failed"),
+        |f| f["receipt"]["made_by"] = serde_json::json!(7),
+        |f| {
+            f["receipt"]["items"].as_array_mut().unwrap().clear();
+        },
+    ];
+    for brk in breaks {
+        for later in [0, 1] {
+            let mut file = v2_result(&a, &h);
+            if later == 0 {
+                file["receipt"]["format"] = serde_json::json!("refugium-sitting-receipt-2");
+            } else {
+                file["receipt"]["items"][0]["state"] = serde_json::json!("new-receipt-state");
+            }
+            brk(&mut file);
+            refused_with(&mut ex, &file, RF_G4);
+        }
+    }
+}
+
+/// RW-13 (D6 "inventory items and SI-7b items alike"): an unknown state on an SI-7b item only.
+#[test]
+fn rv_import_unknown_state_on_an_si7b_item_keeps_backups() {
+    let (mut ex, _d, a, h) = b_rig();
+    for kind in ["md1", "label"] {
+        let mut file = v2_result(&a, &h);
+        let items = file["receipt"]["items"].as_array_mut().unwrap();
+        let n = items.len();
+        items.push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":kind,
+            "state":"new-receipt-state","copies":[]}));
+        refused_with(&mut ex, &file, RF_G4U);
+    }
+}
+
 /// R21 (RF-G5): a skip on main is refused with RF-G5, not RF-G4.
 #[test]
 fn rv_import_skipped_on_main_refused() {

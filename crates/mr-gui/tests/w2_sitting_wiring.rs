@@ -2404,6 +2404,62 @@ fn cancelled_approval_is_not_resumed_by_ordinary_save() {
     assert!(b.get_approve_note().contains("This approval is saved in w2-test.refugium. After the sitting, open that file: it finds the result by itself."));
 }
 
+/// Run the approval and wait for its save to end.
+fn approve_with_file_open(r: &Rig) -> TempDir {
+    let b = r.app.global::<CreateBridge>();
+    let sl = r.app.global::<SaveLoadBridge>();
+    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
+    let dir = save_to_file(r);
+    b.invoke_approve_offline();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_running() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!sl.get_running());
+    assert_eq!(
+        b.get_approve_note().as_str(),
+        refugium_view::create::approve_saved_note("w2-test.refugium")
+    );
+    dir
+}
+
+/// RW-12 (rw-4 scratch): the note goes the moment the approved settings change.
+#[test]
+fn approve_note_goes_when_the_approved_settings_change() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let _dir = approve_with_file_open(&r);
+    r.create.with_model(&r.app, |m| {
+        let p = m.people()[0];
+        m.set_person_name(p, "Robert");
+    });
+    assert!(r.create.with_model(&r.app, |m| m.offline_approval_changed()));
+    // The file catches up with the changed draft; the approval it holds still does not match.
+    let sl = r.app.global::<SaveLoadBridge>();
+    sl.invoke_header_save();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_running() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!r.create.with_model(&r.app, |m| m.retained_offline_approval().is_none()));
+    assert_eq!(b.get_approve_note().as_str(), "");
+}
+
+/// RW-12 (rw-4 scratch): the note goes the moment the open file no longer holds the draft.
+#[test]
+fn approve_note_goes_when_the_open_file_is_behind_the_draft() {
+    let (r, _d) = guide_rig();
+    let b = r.app.global::<CreateBridge>();
+    let _dir = approve_with_file_open(&r);
+    r.create.with_model(&r.app, |m| m.set_sibling_tick(true));
+    assert!(!r.create.with_model(&r.app, |m| m.offline_approval_changed()));
+    assert_eq!(b.get_approve_note().as_str(), "");
+}
+
 // ---- rw#257 fold (Brian 2026-12-06): the guide's chain reference and the retained approval ----
 
 fn guide_rig() -> (Rig, TempDir) {
