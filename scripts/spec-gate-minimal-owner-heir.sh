@@ -16,10 +16,17 @@
 #   8. The ids R-n and M-n of section 11 run 1..n with no gap.
 #   9. No phrase the journey walk retired is left: a kit page is "made" (shown or printed), never
 #      "printed and checked" or "printed, not read back"; no "Open <path>" viewer instruction.
+#  10. No name, title or clause the restore walk retired is left (RW-4a, RW-10, RW-17, RW-18): no
+#      "public page" (any case, also across a line wrap), no "KEEP; DO NOT LOAD", no "None of these",
+#      no `"Loaded"` label and no "Skip Checks", in the header and sections 0 to 8 (sections 9 to
+#      13 may name a retired phrase to retire it; E-MOH-11 in section 12 quotes the clause).
+#  11. The restore walk's rows are present under the architect's exact names: R-43..R-61 and
+#      M-35..M-39 (a renamed or dropped row fails).
 #
 # NOT covered: that a cited line says what the spec says of it; text that is not a `>` line
-# (button labels, More texts, prose); TRACE row names against real tests; pictures; screen order
-# against the code; cites written as a bare `:<line>` continuation after a full cite.
+# (button labels, More texts, prose; check 10 does scan all lines for its phrases); TRACE row
+# names against real tests; pictures; screen order against the code; cites written as a bare
+# `:<line>` continuation after a full cite; the mr errata (their gate is the mr repo's).
 #
 # Usage: scripts/spec-gate-minimal-owner-heir.sh   (SPEC=<file> to check another copy)
 # Exit 0 when every check passes, 1 otherwise.
@@ -123,6 +130,58 @@ for letter in "RM":
     nums = sorted(int(i.split("-")[1]) for i in ids if i.startswith(letter + "-"))
     if nums != list(range(1, len(nums) + 1)):
         print(f"FAIL ids: {letter}-n ids are not 1..{len(nums)}: {nums}"); fails += 1
+flat = "\n".join(text)
+# Holder-visible sections are the header and sections 0 to 8; sections 9 to 13 (tests, build
+# items, TRACE rows, errata, the gate's own description) may name a retired phrase to retire it.
+def holder_visible(sec):
+    m = re.match(r"## (\d+)\.", sec)
+    return m is None or int(m.group(1)) <= 8
+secof = {}
+sec = ""
+for n, line in enumerate(text, 1):
+    if line.startswith("## "):
+        sec = line
+    secof[n] = sec
+for m in re.finditer(r"public\s+page", flat, re.I):
+    ln = flat[:m.start()].count(chr(10)) + 1
+    if holder_visible(secof[ln]):
+        print(f"FAIL retired L{ln}: 'public page' (the page is the wallet restore page)"); fails += 1
+for n, line in enumerate(text, 1):
+    if not holder_visible(secof[n]):
+        continue
+    for ph in ("KEEP; DO NOT LOAD", "None of these", '"Loaded"', "Skip Checks"):
+        if ph in line:
+            print(f"FAIL retired L{n}: {ph!r}: {line.strip()[:80]}"); fails += 1
+WALK_ROWS = {
+    "R-43": "moh_r2_candidates_from_processes_and_conf",
+    "R-44": "moh_r2_connects_alone_lists_several_drops_other_chain",
+    "R-45": "moh_restore_page_named_and_headlined",
+    "R-46": "moh_r3_never_scan_root_or_seed_line",
+    "R-47": "moh_page_numbers_every_code",
+    "R-48": "moh_r3_panel_names_missing_codes",
+    "R-49": "moh_r3_waits_for_seat_checks_and_refuses_substituted_plate",
+    "R-50": "moh_r4_w3_no_more_and_no_skip_checks",
+    "R-51": "moh_birth_code_written_and_scan_start",
+    "R-52": "moh_r4_month_year_and_floors",
+    "R-53": "moh_missing_payments_line",
+    "R-54": "moh_r5_setup_button_primary_until_a_seat_counted",
+    "R-55": "moh_texts_name_root_1_and_seed_pages",
+    "R-56": "moh_w1r_asks_what_the_holder_has",
+    "R-57": "moh_no_offline_computer_guide",
+    "R-58": "moh_device_holds_seed_label",
+    "R-59": "moh_w2r_typed_fingerprint",
+    "R-60": "moh_restore_watch_saves_file_first",
+    "R-61": "moh_heir_restore_inherits_restore_rules",
+    "M-35": "b8_titles_by_destination_and_steel_short_forms",
+    "M-36": "child_root_prompt_ends_at_complete_root",
+    "M-37": "child_root_prompt_pipe_keeps_empty_line_end",
+    "M-38": "b8_root_page_has_no_compact_seedqr",
+    "M-39": "sitting_child_shows_load_page_per_letter",
+}
+have_names = {v: k for k, v in names.items()}
+for rid, nm in WALK_ROWS.items():
+    if ids.get(rid) is None or names.get(nm) != ids.get(rid):
+        print(f"FAIL walkrows: {rid} `{nm}` is missing or renamed"); fails += 1
 print(f"trace_rows={len(ids)}")
 print(f"cites={cites} instruction_lines={words} section9_rows={rows9} fails={fails}")
 print("NOT covered: cited text vs the spec's claim; non-'>' text; TRACE names vs tests; pictures; order vs code; bare ':<line>' continuations.")
