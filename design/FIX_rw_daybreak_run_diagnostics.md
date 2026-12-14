@@ -92,6 +92,7 @@ New file `ci/fresh-recovery/tests/visible-wallet-diag-test.sh` (text in the appe
 | `visible_wallet_diag_pass_through` | all tools present; journey prints `PASS visible-wallet creation made-up-stage` | rc 0; that line; no FAIL (control: green before and after) |
 
 The tests run only the branch text, so they do not prove the real journey; the fresh-recovery run below does.
+rw-7 rewrites this branch into a shared function and must keep this test green or re-cut it.
 
 ### RED on today's code (run on `96c379b4`; the draft file of the appendix, `run.sh` unchanged)
 
@@ -116,8 +117,8 @@ Same command on the changed copy: nine `PASS` lines, `visible-wallet-diag-test: 
   `build-gate.conf` nor in any workflow (same gap as `rw-alert-test-not-in-ci`); the builder runs it by hand, and the FOLLOWUPS line below records the gap.
 - Fresh-recovery run on the head (required, row 10): from the rw worktree root,
   `DRILL_SOURCE_PROJECT=refugium-wallet DRILL_SOURCE_TREE="$PWD" nix develop .#fresh-recovery -c ci/fresh-recovery/ci-fresh.sh nightly gui-journey`
-  (the `gui-backup-journey.yml` step; `README.md` :18-20), expecting `PASS fresh-gui-journey`; the report names the head sha and pastes the PASS line.
-  Optionally one planted-failure run: unset `MS` first and expect `FAIL visible-wallet creation missing-signing-tool` and `FAIL fresh-gui-journey`.
+  (the `gui-backup-journey.yml` step; `README.md` :19-21), expecting `PASS fresh-gui-journey`; the report names the head sha and pastes the PASS line.
+  The planted-failure evidence is the unit rows `visible_wallet_tools_check_unset_MS` and `visible_wallet_diag_prints_stage` (RED on 96c379b4, GREEN on the hunks; both run above); a planted run through `ci-fresh.sh` is not possible because the prepared manifest re-exports MS, MR and MNEMONIC.
 - Review class (run on a temporary commit of the two files, then reset): `review-class.sh` printed `D tests/docs/evidence (2 files)` (`ci/fresh-recovery/tests/visible-wallet-diag-test.sh`,
   `ci/fresh-recovery/wallet_surface/run.sh`) and `REVIEW: one scoped Sonnet review of the diff (no production code changed).` The grade's direct-fix
   suggestion (row 10) allows direct-fix; this doc is the small-fix form. The reviewer reads the sed allowlist against the secret rule (no raw
