@@ -5,6 +5,8 @@ Run: python3 -B scripts/test_offline_sitting_journey.py
 """
 
 import importlib.util
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,6 +16,12 @@ spec = importlib.util.spec_from_file_location(
 )
 journey = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(journey)
+
+gui_spec = importlib.util.spec_from_file_location(
+    "gui", Path(__file__).with_name("offline_sitting_gui.py")
+)
+gui = importlib.util.module_from_spec(gui_spec)
+gui_spec.loader.exec_module(gui)
 
 PREV = "Alice's kit, key D · part 1 of 2"
 LABEL = "Alice's kit, key D · part 2 of 2"
@@ -214,6 +222,32 @@ class SheetViewerWrapTests(unittest.TestCase):
         walk.answer(screen)
         self.assertEqual(rasterized, [work / "creator.png"])
         self.assertEqual(pane.sent, ["Enter"])
+
+
+class PortalPickerTests(unittest.TestCase):
+    def desktop(self, script):
+        """A Desktop without its GUI session, whose xdotool is the given shell script."""
+        work = Path(tempfile.mkdtemp())
+        fake = work / "xdotool"
+        fake.write_text("#!/bin/sh\n" + script)
+        fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        desk = gui.Desktop.__new__(gui.Desktop)
+        desk.xd = str(fake)
+        desk.env = dict(os.environ)
+        return desk
+
+    def test_rw_portal_picker_1214_absent_window_is_empty_not_an_error(self):
+        """The portal window is not up on the first poll: xdotool search exits 1; wait() must keep polling."""
+        desk = self.desktop("exit 1\n")
+        self.assertEqual(desk.portal_picker(), [])
+
+    def test_rw_portal_picker_1214_large_portal_window_is_found(self):
+        desk = self.desktop(
+            'case "$1" in search) echo 77; echo 78;; '
+            'getwindowgeometry) if [ "$2" = 77 ]; then echo "  Geometry: 900x600"; '
+            'else echo "  Geometry: 10x10"; fi;; esac\n'
+        )
+        self.assertEqual(desk.portal_picker(), ["77"])
 
 
 if __name__ == "__main__":
