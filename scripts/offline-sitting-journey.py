@@ -273,7 +273,7 @@ class Walk:
             (r"type or scan the strings of", scanned),
             (r"Type sealed when the bag is sealed", sealed),
             (r"Type sheet to make it, or press Enter for no", self.sheet_ask),
-            (r"Open \S+\.html in a local offline viewer[^\n]*(?:\npress Enter to go on)?", self.sheet_open),
+            (r"Open \S+\.html in a local offline viewer[^\n]*(?:(?:\n(?!press Enter)[^\n]+)*\npress Enter to go on)?", self.sheet_open),
             (r"Enter the JPEG or PNG path", self.sheet_photo),
             (r"Type the passphrase for (?:root \d+|key [A-Z]) \(empty for none; hidden\)", enter),
             (r"The sheet did not read back", self.sheet_failed),
