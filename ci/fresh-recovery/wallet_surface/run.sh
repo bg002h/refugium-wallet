@@ -44,9 +44,14 @@ bin_cache_root=${FRESH_BUILD_ROOT:-$work/.build}/bin-cache
 # build_wallet_bin <package> <binary> [dest-dir]: unchanged wallet code is never rebuilt (see
 # bin-cache.sh). A cache hit copies the executable into dest-dir (default $bin); a miss builds,
 # stores it and leaves dest-dir/<binary> to the caller as before.
+wallet_features=()
+# Only the mature drill needs the isolated test network: include it in both the cache key and the build.
+if [[ ${1:-all} == --visible-wallet-mature-only ]]; then
+    wallet_features=(--features test-regtest)
+fi
 build_wallet_bin() {
     local pkg=$1 name=$2 dest=${3:-$bin} key=
-    if key=$(bin_cache_key "$wallet" build --locked --offline -p "$pkg" --bin "$name") &&
+    if key=$(bin_cache_key "$wallet" build --locked --offline -p "$pkg" --bin "$name" "${wallet_features[@]}") &&
             bin_cache_restore "$bin_cache_root" "$key" "$dest" "$name"; then
         chmod 700 "$dest/$name"
         echo "reused $name ${key:0:8}" >&2
@@ -57,7 +62,7 @@ build_wallet_bin() {
     # overwrite $CARGO_TARGET_DIR/debug/<name> between our build and our read of it. Hold a lock on
     # the shared dir across the build AND the copy into this run's private $bin (as prepare.sh does
     # with .five-tool-<target>.lock), and store into the cache only from that private copy.
-    (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" &&
+    (flock -x 9 && cd "$wallet" && cargo build --locked --offline -p "$pkg" --bin "$name" "${wallet_features[@]}" &&
         cp --reflink=auto -- "$CARGO_TARGET_DIR/debug/$name" "$dest/$name") \
         9>"$(dirname -- "$CARGO_TARGET_DIR")/.wallet-target-$(basename -- "$CARGO_TARGET_DIR").lock" || return 1
     if [[ -n $key ]]; then bin_cache_store "$bin_cache_root" "$key" "$dest" "$name"; fi
@@ -128,28 +133,44 @@ run_personal_kits() {
     grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log"
     grep -Ex 'PASS blind CLI: empty first window; Liz discovered change index 1[0-9]{3} and spent the issued outpoint' "$scratch/heir.log"
 }
+# visible_wallet_journey <journey flag> <log name>: the GUI journey (signet --visible-wallet, or
+# regtest --visible-wallet-mature) into $scratch/<log name>; returns its exit code.
+visible_wallet_journey() {
+    local flag=$1 log=$scratch/$2 rc=0
+    # kit_spend needs all three executables in its isolated signing process.
+    # A missing dependency is a preparation failure, never a failed signature.
+    for tool in MS MR MNEMONIC; do
+        if [[ -z ${!tool:-} || ! -f ${!tool:-} || ! -x ${!tool:-} ]]; then
+            echo "FAIL visible-wallet creation missing-signing-tool" >&2
+            echo "Set $tool to the prepared executable before the GUI journey." >&2
+            exit 2
+        fi
+    done
+    install_gui
+    REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
+        "$bin" brian-liz --gui "$flag" >"$log" 2>&1 || rc=$?
+    # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
+    grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$log" || true
+    grep -Ex 'EVIDENCE visible-wallet-mature (spending|heir) txid=[0-9a-f]{64} locktime=[0-9]+ witness-items=[0-9]+ testmempoolaccept-allowed=true broadcast=none' "$log" || true
+    if ((rc)); then
+        # Show only allowlisted script names and numeric traceback locations.
+        # A raw exception or screen dump may include the practice seed.
+        sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$log" | tail -6 >&2
+        echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2
+    fi
+    return "$rc"
+}
 case ${1:-all} in
     --visible-wallet-only)
-        # kit_spend needs all three executables in its isolated signing process.
-        # A missing dependency is a preparation failure, never a failed signature.
-        for tool in MS MR MNEMONIC; do
-            if [[ -z ${!tool:-} || ! -f ${!tool:-} || ! -x ${!tool:-} ]]; then
-                echo "FAIL visible-wallet creation missing-signing-tool" >&2
-                echo "Set $tool to the prepared executable before the GUI journey." >&2
-                exit 2
-            fi
-        done
-        install_gui
         rc=0
-        REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
-            "$bin" brian-liz --gui --visible-wallet >"$scratch/visible.log" 2>&1 || rc=$?
-        # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
-        grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$scratch/visible.log" || true
-        if ((rc)); then
-            # Show only allowlisted script names and numeric traceback locations.
-            # A raw exception or screen dump may include the practice seed.
-            sed -nE 's@^  File "[^"]*/(offline-sitting-journey|offline_sitting_gui|visible_wallet_journey|terminal|kit_spend)\.py", line ([0-9]{1,5}), in .*$@stage \1.py line \2@p' "$scratch/visible.log" | tail -6 >&2
-            echo 'FAIL visible wallet journey (preparation or indicated stage)' >&2
+        visible_wallet_journey --visible-wallet visible.log || rc=$?
+        exit "$rc" ;;
+    --visible-wallet-mature-only)
+        rc=0
+        visible_wallet_journey --visible-wallet-mature visible-mature.log || rc=$?
+        # The journey's own PASS lines are not enough: both holders' EVIDENCE lines must be there.
+        if ((rc == 0)); then
+            bash "$here/mature-evidence-check.sh" "$scratch/visible-mature.log" || exit 1
         fi
         exit "$rc" ;;
     --personal-kits-only) run_personal_kits; exit 0 ;;

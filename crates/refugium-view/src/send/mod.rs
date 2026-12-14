@@ -322,7 +322,13 @@ fn pay_to_trimmed(text: &str) -> &str {
 
 /// The fee rate Review shows beside `built`'s fee (`None`: the line has no rate).
 pub(crate) fn built_rate(built: &build::Built, any_time_parts: usize) -> Option<FeeRateShown> {
-    rate::shown(built.fee, built.vsize, built.typed, any_time_parts)
+    rate::shown(
+        built.fee,
+        built.vsize,
+        built.typed,
+        any_time_parts,
+        built.lock_height > 0,
+    )
 }
 
 fn review_of(built: &build::Built, any_time: &[String]) -> Review {
@@ -332,7 +338,11 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
         .filter(|o| !o.change)
         .fold(0u64, |s, o| s.saturating_add(o.sats));
     let fee_warning = (u128::from(built.fee) * 10 > u128::from(paid)).then_some(FEE_WARNING_TEXT);
-    let not_signed = not_signed(any_time);
+    let not_signed = if built.lock_height > 0 {
+        not_signed_at(any_time, built.lock_height)
+    } else {
+        not_signed(any_time)
+    };
     // Inputs first, then each output, then the fee (canvas Q10, board R1 f2).
     let mut lines: Vec<String> = vec![inputs_line(built.inputs, built.inputs_sum)];
     lines.extend(built.outputs.iter().map(|o| {

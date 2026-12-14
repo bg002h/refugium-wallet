@@ -9,8 +9,12 @@ runsh=${1:-$here/../wallet_surface/run.sh}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/wallet/scripts" "$work/bin" "$work/scratch"
-# The branch: the lines after the "--visible-wallet-only)" label up to its closing ";;".
-sed -n '/^    --visible-wallet-only)$/,/^        exit "\$rc" ;;$/p' "$runsh" | sed '1d; s/ ;;$//' > "$work/branch.sh"
+# The branch: the shared function visible_wallet_journey (run.sh; also used by --visible-wallet-mature-only),
+# then the lines after the "--visible-wallet-only)" label up to its closing ";;".
+{
+    sed -n '/^visible_wallet_journey() {$/,/^}$/p' "$runsh"
+    sed -n '/^    --visible-wallet-only)$/,/^        exit "\$rc" ;;$/p' "$runsh" | sed '1d; s/ ;;$//'
+} > "$work/branch.sh"
 [[ -s $work/branch.sh ]] || { echo "visible-wallet-diag-test: no --visible-wallet-only branch in $runsh" >&2; exit 1; }
 printf '#!/bin/sh\nexit 0\n' > "$work/ok-tool"; chmod 700 "$work/ok-tool"
 printf 'x\n' > "$work/plain-file"; chmod 600 "$work/plain-file"

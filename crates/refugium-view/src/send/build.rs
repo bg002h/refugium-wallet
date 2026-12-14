@@ -114,6 +114,9 @@ pub(crate) struct Built {
     pub(crate) bytes_agree: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
+    /// The `locktime` the PSBT was funded with: the reached `after()` height of an owner-heir
+    /// From ([`reached_height`]), else 0.
+    pub(crate) lock_height: u32,
 }
 
 impl Built {
@@ -430,17 +433,24 @@ fn same_address(a: &str, b: &str) -> bool {
 /// `walletcreatefundedpsbt` returned (kept, saved and handed to the signer), are the
 /// transaction `decodepsbt` described in `raw` and `outputs`, so that no check reads only the
 /// node's account of them. The bytes must parse as a PSBT whose unsigned transaction has
-/// `locktime` 0 and spends `decodepsbt`'s `tx.vin` in order; every input's sequence is
-/// 0xfffffffd (`replaceable` true with no locktime, so no `older()` or `after()` path is
-/// satisfiable); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
+/// the exact requested lock height (`lock_height`, 0 for no lock) and spends `decodepsbt`'s
+/// `tx.vin` in order; every input's sequence is 0xfffffffd (replaceable, no relative lock, so
+/// no `older()` path is satisfiable; a reached height can satisfy `after()`, never a
+/// timestamp); each input carries `witness_utxo` of exactly `decodepsbt`'s amount for it,
 /// which is `listunspent`'s for that output among `mine`, and whose script is `listunspent`'s
 /// `scriptPubKey` for that output; an input that carries `non_witness_utxo` has it be the
 /// transaction it spends (its txid), whose output at the input's vout is exactly `witness_utxo`
 /// (so a signer that prefers it signs for the same amount); an input's sighash type, when
 /// given, is ALL, or DEFAULT only when its `witness_utxo` script is taproot; and the outputs
 /// are `outputs`, in order, by script and exact satoshis.
-fn bytes_agree(psbt: &[u8], raw: &RawValue, outputs: &[ReviewOutput], mine: &[&Unspent]) -> bool {
-    bytes_agree_at(psbt, raw, outputs, mine).is_some()
+fn bytes_agree(
+    psbt: &[u8],
+    raw: &RawValue,
+    outputs: &[ReviewOutput],
+    mine: &[&Unspent],
+    lock_height: u32,
+) -> bool {
+    bytes_agree_at(psbt, raw, outputs, mine, lock_height).is_some()
 }
 
 fn bytes_agree_at(
@@ -448,10 +458,12 @@ fn bytes_agree_at(
     raw: &RawValue,
     outputs: &[ReviewOutput],
     mine: &[&Unspent],
+    lock_height: u32,
 ) -> Option<()> {
     let p = Psbt::deserialize(psbt).ok()?;
     let tx = &p.unsigned_tx;
-    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::ZERO).then_some(())?;
+    (tx.lock_time == miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?)
+        .then_some(())?;
     let vin = decoded_vin(raw)?;
     let amounts = decoded_amounts(raw)?;
     let n = vin.len();
@@ -618,6 +630,7 @@ fn calls(
         call.fee,
         change.as_deref(),
         call.amount.is_none(),
+        reached_height(&call.from, tip.blocks),
     )
     .map(|mut b| {
         // The paid output is bound to the Pay to typed, by script (a bech32 address typed in
@@ -667,7 +680,7 @@ pub(crate) fn sweep(
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
         .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
-    fund(job, n, &mine, pay_to, sum, fee_rate, None, true).map_err(part)
+    fund(job, n, &mine, pay_to, sum, fee_rate, None, true, 0).map_err(part)
 }
 
 /// The move-in's move set (VM-7 step 3): every `listunspent` entry (`minconf` 1) of wallet `wallet`
@@ -706,7 +719,18 @@ pub(crate) fn fund_set(
         .iter()
         .try_fold(0u64, |s, o| s.checked_add(o.sats))
         .ok_or(SweepStop::Unreadable(Method::ListUnspent))?;
-    fund(job, Some(wallet), &refs, pay_to, sum, fee_rate, None, true).map_err(part)
+    fund(
+        job,
+        Some(wallet),
+        &refs,
+        pay_to,
+        sum,
+        fee_rate,
+        None,
+        true,
+        0,
+    )
+    .map_err(part)
 }
 
 /// `walletcreatefundedpsbt` over exactly `mine` as inputs (with `add_inputs` false), one output of
@@ -722,6 +746,7 @@ fn fund(
     fee_rate: u64,
     change: Option<&str>,
     subtract_fee: bool,
+    lock_height: u32,
 ) -> Result<Built, Stop> {
     let n = wallet;
     let mut options = Map::new();
@@ -744,7 +769,7 @@ fn fund(
         ),
     );
     params.insert("outputs".into(), json!([{ pay_to: amount_string(amount) }]));
-    params.insert("locktime".into(), json!(0));
+    params.insert("locktime".into(), json!(lock_height));
     params.insert("options".into(), Value::Object(options));
     params.insert("bip32derivs".into(), json!(true));
     let raw = job
@@ -788,7 +813,7 @@ fn fund(
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());
     let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs));
-    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine);
+    let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, lock_height);
     Ok(Built {
         psbt,
         outputs,
@@ -807,6 +832,7 @@ fn fund(
         selected_sum,
         bytes_agree,
         change_name: None,
+        lock_height,
     })
 }
 
@@ -838,5 +864,96 @@ pub fn run_build(
         outcome,
         ismine,
         d_none,
+    }
+}
+
+/// Restrict the opt-in height to the Owner and Heir descriptor used by this journey.
+/// A single absolute lock is also possible in other policies. Compare parsed descriptors
+/// so neither a checksum nor a lifted policy that discarded the script shape decides it.
+fn owner_heir_shape(
+    d: &miniscript::Descriptor<miniscript::DescriptorPublicKey>,
+    height: u32,
+) -> bool {
+    use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey};
+
+    let mut keys: Vec<DescriptorPublicKey> = Vec::with_capacity(2);
+    if !d.for_each_key(|key| {
+        if keys.len() == 2 {
+            return false;
+        }
+        keys.push(key.clone());
+        true
+    }) {
+        return false;
+    }
+    let [owner, heir] = keys.as_slice() else {
+        return false;
+    };
+    let expected = format!("wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({height}))))");
+    owner != heir
+        && Descriptor::<DescriptorPublicKey>::from_str(&expected).is_ok_and(|want| &want == d)
+}
+
+/// For Send only, allow a height-based heir after the selected wallet's
+/// lock has been reached. No time or relative locks, no future dating and
+/// no change to sweeps. Use locally retained descriptors only. An unreadable
+/// or inconsistent set preserves the old owner-only behavior.
+fn reached_height(from: &[String], tip: u64) -> u32 {
+    use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
+    let mut selected = None;
+    for desc in from {
+        let Ok(d) = Descriptor::<DescriptorPublicKey>::from_str(desc) else {
+            return 0;
+        };
+        let Ok(policy) = d.lift() else {
+            return 0;
+        };
+        let heights = policy.absolute_timelocks();
+        let [h] = heights.as_slice() else {
+            return 0;
+        };
+        if *h >= 500_000_000 || u64::from(*h) > tip || selected.is_some_and(|prev| prev != *h) {
+            return 0;
+        }
+        if !owner_heir_shape(&d, *h) {
+            return 0;
+        }
+        selected = Some(*h);
+    }
+    selected.unwrap_or(0)
+}
+
+#[cfg(test)]
+mod reached_tests {
+    use super::reached_height;
+    use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
+    use std::str::FromStr;
+    #[test]
+    fn send_selects_only_a_common_reached_height() {
+        let owner = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+        let heir = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+        let path = |l: &str| format!("wsh(or_d(pk({owner}),and_v(v:pkh({heir}),{l})))");
+        let h = || path("after(101)");
+        assert_eq!(reached_height(&[h()], 100), 0);
+        assert_eq!(reached_height(&[h()], 101), 101);
+        assert_eq!(reached_height(&[h(), h()], 102), 101);
+        assert_eq!(reached_height(&[h(), path("after(102)")], 103), 0);
+        assert_eq!(reached_height(&[h(), "unreadable".into()], 120), 0);
+        assert_eq!(reached_height(&[path("older(1)")], 130), 0);
+        assert_eq!(reached_height(&[path("after(1700000000)")], u64::MAX), 0);
+        assert_eq!(reached_height(&[], 102), 0);
+        // These are readable policies with the same reached absolute height, but neither
+        // is the Owner and Heir template. Keep the original zero locktime.
+        for other in [
+            format!("wsh(and_v(v:pk({owner}),after(101)))"),
+            path("and_v(v:after(101),older(1))"),
+        ] {
+            let policy = Descriptor::<DescriptorPublicKey>::from_str(&other)
+                .ok()
+                .and_then(|d| d.lift().ok());
+            assert_eq!(policy.map(|p| p.absolute_timelocks()), Some(vec![101]));
+            assert_eq!(reached_height(std::slice::from_ref(&other), 101), 0);
+            assert_eq!(reached_height(&[h(), other], 102), 0);
+        }
     }
 }
