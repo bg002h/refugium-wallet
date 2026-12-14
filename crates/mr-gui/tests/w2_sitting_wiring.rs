@@ -2435,7 +2435,10 @@ fn approve_note_goes_when_the_approved_settings_change() {
         let p = m.people()[0];
         m.set_person_name(p, "Robert");
     });
-    assert!(r.create.with_model(&r.app, |m| m.offline_approval_changed()));
+    assert!(
+        r.create
+            .with_model(&r.app, |m| m.offline_approval_changed())
+    );
     // The file catches up with the changed draft; the approval it holds still does not match.
     let sl = r.app.global::<SaveLoadBridge>();
     sl.invoke_header_save();
@@ -2445,7 +2448,10 @@ fn approve_note_goes_when_the_approved_settings_change() {
         slint::run_event_loop_until_quit().unwrap();
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(!r.create.with_model(&r.app, |m| m.retained_offline_approval().is_none()));
+    assert!(
+        !r.create
+            .with_model(&r.app, |m| m.retained_offline_approval().is_none())
+    );
     assert_eq!(b.get_approve_note().as_str(), "");
 }
 
@@ -2456,7 +2462,10 @@ fn approve_note_goes_when_the_open_file_is_behind_the_draft() {
     let b = r.app.global::<CreateBridge>();
     let _dir = approve_with_file_open(&r);
     r.create.with_model(&r.app, |m| m.set_sibling_tick(true));
-    assert!(!r.create.with_model(&r.app, |m| m.offline_approval_changed()));
+    assert!(
+        !r.create
+            .with_model(&r.app, |m| m.offline_approval_changed())
+    );
     assert_eq!(b.get_approve_note().as_str(), "");
 }
 

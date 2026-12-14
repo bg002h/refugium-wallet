@@ -5577,8 +5577,10 @@ fn rv_import_unknown_state_on_an_si7b_item_keeps_backups() {
         let mut file = v2_result(&a, &h);
         let items = file["receipt"]["items"].as_array_mut().unwrap();
         let n = items.len();
-        items.push(serde_json::json!({"index":n,"kit":"x","label":"x","kind":kind,
-            "state":"new-receipt-state","copies":[]}));
+        items.push(
+            serde_json::json!({"index":n,"kit":"x","label":"x","kind":kind,
+            "state":"new-receipt-state","copies":[]}),
+        );
         refused_with(&mut ex, &file, RF_G4U);
     }
 }
