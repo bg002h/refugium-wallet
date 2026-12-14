@@ -22,10 +22,14 @@ fn varint(n: usize) -> u64 {
 
 /// The witness weight one input adds, signed by its cheapest any-time path: the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
-/// and bytes. `None` when `desc` does not parse, has no witness script, or no path spends at
-/// any time with its keys.
+/// and bytes. This counts only native WSH. Other forms can have a scriptSig
+/// or a different witness layout.
 pub(crate) fn input_weight(desc: &str) -> Option<u64> {
-    input_weight_of(Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?)
+    let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
+    if !matches!(d, Descriptor::Wsh(_)) {
+        return None;
+    }
+    input_weight_of(d)
 }
 
 fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>) -> Option<u64> {
@@ -61,13 +65,17 @@ pub(crate) fn rate_milli(fee_sats: u64, vsize: u64) -> Option<u64> {
 
 /// What the fee line shows: the range when the label has two or more any-time parts and the
 /// rate is above the typed one (which part signs decides the paid rate; no path pays less than
-/// typed), one value otherwise.
+/// typed), one value for a known single path or equal rates. Without a readable
+/// any-time path the fee remains visible, but the rate could require a range.
 pub(crate) fn shown(
     fee_sats: u64,
     vsize: Option<u64>,
     typed: u64,
     any_time_parts: usize,
 ) -> Option<FeeRateShown> {
+    if any_time_parts == 0 {
+        return None;
+    }
     let rate = rate_milli(fee_sats, vsize?)?;
     Some(if any_time_parts >= 2 && rate > typed {
         FeeRateShown::Range { typed, paid: rate }
