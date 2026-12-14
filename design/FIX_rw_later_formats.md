@@ -42,13 +42,15 @@ Kept read refusal (now `offline::NOT_A_RESULT`, `pub(super)`, used by `sitting.r
 RF-G2 is unchanged (the text is not edited; only its doc comment). Companion edits to the BW spec (`spec.diff`; quoted from the ruling):
 
 - 3.3.1 :398 "v2 file (RF-G2)" becomes "v2 file (RF-G2; by `format`, 4.3: a later result RF-G4u, no result the kept read refusal)".
-- 4.3 :517, append after `"refugium-offline-result-2".`: "The import reads `format` first (3.3.1), before `core` or `receipt`: "refugium-offline-result-1" gets
+- 4.3 :517, append after `"refugium-offline-result-2".`: "The import reads `format` right after RF-G1 (3.3.1), before `core` or `receipt`: "refugium-offline-result-1" gets
   RF-G2; any other value that begins `refugium-offline-result-` gets RF-G4u (a later mr-sitting's result); no `format`, or any other value, gets the kept read
   refusal "Expected the complete offline result JSON file." (RV/sitting.rs:1217 @c781624a), never RF-G2. A later mr-sitting that changes `core`, or a receipt
   field that 4.4 says a later receipt format keeps, writes a later `refugium-offline-result-<n>`."
 - 4.4 :557, insert after "RF-G5.": "A later receipt format keeps `core_sha256`, `inventory_sha256`, `network`, `test_network_skip`, `wallet_check`, `made_by` and
-  an `items` array with at least one entry per inventory item, each with its -1 meaning (a skipped item's `state` stays "skipped-test-network"), so an older
-  Refugium Wallet reaches RF-G4u, not RF-G4 or RF-G5; a change that cannot keep them writes a later result format (4.3)."
+  an `items` array with at least one entry per inventory item, each with its -1 meaning (a skipped item's `state` stays "skipped-test-network"), so a Refugium
+  Wallet from rw-4 (refugium-wallet 55abcd9d) on reaches RF-G4u, not RF-G4 or RF-G5 (one from before rw-4 gives RF-G4 for a later receipt format or
+  item `state`, so mr-sitting writes either only once the Refugium Wallets in use carry rw-4); a change that cannot keep them writes a later result
+  format (4.3)."
 - Row RF-G2 :590 unchanged. Row RF-G4u :593: trigger becomes "(an item `state` not in 4.4's list, a receipt format that begins `refugium-sitting-receipt-` other than
   `-1`, or a result `format` that begins `refugium-offline-result-` other than `-1` and `-2`, 4.3)"; text = the RF-G4u text above.
 - Coverage TSV (`tsv.diff`): :105 quote becomes "approval present (RF-G1), v2 file (RF-G2; by `format`, 4.3: "; :160 owner list gains
@@ -66,7 +68,7 @@ receipt/core object check (RF-G2).
 Rows are in `crates/refugium-view/tests/w2_sitting.rs`. Run on today's code (c781624a plus `tests.diff` only, in a scratch copy
 `/scratch/cache/fix-rw-later-formats/red`, a `git archive` of the base with `git init`, committed so nix sees the files; the worktree itself stays clean), from the copy root:
 
-`. ~/bin/jobserver-env && build-at-const-path nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6 -p refugium-view --test w2_sitting --no-fail-fast -E 'test(/^(<the seven names>)$/)'`
+`. ~/bin/jobserver-env && build-at-const-path nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6 -p refugium-view --test w2_sitting --no-fail-fast -E 'test(/^(rv_import_later_result_format_keeps_backups|rv_import_not_a_result_file|rv_import_unknown_state_keeps_backups|rv_import_later_receipt_format_keeps_backups|rv_import_unknown_state_on_an_si7b_item_keeps_backups|rv_import_refuses_v1_result|rv_import_check_order)$/)'`
 
 Result: rc=100, "Summary 7 tests run: 2 passed, 5 failed, 174 skipped" (log `/scratch/cache/fix-rw-later-formats/red.log`). Line numbers are in the copy (tests.diff applied).
 
@@ -142,7 +144,7 @@ Source `/scratch/cache/arch-rwlf/followups-proposed.md`, `python3 C/scripts/foll
 - [rw-rfg4u-result-check-after-update] status=closed@0000000 grade=M kind=ux owner=none filed=2026-12-14 repo=rw :: RF-G4u now says "Keep mr-sitting's last screen open, or the recovery sheet, to compare the result check." before the update step (2026-12-14: Brian's sentence, closed by the rw later-formats FIX; the no-sheet residue is rw-result-check-note-unwired).
 - [rw-import-offline-doc-rfg4u] status=closed@0000000 grade=N kind=docs owner=none filed=2026-12-14 repo=rw :: import_offline's doc comment names RF-G4u for a later result format and after RF-G4 in the receipt checks (2026-12-14: closed by the rw later-formats FIX).
 - [bw-receipt-later-format-integrity-fields] status=closed@0000000 grade=M kind=docs owner=none filed=2026-12-14 :: BW 4.4 now says a later receipt format keeps the RF-G4/RF-G5 fields with their -1 meaning, and 4.3 sends any other change to a later result format (2026-12-14: closed by the coordinator spec companion of the rw later-formats FIX; sha = that coordinator commit).
-- [mr-later-result-format-contract] status=open grade=M kind=docs owner=none filed=2026-12-14 src=coordinator/agent-reports/architect-rw-later-formats-1214.md#q2 refs=bw-receipt-later-format-integrity-fields repo=mr :: A later mr-sitting keeps BW 4.4's receipt fields (core_sha256, inventory_sha256, network, test_network_skip, wallet_check, made_by, items no shorter than the inventory) with their -1 meaning when it writes refugium-sitting-receipt-N; a change that cannot keep them, or that changes core, writes refugium-offline-result-N instead, and only once the Refugium Wallets in use carry the rw later-formats FIX (an older one gives RF-G2's destroy advice for it).
+- [mr-later-result-format-contract] status=open grade=M kind=docs owner=none filed=2026-12-14 src=coordinator/agent-reports/architect-rw-later-formats-1214.md#q2 refs=bw-receipt-later-format-integrity-fields repo=mr :: A later mr-sitting keeps BW 4.4's receipt fields (core_sha256, inventory_sha256, network, test_network_skip, wallet_check, made_by, items no shorter than the inventory) with their -1 meaning when it writes refugium-sitting-receipt-N; a change that cannot keep them, or that changes core, writes refugium-offline-result-N instead, and only once the Refugium Wallets in use carry the rw later-formats FIX (an older one gives RF-G2's destroy advice for it); a later refugium-sitting-receipt-N or item state only once they carry rw-4 (refugium-wallet 55abcd9d; an older one, such as mr-gui 22b3b5b9, gives RF-G4's destroy advice for it).
 - [rw-result-check-note-unwired] status=open grade=I kind=ux owner=none filed=2026-12-14 src=coordinator/agent-reports/architect-rw-later-formats-1214.md#f-1 refs=rw-rfg4u-result-check-after-update repo=rw :: The note under the result check (crates/mr-gui/ui/round/create.slint:2684 @c781624a) is the pre-spec literal: it names "mr-sitting restore-sheet", which exits 64 without --network and --photo, and gives no route for a sitting with no sheet; spec 3.3.1/E-9's text is built as CreateModel::compare_note (offline.rs:1146) but has no caller in mr-gui. Wire compare_note(<plan network>) into that note.
 
 ## 9. Builder notes
