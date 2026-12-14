@@ -7,8 +7,10 @@
 #      co = $CO_REPO. `@WT` means the file on disk in that repo's working tree.
 #   2. Every `> Instruction:` line has at most 20 words (`wc -w`) after each <fill> is replaced by
 #      its longest value from the FILLS table below; an unknown fill fails.
-#   3. No `> Instruction:` or `> Shows:` line holds a 10-digit number (a Unix time).
+#   3. No `> Instruction:`, `> Shows:` or `> Printed:` line holds a 10-digit number (a Unix time).
 #   4. Every row of section 9 ("Tests that change") carries at least one cite (so check 1 covers it).
+#   5. Every TRACE row of section 11 has a unique id (R-n, M-n) and a unique `moh_` name.
+#   6. No "provisional" mark and no "[STOP" bracket is left anywhere (every STOP is ruled).
 #
 # NOT covered: that a cited line says what the spec says of it; text that is not a `>` line
 # (button labels, More texts, prose); TRACE row names against real tests; pictures; screen order
@@ -73,7 +75,7 @@ for n, line in enumerate(text, 1):
         print(f"words L{n}: {c}")
         if c > 20:
             print(f"FAIL words L{n}: {c} > 20: {body.strip()}"); fails += 1
-    if s.startswith("> Instruction:") or s.startswith("> Shows:"):
+    if s.startswith("> Instruction:") or s.startswith("> Shows:") or s.startswith("> Printed:"):
         if re.search(r"(?<![0-9,])[0-9]{10}(?![0-9,])", s):
             print(f"FAIL unixtime L{n}: {s}"); fails += 1
 in9 = False
@@ -85,6 +87,23 @@ for n, line in enumerate(text, 1):
         rows9 += 1
         if not cite_re.search(line):
             print(f"FAIL tests L{n}: section 9 row without a cite"); fails += 1
+in11 = False
+ids, names = {}, {}
+for n, line in enumerate(text, 1):
+    if line.startswith("## "):
+        in11 = line.startswith("## 11.")
+    elif in11:
+        m = re.match(r"\| [^|]+ \| ([RM]-\d+) `(moh_[a-z0-9_]+)` \|", line)
+        if m:
+            for kind, val, seen in (("id", m.group(1), ids), ("name", m.group(2), names)):
+                if val in seen:
+                    print(f"FAIL trace L{n}: duplicate {kind} {val} (first at L{seen[val]})"); fails += 1
+                else:
+                    seen[val] = n
+for n, line in enumerate(text, 1):
+    if re.search(r"provisional|\[STOP", line, re.I):
+        print(f"FAIL provisional L{n}: {line.strip()[:80]}"); fails += 1
+print(f"trace_rows={len(ids)}")
 print(f"cites={cites} instruction_lines={words} section9_rows={rows9} fails={fails}")
 print("NOT covered: cited text vs the spec's claim; non-'>' text; TRACE names vs tests; pictures; order vs code; bare ':<line>' continuations.")
 sys.exit(1 if fails else 0)
