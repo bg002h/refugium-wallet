@@ -24,11 +24,12 @@ steps 2 to 4. What changes is which input is refused and cleared (and the clipbo
 
 | # | input | main (3553f47d) | after this fix |
 |---|---|---|---|
-| 1 | 6 list words numbered `(1) w`, `[1] w`, `#1 w`, `1- w`, `1 - w`, unspaced `1.w,2.w,...`, or `w\|w\|...` (6 words), any field | taken | refused and cleared |
+| 1 | 6 list words numbered `(1) w`, `[1] w`, `#1 w`, `1- w`, `1 - w`, unspaced `1.w,2.w,...`, or `w\|w\|...` (6 words), any field | taken (`1 - w` at Enter in a public-record field: already refused) | refused and cleared |
 | 2 | a public-record field, at Enter, holding only list words in those layouts under 6 words (`1.bacon,2.flag,3.gas`, `(1) bacon`, `bacon\|flag\|gas`, `(1) bacon (2) flag (3) gas`) | taken (submitted) | refused and cleared |
 | 3 | the same row 2 values typed without Enter | kept | kept (unchanged: under 6 words) |
 | 4 | `bacon\|flag\|gas\|slice\|summer` (5 words), `bacon flag gas @3 - slice summer they`, `bacon flag gas 3 - - slice summer they` | taken | taken (unchanged) |
 | 5 | every layout of `seed_rule_list_layouts_refused` (mr_panel.rs:524-575), refused or taken | as there | unchanged (that row passes on GREEN) |
+| 6 | non-seed text whose BIP-39 words were kept apart only by a digit-dash compound or an unspaced `\|`, now a run of 6 (`buy 2-door car, 4-wheel drive, 1-hour trip`; `home\|office\|travel\|family\|bonus\|gift`), any field | taken | refused and cleared (the seed rule's text; fails closed; accepted with the settled splitter) |
 
 ## 3. Spec delta (SPEC_ui_refugium_wallet.md §4.6.1, "No other field takes a seed", lines 3099-3101)
 
@@ -58,6 +59,7 @@ same split as `check`: this closes `rw-only-list-words-numbering-merge`) and `af
 |---|---|---|---|---|
 | R1 `seed_rule_numbered_lists_and_pipe_delimiters` | crates/refugium-view/tests/mr_panel.rs, after `mr_panel_mono_substitutes` | P lines 1669-1697 (P's whole mr_panel.rs diff), as is | FAIL: `panicked at crates/refugium-view/tests/mr_panel.rs:531:9:` with message `(1) bacon (2) flag (3) gas (4) slice (5) summer (6) they` | PASS |
 | R2 `wedge_seed::public_scan_refuses_numbered_and_piped_words_at_enter` (R15a) | crates/mr-gui/tests/wedge_seed.rs, after `public_scan_refuses_words_one_per_line_at_enter` | block `fix-R-r15a` below | FAIL: `panicked at crates/mr-gui/tests/wedge_seed.rs:351:5:` with `taken at Enter: ["1.bacon,2.flag,3.gas", "(1) bacon", "bacon\|flag\|gas", "(1) bacon (2) flag (3) gas"]` | PASS |
+| R3 `restore_behaviour::cx1205_rwa4_public_paste_seed_clears_clipboard` (8 lines added to this existing row) | crates/mr-gui/tests/restore_behaviour.rs, after the `"the refused seed stays on the clipboard"` assert (line 1292) | P lines 509-527 (P's whole restore_behaviour.rs diff), as is | FAIL: `panicked at crates/mr-gui/tests/restore_behaviour.rs:1296:5:` left "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line or mint-issued seat check." right "Private seed input refused. Use the offline sitting for seeds." | PASS |
 
 R2 covers R15a's three values verbatim and adds `(1) bacon (2) flag (3) gas`, so both readings of "a 3-word public-record field
 typed as ... `(1) bacon`" are covered. It types each value one key at a time, checks the value is kept before Enter (table row
@@ -107,33 +109,32 @@ index d0e8b818..d90e7bae 100644
  #[test]
 ```
 
-Tests that change: none. Every existing row in refugium-view and in mr-gui's `wedge_seed::` and `restore_behaviour::` passes on
+Tests that change: `restore_behaviour::cx1205_rwa4_public_paste_seed_clears_clipboard` gains 8 lines (R3: the public-kit paste of `1.bacon,2.flag,3.gas,4.slice,5.summer,6.they` is refused and the clipboard cleared); no other. Every existing row in refugium-view and in mr-gui's `wedge_seed::` and `restore_behaviour::` passes on
 the GREEN tree (section 6).
 
-Commits: RED = R1 and R2; GREEN = section 4 and section 3.
+Commits: RED = R1, R2 and R3; GREEN = section 4 and section 3.
 
 ## 6. Commands (each run by the author on 3553f47d; rcs measured)
 
 Environment for every cargo line: coordinator `briefs/cargo-env-standard-1124.md` (jobserver prefix, `build-at-const-path`,
-`TMPDIR` on /scratch/cache), from the worktree root. `X=/scratch/cache/fix-rw-daybreak-seed-guard/work` holds the extracts.
+`TMPDIR` on /scratch/cache), from the worktree root. `X` is your own work dir (the author's extracts are in /scratch/cache/fix-rw-daybreak-seed-guard/work, read only).
 
 1. `sha256sum <P>` prints `4045bb3d5e29ea6e6954a29dcbf8ac3569caea860fe30aa5dd05b72b0b152bb9`. rc 0.
-2. Extract: `sed -n 1234,1315p <P> > $X/fg.patch`; `sed -n 1669,1697p <P> > $X/mp.patch`; the SPEC hunk is P lines 2116-2119
-   (file header) followed by P lines 2142-2155, into `$X/spec.patch`; R2 is block `fix-R-r15a` into `$X/wedge.patch`.
-   `git apply --check` on each of the four at 3553f47d: rc 0, 0, 0, 0.
-3. RED (after `git apply $X/mp.patch $X/wedge.patch`): `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6
+2. Extract: `sed -n 1234,1315p <P> > $X/fg.patch`; `sed -n 1669,1697p <P> > $X/mp.patch`; `sed -n 509,527p <P> > $X/rb.patch`; `{ sed -n 2116,2119p <P>; sed -n 2142,2155p <P>; } > $X/spec.patch`; ``awk '/^```diff fix-R-r15a/{f=1;next} /^```/{f=0} f' design/FIX_rw_daybreak_seed_guard.md > $X/wedge.patch``.
+   `git apply --check` on each of the five at 3553f47d: rc 0, 0, 0, 0, 0.
+3. RED (after `git apply $X/mp.patch $X/wedge.patch $X/rb.patch`): `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6
    --no-fail-fast -p refugium-view -p mr-gui --test mr_panel --test gui_tests -E 'test(=seed_rule_numbered_lists_and_pipe_delimiters)
-   | test(=wedge_seed::public_scan_refuses_numbered_and_piped_words_at_enter)'`: rc 100, both rows FAIL with section 5's output.
+   | test(=wedge_seed::public_scan_refuses_numbered_and_piped_words_at_enter) | test(=restore_behaviour::cx1205_rwa4_public_paste_seed_clears_clipboard)'`: rc 100, 3 tests run: 0 passed, 3 failed, all three with section 5's output.
 4. GREEN (after also `git apply $X/fg.patch $X/spec.patch`): `nix develop .# -c cargo nextest run --locked --build-jobs 6 -j 6
    --no-fail-fast -p refugium-view -p mr-gui -E 'package(refugium-view) | test(/^wedge_seed::/) | test(/^restore_behaviour::/)'`:
-   rc 0, `1496 tests run: 1496 passed, 864 skipped`, both rows PASS (the same count with section 10's hunk applied: it adds lines to an existing row).
+   rc 0, `1496 tests run: 1496 passed, 864 skipped`, R1, R2 and R3 PASS.
 5. `nix develop .# -c cargo fmt --all --check` on the GREEN tree: rc 0. Clippy was not run by the author (the gate runs it).
 6. Build gate (the builder, on the GREEN head; not run by the author): `coordinator/scripts/build-gate.sh <worktree> origin/main
-   --rows 'test(=seed_rule_numbered_lists_and_pipe_delimiters) | test(=wedge_seed::public_scan_refuses_numbered_and_piped_words_at_enter)'
-   --rows-expect 2`, with the `[refugium-wallet]` section of `coordinator/scripts/build-gate.conf` (fmt, clippy, nextest, the
+   --rows 'test(=seed_rule_numbered_lists_and_pipe_delimiters) | test(=wedge_seed::public_scan_refuses_numbered_and_piped_words_at_enter) | test(=restore_behaviour::cx1205_rwa4_public_paste_seed_clears_clipboard)'
+   --rows-expect 3`, with the `[refugium-wallet]` section of `coordinator/scripts/build-gate.conf` (fmt, clippy, nextest, the
    extras including xvfb-tests, and mutation; `receipt = full`). Mutation on field_guard.rs is the s2 lens the class B review uses.
 7. Review class: a temporary commit of sections 3-5 on 3553f47d, `coordinator/scripts/review-class.sh <worktree> origin/main`:
-   rc 0, `B funds path: crates/refugium-view/src/field_guard.rs`; `D: wedge_seed.rs, mr_panel.rs, SPEC_ui_refugium_wallet.md`;
+   rc 0, `B funds path: crates/refugium-view/src/field_guard.rs`; `D: wedge_seed.rs, mr_panel.rs, restore_behaviour.rs, SPEC_ui_refugium_wallet.md`;
    REVIEW `s1 Opus design/threat slice with executed probes; s2 Sonnet tests-can-fail against mutation-gate survivors`. Reset after.
 
 ## 7. Journey CI (lessons 452, 460)
@@ -162,11 +163,6 @@ The second id has no line on rw main at 3553f47d (its open line is the triage's 
 the closing line above is its first. Both are `kind=secret`: their rows 665 and 865 in coordinator `status/secret-criticals.md`
 are closed by the coordinator with the same sha.
 
-## 10. Not in this FIX (open for the coordinator)
+## 10. Not in this FIX
 
-P also adds 8 lines to `crates/mr-gui/tests/restore_behaviour.rs` (P lines 509-527, in `cx1205_rwa4_public_paste_seed_clears_clipboard`):
-a paste of `1.bacon,2.flag,3.gas,4.slice,5.summer,6.they` into the public kit is refused with "Private seed input refused. Use
-the offline sitting for seeds." and the clipboard is cleared. The grade does not place that file with any id, so it is not in
-this FIX. Measured: RED on 3553f47d (`restore_behaviour.rs:1296:5`, left "Unrecognized public record. Scan an mr1, mk1, card
-digest, public seat-key line or mint-issued seat check." right "Private seed input refused. Use the offline sitting for seeds.")
-and PASS on the GREEN tree. It adds no text (both strings exist on main).
+P's two other SPEC hunks (lines 1771 and 1841) belong to rw-3 (section 3).
