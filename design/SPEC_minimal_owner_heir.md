@@ -660,16 +660,19 @@ Acted on: the "Scan a public record" field and the list of records read. "More o
 "Paste whole kit" and today's creator-photo text. Default: when the card and every key plate are read, the panel
 checks at once: today's "Review and check" and "Check" clicks go. The field applies the seed rule
 (rw:crates/refugium-view/src/field_guard.rs:5-15@9397132f) on every edit and again to the whole value at Enter. For
-this field the rule also refuses a value of only 48 or 96 decimal digits (a Standard SeedQR), a value of only 32 or 64
-hex digits (a CompactSeedQR from a hex-mode reader), and a value holding any character outside printable ASCII
-(a binary QR read as text; no public record holds one). No public record takes any of these forms. A refused value is cleared, never added to the list or the restore
+this field the rule also refuses a value holding a piece (between spaces or line ends) of only 48 or 96 decimal digits
+(a Standard SeedQR) or of only 32 or 64 hex digits (a CompactSeedQR from a hex-mode reader; 32 hex digits whose two
+halves match are one card digest scanned twice, and pass), a value holding a control character other than a tab or a
+line end (a binary QR read as text; no public record holds one), and, at Enter, a value whose every word is a list word
+(a word-list QR read one word per line). No public record takes any of these forms. A refused value is cleared, never added to the list or the restore
 draft, and never echoed; the clipboard is cleared as today. After a refusal the field drops every key until the next
 Enter (the rest of a scanner's string), and the line below stays until the holder's next scan. The field then shows:
 
 > Instruction: That is a seed backup. Treat that seed as exposed, and never scan it here. More says what to do.
 
 More: the seed rule's text, verbatim (SEED_RULE_TEXT, field_guard.rs). H3's field and K2's field apply the same rule
-and show the same line. Next: R4.
+and show the same line. So do Restore's Card strings, Card digest, Key plate and Seat check fields, each keeping its own
+length limit. Next: R4.
 
 **R4. Checked.**
 
@@ -808,7 +811,7 @@ thick rounded outlines, no brand names or logos, no readable text, plain light b
 6. rw: A7 per route, A8, A9 cut texts; W1 to W4 instruction lines with the old texts behind More; seed C's load text uses its page; W2's two mismatch lines.
 7. rw: A10 Kits page (opened first after A8), K1 HTML public page (QR per item, strings from the accepted result, the passphrase warning lines), K2 check with skip and status, K3 check box and its passphrase line; each kit's two facts (the check; the Packed box) saved in the `.refugium` file by the autosave at each change; E17 and E18 lines and W4's More line, for a wallet made from an approval with `preset owner-heir` only; "Receive" disabled until one kit page is printed and checked.
 8. rw: the owner-heir approval's kit inventory for the sitting lists secret backups only (D5); public items are the GUI's.
-9. rw: R3 checks at once; R4 one click watches and creates the wallet. R5: the restored owner-heir (or owner-heir-tr) wallet's device walk (W1r, W1g, W2r) from the card's seat letters, fingerprints and paths, with today's device walk for any other restored card; no hand-back read. R3, H3 and K2 refuse and clear seed backups (the seed rule widened to SeedQR forms and to any character outside printable ASCII, drop-until-Enter).
+9. rw: R3 checks at once; R4 one click watches and creates the wallet. R5: the restored owner-heir (or owner-heir-tr) wallet's device walk (W1r, W1g, W2r) from the card's seat letters, fingerprints and paths, with today's device walk for any other restored card; no hand-back read. R3, H3 and K2 refuse and clear seed backups (the seed rule widened to SeedQR forms, to a control character other than a tab or a line end, and at Enter to a value of only list words; drop-until-Enter).
 10. mr: owner-heir route order of 3.2 (B2 list, B6 merge, B7 one form, B8 by-hand line, B9 match without Enter); one backup at a time, the `steel` and `both` order.
 11. mr: B3 prefilled tip check with `e`, B3d and B3w lines (with `stop`), D11, every policy with a lock; the approval review line shows dates.
 12. mr: B5p after the last roll; no passphrase question unless a seed's switch is on; the switch's reading from `sitting.make`.
@@ -846,7 +849,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | K3 | R-21 `moh_k3_packed_checkbox` | the check box sets "Packed" ("Sealed" for a Sealed heir kit); no typed word |
 | A4 switch | R-22 `moh_a4_passphrase_switch_records_in_approval` | every seat's row, the heir's included, has the switch, off by default; on is recorded in the draft and in the approval's `sitting.make` entry; root 1 has none |
 | A6 checkpoint (C1) | R-23 `moh_a6_typed_height_misfit_asks` | typed 92,700 on signet: C1's line shows and Approve is disabled; a height that fits its date passes; "These values are right" enables Approve and records `typing_confirmed`; regtest is not checked; a node's height is not checked; a right height with a date two years before the checkpoint shows C1's line (it names the date), and editing the date to today's clears it |
-| R3, H3, K2 seed scan | R-24 `moh_public_scan_refuses_seed_backups` | ms1, 24 words, 96 digits, 64 hex, a value with a non-ASCII character (a binary QR read as text) and a wedge-typed ms1 (one key per edit): each clears, the line shows and stays, nothing is listed or stored |
+| R3, H3, K2 seed scan | R-24 `moh_public_scan_refuses_seed_backups` | ms1, 24 words, 96 digits, 64 hex, a value with a control character (a binary QR read as text), a word-list QR read one word per line (refused at Enter) and a wedge-typed ms1 (one key per edit); 32 hex digits with matching halves pass; a Restore field (Card strings, Card digest, Key plate, Seat check) refuses the same: each clears, the line shows and stays, nothing is listed or stored |
 | W2 | R-25 `moh_w2_mismatch_line_names_seed_and_passphrase` | the two mismatch lines of W2 with <L> filled |
 | K1 notes | R-26 `moh_k1_page_items_and_passphrase_plates` | a page lists the items it prints; with a switch on for any seat, every page carries every seat's key plate and, per such seat, K1's printed warning line, ending "Use a long passphrase and never store it with the kit."; K3 shows its line for a seat whose passphrase and key plate sit with a backup of it; with every switch off, no warning line |
 | A8, A10, E17, E18 | R-27 `moh_kits_status_persists_and_reminds` | A8's Next opens A10 first; each kit's check and Packed box are saved in the `.refugium` file at each change, with no Save press, and read back after a reopen; E17's line shows until every row's box is ticked |
