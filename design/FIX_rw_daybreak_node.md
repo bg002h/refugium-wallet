@@ -39,7 +39,7 @@ Review class **B** (funds path), computed: `coordinator/scripts/review-class.sh`
 
 The grade's class is "B computed; B+A". The A lens covers the two new detail texts and the U6-to-R8 move.
 
-## 1. The items (open on `3553f47d`; the RED rows of section 6 fail there, except RW-21 which is a missing test)
+## 1. The items (open on `3553f47d`; the RED rows of section 6 fail there, except RW-21 which is a missing test and the guard row `reply_r3_run_wallet_call_stays_u6`)
 
 | id | grade | what | FOLLOWUPS |
 |---|---|---|---|
@@ -63,8 +63,9 @@ The grade's class is "B computed; B+A". The A lens covers the two new detail tex
   on Windows opening a folder fails as before). A real Core cookie (one line, under 100 bytes) reads as before.
 - **RW-19.** No text changes. A job whose `getblockchaininfo` passed check 7 at its one clock reading keeps that tip.
 - **RW-20.** A run's `loadwallet` answered with -18 ends in the existing state **Core refused**, row R8:
-  "Bitcoin Core refused loadwallet: <error.message>" verbatim (e.g. "Bitcoin Core refused loadwallet: Wallet file could not
-  be loaded."), with "Retry", inputs kept. Every other -18 (any call of any other job, and a run's other calls) stays U6.
+  "Bitcoin Core refused loadwallet: <error.message>" verbatim (e.g. on Core 31.1 with a legacy wallet at N's name: "Bitcoin Core refused loadwallet: Failed to open database path
+  '<path>'. The wallet appears to be a Legacy wallet, please use the wallet migration tool (migratewallet RPC or the GUI
+  option)."), with "Retry", inputs kept. Every other -18 (any call of any other job, and a run's other calls) stays U6.
 - **RW-21.** Nothing (test only).
 
 ## 3. Spec delta (`design/SPEC_ui_refugium_wallet.md` §4.2.1; exact)
@@ -80,7 +81,7 @@ The grade's class is "B computed; B+A". The A lens covers the two new detail tex
      unchanged.
 3. Replies table, row R3 (line 1844), the Calls cell: "every call" becomes "every call except a run's `loadwallet` (row R8)"
    (the layer's text; the layer has a curly apostrophe, this doc the straight one the SPEC uses everywhere: 0 curly, 26
-   "run's" in the file).
+   lines with "run's" in the file).
 4. Replies table, row R8 (line 1847), the Reply cell: "any other JSON-RPC error, among them -4 "Wallet already loading."" becomes
    "any other JSON-RPC error, among them -18 from `loadwallet` (a failure to load N), -4 "Wallet already loading."" (the
    layer's text). The R8 holder text is unchanged.
@@ -113,9 +114,11 @@ on main, outside this fix).
 | `reply_r12_cookie_oversize_sends_nothing` | `tests/replies.rs` (new) | RW-18 |
 | `first_tip_at_age_limit_is_the_one_the_job_keeps` | `tests/jobs.rs` (new) | RW-19 |
 | `reply_r8_core_refused` | `tests/replies.rs` (extended: case "loadwallet cannot load the wallet", -18) | RW-20 |
+| `reply_r3_run_wallet_call_stays_u6` | `tests/replies.rs` (new) | RW-20 |
+| `cookie_read_bounded_when_length_lies` | `tests/transport.rs` (new, `cfg(target_os = "linux")`) | RW-18 |
 | `testnet4_accepts_its_exact_core_chain_only` | `tests/checks.rs` (extended: Core 290000, chain testnet4, challenge "512103ad") | RW-21 |
 
-All six are the layer's test hunks, taken as they are.
+The first six are the layer's test hunks, taken as they are. The last two are the review's rows (`agent-reports/review-fixdoc-rw3-node-1214.md` M1, M2), each built with the review's exact text: `reply_r3_run_wallet_call_stays_u6` after `reply_r3_wallet_not_found`, and `cookie_read_bounded_when_length_lies` after `cookie_fifo_refused_without_a_writer` (it reads `/proc/self/smaps`, which reports length 0 and holds more than 4096 bytes, and expects `unreadable(ReadKind::Other, "cookie file exceeds 4096 bytes")`).
 
 ## 6. RED rows and plants (run on `3553f47d` with only the section 5 test hunks added)
 
@@ -123,7 +126,7 @@ All six are the layer's test hunks, taken as they are.
 
 Command (from the worktree, cargo environment per coordinator `briefs/cargo-env-standard-1124.md`):
 
-    . ~/bin/jobserver-env && build-at-const-path nix develop .# -c cargo nextest run --locked -p refugium-node --build-jobs 6 -j 6 --no-fail-fast -E 'test(=cookie_size_limit_and_redaction) | test(=reply_r12_cookie_oversize_sends_nothing) | test(=cookie_fifo_refused_without_a_writer) | test(=first_tip_at_age_limit_is_the_one_the_job_keeps) | test(=reply_r8_core_refused) | test(=testnet4_accepts_its_exact_core_chain_only)'
+    . ~/bin/jobserver-env && build-at-const-path nix develop .# -c cargo nextest run --locked -p refugium-node --build-jobs 6 -j 6 --no-fail-fast -E 'test(=cookie_size_limit_and_redaction) | test(=reply_r12_cookie_oversize_sends_nothing) | test(=cookie_fifo_refused_without_a_writer) | test(=first_tip_at_age_limit_is_the_one_the_job_keeps) | test(=reply_r8_core_refused) | test(=testnet4_accepts_its_exact_core_chain_only) | test(=reply_r3_run_wallet_call_stays_u6) | test(=cookie_read_bounded_when_length_lies)'
 
 Result, rc=100:
 
@@ -140,9 +143,15 @@ Result, rc=100:
       left: NotReachable { reason: U6 }
      right: CoreRefused { method: LoadWallet, message: "Wallet file could not be loaded." }
     PASS refugium-node::checks testnet4_accepts_its_exact_core_chain_only
+    PASS refugium-node::replies reply_r3_run_wallet_call_stays_u6
+    FAIL refugium-node::transport cookie_read_bounded_when_length_lies
+      panicked at tests/transport.rs:806:64: called `Result::unwrap_err()` on an `Ok` value: Cookie(…)
     FAIL [5.024s] refugium-node::transport cookie_fifo_refused_without_a_writer
       panicked at tests/transport.rs:795:14: called `Result::unwrap()` on an `Err` value: Timeout
-    Summary 6 tests run: 1 passed, 5 failed, 87 skipped
+    Summary 8 tests run: 2 passed, 6 failed, 87 skipped
+
+`reply_r3_run_wallet_call_stays_u6` is a guard row like RW-21's: it passes on main by design (a run's non-`loadwallet` -18 is U6 there
+too) and fails only under plant P4 (section 6.2b).
 
 `reply_r12_cookie_oversize_sends_nothing` passes its `sent == 0` line on main and fails at the reason: the 4097-byte cookie
 reads, differs from Connect's cookie, and so ends as R13 (U7), not U1a.
@@ -162,9 +171,17 @@ reads, differs from Connect's cookie, and so ends as R13 (U7), not U1a.
 
 The builder repeats P21b on the section 4 tree (with and without the row), then reverts.
 
+### 6.2b Plants of the review's two rows (the review ran each on the section 4 tree; the builder repeats them)
+
+- P4, `src/reply.rs` -18 guard reduced to `ctx.kind != JobKind::Run` (every run call's -18 goes to R8): before the review's rows
+  the whole package passed 93/93; now `reply_r3_run_wallet_call_stays_u6` FAILS (the run's `getwalletinfo` -18 shows Core refused,
+  not U6). The row passes on main by design.
+- P5, `src/cookie.rs`: the read unbounded (`take(u64::MAX)`, no refusal): before the row the package passed 93/93; now
+  `cookie_read_bounded_when_length_lies` FAILS. The row fails on main (the unbounded `read_to_string` reads the file).
+
 ### 6.3 GREEN
 
-- `-p refugium-node` on the section 3 and 4 tree: rc=0, "93 tests run: 93 passed, 0 skipped".
+- `-p refugium-node` on the section 3 and 4 tree: rc=0, "95 tests run: 95 passed, 0 skipped" (93 with the layer's rows; 95 with the review's two).
 - The full gate, section 10.
 
 ## 7. Tests that change
@@ -179,11 +196,11 @@ Changed: the Node not reachable text, reason U1a, for a non-regular cookie path 
 and in place of node data on every screen that shows it); the run state of Restore step 6 shows Core refused (R8) instead of
 Node not reachable U6 for a `loadwallet` -18. Nothing else.
 
-Grep on `origin/main` `3553f47d`, run:
+Grep on `origin/main` `af1b34a9`, run:
 
     git grep -n -i 'cookie file\|4096\|regular cookie\|has not loaded this setup\|refused loadwallet\|Bitcoin Core refused\|not reachable\|cannot reach Bitcoin' origin/main -- scripts ci
 
-Hits: `scripts/visible_wallet_journey.py:192` (`self.field("Cookie file", str(core.dir / "signet/.cookie"))`, types a real
+Hits: `scripts/visible_wallet_journey.py:232` (`core.dir / core.chain / ".cookie"`, types a real
 Core cookie path: a regular file under 100 bytes, which reads as before); the rest are unrelated 4096s
 (`ci/fresh-recovery/engraving_surface/drill.py:251`, `scripts/sec-rw-mrgui-zero-free-fix-gate.sh:133-161`,
 `ci/fresh-recovery/wallet_surface/wallet-tests.rev:1`) and a binary match in `ci/fresh-recovery/wallet_surface/wallet-tests.bundle`.
@@ -201,10 +218,11 @@ re-pin.").
 | Checks row 1 "a readable regular file" + U1a "not a regular file" -> `expected a regular cookie file` | `cookie_fifo_refused_without_a_writer` |
 | Checks row 1 "at most 4096 bytes" + U1a "more than 4096 bytes" -> `cookie file exceeds 4096 bytes`; a 4096-byte file still reads its first line | `cookie_size_limit_and_redaction` |
 | U1a at row R12: no request is sent | `reply_r12_cookie_oversize_sends_nothing` |
+| §4 bounded read: more than 4096 bytes arriving from a file whose length shows less -> `cookie file exceeds 4096 bytes` | `cookie_read_bounded_when_length_lies` |
 | U1a folder ending and system texts unchanged | `cookie_read_failure_kinds`, `check_1_cookie_unreadable_u1a` and the Linux real-file row (existing) |
 | R14 tip accepted once (RW-19) | `first_tip_at_age_limit_is_the_one_the_job_keeps` |
 | R3 "every call except a run's `loadwallet`" + R8 "-18 from `loadwallet`" | `reply_r8_core_refused` (new case) |
-| R3 still U6 for other -18 | `reply_r3_wallet_not_found` (existing) |
+| R3 still U6 for other -18 (other jobs; a run's other calls) | `reply_r3_wallet_not_found` (existing), `reply_r3_run_wallet_call_stays_u6` (new; passes on main by design, P4 kills it) |
 | testnet4 on Core 29+ shows no challenge line (RW-21) | `testnet4_accepts_its_exact_core_chain_only` + plant P21b |
 
 Real Core path for RW-20 (a legacy wallet at N's name on Core 31.1): not run here; the grade names it as the evidence that
