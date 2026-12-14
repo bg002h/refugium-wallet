@@ -322,6 +322,35 @@ fn public_scan_refuses_words_one_per_line_at_enter() {
     assert_eq!(w.get_accepted_text(), "mr1qqqq|");
 }
 
+/// RW-15 R15a (grade-daybreak-rw-1214): at Enter, a public-record field of
+/// list words only is refused whatever list numbers or `|` separate them; the
+/// same words typed without Enter stay (fewer than 6 words).
+#[test]
+fn public_scan_refuses_numbered_and_piped_words_at_enter() {
+    let msg = public_message();
+    let w = window(true);
+    let mut taken = Vec::new();
+    for s in [
+        "1.bacon,2.flag,3.gas",
+        "(1) bacon",
+        "bacon|flag|gas",
+        "(1) bacon (2) flag (3) gas",
+    ] {
+        type_all(&w, s);
+        assert_eq!(w.get_field_text(), s, "{s}: typed, no Enter");
+        let before = w.get_accepted_count();
+        enter(&w);
+        if w.get_accepted_count() != before
+            || !w.get_field_text().is_empty()
+            || !has_label(&w, &msg)
+        {
+            taken.push(s);
+        }
+        reset(&w);
+    }
+    assert!(taken.is_empty(), "taken at Enter: {taken:?}");
+}
+
 /// s1 I-3 (option a): Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y do nothing in a
 /// guarded field, so a refusal's stale undo item is never reached.
 #[test]
