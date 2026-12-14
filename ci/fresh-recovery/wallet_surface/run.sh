@@ -117,6 +117,10 @@ run_personal_kits() {
     if ! REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
             "$bin" brian-liz --gui --spend-kits >"$scratch/heir.log" 2>&1; then
         grep -E '^PASS (Brian|Liz) (spent the issued outpoint in block [0-9]+|refused as non-final for candidate block [0-9]+|refused [A-Za-z]+'"'"'s kit before signing)$' "$scratch/heir.log" || true
+        # Only the exception line and source locations: a failed screen dump holds signet test seeds.
+        grep -m3 -E '^(RuntimeError|AssertionError|CalledProcessError|subprocess|KeyError|TimeoutError|FileNotFoundError)' "$scratch/heir.log" | cut -c1-200 >&2 || true
+        grep -E '^  File "' "$scratch/heir.log" | tail -3 | cut -c1-200 >&2 || true
+        sed -nE "s/.*panicked at ([a-zA-Z0-9_./-]+:[0-9]+:[0-9]+).*/assertion at \1/p" "$scratch/heir.log" | tail -4 >&2 || true
         echo 'FAIL approved owner/heir personal-kit spending drill' >&2
         exit 1
     fi
