@@ -1706,6 +1706,10 @@ fn no_unix_time_on_screen(app: &AppWindow) {
             "a Unix-time-sized number is shown: {s:?}"
         );
         assert!(!s.to_lowercase().contains("unix"), "Unix is named: {s:?}");
+        assert!(
+            !s.to_lowercase().contains("median"),
+            "a median time is named: {s:?}"
+        );
     }
 }
 
@@ -1745,6 +1749,23 @@ fn moh_w_unix_1_approve_route_shows_no_unix_time_typed() {
     app.global::<NodeBridge>().invoke_connect();
     settle(&app);
     let b = open_a6(&app);
+    no_unix_time_on_screen(&app);
+    // Review walkfix1 s2 M1: the two holder strings of create_round/sitting.rs are pinned (a
+    // reversion to "median time" wording or a Unix number must fail here).
+    assert!(
+        common::shows_line(
+            &app,
+            "A synced Bitcoin node is unavailable. You will need a trusted block height and date for this network."
+        ),
+        "the no-node warning is on screen"
+    );
+    b.invoke_review_offline("".into(), "".into());
+    settle(&app);
+    assert_eq!(
+        b.get_offline_message().as_str(),
+        "Enter the Bitcoin block height and date for this network.",
+        "the no-height message"
+    );
     no_unix_time_on_screen(&app);
     b.set_a6_height("324700".into());
     b.invoke_a6_edited();
@@ -1885,6 +1906,16 @@ fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
     assert!(off, "Receive stays off");
     assert!(!line.contains("Open Kits"), "{line}");
     assert!(line.starts_with("No kit page is made and checked yet"), "{line}");
+}
+
+/// R-82 (W-RCV-1, review walkfix1 s2 M2): the Create session's gate for the card it holds says
+/// E18's line that names Kits while no kit page is made and checked.
+#[test]
+fn moh_w_rcv_1_create_session_gate_names_kits() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let card = create.with_model(&app, |m| m.finish_source().expect("the import made the card").card);
+    let gate = create.with_model(&app, |m| m.receive_gate_for(&card));
+    assert_eq!(gate, Some((true, E18_RECEIVE_LINE.to_owned())));
 }
 
 /// R-80 (W-RCV-1, review walkfix1 s1 I3): the pointer on the disabled Receive shows its tip, on

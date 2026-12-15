@@ -1093,8 +1093,6 @@ pub const REGISTER_SEATS_LINE: &str =
 pub const LIVE_NOTE: &str = "This setup is live: a signer has registered it, so it can no longer change. To change it, make a new setup and move to it.";
 /// T-CE-45: the tip's height field.
 pub const TIP_HEIGHT_FIELD: &str = "Height from First address";
-/// T-CE-46: the tip's median time field.
-pub const TIP_TIME_FIELD: &str = "Median time from First address";
 /// T-CE-47: the offline-copy tick.
 pub const OFFLINE_COPY_TICK: &str = "I opened the copy that never left this offline computer";
 /// T-CE-48: the tip button.
