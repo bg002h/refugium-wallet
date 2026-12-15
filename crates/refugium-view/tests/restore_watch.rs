@@ -405,7 +405,9 @@ fn watch_item5_missing_by_descriptor() {
     assert_eq!(imports.len(), 1);
     assert_eq!(
         imports[0],
-        vec![json!([{ "desc": third, "range": [0, 999], "active": false, "timestamp": watch_support::TIP_TIME }])],
+        vec![
+            json!([{ "desc": third, "range": [0, 999], "active": false, "timestamp": watch_support::TIP_TIME }])
+        ],
         "only the missing descriptor, with its checksum"
     );
 }

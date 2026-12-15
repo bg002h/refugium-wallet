@@ -243,7 +243,11 @@ pub fn weak_password(password: &str) -> bool {
 /// become `-`; when that file exists, the first free ` 2`, ` 3`, ... goes before `.refugium`. An
 /// empty name reads "Owner" or "Heir".
 pub fn default_save_path(dir: &Path, owner: &str, heir: &str) -> PathBuf {
-    let base = format!("{} and {}", clean_name(owner, "Owner"), clean_name(heir, "Heir"));
+    let base = format!(
+        "{} and {}",
+        clean_name(owner, "Owner"),
+        clean_name(heir, "Heir")
+    );
     free_path(dir, &base)
 }
 

@@ -140,7 +140,6 @@ pub struct RestoredPage {
     pub warning: &'static str,
 }
 
-
 impl RestoreModel {
     /// R4's month and year (month 1 to 12, 0 for none; the year as typed).
     pub fn set_month(&mut self, month: u8, year: &str) {
@@ -201,7 +200,10 @@ impl RestoreModel {
     /// MOH R4 (RW-7): how the first import finds its start, and the tip it searches to: code 1's
     /// birth, else the month typed, else the network's floor; no tip in this session means the
     /// whole chain.
-    pub(crate) fn start_plan(&self, node: &refugium_node::node::Node) -> (super::run::StartPlan, u64) {
+    pub(crate) fn start_plan(
+        &self,
+        node: &refugium_node::node::Node,
+    ) -> (super::run::StartPlan, u64) {
         use super::birth::{Birth, BirthCode};
         use super::run::StartPlan;
         let Some(tip) = node.session_tip().map(|t| t.blocks) else {
@@ -222,13 +224,10 @@ impl RestoreModel {
                 },
             ..
         }) = known
-            && let Some(date) = chrono::NaiveDate::from_ymd_opt(
-                i32::from(year),
-                u32::from(month),
-                u32::from(day),
-            )
-            .and_then(|d| d.and_hms_opt(0, 0, 0))
-            .and_then(|t| u64::try_from(t.and_utc().timestamp()).ok())
+            && let Some(date) =
+                chrono::NaiveDate::from_ymd_opt(i32::from(year), u32::from(month), u32::from(day))
+                    .and_then(|d| d.and_hms_opt(0, 0, 0))
+                    .and_then(|t| u64::try_from(t.and_utc().timestamp()).ok())
         {
             return (StartPlan::Birth { height, date }, tip);
         }
@@ -292,6 +291,48 @@ impl RestoreModel {
         {
             return Some(code.name);
         }
-        self.step5(node).set_id.map(|id| super::run::wallet_name(&id))
+        self.step5(node)
+            .set_id
+            .map(|id| super::run::wallet_name(&id))
+    }
+}
+
+/// MOH 5.3: the missing-payments line above the scan buttons and its two buttons.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingLine {
+    /// The line.
+    pub text: String,
+    /// The button that scans again from the floor.
+    pub scan_again: String,
+    /// The button that dismisses the line.
+    pub nothing: &'static str,
+}
+
+impl RestoreModel {
+    /// MOH 5.3: the missing-payments line, while it stands.
+    pub fn missing_line(&self, _node: &refugium_node::node::Node) -> Option<MissingLine> {
+        None
+    }
+
+    /// MOH 5.3: "Nothing is missing" (a check event).
+    pub fn nothing_is_missing(
+        &mut self,
+        _node: &mut refugium_node::node::Node,
+        _core: &mut dyn refugium_node::core::Core,
+        _clock: &dyn refugium_node::node::Clock,
+        _now: std::time::Duration,
+    ) -> Result<(), super::Gate> {
+        Ok(())
+    }
+
+    /// MOH 5.3: "Scan again from block <floor>".
+    pub fn scan_again(
+        &mut self,
+        _node: &mut refugium_node::node::Node,
+        _core: &mut dyn refugium_node::core::Core,
+        _clock: &dyn refugium_node::node::Clock,
+        _now: std::time::Duration,
+    ) -> Result<(), super::Gate> {
+        Ok(())
     }
 }

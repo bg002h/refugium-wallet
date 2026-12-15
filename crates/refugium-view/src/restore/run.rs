@@ -642,9 +642,9 @@ impl Steps<'_, '_> {
     fn resolve_start(&mut self) -> Step<()> {
         let s = match self.call.plan {
             StartPlan::Whole => return Ok(()),
-            StartPlan::Birth { height, date } => {
-                height.min(self.h_of(date)?).saturating_sub(BORN_MARGIN_BLOCKS)
-            }
+            StartPlan::Birth { height, date } => height
+                .min(self.h_of(date)?)
+                .saturating_sub(BORN_MARGIN_BLOCKS),
             StartPlan::Month { first } => self.h_of(first)?.saturating_sub(BORN_MARGIN_BLOCKS),
             StartPlan::Floor(floor) => floor,
         };

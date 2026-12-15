@@ -438,7 +438,10 @@ pub fn items_4_5(sc: &ScriptedCore, present: &[String]) {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::ListDescriptors, listdescriptors(present));
     // A descriptor missing: the run finds its first import's start before item 6 (MOH R4).
-    if desc_texts(&descriptors()).iter().any(|d| !present.contains(d)) {
+    if desc_texts(&descriptors())
+        .iter()
+        .any(|d| !present.contains(d))
+    {
         start_block(sc);
     }
 }

@@ -33,6 +33,7 @@ pub enum Method {
     DecodePsbt,
     GetBlockHash,
     GetBlockHeader,
+    ListSinceBlock,
 }
 
 impl Method {
@@ -60,6 +61,7 @@ impl Method {
             Method::DecodePsbt => "decodepsbt",
             Method::GetBlockHash => "getblockhash",
             Method::GetBlockHeader => "getblockheader",
+            Method::ListSinceBlock => "listsinceblock",
         }
     }
 }
