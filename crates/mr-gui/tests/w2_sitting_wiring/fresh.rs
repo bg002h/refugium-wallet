@@ -288,15 +288,24 @@ fn fresh_profile_reads_public_plates() {
     common::by_label(&r.app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(r.app.global::<ShellBridge>().get_route(), Route::Restore);
     let b = r.app.global::<RestoreBridge>();
+    // The Restore window checks by itself as soon as the scanned records are enough (MOH), and
+    // the check reads the tip once: queue that one reply before the scans, or the check finds an
+    // empty script and the node drops to "Node not reachable" (the case then failed 22 of 30 runs).
+    r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
     b.invoke_scan_public_records(alice.clone().into());
     assert!(!b.get_scan_error(), "recipient kit scan refused");
     b.invoke_scan_public_records(remaining.into());
     assert!(!b.get_scan_error(), "missing seat scan refused");
     assert!(b.invoke_open_step(5));
-    r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
     b.invoke_check();
     settle(&r.app);
-    assert!(b.get_watch_enabled());
+    assert!(
+        b.get_watch_enabled(),
+        "watch off: {:?}; check: {:?}; step 5: {:?}",
+        b.get_watch_reason(),
+        b.get_check_reason(),
+        b.get_s5_text()
+    );
     assert_eq!(b.get_set_id().as_str(), id);
     // Derive the verification receipt solely from the checked Restore model.
     // The issuer's address oracle is read only by the external test driver.

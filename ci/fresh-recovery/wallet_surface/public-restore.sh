@@ -20,7 +20,12 @@ args=(bwrap --die-with-parent --unshare-all --new-session --clearenv
       --setenv XDG_CACHE_HOME /tmp/cache --setenv RW_PUBLIC_KIT_DIR /public
       --ro-bind "$target" /wallet-test --bind "$public" /public --chdir /tmp)
 if [[ -d /etc/fonts ]]; then args+=(--ro-bind /etc/fonts /etc/fonts); fi
-output=$("${args[@]}" /wallet-test --exact --ignored "$case_name")
+# rw#328: keep the case's own output; the test's panic is on stdout and was lost on a red run.
+if ! output=$("${args[@]}" /wallet-test --exact --ignored "$case_name" 2>&1); then
+    printf '%s\n' "$output" | tail -25 | cut -c1-240 >&2
+    echo 'The public-plate GUI test exited non-zero.' >&2
+    exit 1
+fi
 [[ $output == *"test $case_name ... ok"* && $output == *'1 passed; 0 failed'* ]] || {
     echo 'The required public-plate GUI test did not pass.' >&2
     exit 1
