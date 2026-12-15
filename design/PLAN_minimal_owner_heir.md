@@ -43,7 +43,7 @@ Nothing here is waiting on Astra: the pictures (build impact item 15) are the on
 | M2 | mr | B3 tip check, B3d, B3w, D11, review-line dates | base | mr | B | M-2, M-3, M-4, M-16, M-28 | T11, T12 | 11 |
 | M3 | mr | Owner-heir route skeleton: B2 list, B4 to B6, B5p, B-STOP, B13, B14 | M2 | mr | B | M-5, M-6, M-14, M-15, M-18, M-19, M-21, P-M3 | T13, T14, T15 | 12, 14 |
 | M4 | mr | B7, B7h and the B8 page (RAM-only, whole on one screen) | M3 and M1 | mr | B | M-7, M-22, M-23, M-29, M-38, P-M4 | T19 | 10 |
-| M5 | mr | B9, B9c, B9m and the status list | M4 | mr | B | M-8, M-9, M-32, M-34 | - | - |
+| M5 | mr | B9, B9c, B9m and the status list | M4 | mr | B | M-8, M-9, M-32, M-34, M-40 | - | - |
 | M6 | mr | Print path (B8 p), B12 sheet line, B13 purge line | M4 | mr | B | M-24, M-30, P-M6 | - | 14, 17 |
 | M7 | mr | B10, B11, l, w, d keys, receipt device and seed item | M5 and M6 | mr | B | M-1, M-10, M-11, M-12, M-13, M-17, M-20, M-25, M-26, M-27, M-31, M-33 | - | 10, 13, 18 |
 | TK | tk | Toolkit manual lockstep | M7, M8, M9 | tk | G | - | - | 16 |
@@ -208,10 +208,11 @@ On base (before the RED commit) each command ends `error: no tests to run` (RED 
 | M-9 | `moh_b9m_menu_line` | mr-sitting::bin/mr-sitting | crates/mr-sitting/src/session/moh_tests.rs | 41223992 | B9m shows today's SI-MM text | `f` offered where SI-MM offers none |
 | M-32 | `moh_b7h_hand_form_and_b9_checks_it` | mr-sitting::bin/mr-sitting | crates/mr-sitting/src/session/moh_tests.rs | abbbe8d7 | B7h absent; B9 accepts either form | other-form entry counted as a mismatch |
 | M-34 | `moh_b9c_names_check_and_lists_status` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | 37af6912 | after a match no B9c screen; status list absent | list shows `checked` for a copy only backed up |
+| M-40 | `moh_steel_to_paper_makes_b8_b9_b9c` | mr-sitting::bin/mr-sitting | crates/mr-sitting/src/session/moh_tests.rs | 79dd2b64 | the record screen's "written correctly?" after SI-SF `f` | B7h asked per backup; B7's form left as paper after the fallback |
 
 RED commands (run each after writing the RED commit; the base column is the output with no test file yet):
 
-    cargo nextest run --locked -p mr-sitting -E 'test(/(^|::)(moh_b9_readback_without_written_correctly|moh_b9m_menu_line|moh_b7h_hand_form_and_b9_checks_it|moh_b9c_names_check_and_lists_status)$/)'
+    cargo nextest run --locked -p mr-sitting -E 'test(/(^|::)(moh_b9_readback_without_written_correctly|moh_b9m_menu_line|moh_b7h_hand_form_and_b9_checks_it|moh_b9c_names_check_and_lists_status|moh_steel_to_paper_makes_b8_b9_b9c)$/)'
 
 On base (before the RED commit) each command ends `error: no tests to run` (RED by absence; shown in the report), except a command with an `(extends)` row: it matches that one existing test, which passes on base until the RED commit adds its legs. After the RED commit the same command runs every row of its group and each fails with its RED observable, except guard rows named in the notes.
 
@@ -249,7 +250,7 @@ On base (before the RED commit) each command ends `error: no tests to run` (RED 
 | M-11 | `moh_b10_d_line` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | b7d55ece | `d` unknown at B10 | `d` ends the sitting |
 | M-12 | `moh_b11_heir_qr_enter_skips` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | 3be0e67e | no B11 screen | Enter records `load later` |
 | M-13 | `moh_drawn_owner_seed_gets_backup_then_qr` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | 3aa0aab4 | seed B's QR shown before its own backup | Drawn owner seed gets no backup |
-| M-17 | `moh_steel_and_both_order` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | 59e2ff47 | steel and both order is today's | B11 before the steel read-back of root 1 |
+| M-17 | `moh_steel_and_both_order` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | 16863a16 | steel and both order is today's | B11 before the steel read-back of root 1 |
 | M-20 | `moh_b10_b11_passphrase_lines` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | a70e74d9 | B10 line has no passphrase variant | fingerprint without passphrase shown |
 | M-25 | `moh_b10_footer_w_toggles` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | a9909c6b | footer text absent; `w` unknown | `w` leaves the screen |
 | M-26 | `moh_esc_keeps_step_list` | mr-sitting::sitting_tests | crates/mr-sitting/tests/moh_pty.rs (module of tests/all.rs) | c10704ef | Esc opens B-STOP (T-rule) on a new screen | Ctrl-Q opens B-STOP |
@@ -871,12 +872,13 @@ Binaries: see section 8. Before the walk: `mr-gui --version` and `mr-sitting --v
   - M-8 (`moh_b9_readback_without_written_correctly`, spec line 1463): no "correctly?" line; a match needs no Enter and goes to B9c
   - M-34 (`moh_b9c_names_check_and_lists_status`, spec line 1489): after root 1's match: the root line and the list with Root 1 `made · backed up · checked`; after seed C's: the seed line; B13 shows the list; B11's `l` gives `load later`
   - M-9 (`moh_b9m_menu_line`, spec line 1464): the cut line, with and without `f`
+  - M-40 (`moh_steel_to_paper_makes_b8_b9_b9c`, spec line 1495): B7 `steel`, SI-SF `f` where a page can be drawn: root 1's page, its check and "Checked: root 1's backup page matches."; no page: B7h once, then "Write root 1's ms1 string on paper, then press Enter." and both B9c lines read "paper copy"; B9m `f` on a steel read-back: the page and its B9c; never "written correctly"; B7's form stays steel
 - **C12. Load the seeds onto the devices** (spec section B10, B11, `design/SPEC_minimal_owner_heir.md:580`). See:
   - M-10 (`moh_b10_compactseedqr_and_fingerprint`, spec line 1465): QR drawn; fingerprint equals seed B's
   - M-11 (`moh_b10_d_line`, spec line 1466): the `d` line, then the QR again
   - M-12 (`moh_b11_heir_qr_enter_skips`, spec line 1467): Enter records `on device` and goes on; `l` records `load later`; B11's two instruction variants
   - M-13 (`moh_drawn_owner_seed_gets_backup_then_qr`, spec line 1468): seed B's B8, B9, then B10; seed B's QR is never shown between root 1's B9 and seed B's B8
-  - M-17 (`moh_steel_and_both_order`, spec line 1472): steel: B10 after root 1's steel read-back and its B9c, B11 after seed C's; both: B10 and B11 after the paper checks, every steel copy after B11 and before B12; Drawn seed B: its QR only after its own check; load later (`l`) with steel and with both: seed B's paper copy now and its steel copy in the steel series after B11, order root 1, seed B, seed C
+  - M-17 (`moh_steel_and_both_order`, spec line 1472): steel: B10 after root 1's steel read-back and its B9c, B11 after seed C's; both: B10 and B11 after the paper checks, every steel copy after B11 and before B12; Drawn seed B: its QR only after its own check; load later (`l`) with steel: seed B's steel steps at once, no page and no paper copy, then B11 (line mode too); with both: seed B's paper copy now and its steel copy in the steel series after B11, order root 1, seed B, seed C
   - M-20 (`moh_b10_b11_passphrase_lines`, spec line 1475): switch on: B10's passphrase line, B11's new passphrase line (ending "Otherwise press l.") and the `d` line; R-25 checks W2's two lines with <L> filled
   - M-25 (`moh_b10_footer_w_toggles`, spec line 1480): the footer text ("w: show the words. d: the device shows another fingerprint. l: load later."); `w` shows the words, `w` again the QR, Enter goes on from either
   - M-26 (`moh_esc_keeps_step_list`, spec line 1481): Esc on B2 to B13 opens today's step list, never B-STOP; Ctrl-Q opens ST-Q-01

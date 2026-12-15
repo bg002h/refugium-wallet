@@ -11,7 +11,7 @@
 #   output of the bases; a missing file is made by running nextest list in the base worktree (rw through `nix develop .# -c`).
 #
 # Stages:
-#   rows      every spec section 11 row (R-1..R-66, M-1..M-39, 105) appears once in the plan's phase tables with the spec's exact test name and the
+#   rows      every spec section 11 row (R-1..R-66, M-1..M-40, 106) appears once in the plan's phase tables with the spec's exact test name and the
 #             sha256 prefix of its Expected cell; plan rows P-* have unique `moh_p_` names; no test name is used twice; a row sits in the phase
 #             whose table of rows lists it.
 #   coverage  every TSV quote occurs in the spec (whitespace-normalised); every target is a plan row, `phase <id>`, or `not this plan's: <owner>`.
@@ -159,8 +159,8 @@ def matches(ents, pkg, rx):
 
 if stage == "rows":
     sr = spec_rows()
-    if len(sr) != 105:
-        fail("spec section 11 has %d rows, expected 105" % len(sr))
+    if len(sr) != 106:
+        fail("spec section 11 has %d rows, expected 106" % len(sr))
     names = {}
     for rid, (nm, h) in sr.items():
         got = rows.get(rid)
