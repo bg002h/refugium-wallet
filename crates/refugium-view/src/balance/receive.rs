@@ -153,7 +153,8 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
 
 /// What holds "Receive" of `card` off (E18, flag true) or only shows E17's line (flag false), by
 /// the kits record of a saved Create item of the open file: the line, when an item holds the card with a `0x0011` record and no kit page there is
-/// made and checked. A record that does not read holds Receive off too (fail closed).
+/// made and checked (the saved-work line, which names the way to Kits: this window's Create does
+/// not hold the card). A record that does not read holds Receive off too (fail closed).
 pub fn receive_gate(
     body: &crate::saveload::format::Body,
     card: &[String],
@@ -185,7 +186,7 @@ pub fn receive_gate(
             Some(k) if k.any_checked() => {
                 return Some((false, crate::create::k2::E17_LINE.to_owned()));
             }
-            _ => return Some((true, crate::create::k2::E18_LINE.to_owned())),
+            _ => return Some((true, crate::create::k2::E18_SAVED_RECEIVE_LINE.to_owned())),
         }
     }
     None

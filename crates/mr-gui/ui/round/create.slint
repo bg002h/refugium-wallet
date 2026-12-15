@@ -4268,13 +4268,17 @@ export component CloseQuestion inherits Rectangle {
 export component SittingGuide inherits Modal {
     property <bool> text-selected: false;
     property <bool> show-text: root.text-selected || CreateBridge.sitting-map.width == 0;
-    box-width: 1060px;
+    // rewalk 1 (Brian 2026-12-15, W-LAYOUT-1): a smaller box, title, diagram and spacing; the body text and
+    // the diagram legend keep their sizes; the scroll area gives way when the window is short.
+    box-width: 880px;
+    pad: Theme.sp-16;
+    gap: Theme.sp-8;
     cancel => { CreateBridge.sitting-guide-open = false; }
     focus-first => { toggle.focus(); }
     focus-last => { launch.focus(); }
     HorizontalLayout {
         spacing: Theme.sp-12;
-        SectionTitle { text: "Before your sitting"; horizontal-stretch: 1; }
+        SectionTitle { text: "Before your sitting"; font-size: Theme.fs-label; horizontal-stretch: 1; }
         toggle := IceButton {
             label: root.show-text ? "View diagram" : "View as text";
             enabled: CreateBridge.sitting-map.width > 0;
@@ -4308,15 +4312,10 @@ export component SittingGuide inherits Modal {
         }
         Muted { text: CreateBridge.a6-more; }
     }
-    if CreateBridge.offline-review == "" && !CreateBridge.a6-route: VerticalLayout {
-        Body { text: "Verify the block height and median time past against a trusted Bitcoin node on this network. These values can affect when funds can be spent. Use chain median time, in Unix seconds."; }
-        HorizontalLayout {
-            GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
-            GuardedField { label: "Median block time (Unix seconds)"; text <=> CreateBridge.offline-time; }
-        }
-    }
     ScrollView {
-        height: max(75px, min(580px, root.height - (CreateBridge.a6-route ? 330px : CreateBridge.offline-review == "" ? 375px : 215px)));
+        min-height: 75px;
+        preferred-height: guide.preferred-height;
+        max-height: 580px;
         content-width: self.visible-width;
         content-height: guide.height;
         guide := VerticalLayout {
@@ -4329,6 +4328,7 @@ export component SittingGuide inherits Modal {
                 min-width: 0px;
                 preferred-width: 0px;
                 horizontal-stretch: 1;
+                max-width: 640px;
                 height: self.width * CreateBridge.sitting-map.height / max(1, CreateBridge.sitting-map.width);
                 source: CreateBridge.sitting-map;
                 accessible-role: image;
@@ -4360,6 +4360,7 @@ export component SittingGuide inherits Modal {
     }
     HorizontalLayout {
         spacing: Theme.sp-12;
+        alignment: end;
         IceButton { label: CreateBridge.a6-route ? "Back to seeds" : "Back to setup"; clicked => { root.cancel(); } }
         if CreateBridge.offline-review != "": IceButton { label: "Edit reference"; clicked => { CreateBridge.offline-review = ""; } }
         launch := IceButton {

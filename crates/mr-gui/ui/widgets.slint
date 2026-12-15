@@ -74,8 +74,11 @@ export global LineIcons {
 export component HoverTip inherits Rectangle {
     in property <string> tip;
     in property <length> tip-width: 300px;
-    touch := TouchArea { }
     VerticalLayout { @children }
+    // After the children, so it sits over a button's own touch area and takes the hover (review
+    // walkfix1 s1 I3); enabled only while a tip is set, so an enabled button (tip "") keeps its
+    // clicks.
+    touch := TouchArea { enabled: root.tip != ""; }
     if root.tip != "" && touch.has-hover: Rectangle {
         x: 0px;
         y: root.height + 4px;

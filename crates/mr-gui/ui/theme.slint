@@ -24,6 +24,8 @@ export global Theme {
     out property <WalletPalette> colors: palettes[palette-index];
     callback choose-palette(string);
     in property <string> dashboard-view: "Map";
+    // Rewalk 1 (W-DASH-1): an owner-heir wallet has one dashboard, so no view switcher.
+    in property <bool> owner-heir: false;
     out property <bool> map: dashboard-view == "Map";
     out property <bool> station-map: map && colors.name == "Paper";
     out property <bool> compact-grid: station-map || cards || guided || register;

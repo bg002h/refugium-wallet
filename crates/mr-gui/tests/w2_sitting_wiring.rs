@@ -2899,6 +2899,29 @@ pub(crate) fn preset_at_check_with(
     ),
     String,
 > {
+    let (Rig { app, create, .. }, path, guards) = preset_at_check_rig(device_b)?;
+    Ok((app, create, path, guards))
+}
+
+/// [`imported_preset`] with the window's Restore handle and scripted Core too (rewalk 1 fold:
+/// the rows that finish the Create to Watching).
+pub(crate) fn imported_preset_with_core() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    mr_gui::restore_round::RestoreHandle,
+    ScriptedCore,
+    Box<dyn std::any::Any>,
+) {
+    let (r, _path, guards) = preset_at_check_rig("later").expect("the result is read");
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (r.app, r.create, r.restore, r.sc, guards)
+}
+
+/// The rig of [`preset_at_check_with`].
+fn preset_at_check_rig(device_b: &str) -> Result<(Rig, PathBuf, Box<dyn std::any::Any>), String> {
     let (r, d, stubs) = preset_rig();
     r.create.hold_finish(&r.app, true);
     let b = r.app.global::<CreateBridge>();
@@ -2920,8 +2943,46 @@ pub(crate) fn preset_at_check_with(
     }
     settle(&r.app);
     let path = sf.0.join("w2-test.refugium");
-    let Rig { app, create, .. } = r;
-    Ok((app, create, path, Box::new((d, stubs, sf))))
+    Ok((r, path, Box::new((d, stubs, sf))))
+}
+
+/// A preset route whose sitting result was delivered on this computer (mr-sitting's mark sits in
+/// the session's private runtime folder): up to the result read, nothing pressed (rewalk 1,
+/// W-A8-1: the desktop shows the result check here too). The guards keep the rig's folders.
+pub(crate) fn preset_delivered_here() -> (AppWindow, Box<dyn std::any::Any>) {
+    use sha2::Digest;
+    let (r, d, stubs) = preset_rig();
+    let run = private_run();
+    r.create.set_env(stub_env_run(&stubs.0, &run.0));
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let sf = save_to_file(&r);
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_preset_result(&r, "later");
+    let path = r
+        .create
+        .with_model(&r.app, |m| m.offline_return_path().unwrap());
+    let packet: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
+    let mark = path.with_extension("sha256");
+    std::fs::write(run.0.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    // The watch reads the result: compared (check shown) or imported at once (the old skip).
+    assert!(run_until(&r.app, 8, |a| {
+        common::has_label(a, MATCHES) || a.global::<CreateBridge>().get_minted()
+    }));
+    settle(&r.app);
+    let Rig { app, .. } = r;
+    (app, Box::new((d, stubs, sf, run)))
 }
 
 /// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
@@ -3370,4 +3431,59 @@ pub(crate) fn a7_page(terminal: bool, mr_sitting: bool) -> (AppWindow, Box<dyn s
     settle(&r.app);
     let Rig { app, create, .. } = r;
     (app, Box::new((d, stubs, sf, create)))
+}
+
+/// R-78 (W-RCV-1, review walkfix1 s1 I2): the way the saved-work Receive line names reaches a
+/// Kits page: a preset wallet's saved file, opened in a fresh window with Open saved work, asks
+/// "Continue at <step>"; Continue shows Create's last step with a "Kits" button, and that
+/// opens the Kits page itself (not step 1 of a new Create). The file is a copy because a window
+/// of this process keeps the original's lock.
+#[test]
+fn moh_w_rcv_1_saved_work_path_reaches_kits() {
+    let (app, create, path0, _guards) = imported_preset();
+    let path = path0.with_file_name("copy.refugium");
+    std::fs::copy(&path0, &path).unwrap();
+    drop(app);
+    drop(create);
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    common::by_label(&r.app, "Open saved work").invoke_accessible_default_action();
+    settle(&r.app);
+    let field = |l: &str| {
+        i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.app, l)
+            .find(|e| {
+                e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::TextInput)
+            })
+            .unwrap_or_else(|| panic!("no field {l:?}"))
+    };
+    field("Open from").set_accessible_value(path.display().to_string());
+    field("Password, hidden").set_accessible_value("correct horse");
+    common::press_id(&r.app, "SlOpenDialog::open-button");
+    assert!(
+        run_until(&r.app, 40, |a| common::has_label(a, "Continue at Open")),
+        "the file asks Continue or Open wallet"
+    );
+    common::press_id(&r.app, "SlReopenQuestion::reopen-continue");
+    assert!(
+        run_until(&r.app, 60, |a| !common::has_label(a, "Continue at Open")),
+        "Continue ran"
+    );
+    settle(&r.app);
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(
+        r.app.global::<ShellBridge>().get_route(),
+        Route::CreateSetup,
+        "Continue shows Create"
+    );
+    assert!(!b.get_kits_open(), "Continue itself does not open Kits");
+    common::by_label(&r.app, "Kits").invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_kits_open(), "the Kits button opens the Kits page");
+    assert!(
+        common::has_label(&r.app, "Show wallet restore page")
+            || common::has_label(&r.app, "Check the page")
+            || b.get_kits_instruction()
+                .starts_with("Show or print the first kit's"),
+        "the page's own instruction shows"
+    );
 }

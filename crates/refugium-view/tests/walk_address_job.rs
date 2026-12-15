@@ -164,9 +164,10 @@ fn walk_address_result_belongs_to_its_requested_epoch() {
 #[test]
 fn rw2_gap2a_job_refuses_a_too_close_epoch() {
     let api = Api { first: 1 };
-    let want = FIRST_ADDRESS_TOO_CLOSE
-        .replace("<H>", "324700")
-        .replace("<T>", &u64::from(support::TIP_TIME).to_string());
+    let want = FIRST_ADDRESS_TOO_CLOSE.replace("<H>", "324700").replace(
+        "<date>",
+        &refugium_view::create::approve::human_date(u64::from(support::TIP_TIME)),
+    );
     // Core agrees with mr: only the epoch can be what stops the address.
     assert_eq!(op_addr_after_job(&api, MR_ADDRESS), want);
 }

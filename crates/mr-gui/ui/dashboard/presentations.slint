@@ -214,8 +214,8 @@ export component DashboardPresentation inherits VerticalLayout {
         VerticalLayout {
             row: 0; col: 0;
             spacing: Theme.sp-8;
-            if Theme.map && !Theme.station-map: Text { text: "Dashboard view"; color: Theme.caption; font-family: Theme.body; font-size: Theme.body-min; }
-            HorizontalLayout {
+            if Theme.map && !Theme.station-map && !Theme.owner-heir: Text { text: "Dashboard view"; color: Theme.caption; font-family: Theme.body; font-size: Theme.body-min; }
+            if !Theme.owner-heir: HorizontalLayout {
                 alignment: start;
                 spacing: Theme.sp-4;
                 for option in Theme.designs: IceButton {

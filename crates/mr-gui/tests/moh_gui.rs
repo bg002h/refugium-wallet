@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use common::{by_label, has_label};
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::create_round::CreateHandle;
 use mr_gui::shell::{self, Installed};
@@ -752,7 +752,7 @@ fn moh_p_a10_rows_and_add_a_kit() {
     }
     assert!(common::text_items(app.window()).iter().any(|t| t
         .text
-        .contains("Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.")));
+        .contains("Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.")));
     let rows = slint::Model::row_count(&b.get_kits_rows());
     // Continue goes to A9; the Kits button brings A10 back.
     by_label(&app, "Continue").invoke_accessible_default_action();
@@ -878,7 +878,7 @@ fn moh_a9_rows_per_seed() {
     assert_eq!(sitting.1, ["Register", "Load and register"]);
     assert!(
         common::text_items(app.window()).iter().any(|t| t.text
-            == "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices."),
+            == "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."),
         "A9's instruction"
     );
 }
@@ -1051,8 +1051,8 @@ fn run_until_file(p: &std::path::Path) -> bool {
 // ---- W10: K2, K3, E18 ----
 
 const K2_OFF: &str = "Receive stays off until one kit's wallet restore page is made and checked.";
-const E18_LINE: &str =
-    "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
+const E18_RECEIVE_LINE: &str =
+    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
 
 /// Kit row `row`'s id, title and the page's strings.
 fn kit_page(app: &AppWindow, create: &CreateHandle, row: usize) -> (String, String, Vec<String>) {
@@ -1386,7 +1386,7 @@ fn moh_receive_off_on_the_wallet_page_too() {
         "the wallet page's Receive is off ({})",
         first.line
     );
-    assert_eq!(first.line.as_str(), E18_LINE);
+    assert_eq!(first.line.as_str(), E18_SAVED_LINE);
     b.invoke_show_address();
     pump(&app);
     assert!(
@@ -1448,7 +1448,7 @@ fn moh_receive_off_until_kit_page_checked() {
         refugium_view::balance::receive_gate(f.body(), &card)
     };
     let e17 = Some((false, E17.to_owned()));
-    let e18 = Some((true, E18_LINE.to_owned()));
+    let e18 = Some((true, E18_SAVED_LINE.to_owned()));
     assert_eq!(gate("a", Some(status("not made", false))), e18);
     assert_eq!(gate("b", Some(status("made", false))), e18);
     assert_eq!(
@@ -1467,6 +1467,570 @@ fn moh_receive_off_until_kit_page_checked() {
     let app = crate::balance_behaviour::balance_with_status(status("not read back", true));
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled(), "Receive is off");
-    assert_eq!(b.get_header_receive_needs().as_str(), E18_LINE);
-    assert!(common::shows_line(&app, E18_LINE));
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
+}
+
+// ---- rewalk 1 (Brian 2026-12-15): MOH walk fixes ----
+
+/// A 1280x720 window: the standard monitor of W-FIT-1.
+fn fit_1280x720(app: &AppWindow) {
+    app.window()
+        .set_size(slint::LogicalSize::new(1280.0, 720.0));
+    pump_hard(app);
+}
+
+/// Every visible button of the window: its label and rectangle (x, y, w, h).
+fn buttons_of(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role() == Some(AccessibleRole::Button) && e.computed_opacity() > 0.0 {
+            let (p, s) = (e.absolute_position(), e.size());
+            if s.width > 0.0 && s.height > 0.0 {
+                out.push((
+                    e.accessible_label()
+                        .map(|l| l.to_string())
+                        .unwrap_or_default(),
+                    p.x,
+                    p.y,
+                    s.width,
+                    s.height,
+                ));
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+/// The buttons whose rectangle is not inside (x0, y0, x1, y1), as text.
+fn outside(app: &AppWindow, (x0, y0, x1, y1): (f32, f32, f32, f32)) -> Vec<String> {
+    buttons_of(app)
+        .into_iter()
+        .filter(|&(_, x, y, w, h)| {
+            x < x0 - 0.5 || y < y0 - 0.5 || x + w > x1 + 0.5 || y + h > y1 + 0.5
+        })
+        .map(|(l, x, y, w, h)| format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0}"))
+        .collect()
+}
+
+const ALL: (f32, f32, f32, f32) = (0.0, 0.0, 1280.0, 720.0);
+
+fn pump_hard(app: &AppWindow) {
+    for _ in 0..40 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let _ = app;
+}
+
+/// Every visible button lies inside the 1280x720 window.
+fn assert_fits(app: &AppWindow, page: &str) {
+    fit_1280x720(app);
+    assert!(
+        !buttons_of(app).is_empty(),
+        "{page}: no button is visible at all"
+    );
+    let bad = outside(app, ALL);
+    assert!(bad.is_empty(), "{page}: outside 1280x720: {bad:?}");
+}
+
+/// R-70 (W-FIT-1): the window opens at a size a 1280x720 monitor holds.
+#[test]
+fn moh_w_fit_1_window_prefers_a_1280x720_monitor() {
+    let (app, _c) = rig();
+    assert!(
+        app.get_window_preferred_width() <= 1280.0 && app.get_window_preferred_height() <= 720.0,
+        "the window opens {}x{}",
+        app.get_window_preferred_width(),
+        app.get_window_preferred_height()
+    );
+    assert!(app.get_window_min_width() <= 1280.0);
+}
+
+/// R-70 (W-FIT-1): Start.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_start() {
+    let (app, _c) = rig();
+    assert_fits(&app, "Start");
+}
+
+/// R-70 (W-FIT-1): create step 1.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_step1() {
+    let (app, _c) = open_create();
+    assert_fits(&app, "step 1");
+}
+
+/// R-70 (W-FIT-1): create step 4.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_step4() {
+    let (app, _c) = at_step_4();
+    assert_fits(&app, "step 4");
+}
+
+/// R-70 (W-FIT-1): A8, the result check.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_a8() {
+    let (app, _create, _path, _g) = crate::w2_sitting_wiring::preset_at_check();
+    assert_fits(&app, "A8");
+}
+
+/// R-70 (W-FIT-1): A10, the kits, then A9, step 6.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_a10_and_a9() {
+    let (app, _create, _path, _g) = crate::w2_sitting_wiring::imported_preset();
+    assert_fits(&app, "A10");
+    // Continue is below the fold of a 720-high window (the page scrolls): press it tall.
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    pump_hard(&app);
+    at_a9(&app);
+    assert_fits(&app, "A9");
+}
+
+/// R-70 (W-FIT-1): the wallet page.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_wallet() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    assert_fits(&app, "dashboard");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    assert_fits(&app, "wallet page");
+}
+
+/// R-70 (W-FIT-1): Receive, with its address shown.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_receive() {
+    use crate::balance_behaviour::receive_paid_zero;
+    let walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    let (app, _a0, _a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert_fits(&app, "Receive");
+}
+
+/// The modal's box and the buttons of its own, as rectangles.
+fn modal_buttons(app: &AppWindow) -> (Vec<String>, usize) {
+    let dialog = ElementHandle::find_by_element_id(app, "Modal::dialog")
+        .next()
+        .expect("a modal is open");
+    let (p, s) = (dialog.absolute_position(), dialog.size());
+    let ours = [
+        "View as text",
+        "View diagram",
+        "These values are right",
+        "Back to seeds",
+        "Approve and start the sitting",
+    ];
+    let mine: Vec<_> = buttons_of(app)
+        .into_iter()
+        .filter(|b| ours.contains(&b.0.as_str()))
+        .collect();
+    let bad = mine
+        .iter()
+        .filter(|&&(_, x, y, w, h)| {
+            x < p.x - 0.5
+                || y < p.y - 0.5
+                || x + w > p.x + s.width + 0.5
+                || y + h > p.y + s.height + 0.5
+        })
+        .map(|(l, x, y, w, h)| {
+            format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0} outside the box {p:?} {s:?}")
+        })
+        .collect();
+    (bad, mine.len())
+}
+
+/// R-69 (W-LAYOUT-1): at 1280x720 the "Before your sitting" modal's buttons lie inside its box
+/// and the window, with a synced node's tip.
+#[test]
+fn moh_w_layout_1_modal_buttons_inside_the_box() {
+    let dir = scratch_dir("w_layout_node");
+    let (app, _create) = at_step_4_in(&dir);
+    let _ = open_a6(&app);
+    fit_1280x720(&app);
+    let (bad, n) = modal_buttons(&app);
+    assert!(n >= 3, "the modal's buttons are visible ({n})");
+    assert!(bad.is_empty(), "{bad:?}");
+    assert!(outside(&app, ALL).is_empty(), "{:?}", outside(&app, ALL));
+}
+
+/// R-69 (W-LAYOUT-1): the same with no node, a typed height that does not fit its date (the
+/// tallest state of the page: line, "These values are right" and the More line).
+#[test]
+fn moh_w_layout_1_modal_buttons_inside_the_box_typed_misfit() {
+    let dir = scratch_dir("w_layout_typed");
+    let sc = script();
+    let (app, _create) = at_step_4_core(&dir, sc.clone());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    let b = open_a6(&app);
+    b.set_a6_height("92,700".into());
+    b.invoke_a6_edited();
+    fit_1280x720(&app);
+    assert!(b.get_a6_confirmable(), "the tallest state shows");
+    let (bad, n) = modal_buttons(&app);
+    assert!(n >= 4, "the modal's buttons are visible ({n})");
+    assert!(bad.is_empty(), "{bad:?}");
+    assert!(outside(&app, ALL).is_empty(), "{:?}", outside(&app, ALL));
+}
+
+/// The longest run of ASCII digits in `s`.
+fn digit_run(s: &str) -> usize {
+    let (mut best, mut cur) = (0, 0);
+    for c in s.chars() {
+        cur = if c.is_ascii_digit() { cur + 1 } else { 0 };
+        best = best.max(cur);
+    }
+    best
+}
+
+/// Every text on screen has no run of 9 or more digits (a Unix time is 10) and no "Unix".
+fn no_unix_time_on_screen(app: &AppWindow) {
+    for t in common::text_items(app.window()) {
+        let s = t.text.to_string();
+        assert!(
+            digit_run(&s) < 9,
+            "a Unix-time-sized number is shown: {s:?}"
+        );
+        assert!(!s.to_lowercase().contains("unix"), "Unix is named: {s:?}");
+        assert!(
+            !s.to_lowercase().contains("median"),
+            "a median time is named: {s:?}"
+        );
+    }
+}
+
+/// R-67 (W-UNIX-1, rewalk 1): the approve route (with the node) shows no Unix time, and the
+/// sources that build its texts never name Unix seconds. The old field's dead block is gone.
+#[test]
+fn moh_w_unix_1_approve_route_shows_no_unix_time() {
+    let dir = scratch_dir("w_unix_node");
+    let (app, _create) = at_step_4_in(&dir);
+    let _b = open_a6(&app);
+    no_unix_time_on_screen(&app);
+    for (name, src) in [
+        ("create.slint", include_str!("../ui/round/create.slint")),
+        ("sitting.rs", include_str!("../src/create_round/sitting.rs")),
+    ] {
+        assert!(!src.contains("Unix"), "{name} still names Unix");
+        assert!(
+            !src.contains("median block time"),
+            "{name} still asks a median block time"
+        );
+    }
+}
+
+/// R-67 (W-UNIX-1): the same with no node (the typed route).
+#[test]
+fn moh_w_unix_1_approve_route_shows_no_unix_time_typed() {
+    let dir = scratch_dir("w_unix_typed");
+    let sc = script();
+    let (app, _create) = at_step_4_core(&dir, sc.clone());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    let b = open_a6(&app);
+    no_unix_time_on_screen(&app);
+    // Review walkfix1 s2 M1: the two holder strings of create_round/sitting.rs are pinned (a
+    // reversion to "median time" wording or a Unix number must fail here).
+    assert!(
+        common::shows_line(
+            &app,
+            "A synced Bitcoin node is unavailable. You will need a trusted block height and date for this network."
+        ),
+        "the no-node warning is on screen"
+    );
+    b.invoke_review_offline("".into(), "".into());
+    settle(&app);
+    assert_eq!(
+        b.get_offline_message().as_str(),
+        "Enter the Bitcoin block height and date for this network.",
+        "the no-height message"
+    );
+    no_unix_time_on_screen(&app);
+    b.set_a6_height("324700".into());
+    b.invoke_a6_edited();
+    settle(&app);
+    no_unix_time_on_screen(&app);
+}
+
+/// R-71 (W-A8-1, rewalk 1): a result delivered on this very computer still shows the result check
+/// (four groups of four hex digits) and waits for "The result check matches" before the wallet
+/// is made; the same-machine skip no longer applies to the owner-heir route.
+#[test]
+fn moh_w_a8_1_result_check_shown_on_every_import() {
+    let (app, _guards) = crate::w2_sitting_wiring::preset_delivered_here();
+    let b = app.global::<CreateBridge>();
+    assert!(
+        has_label(&app, "The result check matches"),
+        "the check is shown on the same computer"
+    );
+    assert!(
+        !b.get_minted(),
+        "nothing is made before the holder presses it"
+    );
+    let c = b.get_result_check().to_string();
+    let groups: Vec<&str> = c.split(' ').collect();
+    assert_eq!(groups.len(), 4, "{c}");
+    assert!(
+        groups
+            .iter()
+            .all(|g| g.len() == 4 && g.chars().all(|ch| ch.is_ascii_hexdigit())),
+        "{c}"
+    );
+}
+
+/// R-73 (W-DASH-1, rewalk 1): an owner-heir wallet's dashboard has no Map / Cards / Register /
+/// Guided buttons and no "Dashboard view" label; the buttons come back when the wallet is not an
+/// owner-heir one (the other presets keep them).
+#[test]
+fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": []})).unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    pump_hard(&app);
+    assert!(app.global::<mr_gui::ui::Theme>().get_owner_heir());
+    let shown = |app: &AppWindow| {
+        ["Map", "Cards", "Register", "Guided"]
+            .iter()
+            .filter(|l| has_label(app, l))
+            .count()
+            + usize::from(has_label(app, "Dashboard view"))
+    };
+    assert_eq!(shown(&app), 0, "an owner-heir dashboard has one view");
+    app.global::<mr_gui::ui::Theme>().set_owner_heir(false);
+    pump_hard(&app);
+    assert_eq!(shown(&app), 4, "the other presets keep the four views");
+}
+
+/// R-74 (W-RCV-1, rewalk 1): while E18 holds Receive off on a wallet this window's Create just
+/// made, the line beside it (header and wallet page) and the button's own reason say what to do,
+/// and a "Kits" button sits beside it and opens the Kits page itself (review walkfix1 s1 I2).
+#[cfg(unix)]
+#[test]
+fn moh_w_rcv_1_receive_off_says_what_to_do() {
+    let (app, _create, _restore, _guards) =
+        crate::scp_create_finish::finished_owner_heir_dashboard();
+    pump_hard(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled());
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_RECEIVE_LINE);
+    assert!(
+        common::shows_line(&app, E18_RECEIVE_LINE),
+        "the line is on screen"
+    );
+    assert!(b.get_receive_needs_kits());
+    assert!(has_label(&app, "Kits"), "a Kits button sits beside Receive");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    let first = app
+        .global::<ShellBridge>()
+        .get_wallet_controls()
+        .row_data(0)
+        .expect("controls");
+    assert_eq!(first.line.as_str(), E18_RECEIVE_LINE);
+    assert!(
+        common::shows_line(&app, E18_RECEIVE_LINE),
+        "the wallet page shows it"
+    );
+    assert!(has_label(&app, "Kits"), "the wallet page has a Kits button");
+    by_label(&app, "Kits").invoke_accessible_default_action();
+    pump_hard(&app);
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::CreateSetup);
+    assert!(
+        app.global::<CreateBridge>().get_kits_open(),
+        "the Kits button opens the Kits page, not a new Create"
+    );
+}
+
+/// The line beside Receive on a wallet opened from its saved file (no Create of this window
+/// holds it): it names the way to a Kits page, and no "Kits" button is offered.
+const E18_SAVED_LINE: &str = "Receive turns on when one kit's wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits.";
+
+/// R-77 (W-RCV-1, review walkfix1 s1 I2): a wallet opened from its saved file shows the saved-work
+/// line and no "Kits" button (that button would start a new Create at step 1), on the dashboard
+/// and on the wallet page.
+#[test]
+fn moh_w_rcv_1_saved_wallet_names_the_path_and_has_no_kits_button() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    pump_hard(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled());
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
+    assert!(!b.get_receive_needs_kits());
+    assert!(!has_label(&app, "Kits"), "no Kits button on the dashboard");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    let first = app
+        .global::<ShellBridge>()
+        .get_wallet_controls()
+        .row_data(0)
+        .expect("controls");
+    assert_eq!(first.line.as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
+    assert!(
+        !has_label(&app, "Kits"),
+        "no Kits button on the wallet page"
+    );
+}
+
+/// R-79 (W-RCV-1, review walkfix1 s1 M2): when the Create handle is busy the gate fails closed
+/// with the neutral line, which names no Kits button (any wallet can meet it).
+#[test]
+fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let card = ["any card".to_owned()];
+    let busy = create.with_model(&app, |_| create.receive_gate(&card));
+    let (off, line) = busy.expect("fails closed");
+    assert!(off, "Receive stays off");
+    assert!(!line.contains("Open Kits"), "{line}");
+    assert!(
+        line.starts_with("No kit page is made and checked yet"),
+        "{line}"
+    );
+}
+
+/// R-82 (W-RCV-1, review walkfix1 s2 M2): the Create session's gate for the card it holds says
+/// E18's line that names Kits while no kit page is made and checked.
+#[test]
+fn moh_w_rcv_1_create_session_gate_names_kits() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let card = create.with_model(&app, |m| {
+        m.finish_source().expect("the import made the card").card
+    });
+    let gate = create.with_model(&app, |m| m.receive_gate_for(&card));
+    assert_eq!(gate, Some((true, E18_RECEIVE_LINE.to_owned())));
+}
+
+/// R-80 (W-RCV-1, review walkfix1 s1 I3): the pointer on the disabled Receive shows its tip, on
+/// the dashboard header and on the wallet page (the button's own touch area took the hover).
+#[test]
+fn moh_w_rcv_1_tooltip_shows_when_the_pointer_is_on_the_disabled_receive() {
+    use slint::platform::WindowEvent;
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    fit_1280x720(&app);
+    let tip = app
+        .global::<mr_gui::ui::BalanceBridge>()
+        .get_header_receive_needs()
+        .to_string();
+    let count = |app: &AppWindow| {
+        common::text_items(app.window())
+            .into_iter()
+            .filter(|t| t.text.as_str() == tip)
+            .count()
+    };
+    let hover = |app: &AppWindow, where_: &str| {
+        let before = count(app);
+        let (x, y, w, h) = buttons_of(app)
+            .into_iter()
+            .find(|b| b.0 == "Receive")
+            .map(|b| (b.1, b.2, b.3, b.4))
+            .unwrap_or_else(|| panic!("{where_}: no Receive button"));
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(x + w / 2.0, y + h / 2.0),
+        });
+        pump_hard(app);
+        let after = count(app);
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(1.0, 1.0),
+        });
+        pump_hard(app);
+        assert!(
+            after > before,
+            "{where_}: the tip does not show on hover ({before} -> {after})"
+        );
+    };
+    hover(&app, "dashboard header");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    hover(&app, "wallet page");
+}
+
+/// R-81 (W-RCV-1 control for R-80): the pointer still presses an ENABLED Receive.
+#[test]
+fn moh_w_rcv_1_enabled_receive_still_takes_a_pointer_click() {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "made and checked",
+         "packed": true, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    fit_1280x720(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(b.get_header_receive_enabled(), "Receive is on");
+    let (_, x, y, w, h) = buttons_of(&app)
+        .into_iter()
+        .find(|b| b.0 == "Receive")
+        .expect("Receive");
+    let at = slint::LogicalPosition::new(x + w / 2.0, y + h / 2.0);
+    let before = (app.global::<ShellBridge>().get_route(), b.get_picker_open());
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: at });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    pump_hard(&app);
+    let after = (app.global::<ShellBridge>().get_route(), b.get_picker_open());
+    assert_ne!(before, after, "the click did nothing");
+}
+
+/// R-72 (W-A9-1, rewalk 1): after A8 the Kits page is showing, and its first instruction line
+/// names one next action (no "now or on any later day" list of three); step 6's likewise.
+#[test]
+fn moh_w_a9_1_kits_open_first_with_one_instruction() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_kits_open(), "the Kits page opens first after A8");
+    let a10 = b.get_kits_instruction().to_string();
+    assert_eq!(
+        a10,
+        "Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day."
+    );
+    assert!(!a10.contains("any later day:"), "{a10}");
+    assert!(common::shows_line(&app, &a10), "the line is on screen");
+    at_a9(&app);
+    let a9 = common::text_items(app.window())
+        .into_iter()
+        .map(|t| t.text.to_string())
+        .find(|t| t.starts_with("Press Create the wallet"))
+        .expect("A9's instruction");
+    assert_eq!(
+        a9,
+        "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."
+    );
 }

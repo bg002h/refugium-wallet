@@ -864,6 +864,13 @@ component ReceiveCard inherits Card {
                 color: Theme.text-muted;
                 wrap: word-wrap;
             }
+            if ShellBridge.wallet-controls.length > 0 && !root.receive-on && BalanceBridge.receive-needs-kits: HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: "Kits";
+                    clicked => { BalanceBridge.open-kits(); }
+                }
+            }
             // Canvas Q10 (boards win): "Open Epoch <D>" and the hands-out line stand here, under the
             // Receive off reason.
             if ShellBridge.wallet-controls.length > 0 && ShellBridge.wallet-controls[0].open-label != "": HorizontalLayout {
@@ -1043,15 +1050,19 @@ export component WalletScreen inherits RoundPage {
                 if ShellBridge.wallet-controls.length > 1: HorizontalLayout {
                     alignment: end;
                     spacing: Theme.sp-12;
-                    WizButton {
-                        max-height: Theme.min-target;
-                        fit-label: true;
-                        label: ShellBridge.wallet-controls[0].label;
-                        // No glyph at the minimum width: the two buttons then fit the window.
-                        icon: root.compact ? "" : "M12 4v12 M6 10l6 6 6-6 M5 20h14";
-                        enabled: ShellBridge.wallet-controls[0].enabled;
-                        reason: ShellBridge.wallet-controls[0].line;
-                        clicked => { root.go-receive(); }
+                    HoverTip {
+                        tip: ShellBridge.wallet-controls[0].enabled ? "" : ShellBridge.wallet-controls[0].line;
+                        tip-width: 340px;
+                        WizButton {
+                            max-height: Theme.min-target;
+                            fit-label: true;
+                            label: ShellBridge.wallet-controls[0].label;
+                            // No glyph at the minimum width: the two buttons then fit the window.
+                            icon: root.compact ? "" : "M12 4v12 M6 10l6 6 6-6 M5 20h14";
+                            enabled: ShellBridge.wallet-controls[0].enabled;
+                            reason: ShellBridge.wallet-controls[0].line;
+                            clicked => { root.go-receive(); }
+                        }
                     }
                     WizButton {
                         max-height: Theme.min-target;

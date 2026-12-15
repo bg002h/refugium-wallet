@@ -17,6 +17,10 @@ export component Modal inherits Rectangle {
     // The dialog's preferred and maximum width (the explainer's three panels are wider).
     in property <bool> anchor-top: false;
     in property <length> box-width: 720px;
+    // The box's inner padding and the gap between its parts (rewalk 1, W-LAYOUT-1: the sitting
+    // guide's box is tighter than the others').
+    in property <length> pad: Theme.sp-24;
+    in property <length> gap: Theme.sp-14;
     // Esc.
     callback cancel();
     // Tab left the last control: the first control takes the focus.
@@ -62,8 +66,8 @@ export component Modal inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.control-edge;
                     VerticalLayout {
-                        padding: Theme.sp-24;
-                        spacing: Theme.sp-14;
+                        padding: root.pad;
+                        spacing: root.gap;
                         @children
                     }
                 }

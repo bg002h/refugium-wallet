@@ -271,6 +271,14 @@ pub fn install(
             }
         }
     });
+    // Rewalk 1 (W-RCV-1): the "Kits" button beside a Receive that E18 holds off.
+    let w = app.as_weak();
+    b.on_open_kits(move || {
+        let Some(app) = w.upgrade() else { return };
+        app.global::<crate::ui::ShellBridge>()
+            .invoke_navigate(crate::ui::Route::CreateSetup);
+        app.global::<crate::ui::CreateBridge>().invoke_kits_show();
+    });
     // The header's Receive (SP-9): the picker, or wallet (0, d(0)) with Receive pressed.
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_receive(move || {
@@ -1467,6 +1475,8 @@ fn refresh(app: &AppWindow, c: &Shared) {
             b.set_elapsed(strings(&v.elapsed));
             b.set_has_sums(v.sums.is_some());
             let card = r.card_values();
+            app.global::<crate::ui::Theme>()
+                .set_owner_heir(r.is_owner_heir());
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
@@ -1500,6 +1510,10 @@ fn refresh(app: &AppWindow, c: &Shared) {
                     .map(|(_, l)| l.as_str())
                     .unwrap_or_default()
                     .into(),
+            );
+            // Only a wallet this window's Create holds gets the "Kits" button (review walkfix1 s1 I2).
+            b.set_receive_needs_kits(
+                matches!(&gated, Some((true, line)) if refugium_view::create::k2::line_offers_kits(line)),
             );
             b.set_header_receive_needs(
                 gated

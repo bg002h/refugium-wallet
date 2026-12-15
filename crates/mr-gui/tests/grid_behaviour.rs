@@ -554,7 +554,7 @@ fn grp_label_card() {
 fn grp_cell_faces() {
     let app = dashboard_at(1440.0);
     three(&app);
-    press(&app, "Cards");
+    show_view(&app, "Cards");
     let t = texts(&app);
     let rows = app.global::<GridBridge>().get_rows();
     assert!(rows.row_count() > 0);
@@ -3542,7 +3542,8 @@ fn dashboard_views_share_the_reordered_grid() {
         })
         .collect::<Vec<_>>();
     for view in ["Register", "Guided", "Cards", "Map"] {
-        press(&app, view);
+        // The owner-heir test wallet has no switcher (rewalk 1, W-DASH-1): choose the view directly.
+        show_view(&app, view);
         assert_eq!(app.global::<mr_gui::ui::Theme>().get_dashboard_view(), view);
         assert_eq!(row_names(&app), names);
         let after = g
@@ -3557,7 +3558,7 @@ fn dashboard_views_share_the_reordered_grid() {
             .collect::<Vec<_>>();
         assert_eq!(after, before);
     }
-    press(&app, "Cards");
+    show_view(&app, "Cards");
     mr_gui::app_settings::reset();
     assert_eq!(mr_gui::app_settings::appearance().0, "Cards");
 }
@@ -3566,7 +3567,7 @@ fn dashboard_views_share_the_reordered_grid() {
 fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
     let app = dashboard_at(1440.0);
     three(&app);
-    press(&app, "Register");
+    show_view(&app, "Register");
     pump_until(&app, "register", |_| true);
     let g = bridge(&app);
     let rows: Vec<_> = g.get_rows().iter().collect();
@@ -3578,7 +3579,7 @@ fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
     assert!((a.x - b.x).abs() < 1.0 && a.y < b.y);
     assert!(common::shows_line(&app, "Column totals"));
     assert!(common::shows_line(&app, "ACROSS ALL REFUGES"));
-    press(&app, "Cards");
+    show_view(&app, "Cards");
     pump_until(&app, "cards", |_| true);
     assert!(common::shows_line(&app, "Epoch totals"));
     let card_a = button(&epoch.name).absolute_position();
@@ -3594,7 +3595,7 @@ fn register_aligns_wallets_by_epoch_and_cards_open_the_same_wallet() {
 fn register_select_then_open_uses_the_highlighted_posting() {
     let app = dashboard_at(1440.);
     three(&app);
-    press(&app, "Register");
+    show_view(&app, "Register");
     let g = bridge(&app);
     let row = g.get_rows().row_data(1).unwrap();
     let peer = row.cells.iter().find(|cell| cell.e == 1).unwrap();
@@ -3673,8 +3674,8 @@ fn guided_returns_to_the_flagged_wallet_shortcut() {
         }
         panic!("could not reach {prefix}");
     };
-    tab_to("Guided");
-    common::enter(app.window());
+    // The owner-heir test wallet has no switcher (rewalk 1, W-DASH-1): choose the view directly.
+    show_view(&app, "Guided");
     tab_to("Alpha · ");
     let shortcut = focused(&app).unwrap();
     common::enter(app.window());
@@ -4182,6 +4183,9 @@ fn dashvis_move_soon_shield_ground_is_dark_on_paper() {
 #[test]
 fn dashvis_hidden_edge_bar_leaves_no_band() {
     let app = dashboard_at(1440.0);
+    // The switcher is the subject, and the owner-heir test wallet has none (rewalk 1, W-DASH-1).
+    app.global::<mr_gui::ui::Theme>().set_owner_heir(false);
+    pump_until(&app, "the switcher", |_| true);
     let map = by_role(&app, AccessibleRole::Button, "Map, selected")
         .or_else(|| by_role(&app, AccessibleRole::Button, "Map"))
         .expect("the Map button");

@@ -163,7 +163,7 @@ fn steps(
                 FIRST_ADDRESS_TOO_CLOSE,
                 &[
                     ("<H>", &tip.blocks.to_string()),
-                    ("<T>", &tip.mediantime.to_string()),
+                    ("<date>", &super::approve::human_date(tip.mediantime)),
                 ],
             )));
         }

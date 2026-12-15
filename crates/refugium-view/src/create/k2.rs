@@ -8,6 +8,22 @@ use super::a10::{PUBLIC_CHECKED, PUBLIC_MADE, PUBLIC_NOT_MADE, PUBLIC_NOT_READ_B
 pub const E18_LINE: &str =
     "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
 
+/// Rewalk 1 (W-RCV-1): the line beside "Receive" while E18 holds it off, and the button's tip.
+pub const E18_RECEIVE_LINE: &str =
+    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
+
+/// Rewalk 1 fold (review walkfix1 s1 I2): the same line beside "Receive" on a wallet opened from
+/// its saved file, where this window's Create does not hold the card and "Kits" would start a
+/// new Create. It names the way to a Kits page instead.
+pub const E18_SAVED_RECEIVE_LINE: &str = "Receive turns on when one kit's wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits.";
+
+/// Whether the line beside "Receive" is the one that names the "Kits" button (only a wallet this
+/// window's Create holds gets the button).
+#[must_use]
+pub fn line_offers_kits(line: &str) -> bool {
+    line == E18_RECEIVE_LINE
+}
+
 /// K2's reminder while E18 holds (W-27).
 pub const K2_RECEIVE_OFF: &str =
     "Receive stays off until one kit's wallet restore page is made and checked.";
@@ -109,7 +125,10 @@ impl CreateModel {
             return None;
         }
         let line = self.kit_page_line()?;
-        Some((self.e18_holds(), line.to_owned()))
+        if self.e18_holds() {
+            return Some((true, E18_RECEIVE_LINE.to_owned()));
+        }
+        Some((false, line.to_owned()))
     }
 
     /// "Check the page" on kit `kit`: open its checklist from the page's strings.

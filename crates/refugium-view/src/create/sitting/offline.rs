@@ -515,7 +515,7 @@ impl CreateModel {
             || r.tip.mediantime == 0
             || u32::try_from(r.tip.mediantime).is_err()
         {
-            return Err("Enter a valid chain height and median block time in Unix seconds.".into());
+            return Err("Enter a valid block height and date for this network.".into());
         }
         let bytes = self.exported_plan().ok_or(INVALID)?;
         if let Some(existing) = self.retained_offline_approval() {
@@ -1483,8 +1483,11 @@ impl CreateModel {
             .network;
         check_sitting_receipt(packet, &file["receipt"], &network)?;
         let (banner, skipped) = Self::banner_of(&file["receipt"]);
-        let here =
-            at_return_path && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
+        // Rewalk 1 (W-A8-1): the owner-heir route always shows the result check, also for a result
+        // delivered on this computer; the same-machine skip stays for the other presets.
+        let here = !self.moh_route()
+            && at_return_path
+            && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());

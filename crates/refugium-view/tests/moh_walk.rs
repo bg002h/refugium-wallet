@@ -352,3 +352,61 @@ fn moh_w1_brought_seed_keeps_todays_text() {
         "a seed made in the sitting keeps the page line"
     );
 }
+
+/// R-68 (W-UNIX-1 sweep, rewalk 1): the refusal for a bad chain reference and the "first deadline
+/// is too close" line name a date, never a Unix time (Brian's standing rule, 2026-12-13).
+#[test]
+fn moh_w_unix_1_sweep_texts_show_dates() {
+    use refugium_node::node::Tip;
+    use refugium_view::create::sitting::ChainRef;
+    use refugium_view::create::texts::FIRST_ADDRESS_TOO_CLOSE;
+    let m = refugium_view::create::CreateModel::new();
+    let err = m
+        .preview_offline_chain(&ChainRef {
+            tip: Tip {
+                blocks: 1,
+                mediantime: 0,
+            },
+            node: None,
+            typing_confirmed: false,
+        })
+        .unwrap_err();
+    assert!(!err.to_lowercase().contains("unix"), "{err}");
+    assert!(err.contains("date"), "{err}");
+    assert!(
+        !FIRST_ADDRESS_TOO_CLOSE.contains("<T>"),
+        "a raw time is filled in"
+    );
+    assert!(FIRST_ADDRESS_TOO_CLOSE.contains("<date>"));
+    assert!(!FIRST_ADDRESS_TOO_CLOSE.contains("median time"));
+}
+
+/// R-75 (W-DASH-1, rewalk 1 fold, review walkfix1 s1 I1 and s2 I1): the wallet Create's finish
+/// holds is an owner-heir wallet too (its dashboard has no view switcher); a restored one and a
+/// held one answer alike, and a held card of another shape is not one.
+#[test]
+fn moh_w_dash_1_held_owner_heir_wallet_is_owner_heir() {
+    use refugium_node::node::Network;
+    use refugium_view::restore::{HeldInputs, RestoreModel};
+    let _ = Network::signet().bind_session();
+    let held = |card: &str| {
+        let mut m = RestoreModel::new();
+        m.hold(HeldInputs {
+            card: vec![card.to_owned()],
+            digest: String::new(),
+            plates: vec![],
+            seat_checks: vec![],
+            born: None,
+        });
+        assert!(m.held());
+        m
+    };
+    assert!(held(RCARD).is_owner_heir(), "a held owner-heir wallet");
+    let mut restored = RestoreModel::new();
+    let _ = restored.edit_card(RCARD);
+    assert!(!restored.held() && restored.is_owner_heir());
+    assert!(
+        held(RCARD).device_setup().is_none(),
+        "a held wallet has no device setup (its own held() exclusion stays)"
+    );
+}

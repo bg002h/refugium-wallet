@@ -687,7 +687,7 @@ impl Walk {
     /// A9's instruction (spec 3.3) for an owner-heir wallet, else OP-2's intro.
     pub fn devices_intro(&self) -> String {
         if self.is_moh() {
-            return "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices.".to_owned();
+            return "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.".to_owned();
         }
         self.devices_more()
     }

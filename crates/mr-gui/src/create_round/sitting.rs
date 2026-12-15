@@ -196,7 +196,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
             .map(|(blocks, mediantime)| refugium_node::node::Tip { blocks, mediantime });
         let confirmed = typed.is_some_and(|t| ctl.sit.typing_confirmed == Some((t.blocks, t.mediantime)));
         let preview = typed
-            .ok_or_else(|| "Enter the Bitcoin block height and median block time for this network.".to_owned())
+            .ok_or_else(|| "Enter the Bitcoin block height and date for this network.".to_owned())
             .and_then(|tip| {
                 ctl.model.preview_offline_chain(&refugium_view::create::sitting::ChainRef {
                     tip,
@@ -656,7 +656,7 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         bridge.set_offline_review("".into());
         bridge.set_offline_message("".into());
         drop(ctl);
-        // MOH A6 (D11): the Approve page for every Create, Build my own too; no Unix-seconds field.
+        // MOH A6 (D11): the Approve page for every Create, Build my own too; the old raw-time field is gone.
         set_a6_page(app, c, true);
         app.global::<CreateBridge>().set_sitting_guide_open(true);
     }
@@ -1255,7 +1255,7 @@ pub(super) fn draw(
     b.set_sitting_warning(
         section
             .as_ref()
-            .and_then(|s| s.warning.as_ref().map(|_| "A synced Bitcoin node is unavailable. You will need a trusted block height and chain median time past for this network.".to_string()))
+            .and_then(|s| s.warning.as_ref().map(|_| "A synced Bitcoin node is unavailable. You will need a trusted block height and date for this network.".to_string()))
             .unwrap_or_default()
             .into(),
     );
