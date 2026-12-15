@@ -1759,3 +1759,25 @@ fn moh_w_a8_1_result_check_shown_on_every_import() {
         "{c}"
     );
 }
+
+/// R-73 (W-DASH-1, rewalk 1): an owner-heir wallet's dashboard has no Map / Cards / Register /
+/// Guided buttons and no "Dashboard view" label; the buttons come back when the wallet is not an
+/// owner-heir one (the other presets keep them).
+#[test]
+fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": []})).unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    pump_hard(&app);
+    assert!(app.global::<mr_gui::ui::Theme>().get_owner_heir());
+    let shown = |app: &AppWindow| {
+        ["Map", "Cards", "Register", "Guided"]
+            .iter()
+            .filter(|l| has_label(app, l))
+            .count()
+            + usize::from(has_label(app, "Dashboard view"))
+    };
+    assert_eq!(shown(&app), 0, "an owner-heir dashboard has one view");
+    app.global::<mr_gui::ui::Theme>().set_owner_heir(false);
+    pump_hard(&app);
+    assert_eq!(shown(&app), 4, "the other presets keep the four views");
+}
