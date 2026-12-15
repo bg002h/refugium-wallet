@@ -352,63 +352,26 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
                 found.append(w)
         return found
 
-    def folder(self):
-        # Production rfd uses the desktop picker; the test host provides zenity or a portal.
-        self.press("Choose the sitting folder")
-        win = self.wait(
-            lambda: self.windows("zenity|Select a folder|Choose.*folder|Open Folder") or self.portal_picker(),
-            "folder picker",
-        )[-1]
-        self.tool("windowraise", win)
-        self.focus(win)
-        self.tool("key", "Alt+Home")
-        time.sleep(0.55)
-
-        def click_text(word):
-            import csv
-            import io
-
-            image = self.work / "test-picker.png"
-            subprocess.run(
-                ["import", "-silent", "-window", win, str(image)],
-                env=self.env,
-                check=True,
-                timeout=5,
-            )
-            tsv = self.command(
-                ["tesseract", str(image), "stdout", "--psm", "11", "tsv"]
-            )
-            matches = [
-                r
-                for r in csv.DictReader(io.StringIO(tsv), delimiter="\t")
-                if word in r["text"].lower()
+    def forward(self):
+        """Press the one enabled "Continue to ..." button of the step bar."""
+        found = []
+        for _ in range(60):
+            found = [
+                o for o in self.find("Continue to ", ("button",))
+                if o.get_state_set().contains(self.atspi.StateType.ENABLED)
             ]
-            if not matches:
-                return False
-            pos = matches[-1]
-            self.tool(
-                "mousemove",
-                "--window",
-                win,
-                str(int(pos["left"]) + int(pos["width"]) // 2),
-                str(int(pos["top"]) + int(pos["height"]) // 2),
-                "click",
-                "1",
-            )
-            return True
-
-        self.wait(
-            lambda: click_text("sittingfolder"), "test sitting folder in OS chooser", 8
-        )
-        self.wait(
-            lambda: click_text("select") or click_text("open") or click_text("ok") or self.press_exact("OK"),
-            "Select button in OS chooser",
-            8,
-        )
-        self.wait(lambda: win not in self.windows(".*"), "folder selection", 8)
-        self.focus(self.window)
+            if found:
+                break
+            time.sleep(0.2)
+        assert len(found) == 1, [o.get_name() for o in found]
+        assert found[0].do_action(0)
+        time.sleep(0.3)
 
     def begin(self, *, heir_height=None):
+        if heir_height is not None:
+            # The owner-heir preset passes step 3 by and its lock is fixed (A3): the mature drill
+            # has no editor for the heir's lock on this route. Open question in the report.
+            raise RuntimeError("the mature drill cannot set the heir's lock on the owner-heir route (A3 passes step 3 by)")
         self.wait(
             lambda: (
                 self.find("Create a Refugium", ("button",))
@@ -419,10 +382,9 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         if self.find("Back to start", ("button",)):
             self.press("Back to start")
         self.press("Create a Refugium")
-        # SH-1: a preset card adds its refuge and stays on Start (the list is not in the
-        # accessibility tree); Next waits for a refuge, so reaching People shows the add.
-        self.press("Owner and heir")
-        self.press("Continue to People and roles")
+        # A2: Owner and heir is already picked, so Continue is enabled at first view: no click on
+        # the card (T2).
+        self.forward()
 
         def name_fields():
             fields = self.find("Name", ("entry",))
@@ -431,101 +393,49 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         people = self.wait(name_fields, "two editable people")
         self.write(people[0], "Brian")
         self.write(people[1], "Liz")
-        self.press("Continue to Refuges")
-        self.wait(
-            lambda: self.find("Spending path 1") and self.find("Spending path 2"),
-            "both preset spending paths",
-        )
-        if heir_height is not None:
-            # Exercise the real preset editor. Only the visible-wallet drill
-            # uses a shorter deadline on its private regtest chain.
-            self.press("Edit spending path 2 of")
-            deadline = self.wait(
-                lambda: self.find("Earliest spending block at Origin", ("entry",)),
-                "heir deadline",
-            )[0]
-            self.write(deadline, str(heir_height))
-            self.press("Apply and close")
-            self.wait(lambda: not self.find("Apply and close", ("button",)), "saved deadline")
-        self.press("Continue to Seeds")
+        # A3: Continue passes step 3 by and shows step 4.
+        self.forward()
         assert not self.find("Continue to Check and mint", ("button",))
-        # SH-4: every seed starts drawn in the sitting. This drill's journey (offline-sitting-
-        # journey.py brian-liz) is about the root, so each seed is made "Grown from root 1". Only
-        # the pills in view are in the accessibility tree, so pick what shows, scroll, and again
-        # (picking the same make twice changes nothing).
-        for _ in range(4):
-            shown = len(self.find("Grown from root 1", ("page tab",)))
-            for i in range(shown):
-                pills = self.find("Grown from root 1", ("page tab",))
-                if i < len(pills):
-                    assert pills[i].do_action(0)
-                    time.sleep(0.3)
-            self.scroll()
-        self.scroll()
-        self.scroll()
+        self.wait(lambda: self.find("Grown from root 1", ("page tab", "radio button")), "step 4 rows")
+        # A4: both seeds start Grown from root 1 (no clicks), and Brought and Made elsewhere are
+        # not offered on this route.
+        grown = self.find("Grown from root 1", ("page tab", "radio button"))
+        assert grown, "no Grown from root 1 row"
+        for o in grown:
+            states = o.get_state_set()
+            assert states.contains(self.atspi.StateType.SELECTED) or states.contains(
+                self.atspi.StateType.CHECKED
+            ), "a seed row does not start Grown from root 1"
+        assert not self.find("Brought", ("page tab", "radio button"))
         assert not self.find("Key record for", ("entry",))
         assert not self.find("No other mr1", ("check box",))
-        self.folder()
-        self.press("Export the plan and start the sitting")
-        self.wait(lambda: self.find("Before your sitting"), "sitting review")
-        assert not self.find("Seed-only", ("button",))
-        assert self.find("median time past") and not self.find(
-            "No other mr1", ("check box",)
-        )
-        for _ in range(5):
-            if self.find("Block height", ("entry",)):
-                break
-            self.tool(
-                "mousemove",
-                "--window",
-                self.window,
-                "770",
-                "490",
-                "click",
-                "--repeat",
-                "6",
-                "--delay",
-                "30",
-                "5",
-            )
-            time.sleep(0.2)
-        self.write(
-            self.wait(lambda: self.find("Block height", ("entry",)), "block height")[0],
-            "1" if heir_height is not None else "200000",
-        )
-        self.write(self.find("Median block time", ("entry",))[0], "1700000000")
-
-        def diagram_shown():
-            return self.find("Seed family tree and public key connections")
-
-        assert diagram_shown(), "The sitting guide must open with the diagram"
-        self.press("Next")
-        self.wait(diagram_shown, "diagram during wallet approval")
-        self.press("View as text")
-        self.wait(
-            lambda: self.find("Your seeds, keys and refuges"), "text during approval"
-        )
-        assert not diagram_shown()
-        self.press("View diagram")
-        self.wait(diagram_shown, "restored diagram during approval")
-        self.press("Approve and start sitting")
-        # SH-5: with no save file open the save dialog opens first; the approval finishes
-        # (and the terminal opens) only after the save succeeds.
-        assert not (self.work / "helper-args.json").exists(), (
-            "the sitting launched before the Refugium was saved"
-        )
+        # A5: Export asks for the file first (no folder chooser). The sitting folder is
+        # `<file stem>-sitting` beside the file; a link to the test's directory stands in for it,
+        # so the approval and the result are where the Rust case reads them.
         destination = self.work / "gui-wallet"
+        (self.work / "gui-wallet-sitting").symlink_to(self.work, target_is_directory=True)
+        self.press("Export the plan and start the sitting")
         field = self.wait(
             lambda: self.find("Save to", ("entry",)), "Save this Refugium first dialog"
         )[0]
-        assert not (self.work / "helper-args.json").exists(), "launched before the save"
+        assert not (self.work / "helper-args.json").exists(), "the sitting launched before the save"
         self.write(field, str(destination))
         save = [o for o in self.find("Save", ("button",)) if o.get_name() == "Save"]
         assert save[-1].do_action(0)
         self.wait(
             lambda: destination.is_file() and not self.find("Save to", ("entry",)),
-            "saved approved draft",
+            "saved Refugium",
         )
+        # A6: no synced node here, so the height and the date are typed. The height fits the
+        # release checkpoint of its network (C1); regtest has none.
+        height, date = "324700", "2026-10-03"
+        self.write(
+            self.wait(lambda: self.find("Today's block height", ("entry",)), "block height")[0],
+            height,
+        )
+        self.write(self.wait(lambda: self.find("Today's date", ("entry",)), "date")[0], date)
+        assert not (self.work / "helper-args.json").exists(), "launched before the approval"
+        self.press("Approve and start the sitting")
         self.wait(
             lambda: (self.work / "helper-args.json").exists(), "GUI terminal launch"
         )
@@ -534,7 +444,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # card is already Minted and the check could not show.
         assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
         print(
-            "Actual GUI added Owner and heir on Start, named Brian and Liz, saved the Refugium and launched the approved sitting.",
+            "Actual GUI kept Owner and heir, named Brian and Liz, saved the Refugium, approved and launched the sitting.",
             flush=True,
         )
 
