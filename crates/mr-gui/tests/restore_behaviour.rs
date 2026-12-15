@@ -310,6 +310,7 @@ fn restore_rail_six_steps() {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     // Synced: step 1 is skipped; the rail shows six steps, each revisitable.
@@ -369,7 +370,8 @@ fn restore_rail_six_steps() {
         c.accessible_enabled().unwrap_or(false),
         "Continue enabled at Watching"
     );
-    assert_eq!(sc.calls().last(), Some(&Method::GetWalletInfo));
+    // The run's last call is the birth observation's (W14), after item 7's last `getwalletinfo`.
+    assert_eq!(sc.calls().last(), Some(&Method::GetBlockHeader));
 }
 
 /// A monotonic clock the test moves by hand ("Test seams", *Clocks*).
@@ -484,6 +486,7 @@ fn elapsed_display_redraw_no_call() {
             Method::GetWalletInfo,
             usable(if case.contains("item 7") { 2 } else { 0 }),
         );
+        common::observe_empty(&sc);
 
         let clock = TestClock::default();
         let app = AppWindow::new().unwrap();
@@ -655,6 +658,7 @@ fn rescan_ruling_offer_on_step6() {
         json!({ "start_height": 0, "stop_height": 324_700 }),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     press(&app, "Rescan the chain");
     settle(&app);
     assert_eq!(rescan_calls(&sc), 1, "exactly one rescan: {:?}", sc.calls());
@@ -955,6 +959,7 @@ fn restore_every_step_last_control_reachable() {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     for n in 1..=6 {
@@ -1017,6 +1022,7 @@ fn w3b_w3d_step6_says_what_next() {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);

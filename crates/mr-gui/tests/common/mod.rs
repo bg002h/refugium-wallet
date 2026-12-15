@@ -1016,7 +1016,10 @@ pub fn check_unless_auto(app: &mr_gui::ui::AppWindow) {
             break;
         }
     }
-    if !app.global::<mr_gui::ui::RestoreBridge>().get_watch_enabled() {
+    if !app
+        .global::<mr_gui::ui::RestoreBridge>()
+        .get_watch_enabled()
+    {
         if let Some(b) = ElementHandle::find_by_accessible_label(app, "Check")
             .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
         {
@@ -1028,14 +1031,45 @@ pub fn check_unless_auto(app: &mr_gui::ui::AppWindow) {
 /// The old route to the wallet-file screen (a run waiting at item 3), for the waiting-run tests.
 pub fn watch_screen(app: &mr_gui::ui::AppWindow) {
     use slint::ComponentHandle;
-    app.global::<mr_gui::ui::RestoreBridge>().invoke_watch_screen();
+    app.global::<mr_gui::ui::RestoreBridge>()
+        .invoke_watch_screen();
+}
+
+/// MOH 5.3: the birth observation at the end of a first scan that started at the floor: the tip,
+/// no transaction, the block T - 144 that dates the birth it rolls to.
+pub fn observe_empty(sc: &refugium_node::fake::ScriptedCore) {
+    use refugium_node::core::Method;
+    sc.reply(Method::GetBlockchainInfo, serde_json::json!({
+        "chain": "signet", "blocks": 324_700u64, "headers": 324_700u64, "time": 1_790_985_704u64,
+        "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        "signet_challenge": "512103ad",
+    }));
+    sc.reply(
+        Method::ListSinceBlock,
+        serde_json::json!({
+            "transactions": [], "removed": [], "lastblock": format!("{:064x}", 324_700),
+        }),
+    );
+    sc.reply(
+        Method::GetBlockHash,
+        serde_json::json!(format!("{:064x}", 324_556)),
+    );
+    sc.reply(
+        Method::GetBlockHeader,
+        serde_json::json!({
+            "height": 324_556u64, "mediantime": 1_790_985_704u64 - 144 * 600,
+        }),
+    );
 }
 
 /// MOH R4: a restore's first import with no birth and no month starts at the network's floor
 /// (signet 300,000; the scripted tips are above it): the one block asked for its median time.
 pub fn start_block(sc: &refugium_node::fake::ScriptedCore) {
     use refugium_node::core::Method;
-    sc.reply(Method::GetBlockHash, serde_json::json!(format!("{:064x}", 300_000)));
+    sc.reply(
+        Method::GetBlockHash,
+        serde_json::json!(format!("{:064x}", 300_000)),
+    );
     sc.reply(
         Method::GetBlockHeader,
         serde_json::json!({ "height": 300_000, "mediantime": 1_790_985_704u64 - 24_700 * 600 }),

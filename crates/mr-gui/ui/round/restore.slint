@@ -162,6 +162,11 @@ export global RestoreBridge {
     in property <int> month;
     in property <string> year;
     callback set-month(int, string);
+    // MOH 5.3: the missing-payments line (empty when it does not stand) and its buttons.
+    in property <string> missing-line;
+    in property <string> missing-scan-label;
+    callback missing-scan-again();
+    callback missing-nothing();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
     // The flow's own Back (rows E2 and E3).
@@ -543,6 +548,27 @@ component Step6 inherits VerticalLayout {
             color: Theme.text;
         }
         for e in RestoreBridge.s6-elapsed: Muted { text: e; }
+        if RestoreBridge.missing-line != "": VerticalLayout {
+            spacing: Theme.sp-8;
+            SelectableText {
+                text: RestoreBridge.missing-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            HorizontalLayout {
+                spacing: Theme.sp-16;
+                alignment: start;
+                IceButton {
+                    label: RestoreBridge.missing-scan-label;
+                    clicked => { RestoreBridge.missing-scan-again(); }
+                }
+                IceButton {
+                    label: "Nothing is missing";
+                    clicked => { RestoreBridge.missing-nothing(); }
+                }
+            }
+        }
         HorizontalLayout {
             spacing: Theme.sp-16;
             alignment: start;

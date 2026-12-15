@@ -1326,6 +1326,7 @@ fn w_a3_answered_question_ends_at_ready_note() {
         serde_json::Value::Array(descs.iter().map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(&rn));
+    common::observe_empty(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the wallet-file question", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2

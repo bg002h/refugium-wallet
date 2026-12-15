@@ -397,7 +397,8 @@ pub fn install(
             // MOH R4: A5's Save dialog first; the wallet is made once it saves.
             let held = app.global::<crate::ui::SaveLoadBridge>().get_save_open();
             if !held {
-                app.global::<crate::ui::SaveLoadBridge>().invoke_watch_save_first();
+                app.global::<crate::ui::SaveLoadBridge>()
+                    .invoke_watch_save_first();
             }
             refresh(&app, &c);
         }
@@ -408,6 +409,20 @@ pub fn install(
             if start_run(&app, &c, RestoreModel::begin_watch) {
                 c.borrow_mut().model.open_step(6);
             }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_missing_scan_again(move || {
+        if let Some(app) = w.upgrade() {
+            start_run(&app, &c, RestoreModel::begin_scan_again_from_floor);
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_missing_nothing(move || {
+        if let Some(app) = w.upgrade() {
+            start_run(&app, &c, RestoreModel::begin_nothing_is_missing);
             refresh(&app, &c);
         }
     });
@@ -753,7 +768,10 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     // MOH R3: a check that ran by itself shows its result at R4.
     let (idle, state) = {
         let ctl = c.borrow();
-        (ctl.finish.is_none(), ctl.node.with_ref(|n| ctl.model.step5(n).state))
+        (
+            ctl.finish.is_none(),
+            ctl.node.with_ref(|n| ctl.model.step5(n).state),
+        )
     };
     // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
     let entering = (2..=4).contains(&c.borrow().model.current_step());
@@ -1033,6 +1051,14 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_month(i32::from(m.month_chosen().0));
         b.set_year(m.month_chosen().1.into());
         b.set_watch_enabled(watch.enabled);
+        let missing = m.missing_line(node);
+        b.set_missing_line(missing.as_ref().map_or("", |l| l.text.as_str()).into());
+        b.set_missing_scan_label(
+            missing
+                .as_ref()
+                .map_or("", |l| l.scan_again.as_str())
+                .into(),
+        );
         let watch_reason = watch.reason.unwrap_or_default();
         b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
         b.set_watch_reason(watch_reason.into());

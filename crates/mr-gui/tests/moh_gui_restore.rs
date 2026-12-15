@@ -8,15 +8,17 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use common::{by_label, shows_line};
+use i_slint_backend_testing::AccessibleRole;
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use i_slint_backend_testing::AccessibleRole;
-use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge};
+use mr_gui::ui::{
+    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
-use serde_json::json;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
+use serde_json::json;
 use slint::{ComponentHandle, Timer, TimerMode};
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
@@ -136,6 +138,7 @@ fn watch_script() -> ScriptedCore {
         serde_json::Value::Array((0..34).map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     sc
 }
 
@@ -232,18 +235,26 @@ fn moh_r3_scan_checks_at_once_and_watch_creates() {
     let r = rig_in("r12", watch_script());
     let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
     read_all_but_code_1(app);
-    assert!(button(app, "Review and check").is_none(), "no click to review");
+    assert!(
+        button(app, "Review and check").is_none(),
+        "no click to review"
+    );
     settle(app);
     assert_eq!(b.get_step(), 5, "the check ran by itself and R4 is shown");
     assert!(shows_line(app, CHECKED), "Checked");
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
     assert!(!r.sc.calls().contains(&Method::CreateWallet));
 
-    button(app, "Watch this Refugium").unwrap().invoke_accessible_default_action();
+    button(app, "Watch this Refugium")
+        .unwrap()
+        .invoke_accessible_default_action();
     settle(app);
     let sl = app.global::<SaveLoadBridge>();
     assert!(sl.get_save_open(), "A5's Save opens first");
-    assert!(!r.sc.calls().contains(&Method::CreateWallet), "no wallet before the Save");
+    assert!(
+        !r.sc.calls().contains(&Method::CreateWallet),
+        "no wallet before the Save"
+    );
     let cfg = config_dir(ConfigOs::this(), &services_in(&r.dir).env).unwrap();
     let file = cfg.join(format!("{N}.refugium"));
     assert_eq!(sl.get_save_to().as_str(), file.display().to_string());
@@ -251,7 +262,10 @@ fn moh_r3_scan_checks_at_once_and_watch_creates() {
     pump_saved(app);
     settle(app);
     assert!(file.exists(), "the file is written");
-    assert!(r.sc.calls().contains(&Method::CreateWallet), "the Save made the wallet");
+    assert!(
+        r.sc.calls().contains(&Method::CreateWallet),
+        "the Save made the wallet"
+    );
     assert!(
         button(app, "Create the wallet").is_none(),
         "today's second click is gone"
@@ -276,7 +290,9 @@ fn moh_r4_w3_no_more_and_no_skip_checks() {
         "REGISTER_INTRO"
     );
     assert!(
-        !common::dump(app).iter().any(|n| n.label.contains("Skip Checks")),
+        !common::dump(app)
+            .iter()
+            .any(|n| n.label.contains("Skip Checks")),
         "no screen text"
     );
 }
@@ -287,12 +303,17 @@ fn moh_p_r4_lines_and_chain_refusal() {
     let r = rig_in("w13b", watch_script());
     let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
     // R3: another chain's code 1 is refused with the line; the session's own is not.
-    button(app, "Scan or import public kit").expect("the scan button").invoke_accessible_default_action();
+    button(app, "Scan or import public kit")
+        .expect("the scan button")
+        .invoke_accessible_default_action();
     b.invoke_scan_public_records("wallet birth: testnet4 301234 2026-12-14 Owner and Heir".into());
     let refusal = "That code is for a testnet4 wallet, and this Refugium runs on signet.";
     assert!(shows_line(app, refusal));
     b.invoke_scan_public_records("wallet birth: signet 301234 2026-12-14 Owner and Heir".into());
-    assert!(!shows_line(app, refusal), "the session's own chain is not refused");
+    assert!(
+        !shows_line(app, refusal),
+        "the session's own chain is not refused"
+    );
     // R4 with code 1 read: today's check line and the Watch line, no month question.
     read_all_but_code_1(app);
     settle(app);

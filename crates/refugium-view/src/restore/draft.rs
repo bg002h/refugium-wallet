@@ -145,6 +145,7 @@ impl RestoreModel {
             .find(|r| r.kind == KIND_WALLET_STATE)
             .and_then(|r| super::state::WalletState::from_record(&r.data));
         self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.catch_up_done = false;
         true
     }
 

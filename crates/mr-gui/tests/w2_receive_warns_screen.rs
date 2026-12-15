@@ -168,6 +168,7 @@ pub fn script_receive_at(blocks: u64, n: usize, reads: &[(String, &str)]) -> Scr
         serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::GetWalletInfo, usable(0));

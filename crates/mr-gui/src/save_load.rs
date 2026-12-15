@@ -996,7 +996,8 @@ fn spawn_mr(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send +
 pub(crate) fn save_first_for_watch(app: &AppWindow, c: &Shared) {
     // A save file is already open (the draft): no dialog, the wallet is made now.
     if c.borrow().save.session.is_open() {
-        app.global::<crate::ui::RestoreBridge>().invoke_watch_saved();
+        app.global::<crate::ui::RestoreBridge>()
+            .invoke_watch_saved();
         return;
     }
     c.borrow_mut().save.watch_after_save = true;

@@ -234,6 +234,7 @@ fn add_run_import(sc: &ScriptedCore) {
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(Method::ImportDescriptors, imported());
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
 }
 
 /// A Balance read that finds member (0, 0)'s two outputs.
@@ -704,6 +705,7 @@ fn tour_with(retypes: bool, mut visit: impl FnMut(&str, &AppWindow)) {
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(Method::ImportDescriptors, imported());
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     press(&app, "Create the wallet");
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
@@ -3526,6 +3528,7 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
         }
     };
     sc.reply(Method::GetWalletInfo, usable(2));
+    common::observe_empty(&sc);
     let clock = TestClock::default();
     let app = app_with(&sc, &clock);
     start_up(&app);
@@ -4190,7 +4193,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Balance read's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 3, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
                 start_up(a);
                 watching(a);
                 press(a, "Open your Refugium");
@@ -4209,7 +4212,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Receive read's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 5, |a| {
                 start_up(a);
                 watching(a);
                 balance(a);
@@ -4229,7 +4232,7 @@ fn round_no_call_on_mock_time() {
         let go = go_slot.borrow_mut().take().unwrap();
         run(
             "in progress: a Build's getblockchaininfo".into(),
-            held_job(sc, go, Method::GetBlockchainInfo, 4, |a| {
+            held_job(sc, go, Method::GetBlockchainInfo, 5, |a| {
                 start_up(a);
                 watching(a);
                 balance(a);
@@ -5228,9 +5231,9 @@ fn walk1_n2_not_reachable_text_once_on_the_page() {
         let nth = if job == JobKind::ReceiveRead {
             press(&app, "Receive");
             pump_until(&app, "Receive's read", idle);
-            5
+            6
         } else {
-            4
+            5
         };
         press(&app, "Recheck balance");
         let s2 = sc.clone();

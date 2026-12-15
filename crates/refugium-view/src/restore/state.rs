@@ -309,30 +309,168 @@ pub struct MissingLine {
 }
 
 impl RestoreModel {
-    /// MOH 5.3: the missing-payments line, while it stands.
-    pub fn missing_line(&self, _node: &refugium_node::node::Node) -> Option<MissingLine> {
-        None
+    /// The scan floor shown and used by "Scan again": this network's, or its nominal one while
+    /// the session has no tip.
+    fn scan_floor(&self, node: &refugium_node::node::Node) -> u64 {
+        let chain = refugium_node::node::Network::session().chain();
+        floor_for(chain, node.session_tip().map_or(u64::MAX, |t| t.blocks))
     }
 
-    /// MOH 5.3: "Nothing is missing" (a check event).
+    /// MOH 5.3: the missing-payments line, while it stands.
+    pub fn missing_line(&self, node: &refugium_node::node::Node) -> Option<MissingLine> {
+        if self.wallet_state.as_ref()?.missing.as_deref() != Some("open") {
+            return None;
+        }
+        let floor = crate::create::approve::group_digits(self.scan_floor(node));
+        Some(MissingLine {
+            text: format!(
+                "Does a payment seem to be missing? Scan again from block {floor} to look further back."
+            ),
+            scan_again: format!("Scan again from block {floor}"),
+            nothing: "Nothing is missing",
+        })
+    }
+
+    /// What a run needs of the held birth. `catch_up`: this run may be the opening's one
+    /// catch-up (taken once per opening).
+    pub(crate) fn observe_plan(
+        &mut self,
+        node: &refugium_node::node::Node,
+        catch_up: bool,
+    ) -> super::run::ObservePlan {
+        let held = self
+            .wallet_state
+            .as_ref()
+            .and_then(|w| w.birth.as_ref())
+            .map(|b| (b.height, b.fixed))
+            .or_else(|| {
+                // Code 1 as read at R3 is the held birth until Watch's first run records it.
+                use super::birth::{Birth, BirthCode};
+                let chain = refugium_node::node::Network::session().chain();
+                let code = BirthCode::parse(self.birth_line.as_deref()?, chain).ok()?;
+                match code.birth {
+                    Birth::Known { height, .. } => Some((height, false)),
+                    Birth::Unknown => None,
+                }
+            });
+        let catch_up = catch_up && !self.catch_up_done && held.is_some();
+        self.catch_up_done = true;
+        super::run::ObservePlan {
+            held,
+            floor: node.session_tip().map_or(0, |t| {
+                floor_for(refugium_node::node::Network::session().chain(), t.blocks)
+            }),
+            catch_up,
+            rescan_from: None,
+            only: false,
+        }
+    }
+
+    /// MOH 5.3: the observation's birth into the wallet state.
+    pub(crate) fn apply_observed(
+        &mut self,
+        node: &refugium_node::node::Node,
+        observed: Option<super::run::Observed>,
+    ) {
+        let Some(o) = observed else { return };
+        let chain = refugium_node::node::Network::session().chain().to_owned();
+        let name = self
+            .wallet_state
+            .as_ref()
+            .and_then(|w| w.birth.as_ref())
+            .map(|b| b.name.clone())
+            .or_else(|| self.save_name(node))
+            .unwrap_or_default();
+        let w = self.wallet_state.get_or_insert_with(WalletState::default);
+        w.birth = Some(StateBirth {
+            chain,
+            height: o.height,
+            date: o.date,
+            name,
+            fixed: o.fixed,
+        });
+    }
+
+    /// MOH 5.3: a completed "Scan again" removes the line.
+    pub(crate) fn mark_rescanned(&mut self) {
+        if let Some(w) = self.wallet_state.as_mut()
+            && w.missing.is_some()
+        {
+            w.missing = Some("rescanned".to_owned());
+        }
+    }
+
+    /// MOH 5.3: "Nothing is missing" (a check event): the line goes; with a node, the birth
+    /// is observed.
     pub fn nothing_is_missing(
         &mut self,
-        _node: &mut refugium_node::node::Node,
-        _core: &mut dyn refugium_node::core::Core,
-        _clock: &dyn refugium_node::node::Clock,
+        node: &mut refugium_node::node::Node,
+        core: &mut dyn refugium_node::core::Core,
+        clock: &dyn refugium_node::node::Clock,
         _now: std::time::Duration,
     ) -> Result<(), super::Gate> {
+        let Some(w) = self.wallet_state.as_mut() else {
+            return Ok(());
+        };
+        w.missing = Some("dismissed".to_owned());
+        let Some(set_id) = self.step5(node).set_id else {
+            return Ok(());
+        };
+        let Ok(ticket) = node.begin_job(refugium_node::job::JobKind::Run) else {
+            return Ok(());
+        };
+        let mut observe = self.observe_plan(node, false);
+        observe.only = true;
+        let call = self.check_call(ticket, super::run::wallet_name(&set_id), observe);
+        let done = super::run::run_watch(call, core, clock, &mut |_| {});
+        let observed = done.observed.clone();
+        let _ = done.finish(node);
+        self.apply_observed(node, observed);
         Ok(())
     }
 
-    /// MOH 5.3: "Scan again from block <floor>".
+    /// MOH 5.3: "Scan again from block <floor>": a run that rescans the wallet from the floor.
+    pub fn begin_scan_again_from_floor(
+        &mut self,
+        node: &mut refugium_node::node::Node,
+    ) -> Result<super::run::RunCall, super::Gate> {
+        let from = self.scan_floor(node);
+        let mut call = self.begin_scan_again(node)?;
+        call.observe.rescan_from = Some(from);
+        Ok(call)
+    }
+
+    /// MOH 5.3: "Nothing is missing" as a run: the line goes at the press; the run only observes
+    /// the birth.
+    pub fn begin_nothing_is_missing(
+        &mut self,
+        node: &mut refugium_node::node::Node,
+    ) -> Result<super::run::RunCall, super::Gate> {
+        let no = super::Gate {
+            enabled: false,
+            reason: None,
+        };
+        let w = self.wallet_state.as_mut().ok_or_else(|| no.clone())?;
+        w.missing = Some("dismissed".to_owned());
+        let set_id = self.step5(node).set_id.ok_or_else(|| no.clone())?;
+        let ticket = node
+            .begin_job(refugium_node::job::JobKind::Run)
+            .map_err(|_| no)?;
+        let mut observe = self.observe_plan(node, false);
+        observe.only = true;
+        Ok(self.check_call(ticket, super::run::wallet_name(&set_id), observe))
+    }
+
+    /// MOH 5.3: "Scan again from block <floor>" on this thread.
     pub fn scan_again(
         &mut self,
-        _node: &mut refugium_node::node::Node,
-        _core: &mut dyn refugium_node::core::Core,
-        _clock: &dyn refugium_node::node::Clock,
-        _now: std::time::Duration,
+        node: &mut refugium_node::node::Node,
+        core: &mut dyn refugium_node::core::Core,
+        clock: &dyn refugium_node::node::Clock,
+        now: std::time::Duration,
     ) -> Result<(), super::Gate> {
+        let call = self.begin_scan_again_from_floor(node)?;
+        self.drive(node, call, core, clock, now);
         Ok(())
     }
 }

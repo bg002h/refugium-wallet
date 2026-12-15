@@ -111,6 +111,7 @@ fn script(a0: &str) -> ScriptedCore {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::GetWalletInfo, usable(0));

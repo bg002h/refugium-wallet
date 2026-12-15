@@ -72,6 +72,7 @@ fn watch_item1_name() {
         Method::ListDescriptors,
         Method::ImportDescriptors,
         Method::RescanBlockchain,
+        Method::ListSinceBlock,
     ];
     for e in events_from(&sc, before) {
         match &e {
@@ -435,6 +436,7 @@ fn watch_item5c_rescan_on_press() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
     let s = m.step6(&node, Duration::ZERO);
@@ -459,6 +461,10 @@ fn watch_item5c_rescan_on_press() {
             Method::GetWalletInfo,
             Method::RescanBlockchain,
             Method::GetWalletInfo,
+            Method::GetBlockchainInfo,
+            Method::ListSinceBlock,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
         ]
     );
     assert_eq!(
@@ -510,6 +516,7 @@ fn watch_item6_import_objects() {
     sc.reply(Method::ImportDescriptors, import_ok(1000));
     sc.reply(Method::ImportDescriptors, import_ok(1));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     watch(&mut m, &mut node, &sc);
     let calls = params_of(&sc, Method::ImportDescriptors);
     assert_eq!(calls.len(), 2);
@@ -538,6 +545,7 @@ fn watch_item6_import_objects() {
         Method::ImportDescriptors,
         json!([{ "success": false, "error": { "code": -4, "message": "Wallet is currently rescanning. Abort existing rescan or wait." } }]),
     );
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     live.wait_call(&sc, Method::ImportDescriptors, &mut m, Duration::ZERO);
     assert!(!m.scanned(&node), "cleared before the first import call");
@@ -595,6 +603,7 @@ fn watch_item6_no_percentage() {
     let go = sc.hold();
     sc.reply(Method::ImportDescriptors, import_ok(descriptors().len()));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     held_six_seconds(
         "(1) import",
@@ -621,6 +630,7 @@ fn watch_item6_no_percentage() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     held_six_seconds(
         "(2) item 5c",
@@ -647,6 +657,7 @@ fn watch_item6_no_percentage() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(2));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     held_six_seconds(
         "(3) item 7 pass",
@@ -715,6 +726,7 @@ fn watch_item7_rescan_rule() {
     sc.reply(Method::GetWalletInfo, walletinfo(7));
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(7));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
     assert!(
@@ -735,6 +747,10 @@ fn watch_item7_rescan_rule() {
             Method::GetWalletInfo,
             Method::RescanBlockchain,
             Method::GetWalletInfo,
+            Method::GetBlockchainInfo,
+            Method::ListSinceBlock,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
         ]
     );
     assert_eq!(
@@ -755,6 +771,7 @@ fn watch_item7_rescan_rule() {
     sc.reply(Method::ImportDescriptors, import_ok(1000));
     sc.reply(Method::ImportDescriptors, import_ok(1));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(
         calls_from(&sc, before)[6..],
@@ -763,6 +780,10 @@ fn watch_item7_rescan_rule() {
             Method::ImportDescriptors,
             Method::ImportDescriptors,
             Method::GetWalletInfo,
+            Method::GetBlockchainInfo,
+            Method::ListSinceBlock,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
         ],
         "txcount 0 then 0: no pass"
     );
@@ -786,6 +807,7 @@ fn watch_5c_txcount() {
     sc.reply(Method::GetWalletInfo, walletinfo(9));
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(9));
+    observe_empty(&sc);
     rescan_now(&mut m, &mut node, &sc);
     assert_eq!(
         calls_from(&sc, before)[4..],
@@ -795,6 +817,10 @@ fn watch_5c_txcount() {
             Method::GetWalletInfo,
             Method::RescanBlockchain,
             Method::GetWalletInfo,
+            Method::GetBlockchainInfo,
+            Method::ListSinceBlock,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
         ],
         "5 before the first rescan, 9 after: a second pass; 9 then 9: no third"
     );
@@ -813,18 +839,29 @@ fn watch_item7_cookie_after_last_reply() {
         check(&mut m, &mut node, &sc);
         listed(&sc);
         items_4_5(&sc, &[]);
-        import_all(&sc, descriptors().len());
+        import_all_to_cookie(&sc, descriptors().len());
         sc.cookie_check(cookie.clone());
+        observe_empty(&sc);
         let before = sc.events().len();
         watch(&mut m, &mut node, &sc);
         let ev = events_from(&sc, before);
-        let last_call = ev
+        // Item 7's last reply is its last `getwalletinfo`; the cookie read follows it at once
+        // (the birth observation's calls come after, W14).
+        let last_info = ev
             .iter()
-            .rposition(|e| matches!(e, Event::Call { .. }))
+            .rposition(|e| {
+                matches!(
+                    e,
+                    Event::Call {
+                        method: Method::GetWalletInfo,
+                        ..
+                    }
+                )
+            })
             .unwrap();
         assert_eq!(
-            ev[last_call + 1..],
-            [Event::CookieCheck],
+            ev[last_info + 1],
+            Event::CookieCheck,
             "{case}: the cookie read once more after item 7's last reply, nothing sent"
         );
         match cookie {
@@ -1085,6 +1122,7 @@ fn elapsed_display_text() {
     let pass = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(3));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     // Held at item 4's getwalletinfo (the first after listwallets).
     live.wait_call(&sc, Method::GetWalletInfo, &mut m, secs(5));
@@ -1136,6 +1174,7 @@ fn elapsed_display_text() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, secs(200));
     assert_eq!(m.step6(&node, secs(200 + 61)).elapsed, elapsed(0, 1), "5c");
@@ -1174,6 +1213,7 @@ fn elapsed_display_text() {
             Ok(v) => sc.reply(Method::ImportDescriptors, v),
             Err(f) => sc.fail(Method::ImportDescriptors, f),
         };
+        observe_empty(&sc);
         let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
         live.wait_call(&sc, Method::ImportDescriptors, &mut m, Duration::ZERO);
         assert_eq!(

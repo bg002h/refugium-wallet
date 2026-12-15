@@ -169,6 +169,7 @@ fn balance_shown_only_when() {
         let go = sc.hold();
         sc.reply(Method::RescanBlockchain, rescan_ok());
         sc.reply(Method::GetWalletInfo, walletinfo(0));
+        observe_empty(&sc);
         let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
         live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
         let v = view(&b, &m, &node);
@@ -861,6 +862,7 @@ fn balance_no_amount_read_before_watching() {
         let go = sc.hold();
         sc.reply(Method::RescanBlockchain, rescan_ok());
         sc.reply(Method::GetWalletInfo, walletinfo(0));
+        observe_empty(&sc);
         let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
         live.wait_call(&sc, Method::RescanBlockchain, &mut m, Duration::ZERO);
         assert_eq!(

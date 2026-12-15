@@ -151,6 +151,7 @@ fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     let unspent = format!(
         "[{}, {}]",

@@ -730,10 +730,17 @@ fn moh_p_watch_saves_birth_and_scan_from() {
     let (mut node, sc) = node_at(TIP);
     let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
     sc.clear();
-    run_first(&mut m, &mut node, &sc, || {
-        script_h(&sc, TIP, utc(2026, 12, 14));
-        script_block(&sc, 301_099 - 144);
-    });
+    run_first_obs(
+        &mut m,
+        &mut node,
+        &sc,
+        || {
+            script_h(&sc, TIP, utc(2026, 12, 14));
+            script_block(&sc, 301_099 - 144);
+        },
+        // The tip read is 301,300: T - 144 is below the held birth, so it stays.
+        || observe(&sc, 301_300, Some(&[]), None),
+    );
     let rec: Value = serde_json::from_slice(&m.wallet_state_record().unwrap()).unwrap();
     assert_eq!(rec["schema"], 1);
     assert_eq!(
