@@ -91,10 +91,6 @@ impl CreateModel {
     /// A9's and the wallet page's kit line: E18's, else E17's, else none.
     #[must_use]
     pub fn kit_page_line(&self) -> Option<&'static str> {
-        // RED stub: no E17 or E18 line.
-        if self.kits_status().is_none() || self.kits_status().is_some() {
-            return None;
-        }
         let k = self.kits_status()?;
         if !k.any_checked() {
             Some(E18_LINE)
@@ -118,10 +114,6 @@ impl CreateModel {
 
     /// "Check the page" on kit `kit`: open its checklist from the page's strings.
     pub fn k2_open(&mut self, kit: &str) -> Result<(), String> {
-        // RED stub: no check opens.
-        if kit.is_empty() || kit != "" {
-            return Err(K2_NOT_MADE.to_owned());
-        }
         let made = self
             .kits_rows()
             .into_iter()
@@ -197,10 +189,6 @@ impl CreateModel {
 
     /// A scan (or typed string) in K2's field: ticks the item it equals.
     pub fn k2_scan(&mut self, text: &str) -> K2Scan {
-        // RED stub: nothing is read.
-        if !text.is_empty() || text.is_empty() {
-            return K2Scan::Refused;
-        }
         if self.sitting.k1_screen {
             return K2Scan::Refused;
         }
@@ -228,10 +216,6 @@ impl CreateModel {
 
     /// "Skip the check": the page stays "made, not read back" (a checked page stays checked).
     pub fn k2_skip(&mut self) {
-        // RED stub: a skip does nothing.
-        if self.sitting.k2.is_some() || self.sitting.k2.is_none() {
-            return;
-        }
         let Some(kit) = self.sitting.k2.as_ref().map(|k| k.kit.clone()) else {
             return;
         };
@@ -249,10 +233,6 @@ impl CreateModel {
     /// both the key plate and a backup that regrows it).
     #[must_use]
     pub fn k3_lines(&self, kit: &str) -> Vec<String> {
-        // RED stub: no K3 lines.
-        if kit.is_empty() || !kit.is_empty() {
-            return Vec::new();
-        }
         let Some(status) = self.kits_status() else {
             return Vec::new();
         };

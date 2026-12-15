@@ -82,7 +82,7 @@ export struct CrKitRow {
 // K2's field: a field of public records, so it refuses seed backups the way Restore's do.
 export component PageCheckField inherits GuardedField {
     label: "Scan a code from your photo or print";
-    public-record: false;
+    public-record: true;
 }
 
 // One item of K2's checklist.

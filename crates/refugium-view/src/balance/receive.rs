@@ -158,10 +158,6 @@ pub fn receive_gate(
     body: &crate::saveload::format::Body,
     card: &[String],
 ) -> Option<(bool, String)> {
-    // RED stub: Receive is never held off.
-    if body.items.len() < usize::MAX {
-        return None;
-    }
     use crate::saveload::format::{KIND_BACKUP_STATUS, KIND_CARD_TEXT};
     let lines = |t: &str| -> Vec<String> {
         t.lines()
