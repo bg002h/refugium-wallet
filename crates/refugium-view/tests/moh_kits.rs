@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use mr_codec::sitting::{handback, plan};
 use refugium_node::node::{Network, Node, Tip};
-use refugium_view::create::sitting::ExportOutcome;
+use refugium_view::create::sitting::{ChainRef, ExportOutcome};
 use refugium_view::create::{CreateModel, RealApi};
 use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{Clock, OpenFile, OsRandom, SaveServices, StdOps};
@@ -19,8 +19,6 @@ use refugium_view::saveload::items;
 use serde_json::{Value, json};
 
 const NOW: u64 = 1_790_986_000;
-/// The day of `NOW` (UTC), the computer's date in these rows.
-const NOW_DATE: &str = "2026-10-02";
 const HANDBACK_FIXTURE: &str = include_str!("fixtures/w2/handback-example.txt");
 
 struct Dir(PathBuf);
@@ -240,11 +238,13 @@ fn accepted(now: u64, tip: Tip, typed: bool) -> (CreateModel, Value, Vec<char>) 
         m.export_plan(&idle_node(), &RealApi),
         ExportOutcome::Written(_)
     ));
-    let path = m.approve_offline_sitting(tip).unwrap();
-    let mut a: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-    if typed {
-        a["tip_source"] = json!("typed");
-    }
+    let chain = ChainRef {
+        tip,
+        node: (!typed).then_some(tip),
+        typing_confirmed: false,
+    };
+    let path = m.approve_offline_chain(&chain).unwrap();
+    let a: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let plan_bytes = m.exported_plan().unwrap().to_vec();
     let letters = plan::parse(&plan_bytes).unwrap().roots[0].letters.clone();
     let h = handback_for(&plan_bytes, &[], false);
@@ -434,7 +434,7 @@ fn moh_p_a8_writes_wallet_state_record() {
     assert_eq!(v["birth"]["chain"], "signet");
     assert_eq!(v["birth"]["height"], 301_234);
     assert_eq!(
-        v["birth"]["date"], "2026-10-02",
+        v["birth"]["date"], "2026-10-03",
         "the date of the tip's median time"
     );
     assert_eq!(v["birth"]["name"], "Ann and Ben");
@@ -452,7 +452,7 @@ fn moh_p_a8_writes_wallet_state_record() {
     let v = json_of(m.wallet_state_record().expect("A8 wrote the 0x0012 record"));
     assert_eq!(v["birth"]["height"], 301_234);
     assert_eq!(
-        v["birth"]["date"], "2026-10-07",
+        v["birth"]["date"], "2026-10-08",
         "this computer's UTC date at A8"
     );
     // The wallet's file keeps it.
@@ -463,5 +463,4 @@ fn moh_p_a8_writes_wallet_state_record() {
         .collect();
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].data, m.wallet_state_record().unwrap());
-    let _ = NOW_DATE;
 }

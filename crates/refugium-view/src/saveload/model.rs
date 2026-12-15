@@ -1901,6 +1901,7 @@ impl SaveSession {
                 if let Some((input, record)) = &q.cont.walk {
                     let _ = m.resume_walk(input, record);
                 }
+                m.resume_a8_records(q.cont.backup_status.clone(), q.cont.wallet_state.clone());
                 let _ = m.open_step(q.cont.step);
                 let key = setup_work(&m)?.1;
                 Some((m, key))
@@ -2152,6 +2153,8 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
                 KIND_CREATE_DRAFT,
                 KIND_MINT_REPLAY,
                 KIND_STEP_RECORD,
+                super::format::KIND_BACKUP_STATUS,
+                super::format::KIND_WALLET_STATE,
             ]
             .contains(&r.kind)
         })

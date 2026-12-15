@@ -1138,6 +1138,17 @@ impl CreateModel {
         self.sitting.wallet_state.as_deref()
     }
 
+    /// MOH A8: a reopened wallet takes back the two records its file holds, so a later save
+    /// writes them again.
+    pub fn resume_a8_records(
+        &mut self,
+        backup_status: Option<Vec<u8>>,
+        wallet_state: Option<Vec<u8>>,
+    ) {
+        self.sitting.backup_status = backup_status;
+        self.sitting.wallet_state = wallet_state;
+    }
+
     /// The walk's input and record bytes, as a saved wallet keeps them.
     #[must_use]
     pub fn walk_bytes(&self) -> Option<(Vec<u8>, Vec<u8>)> {
