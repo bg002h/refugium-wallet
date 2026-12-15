@@ -40,6 +40,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod kits;
 mod phone;
 mod public_kit;
 pub(crate) mod sitting;
@@ -320,6 +321,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     wire_plane(app, &ctl);
     wire_walk(app, &ctl);
     wire_print_kit_notes(app, &ctl);
+    kits::wire(app, &ctl);
     sitting::wire(app, &ctl);
     phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
@@ -2403,6 +2405,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             .set_import_banner(m.import_banner().unwrap_or_default().into());
         d.set_seat_line(m.import_seat_line().unwrap_or_default().into());
         phone::draw(&b, m);
+        kits::draw(&b, m);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(

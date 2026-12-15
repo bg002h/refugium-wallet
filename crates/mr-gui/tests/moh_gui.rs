@@ -536,3 +536,174 @@ fn moh_a6_no_node_asks_height_only() {
         assert_ne!(b.get_a6_line().as_str(), H2, "{h}");
     }
 }
+
+// ---- A10: the kits page (W6) ----
+
+const E17: &str = "Kits not made yet. Make each kit's wallet restore page from Kits.";
+
+fn pump(app: &AppWindow) {
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    let _ = app;
+}
+
+/// The `0x0011` record of the saved file at `path`, read from a copy of it (the window holds the
+/// file's lock); `None` while it is not in the file.
+fn file_kits(path: &std::path::Path) -> Option<refugium_view::create::a10::KitsStatus> {
+    use refugium_view::saveload::file::OpenFile;
+    use refugium_view::saveload::format::{KIND_BACKUP_STATUS, Password};
+    let copy = path.parent().unwrap().join("copy");
+    std::fs::create_dir_all(&copy).unwrap();
+    let to = copy.join(path.file_name().unwrap());
+    std::fs::copy(path, &to).unwrap_or_else(|e| panic!("copy {path:?}: {e}"));
+    let svc = refugium_view::saveload::file::SaveServices::production();
+    let f = OpenFile::open(&svc, &to, Password::new("correct horse"))
+        .unwrap_or_else(|e| panic!("open {to:?}: {e:?}"));
+    let rec = f.body().items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_BACKUP_STATUS)?
+        .data
+        .clone();
+    refugium_view::create::a10::KitsStatus::from_bytes(&rec)
+}
+
+/// Pump the window until `done` holds of the saved file's kits, or fail after 30 s.
+fn wait_file(
+    app: &AppWindow,
+    path: &std::path::Path,
+    done: impl Fn(&refugium_view::create::a10::KitsStatus) -> bool,
+) -> refugium_view::create::a10::KitsStatus {
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(k) = file_kits(path).filter(|k| done(k)) {
+            return k;
+        }
+        assert!(
+            Instant::now() < until,
+            "the file never held the change: {:?}",
+            file_kits(path).map(|k| k.rows().iter().map(|r| r.packed).collect::<Vec<_>>())
+        );
+        pump(app);
+    }
+}
+
+/// R-27 (A8, A10, E17, E18): A8's Next opens A10 first; each kit's check and Packed box are saved
+/// in the `.refugium` file at each change, with no Save press, and read back after a reopen;
+/// E17's line shows until every row's box is ticked.
+#[test]
+fn moh_kits_status_persists_and_reminds() {
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let has = create.with_model(&app, |m| {
+        (
+            m.backup_status_record().is_some(),
+            m.kits_open(),
+            m.passes_step_3(),
+        )
+    });
+    assert!(b.get_kits_open(), "A8's Next opens A10 first {has:?}");
+    assert_eq!(b.get_kits_reminder().as_str(), E17);
+    let rows = slint::Model::row_count(&b.get_kits_rows());
+    assert!(rows >= 1);
+    let tick = |app: &AppWindow| -> bool {
+        let boxes: Vec<ElementHandle> = ["Packed", "Sealed"]
+            .into_iter()
+            .flat_map(|l| ElementHandle::find_by_accessible_label(app, l))
+            .filter(|e| e.accessible_checked() == Some(false))
+            .collect();
+        match boxes.first() {
+            Some(e) => {
+                e.invoke_accessible_default_action();
+                true
+            }
+            None => false,
+        }
+    };
+    // A box is disabled while its page is not made: pressing it ticks nothing.
+    let first = ElementHandle::find_by_accessible_label(&app, "Packed")
+        .next()
+        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Sealed").next())
+        .expect("a Packed or Sealed box");
+    assert!(!first.accessible_enabled().unwrap_or(true));
+    // The pages are made and checked (K1, K2 are later phases): the boxes enable.
+    create.with_model(&app, |m| {
+        for k in m.kits_rows() {
+            assert!(m.kit_set_public(&k.id, "made and checked"));
+        }
+    });
+    settle(&app);
+    for done in 1..=rows {
+        assert!(tick(&app));
+        settle(&app);
+        let all = done == rows;
+        assert_eq!(
+            b.get_kits_reminder().as_str(),
+            if all { "" } else { E17 },
+            "E17 shows until every box is ticked"
+        );
+        // The file holds the change without a Save press.
+        wait_file(&app, &path, |k| {
+            k.rows().iter().filter(|r| r.packed).count() == done
+        });
+    }
+    let kits = file_kits(&path).unwrap();
+    assert!(kits.all_packed());
+    assert!(kits.any_checked(), "the check is kept too");
+}
+
+/// P-W6 (A10): the rows and the Kits button; Add a kit; an added kit counts for E17.
+#[test]
+fn moh_p_a10_rows_and_add_a_kit() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    for label in [
+        "Show wallet restore page",
+        "Print wallet restore page",
+        "Check the page",
+        "Mark",
+        "Add a kit",
+        "Continue",
+    ] {
+        assert!(has_label(&app, label), "{label}");
+    }
+    assert!(common::text_items(app.window()).iter().any(|t| t
+        .text
+        .contains("Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.")));
+    let rows = slint::Model::row_count(&b.get_kits_rows());
+    // Continue goes to A9; the Kits button brings A10 back.
+    by_label(&app, "Continue").invoke_accessible_default_action();
+    settle(&app);
+    assert!(!b.get_kits_open());
+    by_label(&app, "Kits").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_kits_open());
+    // Every page made, every box ticked: E17 gone; an added kit brings it back.
+    create.with_model(&app, |m| {
+        for k in m.kits_rows() {
+            m.kit_set_public(&k.id, "made and checked");
+            m.kit_set_packed(&k.id, true);
+        }
+    });
+    settle(&app);
+    assert_eq!(b.get_kits_reminder().as_str(), "");
+    by_label(&app, "Add a kit").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_kits_adding());
+    b.set_kits_new_title("Third party".into());
+    b.invoke_kits_add_title_edited();
+    by_label(&app, "Make the kit").invoke_accessible_default_action();
+    settle(&app);
+    assert!(!b.get_kits_adding());
+    assert_eq!(slint::Model::row_count(&b.get_kits_rows()), rows + 1);
+    assert_eq!(
+        b.get_kits_reminder().as_str(),
+        E17,
+        "an added kit counts for E17"
+    );
+    assert!(common::text_items(app.window()).iter().any(|t| {
+        t.text
+            .contains("Third party: its wallet restore page only.")
+    }));
+}

@@ -1239,7 +1239,14 @@ impl SaveSession {
                     if held.is_some_and(|h| stamp_card(h) == stamp_card(&bytes)) {
                         let record: Vec<Record> = records
                             .into_iter()
-                            .filter(|r| r.kind == KIND_STEP_RECORD)
+                            .filter(|r| {
+                                [
+                                    KIND_STEP_RECORD,
+                                    super::format::KIND_BACKUP_STATUS,
+                                    super::format::KIND_WALLET_STATE,
+                                ]
+                                .contains(&r.kind)
+                            })
                             .collect();
                         return differs(&bytes).then_some((
                             Action::SaveStepRecord(id),
@@ -2175,6 +2182,13 @@ fn setup_work(create: &CreateModel) -> Option<(String, Zeroizing<Vec<u8>>, Vec<R
     stamp.extend_from_slice(&card);
     stamp.extend_from_slice(&minted);
     stamp.extend_from_slice(record);
+    // MOH A8/A10: the status records change with the holder's kit edits and are saved with them.
+    for r in &records {
+        if r.kind == super::format::KIND_BACKUP_STATUS || r.kind == super::format::KIND_WALLET_STATE
+        {
+            stamp.extend_from_slice(&r.data);
+        }
+    }
     Some((set_id, stamp, records))
 }
 

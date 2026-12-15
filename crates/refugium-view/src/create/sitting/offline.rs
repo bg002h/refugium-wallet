@@ -1491,6 +1491,8 @@ impl CreateModel {
                 packet["inventory"].as_str().unwrap_or_default(),
             );
             next.sitting.wallet_state = crate::create::a8::wallet_state_record(a, &name, self.now);
+            // MOH A8: Next opens A10 first.
+            next.sitting.kits_open = next.sitting.backup_status.is_some();
         }
         next.sibling = self.sibling;
         next.sitting.folder = self.sitting.folder.clone();

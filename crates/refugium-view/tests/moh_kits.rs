@@ -464,3 +464,105 @@ fn moh_p_a8_writes_wallet_state_record() {
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].data, m.wallet_state_record().unwrap());
 }
+
+/// R-37 (spec A10 "Marks" and "More kits"): a mark and its date, a cleared mark, an added
+/// public-only kit and a moved copy are kept in the `0x0011` record the file holds; a mark
+/// changes no kit status (E17, E18); a copy is in one kit only.
+#[test]
+fn moh_a10_marks_and_added_kits_saved() {
+    use refugium_view::create::a10::{KitsStatus, Mark};
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (mut m, _, letters) = accepted(NOW + 86_400, tip, false);
+    let seed_copy = format!("seed-{}/1", letters[0].to_ascii_lowercase());
+    let before = m.kits_status().expect("A8 wrote the record");
+    let kit = before
+        .rows()
+        .into_iter()
+        .find(|k| k.copies.iter().any(|c| c.id == seed_copy))
+        .expect("a kit holds seed B's copy");
+    assert!(m.kit_set_public(&kit.id, "made and checked"));
+    let checked = m.kits_status().unwrap().any_checked();
+    assert!(checked);
+    // A mark on a copy and on a kit, dated with this computer's UTC date.
+    assert!(m.copy_mark(&seed_copy, Some(Mark::Destroyed)));
+    assert!(m.kit_mark(&kit.id, Some(Mark::Stolen)));
+    let rows = m.kits_status().unwrap().rows();
+    let row = rows.iter().find(|k| k.id == kit.id).unwrap();
+    assert_eq!(row.mark, Some((Mark::Stolen, "2026-10-04".to_owned())));
+    let copy = row.copies.iter().find(|c| c.id == seed_copy).unwrap();
+    assert_eq!(copy.mark, Some((Mark::Destroyed, "2026-10-04".to_owned())));
+    assert_eq!(
+        Mark::Destroyed.line("2026-10-04"),
+        "Marked securely destroyed on 2026-10-04."
+    );
+    assert_eq!(
+        m.kits_status().unwrap().any_checked(),
+        checked,
+        "a mark changes no check"
+    );
+    // Clear a mark: both fields go.
+    assert!(m.copy_mark(&seed_copy, None));
+    let v: Value = serde_json::from_slice(m.backup_status_record().unwrap()).unwrap();
+    let c = v["backups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|b| b["copies"].as_array().unwrap())
+        .find(|c| c["id"] == seed_copy.as_str())
+        .unwrap();
+    assert_eq!((&c["mark"], &c["marked"]), (&Value::Null, &Value::Null));
+    // Add a public-only kit, then another holding the copy: the copy leaves its first kit.
+    let public = m.add_kit("Third party", &[]).expect("a public-only kit");
+    let moved = m
+        .add_kit("Safe", &[seed_copy.clone()])
+        .expect("a kit with a copy");
+    let after = m.kits_status().unwrap();
+    let holders: Vec<&str> = after
+        .rows()
+        .iter()
+        .filter(|k| k.copies.iter().any(|c| c.id == seed_copy))
+        .map(|k| k.id.as_str())
+        .map(str::to_owned)
+        .collect::<Vec<_>>()
+        .iter()
+        .map(|_| "x")
+        .collect();
+    assert_eq!(holders.len(), 1, "a copy is in at most one kit");
+    let rows = after.rows();
+    assert!(
+        rows.iter()
+            .find(|k| k.id == moved)
+            .unwrap()
+            .copies
+            .iter()
+            .any(|c| c.id == seed_copy)
+    );
+    assert!(
+        rows.iter()
+            .find(|k| k.id == public)
+            .unwrap()
+            .copies
+            .is_empty()
+    );
+    assert_eq!(
+        rows.iter().find(|k| k.id == public).unwrap().text,
+        "Third party: its wallet restore page only."
+    );
+    // The file keeps all of it across a close and a reopen.
+    let dir = Dir::new("a10");
+    let path = dir.path().join("a10.refugium");
+    let svc = services();
+    let (_, records) = items::setup_records(&m).expect("a minted setup");
+    let mut f = OpenFile::create(&svc, &path, Password::new("pw"), 1, records).unwrap();
+    f.close();
+    let f = OpenFile::open(&svc, &path, Password::new("pw")).unwrap();
+    let held = f.body().items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_BACKUP_STATUS)
+        .expect("the record is in the file");
+    assert_eq!(KitsStatus::from_bytes(&held.data), Some(after));
+}
