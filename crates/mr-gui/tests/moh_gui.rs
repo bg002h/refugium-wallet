@@ -1827,7 +1827,8 @@ fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
 #[cfg(unix)]
 #[test]
 fn moh_w_rcv_1_receive_off_says_what_to_do() {
-    let (app, _create, _restore, _guards) = crate::scp_create_finish::finished_owner_heir_dashboard();
+    let (app, _create, _restore, _guards) =
+        crate::scp_create_finish::finished_owner_heir_dashboard();
     pump_hard(&app);
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled());
@@ -1892,7 +1893,10 @@ fn moh_w_rcv_1_saved_wallet_names_the_path_and_has_no_kits_button() {
         .expect("controls");
     assert_eq!(first.line.as_str(), E18_SAVED_LINE);
     assert!(common::shows_line(&app, E18_SAVED_LINE));
-    assert!(!has_label(&app, "Kits"), "no Kits button on the wallet page");
+    assert!(
+        !has_label(&app, "Kits"),
+        "no Kits button on the wallet page"
+    );
 }
 
 /// R-79 (W-RCV-1, review walkfix1 s1 M2): when the Create handle is busy the gate fails closed
@@ -1905,7 +1909,10 @@ fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
     let (off, line) = busy.expect("fails closed");
     assert!(off, "Receive stays off");
     assert!(!line.contains("Open Kits"), "{line}");
-    assert!(line.starts_with("No kit page is made and checked yet"), "{line}");
+    assert!(
+        line.starts_with("No kit page is made and checked yet"),
+        "{line}"
+    );
 }
 
 /// R-82 (W-RCV-1, review walkfix1 s2 M2): the Create session's gate for the card it holds says
@@ -1913,7 +1920,9 @@ fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
 #[test]
 fn moh_w_rcv_1_create_session_gate_names_kits() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
-    let card = create.with_model(&app, |m| m.finish_source().expect("the import made the card").card);
+    let card = create.with_model(&app, |m| {
+        m.finish_source().expect("the import made the card").card
+    });
     let gate = create.with_model(&app, |m| m.receive_gate_for(&card));
     assert_eq!(gate, Some((true, E18_RECEIVE_LINE.to_owned())));
 }
@@ -1955,7 +1964,10 @@ fn moh_w_rcv_1_tooltip_shows_when_the_pointer_is_on_the_disabled_receive() {
             position: slint::LogicalPosition::new(1.0, 1.0),
         });
         pump_hard(app);
-        assert!(after > before, "{where_}: the tip does not show on hover ({before} -> {after})");
+        assert!(
+            after > before,
+            "{where_}: the tip does not show on hover ({before} -> {after})"
+        );
     };
     hover(&app, "dashboard header");
     app.global::<ShellBridge>()
@@ -1982,7 +1994,8 @@ fn moh_w_rcv_1_enabled_receive_still_takes_a_pointer_click() {
         .expect("Receive");
     let at = slint::LogicalPosition::new(x + w / 2.0, y + h / 2.0);
     let before = (app.global::<ShellBridge>().get_route(), b.get_picker_open());
-    app.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    app.window()
+        .dispatch_event(WindowEvent::PointerMoved { position: at });
     app.window().dispatch_event(WindowEvent::PointerPressed {
         position: at,
         button: PointerEventButton::Left,

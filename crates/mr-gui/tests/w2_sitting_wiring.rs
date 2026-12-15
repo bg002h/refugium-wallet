@@ -3451,7 +3451,9 @@ fn moh_w_rcv_1_saved_work_path_reaches_kits() {
     settle(&r.app);
     let field = |l: &str| {
         i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.app, l)
-            .find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::TextInput))
+            .find(|e| {
+                e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::TextInput)
+            })
             .unwrap_or_else(|| panic!("no field {l:?}"))
     };
     field("Open from").set_accessible_value(path.display().to_string());
@@ -3480,7 +3482,8 @@ fn moh_w_rcv_1_saved_work_path_reaches_kits() {
     assert!(
         common::has_label(&r.app, "Show wallet restore page")
             || common::has_label(&r.app, "Check the page")
-            || b.get_kits_instruction().starts_with("Show or print the first kit's"),
+            || b.get_kits_instruction()
+                .starts_with("Show or print the first kit's"),
         "the page's own instruction shows"
     );
 }

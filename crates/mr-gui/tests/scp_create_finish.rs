@@ -1539,7 +1539,10 @@ pub(crate) fn finished_owner_heir_dashboard() -> (
     pump_until(&app, "the ready note", |a| {
         idle(a) && has_label(a, "Your Refugium is ready")
     });
-    assert!(restore.with_model(|m| m.held()), "the finish holds the wallet");
+    assert!(
+        restore.with_model(|m| m.held()),
+        "the finish holds the wallet"
+    );
     press(&app, "Open your Refugium");
     pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
     pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
@@ -1558,6 +1561,9 @@ fn moh_w_dash_1_finished_owner_heir_create_opens_a_one_view_dashboard() {
         "the dashboard Create opens is the owner-heir one"
     );
     for label in ["Map", "Cards", "Register", "Guided", "Dashboard view"] {
-        assert!(!has_label(&app, label), "{label:?} is drawn on the dashboard");
+        assert!(
+            !has_label(&app, label),
+            "{label:?} is drawn on the dashboard"
+        );
     }
 }
