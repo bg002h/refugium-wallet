@@ -449,3 +449,351 @@ fn moh_p_code1_writer_and_parser() {
     assert!(BirthCode::parse("wallet birth: signet 5 2028-02-29 N", "signet").is_ok());
     assert!(BirthCode::parse("wallet birth: signet 5 2027-02-29 N", "signet").is_err());
 }
+
+// ---- W13: R4 Watch, the month field, the scan start --------------------------------
+
+#[allow(dead_code)]
+#[path = "watch_support/mod.rs"]
+mod ws;
+
+use refugium_node::fake::Event;
+use refugium_view::restore::state::{WalletState, floor_for};
+use serde_json::{Value, json};
+
+fn utc(y: i32, m: u32, d: u32) -> u64 {
+    chrono::NaiveDate::from_ymd_opt(y, m, d)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap()
+        .and_utc()
+        .timestamp() as u64
+}
+
+/// Median time of block `h` on the fake chain: block 301,099 is the last one before
+/// 2026-12-14 00:00 UTC (block 301,100's median time is exactly that day's start).
+fn mt(h: u64) -> u64 {
+    utc(2026, 12, 14) - 301_100 * 600 + h * 600
+}
+
+const TIP: u64 = 310_000;
+
+/// A node a Connect gave Synced with a session tip of `blocks`.
+fn node_at(blocks: u64) -> (Node, ScriptedCore) {
+    let sc = ScriptedCore::new().synced_but(
+        ws::NOW,
+        Method::GetBlockchainInfo,
+        ws::tip_reply(blocks, mt(blocks)),
+    );
+    let mut node = Node::new(Network::signet(), resolve());
+    node.connect_with(&sc.factory(), &ws::CLOCK, &resolve)
+        .unwrap();
+    assert_eq!(node.state(), &NodeState::Synced);
+    (node, sc)
+}
+
+/// The blocks one H(t) search asks Core for, scripted; the height it finds.
+fn script_h(sc: &ScriptedCore, tip: u64, t: u64) -> u64 {
+    let mut asked = Vec::new();
+    let h = h_of_t(
+        &mut |h| {
+            asked.push(h);
+            Ok(mt(h))
+        },
+        tip,
+        t,
+    )
+    .unwrap();
+    for h in asked {
+        script_block(sc, h);
+    }
+    h
+}
+
+/// One `getblockhash` and `getblockheader` pair for block `h`.
+fn script_block(sc: &ScriptedCore, h: u64) {
+    sc.reply(Method::GetBlockHash, json!(format!("{h:064x}")));
+    sc.reply(
+        Method::GetBlockHeader,
+        json!({ "height": h, "mediantime": mt(h) }),
+    );
+}
+
+/// The restore set read by scanning, with `code1` when given, checked on the real mr.
+fn read_and_check(code1: Option<&str>, node: &mut Node, sc: &ScriptedCore) -> RestoreModel {
+    let mut m = RestoreModel::new();
+    let all = [
+        code1.unwrap_or(""),
+        CARD,
+        parts(PLATE0)[0],
+        parts(PLATE0)[1],
+        parts(PLATE1)[0],
+        parts(PLATE1)[1],
+        SC0,
+        SC1,
+    ];
+    for s in all.into_iter().filter(|s| !s.is_empty()) {
+        m.scan_public_records(node, s).unwrap();
+    }
+    ws::check(&mut m, node, sc);
+    m
+}
+
+/// The run's calls after a first import: the objects' timestamps and the passes' starts.
+fn import_stamps_and_passes(sc: &ScriptedCore) -> (Vec<Value>, Vec<Value>) {
+    let mut stamps = Vec::new();
+    let mut passes = Vec::new();
+    for e in sc.events() {
+        if let Event::Call { method, params, .. } = e {
+            match method {
+                Method::ImportDescriptors => {
+                    for o in params[0].as_array().unwrap() {
+                        stamps.push(o["timestamp"].clone());
+                    }
+                }
+                Method::RescanBlockchain => passes.push(params[0].clone()),
+                _ => {}
+            }
+        }
+    }
+    (stamps, passes)
+}
+
+/// A first run on a loaded N with nothing in it, then one transaction found: `before` is what the
+/// run asks Core first (the start search), then the import and the pass.
+fn run_first(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, before: impl FnOnce()) {
+    ws::listed(sc);
+    ws::items_4_5(sc, &[]);
+    before();
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(
+        Method::ImportDescriptors,
+        ws::import_ok(ws::descriptors().len()),
+    );
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
+    sc.reply(Method::RescanBlockchain, ws::rescan_ok());
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(1));
+    ws::watch(m, node, sc);
+}
+
+#[test]
+fn moh_birth_code_written_and_scan_start() {
+    // A created wallet's 0x0012 record writes code 1: the tip, the UTC date of its median
+    // time, the name.
+    let approval = json!({
+        "network": "signet", "height": 301_234, "tip_source": "node",
+        "median_time": utc(2026, 12, 14) + 3_600,
+    });
+    let record =
+        refugium_view::create::a8::wallet_state_record(&approval, "Owner and Heir", ws::NOW)
+            .unwrap();
+    let state = WalletState::from_record(&record).unwrap();
+    assert_eq!(state.code1().as_deref(), Some(BIRTH));
+    assert!(BirthCode::parse(BIRTH, "signet").is_ok());
+
+    // Restore reads it; the code's height 301,234 is above H(2026-12-14) = 301,099, so a typed
+    // height too high gives S = H(d) - 144, never the height's own.
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    assert_eq!(m.birth_code(), Some(BIRTH));
+    sc.clear();
+    let want_s = 301_099 - 144;
+    run_first(&mut m, &mut node, &sc, || {
+        assert_eq!(script_h(&sc, TIP, utc(2026, 12, 14)), 301_099);
+        script_block(&sc, want_s);
+    });
+    let (stamps, passes) = import_stamps_and_passes(&sc);
+    assert!(!stamps.is_empty());
+    assert!(
+        stamps.iter().all(|t| *t == json!(mt(want_s))),
+        "the import's timestamp is block S's median time, not the code's date: {stamps:?}"
+    );
+    assert_eq!(passes, vec![json!(want_s)], "the rescan starts at S");
+
+    // A height below H(d): S = h - 144.
+    let low = "wallet birth: signet 300500 2026-12-14 Owner and Heir";
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(low), &mut node, &sc);
+    sc.clear();
+    run_first(&mut m, &mut node, &sc, || {
+        assert_eq!(script_h(&sc, TIP, utc(2026, 12, 14)), 301_099);
+        script_block(&sc, 300_356);
+    });
+    let (stamps, passes) = import_stamps_and_passes(&sc);
+    assert!(stamps.iter().all(|t| *t == json!(mt(300_356))), "{stamps:?}");
+    assert_eq!(passes, vec![json!(300_356)]);
+
+    // A testnet4 code in a signet session is refused with the line.
+    let mut m = RestoreModel::new();
+    let err = m
+        .scan_public_records(
+            &node,
+            "wallet birth: testnet4 301234 2026-12-14 Owner and Heir",
+        )
+        .unwrap_err();
+    assert_eq!(
+        err,
+        "That code is for a testnet4 wallet, and this Refugium runs on signet."
+    );
+}
+
+#[test]
+fn moh_r4_month_year_and_floors() {
+    // The line above Watch: code 1 not read, or `unknown yet`; none once a birth is read.
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(None, &mut node, &sc);
+    assert_eq!(
+        m.month_prompt(),
+        Some("Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.")
+    );
+    let unknown = "wallet birth: signet unknown yet Owner and Heir";
+    let mut u = read_and_check(Some(unknown), &mut node, &sc);
+    assert_eq!(
+        u.month_prompt(),
+        Some(
+            "Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure."
+        )
+    );
+    let known = read_and_check(Some(BIRTH), &mut node, &sc);
+    assert_eq!(known.month_prompt(), None);
+
+    // The floors, and a floor above the tip counts as 0.
+    assert_eq!(floor_for("main", 1_100_000), 1_000_000);
+    assert_eq!(floor_for("main", 900_000), 0);
+    assert_eq!(floor_for("signet", TIP), 300_000);
+    assert_eq!(floor_for("testnet4", TIP), 120_000);
+    assert_eq!(floor_for("testnet4", 50_000), 0);
+    assert_eq!(floor_for("regtest", 10), 0);
+
+    // March 2026: S = H(2026-02-01) - 144.
+    sc.clear();
+    m.set_month(3, "2026");
+    let h = std::cell::Cell::new(0);
+    run_first(&mut m, &mut node, &sc, || {
+        h.set(script_h(&sc, TIP, utc(2026, 2, 1)));
+        script_block(&sc, h.get() - 144);
+    });
+    let (stamps, passes) = import_stamps_and_passes(&sc);
+    assert!(stamps.iter().all(|t| *t == json!(mt(h.get() - 144))), "{stamps:?}");
+    assert_eq!(passes, vec![json!(h.get() - 144)]);
+
+    // Empty, on signet: S is the floor, 300,000.
+    let (mut node, sc) = node_at(TIP);
+    let mut e = read_and_check(None, &mut node, &sc);
+    sc.clear();
+    run_first(&mut e, &mut node, &sc, || script_block(&sc, 300_000));
+    let (stamps, passes) = import_stamps_and_passes(&sc);
+    assert!(stamps.iter().all(|t| *t == json!(mt(300_000))), "{stamps:?}");
+    assert_eq!(passes, vec![json!(300_000)]);
+
+    // A month before the floor is accepted (its S is that month's, not the floor's): January
+    // 2020 is before block 0's median time here, so H is 0 and S is 0.
+    let (mut node, sc) = node_at(TIP);
+    let mut early = read_and_check(None, &mut node, &sc);
+    sc.clear();
+    early.set_month(1, "2020");
+    assert_eq!(early.month_input(), Some((2020, 1)));
+    // Year and month go together: a month with no year is empty.
+    u.set_month(5, "");
+    assert_eq!(u.month_input(), None);
+    u.set_month(5, "26");
+    assert_eq!(u.month_input(), None);
+}
+
+#[test]
+fn moh_p_watch_saves_birth_and_scan_from() {
+    let (mut node, sc) = node_at(TIP);
+    let mut m = read_and_check(Some(BIRTH), &mut node, &sc);
+    sc.clear();
+    run_first(&mut m, &mut node, &sc, || {
+        script_h(&sc, TIP, utc(2026, 12, 14));
+        script_block(&sc, 301_099 - 144);
+    });
+    let rec: Value = serde_json::from_slice(&m.wallet_state_record().unwrap()).unwrap();
+    assert_eq!(rec["schema"], 1);
+    assert_eq!(
+        rec["birth"],
+        json!({"chain": "signet", "height": 301_234, "date": "2026-12-14",
+            "name": "Owner and Heir", "fixed": false})
+    );
+    // S, never the birth's own height; above the floor, so the missing line stands.
+    assert_eq!(rec["scan_from"], json!(301_099 - 144));
+    assert_eq!(rec["missing"], json!("open"));
+    // The record reads back, and the draft carries it.
+    assert!(WalletState::from_record(&m.wallet_state_record().unwrap()).is_some());
+    let draft = m.to_draft();
+    assert!(
+        draft
+            .iter()
+            .any(|r| r.kind == refugium_view::saveload::format::KIND_WALLET_STATE)
+    );
+}
+
+#[test]
+fn moh_k1_restored_page_general_warning() {
+    let (mut node, sc) = node_at(TIP);
+    let m = read_and_check(Some(BIRTH), &mut node, &sc);
+    let page = m.restored_page(&node).unwrap();
+    let labels: Vec<String> = page.codes.iter().map(|c| c.label.clone()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Wallet birth",
+            "Wallet card, part 1 of 1",
+            "Seat check B",
+            "Seat check P",
+            "Key plate B, part 1 of 2",
+            "Key plate B, part 2 of 2",
+            "Key plate P, part 1 of 2",
+            "Key plate P, part 2 of 2",
+        ]
+    );
+    for (i, c) in page.codes.iter().enumerate() {
+        assert_eq!((c.number, c.total), (i + 1, 8));
+    }
+    assert_eq!(page.codes[0].string, BIRTH);
+    assert_eq!(page.codes[1].string, CARD);
+    assert_eq!(page.codes[2].string, SC0);
+    assert_eq!(page.codes[3].string, SC1);
+    assert_eq!(page.codes[4].string, parts(PLATE0)[0]);
+    assert_eq!(page.codes[7].string, parts(PLATE1)[1]);
+    // Exactly the plates read, and the one general warning, not a created wallet's per-seat line.
+    assert_eq!(
+        page.warning,
+        "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit."
+    );
+    assert!(!page.warning.contains("Seed B has"));
+}
+
+#[test]
+fn moh_restored_page_code1_unknown_yet() {
+    let (mut node, sc) = node_at(TIP);
+    // R3 read no code 1: the page prints the unknown-yet form with the Core wallet's name.
+    let m = read_and_check(None, &mut node, &sc);
+    let page = m.restored_page(&node).unwrap();
+    assert_eq!(page.codes[0].label, "Wallet birth");
+    assert_eq!(
+        page.codes[0].string,
+        "wallet birth: signet unknown yet watch-2137a84b"
+    );
+    assert_eq!((page.codes[0].number, page.codes[0].total), (1, 8));
+    // The numbers equal a page with code 1 read.
+    let with = read_and_check(Some(BIRTH), &mut node, &sc);
+    let other = with.restored_page(&node).unwrap();
+    let nums = |p: &refugium_view::restore::state::RestoredPage| -> Vec<(usize, usize, String)> {
+        p.codes
+            .iter()
+            .map(|c| (c.number, c.total, c.label.clone()))
+            .collect()
+    };
+    assert_eq!(nums(&page), nums(&other));
+    // R3 reading that page lists no code 1 under "Still needed".
+    let mut r = RestoreModel::new();
+    let mut last = String::new();
+    for c in &page.codes {
+        last = panel(r.scan_public_records(&node, &c.string));
+    }
+    assert_eq!(last, "Read 8 of 8 codes.");
+    assert!(!last.contains("code 1"));
+    // And `unknown yet` is a code 1 that parses.
+    assert!(BirthCode::parse(&page.codes[0].string, "signet").is_ok());
+}

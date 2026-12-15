@@ -375,7 +375,7 @@ fn rv_open_load_and_register_texts() {
     );
     assert_eq!(
         w.seed_text(SeedScreen::Reg('A', 1)),
-        "Register Spare on the device: save the registration file to its card, or show it as a QR code, and accept it on the device. Register it with the Coldcard's Skip Checks setting off."
+        "Register Spare on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
     );
     assert_eq!(
         w.seed_text(SeedScreen::Addr('A', 0)),

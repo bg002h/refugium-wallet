@@ -32,6 +32,7 @@ pub mod run;
 mod scan;
 pub use scan::MAX_SCAN_BYTES;
 pub mod scan_record;
+pub mod state;
 pub mod texts;
 mod watch;
 
