@@ -83,6 +83,11 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
                   "-d", "-x", "330", "-y", "98", "-s", "walk", *args[1:]])
 """)
         terminal.chmod(0o700)
+        # K1 Print opens the saved page with the first xdg-open on PATH; a real browser would keep
+        # writing into the test home while it is removed, so the journey gets a no-op opener.
+        opener = termdir / "xdg-open"
+        opener.write_text("#!/bin/sh\nexit 0\n")
+        opener.chmod(0o700)
         self.env["PATH"] = os.pathsep.join(
             (str(termdir), str(binaries), self.env["PATH"])
         )
