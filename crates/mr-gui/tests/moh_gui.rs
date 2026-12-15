@@ -1371,7 +1371,7 @@ fn moh_receive_off_on_the_wallet_page_too() {
          "packed": false, "mark": null, "marked": null}]}))
     .unwrap();
     let app = crate::balance_behaviour::balance_with_status(status);
-    let a0 = crate::w2_receive_warns_screen::member00_address_at(0);
+    let a0 = crate::w2_receive_warns_screen::member00_address_at(1);
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled(), "the header Receive is off");
     app.global::<ShellBridge>()

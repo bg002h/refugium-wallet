@@ -939,7 +939,7 @@ fn saved_file(dir: &std::path::Path) -> PathBuf {
 
 /// The records of the file's finished-setup item, read from a copy of the file (the window holds
 /// the file's lock), as `Open saved work` reads them.
-fn setup_records(r: &Rig, tag: &str) -> Vec<refugium_view::saveload::format::Record> {
+fn setup_records(r: &Rig, tag: &str) -> Option<Vec<refugium_view::saveload::format::Record>> {
     use refugium_view::saveload::{file::OpenFile, format::Password};
     let copy = r.dir.join(format!("copy-{tag}.refugium"));
     std::fs::copy(saved_file(&r.dir), &copy).unwrap();
@@ -948,9 +948,8 @@ fn setup_records(r: &Rig, tag: &str) -> Vec<refugium_view::saveload::format::Rec
         .body()
         .items
         .iter()
-        .find(|i| i.kind == 3)
-        .expect("a finished setup item");
-    item.records.clone()
+        .find(|i| i.kind == 3)?;
+    Some(item.records.clone())
 }
 
 /// The wallet state a reopen through `from_setup` (the product's loader for a finished setup)
@@ -968,7 +967,17 @@ fn reopened_state(
 #[test]
 fn moh_r53_wallet_state_survives_reopen_through_setup() {
     let r = watched("r53reopen");
-    let state = reopened_state(&setup_records(&r, "a")).expect("0x0012 is read on reopen");
+    let until = Instant::now() + Duration::from_secs(30);
+    let state = loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let s = setup_records(&r, "a").and_then(|recs| reopened_state(&recs));
+        if s.is_some() || Instant::now() > until {
+            break s;
+        }
+    }
+    .expect("0x0012 is read on reopen");
     assert_eq!(state.scan_from, Some(300_000));
 }
 
@@ -987,7 +996,9 @@ fn moh_r54_counted_seat_reaches_the_file() {
         slint::quit_event_loop().unwrap();
         slint::run_event_loop_until_quit().unwrap();
         std::thread::sleep(Duration::from_millis(20));
-        let seats = reopened_state(&setup_records(&r, "b")).map(|s| s.seats);
+        let seats = setup_records(&r, "b")
+            .and_then(|recs| reopened_state(&recs))
+            .map(|s| s.seats);
         let dated = |s: &Vec<serde_json::Value>| s.iter().any(|e| e["address_at"].is_string());
         if seats.as_ref().is_some_and(dated) || Instant::now() > until {
             break seats;
