@@ -450,7 +450,7 @@ impl super::CreateModel {
 }
 
 /// The text above A10's rows (spec "Instruction").
-pub const A10_INSTRUCTION: &str = "Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.";
+pub const A10_INSTRUCTION: &str = "Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.";
 
 impl super::CreateModel {
     /// Whether the Kits page is shown (A10 opens first after A8).

@@ -752,7 +752,7 @@ fn moh_p_a10_rows_and_add_a_kit() {
     }
     assert!(common::text_items(app.window()).iter().any(|t| t
         .text
-        .contains("Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.")));
+        .contains("Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.")));
     let rows = slint::Model::row_count(&b.get_kits_rows());
     // Continue goes to A9; the Kits button brings A10 back.
     by_label(&app, "Continue").invoke_accessible_default_action();
@@ -878,7 +878,7 @@ fn moh_a9_rows_per_seed() {
     assert_eq!(sitting.1, ["Register", "Load and register"]);
     assert!(
         common::text_items(app.window()).iter().any(|t| t.text
-            == "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices."),
+            == "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."),
         "A9's instruction"
     );
 }
@@ -1815,4 +1815,30 @@ fn moh_w_rcv_1_receive_off_says_what_to_do() {
     by_label(&app, "Kits").invoke_accessible_default_action();
     pump_hard(&app);
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::CreateSetup);
+}
+
+/// R-72 (W-A9-1, rewalk 1): after A8 the Kits page is showing, and its first instruction line
+/// names one next action (no "now or on any later day" list of three); step 6's likewise.
+#[test]
+fn moh_w_a9_1_kits_open_first_with_one_instruction() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    assert!(b.get_kits_open(), "the Kits page opens first after A8");
+    let a10 = b.get_kits_instruction().to_string();
+    assert_eq!(
+        a10,
+        "Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day."
+    );
+    assert!(!a10.contains("any later day:"), "{a10}");
+    assert!(common::shows_line(&app, &a10), "the line is on screen");
+    at_a9(&app);
+    let a9 = common::text_items(app.window())
+        .into_iter()
+        .map(|t| t.text.to_string())
+        .find(|t| t.starts_with("Press Create the wallet"))
+        .expect("A9's instruction");
+    assert_eq!(
+        a9,
+        "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that."
+    );
 }

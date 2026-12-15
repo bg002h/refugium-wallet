@@ -737,7 +737,7 @@ doesn't show this number anywhere").
 
 **A9. Step 6, ready.** Replaces OP-2's intro (rw:crates/refugium-view/src/create/walk.rs:651-660@9397132f).
 
-> Instruction: Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices.
+> Instruction: Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.
 
 Acted on: "Create the wallet" (primary), then one row per seed. Each row follows the receipt's `device` for that seed
 (B10, B11; W-25). Seed B: "Seed B, <owner>: loaded in the sitting" with "Register" and "Load and register" when
@@ -812,7 +812,7 @@ The line goes when one seed is counted, which is when W4 matches for one seat.
 page and on step 6. "Continue" (to A9) is always shown. Brian: "I need to be reminded that public kits can happen later"
 (W-26), so the instruction says it:
 
-> Instruction: Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.
+> Instruction: Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.
 
 **A10, rewalk 1 (Brian 2026-12-15, W-A9-1, W-FIT-1).** A10 is the first screen after A8 (checked on the real binary at
 1280x720); its first instruction line names the one next action; Step 6 (A9) likewise. Every page and modal fits a 1280x720
@@ -1401,7 +1401,7 @@ thick rounded outlines, no brand names or logos, no readable text, plain light b
 | T24 | mr:crates/mr-codec/tests/sitting.rs:1907-1961@88a355c6b | The title rows (`payload::write` of "KEEP; DO NOT LOAD", the 18-character rule at :1954-1961) take the new titles; lines :2591, :2609-2631 and :2787-2793 (`blob::split` and `titles_block_len`, which pin today's title lengths) move with the new short forms (M-35) |
 | T25 | mr:crates/mr-sitting/src/session/steel_tests.rs:103@88a355c6b and mr:crates/mr-sitting/tests/sit_roots.rs:19@88a355c6b | Every mr-sitting test and fixture that names a plate title (`KEEP`, `SEED <L>`, ST-PLAN-W1, ST-BR-10, ST-PL texts quoting `<PLATE>`) takes the short form of E-SIT-83 (`sit_core.rs`, `sit_brought.rs`, `sit_hot.rs`, `verify.rs`, `glossary-entries.txt` too) |
 | T26 | mr:crates/mr-cli/tests/fi3_root_child.rs:52@88a355c6b | The pinned root prompt stays for piped runs (the fi3, fi6 and fj goldens are piped); the terminal prompt is E-SIT-84's new text (M-36, M-37) |
-| T27 | rw:crates/mr-gui/tests/moh_gui.rs, w2_sitting_wiring.rs (rewalk 1) | Tests that read the dead non-preset approve fields (`offline-time`, "Median block time (Unix seconds)") or the old Receive line move to A6's form and the W-RCV-1 text; every other preset's test stays as is (rewalk 1, Brian 2026-12-15) |
+| T27 | rw:crates/mr-gui/tests/moh_gui.rs, w2_sitting_wiring.rs (rewalk 1) | Tests that read the dead non-preset approve fields (`offline-time`, "Median block time (Unix seconds)") or the old Receive line move to A6's form and the W-RCV-1 text (`rw2_gap2a_job_refuses_a_too_close_epoch` expects a date; `moh_receive_off_*` expect the W-RCV-1 Receive line; `moh_p_a10_rows_and_add_a_kit` and `moh_a9_rows_per_seed` expect the one-action A10 and A9 instructions); every other preset's test stays as is (rewalk 1, Brian 2026-12-15) |
 | T28 | mr:crates/mr-sitting/src/session/moh_tests.rs (rewalk 1) | Tests pinning B4's one-line screen, B6's heading and second Enter, B8's footer and B11's old instruction move to the rewalk 1 texts (named in the mr build report) |
 
 ## 10. Build impact (each one FOLLOWUPS `owed-to-build` line)
@@ -1554,8 +1554,8 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | B9m `f` on steel (steel copy made on paper) | M-40 `moh_steel_to_paper_makes_b8_b9_b9c` | B7 `steel`, SI-SF `f` where a page can be drawn: root 1's page, its check and "Checked: root 1's backup page matches."; no page: B7h once, then "Write root 1's ms1 string on paper, then press Enter." and both B9c lines read "paper copy"; B9m `f` on a steel read-back: the page and its B9c; never "written correctly"; B7's form stays steel |
 | W-UNIX-1 (rewalk 1) | R-67 `moh_w_unix_1_approve_route_shows_no_unix_time` | on every approve route (node, typed, retained) no holder-visible text has a run of 9 or more digits; the non-preset route shows A6's height and date fields |
 | W-UNIX-1 sweep (rewalk 1) | R-68 `moh_w_unix_1_sweep_texts_show_dates` | the refusal for a bad chain reference, the unsynced-node warning and the first-address-too-close line name a date, never a Unix number |
-| W-LAYOUT-1 (rewalk 1) | R-69 `moh_w_layout_1_modal_buttons_inside_the_box` | at 1280x720 the "Before your sitting" modal's buttons all lie inside its box |
-| W-FIT-1 (rewalk 1) | R-70 `moh_w_fit_1_pages_fit_1280x720` | at 1280x720 every visible button of Start, create steps 1 to 6, the approve modal, A8, A10, the wallet page and Receive lies inside the window |
+| W-LAYOUT-1 (rewalk 1) | R-69 `moh_w_layout_1_modal_buttons_inside_the_box` and `..._typed_misfit` | at 1280x720 the "Before your sitting" modal's buttons all lie inside its box |
+| W-FIT-1 (rewalk 1) | R-70 `moh_w_fit_1_window_prefers_a_1280x720_monitor` and `moh_w_fit_1_pages_fit_1280x720_<page>` (start, step1, step4, a8, a10_and_a9, wallet, receive) | the window opens at 1240x640, and at 1280x720 every visible button of those pages lies inside the window |
 | W-A8-1 (rewalk 1) | R-71 `moh_w_a8_1_result_check_shown_on_every_import` | an imported result shows its 16-hex result check and "The result check matches", also when it came from this machine |
 | W-A9-1 (rewalk 1) | R-72 `moh_w_a9_1_kits_open_first_with_one_instruction` | after A8 the Kits page is showing; its first line names one next action; step 6's likewise |
 | W-DASH-1 (rewalk 1) | R-73 `moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided` | the owner-heir dashboard has none of the three buttons; another preset's dashboard still has them |
