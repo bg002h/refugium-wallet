@@ -272,7 +272,7 @@ fn receive_copy_clipboard_rule() {
 const RCV_NONE: &str = "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices.";
 
 /// Receive of a saved Create item with `walk` and index 0 already paid: the address shown.
-fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
+pub(crate) fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
     use crate::w2_receive_warns_screen as w2;
     let a0 = w2::member00_address_at(0);
     let a1 = w2::member00_address_at(1);

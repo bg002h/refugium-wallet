@@ -854,6 +854,8 @@ fn draw_walk(
     );
     b.set_walk_title(v.title.into());
     b.set_walk_text(v.text.into());
+    b.set_walk_more(v.more.into());
+    b.set_walk_command(v.command.into());
     b.set_walk_buttons(strs(&v.buttons));
     b.set_walk_rows(ModelRc::new(VecModel::from(
         v.rows
@@ -893,6 +895,13 @@ fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
 /// the card, RW-2 gap 2c); "Connect" runs the existing node-connect path (gap 2b); the walk's
 /// record is kept with the wallet by the autosave, which sees every changed answer (gap 2e).
 fn wire_walk(app: &AppWindow, ctl: &Shared) {
+    let w = app.as_weak();
+    app.global::<CreateBridge>().on_copy_walk_command(move || {
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_walk_command();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<CreateBridge>()
         .on_walk_press(move |row, button| {

@@ -24,6 +24,7 @@
 //! Brian's rulings.
 
 pub mod a10;
+pub mod a7;
 pub mod a8;
 pub mod approve;
 mod backups;

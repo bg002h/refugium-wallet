@@ -64,6 +64,7 @@ fn walk_input(connected: bool) -> WalkInput {
             root: None,
             brought: false,
             passphrase: false,
+            device: String::new(),
         }],
         refuges: vec![WalkRefuge {
             name: "Savings".to_owned(),
@@ -81,6 +82,8 @@ fn walk_input(connected: bool) -> WalkInput {
         connected,
         skip: false,
         network: "signet".to_owned(),
+        words_qr: false,
+        unchecked_warn: false,
     }
 }
 

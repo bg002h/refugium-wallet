@@ -634,6 +634,11 @@ export global CreateBridge {
     in property <string> sitting-warning;
     in property <[string]> sitting-refusal;
     in property <string> sitting-stale;
+    // MOH A7: the instruction by route over today's lines (More), and what shows under it.
+    in property <string> sitting-instruction;
+    in property <string> sitting-shows;
+    // MOH A7: the copy route shows the read button from the start.
+    in property <bool> sitting-read-always;
     in property <[CrLine]> sitting-start;
     in property <string> sitting-command;
     in property <bool> sitting-exported;
@@ -720,6 +725,10 @@ export global CreateBridge {
     in property <string> walk-text;
     // OP-OK or OP-SKIP (spec 3.3.1), the import's banner.
     in property <string> walk-banner;
+    // MOH W1 to W4, A9: the page's More text behind its instruction, and a command with a copy button.
+    in property <string> walk-more;
+    in property <string> walk-command;
+    callback copy-walk-command();
     in property <[CrWalkRow]> walk-rows;
     in property <[string]> walk-buttons;
     // The row (-1: the page) and the button pressed.
@@ -2766,6 +2775,11 @@ component WalkStep inherits VerticalLayout {
     SectionTitle { text: CreateBridge.walk-title; }
     if CreateBridge.kits-reminder != "": SelectableNotice { text: CreateBridge.kits-reminder; }
     if CreateBridge.walk-text != "": Body { text: CreateBridge.walk-text; }
+    if CreateBridge.walk-command != "": SitCommandRow {
+        command: CreateBridge.walk-command;
+        copy => { CreateBridge.copy-walk-command(); }
+    }
+    if CreateBridge.walk-more != "": Muted { text: CreateBridge.walk-more; }
     for r[ri] in CreateBridge.walk-rows: VerticalLayout {
         spacing: Theme.sp-8;
         Body { text: r.text; }
@@ -2833,8 +2847,11 @@ component SittingControls inherits VerticalLayout {
                     clicked => { CreateBridge.choose-sitting-folder(); }
                 }
             }
+            if CreateBridge.sitting-instruction != "": Body { text: CreateBridge.sitting-instruction; }
+            if CreateBridge.sitting-shows != "": Body { text: CreateBridge.sitting-shows; }
             for l in CreateBridge.sitting-start: VerticalLayout {
-                if !l.warning: Body { text: l.text; }
+                if !l.warning && CreateBridge.sitting-instruction == "": Body { text: l.text; }
+                if !l.warning && CreateBridge.sitting-instruction != "": Muted { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
             }
             if CreateBridge.sitting-command != "": SitCommandRow {
@@ -2856,12 +2873,14 @@ component SittingControls inherits VerticalLayout {
                         clicked => { CreateBridge.confirm-result-check(); }
                     }
                 }
-                Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
+                // MOH A8: on a preset route the instruction is the cut line.
+                if CreateBridge.a6-route && !CreateBridge.a6-route: Body { text: "Check the sitting shows this result check, then press \"The result check matches\"."; }
+                if true: Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;
                 alignment: start;
-                if !CreateBridge.offline-return || CreateBridge.result-present: IceButton {
+                if !CreateBridge.offline-return || CreateBridge.result-present || CreateBridge.sitting-read-always: IceButton {
                     label: CreateBridge.sitting-read-label;
                     primary: true;
                     clicked => { CreateBridge.read-handback(); }

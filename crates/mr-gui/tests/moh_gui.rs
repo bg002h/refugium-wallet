@@ -20,7 +20,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
 use serde_json::json;
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 fn now() -> u64 {
     SystemClock.now()
@@ -706,4 +706,173 @@ fn moh_p_a10_rows_and_add_a_kit() {
         t.text
             .contains("Third party: its wallet restore page only.")
     }));
+}
+
+/// R-16 (A7): one instruction line per route; the copy route shows the read button.
+#[test]
+fn moh_a7_instruction_per_route() {
+    const TERMINAL: &str =
+        "The sitting opened in a terminal. Finish it there; this page moves on by itself.";
+    const COMMAND: &str =
+        "Run this command in a terminal on this computer. This page moves on by itself.";
+    const COPY: &str = "Copy the approval file to the offline computer, run this command there, and bring its result file back.";
+    const SHOWS: &str =
+        "No offline computer? You can make one from a spare computer and two USB sticks.";
+    // (terminal stub, mr-sitting stub): terminal opened, no terminal, no mr-sitting.
+    for (terminal, sitting, line, shows, read) in [
+        (true, true, TERMINAL, "", false),
+        (false, true, COMMAND, "", false),
+        (false, false, COPY, SHOWS, true),
+    ] {
+        let (app, _guards) = crate::w2_sitting_wiring::a7_page(terminal, sitting);
+        let b = app.global::<CreateBridge>();
+        assert_eq!(b.get_sitting_instruction().as_str(), line);
+        assert_eq!(b.get_sitting_shows().as_str(), shows);
+        assert!(
+            common::text_items(app.window())
+                .iter()
+                .any(|t| t.text == line),
+            "{line}"
+        );
+        assert_eq!(has_label(&app, "Read the hand-back"), read, "{line}");
+    }
+}
+
+/// R-17 (A8): the cut line, and the button "The result check matches".
+#[test]
+fn moh_a8_compare_line() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::preset_at_check();
+    assert!(has_label(&app, "The result check matches"));
+    assert!(common::text_items(app.window()).iter().any(|t| t.text
+        == "Check the sitting shows this result check, then press \"The result check matches\"."));
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.text.starts_with("If they differ, do not press it")),
+        "today's long sentence is gone on a preset route"
+    );
+}
+
+fn walk_row_texts(app: &AppWindow) -> Vec<(String, Vec<String>)> {
+    let b = app.global::<CreateBridge>();
+    b.get_walk_rows()
+        .iter()
+        .map(|r| {
+            (
+                r.text.to_string(),
+                r.buttons.iter().map(|s| s.to_string()).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A9 after A10's Continue: the page the rows show on.
+fn at_a9(app: &AppWindow) {
+    let b = app.global::<CreateBridge>();
+    if b.get_kits_open() {
+        by_label(app, "Continue").invoke_accessible_default_action();
+        settle(app);
+    }
+    assert!(!b.get_kits_open());
+}
+
+/// R-18 (A9): the row texts and buttons of seed A (loaded in the sitting) and seed B (grown, its
+/// page made later); "Register", "Load and register", "Later".
+#[test]
+fn moh_a9_rows_per_seed() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let rows = walk_row_texts(&app);
+    let later = rows
+        .iter()
+        .find(|r| r.0.ends_with("'s backup page"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    assert!(later.0.contains(": loads from seed "), "{rows:?}");
+    assert_eq!(later.1, ["Load and register", "Later"]);
+    let sitting = rows
+        .iter()
+        .find(|r| r.0.ends_with(": loaded in the sitting"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    assert_eq!(sitting.1, ["Register", "Load and register"]);
+    assert!(
+        common::text_items(app.window()).iter().any(|t| t.text
+            == "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices."),
+        "A9's instruction"
+    );
+}
+
+/// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
+/// B's backup when it has one; a `seed` item for a seed whose device is not `later` is RF-G4.
+#[test]
+fn moh_a9_seed_b_row_follows_device() {
+    // device `later`: the seed has its own page, and the seed item is accepted.
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let a9 = walk_row_texts(&app);
+    assert!(
+        a9.iter().any(|r| r.0.starts_with("Seed B, ")
+            && r.0.ends_with("loads from seed B's backup page")
+            && r.1 == ["Load and register", "Later"]),
+        "seed B's two A9 buttons follow its device: {a9:?}"
+    );
+    assert!(
+        a9.iter()
+            .any(|r| r.0.ends_with("loaded in the sitting")
+                && r.1 == ["Register", "Load and register"]),
+        "a `sitting` seed's two A9 buttons: {a9:?}"
+    );
+    let rows = create.with_model(&app, |m| m.kits_rows());
+    assert!(
+        rows.iter().any(|r| r.text.contains("backup")),
+        "A10's owner row names seed B's backup: {rows:?}"
+    );
+    // device `sitting`: B is loaded in the sitting and no seed item may carry it.
+    let refused = crate::w2_sitting_wiring::preset_at_check_with("sitting");
+    assert!(
+        refused
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.starts_with("This result does not show every backup checked")),
+        "RF-G4 for a seed item of a `sitting` seed: {:?}",
+        refused.as_ref().err()
+    );
+}
+
+/// R-42 (W-31): with no seed counted, Receive shows the line beside the address of an
+/// owner-heir wallet and OP-RCV-NONE's note stays; one counted seed removes both.
+#[test]
+fn moh_receive_warns_until_a_device_checks_address() {
+    use crate::balance_behaviour::receive_paid_zero;
+    const LINE: &str =
+        "No signing device has confirmed this address yet. Check it on one before sending much.";
+    let mut input = common::walk_test_input();
+    input.unchecked_warn = true;
+    let walk = refugium_view::create::walk::Walk::new(input.clone());
+    let (app, _a0, _a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(common::shows_line(&app, LINE), "W-31 line");
+    assert!(
+        common::shows_line(
+            &app,
+            "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+        ),
+        "OP-RCV-NONE stays"
+    );
+    // One counted seed lifts the limit and the line; a wallet of another template has none.
+    let mut walk = refugium_view::create::walk::Walk::new(input);
+    assert!(
+        walk.limit_note(0, 0)
+            .is_some_and(|n| n.unchecked_note.as_deref() == Some(LINE))
+    );
+    assert!(walk.answer_fp('A', true).is_none());
+    assert!(walk.answer_addr('A', 0, true).is_some());
+    assert!(
+        walk.limit_note(0, 0).is_none(),
+        "the limit and its lines lift together"
+    );
+    let other = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    assert!(
+        other
+            .limit_note(0, 0)
+            .is_some_and(|n| n.unchecked_note.is_none())
+    );
 }

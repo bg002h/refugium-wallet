@@ -1488,7 +1488,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let held = if r.address.is_some() {
                 let mut v: Vec<String> = note
                     .iter()
-                    .flat_map(|n| std::iter::once(n.text.clone()).chain(n.skip_note.clone()))
+                    .flat_map(|n| {
+                        std::iter::once(n.text.clone())
+                            .chain(n.skip_note.clone())
+                            .chain(n.unchecked_note.clone())
+                    })
                     .collect();
                 v.extend(warns(&card));
                 v

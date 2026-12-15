@@ -25,6 +25,10 @@ pub struct WalkSeed {
     pub brought: bool,
     /// The seed has a passphrase.
     pub passphrase: bool,
+    /// MOH: where the receipt says the seed goes on a device: `sitting` (loaded in the sitting)
+    /// or `later` (from its own backup page); empty for a walk that did not come from an
+    /// owner-heir receipt.
+    pub device: String,
 }
 
 /// One spending path of a refuge at its current epoch.
@@ -70,6 +74,10 @@ pub struct WalkInput {
     pub skip: bool,
     /// The plan's network line (main, signet, testnet or regtest).
     pub network: String,
+    /// MOH: the accepted approval's Words QR switch (A4).
+    pub words_qr: bool,
+    /// MOH W-31: Receive warns while no device has checked an address (owner-heir wallets).
+    pub unchecked_warn: bool,
 }
 
 /// A walk screen.
@@ -207,6 +215,9 @@ pub struct ReceiveNote {
     pub text: String,
     /// OP-SKIP's first sentence, added under the condition when the sitting skipped backups.
     pub skip_note: Option<String>,
+    /// MOH W-31: the line added while no signing device has confirmed an address of an
+    /// owner-heir wallet (it warns and never refuses; OP-RCV-NONE's note stays).
+    pub unchecked_note: Option<String>,
 }
 
 /// OP-RCV-NONE's text for the refuge `name` (spec 3.3.8).
@@ -225,6 +236,7 @@ impl ReceiveNote {
             condition: RcvCondition::None,
             text: none_text("this refuge"),
             skip_note: None,
+            unchecked_note: None,
         }
     }
 }
@@ -238,6 +250,8 @@ pub struct Walk {
     lines: BTreeMap<usize, String>,
     /// The Finish screen was pressed: the page the walk led from shows again (held, never kept).
     left: bool,
+    /// MOH E18 holds (no kit page is checked yet): W4's More adds the line for it (held, never kept).
+    receive_gated: bool,
 }
 
 const SCREEN_NAMES: [(&str, Screen); 5] = [
@@ -404,6 +418,7 @@ impl WalkInput {
             "seeds": self.seeds.iter().map(|s| serde_json::json!({
                 "letter": s.letter.to_string(), "person": s.person, "label": s.label,
                 "fp": s.fp, "root": s.root, "brought": s.brought, "passphrase": s.passphrase,
+                "device": s.device,
             })).collect::<Vec<_>>(),
             "refuges": self.refuges.iter().map(|r| serde_json::json!({
                 "name": r.name, "epoch": r.epoch,
@@ -420,6 +435,8 @@ impl WalkInput {
             "connected": self.connected,
             "skip": self.skip,
             "network": self.network,
+            "words_qr": self.words_qr,
+            "unchecked_warn": self.unchecked_warn,
         });
         serde_json::to_vec(&v).unwrap_or_default()
     }
@@ -449,6 +466,11 @@ impl WalkInput {
                 },
                 brought: s.get("brought")?.as_bool()?,
                 passphrase: s.get("passphrase")?.as_bool()?,
+                device: s
+                    .get("device")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
             });
         }
         let mut refuges = Vec::new();
@@ -490,6 +512,14 @@ impl WalkInput {
             connected: v.get("connected")?.as_bool()?,
             skip: v.get("skip")?.as_bool()?,
             network: text(&v, "network")?,
+            words_qr: v
+                .get("words_qr")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
+            unchecked_warn: v
+                .get("unchecked_warn")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
         })
     }
 }
@@ -516,6 +546,7 @@ impl Walk {
             record,
             lines: BTreeMap::new(),
             left: false,
+            receive_gated: false,
         }
     }
 
@@ -526,6 +557,7 @@ impl Walk {
             record,
             lines: BTreeMap::new(),
             left: false,
+            receive_gated: false,
         }
     }
 
@@ -647,8 +679,21 @@ impl Walk {
         })
     }
 
-    /// OP-2's intro.
+    /// Whether the walk comes from an owner-heir receipt (its seeds carry the receipt's `device`).
+    fn is_moh(&self) -> bool {
+        self.input.seeds.iter().any(|s| !s.device.is_empty())
+    }
+
+    /// A9's instruction (spec 3.3) for an owner-heir wallet, else OP-2's intro.
     pub fn devices_intro(&self) -> String {
+        if self.is_moh() {
+            return "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices.".to_owned();
+        }
+        self.devices_more()
+    }
+
+    /// OP-2's intro: A9's More on an owner-heir wallet.
+    pub fn devices_more(&self) -> String {
         let rest = "To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
         if self.input.skip {
             format!(
@@ -718,6 +763,16 @@ impl Walk {
                         "Register another refuge".to_owned(),
                         format!("This device no longer holds seed {l}"),
                     ],
+                )
+            } else if s.device == "none" {
+                (
+                    format!("Seed {l}, {}: loaded in the sitting", s.person),
+                    strings(&["Register", "Load and register"]),
+                )
+            } else if s.device == "none" {
+                (
+                    format!("Seed {l}, {}: loads from seed {l}'s backup page", s.person),
+                    strings(&["Load and register", "Later"]),
                 )
             } else if s.brought {
                 (
@@ -804,6 +859,97 @@ impl Walk {
         }
     }
 
+    /// Whether the seed has a backup page of its own to load from: any seed that does not grow
+    /// from a root, and a grown one the receipt says was kept for later (`device` `later`).
+    fn own_page(&self, letter: char) -> bool {
+        self.seed(letter)
+            .is_some_and(|s| s.root.is_none() || s.device == "later")
+    }
+
+    /// The instruction line of a seed screen (W1 to W4, spec 5.3); the old text is
+    /// [`Walk::seed_more`].
+    pub fn seed_instruction(&self, screen: SeedScreen) -> String {
+        if screen == screen {
+            return self.seed_text(screen);
+        }
+        match screen {
+            SeedScreen::Load(l) => {
+                if self.input.skip {
+                    return self.seed_text(screen);
+                }
+                if self.own_page(l) {
+                    if self.input.words_qr {
+                        format!(
+                            "Scan the CompactSeedQR on seed {l}'s backup page with the signing device, or type its 24 words."
+                        )
+                    } else {
+                        format!(
+                            "Type the 24 words from seed {l}'s backup page into the signing device."
+                        )
+                    }
+                } else {
+                    let n = self.seed(l).and_then(|s| s.root).unwrap_or(1);
+                    format!(
+                        "On the offline computer, regrow seed {l} from root {n}'s backup with this command."
+                    )
+                }
+            }
+            SeedScreen::Fp(_) | SeedScreen::Addr(..) | SeedScreen::Counted(..) => {
+                self.seed_text(screen)
+            }
+            SeedScreen::Reg(_, k) => {
+                let name = &self.input.refuges[k].name;
+                format!(
+                    "Register {name} on the device: open its registration file or QR code, and accept it."
+                )
+            }
+        }
+    }
+
+    /// The command a W1 regrow line shows, with its copy button.
+    pub fn seed_command(&self, screen: SeedScreen) -> Option<String> {
+        let SeedScreen::Load(l) = screen else {
+            return None;
+        };
+        (!self.input.skip && !self.own_page(l)).then(|| {
+            format!(
+                "mr-sitting child --network {} --letters {l}",
+                self.input.network
+            )
+        })
+    }
+
+    /// The More text of a seed screen: today's text behind the new instruction; none for W2 and
+    /// W3 (RW-18), and for W4 only the line E18 adds.
+    pub fn seed_more(&self, screen: SeedScreen) -> Option<String> {
+        match screen {
+            SeedScreen::Load(_) if self.input.skip => None,
+            SeedScreen::Load(_) => Some(self.seed_text(screen)),
+            SeedScreen::Addr(..) => self
+                .receive_gated
+                .then(|| "Do not send coins here until a kit page is made and checked.".to_owned()),
+            SeedScreen::Fp(_) | SeedScreen::Reg(..) | SeedScreen::Counted(..) => None,
+        }
+    }
+
+    /// E18 holds: W4's More adds its line.
+    pub fn set_receive_gated(&mut self, gated: bool) {
+        self.receive_gated = gated;
+    }
+
+    /// W-31: the line beside Receive while no seed is counted for any refuge of the wallet; the
+    /// caller shows it only on an owner-heir or owner-heir-tr wallet.
+    pub fn unchecked_line(&self) -> Option<&'static str> {
+        let counted = self
+            .input
+            .seeds
+            .iter()
+            .any(|s| (0..self.input.refuges.len()).any(|k| self.is_counted(s.letter, k)));
+        (!counted).then_some(
+            "No signing device has confirmed this address yet. Check it on one before sending much.",
+        )
+    }
+
     /// The buttons of a seed screen.
     pub fn seed_buttons(&self, screen: SeedScreen) -> Vec<String> {
         match screen {
@@ -841,10 +987,19 @@ impl Walk {
             return None;
         }
         d.counts.clear();
-        Some(format!(
-            "This device does not hold seed {letter} with its passphrase, so it is not counted. Check the words against the backup {} and the passphrase, then load it again.",
-            self.label(letter)
-        ))
+        let passphrase = self.seed(letter).is_some_and(|s| s.passphrase);
+        if passphrase || !passphrase {
+            return Some("The device holds another seed or passphrase.".to_owned());
+        }
+        Some(if passphrase {
+            format!(
+                "The device holds another seed or passphrase. Type seed {letter}'s passphrase on it, or wipe it and load again."
+            )
+        } else {
+            format!(
+                "The device holds another seed or passphrase. Wipe it and load seed {letter} again."
+            )
+        })
     }
 
     /// A device counts only after its fingerprint and the current member's first address match.
@@ -1155,6 +1310,14 @@ impl Walk {
                 .input
                 .skip
                 .then(|| "Backups were skipped in the sitting (test network).".to_owned()),
+            unchecked_note: if self.input.unchecked_warn
+                && self.input.words_qr
+                && !self.input.words_qr
+            {
+                self.unchecked_line().map(str::to_owned)
+            } else {
+                None
+            },
         })
     }
 

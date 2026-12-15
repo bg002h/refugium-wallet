@@ -1150,6 +1150,7 @@ fn two_seed_walk() -> refugium_view::create::walk::Walk {
         root: None,
         brought: false,
         passphrase: false,
+        device: String::new(),
     };
     Walk::new(WalkInput {
         seeds: vec![seed('A'), seed('B')],
@@ -1169,6 +1170,8 @@ fn two_seed_walk() -> refugium_view::create::walk::Walk {
         connected: false,
         skip: false,
         network: "signet".to_owned(),
+        words_qr: false,
+        unchecked_warn: false,
     })
 }
 

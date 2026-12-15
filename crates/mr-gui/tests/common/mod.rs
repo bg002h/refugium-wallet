@@ -921,6 +921,7 @@ pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
         root: None,
         brought: false,
         passphrase: false,
+        device: String::new(),
     };
     WalkInput {
         seeds: vec![seed('A', "Ann"), seed('B', "Bo"), seed('C', "Cy")],
@@ -940,6 +941,8 @@ pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
         connected: false,
         skip: false,
         network: "signet".to_owned(),
+        words_qr: false,
+        unchecked_warn: false,
     }
 }
 

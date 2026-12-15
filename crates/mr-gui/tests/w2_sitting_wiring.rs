@@ -2810,7 +2810,7 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
 
 /// The preset rig's result: the sitting's receipt names the seeds grown from root 1 (one kept for
 /// later, one made at the sitting) so the import has backups to record (A8).
-fn write_preset_result(r: &Rig) {
+fn write_preset_result(r: &Rig, device_b: &str) {
     let (a, plan, path) = r.create.with_model(&r.app, |m| {
         (
             m.retained_offline_approval().unwrap().clone(),
@@ -2829,10 +2829,15 @@ fn write_preset_result(r: &Rig) {
         serde_json::json!({"index":at,"kit":kit,"label":format!("SEED {}", letters[0]),
             "kind":"seed","state":"verified","copies":[{"form":"paper"}]}),
     );
-    packet["receipt"]["seeds"] = serde_json::json!([
-        {"letter":"root 1","origin":"made","holder":"Owner"},
-        {"letter":letters[0].to_string(),"origin":"grown root 1","holder":"Owner","device":"later"},
-    ]);
+    let mut seeds = vec![
+        serde_json::json!({"letter":"root 1","origin":"made","holder":"Owner","device":"sitting"}),
+        serde_json::json!({"letter":letters[0].to_string(),"origin":"grown root 1","holder":"Owner","device":device_b}),
+    ];
+    // Seed C (when the plan has a second letter): loaded in the sitting, with no page of its own.
+    if let Some(c) = letters.get(1) {
+        seeds.push(serde_json::json!({"letter":c.to_string(),"origin":"grown root 1","holder":"Heir","device":"sitting"}));
+    }
+    packet["receipt"]["seeds"] = serde_json::Value::Array(seeds);
     std::fs::write(&path, packet.to_string()).unwrap();
 }
 
@@ -2845,6 +2850,37 @@ pub(crate) fn imported_preset() -> (
     PathBuf,
     Box<dyn std::any::Any>,
 ) {
+    let (app, create, path, guards) = preset_at_check();
+    let b = app.global::<CreateBridge>();
+    common::by_label(&app, MATCHES).invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (app, create, path, guards)
+}
+
+/// A preset route up to A8's offered "The result check matches" (not yet pressed).
+pub(crate) fn preset_at_check() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    PathBuf,
+    Box<dyn std::any::Any>,
+) {
+    preset_at_check_with("later").expect("the result is read")
+}
+
+/// [`preset_at_check`] with seed B's receipt `device` given; `Err` holds the refusal when the
+/// result is not offered (RF-G4).
+pub(crate) fn preset_at_check_with(
+    device_b: &str,
+) -> Result<
+    (
+        AppWindow,
+        mr_gui::create_round::CreateHandle,
+        PathBuf,
+        Box<dyn std::any::Any>,
+    ),
+    String,
+> {
     let (r, d, stubs) = preset_rig();
     r.create.hold_finish(&r.app, true);
     let b = r.app.global::<CreateBridge>();
@@ -2860,19 +2896,14 @@ pub(crate) fn imported_preset() -> (
     for word in b.get_first_words().iter() {
         b.invoke_toggle_first_word(word.letter);
     }
-    write_preset_result(&r);
-    assert!(
-        run_until(&r.app, 8, |a| common::has_label(a, MATCHES)),
-        "no result check offered: {}",
-        b.get_handback_refusal()
-    );
+    write_preset_result(&r, device_b);
+    if !run_until(&r.app, 8, |a| common::has_label(a, MATCHES)) {
+        return Err(b.get_handback_refusal().to_string());
+    }
     settle(&r.app);
-    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
-    settle(&r.app);
-    assert!(b.get_minted(), "{}", b.get_handback_refusal());
     let path = sf.0.join("w2-test.refugium");
     let Rig { app, create, .. } = r;
-    (app, create, path, Box::new((d, stubs, sf)))
+    Ok((app, create, path, Box::new((d, stubs, sf))))
 }
 
 /// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
@@ -3286,4 +3317,39 @@ fn brought_after_approval_closes_step_5_until_undone() {
         b.invoke_open_step(5),
         "undone: step 5 opens on the same approval"
     );
+}
+
+/// MOH A7: a preset route taken to the launched page with the stubs `terminal` and `mr_sitting`
+/// present or not: the window and the guards that keep its folders alive.
+pub(crate) fn a7_page(terminal: bool, mr_sitting: bool) -> (AppWindow, Box<dyn std::any::Any>) {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+        common::grow_non_cosigners(m);
+    });
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    if terminal {
+        script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    }
+    if mr_sitting {
+        script(&stubs.0, "mr-sitting", MR_SITTING);
+    }
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.create.hold_finish(&r.app, true);
+    let sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    let Rig { app, create, .. } = r;
+    (app, Box::new((d, stubs, sf, create)))
 }
