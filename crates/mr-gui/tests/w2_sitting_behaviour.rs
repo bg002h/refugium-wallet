@@ -30,8 +30,9 @@ const W2_SI_04: &str =
     "Run this command in a terminal on this computer (x-terminal-emulator was not found):";
 const W2_SI_05: &str = "mr-sitting runs on Linux only: on the mr-sitting-stick or a Linux computer. Copy the approval file there, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
 const W2_SI_08: &str = "mr-sitting was not found on this computer. Copy the approval file to the mr-sitting-stick, or to a Linux computer that has mr-sitting, run this command in its folder, and bring the result file it writes (refugium-result-<id>.json) back here:";
-const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-2 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 const PROMPT: &str = "Press Enter to close this window.";
+const W2_SI_09: &str = "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. ";
 
 struct TempDir(PathBuf);
 
@@ -75,6 +76,7 @@ exit $?"#;
 /// The stub `mr-sitting`: records its argv and exec-time environment; exits with the code
 /// in `sit.exit`.
 const MR_SITTING: &str = r#"d=$(dirname "$0")
+if [ "$1" = --sitting-format ]; then echo refugium-offline-sitting-2; exit 0; fi
 tr '\0' '\n' < /proc/$$/environ | sort > "$d/sit.env"
 printf '%s\n' "$@" > "$d/sit.argv"
 exit "$(cat "$d/sit.exit" 2>/dev/null || echo 0)""#;
@@ -303,7 +305,7 @@ fn exit_codes_early_status_stays_bare() {
     // mr-sitting answers `--help` with the legend and records being asked.
     let sitting = |code: u8| {
         format!(
-            "d=$(dirname \"$0\")\nif [ \"$1\" = --help ]; then : > \"$d/help.asked\"; \
+            "d=$(dirname \"$0\")\nif [ \"$1\" = --sitting-format ]; then echo refugium-offline-sitting-2; exit 0; fi\nif [ \"$1\" = --help ]; then : > \"$d/help.asked\"; \
              printf '%s\\n' '{legend}'; exit 0; fi\nexit {code}"
         )
     };
@@ -1063,4 +1065,34 @@ fn w2_hot_mint_real() {
     assert_eq!(&i8.args[hk + 1..hk + 5], printed);
     assert_eq!(i8.cards, card.strings);
     drop(dir);
+}
+
+#[test]
+fn w2_spawn_requires_matching_format_before_passing_plan() {
+    for result in [
+        "exit 64",
+        "echo legacy",
+        "echo refugium-offline-sitting-2; exit 2",
+    ] {
+        let d = stubs();
+        let env = snapshot(&search(&d), &[]);
+        script(
+            &d.0,
+            "mr-sitting",
+            &format!(
+                r#"d=$(dirname "$0")
+if [ "$#" = 1 ] && [ "$1" = --sitting-format ]; then {result}; exit 0; fi
+touch "$d/plan-passed"
+exit 0"#
+            ),
+        );
+        assert_eq!(
+            sitting_spawn::launch(&env, &command()),
+            Launch::EndedEarly("exit status 64".to_owned())
+        );
+        assert!(!d.0.join("plan-passed").exists());
+        let output = std::fs::read_to_string(d.0.join("term.out")).unwrap();
+        assert!(output.ends_with(&format!("{W2_SI_09}{PROMPT}")));
+        assert!(output.ends_with(PROMPT));
+    }
 }
