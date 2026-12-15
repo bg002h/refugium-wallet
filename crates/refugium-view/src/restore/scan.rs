@@ -259,8 +259,10 @@ impl Kit {
         if m.first_refusal().is_some() {
             return Err("Correct the refused manual input before adding scans.".into());
         }
-        let mut kit = Self::default();
-        kit.birth = m.birth_line.clone();
+        let mut kit = Self {
+            birth: m.birth_line.clone(),
+            ..Self::default()
+        };
         let raw = m
             .card_values()
             .into_iter()

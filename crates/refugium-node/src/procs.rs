@@ -306,7 +306,6 @@ fn system_processes() -> Vec<Proc> {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used)]
     use super::*;
 
     #[cfg(target_os = "linux")]
