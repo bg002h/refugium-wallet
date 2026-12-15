@@ -112,6 +112,7 @@ fn open_create(sc: &ScriptedCore) -> AppWindow {
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     app
 }
@@ -1699,6 +1700,7 @@ fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWin
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     let b = app.global::<CreateBridge>();
     b.invoke_choose_preset(menu::BMO_CARD.into());
     let mut m = create::CreateModel::new();
@@ -1805,6 +1807,7 @@ fn app_with_handle(sc: &ScriptedCore) -> (AppWindow, mr_gui::create_round::Creat
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     (app, create)
 }
 

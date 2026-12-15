@@ -80,6 +80,12 @@ pub const KIND_WALK_RECORD: u16 = 0x000F;
 /// Record kind: the Open walk's input (seeds, refuges and paths it is built from; home tier 2,
 /// UTF-8 JSON), kept beside the walk record so a reopened wallet rebuilds the same walk.
 pub const KIND_WALK_INPUT: u16 = 0x0010;
+/// Record kind: a Create-made owner-heir wallet's backup and kit status (home tier 2, UTF-8
+/// JSON), MOH A10 (spec W-32).
+pub const KIND_BACKUP_STATUS: u16 = 0x0011;
+/// Record kind: an owner-heir wallet's wallet state, its birth and per-seat dates (home tier 2,
+/// UTF-8 JSON), MOH A10 (spec RW-7).
+pub const KIND_WALLET_STATE: u16 = 0x0012;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.

@@ -23,6 +23,8 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+pub mod a8;
+pub mod approve;
 mod backups;
 pub mod cards;
 mod draft;
@@ -672,6 +674,10 @@ pub struct CreateModel {
     makes: menu::seeds::Makes,
     /// The brought seeds whose letter is the holder's answer (W2-2 item 4).
     brought_known: Vec<menu::seeds::SeedId>,
+    /// The seeds whose "Passphrase" switch is on (MOH A4).
+    passphrases: Vec<menu::seeds::SeedId>,
+    /// The "Add a words QR" switch of A4's "More options" (MOH A4).
+    words_qr: bool,
     /// The last letter move an answer made: (moved seed, from, to, brought seed).
     letter_moved: Option<(menu::seeds::SeedId, char, char, menu::seeds::SeedId)>,
     /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
@@ -793,6 +799,8 @@ impl CreateModel {
             letters: menu::seeds::Letters::default(),
             makes: menu::seeds::Makes::default(),
             brought_known: Vec::new(),
+            passphrases: Vec::new(),
+            words_qr: false,
             letter_moved: None,
             refusal_tip: None,
             picker: None,
@@ -872,14 +880,33 @@ impl CreateModel {
         self.refresh_handback();
     }
 
+    /// The seeds whose person is on a path of a preset card's refuge (MOH D1): they start by
+    /// their kind (Creator and Heir grown, Cosigner and Emergency drawn). Every other seed is
+    /// Build my own's and starts drawn.
+    fn preset_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        let on_catalog: Vec<RowId> = self
+            .plane
+            .refuges
+            .iter()
+            .filter(|r| r.catalog.is_some())
+            .flat_map(|r| r.paths.iter().flat_map(|p| p.people().iter().copied()))
+            .collect();
+        self.build_seeds()
+            .into_iter()
+            .filter(|s| on_catalog.contains(&s.person))
+            .collect()
+    }
+
     /// Each seed's make and letter (W2-2): a new seed takes its default make and the
     /// first free letter from B, or A when B to P are taken; a grown seed that takes
     /// A that way is drawn instead (W2-2 item 4: A is a root's letter).
     fn sync_seeds(&mut self) {
         use menu::seeds::Make;
         let seeds = self.build_seeds();
-        self.makes.sync(&seeds);
+        let on_preset = self.preset_seeds();
+        self.makes.sync(&seeds, |s| on_preset.contains(&s));
         self.letters.sync(&seeds);
+        self.passphrases.retain(|p| seeds.contains(p));
         for s in seeds {
             if self.letters.get(s) == Some('A') && self.makes.get(s) == Some(Make::Grown) {
                 self.makes.set(s, Make::Draws);
@@ -1544,6 +1571,20 @@ impl CreateModel {
         self.plane.get(refuge).is_some_and(|r| r.catalog.is_some())
     }
 
+    /// Whether every refuge is a preset card's (MOH A3): step 3 is then passed by and reached only
+    /// by its tab.
+    pub fn passes_step_3(&self) -> bool {
+        !self.plane.refuges.is_empty() && self.plane.refuges.iter().all(|r| r.catalog.is_some())
+    }
+
+    /// Whether the Owner and heir card is picked (MOH A2).
+    pub fn owner_heir_picked(&self) -> bool {
+        self.plane
+            .refuges
+            .iter()
+            .any(|r| r.catalog == Some("owner-heir"))
+    }
+
     /// A path's type.
     pub fn path_kind(&self, p: menu::path::PathId) -> Option<menu::path::PathKind> {
         self.plane.path(p).map(|x| x.kind)
@@ -2069,7 +2110,11 @@ impl CreateModel {
         }
         headings.push(sp::heading::KEYS);
         Some(sp::Step4Page {
-            intro: sp::INTRO,
+            intro: if self.passes_step_3() {
+                self.a4_instruction()
+            } else {
+                sp::INTRO
+            },
             headings,
             explanation: sp::Explanation {
                 paragraphs: sp::PARAGRAPHS,
@@ -2144,14 +2189,95 @@ impl CreateModel {
     /// A seed's four radios, in their fixed order (W2-2 item 2).
     pub fn seed_make_choices(&self, s: menu::seeds::SeedId) -> Vec<MakeChoice> {
         let cur = self.makes.get(s);
+        // MOH A4: a preset route offers Grown and Drawn only; Brought belongs to Build my own.
+        let route = self.passes_step_3();
         menu::seeds::Make::RADIOS
             .into_iter()
+            .filter(|make| !route || *make != menu::seeds::Make::Existing)
             .map(|make| MakeChoice {
                 make,
                 label: make.label(),
                 chosen: cur == Some(make),
             })
             .collect()
+    }
+
+    /// MOH A5: the owner's and the heir's names for the Save dialog's default file name: the first
+    /// Creator seed's person and the first Heir seed's (empty when unnamed).
+    pub fn a5_names(&self) -> (String, String) {
+        let name = |kind| {
+            self.build_seeds()
+                .into_iter()
+                .find(|s| s.kind == kind)
+                .map(|s| self.people.name(s.person))
+                .unwrap_or_default()
+        };
+        (
+            name(menu::seeds::SeedKind::Creator),
+            name(menu::seeds::SeedKind::Heir),
+        )
+    }
+
+    /// MOH A4: a seed's "Passphrase" switch (off by default).
+    pub fn seed_passphrase(&self, s: menu::seeds::SeedId) -> bool {
+        self.passphrases.contains(&s)
+    }
+
+    /// MOH A4: turn a seed's "Passphrase" switch on or off; whether it changed. Only a seed row of
+    /// a preset route has the switch (root 1 has no row and never a passphrase).
+    pub fn set_seed_passphrase(&mut self, s: menu::seeds::SeedId, on: bool) -> bool {
+        if !self.passes_step_3()
+            || !self.build_seeds().contains(&s)
+            || self.seed_passphrase(s) == on
+        {
+            return false;
+        }
+        if on {
+            self.passphrases.push(s);
+        } else {
+            self.passphrases.retain(|x| *x != s);
+        }
+        self.changed(false);
+        true
+    }
+
+    /// MOH A4: the one hint line under a row set to "Drawn in the sitting" on a preset route.
+    pub fn seed_hint(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        (self.passes_step_3() && self.makes.get(s) == Some(menu::seeds::Make::Draws))
+            .then_some(A4_DRAWN_HINT)
+    }
+
+    /// MOH A4: the line beside a row's passphrase switch while it is on.
+    pub fn seed_passphrase_warning(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        self.seed_passphrase(s).then_some(A4_PASSPHRASE_WARNING)
+    }
+
+    /// MOH A4: the "Add a words QR" switch of "More options" (off by default).
+    pub fn words_qr(&self) -> bool {
+        self.words_qr
+    }
+
+    /// MOH A4: turn the words QR switch on or off.
+    pub fn set_words_qr(&mut self, on: bool) {
+        if self.words_qr != on {
+            self.words_qr = on;
+            self.changed(false);
+        }
+    }
+
+    /// MOH A4: step 4's instruction on a preset route, one of three by the rows and switches.
+    pub fn a4_instruction(&self) -> &'static str {
+        if !self.passphrases.is_empty() {
+            A4_INSTRUCTION_PASSPHRASE
+        } else if self
+            .build_seeds()
+            .into_iter()
+            .any(|s| self.makes.get(s) == Some(menu::seeds::Make::Draws))
+        {
+            A4_INSTRUCTION_DRAWN
+        } else {
+            A4_INSTRUCTION_GROWN
+        }
     }
 
     /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3).
@@ -3436,10 +3562,16 @@ impl CreateModel {
         let n = self.current;
         let bmo = self.entry == Entry::BuildMyOwn;
         let title = |k: u8| self.step_title(k);
+        // MOH A3 and A4: on a preset card step 3 is passed by, so Back from step 4 names step 2.
+        let before = if n == 4 && self.passes_step_3() {
+            2
+        } else {
+            n.wrapping_sub(1)
+        };
         let back = (2..=self.last_step()).contains(&n).then(|| BarButton {
-            label: back_to(n - 1, title(n - 1)),
-            opens: Some(n - 1),
-            enabled: self.step_open(n - 1),
+            label: back_to(before, title(before)),
+            opens: Some(before),
+            enabled: self.step_open(before),
         });
         let next = |k: u8| BarButton {
             label: format!("Continue to {}", title(k)),
@@ -3483,11 +3615,21 @@ impl CreateModel {
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
-                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                let reason = if !b.enabled {
+                    Some(PICK_SHAPE_FIRST.to_owned())
+                } else {
+                    // MOH A2: Owner and heir is picked first; while it is left, today's line.
+                    (!self.owner_heir_picked()).then(|| PICK_THEN_CONTINUE.to_owned())
+                };
                 (Some(b), None, reason)
             }
             2 => {
-                let b = next(3);
+                // MOH A3: Continue passes step 3 by on a preset card (step 3 is reached by its tab).
+                let b = if self.passes_step_3() {
+                    next(4)
+                } else {
+                    next(3)
+                };
                 let reason = if b.enabled {
                     None
                 } else if bmo {

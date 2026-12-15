@@ -359,6 +359,8 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    // MOH A5: a preset route saves first at Export; with a file already open the chooser serves.
+    let _sf0 = save_to_file(&r);
     b.invoke_export_plan();
     assert!(
         b.get_sitting_guide_open(),
@@ -388,15 +390,10 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
+    // MOH A6: the page shows the synced node's tip and approves with its own button.
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
     let _sf = save_to_file(&r);
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -581,6 +578,25 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     assert_ne!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
 }
 
+/// A preset route (2-of-3 and heir) with a save file open and a sitting folder chosen.
+fn preset_rig() -> (Rig, TempDir, TempDir) {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+        common::grow_non_cosigners(m);
+    });
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    (r, d, stubs)
+}
+
 #[test]
 fn w2_wire_export_spawns() {
     let r = rig_with_example(Platform::Linux);
@@ -641,6 +657,27 @@ fn w2_wire_export_spawns() {
         "mr-sitting got the plan path: {argv}"
     );
     assert!(b.get_sitting_exported());
+    // MOH A6 (T7): on a preset route the page has no Unix-seconds field and its own approve.
+    let (r, d, stubs) = preset_rig();
+    let _sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_a6_route() && b.get_a6_node());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    assert!(!stubs.0.join("sit.argv").exists());
+    b.invoke_a6_approve();
+    settle(&r.app);
+    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    let exported = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .unwrap();
+    assert!(argv.lines().any(|l| Path::new(l) == d.0.join(&exported)));
 }
 
 #[test]
@@ -761,6 +798,14 @@ fn exported() -> (Rig, TempDir) {
 /// the draft first (SH-5), then the approve button's callback. The save folder lives on.
 fn approve_in_ui(r: &Rig) {
     let b = r.app.global::<CreateBridge>();
+    if b.get_a6_route() {
+        // MOH A6: a preset route's page has its own approve button.
+        let sf = save_to_file(r);
+        b.invoke_a6_approve();
+        settle(&r.app);
+        std::mem::forget(sf);
+        return;
+    }
     b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
     let sf = save_to_file(r);
     b.invoke_approve_offline();
@@ -2264,6 +2309,26 @@ fn save_to_file(r: &Rig) -> TempDir {
 /// is approved and the page shows RF-G10.
 #[test]
 fn approve_without_save_file_opens_save_first() {
+    // MOH A5 (T6 rewritten): on a preset route the Save dialog opens at Export, before the guide
+    // (and so before any approval); cancelled, nothing is exported.
+    {
+        let r = rig();
+        r.create.with_model(&r.app, |m| {
+            m.start_toggle_preset("owner-heir").unwrap();
+        });
+        let d = TempDir::new();
+        r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+        let b = r.app.global::<CreateBridge>();
+        let sl = r.app.global::<SaveLoadBridge>();
+        b.invoke_export_plan();
+        assert!(sl.get_save_open(), "the Save dialog opens at Export");
+        assert!(!b.get_sitting_guide_open(), "no guide before the save");
+        sl.invoke_save_cancel();
+        assert!(!sl.get_save_open());
+        assert!(!b.get_sitting_guide_open(), "a cancel exports nothing");
+        assert!(plan_files(&d.0).is_empty(), "no plan file");
+    }
+    // Build my own keeps the save at Approve (RF-G10).
     let (r, d) = guide_rig();
     let b = r.app.global::<CreateBridge>();
     let sl = r.app.global::<SaveLoadBridge>();
@@ -2616,6 +2681,35 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     b.invoke_approve_offline();
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
+    // MOH A6 (T10): the same on a preset route, through A6's page. The approval is at the node's
+    // tip; opened again the page shows it; setting it aside is loud and can be taken back.
+    let (r, _d, _stubs) = preset_rig();
+    let _sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    let first = b.get_a6_first_line().to_string();
+    b.invoke_a6_approve();
+    settle(&r.app);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let at = r.create.with_model(&r.app, |m| {
+        m.retained_offline_approval()
+            .map(|a| a["height"].as_u64().unwrap())
+    });
+    assert!(at.is_some());
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_a6_first_line().as_str(), first, "the approved tip");
+    b.invoke_set_aside_offline();
+    assert!(!b.get_sitting_guide_open());
+    assert!(b.get_held_superseded());
+    b.invoke_keep_earlier_offline();
+    assert!(!b.get_held_superseded());
+    let again = r.create.with_model(&r.app, |m| {
+        m.retained_offline_approval()
+            .map(|a| a["height"].as_u64().unwrap())
+    });
+    assert_eq!(again, at);
 }
 
 // ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----

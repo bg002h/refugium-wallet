@@ -117,27 +117,29 @@ fn all_three(app: &AppWindow) -> bool {
 
 #[test]
 fn intro_a_first_launch_shows_step_1_on_start() {
+    // MOH A1 (T5): the first launch shows Start with no dialog; it is still recorded as seen.
     let app = app("a");
     assert!(!app_settings::intro_seen());
     mr_gui::help::start_opened(&app);
     pump();
-    assert!(modal_open(&app), "the intro opens by itself");
+    assert!(!modal_open(&app), "the intro does not open by itself");
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Start);
-    assert!(all_three(&app), "{:?}", modal_texts(&app));
-    assert!(app_settings::intro_seen(), "recorded as shown");
+    assert!(app_settings::intro_seen(), "recorded as seen");
 }
 
 #[test]
 fn intro_b_second_launch_does_not() {
     let a = app("b");
     mr_gui::help::start_opened(&a);
-    assert!(modal_open(&a), "the first launch shows it");
+    assert!(!modal_open(&a), "the first launch shows no dialog (A1)");
+    assert!(app_settings::intro_seen());
     drop(a);
     // A restart: the settings are read again from the file.
     mr_gui::app_settings::reset();
     let a = fresh_app();
+    assert!(app_settings::intro_seen(), "the record is read again");
     mr_gui::help::start_opened(&a);
-    assert!(!modal_open(&a), "no second automatic showing");
+    assert!(!modal_open(&a), "no automatic showing");
 }
 
 #[test]
@@ -156,21 +158,12 @@ fn intro_c_start_button_opens_step_1() {
 #[test]
 fn intro_d_three_panels_focus_and_esc() {
     let a = app("d");
-    mr_gui::help::start_opened(&a);
-    pump();
+    press(&a, "How Refugium works");
     assert!(all_three(&a), "{:?}", modal_texts(&a));
     assert_eq!(focused(&a).as_deref(), Some("Close"), "focus lands on X");
     key(&a, Key::Escape);
     assert!(!modal_open(&a));
-    assert_eq!(
-        focused(&a).as_deref(),
-        Some("Create a Refugium"),
-        "the automatic showing returns to Start's first action"
-    );
     // From the button: Esc returns to the button.
-    press(&a, "How Refugium works");
-    key(&a, Key::Escape);
-    assert!(!modal_open(&a));
     assert_eq!(focused(&a).as_deref(), Some("How Refugium works"));
 }
 
@@ -241,8 +234,10 @@ fn intro_g_launch_with_the_hook_on_opens_the_intro() {
     let app = app("g");
     mr_gui::help::launch(&app);
     pump();
-    assert!(modal_open(&app), "the hook on: launch opens the intro");
-    assert!(all_three(&app), "{:?}", modal_texts(&app));
+    // MOH A1: the hook on starts the first-launch path, which records the intro as seen and shows
+    // no dialog.
+    assert!(!modal_open(&app), "the hook on: no dialog by itself (A1)");
+    assert!(app_settings::intro_seen(), "the hook on: recorded as seen");
 }
 
 #[test]

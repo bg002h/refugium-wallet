@@ -64,6 +64,8 @@ pub const T26: &str =
     "This password is weak. That is fine for testing on Signet; on mainnet, choose a stronger one.";
 /// T27: a weak password on every other network (SL-13, SL-E26).
 pub const T27: &str = "This password is weak: anyone with a copy of this file can guess passwords on their own computer, offline and without limit.";
+/// T51: an empty Password (MOH A5, E-MOH-9); it replaces T26 and T27 on every network.
+pub const T51: &str = "No password: anyone with a copy of this file can read it and see this wallet's coins. It holds no seed.";
 
 /// `text` with each `<name>` of `pairs` replaced by its value.
 pub fn fill(text: &str, pairs: &[(&str, &str)]) -> String {

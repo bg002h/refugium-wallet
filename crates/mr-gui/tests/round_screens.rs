@@ -450,6 +450,7 @@ fn answer_new(app: &AppWindow) {
 fn create_open(app: &AppWindow) {
     to_start(app);
     by_label(app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(app);
     answer_new(app);
     assert_eq!(route(app), Route::CreateSetup);
 }
@@ -589,6 +590,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
 
     // Create.
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     let c = app.global::<CreateBridge>();
     visit("Create step 1, Guided", &app);
     c.invoke_set_advanced(true);
@@ -5618,7 +5620,9 @@ fn bottom(e: &ElementHandle) -> f32 {
 #[test]
 fn create_page_heads_on_screen() {
     use refugium_view::create::{CreateModel, texts::STEP_TITLES};
-    let m = CreateModel::new();
+    // MOH A2: the tour's Create opens with Owner and heir picked, so step 4's intro is A4's.
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
     let mut failures = Vec::new();
     let mut seen = 0;
     tour(|name, app| {
@@ -5760,6 +5764,7 @@ fn refused_remint_on(sc: ScriptedCore, mint_tip: fn() -> Value) -> AppWindow {
     start_up(&app);
     to_start(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     let b = app.global::<CreateBridge>();
     b.invoke_set_advanced(true);
     common::same_seed_ready(&app);
@@ -6215,12 +6220,20 @@ fn create_minted_warnings_on_screen() {
     let app = app_with(&sc, &TestClock::default());
     start_up(&app);
     let b = app.global::<CreateBridge>();
-    to_start(&app);
-    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    create_open(&app);
     b.invoke_set_advanced(true);
     b.invoke_choose_slot("classic".into());
-    // The example's rows and records (Advanced and `classic` are kept).
-    create_step4(&app);
+    // The example's rows and records (Advanced and `classic` are kept): create_step4's steps, with
+    // the fresh start opened once, before them (MOH A2: a second open would start over).
+    create_fill_1_and_2(&app);
+    assert!(b.invoke_open_step(4));
+    pump_until(&app, "step 4's path call", idle);
+    b.invoke_edit_key(0, REC0.into());
+    b.invoke_edit_key(1, REC1.into());
+    assert!(b.invoke_open_step(5));
+    pump_until(&app, "the Mint page", |a| {
+        a.global::<CreateBridge>().get_step() == 5
+    });
     sc.reply(Method::GetBlockchainInfo, tip());
     press(&app, "Mint");
     pump_until(&app, "the Mint", idle);

@@ -1741,7 +1741,7 @@ fn sl1_cancel_keeps_warning() {
     let dir = scratch("p1b-cancel");
     let svc = std_p1b(&dir);
     let mut m = CreateModel::new();
-    assert!(m.choose_preset_bare("owner-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let mut session = SaveSession::new();
     let mut d = SaveDialog::new(&svc);
     d.set_path(&text_of(&dir.join("never.dat")));
@@ -2413,7 +2413,7 @@ fn slp1_open_refusal_rules() {
     assert!(session.press_open(&svc, &create).is_some());
     assert_eq!(session.open_question(), None);
     // Asked while Create has input (T33), never refused.
-    assert!(create.choose_preset_bare("owner-heir"));
+    assert!(create.choose_preset_bare("2of3-heir"));
     assert!(session.press_open(&svc, &create).is_none());
     assert_eq!(session.open_question(), Some(texts::T33));
     session.open_question_back();
@@ -3567,9 +3567,9 @@ fn sl7_weak_password() {
     let dir = scratch("p7-weak");
     let svc = std_p1b(&dir);
     let path = dir.join("weak.dat");
-    // An empty "Password" is weak from the dialog's opening.
+    // An empty "Password" shows T51 from the dialog's opening (MOH A5, E-MOH-9: T18's line).
     let mut d = SaveDialog::new(&svc);
-    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T51));
     // An 8-character password shows T26 and saves.
     d.set_path(&text_of(&path));
     d.set_password("abcd1234");
@@ -3612,6 +3612,34 @@ fn sl7_weak_password() {
     for n in Network::ALL {
         assert_eq!(m.weak_warning(n), None, "{n:?}");
     }
+}
+
+/// R-41 (MOH A5, W-5, E-MOH-9): an empty Password shows T51 on every network and Save stays
+/// enabled; any other weak password keeps T26 on Signet and T27 elsewhere.
+#[test]
+fn sl13_empty_password_shows_no_password_line() {
+    use mr_codec::api::Network;
+    let dir = scratch("sl13-empty");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&dir.join("empty.dat")));
+    assert_eq!(
+        texts::T51,
+        "No password: anyone with a copy of this file can read it and see this wallet's coins. It holds no seed."
+    );
+    for n in Network::ALL {
+        assert_eq!(d.weak_warning(n), Some(texts::T51), "{n:?}");
+        assert_eq!(
+            SaveDialog::weak_warning_for("", n),
+            Some(texts::T51),
+            "{n:?}"
+        );
+    }
+    assert!(d.save_enabled(), "Save works with both fields empty");
+    assert_eq!(d.save_reason(), None);
+    d.set_password("abcd1234");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert_eq!(d.weak_warning(Network::Main), Some(texts::T27));
 }
 
 #[test]
@@ -4838,7 +4866,7 @@ fn slp4_view_one_open_item() {
         "T32 for a saved Restore draft"
     );
     session.open_question_back();
-    assert!(create.choose_preset_bare("owner-heir"));
+    assert!(create.choose_preset_bare("2of3-heir"));
     assert_eq!(
         session.save_line_for(false, create.has_input()).text(),
         Some(T8B_TEXT),
@@ -9850,7 +9878,7 @@ fn sl1_not_saved_note() {
     assert!(!m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
     assert_eq!(session.save_line(m.has_input()).text(), None);
-    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert!(m.start_toggle_preset("2of3-heir").is_ok());
     assert!(m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
     assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");

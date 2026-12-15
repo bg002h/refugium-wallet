@@ -1307,6 +1307,8 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_STEP_RECORD,
     super::format::KIND_WALK_RECORD,
     super::format::KIND_WALK_INPUT,
+    super::format::KIND_BACKUP_STATUS,
+    super::format::KIND_WALLET_STATE,
 ];
 
 #[cfg(test)]

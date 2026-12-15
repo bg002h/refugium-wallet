@@ -445,6 +445,10 @@ pub(super) struct State {
     /// The imported `core`'s `holders` text, as the result held it (Print kit notes saves these
     /// bytes, never a re-made text); `None` until a v2 import is accepted.
     pub(super) holders: Option<String>,
+    /// MOH A8: the `0x0011` record's bytes, written from the accepted receipt.
+    pub(super) backup_status: Option<Vec<u8>>,
+    /// MOH A8: the `0x0012` record's bytes, written from the accepted approval.
+    pub(super) wallet_state: Option<Vec<u8>>,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -693,7 +697,7 @@ impl CreateModel {
             .into_iter()
             .filter_map(|s| {
                 let m = self.makes.get(s)?;
-                Some(json!({ "seed": seed_value(s), "make": make_word(m) }))
+                Some(json!({ "seed": seed_value(s), "make": make_word(m), "passphrase": self.passphrases.contains(&s) }))
             })
             .collect();
         // W2-15 `known`: the brought seeds whose letter is the holder's answer, in `make`'s order.
@@ -719,6 +723,7 @@ impl CreateModel {
             "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
             "known": known,
+            "words_qr": self.words_qr,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
             "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
             "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),
@@ -1883,6 +1888,8 @@ impl CreateModel {
         self.sitting.import_skipped = false;
         self.sitting.walk = None;
         self.sitting.holders = None;
+        self.sitting.backup_status = None;
+        self.sitting.wallet_state = None;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

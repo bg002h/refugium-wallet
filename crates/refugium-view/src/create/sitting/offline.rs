@@ -154,6 +154,10 @@ pub fn check_sitting_receipt(
             .count()
     });
     let (mut labels, mut md1s) = (0, 0);
+    // MOH A7/B10: a grown seed B loaded later has its own backup, one `seed` item labelled
+    // `SEED <letter>` for a seed grown from a root whose `device` is `later`; no other `seed`
+    // extra is accepted.
+    let mut seed_letters: Vec<&str> = Vec::new();
     for (i, item) in items.iter().enumerate().skip(triples.len()) {
         if item["index"] != json!(i) {
             return wrong();
@@ -161,6 +165,27 @@ pub fn check_sitting_receipt(
         match item["kind"].as_str() {
             Some("label") => labels += 1,
             Some("md1") => md1s += 1,
+            Some("seed") => {
+                let letter = item["label"]
+                    .as_str()
+                    .and_then(|l| l.strip_prefix("SEED "))
+                    .filter(|_| {
+                        receipt["seeds"].as_array().is_some_and(|seeds| {
+                            seeds.iter().any(|s| {
+                                s["letter"].as_str()
+                                    == item["label"].as_str().and_then(|l| l.strip_prefix("SEED "))
+                                    && s["origin"]
+                                        .as_str()
+                                        .is_some_and(|o| o.starts_with("grown root "))
+                                    && s["device"] == "later"
+                            })
+                        })
+                    });
+                match letter {
+                    Some(l) if !seed_letters.contains(&l) => seed_letters.push(l),
+                    _ => return wrong(),
+                }
+            }
             _ => return wrong(),
         }
     }
@@ -363,7 +388,7 @@ impl CreateModel {
         let sit = &d["sitting"];
         let hot = &sit["hot"];
         let settings = json!({
-            "make":sit["make"], "known":sit["known"],
+            "make":sit["make"], "known":sit["known"], "words_qr":sit["words_qr"],
             "hot": {"on":hot["on"], "holder":hot["holder"], "parent":hot["parent"],
                 "words":hot["words"], "plate":hot["plate"]}
         });
@@ -711,7 +736,7 @@ impl CreateModel {
         }
         // Build mutable exchange state locally. No input paths or verification flags enter the model.
         let mut sitting = m.sitting_value();
-        for k in ["make", "known"] {
+        for k in ["make", "known", "words_qr"] {
             sitting[k] = draft["sitting"][k].clone();
         }
         for k in ["on", "holder", "parent", "words", "plate"] {
@@ -1101,6 +1126,29 @@ impl CreateModel {
         self.sitting.walk.as_mut()
     }
 
+    /// MOH A8: the `0x0011` record's bytes the accepted receipt gave, when one is written.
+    #[must_use]
+    pub fn backup_status_record(&self) -> Option<&[u8]> {
+        self.sitting.backup_status.as_deref()
+    }
+
+    /// MOH A8: the `0x0012` record's bytes the accepted approval gave, when one is written.
+    #[must_use]
+    pub fn wallet_state_record(&self) -> Option<&[u8]> {
+        self.sitting.wallet_state.as_deref()
+    }
+
+    /// MOH A8: a reopened wallet takes back the two records its file holds, so a later save
+    /// writes them again.
+    pub fn resume_a8_records(
+        &mut self,
+        backup_status: Option<Vec<u8>>,
+        wallet_state: Option<Vec<u8>>,
+    ) {
+        self.sitting.backup_status = backup_status;
+        self.sitting.wallet_state = wallet_state;
+    }
+
     /// The walk's input and record bytes, as a saved wallet keeps them.
     #[must_use]
     pub fn walk_bytes(&self) -> Option<(Vec<u8>, Vec<u8>)> {
@@ -1429,6 +1477,20 @@ impl CreateModel {
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());
+        }
+        // MOH A8: an owner-heir wallet's records, from this accepted receipt and approval.
+        if self.passes_step_3() {
+            let (owner, heir) = self.a5_names();
+            let name = format!(
+                "{} and {}",
+                if owner.is_empty() { "Owner" } else { &owner },
+                if heir.is_empty() { "Heir" } else { &heir }
+            );
+            next.sitting.backup_status = crate::create::a8::backup_status_record(
+                &file["receipt"],
+                packet["inventory"].as_str().unwrap_or_default(),
+            );
+            next.sitting.wallet_state = crate::create::a8::wallet_state_record(a, &name, self.now);
         }
         next.sibling = self.sibling;
         next.sitting.folder = self.sitting.folder.clone();

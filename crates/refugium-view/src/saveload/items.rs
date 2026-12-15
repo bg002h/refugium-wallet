@@ -2,8 +2,9 @@
 
 use super::file::Clock;
 use super::format::{
-    Body, Item, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES,
-    KIND_MINT_REPLAY, KIND_NAME, KIND_WALK_INPUT, KIND_WALK_RECORD, Record,
+    Body, Item, KIND_BACKUP_STATUS, KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT,
+    KIND_KIT_NOTES, KIND_MINT_REPLAY, KIND_NAME, KIND_WALK_INPUT, KIND_WALK_RECORD,
+    KIND_WALLET_STATE, Record,
 };
 use super::texts::KIND_MINTED_UNENGRAVED;
 use crate::create::{CreateModel, MintReplay};
@@ -201,6 +202,10 @@ pub(super) struct Continuation {
     pub(super) kit_notes: String,
     /// The Open walk's input and record bytes, when the item holds exactly one of each.
     pub(super) walk: Option<(Vec<u8>, Vec<u8>)>,
+    /// The `0x0011` record's bytes, when the item holds exactly one.
+    pub(super) backup_status: Option<Vec<u8>>,
+    /// The `0x0012` record's bytes, when the item holds exactly one.
+    pub(super) wallet_state: Option<Vec<u8>>,
     /// The step Continue opens.
     pub(super) step: u8,
     /// That step's title.
@@ -246,6 +251,8 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
         digest,
         kit_notes,
         walk,
+        backup_status: only_record(item, KIND_BACKUP_STATUS).map(|r| r.data.clone()),
+        wallet_state: only_record(item, KIND_WALLET_STATE).map(|r| r.data.clone()),
         step,
         title,
     })
@@ -356,7 +363,7 @@ pub fn setup_name(set_id: &str) -> String {
 /// the card's strings one per line, its digest and the kit notes, then the Create
 /// draft as it is and the Mint replay record, all home tier 2; with the card's set
 /// id. `None` while Create shows no Minted card.
-pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
+pub fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
     let card = create.minted()?;
     let text = |kind, data: String| Record {
         kind,
@@ -384,6 +391,19 @@ pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>
                 kind,
                 tier: 2,
                 data,
+            });
+        }
+    }
+    // MOH A8: the records the accepted result wrote (kept across a reopen).
+    for (kind, data) in [
+        (KIND_BACKUP_STATUS, create.backup_status_record()),
+        (KIND_WALLET_STATE, create.wallet_state_record()),
+    ] {
+        if let Some(data) = data {
+            records.push(Record {
+                kind,
+                tier: 2,
+                data: data.to_vec(),
             });
         }
     }

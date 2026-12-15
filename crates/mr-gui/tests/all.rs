@@ -33,6 +33,7 @@ mod message_keys;
 mod message_pdeathsig;
 mod modifiers;
 mod moh_gui;
+mod moh_gui_restore;
 mod monkey;
 mod motion;
 mod node_screen;

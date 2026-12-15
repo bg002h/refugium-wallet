@@ -192,6 +192,17 @@ fn w2_make_defaults() {
     // The fixture set these two to Grown by hand and they stay so.
     assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
     assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
+    // D1 (MOH T16): Build my own, as above, keeps Draws for every kind. A path from a preset card
+    // starts a Creator seed and an Heir seed Grown and a Cosigner seed Draws, by kind.
+    let mut p = CreateModel::new();
+    p.start_toggle_preset("2of3-heir").unwrap();
+    for s in p.build_seeds() {
+        let want = match s.kind {
+            SeedKind::Creator | SeedKind::Heir => Make::Grown,
+            SeedKind::Cosigner | SeedKind::Emergency => Make::Draws,
+        };
+        assert_eq!(p.seed_make(s), Some(want), "a preset's {:?} seed", s.kind);
+    }
 }
 
 #[test]
@@ -4106,6 +4117,28 @@ fn approval_records_where_the_chain_reference_came_from() {
         .unwrap();
     assert_eq!(a["tip_source"], "typed");
     assert!(a.get("node_height").is_none());
+    // MOH A6: the page's typed height and date make the typed reference, at noon UTC of the date.
+    let page = refugium_view::create::approve::a6_check(
+        mr_codec::Network::Signet,
+        "199,000",
+        "2026-12-13",
+        None,
+        true,
+    );
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
+            tip: page.tip.expect("a readable height and date"),
+            node: None,
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert_eq!(a["height"], 199_000);
+    assert_eq!(
+        a["median_time"].as_u64().unwrap() % 86_400,
+        43_200,
+        "noon UTC"
+    );
     // Typed against a synced node, contradicting it: asked first.
     let typed = tip_at(199_000, NOW - 600);
     let ask = ChainRef {

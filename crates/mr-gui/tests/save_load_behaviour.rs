@@ -1035,7 +1035,12 @@ fn slp7_gui_t26_on_screen() {
     let app = open_create(&script(), services(&dir, &knobs, true));
     fill_steps_1_and_2(&app);
     press_id(&app, "StartFlowHeader::header-save");
-    let t26 = item(&app, texts::T26).expect("T26 is on screen at the dialog's opening");
+    // MOH A5 (T18): the empty Password at the opening shows T51, not T26.
+    let t26 = item(&app, texts::T51).expect("T51 is on screen at the dialog's opening");
+    assert!(
+        item(&app, texts::T26).is_none(),
+        "T26 shows at an empty password"
+    );
     assert_eq!(t26.color, app.global::<Theme>().get_amber());
     let again = field(&app, "Password again, hidden").absolute_position().y;
     assert!(t26.rect.1 > again);
@@ -3735,6 +3740,7 @@ fn h4_chooser_answer_after_open_saved_work_does_nothing() {
     settle(&app);
     // The chooser opens on Create's screen, and the holder leaves for the start screen.
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3777,6 +3783,7 @@ fn rr_chooser_answer_after_close_and_open_does_nothing() {
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     fill_steps_1_and_2(&app);
     app.global::<CreateBridge>().invoke_choose_sitting_folder();
     let reply = held.reply.borrow_mut().take().expect("the chooser opened");
@@ -3820,6 +3827,7 @@ fn held_saved_window(name: &str) -> (AppWindow, shell::Installed, Rc<HoldPicker>
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     fill_steps_1_and_2(&app);
     first_save(&app, &dir.join("home").join("work.dat"));
     (app, installed, held, dir)
