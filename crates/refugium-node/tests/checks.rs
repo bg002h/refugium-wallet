@@ -274,8 +274,9 @@ fn testnet4_accepts_its_exact_core_chain_only() {
     let connect = |version, chain| {
         let server = FakeHttp::start();
         server.push(Answer::result(networkinfo(version)));
+        let challenge = (version >= 290_000).then_some("512103ad");
         server.push(Answer::result(bci_with(
-            json!({"chain": chain, "signet_challenge": null}),
+            json!({"chain": chain, "signet_challenge": challenge}),
         )));
         server.push(Answer::result(json!([])));
         let mut node = Node::new(
@@ -293,6 +294,10 @@ fn testnet4_accepts_its_exact_core_chain_only() {
         calls,
         ["getnetworkinfo", "getblockchaininfo", "listwallets"]
     );
+    // Even a Core 29+ reply carrying a challenge must not label testnet4 as signet.
+    let (node, _) = connect(290_000, "testnet4");
+    assert_eq!(node.state(), &NodeState::Synced);
+    assert!(node.challenge_line().is_none());
     for other in ["main", "test", "signet", "regtest"] {
         let (node, calls) = connect(310_100, other);
         assert!(

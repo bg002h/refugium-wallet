@@ -107,6 +107,25 @@ fn reply_r12_cookie_unreadable_u1a() {
 }
 
 #[test]
+fn reply_r12_cookie_oversize_sends_nothing() {
+    let mut h = synced("r12-oversize");
+    std::fs::write(&h.cookie, "x".repeat(4097)).unwrap();
+    let ran = job(
+        &mut h,
+        JobKind::BalanceRead,
+        &BALANCE,
+        vec![Answer::result(bci())],
+    );
+    assert_eq!(ran.sent, 0);
+    assert!(matches!(
+        ran.ended(),
+        Some(Reply::NotReachable {
+            reason: Reason::U1a { .. }
+        })
+    ));
+}
+
+#[test]
 fn reply_r13_cookie_changed() {
     let mut h = synced("r13");
     std::fs::write(&h.cookie, "__cookie__:bbbb").unwrap();
@@ -212,6 +231,23 @@ fn reply_r3_wallet_not_found() {
         r.text().unwrap(),
         not_reachable("Bitcoin Core has not loaded this Refugium's wallet: it has restarted")
     );
+    assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
+}
+
+#[test]
+fn reply_r3_run_wallet_call_stays_u6() {
+    // R3: a run's -18 to any call but `loadwallet` is still U6 (only `loadwallet`'s is R8).
+    let mut h = synced("r3-run");
+    let ran = job(
+        &mut h,
+        JobKind::Run,
+        &[Method::ListWallets, Method::GetWalletInfo],
+        vec![
+            Answer::result(json!([])),
+            Answer::rpc_error(500, -18, "Requested wallet does not exist or is not loaded"),
+        ],
+    );
+    assert_eq!(*reason(ran.results[1].as_ref().unwrap_err()), Reason::U6);
     assert_eq!(*h.node.state(), NodeState::NotReachable(Reason::U6));
 }
 
@@ -325,6 +361,12 @@ fn reply_r6_already_loaded() {
 #[test]
 fn reply_r8_core_refused() {
     let cases = [
+        (
+            "loadwallet cannot load the wallet",
+            Method::LoadWallet,
+            -18,
+            "Wallet file could not be loaded.",
+        ),
         (
             "loadwallet already loading",
             Method::LoadWallet,
