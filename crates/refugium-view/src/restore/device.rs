@@ -384,6 +384,16 @@ impl RestoreModel {
         )
     }
 
+    // RED STUB (rw#327 I2): removed by the GREEN commit, which adds the real methods.
+    /// R5's epoch; the stub knows none.
+    #[must_use]
+    pub fn device_epoch(&self) -> Option<u64> {
+        None
+    }
+
+    /// Read R5's epoch again; the stub reads nothing.
+    pub fn device_epoch_refresh(&mut self, _node: &refugium_node::node::Node) {}
+
     fn state_seat(&self, letter: char) -> Option<&serde_json::Value> {
         self.wallet_state.as_ref()?.seats.iter().find(|s| {
             s.get("letter").and_then(serde_json::Value::as_str) == Some(letter.to_string().as_str())

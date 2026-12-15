@@ -103,21 +103,28 @@ fn now() -> u64 {
     SystemClock.now()
 }
 
-fn usable(txcount: u64) -> serde_json::Value {
+/// A usable watch-only wallet with `txcount` transactions, its `lastprocessedblock` at `height`.
+fn usable_at(txcount: u64, height: u64) -> serde_json::Value {
     json!({ "walletname": N, "private_keys_enabled": false, "descriptors": true,
             "scanning": false, "txcount": txcount,
-            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": 324_700 } })
+            "lastprocessedblock": { "hash": "000000078a2f0617a4569f13ea7fe7ea9f0259e4371a037baf75773a420dd514", "height": height } })
 }
 
 /// A Connect that gives Synced, the Check's tip read, then Watch's run on a new wallet with the
 /// scan start at the signet floor, block 300,000 (R4: no birth, no month).
 fn watch_script() -> ScriptedCore {
+    watch_script_at(324_700, TIP_TIME)
+}
+
+/// [`watch_script`] with the Check's tip at block `blocks`, median time `mediantime`.
+fn watch_script_at(blocks: u64, mediantime: u64) -> ScriptedCore {
+    let usable = |txcount: u64| usable_at(txcount, blocks);
     let sc = ScriptedCore::new().synced(now());
     sc.reply(
         Method::GetBlockchainInfo,
         json!({
-            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
-            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+            "chain": "signet", "blocks": blocks, "headers": blocks, "time": now(),
+            "mediantime": mediantime, "initialblockdownload": false, "pruned": false,
         }),
     );
     sc.reply(Method::ListWallets, json!([]));
@@ -814,4 +821,206 @@ fn moh_r2_list_has_one_connect() {
     b.set_r2_rows(slint::ModelRc::default());
     settle(&app);
     assert_eq!(connects(&app), 1);
+}
+
+// ---- rw#327 I2: R5 binds the deposit epoch (architect-rw327-i2-epoch-1215) ----------------
+
+/// A tip past epoch 0's receivable window: block 1,300,000, its median time on the signet
+/// anchor's 10 minutes a block. There d(0) is 2 (lock 1,391,072) and epoch 0's lock 1,260,000 is past.
+const LATE: u64 = 1_300_000;
+const LATE_TIME: u64 = 1_598_918_400 + LATE * 600;
+
+/// Member (e, 0)'s index-0 receive address, from the card's export at tip `blocks` / `time`.
+fn member_address(e: u64, blocks: u64, time: u64) -> String {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
+    use mr_codec::network::Network;
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = ExportRequest {
+                card: vec![CARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(SC0).unwrap(),
+                        mr_codec::seatcheck::parse(SC1).unwrap(),
+                    ],
+                },
+                height: Some(u32::try_from(blocks).unwrap()),
+                time: Some(u32::try_from(time).unwrap()),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let d = mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1;
+            let prefix = format!("member ({e}, 0) ");
+            let w = d
+                .iter()
+                .find(|w| !w.change && w.label.starts_with(&prefix))
+                .unwrap_or_else(|| panic!("the export lists no {prefix}"));
+            mr_codec::export::addresses(&w.descriptor, [0, 0], Network::Signet).unwrap()[0].clone()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// rw#327 I2 (spec 5.3 R5, "the deposit epoch"): an heir who restores after epoch 0's lock is
+/// past gets W3's lock of d(0) = 2, W4 shows member (2, 0)'s first address, and the seat counts.
+#[test]
+fn moh_r5_binds_the_deposit_epoch() {
+    let r = rig_in("r327i2", watch_script_at(LATE, LATE_TIME));
+    let app = &r.app;
+    read_all_but_code_1(app);
+    settle(app);
+    press_button(app, "Watch this Refugium");
+    settle(app);
+    app.global::<SaveLoadBridge>().invoke_save_press();
+    pump_saved(app);
+    settle(app);
+    assert!(common::has_label(app, "Watching"));
+    assert!(shows_line(app, NO_SIGNER));
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, FP1);
+    press_button(app, "Check");
+    assert!(
+        shows_line(app, "This device spends after block 1,391,072."),
+        "W3 names the lock of d(0) = 2, not epoch 0's past 1,260,000"
+    );
+    let a2 = member_address(2, LATE, LATE_TIME);
+    r.sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": LATE, "headers": LATE, "time": now(),
+            "mediantime": LATE_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    r.sc.reply(Method::DeriveAddresses, json!([a2.clone()]));
+    press_button(app, "Done");
+    settle(app);
+    assert!(
+        common::dump(app).iter().any(|n| n.label.contains(&a2)),
+        "W4 shows member (2, 0)'s first address"
+    );
+    press_button(app, "Yes, it matches");
+    settle(app);
+    assert!(r.restore.with_model(|m| m.device_counted('P')));
+    assert!(
+        !shows_line(app, NO_SIGNER),
+        "the line goes once the seat counts"
+    );
+}
+
+// ---- rw#327 fold: C1 (0x0012 through the setup path) and I-1 (A5's name from code 1) -------
+
+/// The `.refugium` file this window saved (the one file under the scratch config folder).
+fn saved_file(dir: &std::path::Path) -> PathBuf {
+    fn walk(d: &std::path::Path, out: &mut Vec<PathBuf>) {
+        for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "refugium") {
+                out.push(p);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&dir.join("cfg"), &mut found);
+    assert_eq!(found.len(), 1, "one saved file: {found:?}");
+    found.remove(0)
+}
+
+/// The records of the file's finished-setup item, read from a copy of the file (the window holds
+/// the file's lock), as `Open saved work` reads them.
+fn setup_records(r: &Rig, tag: &str) -> Vec<refugium_view::saveload::format::Record> {
+    use refugium_view::saveload::{file::OpenFile, format::Password};
+    let copy = r.dir.join(format!("copy-{tag}.refugium"));
+    std::fs::copy(saved_file(&r.dir), &copy).unwrap();
+    let file = OpenFile::open(&services_in(&r.dir), &copy, Password::new("")).expect("opens");
+    let item = file
+        .body()
+        .items
+        .iter()
+        .find(|i| i.kind == 3)
+        .expect("a finished setup item");
+    item.records.clone()
+}
+
+/// The wallet state a reopen through `from_setup` (the product's loader for a finished setup)
+/// gives for the records.
+fn reopened_state(
+    records: &[refugium_view::saveload::format::Record],
+) -> Option<refugium_view::restore::state::WalletState> {
+    let mut m = refugium_view::restore::RestoreModel::new();
+    assert!(m.from_setup(records));
+    m.wallet_state().cloned()
+}
+
+/// rw#327 C1 (R-53, R-60, R-61): A5's Save and Watch make the file a finished setup; "Open saved
+/// work" loads it with `from_setup`, which must give the saved 0x0012 state back.
+#[test]
+fn moh_r53_wallet_state_survives_reopen_through_setup() {
+    let r = watched("r53reopen");
+    let state = reopened_state(&setup_records(&r, "a")).expect("0x0012 is read on reopen");
+    assert_eq!(state.scan_from, Some(300_000));
+}
+
+/// rw#327 C1 (R-54): a seat W4 counted is written to the finished setup's file and reads back
+/// through `from_setup` (the setup item's later saves carry 0x0012).
+#[test]
+fn moh_r54_counted_seat_reaches_the_file() {
+    let r = watched("r54reopen");
+    let app = &r.app;
+    walk_to_w4(&r, FP0);
+    press_button(app, "Yes, it matches");
+    settle(app);
+    assert!(r.restore.with_model(|m| m.device_counted('B')));
+    let until = Instant::now() + Duration::from_secs(30);
+    let seats = loop {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let seats = reopened_state(&setup_records(&r, "b")).map(|s| s.seats);
+        if seats.as_ref().is_some_and(|s| !s.is_empty()) || Instant::now() > until {
+            break seats;
+        }
+    };
+    let seats = seats.expect("0x0012 is read on reopen");
+    assert!(
+        seats
+            .iter()
+            .any(|s| s["letter"] == "B" && s["address_at"].is_string()),
+        "the file holds seat B's W4 date: {seats:?}"
+    );
+}
+
+/// rw#327 s2 I-1 (R-60, R-61): with code 1 read, A5 offers the code's name as the file name.
+#[test]
+fn moh_restore_watch_names_file_from_code_1() {
+    let r = rig_in("r60b", watch_script());
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    button(app, "Scan or import public kit")
+        .expect("the scan button")
+        .invoke_accessible_default_action();
+    b.invoke_scan_public_records("wallet birth: signet 301234 2026-12-14 Owner and Heir".into());
+    read_all_but_code_1(app);
+    settle(app);
+    press_button(app, "Watch this Refugium");
+    settle(app);
+    let sl = app.global::<SaveLoadBridge>();
+    assert!(sl.get_save_open());
+    assert!(
+        sl.get_save_to()
+            .as_str()
+            .ends_with("Owner and Heir.refugium"),
+        "{}",
+        sl.get_save_to()
+    );
 }
