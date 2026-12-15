@@ -331,7 +331,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             print(f"edited field: wanted {len(value)} characters, holds {len(got)}; same prefix: {value.startswith(got)}", flush=True)
             raise
 
-    def scroll(self, button="5"):
+    def scroll(self, button="5", clicks=12):
         self.tool(
             "mousemove",
             "--window",
@@ -340,7 +340,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "800",
             "click",
             "--repeat",
-            "12",
+            str(clicks),
             "--delay",
             "28",
             button,
@@ -465,22 +465,50 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             flush=True,
         )
 
-    def accept(self):
-        self.scroll()
-        self.scroll()
+    def accept(self, result_check):
+        """A8: the desktop shows the sitting's result check (W-A8-1, rw#330); the holder compares it with
+        the one on the sitting's last screen and presses "The result check matches"; then A10 opens."""
         assert not self.find("Result SHA-256", ("entry",)), "no typed result field"
         # SH-4: no seed here is Brought, so the other-cards check is not asked and the
         # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
         assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
-        # mr-gui reads the result this computer's mr-sitting delivered, by itself (rw#269/mr#299),
-        # and shows A10, the Kits page, first (E17, E18); no result check is offered. Never a
-        # typed hash and never a compare button.
+        self.confirm_result_check(result_check)
+        # Never a typed hash: the check is compared, not typed. The Kits page (A10) opens first
+        # after it (E17, E18).
         self.wait(lambda: self.find("Show wallet restore page", ("button",)), "the Kits page (A10)", 60)
-        assert not self.find("The result check matches", ("button",)), (
-            "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
-            "the driver never confirms a result check by hand"
+        print(
+            "Actual GUI showed the result check, the holder compared it with the sitting's and pressed "
+            "it, and the Kits page opened.",
+            flush=True,
         )
-        print("Actual GUI imported the delivered wallet by itself and opened the Kits page.", flush=True)
+
+    def confirm_result_check(self, expected, timeout=90):
+        """Find "Result check: xxxx xxxx xxxx xxxx" on A8 (scrolling to it; only the controls in view are
+        in the accessibility tree), refuse unless it equals `expected` (what mr-sitting printed on its
+        last screen), then press "The result check matches"."""
+        end = time.monotonic() + timeout
+        misses = 0
+        shown = None
+        while time.monotonic() < end:
+            shown = [
+                o.get_name()
+                for o in self.find("Result check: ")
+                if (o.get_name() or "").startswith("Result check: ")
+            ]
+            if shown and self.find("The result check matches", ("button",)):
+                break
+            misses += 1
+            # Back to the top every 40 polls, else a few wheel clicks down at a time.
+            if misses % 40 == 0:
+                self.scroll("4", 36)
+            elif misses % 4 == 0:
+                self.scroll("5", 4)
+            time.sleep(0.18)
+        else:
+            raise RuntimeError(f"GUI did not show the result check (A8): saw {shown}")
+        got = shown[0][len("Result check: "):].strip()
+        assert got == expected, f"the desktop's result check {got!r} differs from the sitting's {expected!r}"
+        self.press("The result check matches")
 
     def kits_continue(self):
         """A10's Continue goes to A9: the Open walk, with the OP-OK banner at its top."""

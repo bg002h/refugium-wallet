@@ -683,7 +683,7 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     pane.run("set", "remain-on-exit", "on")
 
     def desktop_shows_wallet():
-        window.accept()
+        window.accept(walk.identity.group(1))
         if not (visible_wallet or mature):
             # The visible-wallet creation walk does A10's K1 to K3 itself, then Continue.
             window.kits_continue()
