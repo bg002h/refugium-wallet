@@ -1,5 +1,6 @@
 //! MOH A10: the Kits page. The model holds the page's state and the `0x0011` record; this draws
 //! it and routes its presses, each of which changes the record the autosave then writes.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -250,7 +251,7 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_k1_next(move || {
         if let Some(v) = c.borrow_mut().k1_view.as_mut() {
-            v.next();
+            v.advance();
         }
         redraw(&w, &c);
     });
