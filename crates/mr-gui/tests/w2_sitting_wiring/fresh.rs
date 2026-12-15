@@ -40,6 +40,18 @@ impl GuiIssuer for WindowIssuer<'_> {
     }
 }
 
+/// The plan every fresh sitting approves: the drill's Alice, Bob and Carol with one Vault refuge.
+fn configure_fresh(m: &mut CreateModel) {
+    if m.owner_heir_picked() {
+        m.start_toggle_preset("owner-heir").unwrap();
+    }
+    // Keep the first row (configure_model names it Alice); the preset's Heir row goes.
+    for extra in m.people().into_iter().skip(1) {
+        m.remove_person(extra);
+    }
+    ceremony::configure_model(m, Some(Layout::Root));
+}
+
 /// The window half of every sitting: the normal new-wallet flow, export, review, save and
 /// "Approve and start the sitting". Returns the save dialog's folder, kept alive by the caller.
 fn open_sitting(
@@ -67,7 +79,7 @@ fn open_sitting(
     );
     r.create.with_model(&r.app, |m| {
         assert!(m.minted().is_none() && !m.backups_complete());
-        ceremony::configure_model(m, Some(Layout::Root));
+        configure_fresh(m);
     });
     r.picker.folders.borrow_mut().push(Some(folder.to_owned()));
     let b = r.app.global::<CreateBridge>();
@@ -76,9 +88,11 @@ fn open_sitting(
     let _sf;
     match start {
         Start::Approved => {
-            // MOH A6: no node is synced here, so the Approve page asks for the height and date.
-            // A retained approval prefills them; the first sitting's pair is reused otherwise
-            // (one chain reference), and the very first sitting types a plausible signet tip.
+            // MOH A6: while a node is synced the Approve page shows its tip; otherwise it asks for
+            // the height and date. The window's scripted node stops being synced during a long
+            // walk, so a later sitting may be asked. A retained approval prefills the fields; the
+            // first typed pair is reused otherwise (one chain reference), and the first typed
+            // pair is a plausible signet tip.
             assert!(b.get_a6_route(), "{}", b.get_offline_message());
             if !b.get_a6_node() && b.get_a6_height().is_empty() {
                 let (height, date) = chain.clone().unwrap_or_else(|| {
@@ -99,7 +113,9 @@ fn open_sitting(
                 b.invoke_a6_confirm();
             }
             assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
-            *chain = Some((b.get_a6_height().to_string(), b.get_a6_date().to_string()));
+            if !b.get_a6_node() {
+                *chain = Some((b.get_a6_height().to_string(), b.get_a6_date().to_string()));
+            }
             _sf = save_to_file(r);
             common::by_label(&r.app, "Approve and start the sitting")
                 .invoke_accessible_default_action();
@@ -314,4 +330,20 @@ fn fresh_profile_reads_public_plates() {
         serde_json::to_vec(&recovered).unwrap(),
     )
     .unwrap();
+}
+
+/// The window opens a new Create with "Owner and heir" picked (MOH A2). The sitting case plans
+/// only its Vault, so the preselected card and its people are gone: otherwise the card holds a
+/// second wallet whose owner seed is also a Vault key, and mr refuses that hot/cold pair without
+/// `--hot-cold-seed` after the whole sitting has been typed.
+#[test]
+fn fresh_gui_plan_has_only_the_vault() {
+    let r = rig();
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    r.create.with_model(&r.app, |m| {
+        configure_fresh(m);
+        assert_eq!(m.refuges().len(), 1, "one refuge: the Vault");
+        let names: Vec<_> = m.people().into_iter().map(|p| m.person_name(p)).collect();
+        assert_eq!(names, ["Alice", "Bob", "Carol"]);
+    });
 }
