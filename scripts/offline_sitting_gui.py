@@ -1,7 +1,9 @@
 """Drive the production Linux wallet and OS folder picker on a private X11 display."""
 
 import ast
+import html
 import json
+import re
 import os
 import shutil
 import signal
@@ -9,6 +11,18 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+
+
+def page_strings(page_html):
+    """The string under each QR code of a saved wallet restore page (K1), in code order.
+
+    The page prints `<h2>Code <n> of <N>: <label></h2>`, its QR, then `<pre><string></pre>`."""
+    pre = [html.unescape(m) for m in re.findall(r"<pre>(.*?)</pre>", page_html, re.S)]
+    heads = re.findall(r"<h2>Code (\d+) of (\d+): ", page_html)
+    assert pre and len(pre) == len(heads), "the wallet restore page has no codes or an unlabelled one"
+    assert [int(n) for n, _ in heads] == list(range(1, len(pre) + 1)), "code numbers out of order"
+    assert all(int(total) == len(pre) for _, total in heads), "a code count that is not the page's"
+    return pre
 
 
 class Desktop:
@@ -532,9 +546,19 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         # hand-back needs no acknowledgment (RW-2 owns the rest of this screen).
         assert not self.find("No other mr1", ("check box",)), "an other-cards check was asked"
         # mr-gui reads the result this computer's mr-sitting delivered, by itself (rw#269/mr#299),
-        # and starts the Open walk: the OP-OK banner shows and no result check is offered. Never a
+        # and shows A10, the Kits page, first (E17, E18); no result check is offered. Never a
         # typed hash and never a compare button.
-        self.wait(lambda: self.find("Load and register", ("button",)), "the Open walk", 60)
+        self.wait(lambda: self.find("Show wallet restore page", ("button",)), "the Kits page (A10)", 60)
+        assert not self.find("The result check matches", ("button",)), (
+            "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
+            "the driver never confirms a result check by hand"
+        )
+        print("Actual GUI imported the delivered wallet by itself and opened the Kits page.", flush=True)
+
+    def kits_continue(self):
+        """A10's Continue goes to A9: the Open walk, with the OP-OK banner at its top."""
+        self.press("Continue")
+        self.wait(lambda: self.find("Load and register", ("button",)), "the Open walk (A9)", 60)
         # The banner is at the top of the walk; only the controls in view are in the
         # accessibility tree.
         self.scroll("4")
@@ -544,11 +568,4 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
             "the OP-OK banner after the delivered result",
             60,
         )
-        assert not self.find("The result check matches", ("button",)), (
-            "mr-gui offered a result check, so mr-sitting's delivery mark was not read; "
-            "the driver never confirms a result check by hand"
-        )
-        print(
-            "Actual GUI imported the delivered wallet by itself and started the Open walk.",
-            flush=True,
-        )
+        print("Actual GUI went from the Kits page to the Open walk.", flush=True)

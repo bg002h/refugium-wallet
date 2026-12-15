@@ -331,6 +331,43 @@ class Walk:
         (case_dir / "packet").write_text(packet)
 
 
+def kit_steps(walk, work, row=0):
+    """T17 and T3's creation walk, on A10 (K1 to K3): save the wallet restore page of kit `row`
+    (K1), type every string from the saved page into the check (K2: a photo or print is read, never
+    the screen), tick Packed (K3). Returns the page's strings. "Continue" is the caller's."""
+    from offline_sitting_gui import page_strings
+
+    d = walk.d
+    walk.stage = "kit-save-page"
+    prints = d.wait(lambda: walk.buttons("Print wallet restore page"), "Print wallet restore page")
+    assert prints[row].do_action(0)
+    time.sleep(0.35)
+    field = d.wait(lambda: d.find("Save to", ("entry",)), "the wallet restore page save dialog")[0]
+    target = Path(d.atspi.Text.get_text(field, 0, -1))
+    assert target.name.endswith(" wallet restore page.html"), target.name
+    save = [o for o in d.find("Save", ("button",)) if o.get_name() == "Save"]
+    assert save[-1].do_action(0)
+    d.wait(lambda: target.is_file() and not d.find("Save to", ("entry",)), "the saved page", 30)
+    strings = page_strings(target.read_text())
+    walk.stage = "kit-check-page"
+    d.wait(lambda: walk.buttons("Check the page"), "Check the page")[row].do_action(0)
+    time.sleep(0.35)
+    for text in strings:
+        walk.field("Scan a code from your photo or print", text)
+        d.tool("key", "Return")
+        time.sleep(0.2)
+    d.wait(lambda: d.find("wallet restore page made and checked"), "K2 made and checked", 20)
+    walk.press("Done")
+    walk.stage = "kit-pack"
+    packed = d.wait(
+        lambda: [o for o in d.find("Packed", ("check box",)) if o.get_name() == "Packed"],
+        "the Packed box",
+    )
+    assert packed[row].do_action(0)
+    time.sleep(0.35)
+    return strings
+
+
 def creation(walk, core, expected):
     """RW-2: the delivered wallet is imported by itself and the Open walk starts. Seed B is
     loaded and registered, its device fingerprint and first address are confirmed, then Seed C
@@ -339,6 +376,8 @@ def creation(walk, core, expected):
     walk.d.tool("windowraise", walk.d.window)
     walk.d.accept()
     d = walk.d
+    kit_steps(walk, walk.d.work)
+    d.kits_continue()
 
     def first(label):
         # Both seed rows offer "Load and register": the first row is Seed B.
