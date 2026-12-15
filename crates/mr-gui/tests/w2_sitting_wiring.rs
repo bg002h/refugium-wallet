@@ -2195,12 +2195,15 @@ fn moh_a6_build_my_own_typed_approval_through_the_new_page() {
         "Median block time (Unix seconds)"
     ));
     assert!(!b.get_a6_approvable(), "Approve waits for the height");
-    // A height that fits today's date on the signet checkpoint's pace (144 blocks a day).
+    // The node's own tip, typed (the page fits it to the checkpoint's pace and asks once).
     let today = chrono::Utc::now().date_naive();
-    let days = (today - chrono::NaiveDate::from_ymd_opt(2026, 10, 2).unwrap()).num_days();
-    b.set_a6_height(format!("{}", 324_700 + 144 * days).into());
+    b.set_a6_height("324,700".into());
     b.set_a6_date(today.format("%Y-%m-%d").to_string().into());
     b.invoke_a6_edited();
+    if !b.get_a6_approvable() {
+        assert!(b.get_a6_confirmable(), "{}", b.get_a6_line());
+        b.invoke_a6_confirm();
+    }
     assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
     let _sf = save_to_file(&r);
     common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
@@ -2213,7 +2216,7 @@ fn moh_a6_build_my_own_typed_approval_through_the_new_page() {
     let value: serde_json::Value =
         serde_json::from_slice(&std::fs::read(d.0.join(p)).unwrap()).unwrap();
     assert_eq!(value["tip_source"], "typed");
-    assert_eq!(value["height"], 324_700 + 144 * days);
+    assert_eq!(value["height"], 324_700);
 }
 
 #[cfg(target_os = "linux")]
@@ -2231,7 +2234,8 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         let top = button.absolute_position().y;
         assert!(
             top >= 0.0 && top + button.size().height <= 720.0,
-            "{label} at {top}"
+            "{label} at {top} high {}",
+            button.size().height
         );
     };
     let d = TempDir::new();

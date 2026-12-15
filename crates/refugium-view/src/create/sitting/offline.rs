@@ -1479,7 +1479,7 @@ impl CreateModel {
             return Err(RESULT_CHECK_ASK.into());
         }
         // MOH A8: an owner-heir wallet's records, from this accepted receipt and approval.
-        if self.passes_step_3() {
+        if self.moh_route() {
             let (owner, heir) = self.a5_names();
             let name = format!(
                 "{} and {}",

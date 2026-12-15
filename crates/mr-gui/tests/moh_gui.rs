@@ -325,14 +325,21 @@ fn moh_a4_words_qr_switch_is_wired() {
 /// switch, because the sitting reads them only on the owner-heir route.
 #[test]
 fn moh_a4_other_preset_shows_no_owner_heir_switches() {
-    let (app, create) = open_create();
+    // The window is not taken to Create by its button, so no card is preselected.
+    let (app, create) = rig();
     create.with_model(&app, |m| {
-        m.start_toggle_preset("owner-heir").unwrap();
         m.start_toggle_preset("2of3-heir").unwrap();
+        common::grow_non_cosigners(m);
     });
     let b = app.global::<CreateBridge>();
-    assert!(b.invoke_open_step(4));
-    settle(&app);
+    for step in 2..=4 {
+        assert!(
+            b.invoke_open_step(step),
+            "step {step}: {}",
+            b.get_bar_reason()
+        );
+        settle(&app);
+    }
     assert_eq!(b.get_step(), 4);
     assert!(!b.get_a4_route(), "not the owner-heir route");
     assert_eq!(count(&app, "Passphrase"), 0, "no Passphrase switch");

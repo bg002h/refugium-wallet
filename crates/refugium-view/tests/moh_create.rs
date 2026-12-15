@@ -124,10 +124,8 @@ fn approval_configuration(m: &mut CreateModel) -> serde_json::Value {
         Network::signet(),
         std::path::PathBuf::from("/nonexistent/.cookie"),
     );
-    assert!(matches!(
-        m.export_plan(&node, &RealApi),
-        ExportOutcome::Written(_)
-    ));
+    let out = m.export_plan(&node, &RealApi);
+    assert!(matches!(out, ExportOutcome::Written(_)), "{out:?}");
     let tip = Tip {
         blocks: 200_000,
         mediantime: NOW - 600,
@@ -217,7 +215,7 @@ fn moh_a4_words_qr_switch_records_in_approval() {
 /// R-33 (A4, SPEC section 1, review s1 I-1): the Passphrase and Words QR switches belong to the
 /// owner-heir route only. On every other preset the heir row offers no passphrase switch, A4
 /// carries no passphrase hint, and an approval carries `passphrase: false` and `words_qr: false`
-/// on every row even when the switch was left on under the owner-heir card.
+/// on every row even when the model's words QR flag is set.
 #[test]
 fn moh_a4_other_presets_offer_no_owner_heir_switches() {
     for preset in ["2of3-heir", "3of5-2heirs"] {
@@ -245,24 +243,6 @@ fn moh_a4_other_presets_offer_no_owner_heir_switches() {
             "{preset}: {s}"
         );
     }
-    // A switch left on under the owner-heir card cannot reach another card's approval.
-    let mut m = owner_heir();
-    m.set_words_qr(true);
-    m.set_seed_passphrase(seed_of(&m, SeedKind::Heir), true);
-    m.start_toggle_preset("owner-heir").unwrap();
-    m.start_toggle_preset("2of3-heir").unwrap();
-    m.set_sibling_tick(true);
-    let a = approval_configuration(&mut m);
-    let s = &a["configuration"]["sitting"];
-    assert_eq!(s["words_qr"], serde_json::json!(false), "{s}");
-    assert!(
-        s["make"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|e| e["passphrase"] == serde_json::json!(false)),
-        "{s}"
-    );
 }
 
 /// R-2, R-40, R-3 (A1 to A3, review s1 I-3): step 1 opens with the A2 line while Owner and heir

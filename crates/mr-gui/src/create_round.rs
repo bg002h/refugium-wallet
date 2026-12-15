@@ -2293,7 +2293,7 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .into(),
                 brought_record_warning: "".into(),
                 letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
-                route: model.passes_step_3(),
+                route: model.moh_route(),
                 passphrase: model.seed_passphrase(s),
                 passphrase_warning: model.seed_passphrase_warning(s).unwrap_or_default().into(),
                 hint: model.seed_hint(s).unwrap_or_default().into(),
@@ -2549,7 +2549,7 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
-        b.set_a4_route(m.passes_step_3());
+        b.set_a4_route(m.moh_route());
         b.set_words_qr(m.words_qr());
         sync_people(&ctl.people, people_rows(m));
         sync_bands(
