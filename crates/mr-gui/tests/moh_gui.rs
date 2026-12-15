@@ -348,7 +348,7 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     use refugium_view::restore::scan_record::{ConfigOs, config_dir};
     // Cancel leg.
     let dir = scratch_dir("a5_cancel");
-    let (app, create) = at_step_4_in(&dir);
+    let (app, _create) = at_step_4_in(&dir);
     let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
     let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
     b.invoke_export_plan();

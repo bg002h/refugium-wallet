@@ -357,8 +357,7 @@ impl super::CreateModel {
         if !f(&mut k, &date) {
             return false;
         }
-        // RED stub: the edit is not stored.
-        let _ = k;
+        self.sitting.backup_status = Some(k.to_bytes());
         true
     }
 
@@ -405,8 +404,7 @@ impl super::CreateModel {
     /// Whether the Kits page is shown (A10 opens first after A8).
     #[must_use]
     pub fn kits_open(&self) -> bool {
-        // RED stub: the page never opens.
-        false
+        self.sitting.kits_open && self.sitting.backup_status.is_some()
     }
 
     /// Open the Kits page (the "Kits" button); `false` when the wallet has no kits record.
