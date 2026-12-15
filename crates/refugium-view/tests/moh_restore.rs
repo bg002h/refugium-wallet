@@ -65,9 +65,8 @@ fn script(f: &Fake) -> ScriptedCore {
     if f.synced && f.chain == "signet" {
         sc.reply(Method::ListWallets, serde_json::json!([]));
     }
-    if f.chain == "signet" {
-        sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
-    }
+    // Every chain answers getblockhash 0, so a drop by chain is not hidden by the genesis drop.
+    sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
     sc
 }
 
@@ -448,4 +447,88 @@ fn moh_p_code1_writer_and_parser() {
     // A leap day is a date.
     assert!(BirthCode::parse("wallet birth: signet 5 2028-02-29 N", "signet").is_ok());
     assert!(BirthCode::parse("wallet birth: signet 5 2027-02-29 N", "signet").is_err());
+}
+
+#[test]
+fn moh_p_code1_single_digit_dates_round_trip_and_digit_only_fields() {
+    // The writer pads: a parser needs YYYY-MM-DD, so an unpadded line would be unreadable.
+    let code = BirthCode {
+        chain: "signet".into(),
+        birth: Birth::Known {
+            height: 7,
+            year: 2026,
+            month: 2,
+            day: 5,
+        },
+        name: "N".into(),
+    };
+    assert_eq!(code.write(), "wallet birth: signet 7 2026-02-05 N");
+    assert_eq!(BirthCode::parse(&code.write(), "signet"), Ok(code));
+    // Digits only: a sign is not part of a height or a date field.
+    for bad in [
+        "wallet birth: signet +5 2026-12-14 Name",
+        "wallet birth: signet 5 2026-+1-14 Name",
+        "wallet birth: signet 5 2026-12-+4 Name",
+        "wallet birth: signet 5 +026-12-14 Name",
+    ] {
+        assert_eq!(
+            BirthCode::parse(bad, "signet"),
+            Err(BirthError::Unreadable),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn moh_p_r2_one_unsynced_node_shows_syncing() {
+    let net = Network::signet();
+    let a = cand("/a", 38332);
+    let make = fleet(&[(
+        &a,
+        Fake {
+            chain: "signet",
+            genesis: SIGNET_GENESIS,
+            synced: false,
+        },
+    )]);
+    let found = discover::discover(net, std::slice::from_ref(&a), &*make, &FixedClock);
+    assert!(matches!(found, Discovery::Unsynced(_)), "{found:?}");
+    let mut node = Node::new(net, resolve());
+    let mut m = RestoreModel::new();
+    m.apply_discovery(&mut node, net, found);
+    // Today's syncing line: the node is connected and syncing, and R2 is not passed by.
+    assert!(
+        matches!(node.state(), NodeState::Syncing { .. }),
+        "{:?}",
+        node.state()
+    );
+    assert_eq!(m.current_step(), 1);
+    assert_eq!(node.connected_to().unwrap().0, 38332);
+}
+
+#[test]
+fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
+    let n = signet();
+    let (p0, p1) = (parts(PLATE0), parts(PLATE1));
+    // Both seat checks and every plate part but one: not due until the last part.
+    let mut m = RestoreModel::new();
+    for s in [CARD, p0[0], p0[1], p1[0], SC0, SC1] {
+        m.scan_public_records(&n, s).unwrap();
+    }
+    assert!(!m.auto_check_due(), "key plate part 2 of 2 is missing");
+    m.scan_public_records(&n, p1[1]).unwrap();
+    assert!(m.auto_check_due());
+
+    // The same code 1 twice: the repeat is not counted as added; a different one is refused.
+    let mut m = RestoreModel::new();
+    let first = m.scan_public_records(&n, BIRTH).unwrap();
+    assert!(first.contains("1 added · 0 already entered."), "{first}");
+    let again = m.scan_public_records(&n, BIRTH).unwrap();
+    assert!(again.contains("0 added · 1 already entered."), "{again}");
+    let other = "wallet birth: signet 301235 2026-12-14 Owner and Heir";
+    let err = m.scan_public_records(&n, other).unwrap_err();
+    assert_eq!(
+        err,
+        "This wallet birth code conflicts with the one already entered."
+    );
 }

@@ -1438,6 +1438,7 @@ fn moh_r3_waits_for_seat_checks_and_refuses_substituted_plate() {
     assert_eq!(s.state, Step5State::Checked);
     assert_eq!(s.text, Some(CHECKED));
     assert!(m.watch_gate(&node).enabled);
+    assert!(!m.auto_check_due(), "a result exists: no second auto-check");
 
     // A substituted plate at seat @1 with both checks: due, then refused, Watch off.
     let mut m = model(
