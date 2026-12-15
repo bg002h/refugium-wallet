@@ -375,7 +375,7 @@ tests call it to open a dashboard with no explainer.
 | T-CE-14 | step 7 part 3, whole-plate field | <plate title>, the whole plate | author |
 | T-CE-15 | step 7 part 3, one character | One character differs: <plate title> is misengraved. Destroy it, engrave it again, tick it again at Engrave, then check it here again. | author, from UI §8 step 7 |
 | T-CE-16 | step 7 part 3, two or more | <N> characters differ from the plate Refugium Wallet made. Check that this is <plate title>, then type it again. Make no deposit until every plate matches. | author |
-| T-CE-17 | step 8 intro | Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off. | author, from mr ST-END-14 |
+| T-CE-17 | step 8 intro | Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. | author, from mr ST-END-14 |
 | T-CE-18 | step 8 wallet line | Wallet: <WALLET>. Its name on each signer: <NAME>. | author |
 | T-CE-19 | step 8 button | Save the registration file… | author |
 | T-CE-20 | step 8 after a save | Saved to <path>. From this computer, copy it to each signer's microSD card and import it on the signer. | author |

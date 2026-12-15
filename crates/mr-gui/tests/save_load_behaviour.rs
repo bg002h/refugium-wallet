@@ -1977,9 +1977,10 @@ fn slp4_gui_restore_finish() {
         Method::ListDescriptors,
         json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
     );
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle(&app);
     assert_eq!(rb.get_step(), 6);
     assert!(has_label(&app, "Watching"), "the state Watching");
@@ -3496,9 +3497,9 @@ fn waiting_restore(name: &str) -> (AppWindow, PathBuf, PathBuf) {
     assert!(rb.invoke_open_step(5));
     sc.reply(Method::ListWallets, json!([]));
     sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });

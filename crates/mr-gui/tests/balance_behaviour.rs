@@ -100,6 +100,7 @@ fn script(a0: &str) -> ScriptedCore {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -110,6 +111,7 @@ fn script(a0: &str) -> ScriptedCore {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -233,6 +235,7 @@ fn receive_copy_clipboard_rule() {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
 
     // Step 6's Open your Refugium opens the dashboard, which reads; its Receive opens

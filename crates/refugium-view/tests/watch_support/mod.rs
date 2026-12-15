@@ -437,10 +437,53 @@ pub fn items_4_5(sc: &ScriptedCore, present: &[String]) {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::ListDescriptors, listdescriptors(present));
+    // A descriptor missing: the run finds its first import's start before item 6 (MOH R4).
+    if desc_texts(&descriptors())
+        .iter()
+        .any(|d| !present.contains(d))
+    {
+        start_block(sc);
+    }
+}
+
+/// MOH R4: a first import with no birth and no month starts at the network's floor (signet,
+/// 300,000: the session tip is above it): the one block asked for its median time, the
+/// import's timestamp.
+pub fn start_block(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
+    sc.reply(
+        Method::GetBlockHeader,
+        json!({ "height": 300_000, "mediantime": TIP_TIME }),
+    );
+}
+
+/// MOH 5.3: the birth observation at the end of a first scan that started at the floor: the tip,
+/// no transaction, the block T - 144 that dates the birth it rolls to.
+pub fn observe_empty(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockchainInfo, tip_reply(TIP_HEIGHT, TIP_TIME));
+    sc.reply(
+        Method::ListSinceBlock,
+        json!({ "transactions": [], "removed": [], "lastblock": TIP_HASH }),
+    );
+    sc.reply(
+        Method::GetBlockHash,
+        json!(format!("{:064x}", TIP_HEIGHT - 144)),
+    );
+    sc.reply(
+        Method::GetBlockHeader,
+        json!({ "height": TIP_HEIGHT - 144, "mediantime": TIP_TIME - 144 * 600 }),
+    );
 }
 
 /// Item 6 for `missing` descriptors in one call, then item 7 with no pass.
 pub fn import_all(sc: &ScriptedCore, missing: usize) {
+    import_all_to_cookie(sc, missing);
+    observe_empty(sc);
+}
+
+/// [`import_all`] up to item 7's last reply: the cookie read comes next (script it, then the
+/// observation).
+pub fn import_all_to_cookie(sc: &ScriptedCore, missing: usize) {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::ImportDescriptors, import_ok(missing));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
@@ -451,6 +494,7 @@ pub fn rescan_5a(sc: &ScriptedCore) {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(sc);
 }
 
 /// A whole first run on a loaded N with nothing in it: import, Watching (E13).

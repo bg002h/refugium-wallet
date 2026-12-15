@@ -842,7 +842,7 @@ impl Walk {
             SeedScreen::Reg(_, k) => {
                 let name = &self.input.refuges[k].name;
                 format!(
-                    "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device. Register it with the Coldcard's Skip Checks setting off."
+                    "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
                 )
             }
             SeedScreen::Addr(_, k) => {
@@ -950,7 +950,7 @@ impl Walk {
     /// The buttons of a seed screen.
     pub fn seed_buttons(&self, screen: SeedScreen) -> Vec<String> {
         match screen {
-            SeedScreen::Load(_) => strings(&["Done", "Back", "Skip"]),
+            SeedScreen::Load(_) => strings(&["My device now holds my seed", "Back", "Skip"]),
             SeedScreen::Fp(_) => strings(&["It matches", "It does not match", "Skip", "Back"]),
             SeedScreen::Reg(..) => strings(&[
                 "Done",

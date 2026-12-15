@@ -349,7 +349,7 @@ mod restore_set {
             Stage::Checking => {
                 STAGE.with(|s| s.set(Stage::Running));
                 if r.get_watch_enabled() {
-                    r.invoke_watch();
+                    r.invoke_watch_screen();
                 } else {
                     report(&format!("Restore: no Watch ({})", r.get_watch_reason()));
                     STAGE.with(|s| s.set(Stage::Done));

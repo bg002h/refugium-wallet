@@ -971,3 +971,110 @@ pub fn blank_start(app: &mr_gui::ui::AppWindow) {
         }
     });
 }
+
+/// MOH A5: Restore's "Watch this Refugium" opens the Save dialog first. This answers it: the file
+/// goes to a scratch name of this test process (never the holder's folder), unencrypted, and the
+/// Save ends; the wallet is made after it.
+pub fn watch_save(app: &mr_gui::ui::AppWindow) {
+    use mr_gui::ui::SaveLoadBridge;
+    use slint::ComponentHandle;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let sl = app.global::<SaveLoadBridge>();
+    if !sl.get_save_open() {
+        return;
+    }
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("watch_save");
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join(format!(
+        "w-{}-{}.refugium",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_file(&path);
+    sl.set_save_to(path.to_string_lossy().as_ref().into());
+    sl.invoke_save_press();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while sl.get_save_open() && std::time::Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+/// MOH R4 checks by itself once the set is complete: let that run end, and press Check only if
+/// it did not leave the wallet ready to watch.
+pub fn check_unless_auto(app: &mr_gui::ui::AppWindow) {
+    use slint::ComponentHandle;
+    let busy = |a: &mr_gui::ui::AppWindow| {
+        a.global::<mr_gui::ui::NodeBridge>().get_job_running()
+            || a.global::<mr_gui::ui::RoundBridge>().get_mr_running() != 0
+    };
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(400);
+    while std::time::Instant::now() < until || busy(app) {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        if std::time::Instant::now() > until + std::time::Duration::from_secs(60) {
+            break;
+        }
+    }
+    if !app
+        .global::<mr_gui::ui::RestoreBridge>()
+        .get_watch_enabled()
+    {
+        if let Some(b) = ElementHandle::find_by_accessible_label(app, "Check")
+            .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        {
+            b.invoke_accessible_default_action();
+        }
+    }
+}
+
+/// The old route to the wallet-file screen (a run waiting at item 3), for the waiting-run tests.
+pub fn watch_screen(app: &mr_gui::ui::AppWindow) {
+    use slint::ComponentHandle;
+    app.global::<mr_gui::ui::RestoreBridge>()
+        .invoke_watch_screen();
+}
+
+/// MOH 5.3: the birth observation at the end of a first scan that started at the floor: the tip,
+/// no transaction, the block T - 144 that dates the birth it rolls to.
+pub fn observe_empty(sc: &refugium_node::fake::ScriptedCore) {
+    use refugium_node::core::Method;
+    sc.reply(Method::GetBlockchainInfo, serde_json::json!({
+        "chain": "signet", "blocks": 324_700u64, "headers": 324_700u64, "time": 1_790_985_704u64,
+        "mediantime": 1_790_985_704u64, "initialblockdownload": false, "pruned": false,
+        "signet_challenge": "512103ad",
+    }));
+    sc.reply(
+        Method::ListSinceBlock,
+        serde_json::json!({
+            "transactions": [], "removed": [], "lastblock": format!("{:064x}", 324_700),
+        }),
+    );
+    sc.reply(
+        Method::GetBlockHash,
+        serde_json::json!(format!("{:064x}", 324_556)),
+    );
+    sc.reply(
+        Method::GetBlockHeader,
+        serde_json::json!({
+            "height": 324_556u64, "mediantime": 1_790_985_704u64 - 144 * 600,
+        }),
+    );
+}
+
+/// MOH R4: a restore's first import with no birth and no month starts at the network's floor
+/// (signet 300,000; the scripted tips are above it): the one block asked for its median time.
+pub fn start_block(sc: &refugium_node::fake::ScriptedCore) {
+    use refugium_node::core::Method;
+    sc.reply(
+        Method::GetBlockHash,
+        serde_json::json!(format!("{:064x}", 300_000)),
+    );
+    sc.reply(
+        Method::GetBlockHeader,
+        serde_json::json!({ "height": 300_000, "mediantime": 1_790_985_704u64 - 24_700 * 600 }),
+    );
+}

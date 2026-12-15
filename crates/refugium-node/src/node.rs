@@ -347,6 +347,8 @@ pub struct Node {
     remembered_at_start: bool,
     /// The first-run line shows (until the next Connect starts).
     first_run: bool,
+    /// The node is Synced from the start-up try, which R2 has not yet searched past.
+    start_up_synced: bool,
 }
 
 impl Node {
@@ -368,7 +370,13 @@ impl Node {
             remembered: Vec::new(),
             remembered_at_start: false,
             first_run: false,
+            start_up_synced: false,
         }
+    }
+
+    /// The network this node's session uses.
+    pub fn network(&self) -> Network {
+        self.network
     }
 
     /// Once, at start, before the start-up try: the remembered cookie files,
@@ -406,6 +414,12 @@ impl Node {
     /// "Forget": the path removed from the list; whether it was there.
     pub fn forget_cookie_path(&mut self, path: &Path) -> bool {
         crate::remembered::forget(&mut self.remembered, path)
+    }
+
+    /// Whether the node is Synced from the start-up try (a later Connect, typed or adopted from
+    /// R2's search, ends this): R2 still searches for other nodes then (spec 5.1 R2).
+    pub fn connected_by_start_up(&self) -> bool {
+        self.start_up_synced
     }
 
     /// The first-run line, while it shows: no cookie file was remembered at
@@ -641,6 +655,7 @@ impl Node {
             tip: out.tip,
         });
         self.state = out.state;
+        self.start_up_synced = ticket.start_up && synced;
         let start_up = ticket.start_up;
         self.lock.release(ticket.token);
         AfterConnect {
@@ -707,6 +722,20 @@ impl Node {
     pub fn abandon(&mut self, ticket: Ticket) {
         self.run_waits = false;
         self.lock.release(ticket.token);
+    }
+
+    /// R2's discovery gave this candidate and its Connect: the fields show
+    /// them and the Connect ends as if the holder had pressed Connect.
+    pub fn adopt_discovered(
+        &mut self,
+        candidate: &crate::discover::Candidate,
+        out: ConnectOutcome,
+    ) -> Result<AfterConnect, Refusal> {
+        self.edit_port(&candidate.port.to_string());
+        self.edit_cookie_file(&candidate.cookie_file.display().to_string());
+        let path = candidate.cookie_file.clone();
+        let ticket = self.begin_connect(&move || path.clone())?;
+        Ok(self.finish_connect(ticket, out))
     }
 
     /// One whole Connect, on the calling thread (`make` gives its Core).

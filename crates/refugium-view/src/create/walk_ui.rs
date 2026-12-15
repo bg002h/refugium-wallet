@@ -282,7 +282,7 @@ impl WalkUi {
                 self.notice = w.answer_addr(l, k, false);
                 self.forward(w);
             }
-            (_, "Done" | "Skip") => self.forward(w),
+            (_, "Done" | "My device now holds my seed" | "Skip") => self.forward(w),
             _ => {}
         }
         None

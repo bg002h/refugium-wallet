@@ -23,13 +23,17 @@
 //! is refused, with the first refusal's text, or no card line is given, with
 //! "Check waits for the card: …", erratum D24-E11).
 
+pub mod birth;
 pub mod check;
+pub mod device;
 mod draft;
 pub mod lock_diag;
+pub mod r2;
 pub mod run;
 mod scan;
 pub use scan::MAX_SCAN_BYTES;
 pub mod scan_record;
+pub mod state;
 pub mod texts;
 mod watch;
 
@@ -195,6 +199,18 @@ pub struct RestoreModel {
     parked: Option<Box<Parked>>,
     /// Create's finish: why it watches nothing (a refused `record_plates`, T-EN-05).
     finish_note: Option<String>,
+    /// R2's discovery (MOH spec 5.1 R2).
+    r2: r2::R2State,
+    /// MOH code 1 as read at R3, whole.
+    birth_line: Option<String>,
+    /// MOH R4's month (1 to 12, 0 for none) and year, as typed.
+    month: (u8, String),
+    /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
+    wallet_state: Option<state::WalletState>,
+    /// MOH R5: the signing-device panel, while open.
+    device: Option<device::DeviceWalk>,
+    /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
+    catch_up_done: bool,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
@@ -204,6 +220,7 @@ struct Parked {
     digest: GuardedText,
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
+    birth_line: Option<String>,
 }
 
 /// What Create's finish gives Restore (SP-4 item 3): the Minted card, its digest, its plates and
@@ -354,11 +371,18 @@ impl RestoreModel {
     /// Restore is opened: at step 1 (Node), skipped when the node is Synced
     /// (§12.1's step table).
     pub fn open(&mut self, node: &Node) {
+        // A new opening searches again (MOH R2).
+        self.r2 = r2::R2State::default();
         self.current = if node.state() == &NodeState::Synced {
             2
         } else {
             1
         };
+    }
+
+    /// MOH code 1 as read at R3, whole.
+    pub fn birth_code(&self) -> Option<&str> {
+        self.birth_line.as_deref()
     }
 
     /// The step shown.
@@ -456,6 +480,7 @@ impl RestoreModel {
                 digest: std::mem::take(&mut self.digest),
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
+                birth_line: self.birth_line.take(),
             }));
         }
         let text = |v: &str| {
@@ -496,6 +521,7 @@ impl RestoreModel {
             self.digest = p.digest;
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
+            self.birth_line = p.birth_line;
             self.generation += 1;
             self.results = None;
             self.interrupted = None;

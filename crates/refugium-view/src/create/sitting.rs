@@ -615,7 +615,7 @@ impl CreateModel {
             out.push(PlateInfo {
                 plate: Plate::Root,
                 block: "root 1".to_owned(),
-                title: "KEEP; DO NOT LOAD".to_owned(),
+                title: "ROOT 1: OFFLINE COMPUTER ONLY".to_owned(),
                 covers: covers.join(", "),
                 holder,
                 fp: r

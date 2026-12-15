@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { CrRail, DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, Pill, PillRow, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { RailNodeMark } from "../rail.slint";
 import { BalanceBridge } from "balance.slint";
@@ -28,6 +28,11 @@ export struct RsAction {
     label: string,
     enabled: bool,
     reason: string,
+}
+
+export struct DeviceRow {
+    spends: string,
+    command: string,
 }
 
 export global RestoreBridge {
@@ -56,6 +61,8 @@ export global RestoreBridge {
     in property <string> plate-label;
     in property <string> seat-check-label;
     in property <string> seat-check-intro;
+    in property <string> r3-instruction;
+    in property <string> r3-never-scan;
     in property <string> step6-intro;
     in property <string> add-another;
     in property <string> check-label;
@@ -113,6 +120,16 @@ export global RestoreBridge {
     // [W3d] At Watching: what the watch wallet holds.
     in property <string> s6-found;
 
+    // R2's discovery (MOH spec 5.1 R2): the lines over the form when no node was found, or the
+    // list of several nodes (one row each; the row `r2-selected` is chosen).
+    in property <[string]> r2-lines;
+    in property <string> r2-instruction;
+    in property <[string]> r2-rows;
+    in property <int> r2-selected;
+    callback r2-select(int);
+    callback r2-connect();
+    callback r2-try-again();
+
     // Restore is opened from the start screen.
     callback opened();
     callback open-step(int) -> bool;
@@ -140,6 +157,41 @@ export global RestoreBridge {
     in-out property <string> scan-feedback;
     in-out property <bool> scan-error;
     callback watch();
+    // MOH R4: the watch goes on once A5's save went through (no second click).
+    callback watch-saved();
+    // The wallet-file screen's route (kept for the waiting-run tests); no button calls it.
+    callback watch-screen();
+    // MOH R4: the month question over Watch (empty when code 1 holds the birth date), the month
+    // chosen (0 none, 1 to 12) and the year typed.
+    in property <string> month-prompt;
+    in property <int> month;
+    in property <string> year;
+    callback set-month(int, string);
+    // MOH 5.3: the missing-payments line (empty when it does not stand) and its buttons.
+    in property <string> missing-line;
+    in property <string> missing-scan-label;
+    callback missing-scan-again();
+    // MOH 5.3 R5: the signing-device offer and its panel (refugium-view's `restore::device`).
+    in property <bool> device-offered;
+    in property <string> device-line;
+    in property <bool> device-primary;
+    in property <bool> device-shown;
+    in property <string> device-title;
+    in property <[string]> device-text;
+    in property <string> device-more;
+    in property <[DeviceRow]> device-rows;
+    in property <string> device-guide-line;
+    in property <bool> device-field;
+    in property <string> device-typed;
+    in property <[string]> device-lines;
+    in property <[string]> device-buttons;
+    in property <string> device-copy-label: "Copy";
+    callback device-setup();
+    callback device-press(int);
+    callback device-edit(string);
+    callback device-copy(string);
+    callback device-ended();
+    callback missing-nothing();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
     // The flow's own Back (rows E2 and E3).
@@ -221,6 +273,8 @@ component ScanPanel inherits VerticalLayout {
         RestoreBridge.scan-epoch += 1;
         RestoreBridge.scan-feedback = "";
     }
+    Muted { text: RestoreBridge.r3-instruction; }
+    Muted { text: RestoreBridge.r3-never-scan; }
     HorizontalLayout {
         alignment: start;
         IceButton {
@@ -262,10 +316,6 @@ component ScanPanel inherits VerticalLayout {
             text: RestoreBridge.scan-feedback;
         }
         if RestoreBridge.scan-feedback != "" && !RestoreBridge.scan-error: Muted { text: RestoreBridge.scan-feedback; }
-        if RestoreBridge.step != 5 && RestoreBridge.check-enabled: HorizontalLayout {
-            alignment: start;
-            IceButton { label: "Review and check"; clicked => { let ok = RestoreBridge.open-step(5); } }
-        }
         Muted {
             text: "Creator photo? On the offline computer, run mr-sitting restore-sheet with --photo and --public-out. Import the resulting public kit here.";
         }
@@ -442,6 +492,30 @@ component Step5 inherits VerticalLayout {
             restore-digest := SelectableText { text: RestoreBridge.card-digest; }
         }
         if RestoreBridge.has-interrupted: restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+        if RestoreBridge.month-prompt != "": VerticalLayout {
+            spacing: Theme.sp-8;
+            Text {
+                text: RestoreBridge.month-prompt;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            PillRow {
+                for name[i] in ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]: Pill {
+                    label: name;
+                    chosen: RestoreBridge.month == i + 1;
+                    picked => { RestoreBridge.set-month(RestoreBridge.month == i + 1 ? 0 : i + 1, RestoreBridge.year); }
+                }
+            }
+            GuardedField {
+                label: "Year";
+                text: RestoreBridge.year;
+                edited(t) => { RestoreBridge.set-month(RestoreBridge.month, t); }
+            }
+        }
+        Muted {
+            text: "Press Watch this Refugium to make its watch-only wallet in Bitcoin Core.";
+        }
         HorizontalLayout {
             spacing: Theme.sp-16;
             alignment: start;
@@ -461,16 +535,7 @@ component Step5 inherits VerticalLayout {
                 clicked => { RestoreBridge.back(); }
             }
         }
-        // [W3a-E2] mr's panels, one press away (Brian Q1 (a), 2026-11-17).
-        if RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted: DetailsButton {
-            open: RestoreBridge.details-open;
-            toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
-        }
-        if RestoreBridge.details-open: VerticalLayout {
-            spacing: Theme.sp-18;
-            for c in RestoreBridge.panels: MrPanel { view: c.panel; }
-            if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
-        }
+        // MOH R4: no More (RW-6); the panels stay under the saved-kit view.
     }
 }
 
@@ -508,6 +573,88 @@ component Step6 inherits VerticalLayout {
             color: Theme.text;
         }
         for e in RestoreBridge.s6-elapsed: Muted { text: e; }
+        if RestoreBridge.missing-line != "": VerticalLayout {
+            spacing: Theme.sp-8;
+            SelectableText {
+                text: RestoreBridge.missing-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            HorizontalLayout {
+                spacing: Theme.sp-16;
+                alignment: start;
+                IceButton {
+                    label: RestoreBridge.missing-scan-label;
+                    clicked => { RestoreBridge.missing-scan-again(); }
+                }
+                IceButton {
+                    label: "Nothing is missing";
+                    clicked => { RestoreBridge.missing-nothing(); }
+                }
+            }
+        }
+        if RestoreBridge.device-offered: VerticalLayout {
+            spacing: Theme.sp-8;
+            if RestoreBridge.device-line != "": restore-device-line := SelectableText {
+                text: RestoreBridge.device-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            if !RestoreBridge.device-shown: HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: "Set up a signing device";
+                    primary: RestoreBridge.device-primary;
+                    clicked => { RestoreBridge.device-setup(); }
+                }
+            }
+            if RestoreBridge.device-shown: VerticalLayout {
+                spacing: Theme.sp-8;
+                Heading { text: RestoreBridge.device-title; }
+                for t in RestoreBridge.device-text: SelectableText {
+                    text: t;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                for r in RestoreBridge.device-rows: VerticalLayout {
+                    spacing: Theme.sp-4;
+                    Muted { text: r.spends; }
+                    HorizontalLayout {
+                        spacing: Theme.sp-12;
+                        SelectableText { text: r.command; horizontal-stretch: 1; }
+                        IceButton {
+                            label: RestoreBridge.device-copy-label;
+                            clicked => { RestoreBridge.device-copy(r.command); }
+                        }
+                    }
+                }
+                if RestoreBridge.device-guide-line != "": Muted { text: RestoreBridge.device-guide-line; }
+                if RestoreBridge.device-field: GuardedField {
+                    label: "Fingerprint";
+                    text: RestoreBridge.device-typed;
+                    edited(t) => { RestoreBridge.device-edit(t); }
+                }
+                for l in RestoreBridge.device-lines: SelectableText {
+                    text: l;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                if RestoreBridge.device-more != "": Muted { text: RestoreBridge.device-more; }
+                HorizontalLayout {
+                    spacing: Theme.sp-16;
+                    alignment: start;
+                    for b[i] in RestoreBridge.device-buttons: IceButton {
+                        label: b;
+                        primary: i == 0;
+                        clicked => { RestoreBridge.device-press(i); }
+                    }
+                }
+            }
+        }
         HorizontalLayout {
             spacing: Theme.sp-16;
             alignment: start;
@@ -644,7 +791,46 @@ export component RestoreScreen inherits Rectangle {
                     @children
                     if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
-                        NodeForm {
+                        if RestoreBridge.r2-rows.length > 0: VerticalLayout {
+                            spacing: Theme.sp-8;
+                            SelectableText {
+                                text: RestoreBridge.r2-instruction;
+                                font-family: Theme.body;
+                                font-size: Theme.body-size;
+                                color: Theme.text;
+                                min-width: 0px;
+                            }
+                            for row[i] in RestoreBridge.r2-rows: IceButton {
+                                label: (i == RestoreBridge.r2-selected ? "(•) " : "( ) ") + row;
+                                clicked => { RestoreBridge.r2-select(i); }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton {
+                                    label: "Connect";
+                                    primary: true;
+                                    clicked => { RestoreBridge.r2-connect(); }
+                                }
+                            }
+                        }
+                        if RestoreBridge.r2-lines.length > 0: VerticalLayout {
+                            spacing: Theme.sp-8;
+                            for line in RestoreBridge.r2-lines: SelectableText {
+                                text: line;
+                                font-family: Theme.body;
+                                font-size: Theme.body-size;
+                                color: Theme.text;
+                                min-width: 0px;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton {
+                                    label: "Try again";
+                                    clicked => { RestoreBridge.r2-try-again(); }
+                                }
+                            }
+                        }
+                        if RestoreBridge.r2-rows.length == 0: NodeForm {
                             kicker: RestoreBridge.kicker;
                             kicker-spoken: RestoreBridge.kicker-spoken;
                         }

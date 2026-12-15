@@ -243,22 +243,37 @@ pub fn weak_password(password: &str) -> bool {
 /// become `-`; when that file exists, the first free ` 2`, ` 3`, ... goes before `.refugium`. An
 /// empty name reads "Owner" or "Heir".
 pub fn default_save_path(dir: &Path, owner: &str, heir: &str) -> PathBuf {
-    let clean = |name: &str, empty: &str| -> String {
-        let name = name.trim();
-        if name.is_empty() {
-            return empty.to_owned();
-        }
-        name.chars()
-            .map(|c| {
-                if c.is_control() || "/\\:*?\"<>|".contains(c) {
-                    '-'
-                } else {
-                    c
-                }
-            })
-            .collect()
-    };
-    let base = format!("{} and {}", clean(owner, "Owner"), clean(heir, "Heir"));
+    let base = format!(
+        "{} and {}",
+        clean_name(owner, "Owner"),
+        clean_name(heir, "Heir")
+    );
+    free_path(dir, &base)
+}
+
+/// MOH A5 on a restored wallet: `<dir>/<name>.refugium`, the name cleaned and the " 2" rule as
+/// [`default_save_path`]'s. An empty name reads "Refugium".
+pub fn default_wallet_save_path(dir: &Path, name: &str) -> PathBuf {
+    free_path(dir, &clean_name(name, "Refugium"))
+}
+
+fn clean_name(name: &str, empty: &str) -> String {
+    let name = name.trim();
+    if name.is_empty() {
+        return empty.to_owned();
+    }
+    name.chars()
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+fn free_path(dir: &Path, base: &str) -> PathBuf {
     let first = dir.join(format!("{base}.refugium"));
     if !first.exists() {
         return first;
@@ -296,6 +311,16 @@ impl SaveDialog {
             resolved: PathBuf::new(),
             draft: Zeroizing::default(),
             shape: Shape::Create,
+        }
+    }
+
+    /// MOH A5 on a restored wallet: prefill "Save to" with [`default_wallet_save_path`] in SL-3's
+    /// folder; the start text stays when no folder is known.
+    pub fn use_default_wallet_name(&mut self, svc: &SaveServices, name: &str) {
+        let dir = config_dir(ConfigOs::this(), &svc.env)
+            .or_else(|| svc.env.home.as_ref().map(PathBuf::from));
+        if let Some(dir) = dir {
+            self.path = default_wallet_save_path(&dir, name).display().to_string();
         }
     }
 

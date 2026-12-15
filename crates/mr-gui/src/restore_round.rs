@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, SystemClock};
+use refugium_node::node::{Node, NodeState, SystemClock};
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -75,6 +75,10 @@ struct Ctl {
     listeners: Listeners,
     /// Create's finish, while it checks or runs.
     finish: Option<Finish>,
+    /// MOH R5: W4's first-address job.
+    dev_tx: Sender<refugium_view::create::walk_address::WalkAddressDone>,
+    dev_rx: Receiver<refugium_view::create::walk_address::WalkAddressDone>,
+    dev_running: bool,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
@@ -154,6 +158,12 @@ impl RestoreHandle {
     }
 
     /// Whether Restore holds Create's finish inputs, so Create's finish block shows (fold rw181).
+    /// MOH A5: the name the Save dialog's file takes on a Watch (code 1's, else `watch-<id8>`).
+    pub(crate) fn save_name(&self) -> Option<String> {
+        let ctl = self.ctl.borrow();
+        ctl.node.with_ref(|n| ctl.model.save_name(n))
+    }
+
     pub(crate) fn finish_held(&self) -> bool {
         self.ctl.try_borrow().is_ok_and(|ctl| ctl.model.held())
     }
@@ -246,6 +256,7 @@ pub fn install(
 ) -> RestoreHandle {
     let (tx, rx) = channel();
     let (run_tx, run_rx) = channel();
+    let (dev_tx, dev_rx) = channel();
     let plates = Rc::new(VecModel::default());
     let seat_checks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
@@ -261,6 +272,9 @@ pub fn install(
         drawn_interrupted: None,
         clock,
         run_tx,
+        dev_tx,
+        dev_rx,
+        dev_running: false,
         run_rx,
         elapsed: ElapsedRedraw::default(),
         listeners: Rc::default(),
@@ -281,6 +295,28 @@ pub fn install(
             ctl.node.with_ref(|n| model.open(n));
         }
         redraw(&w, &c);
+        search_nodes(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_try_again(move || search_nodes(&w, &c));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_select(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            c.borrow_mut().model.r2_select(i);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_connect(move || {
+        let node = c.borrow().node.clone();
+        {
+            let mut guard = c.borrow_mut();
+            let model = &mut guard.model;
+            node.with(|n, _| model.r2_connect(n));
+        }
+        node.persist_remembered();
+        node.changed();
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_open_step(move |n| {
@@ -291,17 +327,25 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_card(move |t| {
+        let mut refused = false;
         if editable(&c) {
-            c.borrow_mut().model.edit_card(&t);
+            refused = c.borrow_mut().model.edit_card(&t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_digest(move |t| {
+        let mut refused = false;
         if editable(&c) {
-            c.borrow_mut().model.edit_digest(&t);
+            refused = c.borrow_mut().model.edit_digest(&t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_add_plate(move || {
@@ -315,12 +359,16 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_plate(move |i, t| {
+        let mut refused = false;
         if editable(&c)
             && let Ok(i) = usize::try_from(i)
         {
-            c.borrow_mut().model.edit_plate(i, &t);
+            refused = c.borrow_mut().model.edit_plate(i, &t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_add_seat_check(move || {
@@ -334,12 +382,16 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_seat_check(move |i, t| {
+        let mut refused = false;
         if editable(&c)
             && let Ok(i) = usize::try_from(i)
         {
-            c.borrow_mut().model.edit_seat_check(i, &t);
+            refused = c.borrow_mut().model.edit_seat_check(i, &t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check(move || {
@@ -350,7 +402,104 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_watch(move || {
         if let Some(app) = w.upgrade() {
+            // MOH R4: A5's Save dialog first; the wallet is made once it saves.
+            let held = app.global::<crate::ui::SaveLoadBridge>().get_save_open();
+            if !held {
+                app.global::<crate::ui::SaveLoadBridge>()
+                    .invoke_watch_save_first();
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch_screen(move || {
+        if let Some(app) = w.upgrade() {
             if start_run(&app, &c, RestoreModel::begin_watch) {
+                c.borrow_mut().model.open_step(6);
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_setup(move || {
+        c.borrow_mut().model.device_open();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_edit(move |t| {
+        c.borrow_mut().model.device_edit(&t);
+        redraw(&w, &c);
+    });
+    let w = app.as_weak();
+    b.on_device_copy(move |t| {
+        if let Some(app) = w.upgrade() {
+            app.global::<crate::ui::RoundBridge>().invoke_copy(t);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_press(move |i| {
+        if let Some(app) = w.upgrade() {
+            let action = {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                let model = &mut ctl.model;
+                let now = refugium_node::node::Clock::now(&SystemClock);
+                let button = usize::try_from(i).unwrap_or(usize::MAX);
+                ctl.node.with(|n, _| {
+                    let action = model.device_press(n, button, now);
+                    let note = (action
+                        == refugium_view::restore::device::DeviceAction::SaveRegistration)
+                        .then(|| save_registration(model, n));
+                    if let Some(note) = note {
+                        model.device_note(note);
+                    }
+                    action
+                })
+            };
+            let _ = action;
+            refresh(&app, &c);
+            maybe_start_device_address(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_ended(move || {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                ctl.dev_running = false;
+                while let Ok(done) = ctl.dev_rx.try_recv() {
+                    let model = &mut ctl.model;
+                    ctl.node.with(|n, _| model.finish_device_address(n, done));
+                }
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_missing_scan_again(move || {
+        if let Some(app) = w.upgrade() {
+            start_run(&app, &c, RestoreModel::begin_scan_again_from_floor);
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_missing_nothing(move || {
+        if let Some(app) = w.upgrade() {
+            start_run(&app, &c, RestoreModel::begin_nothing_is_missing);
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_month(move |m, y| {
+        let m = u8::try_from(m).unwrap_or(0);
+        c.borrow_mut().model.set_month(m, &y);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch_saved(move || {
+        if let Some(app) = w.upgrade() {
+            if start_run(&app, &c, RestoreModel::begin_watch_saved) {
                 c.borrow_mut().model.open_step(6);
             }
             refresh(&app, &c);
@@ -402,10 +551,47 @@ fn editable(c: &Shared) -> bool {
     ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
 }
 
+/// R2: search this computer for nodes while the node is not connected ("At start-up and when R2
+/// opens"; "Try again" repeats it). Nothing happens without a discovery host (a test's node).
+fn search_nodes(w: &slint::Weak<AppWindow>, c: &Shared) {
+    let node = c.borrow().node.clone();
+    // A node the start-up try connected is searched past: R2 may list a second one.
+    if node.with_ref(|n| n.state() == &NodeState::Synced && !n.connected_by_start_up()) {
+        return;
+    }
+    let (c2, w2, node2) = (c.clone(), w.clone(), node.clone());
+    node.discover(Box::new(move |d| {
+        {
+            let mut guard = c2.borrow_mut();
+            let model = &mut guard.model;
+            node2.with(|n, _| {
+                let network = n.network();
+                model.apply_discovery(n, network, d);
+            });
+        }
+        node2.persist_remembered();
+        node2.changed();
+        redraw(&w2, &c2);
+    }));
+}
+
 fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     if let Some(app) = w.upgrade() {
         refresh(&app, c);
     }
+}
+
+/// MOH R3: the check runs by itself once the last code is read (the Check button stays for a
+/// repeat). Only on Restore's own route, with no Create finish under way.
+fn auto_check(w: &slint::Weak<AppWindow>, c: &Shared) {
+    let Some(app) = w.upgrade() else { return };
+    if c.borrow().finish.is_some()
+        || app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore
+        || !c.borrow().model.auto_check_due()
+    {
+        return;
+    }
+    start_check(&app, c);
 }
 
 /// Start a Check job (row E4); whether it started.
@@ -644,6 +830,20 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     node.changed();
     refresh(app, c);
     finish_checked(app, c);
+    // MOH R3: a check that ran by itself shows its result at R4.
+    let (idle, state) = {
+        let ctl = c.borrow();
+        (
+            ctl.finish.is_none(),
+            ctl.node.with_ref(|n| ctl.model.step5(n).state),
+        )
+    };
+    // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
+    let entering = (2..=4).contains(&c.borrow().model.current_step());
+    if idle && entering && matches!(state, Step5State::Checked | Step5State::NotEveryTied) {
+        c.borrow_mut().model.open_step(5);
+        refresh(app, c);
+    }
 }
 
 /// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; 'Checked, not
@@ -710,6 +910,8 @@ fn set_texts(b: &RestoreBridge) {
     b.set_plate_label(restore::PLATE_LABEL.into());
     b.set_seat_check_label(restore::SEAT_CHECK_LABEL.into());
     b.set_seat_check_intro(restore::SEAT_CHECK_INTRO.into());
+    b.set_r3_instruction(restore::R3_SCAN_INSTRUCTION.into());
+    b.set_r3_never_scan(restore::R3_NEVER_SCAN_LINE.into());
     b.set_step6_intro(restore::STEP6_INTRO.into());
     b.set_add_another(restore::ADD_ANOTHER.into());
     b.set_check_label(restore::CHECK_LABEL.into());
@@ -737,6 +939,80 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
 
 /// Push the model's state into `RestoreBridge`, then tell Balance and
 /// Receive.
+/// W3's registration file, written into the config folder: the line to show.
+fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
+    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+    let file = match model.device_registration_file(node) {
+        Ok(f) => f,
+        Err(line) => return line,
+    };
+    let env = refugium_view::saveload::file::SaveServices::production().env;
+    let Some(dir) = config_dir(ConfigOs::this(), &env) else {
+        return "mr-gui could not find its folder for the registration file.".to_owned();
+    };
+    let path = dir.join(&file.0);
+    match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, &file.1)) {
+        Ok(()) => format!("Saved the registration file to {}.", path.display()),
+        Err(e) => format!("The registration file was not saved: {e}."),
+    }
+}
+
+/// W4's first address (MOH R5): read through the node once the panel stands on W4 and mr-gui is
+/// connected, like the Open walk's.
+fn maybe_start_device_address(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.dev_running {
+            return;
+        }
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| model.begin_device_address(n))
+    };
+    let Some(call) = begun else { return };
+    let (node, clock, tx, api, export) = {
+        let mut ctl = c.borrow_mut();
+        ctl.dev_running = true;
+        (
+            ctl.node.clone(),
+            Arc::new(SystemClock),
+            ctl.dev_tx.clone(),
+            crate::balance_round::api_in_use(),
+            api_in_use(),
+        )
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(refugium_view::create::walk_address::run_walk_address(
+                call,
+                core.as_mut(),
+                clock.as_ref(),
+                api.as_ref(),
+                export.as_ref(),
+            ))
+        },
+        move |app: &AppWindow,
+              done: Option<refugium_view::create::walk_address::WalkAddressDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<RestoreBridge>().invoke_device_ended();
+        },
+    );
+    if started.is_err() {
+        c.borrow_mut().dev_running = false;
+        if let Some(call) = slot.lock().ok().and_then(|mut s| s.take()) {
+            let guard = c.borrow_mut();
+            guard.node.with(|n, _| call.abandon(n));
+        }
+    }
+}
+
 fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     let listeners: Vec<Rc<dyn Fn()>> = c.borrow().listeners.borrow().clone();
@@ -774,6 +1050,24 @@ fn draw(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
+        match m.r2_page(node) {
+            refugium_view::restore::r2::R2Page::List { instruction, rows } => {
+                b.set_r2_instruction(instruction.into());
+                b.set_r2_selected(rows.iter().position(|r| r.selected).map_or(0, |i| i as i32));
+                b.set_r2_rows(strings(
+                    &rows.into_iter().map(|r| r.label).collect::<Vec<_>>(),
+                ));
+                b.set_r2_lines(strings::<&str>(&[]));
+            }
+            refugium_view::restore::r2::R2Page::Form { lines } => {
+                b.set_r2_rows(strings::<&str>(&[]));
+                b.set_r2_lines(strings(&lines));
+            }
+            refugium_view::restore::r2::R2Page::Connected => {
+                b.set_r2_rows(strings::<&str>(&[]));
+                b.set_r2_lines(strings::<&str>(&[]));
+            }
+        }
         b.set_kicker(refugium_view::restore::texts::kicker(m.current_step()).into());
         b.set_kicker_spoken(refugium_view::restore::texts::kicker_spoken(m.current_step()).into());
         let inputs = m.inputs_gate(node);
@@ -892,7 +1186,43 @@ fn draw(app: &AppWindow, c: &Shared) {
             *drawn_interrupted = ip;
         }
         let watch = m.watch_gate(node);
+        b.set_month_prompt(m.month_prompt().unwrap_or_default().into());
+        b.set_month(i32::from(m.month_chosen().0));
+        b.set_year(m.month_chosen().1.into());
         b.set_watch_enabled(watch.enabled);
+        let offer = m
+            .device_offer()
+            .filter(|_| m.rail_status(node, 6) == RailStatus::Done);
+        b.set_device_offered(offer.is_some());
+        b.set_device_line(offer.as_ref().and_then(|o| o.line).unwrap_or("").into());
+        b.set_device_primary(offer.as_ref().is_some_and(|o| o.primary));
+        b.set_device_shown(offer.as_ref().is_some_and(|o| o.open));
+        let dv = m.device_view(node).unwrap_or_default();
+        b.set_device_title(dv.title.into());
+        b.set_device_text(strings(&dv.text));
+        b.set_device_more(dv.more.into());
+        b.set_device_rows(ModelRc::new(VecModel::from(
+            dv.rows
+                .into_iter()
+                .map(|r| crate::ui::DeviceRow {
+                    spends: r.spends.into(),
+                    command: r.command.into(),
+                })
+                .collect::<Vec<_>>(),
+        )));
+        b.set_device_guide_line(dv.guide_line.into());
+        b.set_device_field(dv.field);
+        b.set_device_typed(dv.typed.into());
+        b.set_device_lines(strings(&dv.lines));
+        b.set_device_buttons(strings(&dv.buttons));
+        let missing = m.missing_line(node);
+        b.set_missing_line(missing.as_ref().map_or("", |l| l.text.as_str()).into());
+        b.set_missing_scan_label(
+            missing
+                .as_ref()
+                .map_or("", |l| l.scan_again.as_str())
+                .into(),
+        );
         let watch_reason = watch.reason.unwrap_or_default();
         b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());
         b.set_watch_reason(watch_reason.into());

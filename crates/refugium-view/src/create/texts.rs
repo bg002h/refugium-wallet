@@ -889,7 +889,7 @@ pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
         .replace("<letters>", letters)
 }
 /// W2-R-02 (hint): what the root plate is.
-pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled ROOT 1: OFFLINE COMPUTER ONLY. Keep it with the Creator's kit; never load it on a signer.";
 /// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
 pub fn w2_pc_01(n: &str, parts: &str) -> String {
     "Blank plates for the sitting: <n> (<parts>)."
@@ -1068,7 +1068,7 @@ pub fn w2_h_07(l: char) -> String {
 // ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
 
 /// T-CE-17: step 8's intro.
-pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off.";
+pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit.";
 /// T-CE-18: the wallet line.
 pub const REGISTER_WALLET: &str = "Wallet: <WALLET>. Its name on each signer: <NAME>.";
 /// T-CE-19: the file button.
