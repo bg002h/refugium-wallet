@@ -214,6 +214,10 @@ pub fn run_ui_child(renderer: Renderer, diagnostic: bool) -> ExitCode {
     // D24-E6; STOP 1 ruled): only for a real node, so the scripted-Core
     // test hook writes no file.
     if real_node {
+        // R2's discovery reads this computer's own processes and files.
+        installed
+            .node
+            .set_discovery_host(Box::new(refugium_node::procs::SystemHost));
         use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, FileRecords, record_path};
         if let Some(path) = record_path(ConfigOs::this(), &ConfigEnv::from_process()) {
             // Erratum D24-E10: a write waiting for the lock tries it again

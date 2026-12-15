@@ -94,6 +94,7 @@ impl RestoreModel {
         self.digest = digest;
         self.plates = plates;
         self.seat_checks = seat_checks;
+        self.birth_line = None;
         self.generation += 1;
         self.results = None;
         self.interrupted = None;

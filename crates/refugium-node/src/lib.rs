@@ -11,16 +11,21 @@
 //! - [`job`]: the jobs table and the one-job lock.
 //! - [`node`]: the node states, "Which values a job uses", the session tip
 //!   and the signet challenge line.
+//! - [`discover`]: R2's node discovery (candidates from the remembered cookie
+//!   files, the OS defaults and running Core processes; the genesis check).
 //! - [`remembered`]: the remembered cookie files (`cookie-paths`).
 //! - `fake` (debug assertions only): `ScriptedCore`.
 
+pub mod birth;
 pub mod checks;
 pub mod cookie;
 pub mod core;
+pub mod discover;
 #[cfg(debug_assertions)]
 pub mod fake;
 pub mod http;
 pub mod job;
 pub mod node;
+pub mod procs;
 pub mod remembered;
 pub mod reply;

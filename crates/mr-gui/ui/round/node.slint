@@ -68,6 +68,8 @@ export global NodeBridge {
     // Connect's result arriving on the UI thread.
     callback start-up();
     callback job-ended();
+    // Rust-only: a discovery's result arriving on the UI thread (R2).
+    callback discovery-ended();
 }
 
 // A value shown, not editable: its label, then the value.

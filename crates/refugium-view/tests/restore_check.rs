@@ -1394,3 +1394,62 @@ fn stop_3_check_disabled_while_refused() {
     assert!(api.verifies().is_empty(), "no mr call");
     assert!(calls_after_connect(&sc).is_empty(), "no Core call");
 }
+
+/// MOH R3 (RW-5b): the panel checks only when the card, every key plate and the
+/// check of every seat the card leaves untied are read; CHECKED_TEXT shows only
+/// for Checked.
+#[test]
+fn moh_r3_waits_for_seat_checks_and_refuses_substituted_plate() {
+    let (mut node, sc) = connected(100);
+    let api = Recorder::default();
+    let n = Node::new(Network::signet(), resolve());
+    let (p0, p1): (Vec<&str>, Vec<&str>) = (
+        PLATE0.split_whitespace().collect(),
+        PLATE1.split_whitespace().collect(),
+    );
+
+    // The card and both plates, no checks: no auto-check, both codes listed.
+    let mut m = RestoreModel::new();
+    let mut last = String::new();
+    for r in [CARD, p0[0], p0[1], p1[0], p1[1]] {
+        last = m.scan_public_records(&n, r).unwrap();
+        assert!(!m.auto_check_due(), "{last}");
+    }
+    assert!(last.contains("code 3 (Seat check B)"), "{last}");
+    assert!(last.contains("code 4 (Seat check P)"), "{last}");
+
+    // Today's manual check of such a page (E28): amber, Watch kept, never CHECKED.
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::NotEveryTied);
+    assert_eq!(s.text, Some(NOT_TIED));
+    assert!(m.watch_gate(&node).enabled);
+
+    // Plus one check: still waiting; plus both: due, and Checked.
+    let mut m = RestoreModel::new();
+    for r in [CARD, p0[0], p0[1], p1[0], p1[1], SC0] {
+        m.scan_public_records(&n, r).unwrap();
+    }
+    assert!(!m.auto_check_due());
+    m.scan_public_records(&n, SC1).unwrap();
+    assert!(m.auto_check_due());
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::Checked);
+    assert_eq!(s.text, Some(CHECKED));
+    assert!(m.watch_gate(&node).enabled);
+    assert!(!m.auto_check_due(), "a result exists: no second auto-check");
+
+    // A substituted plate at seat @1 with both checks: due, then refused, Watch off.
+    let mut m = model(
+        CARD,
+        &[&format!("@0={PLATE0}"), &format!("@1={OTHER1}")],
+        &[SC0, SC1],
+    );
+    assert!(m.auto_check_due());
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
+    assert_ne!(s.text, Some(CHECKED));
+    assert!(!m.watch_gate(&node).enabled);
+}

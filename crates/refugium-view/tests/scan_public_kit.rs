@@ -16,14 +16,17 @@ fn scan_shuffled_parts_and_duplicate_without_editing_other_fields() {
     let mut m = RestoreModel::new();
     let p: Vec<_> = PLATE0.split_whitespace().collect();
     let status = m.scan_public_records(&n, p[1]).unwrap();
-    assert!(status.contains("part(s) 1"), "{status}");
+    assert!(status.contains("Read 1 code so far."), "{status}");
     assert!(
         m.scan_public_records(&n, p[1])
             .unwrap()
             .contains("1 already entered")
     );
     let status=m.scan_public_records(&n,&format!("# Refugium public kit v1\r\n--seat-check {SC1}\r\n{PLATE1}\n{CARD}\n{}\ncard digest: 688c769b7ed82cee\n{SC0}",p[0])).unwrap();
-    assert!(status.contains("Run Check"), "{status}");
+    assert!(
+        status.ends_with("Read 7 of 8 codes. Still needed: code 1 (Wallet birth)."),
+        "{status}"
+    );
     let keys = m.plate_values();
     assert_eq!(keys.len(), 2);
     assert!(keys.contains(&PLATE0.to_string()) && keys.contains(&PLATE1.to_string()));
@@ -70,7 +73,7 @@ fn scan_keeps_existing_manual_fields_and_refuses_to_replace_mistyped_plate() {
     assert!(m.seat_check_values().is_empty());
     m.edit_plate(i, PLATE0);
     let result = m.scan_public_records(&n, SC0).unwrap();
-    assert!(result.contains("check for seat @1"));
+    assert!(result.contains("code 4 (Seat check P)"), "{result}");
     assert!(m.plate_values().contains(&PLATE0.to_owned()));
 }
 
@@ -332,4 +335,18 @@ fn red_card_parts_of_another_wallet_refused() {
     let e = m.scan_public_records(&n, &other[1]).unwrap_err();
     assert!(e.contains("different group"), "{e}");
     assert_eq!(m.card_values(), [mine[0].clone()]);
+}
+
+/// R3's panel numbers the parts of a card that has several (MOH R-48).
+#[test]
+fn moh_p_r3_panel_names_missing_card_part() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let mine = chunks_of(CARD, 2);
+    let line = m.scan_public_records(&n, &mine[1]).unwrap();
+    assert!(line.contains("code 2 (Wallet card, part 1 of 2)"), "{line}");
+    assert!(
+        !line.contains("code 3 (Wallet card, part 2 of 2)"),
+        "{line}"
+    );
 }

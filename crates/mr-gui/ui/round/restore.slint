@@ -56,6 +56,8 @@ export global RestoreBridge {
     in property <string> plate-label;
     in property <string> seat-check-label;
     in property <string> seat-check-intro;
+    in property <string> r3-instruction;
+    in property <string> r3-never-scan;
     in property <string> step6-intro;
     in property <string> add-another;
     in property <string> check-label;
@@ -112,6 +114,16 @@ export global RestoreBridge {
     in property <string> s6-continue-reason;
     // [W3d] At Watching: what the watch wallet holds.
     in property <string> s6-found;
+
+    // R2's discovery (MOH spec 5.1 R2): the lines over the form when no node was found, or the
+    // list of several nodes (one row each; the row `r2-selected` is chosen).
+    in property <[string]> r2-lines;
+    in property <string> r2-instruction;
+    in property <[string]> r2-rows;
+    in property <int> r2-selected;
+    callback r2-select(int);
+    callback r2-connect();
+    callback r2-try-again();
 
     // Restore is opened from the start screen.
     callback opened();
@@ -221,6 +233,8 @@ component ScanPanel inherits VerticalLayout {
         RestoreBridge.scan-epoch += 1;
         RestoreBridge.scan-feedback = "";
     }
+    Muted { text: RestoreBridge.r3-instruction; }
+    Muted { text: RestoreBridge.r3-never-scan; }
     HorizontalLayout {
         alignment: start;
         IceButton {
@@ -644,7 +658,46 @@ export component RestoreScreen inherits Rectangle {
                     @children
                     if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
-                        NodeForm {
+                        if RestoreBridge.r2-rows.length > 0: VerticalLayout {
+                            spacing: Theme.sp-8;
+                            SelectableText {
+                                text: RestoreBridge.r2-instruction;
+                                font-family: Theme.body;
+                                font-size: Theme.body-size;
+                                color: Theme.text;
+                                min-width: 0px;
+                            }
+                            for row[i] in RestoreBridge.r2-rows: IceButton {
+                                label: (i == RestoreBridge.r2-selected ? "(•) " : "( ) ") + row;
+                                clicked => { RestoreBridge.r2-select(i); }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton {
+                                    label: "Connect";
+                                    primary: true;
+                                    clicked => { RestoreBridge.r2-connect(); }
+                                }
+                            }
+                        }
+                        if RestoreBridge.r2-lines.length > 0: VerticalLayout {
+                            spacing: Theme.sp-8;
+                            for line in RestoreBridge.r2-lines: SelectableText {
+                                text: line;
+                                font-family: Theme.body;
+                                font-size: Theme.body-size;
+                                color: Theme.text;
+                                min-width: 0px;
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                IceButton {
+                                    label: "Try again";
+                                    clicked => { RestoreBridge.r2-try-again(); }
+                                }
+                            }
+                        }
+                        if RestoreBridge.r2-rows.length == 0: NodeForm {
                             kicker: RestoreBridge.kicker;
                             kicker-spoken: RestoreBridge.kicker-spoken;
                         }

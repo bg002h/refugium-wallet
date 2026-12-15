@@ -310,3 +310,21 @@ pub fn kicker(n: u8) -> String {
 pub fn kicker_spoken(n: u8) -> String {
     crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
+
+/// MOH R2: the instruction over the list of several nodes.
+pub const R2_SEVERAL_INSTRUCTION: &str =
+    "Several Bitcoin Core nodes run on this computer. Choose the one this Refugium uses.";
+/// MOH R2: the line when no node was found (`<network>` is the session's chain name).
+pub fn r2_none_line(network: &str) -> String {
+    format!("No Bitcoin Core node was found on this computer for {network}.")
+}
+/// MOH R2: the instruction under it.
+pub const R2_NONE_INSTRUCTION: &str =
+    "Start Bitcoin Core, then press Try again, or fill in its details below.";
+
+/// MOH R3: the first instruction over the scan field.
+pub const R3_SCAN_INSTRUCTION: &str =
+    "Scan each QR code on your kit's wallet restore page, or type the string under it.";
+/// MOH R3 and H3: the never-scan line, shown from the first frame.
+pub const R3_NEVER_SCAN_LINE: &str =
+    "Never scan a page titled ROOT or SEED here: this computer is online.";
