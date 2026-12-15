@@ -5670,6 +5670,10 @@ fn create_page_heads_on_screen() {
                 // Plane step 4 shows the seed page's own intro (create_round.rs: `step4_page`).
                 let want_intro = if n == 4 {
                     m.step4_page().map_or(m.page_intro(n), |p| p.intro)
+                } else if n == 1 {
+                    // The tour blanks the start (common::blank_start): no card is picked, so
+                    // step 1 keeps today's intro, not the A2 line.
+                    CreateModel::new().page_intro(1)
                 } else {
                     m.page_intro(n)
                 };

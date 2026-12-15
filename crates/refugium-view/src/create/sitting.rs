@@ -707,7 +707,7 @@ impl CreateModel {
             .into_iter()
             .filter_map(|s| {
                 let m = self.makes.get(s)?;
-                Some(json!({ "seed": seed_value(s), "make": make_word(m), "passphrase": self.passphrases.contains(&s) }))
+                Some(json!({ "seed": seed_value(s), "make": make_word(m), "passphrase": self.moh_route() && self.passphrases.contains(&s) }))
             })
             .collect();
         // W2-15 `known`: the brought seeds whose letter is the holder's answer, in `make`'s order.
@@ -733,7 +733,7 @@ impl CreateModel {
             "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
             "known": known,
-            "words_qr": self.words_qr,
+            "words_qr": self.moh_route() && self.words_qr,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
             "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
             "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),

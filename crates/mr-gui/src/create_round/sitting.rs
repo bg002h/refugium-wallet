@@ -557,7 +557,7 @@ fn export(app: &AppWindow, c: &Shared) {
         return;
     }
     // MOH A5: on a preset route with no save file open, the Save dialog comes first.
-    if c.borrow().model.passes_step_3() && !c.borrow().save.session.is_open() {
+    if c.borrow().model.moh_route() && !c.borrow().save.session.is_open() {
         crate::save_load::save_first_for_export(app, c);
         return;
     }
@@ -655,9 +655,9 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         bridge.set_offline_notice("".into());
         bridge.set_offline_review("".into());
         bridge.set_offline_message("".into());
-        let route = ctl.model.passes_step_3();
         drop(ctl);
-        set_a6_page(app, c, route);
+        // MOH A6 (D11): the Approve page for every Create, Build my own too; no Unix-seconds field.
+        set_a6_page(app, c, true);
         app.global::<CreateBridge>().set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);

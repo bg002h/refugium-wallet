@@ -1581,6 +1581,12 @@ impl CreateModel {
         !self.plane.refuges.is_empty() && self.plane.refuges.iter().all(|r| r.catalog.is_some())
     }
 
+    /// Whether this Refugium runs the owner-heir journey (SPEC section 1: only an approval whose
+    /// policy is `preset owner-heir`; every other preset keeps today's steps 4 and 5).
+    pub fn moh_route(&self) -> bool {
+        self.plane.refuges.len() == 1 && self.owner_heir_picked()
+    }
+
     /// Whether the Owner and heir card is picked (MOH A2).
     pub fn owner_heir_picked(&self) -> bool {
         self.plane
@@ -2114,7 +2120,7 @@ impl CreateModel {
         }
         headings.push(sp::heading::KEYS);
         Some(sp::Step4Page {
-            intro: if self.passes_step_3() {
+            intro: if self.moh_route() {
                 self.a4_instruction()
             } else {
                 sp::INTRO
@@ -2194,7 +2200,7 @@ impl CreateModel {
     pub fn seed_make_choices(&self, s: menu::seeds::SeedId) -> Vec<MakeChoice> {
         let cur = self.makes.get(s);
         // MOH A4: a preset route offers Grown and Drawn only; Brought belongs to Build my own.
-        let route = self.passes_step_3();
+        let route = self.moh_route();
         menu::seeds::Make::RADIOS
             .into_iter()
             .filter(|make| !route || *make != menu::seeds::Make::Existing)
@@ -2230,10 +2236,7 @@ impl CreateModel {
     /// MOH A4: turn a seed's "Passphrase" switch on or off; whether it changed. Only a seed row of
     /// a preset route has the switch (root 1 has no row and never a passphrase).
     pub fn set_seed_passphrase(&mut self, s: menu::seeds::SeedId, on: bool) -> bool {
-        if !self.passes_step_3()
-            || !self.build_seeds().contains(&s)
-            || self.seed_passphrase(s) == on
-        {
+        if !self.moh_route() || !self.build_seeds().contains(&s) || self.seed_passphrase(s) == on {
             return false;
         }
         if on {
@@ -2247,7 +2250,7 @@ impl CreateModel {
 
     /// MOH A4: the one hint line under a row set to "Drawn in the sitting" on a preset route.
     pub fn seed_hint(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
-        (self.passes_step_3() && self.makes.get(s) == Some(menu::seeds::Make::Draws))
+        (self.moh_route() && self.makes.get(s) == Some(menu::seeds::Make::Draws))
             .then_some(A4_DRAWN_HINT)
     }
 
@@ -3547,6 +3550,12 @@ impl CreateModel {
     /// Step `n`'s page intro (P-6).
     pub fn page_intro(&self, n: u8) -> &'static str {
         let i = usize::from(n).wrapping_sub(1);
+        // MOH A2 and A3: the owner-heir journey's instruction lines.
+        match n {
+            1 if self.owner_heir_picked() => return A2_INSTRUCTION,
+            2 if self.moh_route() => return A3_INSTRUCTION,
+            _ => {}
+        }
         if self.entry == Entry::BuildMyOwn {
             // Step 4 keeps today's step 3 intro (S4-2); step 6's is S6-T2 (S6-2).
             return match n {

@@ -632,19 +632,19 @@ fn w2_wire_export_spawns() {
                 && row.plate.contains("ROOT 1")
                 && row.destination.contains("path 1"))
     );
-    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
+    // MOH A6 (D11): Build my own gets the same Approve page: the synced node's tip as a date, and
+    // no Unix-seconds field.
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
     let _sf = save_to_file(&r);
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -764,7 +764,7 @@ fn w2_wire_refused_re_export_keeps_guide_closed() {
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     assert!(!b.get_sitting_guide_open());
     assert!(b.get_sitting_exported(), "the first plan stays exported");
     // The folder is now one that does not exist: the next export is refused, and the
@@ -2192,6 +2192,56 @@ fn rwa3_handback_read_is_bounded() {
     );
 }
 
+/// MOH A6 (D11, review s1 I-2): Build my own with no synced node approves through the same page,
+/// by a typed height and a date (no Unix-seconds field), and the approval records them as typed.
+#[test]
+fn moh_a6_build_my_own_typed_approval_through_the_new_page() {
+    let r = rig_with_example(Platform::Other);
+    r.sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        serde_json::json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    r.app.global::<NodeBridge>().invoke_connect();
+    settle(&r.app);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_a6_route() && !b.get_a6_node(), "the typed form");
+    assert!(common::has_label(&r.app, "Today's block height"));
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    assert!(!b.get_a6_approvable(), "Approve waits for the height");
+    // The node's own tip, typed (the page fits it to the checkpoint's pace and asks once).
+    let today = chrono::Utc::now().date_naive();
+    b.set_a6_height("324,700".into());
+    b.set_a6_date(today.format("%Y-%m-%d").to_string().into());
+    b.invoke_a6_edited();
+    if !b.get_a6_approvable() {
+        assert!(b.get_a6_confirmable(), "{}", b.get_a6_line());
+        b.invoke_a6_confirm();
+    }
+    assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
+    let _sf = save_to_file(&r);
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let p = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .expect("the approval is written");
+    let value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.0.join(p)).unwrap()).unwrap();
+    assert_eq!(value["tip_source"], "typed");
+    assert_eq!(value["height"], 324_700);
+}
+
 #[cfg(target_os = "linux")]
 mod fresh;
 
@@ -2207,7 +2257,8 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         let top = button.absolute_position().y;
         assert!(
             top >= 0.0 && top + button.size().height <= 720.0,
-            "{label} at {top}"
+            "{label} at {top} high {}",
+            button.size().height
         );
     };
     let d = TempDir::new();
@@ -2230,56 +2281,22 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         );
     };
     assert_view(true);
-    visible_action("Next");
-    assert!(!b.get_sibling());
-    assert!(
-        !b.get_offline_height().is_empty(),
-        "the synced node's tip is filled in"
-    );
-    common::by_label(&r.app, "Next").invoke_accessible_default_action();
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
-    let check_review = || {
-        let scroll = |delta_y| {
-            r.app
-                .window()
-                .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
-                    position: slint::LogicalPosition::new(640.0, 360.0),
-                    delta_x: 0.0,
-                    delta_y,
-                });
-            settle(&r.app);
-        };
-        let review = b.get_offline_review();
-        for _ in 0..30 {
-            if common::has_label(&r.app, review.as_str()) {
-                break;
-            }
-            scroll(-100.0);
-        }
-        assert!(
-            common::has_label(&r.app, review.as_str()),
-            "approval details reachable by scrolling"
-        );
-        scroll(10000.0);
-    };
-    visible_action("Approve and start sitting");
+    // MOH A6 (D11): the Approve page is the same on Build my own; its button is reachable and
+    // there is no Unix-seconds field.
+    assert!(b.get_a6_route() && b.get_a6_node());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    visible_action("Approve and start the sitting");
     assert_view(true);
     common::by_label(&r.app, "View as text").invoke_accessible_default_action();
     assert_view(false);
-    check_review();
-    common::by_label(&r.app, "Edit reference").invoke_accessible_default_action();
-    assert_view(false);
-    common::by_label(&r.app, "Next").invoke_accessible_default_action();
-    assert_view(false);
     common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert_view(true);
-    check_review();
     let _sf = save_to_file(&r);
-    b.invoke_approve_offline();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
+    settle(&r.app);
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)
         .unwrap()
