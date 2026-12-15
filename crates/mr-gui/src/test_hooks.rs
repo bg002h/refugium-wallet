@@ -259,10 +259,39 @@ mod restore_set {
             Method::ListDescriptors,
             &format!("{{\"wallet_name\": \"{N}\", \"descriptors\": []}}"),
         );
+        // MOH R4: the first import starts at the signet floor: the block asked for its time.
+        sc.reply_text(Method::GetBlockHash, &format!("\"{:064x}\"", 300_000));
+        sc.reply_text(
+            Method::GetBlockHeader,
+            &format!(
+                "{{\"height\": 300000, \"mediantime\": {}}}",
+                TIP_TIME - 24_700 * 600
+            ),
+        );
         sc.reply_text(Method::GetWalletInfo, &usable);
         let imported = vec!["{\"success\": true}"; count].join(", ");
         sc.reply_text(Method::ImportDescriptors, &format!("[{imported}]"));
         sc.reply_text(Method::GetWalletInfo, &usable);
+        // MOH 5.3: the birth observation at the end of a floor-start scan.
+        sc.reply_text(
+            Method::GetBlockchainInfo,
+            &tip.replace('}', ", \"signet_challenge\": \"512103ad\"}"),
+        );
+        sc.reply_text(
+            Method::ListSinceBlock,
+            &format!(
+                "{{\"transactions\": [], \"removed\": [], \"lastblock\": \"{:064x}\"}}",
+                324_700
+            ),
+        );
+        sc.reply_text(Method::GetBlockHash, &format!("\"{:064x}\"", 324_556));
+        sc.reply_text(
+            Method::GetBlockHeader,
+            &format!(
+                "{{\"height\": 324556, \"mediantime\": {}}}",
+                TIP_TIME - 144 * 600
+            ),
+        );
         let utxo = |n: u64, amount: &str, parent: &str| {
             format!(
                 "{{\"txid\": \"{n:064x}\", \"vout\": 0, \"address\": \"tb1qx\", \"amount\": {amount}, \

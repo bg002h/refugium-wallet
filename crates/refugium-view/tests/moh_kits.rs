@@ -517,7 +517,7 @@ fn moh_a10_marks_and_added_kits_saved() {
     // Add a public-only kit, then another holding the copy: the copy leaves its first kit.
     let public = m.add_kit("Third party", &[]).expect("a public-only kit");
     let moved = m
-        .add_kit("Safe", &[seed_copy.clone()])
+        .add_kit("Safe", std::slice::from_ref(&seed_copy))
         .expect("a kit with a copy");
     let after = m.kits_status().unwrap();
     let holders: Vec<&str> = after
