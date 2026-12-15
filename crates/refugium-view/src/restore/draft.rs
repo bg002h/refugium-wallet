@@ -182,6 +182,13 @@ impl RestoreModel {
         }));
         // A Shape has no preset entry, so no card is known to hold heirs alone (SH-1a).
         self.roles_known = false;
+        // MOH: a finished setup carries the wallet state (rw#327 C1), as `from_draft` reads it.
+        self.wallet_state = records
+            .iter()
+            .find(|r| r.kind == KIND_WALLET_STATE)
+            .and_then(|r| super::state::WalletState::from_record(&r.data));
+        self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.catch_up_done = false;
         true
     }
 

@@ -1026,6 +1026,9 @@ fn draw(app: &AppWindow, c: &Shared) {
     let mut guard = c.borrow_mut();
     let ctl = &mut *guard;
     let b = app.global::<RestoreBridge>();
+    // MOH R5 (spec 5.3): d(0) at the session tip, read again when the tip or the card changed.
+    ctl.node
+        .with_ref(|node: &Node| ctl.model.device_epoch_refresh(node));
     let m = &ctl.model;
     ctl.saved_kits.sync(app, m.saved_public_reference());
     let (drawn, drawn_interrupted) = (&mut ctl.drawn, &mut ctl.drawn_interrupted);

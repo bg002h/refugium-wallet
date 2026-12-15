@@ -901,11 +901,13 @@ fn first_scan(
     (node, sc, m)
 }
 
-/// A reopened wallet: the saved draft loaded into a new model on a new node, checked.
+/// A reopened wallet: the saved records loaded into a new model on a new node, checked, through
+/// the path the product takes for a watched wallet (A5's save is finished into a setup item, so
+/// "Open saved work" loads it with `from_setup`, rw#327 C1).
 fn reopen(m: &RestoreModel) -> (Node, ScriptedCore, RestoreModel) {
     let (mut node, sc) = node_at(TIP);
     let mut r = RestoreModel::new();
-    assert!(r.from_draft(&m.to_draft()));
+    assert!(r.from_setup(&m.to_draft()));
     ws::check(&mut r, &mut node, &sc);
     (node, sc, r)
 }
@@ -1156,7 +1158,7 @@ fn moh_birth_rolls_forward_while_no_transaction() {
 
     // Unchanged: a run with no node.
     let mut r2 = RestoreModel::new();
-    assert!(r2.from_draft(&r.to_draft()));
+    assert!(r2.from_setup(&r.to_draft()));
     let mut off = Node::new(Network::signet(), resolve());
     let sc_off = ScriptedCore::new();
     let mut core = sc_off.clone();
@@ -1245,7 +1247,7 @@ fn moh_created_and_code1_births_roll_forward() {
             data: record.clone(),
         });
         let mut m = RestoreModel::new();
-        assert!(m.from_draft(&draft));
+        assert!(m.from_setup(&draft));
         ws::check(&mut m, &mut node, &sc);
         assert_eq!(m.restored_page(&node).unwrap().codes[0].string, BIRTH);
         watch_reopened(&mut m, &mut node, &sc, || {
@@ -1477,4 +1479,78 @@ fn moh_r3_unparseable_code1_refused() {
         assert!(m.scan_public_records(&n, bad).is_err(), "{bad}");
         assert_eq!(m.birth_code(), None);
     }
+}
+
+// ---- rw#327 I2: R5 binds the deposit epoch (architect-rw327-i2-epoch-1215) ----------------
+
+/// rw#327 I2 (spec 5.3 R5): R5's epoch is d(0) at the session tip, and a seat counts only at the
+/// epoch its W4 matched at; a seat entry without "epoch" (written before this rule) is epoch 0's.
+#[test]
+fn moh_r5_count_follows_the_deposit_epoch() {
+    let with_seat = |epoch: Option<u64>| {
+        let mut seat = json!({ "letter": "P", "fp": "5d388376", "fp_at": "2026-12-15",
+            "registered_at": "2026-12-15", "address_at": "2026-12-15" });
+        if let Some(e) = epoch {
+            seat["epoch"] = json!(e);
+        }
+        let record = json!({ "schema": 1, "birth": null, "scan_from": 300_000,
+            "missing": null, "seats": [seat] });
+        let mut draft = ws::restore_set().to_draft();
+        draft.retain(|r| r.kind != KIND_WALLET_STATE);
+        draft.push(refugium_view::saveload::format::Record {
+            kind: KIND_WALLET_STATE,
+            tier: 2,
+            data: serde_json::to_vec(&record).unwrap(),
+        });
+        let mut m = RestoreModel::new();
+        assert!(m.from_draft(&draft));
+        m
+    };
+    for (h, d) in [(TIP, 0u64), (1_235_000, 1), (1_300_000, 2)] {
+        let (node, _sc) = node_at(h);
+        for (entry, at) in [(None, 0u64), (Some(0), 0), (Some(1), 1), (Some(2), 2)] {
+            let mut m = with_seat(entry);
+            m.device_epoch_refresh(&node);
+            assert_eq!(m.device_epoch(), Some(d), "d(0) at tip {h}");
+            assert_eq!(m.device_counted('P'), at == d, "entry {entry:?} at tip {h}");
+            let offer = m.device_offer().expect("R5 is offered");
+            assert_eq!(offer.line.is_some(), at != d, "entry {entry:?} at tip {h}");
+            assert_eq!(offer.primary, at != d);
+        }
+    }
+    // The epoch is read again when the card changes at the same tip (the GUI draws while the card
+    // is typed, before the Check's tip read, which can be the same block).
+    let (node, _sc) = node_at(1_300_000);
+    let mut m = RestoreModel::new();
+    m.device_epoch_refresh(&node);
+    assert_eq!(m.device_epoch(), None, "no card, no epoch");
+    assert!(!m.edit_card(CARD));
+    m.device_epoch_refresh(&node);
+    assert_eq!(
+        m.device_epoch(),
+        Some(2),
+        "the typed card's d(0) at the same tip"
+    );
+    // W3's registration file is member (2, 0)'s policy at tip 1,300,000 (mr refuses epoch 0's there).
+    let (node, _sc) = node_at(1_300_000);
+    let mut m = ws::restore_set();
+    m.device_epoch_refresh(&node);
+    let (_, file) = m
+        .device_registration_file(&node)
+        .expect("d(0)'s policy registers");
+    let file: Value = serde_json::from_slice(&file).unwrap();
+    assert!(
+        file["desc_template"]
+            .as_str()
+            .unwrap()
+            .contains("after(1391072)"),
+        "{file}"
+    );
+    // No session tip: no deposit epoch, so no R5 (it names no lock it cannot read).
+    let node = Node::new(Network::signet(), resolve());
+    assert_eq!(node.session_tip(), None);
+    let mut m = with_seat(Some(0));
+    m.device_epoch_refresh(&node);
+    assert_eq!(m.device_epoch(), None);
+    assert!(m.device_offer().is_none());
 }

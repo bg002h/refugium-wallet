@@ -209,6 +209,8 @@ pub struct RestoreModel {
     wallet_state: Option<state::WalletState>,
     /// MOH R5: the signing-device panel, while open.
     device: Option<device::DeviceWalk>,
+    /// MOH R5's epoch, d(0), with the session tip and the card it was read at (spec 5.3 R5).
+    device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
 }
