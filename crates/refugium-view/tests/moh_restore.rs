@@ -65,9 +65,8 @@ fn script(f: &Fake) -> ScriptedCore {
     if f.synced && f.chain == "signet" {
         sc.reply(Method::ListWallets, serde_json::json!([]));
     }
-    if f.chain == "signet" {
-        sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
-    }
+    // Every chain answers getblockhash 0, so a drop by chain is not hidden by the genesis drop.
+    sc.reply(Method::GetBlockHash, serde_json::json!(f.genesis));
     sc
 }
 
@@ -1332,4 +1331,151 @@ fn moh_created_and_code1_births_roll_forward() {
         (b["height"].clone(), b["fixed"].clone()),
         (json!(310_956), json!(true))
     );
+}
+
+#[test]
+fn moh_p_code1_single_digit_dates_round_trip_and_digit_only_fields() {
+    // The writer pads: a parser needs YYYY-MM-DD, so an unpadded line would be unreadable.
+    let code = BirthCode {
+        chain: "signet".into(),
+        birth: Birth::Known {
+            height: 7,
+            year: 2026,
+            month: 2,
+            day: 5,
+        },
+        name: "N".into(),
+    };
+    assert_eq!(code.write(), "wallet birth: signet 7 2026-02-05 N");
+    assert_eq!(BirthCode::parse(&code.write(), "signet"), Ok(code));
+    // Digits only: a sign is not part of a height or a date field.
+    for bad in [
+        "wallet birth: signet +5 2026-12-14 Name",
+        "wallet birth: signet 5 2026-+1-14 Name",
+        "wallet birth: signet 5 2026-12-+4 Name",
+        "wallet birth: signet 5 +026-12-14 Name",
+    ] {
+        assert_eq!(
+            BirthCode::parse(bad, "signet"),
+            Err(BirthError::Unreadable),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
+fn moh_p_r2_one_unsynced_node_shows_syncing() {
+    let net = Network::signet();
+    let a = cand("/a", 38332);
+    let make = fleet(&[(
+        &a,
+        Fake {
+            chain: "signet",
+            genesis: SIGNET_GENESIS,
+            synced: false,
+        },
+    )]);
+    let found = discover::discover(net, std::slice::from_ref(&a), &*make, &FixedClock);
+    assert!(matches!(found, Discovery::Unsynced(_)), "{found:?}");
+    let mut node = Node::new(net, resolve());
+    let mut m = RestoreModel::new();
+    m.apply_discovery(&mut node, net, found);
+    // Today's syncing line: the node is connected and syncing, and R2 is not passed by.
+    assert!(
+        matches!(node.state(), NodeState::Syncing { .. }),
+        "{:?}",
+        node.state()
+    );
+    assert_eq!(m.current_step(), 1);
+    assert_eq!(node.connected_to().unwrap().0, 38332);
+}
+
+#[test]
+fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
+    let n = signet();
+    let (p0, p1) = (parts(PLATE0), parts(PLATE1));
+    // Both seat checks and every plate part but one: not due until the last part.
+    let mut m = RestoreModel::new();
+    for s in [CARD, p0[0], p0[1], p1[0], SC0, SC1] {
+        m.scan_public_records(&n, s).unwrap();
+    }
+    assert!(!m.auto_check_due(), "key plate part 2 of 2 is missing");
+    m.scan_public_records(&n, p1[1]).unwrap();
+    assert!(m.auto_check_due());
+
+    // The same code 1 twice: the repeat is not counted as added; a different one is refused.
+    let mut m = RestoreModel::new();
+    let first = m.scan_public_records(&n, BIRTH).unwrap();
+    assert!(first.contains("1 added · 0 already entered."), "{first}");
+    let again = m.scan_public_records(&n, BIRTH).unwrap();
+    assert!(again.contains("0 added · 1 already entered."), "{again}");
+    // A different one replaces it, with no refusal (Brian 2026-12-14, "Later replaces").
+    let other = "wallet birth: signet 301235 2026-12-14 Owner and Heir";
+    m.scan_public_records(&n, other).unwrap();
+    assert_eq!(m.birth_code(), Some(other));
+}
+
+const BIRTH_B: &str = "wallet birth: signet 301235 2026-12-14 Owner and Heir";
+
+// rw#323 fold, s1 I-2: Close ends the item, and code 1 goes with it.
+#[test]
+fn moh_r3_close_drops_code1() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    assert_eq!(m.birth_code(), Some(BIRTH));
+    m.clear();
+    assert_eq!(m.birth_code(), None, "Close kept wallet A's code 1");
+    // Wallet B's code 1 is then read like any first one.
+    let r = m.scan_public_records(&n, BIRTH_B).unwrap();
+    assert!(r.contains("1 added · 0 already entered."), "{r}");
+    assert_eq!(m.birth_code(), Some(BIRTH_B));
+}
+
+// rw#323 fold, s1 I-2: Create's finish holds the holder's code 1 and gives it back.
+#[test]
+fn moh_r3_hold_release_keeps_code1() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    m.hold(refugium_view::restore::HeldInputs {
+        card: vec![CARD.into()],
+        digest: String::new(),
+        plates: vec![],
+        seat_checks: vec![],
+        born: None,
+    });
+    assert_eq!(m.birth_code(), None, "the finish's inputs carry no code 1");
+    m.release_held();
+    assert_eq!(m.birth_code(), Some(BIRTH));
+}
+
+// rw#323 fold, Brian 2026-12-14 ("Later replaces"): a second code 1 replaces the first.
+#[test]
+fn moh_r3_second_code1_replaces() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    let r = m.scan_public_records(&n, BIRTH_B).unwrap();
+    assert!(r.contains("1 added · 0 already entered."), "{r}");
+    assert_eq!(m.birth_code(), Some(BIRTH_B));
+    m.scan_public_records(&n, CARD).unwrap();
+    let line = panel(m.scan_public_records(&n, SC0));
+    // Code 1 counts once (birth, card, one seat check) and is not listed as missing.
+    assert!(line.starts_with("Read 3 codes so far."), "{line}");
+    assert!(!line.contains("Wallet birth"), "{line}");
+}
+
+// rw#323 fold: a code 1 line that does not parse is refused, whatever the wording.
+#[test]
+fn moh_r3_unparseable_code1_refused() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    for bad in [
+        "wallet birth: signet 12x 2026-12-14 Owner",
+        "wallet birth: signet 301234 2026-13-14 Owner",
+    ] {
+        assert!(m.scan_public_records(&n, bad).is_err(), "{bad}");
+        assert_eq!(m.birth_code(), None);
+    }
 }

@@ -830,7 +830,7 @@ export component RestoreScreen inherits Rectangle {
                                 }
                             }
                         }
-                        NodeForm {
+                        if RestoreBridge.r2-rows.length == 0: NodeForm {
                             kicker: RestoreBridge.kicker;
                             kicker-spoken: RestoreBridge.kicker-spoken;
                         }

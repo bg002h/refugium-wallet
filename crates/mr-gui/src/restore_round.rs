@@ -555,7 +555,8 @@ fn editable(c: &Shared) -> bool {
 /// opens"; "Try again" repeats it). Nothing happens without a discovery host (a test's node).
 fn search_nodes(w: &slint::Weak<AppWindow>, c: &Shared) {
     let node = c.borrow().node.clone();
-    if node.with_ref(|n| n.state() == &NodeState::Synced) {
+    // A node the start-up try connected is searched past: R2 may list a second one.
+    if node.with_ref(|n| n.state() == &NodeState::Synced && !n.connected_by_start_up()) {
         return;
     }
     let (c2, w2, node2) = (c.clone(), w.clone(), node.clone());

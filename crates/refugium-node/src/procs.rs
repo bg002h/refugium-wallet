@@ -323,6 +323,37 @@ mod tests {
         );
     }
 
+    /// The `all(own_user)` check above cannot fail (the reader sets it); this one counts
+    /// the /proc entries of other users, which must not come back.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_skips_other_users_processes() {
+        use std::os::unix::fs::MetadataExt;
+        // SAFETY: geteuid has no preconditions and cannot fail.
+        let me = unsafe { libc::geteuid() };
+        let (mut mine, mut other) = (0usize, 0usize);
+        for e in std::fs::read_dir("/proc").unwrap().flatten() {
+            if !e
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+            {
+                continue;
+            }
+            match e.metadata() {
+                Ok(m) if m.uid() == me => mine += 1,
+                Ok(_) => other += 1,
+                Err(_) => {}
+            }
+        }
+        if other < 10 {
+            return; // a sandbox with no other users' processes cannot show the fault
+        }
+        // Processes start and end during the count; the margin is far below `other`.
+        assert!(SystemHost.processes().len() <= mine + other / 2);
+    }
+
     #[test]
     fn nul_and_windows_splitting() {
         assert_eq!(split_nul(b"bitcoind\0-signet\0"), ["bitcoind", "-signet"]);

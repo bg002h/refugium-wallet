@@ -65,6 +65,10 @@ impl RestoreModel {
             }
             Discovery::Several(found) => {
                 self.r2.found = found;
+                // A start-up node passed R2 by; the list needs the page back.
+                if self.current == 2 {
+                    self.current = 1;
+                }
             }
         }
     }

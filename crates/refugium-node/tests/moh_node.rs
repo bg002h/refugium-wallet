@@ -79,6 +79,8 @@ fn moh_r2_candidates_from_processes_and_conf() {
             ]),
             own(&["bitcoind", "-signet", "-datadir=/g"]),
             own(&["bitcoind", "-signet"]),
+            // An explicit other-chain flag: tried at its own chain's cookie folder, port and default.
+            own(&["bitcoind", "-testnet4", "-datadir=/t"]),
             // Another user's process is skipped.
             Proc {
                 own_user: false,
@@ -109,7 +111,52 @@ fn moh_r2_candidates_from_processes_and_conf() {
             cand("/k/c2", 38400, "/j"),
             cand("/k/mycookie", 38332, "/g"),
             cand("/h/.bitcoin/signet/.cookie", 38332, "/h/.bitcoin"),
+            cand("/t/testnet4/.cookie", 48332, "/t"),
         ]
     );
     assert_eq!(got[0].label(), "/d (port 38332)");
+}
+
+/// Spec R2: "Same cookie and port twice count once", across the three sources.
+#[test]
+fn moh_p_r2_same_cookie_and_port_counts_once() {
+    let env = CookieEnv {
+        home: Some(PathBuf::from("/h")),
+        appdata: None,
+        local_appdata: None,
+    };
+    let default = PathBuf::from("/h/.bitcoin/signet/.cookie");
+    let host = FakeHost {
+        // A running node on the default folder: the same cookie and the same port.
+        procs: vec![own(&["bitcoind", "-signet"])],
+        files: HashMap::new(),
+    };
+    let exists = |p: &Path| p == default;
+    // The remembered cookie is also the OS default cookie and the running node's.
+    let got = discover::gather(
+        Network::signet(),
+        std::slice::from_ref(&default),
+        Os::Linux,
+        &env,
+        &exists,
+        &host,
+    );
+    assert_eq!(
+        got,
+        vec![cand("/h/.bitcoin/signet/.cookie", 38332, "/h/.bitcoin")]
+    );
+    // The same cookie on another port is another candidate.
+    let host = FakeHost {
+        procs: vec![own(&["bitcoind", "-signet", "-rpcport=38400"])],
+        files: HashMap::new(),
+    };
+    let got = discover::gather(
+        Network::signet(),
+        std::slice::from_ref(&default),
+        Os::Linux,
+        &env,
+        &exists,
+        &host,
+    );
+    assert_eq!(got.len(), 2, "{got:?}");
 }

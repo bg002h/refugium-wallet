@@ -336,3 +336,17 @@ fn red_card_parts_of_another_wallet_refused() {
     assert!(e.contains("different group"), "{e}");
     assert_eq!(m.card_values(), [mine[0].clone()]);
 }
+
+/// R3's panel numbers the parts of a card that has several (MOH R-48).
+#[test]
+fn moh_p_r3_panel_names_missing_card_part() {
+    let n = node();
+    let mut m = RestoreModel::new();
+    let mine = chunks_of(CARD, 2);
+    let line = m.scan_public_records(&n, &mine[1]).unwrap();
+    assert!(line.contains("code 2 (Wallet card, part 1 of 2)"), "{line}");
+    assert!(
+        !line.contains("code 3 (Wallet card, part 2 of 2)"),
+        "{line}"
+    );
+}
