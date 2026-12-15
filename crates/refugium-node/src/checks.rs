@@ -175,6 +175,29 @@ fn other_failure(f: Failure, port: u16) -> NodeState {
     }
 }
 
+/// The start-up try (R2, spec 5.1): one Connect with the defaults, and a node that is
+/// Synced counts only when `getblockhash 0` is the session network's genesis block (a custom
+/// signet keeps chain "signet" with another genesis). A node that fails that check gives
+/// `NotConnected`, as if it had not answered.
+pub fn connect_start_up(
+    core: &mut dyn Core,
+    values: &NodeValues,
+    network: Network,
+    clock: &dyn Clock,
+) -> ConnectOutcome {
+    let mut out = connect(core, values, network, clock);
+    if out.state == NodeState::Synced {
+        let genesis = core
+            .getblockhash(vec![serde_json::json!(0)])
+            .ok()
+            .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok());
+        if genesis.as_deref() != Some(network.genesis()) {
+            out.state = NodeState::NotConnected;
+        }
+    }
+    out
+}
+
 /// One Connect with these values: checks 1 to 9.
 pub fn connect(
     core: &mut dyn Core,

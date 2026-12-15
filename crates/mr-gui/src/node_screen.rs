@@ -421,7 +421,11 @@ fn start(c: &Shared, app: &AppWindow, start_up: bool) {
     let weak = app.as_weak();
     let spawned = worker::spawn_blocking(
         move || {
-            let out = checks::connect(core.as_mut(), &values, network, &SystemClock);
+            let out = if start_up {
+                checks::connect_start_up(core.as_mut(), &values, network, &SystemClock)
+            } else {
+                checks::connect(core.as_mut(), &values, network, &SystemClock)
+            };
             let _ = tx.send(out);
         },
         move |()| {

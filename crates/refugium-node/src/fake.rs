@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 use crate::cookie::{Cookie, CookieReadError};
 use crate::core::{CallResult, Core, Failure, Method};
-use crate::node::NodeValues;
+use crate::node::{Network, NodeValues};
 
 /// What the fake received.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,6 +183,15 @@ impl ScriptedCore {
                 Err(f) => self.fail(m, f),
             };
         }
+        // R2's genesis check (`getblockhash 0`) comes after the Connect's calls; with no such step
+        // next, the fake answers the signet genesis ([`Self::answer`]).
+        if method == Method::GetBlockHash {
+            match swap.take() {
+                Some(Ok(v)) => self.reply(method, v),
+                Some(Err(f)) => self.fail(method, f),
+                None => &self,
+            };
+        }
         self
     }
 
@@ -272,6 +281,8 @@ impl Core for ScriptedCore {
 impl ScriptedCore {
     /// Record `event`, wait at a hold, then answer `method` from the script.
     fn answer(&mut self, event: Event, method: Method) -> CallResult {
+        let genesis_call = matches!(&event, Event::Call { params, .. }
+            if method == Method::GetBlockHash && params.as_slice() == [serde_json::json!(0)]);
         let hold = {
             let mut s = self.script();
             s.events.push(event);
@@ -281,6 +292,16 @@ impl ScriptedCore {
                 && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
             {
                 return Err(Failure::NoReply);
+            }
+            // R2's genesis check: with no step of its own next, it answers the signet genesis
+            // and takes no hold meant for a call after it.
+            if genesis_call
+                && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
+            {
+                return RawValue::from_string(
+                    serde_json::json!(Network::signet().genesis()).to_string(),
+                )
+                .map_err(|_| Failure::Http { status: 200 });
             }
             match s.steps.front() {
                 Some(Step::Hold(_)) => match s.steps.pop_front() {
