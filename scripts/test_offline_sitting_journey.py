@@ -478,5 +478,72 @@ class KitPageTests(unittest.TestCase):
             gui.page_strings(broken)
 
 
+class ResultCheckTests(unittest.TestCase):
+    """rw#330 (W-A8-1): the desktop shows the sitting's result check on every import, also one delivered
+    on this computer, and the Kits page (A10) opens only after the holder presses it (journeys red on
+    rw main b71558a2, runs 49630217400 and 49630222300)."""
+
+    CHECK = "0123 4567 89ab cdef"
+
+    class Node:
+        def __init__(self, name, action=None):
+            self.name = name
+            self.action = action
+
+        def get_name(self):
+            return self.name
+
+        def do_action(self, _n):
+            self.action()
+            return True
+
+    def desktop(self, shown_check, scrolls_before_shown=0):
+        """A Desktop whose A8 page shows `shown_check` after `scrolls_before_shown` scrolls."""
+        desk = gui.Desktop.__new__(gui.Desktop)
+        desk.pressed = []
+        desk.scrolls = 0
+        desk.page = "a8"
+
+        def press_matches():
+            desk.pressed.append("The result check matches")
+            desk.page = "a10"
+
+        def find(text, roles=None):
+            t = text.lower()
+            if desk.page == "a10":
+                names = [self.Node("Show wallet restore page")]
+            elif desk.scrolls >= scrolls_before_shown:
+                names = [self.Node(f"Result check: {shown_check}"), self.Node("The result check matches", press_matches)]
+            else:
+                names = []
+            return [n for n in names if t in n.name.lower()]
+
+        def scroll(button="5", clicks=12):
+            desk.scrolls += 1
+
+        desk.find = find
+        desk.scroll = scroll
+        desk.press = lambda text: [n for n in find(text) if n.do_action(0)]
+        return desk
+
+    def test_rw_journey_1215_a8_matching_result_check_is_pressed_then_kits_opens(self):
+        desk = self.desktop(self.CHECK)
+        desk.confirm_result_check(self.CHECK)
+        self.assertEqual(desk.pressed, ["The result check matches"])
+        desk.wait(lambda: desk.find("Show wallet restore page", ("button",)), "the Kits page (A10)", 2)
+
+    def test_rw_journey_1215_a8_differing_result_check_is_never_pressed(self):
+        desk = self.desktop("ffff ffff ffff ffff")
+        with self.assertRaises(AssertionError):
+            desk.confirm_result_check(self.CHECK)
+        self.assertEqual(desk.pressed, [])
+
+    def test_rw_journey_1215_a8_result_check_below_the_fold_is_scrolled_to(self):
+        desk = self.desktop(self.CHECK, scrolls_before_shown=3)
+        desk.confirm_result_check(self.CHECK)
+        self.assertEqual(desk.pressed, ["The result check matches"])
+        self.assertGreaterEqual(desk.scrolls, 3)
+
+
 if __name__ == "__main__":
     unittest.main()
