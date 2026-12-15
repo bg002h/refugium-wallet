@@ -6565,7 +6565,11 @@ fn rv_start_next_waits_for_a_refuge() {
     m.start_build_my_own().unwrap();
     let bar = m.action_bar(&node);
     assert!(bar.primary.unwrap().enabled);
-    assert_eq!(bar.reason, None);
+    // MOH A2: Continue is enabled, and while Owner and heir is not the picked card the bar says so.
+    assert_eq!(
+        bar.reason.as_deref(),
+        Some("Pick a ready-made refuge, then press Continue.")
+    );
     // Removing the only refuge waits again.
     let only = m.refuges()[0];
     m.remove_refuge(only);

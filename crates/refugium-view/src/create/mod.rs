@@ -872,13 +872,31 @@ impl CreateModel {
         self.refresh_handback();
     }
 
+    /// The seeds whose person is on a path of a preset card's refuge (MOH D1): they start by
+    /// their kind (Creator and Heir grown, Cosigner and Emergency drawn). Every other seed is
+    /// Build my own's and starts drawn.
+    fn preset_seeds(&self) -> Vec<menu::seeds::SeedId> {
+        let on_catalog: Vec<RowId> = self
+            .plane
+            .refuges
+            .iter()
+            .filter(|r| r.catalog.is_some())
+            .flat_map(|r| r.paths.iter().flat_map(|p| p.people().iter().copied()))
+            .collect();
+        self.build_seeds()
+            .into_iter()
+            .filter(|s| on_catalog.contains(&s.person))
+            .collect()
+    }
+
     /// Each seed's make and letter (W2-2): a new seed takes its default make and the
     /// first free letter from B, or A when B to P are taken; a grown seed that takes
     /// A that way is drawn instead (W2-2 item 4: A is a root's letter).
     fn sync_seeds(&mut self) {
         use menu::seeds::Make;
         let seeds = self.build_seeds();
-        self.makes.sync(&seeds);
+        let on_preset = self.preset_seeds();
+        self.makes.sync(&seeds, |s| on_preset.contains(&s));
         self.letters.sync(&seeds);
         for s in seeds {
             if self.letters.get(s) == Some('A') && self.makes.get(s) == Some(Make::Grown) {
@@ -1542,6 +1560,20 @@ impl CreateModel {
     /// Whether the refuge uses a named policy with fixed spending terms.
     pub fn refuge_is_preset(&self, refuge: menu::RefugeId) -> bool {
         self.plane.get(refuge).is_some_and(|r| r.catalog.is_some())
+    }
+
+    /// Whether every refuge is a preset card's (MOH A3): step 3 is then passed by and reached only
+    /// by its tab.
+    pub fn passes_step_3(&self) -> bool {
+        !self.plane.refuges.is_empty() && self.plane.refuges.iter().all(|r| r.catalog.is_some())
+    }
+
+    /// Whether the Owner and heir card is picked (MOH A2).
+    pub fn owner_heir_picked(&self) -> bool {
+        self.plane
+            .refuges
+            .iter()
+            .any(|r| r.catalog == Some("owner-heir"))
     }
 
     /// A path's type.
@@ -3436,10 +3468,16 @@ impl CreateModel {
         let n = self.current;
         let bmo = self.entry == Entry::BuildMyOwn;
         let title = |k: u8| self.step_title(k);
+        // MOH A3 and A4: on a preset card step 3 is passed by, so Back from step 4 names step 2.
+        let before = if n == 4 && self.passes_step_3() {
+            2
+        } else {
+            n.wrapping_sub(1)
+        };
         let back = (2..=self.last_step()).contains(&n).then(|| BarButton {
-            label: back_to(n - 1, title(n - 1)),
-            opens: Some(n - 1),
-            enabled: self.step_open(n - 1),
+            label: back_to(before, title(before)),
+            opens: Some(before),
+            enabled: self.step_open(before),
         });
         let next = |k: u8| BarButton {
             label: format!("Continue to {}", title(k)),
@@ -3483,11 +3521,21 @@ impl CreateModel {
             _ if bmo && n == 3 => (Some(next(4)), None, self.refuges_gate().reason),
             1 => {
                 let b = next(2);
-                let reason = (!b.enabled).then(|| PICK_SHAPE_FIRST.to_owned());
+                let reason = if !b.enabled {
+                    Some(PICK_SHAPE_FIRST.to_owned())
+                } else {
+                    // MOH A2: Owner and heir is picked first; while it is left, today's line.
+                    (!self.owner_heir_picked()).then(|| PICK_THEN_CONTINUE.to_owned())
+                };
                 (Some(b), None, reason)
             }
             2 => {
-                let b = next(3);
+                // MOH A3: Continue passes step 3 by on a preset card (step 3 is reached by its tab).
+                let b = if self.passes_step_3() {
+                    next(4)
+                } else {
+                    next(3)
+                };
                 let reason = if b.enabled {
                     None
                 } else if bmo {

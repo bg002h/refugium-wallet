@@ -84,6 +84,7 @@ fn open_bmo(sc: &ScriptedCore) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     let _ = app.global::<ShellBridge>().get_route();
     app.global::<CreateBridge>()
         .invoke_choose_preset(menu::BMO_CARD.into());

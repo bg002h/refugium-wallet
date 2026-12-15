@@ -386,6 +386,8 @@ pub const KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 9";
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
 pub const PICK_SHAPE_FIRST: &str = "Pick a refuge for this Refugium first.";
+/// Step 1's bar line while Owner and heir is not the picked card (MOH A2).
+pub const PICK_THEN_CONTINUE: &str = "Pick a ready-made refuge, then press Continue.";
 /// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
 /// `3of5-2heirs`; P-7).
 pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];

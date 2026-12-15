@@ -1173,6 +1173,13 @@ fn begin_new(app: &AppWindow, c: &Shared, what: NewWork) {
     c.borrow_mut().drop_chooser_answers();
     match what {
         NewWork::Create => {
+            // MOH A2: step 1 opens with "Owner and heir" already picked.
+            {
+                let mut ctl = c.borrow_mut();
+                if ctl.model.refuges().is_empty() {
+                    let _ = ctl.model.start_toggle_preset("owner-heir");
+                }
+            }
             app.global::<ShellBridge>()
                 .invoke_navigate(Route::CreateSetup);
         }

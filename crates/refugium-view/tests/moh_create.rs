@@ -2,8 +2,19 @@
 //! Test names are the TRACE names of design/PLAN_minimal_owner_heir.md.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::menu::seeds::{Make, SeedKind};
-use refugium_view::create::{CreateModel, Role};
+use refugium_view::create::menu::{Band, RefugeId};
+use refugium_view::create::{CreateModel, Role, RowId};
+
+fn add_path(m: &mut CreateModel, r: RefugeId, ticked: &[RowId], kind: PathKind) {
+    m.open_picker(r);
+    for t in ticked {
+        m.picker_tick(*t, true);
+    }
+    m.picker_choose(kind);
+    m.picker_add().expect("the path is added");
+}
 
 /// The kind-by-kind default (spec D1): a Creator and an Heir seed start Grown, a Cosigner and an
 /// Emergency seed start Drawn.
@@ -38,11 +49,21 @@ fn moh_a4_every_preset_seeds_default_by_kind() {
     }
     // Build my own: every kind starts Drawn.
     let mut m = CreateModel::new();
-    m.start_build_my_own().unwrap();
-    let heir = m.add_person();
-    m.tick_role(heir, Role::Heir, true);
+    let a = m.people()[0];
+    let b = m.add_person();
+    m.tick_role(b, Role::Cosigner, true);
+    let c = m.add_person();
+    m.tick_role(c, Role::Heir, true);
+    let vault = m.add_refuge(Band::Vault).unwrap();
+    add_path(&mut m, vault, &[a, b], PathKind::Multisig);
+    add_path(&mut m, vault, &[c], PathKind::PrimaryHeir);
     let rows = makes(&m);
-    assert!(!rows.is_empty());
+    for kind in [SeedKind::Creator, SeedKind::Cosigner, SeedKind::Heir] {
+        assert!(
+            rows.iter().any(|(k, _)| *k == kind),
+            "a {kind:?} seed exists"
+        );
+    }
     for (kind, make) in rows {
         assert_eq!(make, Some(Make::Draws), "Build my own: a {kind:?} seed");
     }

@@ -205,16 +205,13 @@ pub fn launch(app: &AppWindow) {
     }
 }
 
-/// The app launched on Start: the first time on this computer the three-panel intro shows by
-/// itself, at step 1, and is recorded as shown when it opens. It is kept in `app-settings`,
+/// The app launched on Start: the first time on this computer the intro is recorded as seen, and
+/// is not shown by itself (MOH A1; "How Refugium works" opens it). It is kept in `app-settings`,
 /// never in a `.refugium` file.
 pub fn start_opened(app: &AppWindow) {
+    let _ = app;
     if app_settings::intro_seen() {
         return;
     }
     app_settings::mark_intro_seen();
-    let b = app.global::<HelpBridge>();
-    b.set_explainer_header(false);
-    b.set_explainer_start(false);
-    b.set_explainer_open(true);
 }

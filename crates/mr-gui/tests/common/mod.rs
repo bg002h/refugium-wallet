@@ -767,8 +767,11 @@ pub fn plane_preset_example(
 ) {
     use refugium_view::create::menu::seeds::{SeedId, SeedKind};
     create.with_model(app, |m| {
-        m.start_toggle_preset("owner-heir")
-            .expect("the preset is added");
+        // MOH A2: a new Create opens with Owner and heir already picked (a second press removes it).
+        if !m.owner_heir_picked() {
+            m.start_toggle_preset("owner-heir")
+                .expect("the preset is added");
+        }
         grow_non_cosigners(m);
         let p = m.people();
         m.set_person_name(p[0], "Ann");
@@ -943,4 +946,25 @@ pub fn walk_test_input() -> refugium_view::create::walk::WalkInput {
 /// The Open walk as the model keeps it, as saved bytes (input, record).
 pub fn walk_bytes(w: &refugium_view::create::walk::Walk) -> (Vec<u8>, Vec<u8>) {
     (w.input().to_bytes(), w.record().to_bytes())
+}
+
+/// MOH A2 and A3: a new Create opens with "Owner and heir" picked and its two people named Owner
+/// and Heir. A row about an empty start (Build my own from nothing, or a card picked by hand)
+/// un-picks the card first and, when the test kept its Create handle, drops the second person and the first one's name; with no such pick it does nothing.
+pub fn blank_start(app: &mr_gui::ui::AppWindow) {
+    let card =
+        i_slint_backend_testing::ElementHandle::find_by_accessible_label(app, "Owner and heir")
+            .find(|e| {
+                e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::RadioButton)
+            });
+    let Some(card) = card.filter(|c| c.accessible_checked().unwrap_or(false)) else {
+        return;
+    };
+    card.invoke_accessible_default_action();
+    CREATE.with(|c| {
+        if let Some(h) = c.borrow().as_ref() {
+            // A fresh model: the preset's people and their ids go too.
+            h.with_model(app, |m| *m = refugium_view::create::CreateModel::new());
+        }
+    });
 }

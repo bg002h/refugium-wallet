@@ -241,9 +241,14 @@ impl Make {
         }
     }
 
-    /// A new seed's choice (SH-4, W2_S_01): every seed starts drawn in the sitting.
-    pub fn default_for(_kind: SeedKind) -> Make {
-        Make::Draws
+    /// A new seed's choice (MOH D1). On a preset card a Creator seed and an Heir seed start grown
+    /// from root 1 and a Cosigner seed and an Emergency seed start drawn in the sitting; Build my
+    /// own (`preset` false) starts every seed drawn (SH-4, W2_S_01).
+    pub fn default_for(kind: SeedKind, preset: bool) -> Make {
+        match kind {
+            SeedKind::Creator | SeedKind::Heir if preset => Make::Grown,
+            _ => Make::Draws,
+        }
     }
 }
 
@@ -254,8 +259,9 @@ pub struct Makes {
 }
 
 impl Makes {
-    /// Drop the choices of seeds that went; give each new seed its default.
-    pub fn sync(&mut self, now: &[SeedId]) {
+    /// Drop the choices of seeds that went; give each new seed its default (`on_preset` says
+    /// whether a seed belongs to a preset card's refuge).
+    pub fn sync(&mut self, now: &[SeedId], on_preset: impl Fn(SeedId) -> bool) {
         let old: Vec<SeedId> = self.held.iter().map(|(s, _)| *s).collect();
         self.held = self
             .held
@@ -264,7 +270,8 @@ impl Makes {
             .collect();
         for s in now {
             if !self.held.iter().any(|(h, _)| h == s) {
-                self.held.push((*s, Make::default_for(s.kind)));
+                self.held
+                    .push((*s, Make::default_for(s.kind, on_preset(*s))));
             }
         }
     }

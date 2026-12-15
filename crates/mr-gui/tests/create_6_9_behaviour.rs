@@ -97,7 +97,9 @@ fn open_create(sc: &ScriptedCore) -> (AppWindow, Installed) {
     shell::start_up_connect(&app);
     settle(&app);
     assert_eq!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    common::keep_create(&installed.create);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     assert_eq!(route(&app), Route::CreateSetup);
     (app, installed)
 }
@@ -628,7 +630,12 @@ fn rw2_gap2b_gui_connect_runs_the_node_connect_path() {
     let (app, installed) = app_with(&sc);
     // No start-up connect: the window has no node, so the walk opens at its node screen.
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     assert_eq!(route(&app), Route::CreateSetup);
+    // MOH A2: this window kept no Create handle for `blank_start`, so the fresh model is made here.
+    installed
+        .create
+        .with_model(&app, |m| *m = refugium_view::create::CreateModel::new());
     installed
         .create
         .with_model(&app, |m| common::imported::import_example(m, "gap2b"));

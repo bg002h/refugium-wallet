@@ -113,6 +113,19 @@ impl CreateModel {
         }
         self.plane.refuges.last_mut()?.catalog = Some(preset);
         self.plane.set_classic(r, self.slot == SlotTable::Classic);
+        // MOH A3: the owner-heir card's rows start named Owner and Heir (a typed name is kept).
+        if preset == "owner-heir" {
+            for id in who {
+                if self.people.name(id).is_empty() {
+                    let name = if self.people.has(id, Role::Heir) {
+                        "Heir"
+                    } else {
+                        "Owner"
+                    };
+                    self.people.set_name(id, name);
+                }
+            }
+        }
         Some(r)
     }
 }

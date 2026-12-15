@@ -1741,7 +1741,7 @@ fn sl1_cancel_keeps_warning() {
     let dir = scratch("p1b-cancel");
     let svc = std_p1b(&dir);
     let mut m = CreateModel::new();
-    assert!(m.choose_preset_bare("owner-heir"));
+    assert!(m.choose_preset_bare("2of3-heir"));
     let mut session = SaveSession::new();
     let mut d = SaveDialog::new(&svc);
     d.set_path(&text_of(&dir.join("never.dat")));
@@ -2413,7 +2413,7 @@ fn slp1_open_refusal_rules() {
     assert!(session.press_open(&svc, &create).is_some());
     assert_eq!(session.open_question(), None);
     // Asked while Create has input (T33), never refused.
-    assert!(create.choose_preset_bare("owner-heir"));
+    assert!(create.choose_preset_bare("2of3-heir"));
     assert!(session.press_open(&svc, &create).is_none());
     assert_eq!(session.open_question(), Some(texts::T33));
     session.open_question_back();
@@ -4838,7 +4838,7 @@ fn slp4_view_one_open_item() {
         "T32 for a saved Restore draft"
     );
     session.open_question_back();
-    assert!(create.choose_preset_bare("owner-heir"));
+    assert!(create.choose_preset_bare("2of3-heir"));
     assert_eq!(
         session.save_line_for(false, create.has_input()).text(),
         Some(T8B_TEXT),
@@ -9850,7 +9850,7 @@ fn sl1_not_saved_note() {
     assert!(!m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::Nothing);
     assert_eq!(session.save_line(m.has_input()).text(), None);
-    assert!(m.start_toggle_preset("owner-heir").is_ok());
+    assert!(m.start_toggle_preset("2of3-heir").is_ok());
     assert!(m.has_input());
     assert_eq!(session.save_line(m.has_input()), SaveLine::NotSaved);
     assert_eq!(texts::T1, "Not saved yet. Save once to turn on autosave.");
