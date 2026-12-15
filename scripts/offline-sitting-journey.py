@@ -688,7 +688,9 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
 
     def desktop_shows_wallet():
         window.accept()
-        window.kits_continue()
+        if not (visible_wallet or mature):
+            # The visible-wallet creation walk does A10's K1 to K3 itself, then Continue.
+            window.kits_continue()
 
     walk = Walk(pane, work, desktop_ready=desktop_shows_wallet, reject_lock_warning=mature)
     note_best_effort()

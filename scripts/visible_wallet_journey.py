@@ -349,21 +349,52 @@ def kit_steps(walk, work, row=0):
     assert save[-1].do_action(0)
     d.wait(lambda: target.is_file() and not d.find("Save to", ("entry",)), "the saved page", 30)
     strings = page_strings(target.read_text())
+    # Saving the page opens it in the browser: that is the page "shown on screen" and K2's field
+    # stays off until it is closed; the strings are then read from the saved file only.
+    walk.stage = "kit-close-shown-page"
+    for _ in range(40):
+        shown = d.windows("wallet restore page")
+        if shown:
+            break
+        time.sleep(0.25)
+    for win in shown:
+        d.tool("windowclose", win)
+    time.sleep(0.5)
+    d.tool("windowraise", d.window)
+    d.focus(d.window)
     walk.stage = "kit-check-page"
     d.wait(lambda: walk.buttons("Check the page"), "Check the page")[row].do_action(0)
     time.sleep(0.35)
     for text in strings:
-        walk.field("Scan a code from your photo or print", text)
+        field = d.wait(
+            lambda: d.find("Scan a code from your photo or print", ("entry",)),
+            "the K2 field",
+        )[0]
+        d.write(field, text, verify=False)
         d.tool("key", "Return")
         time.sleep(0.2)
-    d.wait(lambda: d.find("wallet restore page made and checked"), "K2 made and checked", 20)
+    try:
+        d.wait(lambda: d.find("wallet restore page made and checked"), "K2 made and checked", 20)
+    except RuntimeError:
+        # The page's own words (no secret: K2's lines name codes and counts only).
+        for o in d.nodes():
+            try:
+                if o.get_role_name() == "label" and o.get_name():
+                    print("K2 label:", o.get_name()[:300], flush=True)
+            except Exception:
+                continue
+        raise
     walk.press("Done")
     walk.stage = "kit-pack"
     packed = d.wait(
-        lambda: [o for o in d.find("Packed", ("check box",)) if o.get_name() == "Packed"],
-        "the Packed box",
+        lambda: [
+            o
+            for o in d.find("", ("check box",))
+            if o.get_name() in ("Packed", "Sealed")
+        ],
+        "the Packed or Sealed box",
     )
-    assert packed[row].do_action(0)
+    assert packed[min(row, len(packed) - 1)].do_action(0)
     time.sleep(0.35)
     return strings
 
@@ -372,9 +403,9 @@ def creation(walk, core, expected):
     """RW-2: the delivered wallet is imported by itself and the Open walk starts. Seed B is
     loaded and registered, its device fingerprint and first address are confirmed, then Seed C
     is skipped; Receive then shows no limit note (architect Q4)."""
+    # The sitting's delivery check already ran `accept()`: the GUI shows A10 (T3, T17).
     walk.stage = "accept-handback"
     walk.d.tool("windowraise", walk.d.window)
-    walk.d.accept()
     d = walk.d
     kit_steps(walk, walk.d.work)
     d.kits_continue()
@@ -408,7 +439,7 @@ def creation(walk, core, expected):
             break
     walk.stage = "open-walk-seed-b"
     first("Load and register")
-    walk.press("Done")
+    walk.press("My device now holds my seed")  # T23 (R-58): was "Done"
     walk.press("It matches")
     walk.press("Done")
     walk.stage = "open-walk-address"

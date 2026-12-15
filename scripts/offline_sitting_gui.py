@@ -291,7 +291,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         assert obj.do_action(0), f"Could not activate {text}"
         time.sleep(0.3)
 
-    def write(self, obj, value):
+    def write(self, obj, value, verify=True):
         self.focus(self.window)
         assert obj.grab_focus()
         rect = obj.get_extents(self.atspi.CoordType.SCREEN)
@@ -306,9 +306,19 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         time.sleep(0.15)
         self.tool("key", "ctrl+a")
         self.tool("type", "--", value)
-        self.wait(
-            lambda: self.atspi.Text.get_text(obj, 0, -1) == value, "edited field", 3
-        )
+        if not verify:
+            # A field that takes a complete code at once clears itself: nothing to compare.
+            return
+        try:
+            self.wait(
+                lambda: self.atspi.Text.get_text(obj, 0, -1) == value,
+                "edited field",
+                3 + len(value) // 20,
+            )
+        except RuntimeError:
+            got = self.atspi.Text.get_text(obj, 0, -1)
+            print(f"edited field: wanted {len(value)} characters, holds {len(got)}; same prefix: {value.startswith(got)}", flush=True)
+            raise
 
     def scroll(self, button="5"):
         self.tool(
