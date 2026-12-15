@@ -271,6 +271,14 @@ pub fn install(
             }
         }
     });
+    // Rewalk 1 (W-RCV-1): the "Kits" button beside a Receive that E18 holds off.
+    let w = app.as_weak();
+    b.on_open_kits(move || {
+        let Some(app) = w.upgrade() else { return };
+        app.global::<crate::ui::ShellBridge>()
+            .invoke_navigate(crate::ui::Route::CreateSetup);
+        app.global::<crate::ui::CreateBridge>().invoke_kits_show();
+    });
     // The header's Receive (SP-9): the picker, or wallet (0, d(0)) with Receive pressed.
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_receive(move || {
@@ -1502,6 +1510,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
                     .unwrap_or_default()
                     .into(),
             );
+            b.set_receive_needs_kits(matches!(gated, Some((true, _))));
             b.set_header_receive_needs(
                 gated
                     .as_ref()

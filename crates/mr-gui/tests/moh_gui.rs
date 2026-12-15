@@ -1051,6 +1051,8 @@ fn run_until_file(p: &std::path::Path) -> bool {
 // ---- W10: K2, K3, E18 ----
 
 const K2_OFF: &str = "Receive stays off until one kit's wallet restore page is made and checked.";
+const E18_RECEIVE_LINE: &str =
+    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
 const E18_LINE: &str =
     "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
 
@@ -1386,7 +1388,7 @@ fn moh_receive_off_on_the_wallet_page_too() {
         "the wallet page's Receive is off ({})",
         first.line
     );
-    assert_eq!(first.line.as_str(), E18_LINE);
+    assert_eq!(first.line.as_str(), E18_RECEIVE_LINE);
     b.invoke_show_address();
     pump(&app);
     assert!(
@@ -1448,7 +1450,7 @@ fn moh_receive_off_until_kit_page_checked() {
         refugium_view::balance::receive_gate(f.body(), &card)
     };
     let e17 = Some((false, E17.to_owned()));
-    let e18 = Some((true, E18_LINE.to_owned()));
+    let e18 = Some((true, E18_RECEIVE_LINE.to_owned()));
     assert_eq!(gate("a", Some(status("not made", false))), e18);
     assert_eq!(gate("b", Some(status("made", false))), e18);
     assert_eq!(
@@ -1467,8 +1469,8 @@ fn moh_receive_off_until_kit_page_checked() {
     let app = crate::balance_behaviour::balance_with_status(status("not read back", true));
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled(), "Receive is off");
-    assert_eq!(b.get_header_receive_needs().as_str(), E18_LINE);
-    assert!(common::shows_line(&app, E18_LINE));
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_RECEIVE_LINE);
+    assert!(common::shows_line(&app, E18_RECEIVE_LINE));
 }
 
 // ---- rewalk 1 (Brian 2026-12-15): MOH walk fixes ----
@@ -1780,4 +1782,37 @@ fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
     app.global::<mr_gui::ui::Theme>().set_owner_heir(false);
     pump_hard(&app);
     assert_eq!(shown(&app), 4, "the other presets keep the four views");
+}
+
+/// R-74 (W-RCV-1, rewalk 1): while E18 holds Receive off, the line beside it (header and wallet
+/// page) and the button's own reason say what to do, and a "Kits" button sits beside it and opens
+/// the Kits page.
+#[test]
+fn moh_w_rcv_1_receive_off_says_what_to_do() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    pump_hard(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled());
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_RECEIVE_LINE);
+    assert!(common::shows_line(&app, E18_RECEIVE_LINE), "the line is on screen");
+    assert!(b.get_receive_needs_kits());
+    assert!(has_label(&app, "Kits"), "a Kits button sits beside Receive");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    let first = app
+        .global::<ShellBridge>()
+        .get_wallet_controls()
+        .row_data(0)
+        .expect("controls");
+    assert_eq!(first.line.as_str(), E18_RECEIVE_LINE);
+    assert!(common::shows_line(&app, E18_RECEIVE_LINE), "the wallet page shows it");
+    assert!(has_label(&app, "Kits"), "the wallet page has a Kits button");
+    by_label(&app, "Kits").invoke_accessible_default_action();
+    pump_hard(&app);
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::CreateSetup);
 }

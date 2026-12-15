@@ -4,7 +4,7 @@
 // actions. Neither screen reads by itself: a read runs when the screen opens
 // and when the holder presses Refresh (ruling S1).
 import { Theme } from "../theme.slint";
-import { SectionSurface, ActionNotice, Heading, IceButton } from "../widgets.slint";
+import { SectionSurface, ActionNotice, Heading, IceButton, HoverTip } from "../widgets.slint";
 import { WizButton } from "../wizard/parts.slint";
 import { MrPanel, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 import { PageTitle } from "parts.slint";
@@ -42,6 +42,9 @@ export global BalanceBridge {
     in property <string> header-receive-needs;
     // E17: the kit page line beside Receive while Receive is on.
     in property <string> kit-line;
+    // Rewalk 1 (W-RCV-1): E18 holds Receive off, so a "Kits" button sits beside it.
+    in property <bool> receive-needs-kits;
+    callback open-kits();
     callback header-receive();
     // The picker over the dashboard: rows set by Rust, closed by Cancel, Esc or a choice.
     in-out property <bool> picker-open;
@@ -241,12 +244,20 @@ component BalanceHeader inherits HorizontalLayout {
             HorizontalLayout {
                 row: root.inline-actions ? 0 : 1; col: root.inline-actions ? 1 : 0;
                 alignment: start;
-                WizButton {
-                    label: BalanceBridge.receive-label;
-                    icon: "M17 7 7 17 M7 9v8h8";
-                    enabled: BalanceBridge.header-receive-enabled;
-                    reason: BalanceBridge.header-receive-reason;
-                    clicked => { BalanceBridge.header-receive(); }
+                HoverTip {
+                    tip: BalanceBridge.header-receive-enabled ? "" : BalanceBridge.header-receive-needs;
+                    tip-width: 340px;
+                    WizButton {
+                        label: BalanceBridge.receive-label;
+                        icon: "M17 7 7 17 M7 9v8h8";
+                        enabled: BalanceBridge.header-receive-enabled;
+                        reason: BalanceBridge.header-receive-reason;
+                        clicked => { BalanceBridge.header-receive(); }
+                    }
+                }
+                if BalanceBridge.receive-needs-kits: IceButton {
+                    label: "Kits";
+                    clicked => { BalanceBridge.open-kits(); }
                 }
             }
             HorizontalLayout {

@@ -185,7 +185,7 @@ pub fn receive_gate(
             Some(k) if k.any_checked() => {
                 return Some((false, crate::create::k2::E17_LINE.to_owned()));
             }
-            _ => return Some((true, crate::create::k2::E18_LINE.to_owned())),
+            _ => return Some((true, crate::create::k2::E18_RECEIVE_LINE.to_owned())),
         }
     }
     None

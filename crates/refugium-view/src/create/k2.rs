@@ -8,6 +8,10 @@ use super::a10::{PUBLIC_CHECKED, PUBLIC_MADE, PUBLIC_NOT_MADE, PUBLIC_NOT_READ_B
 pub const E18_LINE: &str =
     "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
 
+/// Rewalk 1 (W-RCV-1): the line beside "Receive" while E18 holds it off, and the button's tip.
+pub const E18_RECEIVE_LINE: &str =
+    "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
+
 /// K2's reminder while E18 holds (W-27).
 pub const K2_RECEIVE_OFF: &str =
     "Receive stays off until one kit's wallet restore page is made and checked.";
@@ -109,7 +113,10 @@ impl CreateModel {
             return None;
         }
         let line = self.kit_page_line()?;
-        Some((self.e18_holds(), line.to_owned()))
+        if self.e18_holds() {
+            return Some((true, E18_RECEIVE_LINE.to_owned()));
+        }
+        Some((false, line.to_owned()))
     }
 
     /// "Check the page" on kit `kit`: open its checklist from the page's strings.
