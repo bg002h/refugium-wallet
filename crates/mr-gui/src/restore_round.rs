@@ -75,6 +75,10 @@ struct Ctl {
     listeners: Listeners,
     /// Create's finish, while it checks or runs.
     finish: Option<Finish>,
+    /// MOH R5: W4's first-address job.
+    dev_tx: Sender<refugium_view::create::walk_address::WalkAddressDone>,
+    dev_rx: Receiver<refugium_view::create::walk_address::WalkAddressDone>,
+    dev_running: bool,
 }
 
 type Shared = Rc<RefCell<Ctl>>;
@@ -252,6 +256,7 @@ pub fn install(
 ) -> RestoreHandle {
     let (tx, rx) = channel();
     let (run_tx, run_rx) = channel();
+    let (dev_tx, dev_rx) = channel();
     let plates = Rc::new(VecModel::default());
     let seat_checks = Rc::new(VecModel::default());
     let ctl: Shared = Rc::new(RefCell::new(Ctl {
@@ -267,6 +272,9 @@ pub fn install(
         drawn_interrupted: None,
         clock,
         run_tx,
+        dev_tx,
+        dev_rx,
+        dev_running: false,
         run_rx,
         elapsed: ElapsedRedraw::default(),
         listeners: Rc::default(),
@@ -408,6 +416,62 @@ pub fn install(
         if let Some(app) = w.upgrade() {
             if start_run(&app, &c, RestoreModel::begin_watch) {
                 c.borrow_mut().model.open_step(6);
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_setup(move || {
+        c.borrow_mut().model.device_open();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_edit(move |t| {
+        c.borrow_mut().model.device_edit(&t);
+        redraw(&w, &c);
+    });
+    let w = app.as_weak();
+    b.on_device_copy(move |t| {
+        if let Some(app) = w.upgrade() {
+            app.global::<crate::ui::RoundBridge>().invoke_copy(t);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_press(move |i| {
+        if let Some(app) = w.upgrade() {
+            let action = {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                let model = &mut ctl.model;
+                let now = refugium_node::node::Clock::now(&SystemClock);
+                let button = usize::try_from(i).unwrap_or(usize::MAX);
+                ctl.node.with(|n, _| {
+                    let action = model.device_press(n, button, now);
+                    let note = (action
+                        == refugium_view::restore::device::DeviceAction::SaveRegistration)
+                        .then(|| save_registration(model, n));
+                    if let Some(note) = note {
+                        model.device_note(note);
+                    }
+                    action
+                })
+            };
+            let _ = action;
+            refresh(&app, &c);
+            maybe_start_device_address(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_device_ended(move || {
+        if let Some(app) = w.upgrade() {
+            {
+                let mut guard = c.borrow_mut();
+                let ctl = &mut *guard;
+                ctl.dev_running = false;
+                while let Ok(done) = ctl.dev_rx.try_recv() {
+                    let model = &mut ctl.model;
+                    ctl.node.with(|n, _| model.finish_device_address(n, done));
+                }
             }
             refresh(&app, &c);
         }
@@ -874,6 +938,80 @@ fn sync<T: Clone + PartialEq + 'static>(m: &VecModel<T>, want: Vec<T>) {
 
 /// Push the model's state into `RestoreBridge`, then tell Balance and
 /// Receive.
+/// W3's registration file, written into the config folder: the line to show.
+fn save_registration(model: &RestoreModel, node: &mut Node) -> String {
+    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+    let file = match model.device_registration_file(node) {
+        Ok(f) => f,
+        Err(line) => return line,
+    };
+    let env = refugium_view::saveload::file::SaveServices::production().env;
+    let Some(dir) = config_dir(ConfigOs::this(), &env) else {
+        return "mr-gui could not find its folder for the registration file.".to_owned();
+    };
+    let path = dir.join(&file.0);
+    match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, &file.1)) {
+        Ok(()) => format!("Saved the registration file to {}.", path.display()),
+        Err(e) => format!("The registration file was not saved: {e}."),
+    }
+}
+
+/// W4's first address (MOH R5): read through the node once the panel stands on W4 and mr-gui is
+/// connected, like the Open walk's.
+fn maybe_start_device_address(app: &AppWindow, c: &Shared) {
+    let begun = {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        if ctl.dev_running {
+            return;
+        }
+        let model = &mut ctl.model;
+        ctl.node.with(|n, _| model.begin_device_address(n))
+    };
+    let Some(call) = begun else { return };
+    let (node, clock, tx, api, export) = {
+        let mut ctl = c.borrow_mut();
+        ctl.dev_running = true;
+        (
+            ctl.node.clone(),
+            Arc::new(SystemClock),
+            ctl.dev_tx.clone(),
+            crate::balance_round::api_in_use(),
+            api_in_use(),
+        )
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let started = worker::mr_call(
+        app,
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(refugium_view::create::walk_address::run_walk_address(
+                call,
+                core.as_mut(),
+                clock.as_ref(),
+                api.as_ref(),
+                export.as_ref(),
+            ))
+        },
+        move |app: &AppWindow,
+              done: Option<refugium_view::create::walk_address::WalkAddressDone>| {
+            if let Some(done) = done {
+                let _ = tx.send(done);
+            }
+            app.global::<RestoreBridge>().invoke_device_ended();
+        },
+    );
+    if started.is_err() {
+        c.borrow_mut().dev_running = false;
+        if let Some(call) = slot.lock().ok().and_then(|mut s| s.take()) {
+            let mut guard = c.borrow_mut();
+            guard.node.with(|n, _| call.abandon(n));
+        }
+    }
+}
+
 fn refresh(app: &AppWindow, c: &Shared) {
     draw(app, c);
     let listeners: Vec<Rc<dyn Fn()>> = c.borrow().listeners.borrow().clone();
@@ -1051,6 +1189,31 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_month(i32::from(m.month_chosen().0));
         b.set_year(m.month_chosen().1.into());
         b.set_watch_enabled(watch.enabled);
+        let offer = m
+            .device_offer()
+            .filter(|_| m.rail_status(node, 6) == RailStatus::Done);
+        b.set_device_offered(offer.is_some());
+        b.set_device_line(offer.as_ref().and_then(|o| o.line).unwrap_or("").into());
+        b.set_device_primary(offer.as_ref().is_some_and(|o| o.primary));
+        b.set_device_shown(offer.as_ref().is_some_and(|o| o.open));
+        let dv = m.device_view(node).unwrap_or_default();
+        b.set_device_title(dv.title.into());
+        b.set_device_text(strings(&dv.text));
+        b.set_device_more(dv.more.into());
+        b.set_device_rows(ModelRc::new(VecModel::from(
+            dv.rows
+                .into_iter()
+                .map(|r| crate::ui::DeviceRow {
+                    spends: r.spends.into(),
+                    command: r.command.into(),
+                })
+                .collect::<Vec<_>>(),
+        )));
+        b.set_device_guide_line(dv.guide_line.into());
+        b.set_device_field(dv.field);
+        b.set_device_typed(dv.typed.into());
+        b.set_device_lines(strings(&dv.lines));
+        b.set_device_buttons(strings(&dv.buttons));
         let missing = m.missing_line(node);
         b.set_missing_line(missing.as_ref().map_or("", |l| l.text.as_str()).into());
         b.set_missing_scan_label(

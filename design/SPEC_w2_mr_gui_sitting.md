@@ -390,7 +390,7 @@ A block marked `verified no` (W1 §5: a skipped plate, ST-PL-10) gives one **war
 plate, not per key: a root's covers the root and its grown keys (W1 §5), a key's its key, the
 phone wallet's `hot`. Shown at step 4 (under W2-HB-05), at step 5 (above Mint, not blocking:
 M6, "mr-gui may mint with a `verified no` key"), at step 6, and in Receive (below). Text W2-V-01, with three actions. `<TITLE>` in W2-V-01 … W2-V-07 is the plate's engraved title (W1 §6, I3 `title`): root 1
-`KEEP; DO NOT LOAD`; key `<L>` `SEED <L>` (a brought key: its read letter); the phone wallet seed `HOT SEED <C>`,
+`ROOT 1: OFFLINE COMPUTER ONLY`; key `<L>` `SEED <L>` (a brought key: its read letter); the phone wallet seed `HOT SEED <C>`,
 where `<C>` is the child's own letter, I2's `hot` line's fourth field (W1T §T19.1), a
 letter A-P, never the `hot` line's `<L>` (the parent's). `<the keys it covers>`: a root `root 1, key <L>, …` (its
 grown keys, ascending); a key `key <L>`; the phone wallet seed `the phone wallet seed`. The actions:
@@ -652,7 +652,7 @@ Roles are S4's (body, hint, warning, field label). Wording: STOP-12 is RULED (Br
 | W2-S-15 | description | `<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.` |
 | W2-S-16 | description | `<L> is <record seed title>'s letter, and that seed is already made. Two seeds of one Refugium cannot share a letter: if this seed's first word is in block <L>, choose another letter for <record seed title> first, and make that seed again to fit it.` |
 | W2-R-01 | body | `Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>.` (`<letters>` ascending, joined by `, `) |
-| W2-R-02 | hint | `Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.` |
+| W2-R-02 | hint | `Root 1 is a seed of its own, made in the sitting and engraved on a plate titled ROOT 1: OFFLINE COMPUTER ONLY. Keep it with the Creator's kit; never load it on a signer.` |
 | W2-PC-01 | body | `Blank plates for the sitting: <n> (<parts>).` (`<n>` the sum; `<parts>`: `1 root plate`, `<k> seed plate` when k = 1 else `<k> seed plates`, `up to <b> for brought seeds`, `1 phone wallet plate`, each only when non-zero, in that order, joined by `, `) |
 | W2-PC-02 | hint | `After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.` (the clause from `; one more` only when the plan has a root) |
 | W2-X-01 | warning | `mr gave no seat paths for this plan, so nothing was exported:` |

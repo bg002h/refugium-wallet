@@ -2400,6 +2400,7 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
             }
             6 => {
                 some("restore-s6-found", r.get_s6_found(), &mut out);
+                some("restore-device-line", r.get_device_line(), &mut out);
                 let v = strings(r.get_s6_lines());
                 let skip = usize::from(r.get_s6_amber() && !v.is_empty());
                 if skip == 1 {

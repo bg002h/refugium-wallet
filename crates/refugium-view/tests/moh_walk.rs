@@ -186,10 +186,7 @@ fn moh_r5_w2r_matches_fingerprint_to_seat() {
     );
     assert_eq!(
         d.check_fingerprint("5d388376"),
-        Fp::Seat(
-            1,
-            "This device spends after block 1,260,000.".to_owned()
-        )
+        Fp::Seat(1, "This device spends after block 1,260,000.".to_owned())
     );
     // Root 1's fingerprint is no seat's: both no-match lines.
     assert_eq!(
@@ -217,7 +214,10 @@ fn moh_r5_w1g_letter_equals_sitting_letter() {
     // Create's Walk, for a card whose seat map is B then P.
     let keys = [0u8, 1].into_iter().collect();
     let create = Walk::new(WalkInput {
-        seeds: vec![seed('B', "Ann", Some(1), "sitting"), seed('P', "Ben", Some(1), "sitting")],
+        seeds: vec![
+            seed('B', "Ann", Some(1), "sitting"),
+            seed('P', "Ben", Some(1), "sitting"),
+        ],
         refuges: vec![WalkRefuge {
             name: "Owner and Heir".to_owned(),
             epoch: 0,
@@ -261,10 +261,10 @@ fn moh_texts_name_root_1_and_seed_pages() {
             let p = e.unwrap().path();
             if p.is_dir() {
                 scan(&p, hits);
-            } else if matches!(
-                p.extension().and_then(|x| x.to_str()),
-                Some("rs" | "slint")
-            ) && std::fs::read_to_string(&p).unwrap().contains("KEEP; DO NOT LOAD")
+            } else if matches!(p.extension().and_then(|x| x.to_str()), Some("rs" | "slint"))
+                && std::fs::read_to_string(&p)
+                    .unwrap()
+                    .contains("KEEP; DO NOT LOAD")
             {
                 hits.push(p.display().to_string());
             }
@@ -278,7 +278,10 @@ fn moh_texts_name_root_1_and_seed_pages() {
     assert!(hits.is_empty(), "the old plate title stands in {hits:?}");
     let d = restored();
     let (q, answers) = d.w1r();
-    assert!(answers[0].contains("SEED B") && answers[0].contains("SEED P"), "{answers:?}");
+    assert!(
+        answers[0].contains("SEED B") && answers[0].contains("SEED P"),
+        "{answers:?}"
+    );
     assert!(answers[2].contains("ROOT 1"), "{answers:?} {q}");
     assert!(refugium_view::restore::device::W1G_LINE.contains("ROOT 1"));
     assert!(
@@ -300,10 +303,18 @@ fn moh_w2r_typed_fingerprint() {
         d.check_fingerprint(" 5D38 8376 "),
         d.check_fingerprint("5d388376")
     );
-    assert!(matches!(d.check_fingerprint("5d388376"), Fp::Seat(1, ref l) if l.contains("1,260,000")));
+    assert!(
+        matches!(d.check_fingerprint("5d388376"), Fp::Seat(1, ref l) if l.contains("1,260,000"))
+    );
     let line = "Type the 8 characters, 0 to 9 and A to F, that the device shows.";
     for bad in ["7c1e2a9", "7c1e2a9g", "", "9a6a25800", "9a6a 258"] {
-        assert_eq!(d.check_fingerprint(bad), Fp::Format(line.to_owned()), "{bad:?}");
+        assert_eq!(
+            d.check_fingerprint(bad),
+            Fp::Format(line.to_owned()),
+            "{bad:?}"
+        );
     }
-    assert!(matches!(d.check_fingerprint("deadbeef"), Fp::NoMatch(ref l) if l[0].ends_with("DEADBEEF.")));
+    assert!(
+        matches!(d.check_fingerprint("deadbeef"), Fp::NoMatch(ref l) if l[0].ends_with("DEADBEEF."))
+    );
 }

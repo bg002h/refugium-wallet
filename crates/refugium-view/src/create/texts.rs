@@ -889,7 +889,7 @@ pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
         .replace("<letters>", letters)
 }
 /// W2-R-02 (hint): what the root plate is.
-pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled ROOT 1: OFFLINE COMPUTER ONLY. Keep it with the Creator's kit; never load it on a signer.";
 /// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
 pub fn w2_pc_01(n: &str, parts: &str) -> String {
     "Blank plates for the sitting: <n> (<parts>)."

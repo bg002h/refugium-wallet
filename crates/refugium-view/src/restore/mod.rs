@@ -207,6 +207,8 @@ pub struct RestoreModel {
     month: (u8, String),
     /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
     wallet_state: Option<state::WalletState>,
+    /// MOH R5: the signing-device panel, while open.
+    device: Option<device::DeviceWalk>,
     /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
     catch_up_done: bool,
 }

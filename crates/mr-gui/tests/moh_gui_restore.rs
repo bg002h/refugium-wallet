@@ -376,7 +376,8 @@ fn press_button(app: &AppWindow, label: &str) {
 }
 
 fn type_fp(app: &AppWindow, typed: &str) {
-    app.global::<RestoreBridge>().invoke_device_edit(typed.into());
+    app.global::<RestoreBridge>()
+        .invoke_device_edit(typed.into());
 }
 
 fn no_command(app: &AppWindow) {
@@ -431,7 +432,6 @@ fn walk_to_w4(r: &Rig, typed: &str) -> String {
     press_button(app, "A device that already holds my seed");
     type_fp(app, typed);
     press_button(app, "Check");
-    press_button(app, "Done");
     let a0 = first_address();
     r.sc.reply(
         Method::GetBlockchainInfo,
@@ -441,6 +441,7 @@ fn walk_to_w4(r: &Rig, typed: &str) -> String {
         }),
     );
     r.sc.reply(Method::DeriveAddresses, json!([a0.clone()]));
+    press_button(app, "Done");
     settle(app);
     a0
 }
@@ -471,9 +472,10 @@ fn moh_r5_restored_wallet_offers_device_setup() {
     assert!(b.get_device_field(), "W2r has the field");
     press_button(app, "Back");
     press_button(app, "Only a page titled ROOT 1");
-    assert!(common::dump(app)
-        .iter()
-        .any(|n| n.label.contains("mr-sitting child --network signet --letters B")));
+    assert!(common::dump(app).iter().any(|n| {
+        n.label
+            .contains("mr-sitting child --network signet --letters B")
+    }));
 }
 
 /// R-54 (RW-9a): the line and a primary button until a seat is counted; then neither.
@@ -485,9 +487,9 @@ fn moh_r5_setup_button_primary_until_a_seat_counted() {
     assert!(b.get_device_primary());
     let a0 = walk_to_w4(&r, FP0);
     assert!(common::dump(app).iter().any(|n| n.label.contains(&a0)));
-    press_button(app, "Yes");
+    press_button(app, "Yes, it matches");
     settle(app);
-    press_button(app, "Close");
+    press_button(app, "Done");
     assert!(!shows_line(app, NO_SIGNER), "the line is gone");
     assert!(!b.get_device_primary(), "the button is secondary");
     assert!(button(app, SETUP).is_some());
@@ -552,7 +554,12 @@ fn moh_no_offline_computer_guide() {
             .unwrap_or_else(|| panic!("step missing or out of order: {s}"));
         at += i + 1;
     }
-    press_button(app, "Close");
+    // The page's header also has a file "Close"; the guide's is the last one.
+    i_slint_backend_testing::ElementHandle::find_by_accessible_label(app, "Close")
+        .filter(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .last()
+        .expect("the guide's Close")
+        .invoke_accessible_default_action();
     assert!(button(app, "How").is_some(), "back on W1g");
 }
 
@@ -562,7 +569,10 @@ fn moh_device_holds_seed_label() {
     let r = watched("r58");
     let app = &r.app;
     press_button(app, SETUP);
-    for answer in ["A page titled SEED B or SEED P", "Only a page titled ROOT 1"] {
+    for answer in [
+        "A page titled SEED B or SEED P",
+        "Only a page titled ROOT 1",
+    ] {
         press_button(app, answer);
         assert!(button(app, HOLDS).is_some(), "{answer}");
         assert!(button(app, "Loaded").is_none());
@@ -582,7 +592,11 @@ fn moh_restore_watch_saves_file_first() {
     press_button(app, "Watch this Refugium");
     settle(app);
     assert!(sl.get_save_open());
-    assert!(sl.get_save_to().as_str().ends_with("watch-2137a84b.refugium"));
+    assert!(
+        sl.get_save_to()
+            .as_str()
+            .ends_with("watch-2137a84b.refugium")
+    );
     sl.invoke_save_cancel();
     settle(app);
     assert!(!r.sc.calls().contains(&Method::CreateWallet));
@@ -593,13 +607,14 @@ fn moh_restore_watch_saves_file_first() {
     settle(app);
     assert!(common::has_label(app, "Watching"));
     walk_to_w4(&r, FP0);
-    press_button(app, "Yes");
+    press_button(app, "Yes, it matches");
     settle(app);
     let [fp_at, reg_at, addr_at] = r.restore.with_model(|m| m.device_dates('B'));
     assert!(fp_at.is_some() && reg_at.is_some() && addr_at.is_some());
-    assert!(r
-        .restore
-        .with_model(|m| m.wallet_state().is_some_and(|w| w.scan_from.is_some())));
+    assert!(
+        r.restore
+            .with_model(|m| m.wallet_state().is_some_and(|w| w.scan_from.is_some()))
+    );
 }
 
 /// R-61 (H1 to H5): the heir seat's walk: W2r typed with the heir's fingerprint shows "spends
@@ -623,7 +638,6 @@ fn moh_heir_restore_inherits_restore_rules() {
 
 fn walk_after_w3(r: &Rig) {
     let app = &r.app;
-    press_button(app, "Done");
     let a0 = first_address();
     r.sc.reply(
         Method::GetBlockchainInfo,
@@ -633,8 +647,9 @@ fn walk_after_w3(r: &Rig) {
         }),
     );
     r.sc.reply(Method::DeriveAddresses, json!([a0]));
+    press_button(app, "Done");
     settle(app);
-    press_button(app, "Yes");
+    press_button(app, "Yes, it matches");
     settle(app);
 }
 
@@ -651,7 +666,8 @@ fn moh_p_w1s_line_and_w1g_more() {
     ));
     press_button(app, "Back");
     press_button(app, "Only a page titled ROOT 1");
-    assert!(common::dump(app).iter().any(|n| n
-        .label
-        .contains("grows from root 1, and root 1's plate is never loaded on a device")));
+    assert!(common::dump(app).iter().any(|n| {
+        n.label
+            .contains("grows from root 1, and root 1's plate is never loaded on a device")
+    }));
 }

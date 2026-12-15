@@ -950,7 +950,7 @@ impl Walk {
     /// The buttons of a seed screen.
     pub fn seed_buttons(&self, screen: SeedScreen) -> Vec<String> {
         match screen {
-            SeedScreen::Load(_) => strings(&["Done", "Back", "Skip"]),
+            SeedScreen::Load(_) => strings(&["My device now holds my seed", "Back", "Skip"]),
             SeedScreen::Fp(_) => strings(&["It matches", "It does not match", "Skip", "Back"]),
             SeedScreen::Reg(..) => strings(&[
                 "Done",

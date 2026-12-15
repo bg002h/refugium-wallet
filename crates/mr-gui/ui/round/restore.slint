@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { CrRail, DetailsButton, GuardedField, MrPanel, Pill, PillRow, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, Pill, PillRow, PanelView, RoundBridge, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { RailNodeMark } from "../rail.slint";
 import { BalanceBridge } from "balance.slint";
@@ -28,6 +28,11 @@ export struct RsAction {
     label: string,
     enabled: bool,
     reason: string,
+}
+
+export struct DeviceRow {
+    spends: string,
+    command: string,
 }
 
 export global RestoreBridge {
@@ -166,10 +171,26 @@ export global RestoreBridge {
     in property <string> missing-line;
     in property <string> missing-scan-label;
     callback missing-scan-again();
-    // MOH 5.3 R5: the signing-device offer (RED stub: nothing sets these yet).
-    in property <bool> device-field;
+    // MOH 5.3 R5: the signing-device offer and its panel (refugium-view's `restore::device`).
+    in property <bool> device-offered;
+    in property <string> device-line;
     in property <bool> device-primary;
+    in property <bool> device-shown;
+    in property <string> device-title;
+    in property <[string]> device-text;
+    in property <string> device-more;
+    in property <[DeviceRow]> device-rows;
+    in property <string> device-guide-line;
+    in property <bool> device-field;
+    in property <string> device-typed;
+    in property <[string]> device-lines;
+    in property <[string]> device-buttons;
+    in property <string> device-copy-label: "Copy";
+    callback device-setup();
+    callback device-press(int);
     callback device-edit(string);
+    callback device-copy(string);
+    callback device-ended();
     callback missing-nothing();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
@@ -570,6 +591,67 @@ component Step6 inherits VerticalLayout {
                 IceButton {
                     label: "Nothing is missing";
                     clicked => { RestoreBridge.missing-nothing(); }
+                }
+            }
+        }
+        if RestoreBridge.device-offered: VerticalLayout {
+            spacing: Theme.sp-8;
+            if RestoreBridge.device-line != "": restore-device-line := SelectableText {
+                text: RestoreBridge.device-line;
+                font-family: Theme.body;
+                font-size: Theme.body-size;
+                color: Theme.text;
+            }
+            if !RestoreBridge.device-shown: HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: "Set up a signing device";
+                    primary: RestoreBridge.device-primary;
+                    clicked => { RestoreBridge.device-setup(); }
+                }
+            }
+            if RestoreBridge.device-shown: VerticalLayout {
+                spacing: Theme.sp-8;
+                Heading { text: RestoreBridge.device-title; }
+                for t in RestoreBridge.device-text: SelectableText {
+                    text: t;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                for r in RestoreBridge.device-rows: VerticalLayout {
+                    spacing: Theme.sp-4;
+                    Muted { text: r.spends; }
+                    HorizontalLayout {
+                        spacing: Theme.sp-12;
+                        SelectableText { text: r.command; horizontal-stretch: 1; }
+                        IceButton {
+                            label: RestoreBridge.device-copy-label;
+                            clicked => { RestoreBridge.device-copy(r.command); }
+                        }
+                    }
+                }
+                if RestoreBridge.device-guide-line != "": Muted { text: RestoreBridge.device-guide-line; }
+                if RestoreBridge.device-field: GuardedField {
+                    label: "Fingerprint";
+                    text: RestoreBridge.device-typed;
+                    edited(t) => { RestoreBridge.device-edit(t); }
+                }
+                for l in RestoreBridge.device-lines: SelectableText {
+                    text: l;
+                    font-family: Theme.body;
+                    font-size: Theme.body-size;
+                    color: Theme.text;
+                }
+                if RestoreBridge.device-more != "": Muted { text: RestoreBridge.device-more; }
+                HorizontalLayout {
+                    spacing: Theme.sp-16;
+                    alignment: start;
+                    for b[i] in RestoreBridge.device-buttons: IceButton {
+                        label: b;
+                        primary: i == 0;
+                        clicked => { RestoreBridge.device-press(i); }
+                    }
                 }
             }
         }
