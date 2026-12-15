@@ -310,3 +310,14 @@ pub fn kicker(n: u8) -> String {
 pub fn kicker_spoken(n: u8) -> String {
     crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
+
+/// MOH R2: the instruction over the list of several nodes.
+pub const R2_SEVERAL_INSTRUCTION: &str =
+    "Several Bitcoin Core nodes run on this computer. Choose the one this Refugium uses.";
+/// MOH R2: the line when no node was found (`<network>` is the session's chain name).
+pub fn r2_none_line(network: &str) -> String {
+    format!("No Bitcoin Core node was found on this computer for {network}.")
+}
+/// MOH R2: the instruction under it.
+pub const R2_NONE_INSTRUCTION: &str =
+    "Start Bitcoin Core, then press Try again, or fill in its details below.";

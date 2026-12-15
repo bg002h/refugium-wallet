@@ -709,6 +709,16 @@ impl Node {
         self.lock.release(ticket.token);
     }
 
+    /// R2's discovery gave this candidate and its Connect: the fields show
+    /// them and the Connect ends as if the holder had pressed Connect.
+    pub fn adopt_discovered(
+        &mut self,
+        _candidate: &crate::discover::Candidate,
+        _out: ConnectOutcome,
+    ) -> Result<AfterConnect, Refusal> {
+        todo!("W11 GREEN")
+    }
+
     /// One whole Connect, on the calling thread (`make` gives its Core).
     pub fn connect_with(
         &mut self,

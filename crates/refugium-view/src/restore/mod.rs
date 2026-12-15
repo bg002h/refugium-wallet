@@ -26,6 +26,7 @@
 pub mod check;
 mod draft;
 pub mod lock_diag;
+pub mod r2;
 pub mod run;
 mod scan;
 pub use scan::MAX_SCAN_BYTES;
@@ -195,6 +196,8 @@ pub struct RestoreModel {
     parked: Option<Box<Parked>>,
     /// Create's finish: why it watches nothing (a refused `record_plates`, T-EN-05).
     finish_note: Option<String>,
+    /// R2's discovery (MOH spec 5.1 R2).
+    r2: r2::R2State,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.

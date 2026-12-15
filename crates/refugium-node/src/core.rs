@@ -31,6 +31,7 @@ pub enum Method {
     GetAddressInfo,
     WalletCreateFundedPsbt,
     DecodePsbt,
+    GetBlockHash,
 }
 
 impl Method {
@@ -56,6 +57,7 @@ impl Method {
             Method::GetAddressInfo => "getaddressinfo",
             Method::WalletCreateFundedPsbt => "walletcreatefundedpsbt",
             Method::DecodePsbt => "decodepsbt",
+            Method::GetBlockHash => "getblockhash",
         }
     }
 }
@@ -199,6 +201,10 @@ pub trait Core {
     /// `decodepsbt`.
     fn decodepsbt(&mut self, params: Vec<Value>) -> CallResult {
         self.call(None, Method::DecodePsbt, params)
+    }
+    /// `getblockhash` (R2's genesis check; the birth's binary search).
+    fn getblockhash(&mut self, params: Vec<Value>) -> CallResult {
+        self.call(None, Method::GetBlockHash, params)
     }
 }
 
