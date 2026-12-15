@@ -5620,7 +5620,9 @@ fn bottom(e: &ElementHandle) -> f32 {
 #[test]
 fn create_page_heads_on_screen() {
     use refugium_view::create::{CreateModel, texts::STEP_TITLES};
-    let m = CreateModel::new();
+    // MOH A2: the tour's Create opens with Owner and heir picked, so step 4's intro is A4's.
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
     let mut failures = Vec::new();
     let mut seen = 0;
     tour(|name, app| {

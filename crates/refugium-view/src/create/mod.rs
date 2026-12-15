@@ -672,6 +672,10 @@ pub struct CreateModel {
     makes: menu::seeds::Makes,
     /// The brought seeds whose letter is the holder's answer (W2-2 item 4).
     brought_known: Vec<menu::seeds::SeedId>,
+    /// The seeds whose "Passphrase" switch is on (MOH A4).
+    passphrases: Vec<menu::seeds::SeedId>,
+    /// The "Add a words QR" switch of A4's "More options" (MOH A4).
+    words_qr: bool,
     /// The last letter move an answer made: (moved seed, from, to, brought seed).
     letter_moved: Option<(menu::seeds::SeedId, char, char, menu::seeds::SeedId)>,
     /// The tip of the latest refusal that named `hot_cold_seed`, for its label.
@@ -793,6 +797,8 @@ impl CreateModel {
             letters: menu::seeds::Letters::default(),
             makes: menu::seeds::Makes::default(),
             brought_known: Vec::new(),
+            passphrases: Vec::new(),
+            words_qr: false,
             letter_moved: None,
             refusal_tip: None,
             picker: None,
@@ -898,6 +904,7 @@ impl CreateModel {
         let on_preset = self.preset_seeds();
         self.makes.sync(&seeds, |s| on_preset.contains(&s));
         self.letters.sync(&seeds);
+        self.passphrases.retain(|p| seeds.contains(p));
         for s in seeds {
             if self.letters.get(s) == Some('A') && self.makes.get(s) == Some(Make::Grown) {
                 self.makes.set(s, Make::Draws);
@@ -2101,7 +2108,11 @@ impl CreateModel {
         }
         headings.push(sp::heading::KEYS);
         Some(sp::Step4Page {
-            intro: sp::INTRO,
+            intro: if self.passes_step_3() {
+                self.a4_instruction()
+            } else {
+                sp::INTRO
+            },
             headings,
             explanation: sp::Explanation {
                 paragraphs: sp::PARAGRAPHS,
@@ -2176,8 +2187,11 @@ impl CreateModel {
     /// A seed's four radios, in their fixed order (W2-2 item 2).
     pub fn seed_make_choices(&self, s: menu::seeds::SeedId) -> Vec<MakeChoice> {
         let cur = self.makes.get(s);
+        // MOH A4: a preset route offers Grown and Drawn only; Brought belongs to Build my own.
+        let route = self.passes_step_3();
         menu::seeds::Make::RADIOS
             .into_iter()
+            .filter(|make| !route || *make != menu::seeds::Make::Existing)
             .map(|make| MakeChoice {
                 make,
                 label: make.label(),
@@ -2186,33 +2200,67 @@ impl CreateModel {
             .collect()
     }
 
-    /// MOH A4: a seed's "Passphrase" switch (off by default). STUB: the RED commit.
-    pub fn seed_passphrase(&self, _s: menu::seeds::SeedId) -> bool {
-        false
+    /// MOH A4: a seed's "Passphrase" switch (off by default).
+    pub fn seed_passphrase(&self, s: menu::seeds::SeedId) -> bool {
+        self.passphrases.contains(&s)
     }
 
-    /// MOH A4: turn a seed's "Passphrase" switch on or off; whether it changed. STUB.
-    pub fn set_seed_passphrase(&mut self, _s: menu::seeds::SeedId, _on: bool) -> bool {
-        false
+    /// MOH A4: turn a seed's "Passphrase" switch on or off; whether it changed. Only a seed row of
+    /// a preset route has the switch (root 1 has no row and never a passphrase).
+    pub fn set_seed_passphrase(&mut self, s: menu::seeds::SeedId, on: bool) -> bool {
+        if !self.passes_step_3()
+            || !self.build_seeds().contains(&s)
+            || self.seed_passphrase(s) == on
+        {
+            return false;
+        }
+        if on {
+            self.passphrases.push(s);
+        } else {
+            self.passphrases.retain(|x| *x != s);
+        }
+        self.changed(false);
+        true
     }
 
-    /// MOH A4: the one hint line under a row set to "Drawn in the sitting". STUB.
-    pub fn seed_hint(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
-        None
+    /// MOH A4: the one hint line under a row set to "Drawn in the sitting" on a preset route.
+    pub fn seed_hint(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        (self.passes_step_3() && self.makes.get(s) == Some(menu::seeds::Make::Draws))
+            .then_some(A4_DRAWN_HINT)
     }
 
-    /// MOH A4: the line beside a row's passphrase switch while it is on. STUB.
-    pub fn seed_passphrase_warning(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
-        None
+    /// MOH A4: the line beside a row's passphrase switch while it is on.
+    pub fn seed_passphrase_warning(&self, s: menu::seeds::SeedId) -> Option<&'static str> {
+        self.seed_passphrase(s).then_some(A4_PASSPHRASE_WARNING)
     }
 
-    /// MOH A4: the "Add a words QR" switch of "More options" (off by default). STUB.
+    /// MOH A4: the "Add a words QR" switch of "More options" (off by default).
     pub fn words_qr(&self) -> bool {
-        false
+        self.words_qr
     }
 
-    /// MOH A4: turn the words QR switch on or off. STUB.
-    pub fn set_words_qr(&mut self, _on: bool) {}
+    /// MOH A4: turn the words QR switch on or off.
+    pub fn set_words_qr(&mut self, on: bool) {
+        if self.words_qr != on {
+            self.words_qr = on;
+            self.changed(false);
+        }
+    }
+
+    /// MOH A4: step 4's instruction on a preset route, one of three by the rows and switches.
+    pub fn a4_instruction(&self) -> &'static str {
+        if !self.passphrases.is_empty() {
+            A4_INSTRUCTION_PASSPHRASE
+        } else if self
+            .build_seeds()
+            .into_iter()
+            .any(|s| self.makes.get(s) == Some(menu::seeds::Make::Draws))
+        {
+            A4_INSTRUCTION_DRAWN
+        } else {
+            A4_INSTRUCTION_GROWN
+        }
+    }
 
     /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3).
     pub fn seed_warning(&self, s: menu::seeds::SeedId) -> Option<String> {

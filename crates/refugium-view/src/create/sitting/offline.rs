@@ -363,7 +363,7 @@ impl CreateModel {
         let sit = &d["sitting"];
         let hot = &sit["hot"];
         let settings = json!({
-            "make":sit["make"], "known":sit["known"],
+            "make":sit["make"], "known":sit["known"], "words_qr":sit["words_qr"],
             "hot": {"on":hot["on"], "holder":hot["holder"], "parent":hot["parent"],
                 "words":hot["words"], "plate":hot["plate"]}
         });
@@ -711,7 +711,7 @@ impl CreateModel {
         }
         // Build mutable exchange state locally. No input paths or verification flags enter the model.
         let mut sitting = m.sitting_value();
-        for k in ["make", "known"] {
+        for k in ["make", "known", "words_qr"] {
             sitting[k] = draft["sitting"][k].clone();
         }
         for k in ["on", "holder", "parent", "words", "plate"] {

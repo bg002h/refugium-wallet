@@ -155,6 +155,12 @@ export struct CrSeedBlock {
     brought-warning: string,
     brought-record-warning: string,
     letter-notice: string,
+    // MOH A4: a preset route's row has the Passphrase switch (its state and its line) and, set to
+    // Drawn, a hint line.
+    route: bool,
+    passphrase: bool,
+    passphrase-warning: string,
+    hint: string,
 }
 
 // One piece of a seed's make section (S5-6): a text, or a command line with
@@ -519,6 +525,15 @@ export global CreateBridge {
     callback set-seed-make(int, int);
     // `set-seed-passphrase`: the seed k (from 1) has its Passphrase switch turned on or off (MOH A4).
     callback set-seed-passphrase(int, bool);
+    // `set-words-qr`: A4's "Add a words QR" switch is turned on or off.
+    callback set-words-qr(bool);
+    // MOH A4: a preset route's step 4 (the Passphrase switches, "More options") and its texts.
+    in property <bool> a4-route;
+    in property <bool> words-qr;
+    in property <string> a4-more-options;
+    in property <string> a4-words-qr-label;
+    in property <string> a4-words-qr-more;
+    in property <string> a4-passphrase-more;
     // `set-brought-letter`: the brought seed k (from 1) is answered with a letter, "" for not known yet.
     callback set-brought-letter(int, string);
     in property <[CrSeedBlock]> seed-blocks;
@@ -2254,6 +2269,15 @@ component SeedBlock inherits VerticalLayout {
         }
     }
     if root.block.warning != "": SelectableNotice { text: root.block.warning; }
+    if root.block.hint != "": Muted { text: root.block.hint; }
+    if root.block.route: TickBox {
+        label: "Passphrase";
+        checked: root.block.passphrase;
+        enabled: CreateBridge.inputs-enabled;
+        reason: CreateBridge.inputs-reason;
+        toggled => { CreateBridge.set-seed-passphrase(root.index + 1, !root.block.passphrase); }
+    }
+    if root.block.passphrase-warning != "": SelectableNotice { text: root.block.passphrase-warning; }
     if root.block.words-title != "": RowTitle { text: root.block.words-title; }
     if root.block.letter-line != "": Muted { text: root.block.letter-line; }
     if root.block.show-brought: VerticalLayout {
@@ -2717,6 +2741,33 @@ component SittingControls inherits VerticalLayout {
         }
 }
 
+// MOH A4: "More options", closed: the passphrase explanation and the words QR switch.
+component A4MoreOptions inherits VerticalLayout {
+    in-out property <bool> open: false;
+    spacing: Theme.sp-8;
+    HorizontalLayout {
+        alignment: start;
+        IceButton {
+            label: CreateBridge.a4-more-options;
+            expandable: true;
+            expanded: root.open;
+            clicked => { root.open = !root.open; }
+        }
+    }
+    if root.open: VerticalLayout {
+        spacing: Theme.sp-8;
+        Muted { text: CreateBridge.a4-passphrase-more; }
+        TickBox {
+            label: CreateBridge.a4-words-qr-label;
+            checked: CreateBridge.words-qr;
+            enabled: CreateBridge.inputs-enabled;
+            reason: CreateBridge.inputs-reason;
+            toggled => { CreateBridge.set-words-qr(!CreateBridge.words-qr); }
+        }
+        Muted { text: CreateBridge.a4-words-qr-more; }
+    }
+}
+
 component Step3 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -2738,6 +2789,7 @@ component Step3 inherits VerticalLayout {
         }
         if CreateBridge.bmo: SectionTitle { text: CreateBridge.h-seeds; }
         for blk[k] in CreateBridge.seed-blocks: SeedBlock { block: blk; index: k; }
+        if CreateBridge.a4-route: A4MoreOptions { }
         if CreateBridge.show-make: SectionTitle { text: CreateBridge.h-make; }
         if CreateBridge.show-make: VerticalLayout {
             spacing: Theme.sp-12;

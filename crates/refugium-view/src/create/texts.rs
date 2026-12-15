@@ -823,6 +823,29 @@ pub const W2_S_01: &str = "Drawn in the sitting";
 pub const W2_S_02: &str = "Grown from root 1";
 /// W2-S-03 (radio): brought.
 pub const W2_S_03: &str = "Brought: its holder types an existing seed in the sitting";
+/// MOH A4's step 4 instruction while both rows are Grown and every switch is off.
+pub const A4_INSTRUCTION_GROWN: &str =
+    "Both seeds grow from root 1, so one backup restores both. Press Export when ready.";
+/// MOH A4's step 4 instruction while a row is Drawn in the sitting.
+pub const A4_INSTRUCTION_DRAWN: &str =
+    "Grown seeds share root 1's backup; a Drawn seed gets its own. Press Export when ready.";
+/// MOH A4's step 4 instruction while any passphrase switch is on.
+pub const A4_INSTRUCTION_PASSPHRASE: &str = "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready.";
+/// MOH A4: the hint under a row set to "Drawn in the sitting".
+pub const A4_DRAWN_HINT: &str =
+    "Drawn: this seed gets its own backup, made and checked in the sitting.";
+/// MOH A4: the line beside a passphrase switch that is on.
+pub const A4_PASSPHRASE_WARNING: &str = "Every kit page holds this seed's key plate. Anyone holding a page and a backup of this seed can test passphrase guesses offline. Use a long passphrase.";
+/// MOH A4: the passphrase switch's label.
+pub const A4_PASSPHRASE_LABEL: &str = "Passphrase";
+/// MOH A4: the passphrase switch's More.
+pub const A4_PASSPHRASE_MORE: &str = "With a passphrase, the seed's words alone give a different key: you type the passphrase on the signing device after loading the seed. Lose the passphrase and that seed's key can never sign.";
+/// MOH A4: the words QR switch's label.
+pub const A4_WORDS_QR_LABEL: &str = "Add a words QR (CompactSeedQR) to each seed backup page";
+/// MOH A4: the words QR switch's More.
+pub const A4_WORDS_QR_MORE: &str = "Adds a second QR code holding the seed's 24 words, which many signing devices scan. It is as secret as the words.";
+/// MOH A4: the disclosure's label.
+pub const A4_MORE_OPTIONS: &str = "More options";
 /// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
 pub fn w2_s_04(row_title: &str) -> String {
     "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.".replace("<row title>", row_title)

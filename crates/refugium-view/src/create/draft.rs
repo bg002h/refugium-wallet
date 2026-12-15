@@ -322,6 +322,8 @@ impl CreateModel {
             makes: _,
             // W2-15 `known`: written in `sitting_value`.
             brought_known: _,
+            passphrases: _,
+            words_qr: _,
             letter_moved: _,
             sitting: _,
         } = self;
@@ -554,8 +556,15 @@ impl CreateModel {
             let make = make_of_word(field(e, "make")?.as_str()?)?;
             if seeds.contains(&s) {
                 m.makes.set(s, make);
+                // MOH A4: the passphrase flag; a draft from before it has none.
+                if e.get("passphrase").and_then(Value::as_bool) == Some(true)
+                    && !m.passphrases.contains(&s)
+                {
+                    m.passphrases.push(s);
+                }
             }
         }
+        m.words_qr = top.get("sitting")?.get("words_qr").and_then(Value::as_bool) == Some(true);
         // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
         if let Some(k) = top.get("sitting")?.get("known") {
             for e in k.as_array()? {
