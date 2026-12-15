@@ -1290,6 +1290,14 @@ fn cx1205_rwa4_public_paste_seed_clears_clipboard() {
         None,
         "the refused seed stays on the clipboard"
     );
+    *clip.text.borrow_mut() = Some("1.bacon,2.flag,3.gas,4.slice,5.summer,6.they".to_owned());
+    b.invoke_paste_public_kit();
+    assert!(b.get_scan_error());
+    assert_eq!(
+        b.get_scan_feedback().as_str(),
+        "Private seed input refused. Use the offline sitting for seeds."
+    );
+    assert!(clip.text.borrow().is_none());
     // The seed is decided before ingest, so a paste refused earlier (too large) still clears.
     *clip.text.borrow_mut() = Some(format!("{CX1205_SEED}\n{}", "# x\n".repeat(70_000)));
     b.invoke_paste_public_kit();

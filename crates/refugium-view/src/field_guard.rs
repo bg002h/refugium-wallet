@@ -5,10 +5,10 @@
 //! The seed rule: a field refuses and clears text holding a run of 6 or more
 //! BIP-39 words (the English list, any case), or a word with the prefix
 //! `ms1` (either case, as BIP-93 writes it), whatever the checksum. Words:
-//! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=`,
+//! the text splits on whitespace (ruling PMD-7r), then on `,` `;` `:` `=` `|`,
 //! and each word loses the punctuation around it (`"bacon",` is `bacon`); a
-//! list's number at the start of a piece (`1.`, `2)`, `3:`, `4`) neither counts nor
-//! breaks a run, and a piece of punctuation alone breaks it
+//! list number (including `(1)`, `[2]`, `#3`, `4-`, `5 -`) neither counts nor
+//! breaks a run. Other standalone punctuation breaks it
 //! (architect-secmn-stops-rw-1206 E6). A refusal clears the field and says what already happened
 //! ([`SEED_RULE_TEXT`]). It runs on the field's whole text, so a run split
 //! over a multi-line field's lines is refused too. The GUI's field (in
@@ -144,13 +144,20 @@ fn has_ms1_prefix(token: &str) -> bool {
 /// [`SEED_RUN`] or more English list words, or a token beginning `ms1`.
 pub fn check(text: &str) -> Result<(), SeedRefused> {
     let mut run = 0;
+    let mut after_number = false;
     for piece in text.split_whitespace() {
+        // A spaced list marker like "3 - gas" includes the dash.
+        let list_dash = after_number && piece == "-";
+        after_number = piece.bytes().all(|b| b.is_ascii_digit());
+        if list_dash {
+            continue;
+        }
         if !piece.chars().any(char::is_alphanumeric) {
             run = 0;
             continue;
         }
-        for part in after_list_number(piece).split([',', ';', ':', '=']) {
-            let token = part.trim_matches(|c: char| !c.is_alphanumeric());
+        for part in piece.split([',', ';', ':', '=', '|']) {
+            let token = after_list_number(part).trim_matches(|c: char| !c.is_alphanumeric());
             if token.is_empty() {
                 continue;
             }
@@ -206,8 +213,8 @@ fn is_seedqr_piece(piece: &str) -> bool {
 fn only_list_words(text: &str) -> bool {
     let mut any = false;
     for piece in text.split_whitespace() {
-        for part in after_list_number(piece).split([',', ';', ':', '=']) {
-            let token = part.trim_matches(|c: char| !c.is_alphanumeric());
+        for part in piece.split([',', ';', ':', '=', '|']) {
+            let token = after_list_number(part).trim_matches(|c: char| !c.is_alphanumeric());
             if token.is_empty() {
                 continue;
             }
@@ -226,14 +233,24 @@ pub fn public_record_refusal_text() -> String {
     format!("{SEED_BACKUP_LINE} {SEED_RULE_TEXT}")
 }
 
-/// A whitespace piece after a list's number at its start (`1`, `1.`, `1)`, `1.bacon`): the
-/// number neither counts nor breaks a run. Any other piece is returned whole.
+/// Skip list markers at the start of each word, including in `1.bacon,2.flag`.
+/// Leave seat references (`@3`) and numbers embedded in other words intact.
 fn after_list_number(piece: &str) -> &str {
-    let rest = piece.trim_start_matches(|c: char| c.is_ascii_digit());
-    if rest.len() == piece.len() || rest.is_empty() {
+    let digits = piece.strip_prefix(['(', '[', '#']).unwrap_or(piece);
+    let rest = digits.trim_start_matches(|c: char| c.is_ascii_digit());
+    if rest.len() == digits.len() {
+        return piece;
+    }
+    if piece.starts_with('(') {
+        return rest.strip_prefix(')').unwrap_or(piece);
+    }
+    if piece.starts_with('[') {
+        return rest.strip_prefix(']').unwrap_or(piece);
+    }
+    if rest.is_empty() {
         return rest;
     }
-    rest.strip_prefix(['.', ')', ':']).unwrap_or(piece)
+    rest.strip_prefix(['.', ')', '-']).unwrap_or(piece)
 }
 
 fn is_rule_space(c: char) -> bool {

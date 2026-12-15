@@ -517,6 +517,24 @@ fn mr_panel_mono_substitutes() {
     assert_eq!(for_mono("σ_base … § → ≈ · abc"), "σ_base … § → ≈ · abc");
 }
 
+#[test]
+fn seed_rule_numbered_lists_and_pipe_delimiters() {
+    for layout in [
+        "(1) bacon (2) flag (3) gas (4) slice (5) summer (6) they",
+        "[1] bacon [2] flag [3] gas [4] slice [5] summer [6] they",
+        "#1 bacon #2 flag #3 gas #4 slice #5 summer #6 they",
+        "1- bacon 2- flag 3- gas 4- slice 5- summer 6- they",
+        "1 - bacon 2 - flag 3 - gas 4 - slice 5 - summer 6 - they",
+        "1.bacon,2.flag,3.gas,4.slice,5.summer,6.they",
+        "bacon|flag|gas|slice|summer|they",
+    ] {
+        assert!(refused(layout), "{layout}");
+    }
+    assert!(!refused("bacon|flag|gas|slice|summer"));
+    assert!(!refused("bacon flag gas @3 - slice summer they"));
+    assert!(!refused("bacon flag gas 3 - - slice summer they"));
+}
+
 /// rw-seed-guard-layout-gaps + k-seed-guard (architect-secmn-stops-rw-1206 E6): numbers and
 /// punctuation separate words as whitespace does, and a list's numbers neither count nor break
 /// a run; `ms1` begins any run of letters and digits.
