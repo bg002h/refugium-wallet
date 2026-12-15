@@ -284,3 +284,128 @@ fn moh_a5_default_path_and_free_name() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+mod a6 {
+    use mr_codec::Network;
+    use refugium_node::node::Tip;
+    use refugium_view::create::approve::{A6Line, A6Verdict, C1, H1, H2, H3, a6_check};
+
+    fn noon(y: i32, m: u32, d: u32) -> u64 {
+        chrono::NaiveDate::from_ymd_opt(y, m, d)
+            .unwrap()
+            .and_hms_opt(12, 0, 0)
+            .unwrap()
+            .and_utc()
+            .timestamp()
+            .try_into()
+            .unwrap()
+    }
+
+    fn check(n: Network, h: &str, d: &str) -> A6Verdict {
+        a6_check(n, h, d, None, false)
+    }
+
+    fn line(v: &A6Verdict) -> Option<A6Line> {
+        v.line
+    }
+
+    /// R-23 (A6, E16): a typed height is checked against its network's checkpoint by tipcheck's
+    /// rule: 92,700 on signet is below it; a right height with a date two years before the
+    /// checkpoint's shows C1 naming the date; "These values are right" enables Approve; regtest
+    /// is not checked, and a node's height is not checked.
+    #[test]
+    fn moh_a6_typed_height_misfit_asks() {
+        let v = check(Network::Signet, "92,700", "2026-12-14");
+        assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
+        assert_eq!(
+            v.text,
+            C1.replace("<height>", "92,700")
+                .replace("<date>", "14 December 2026")
+        );
+        assert!(!v.approvable);
+        // "These values are right" enables Approve, the typed values kept.
+        let v = a6_check(Network::Signet, "92,700", "2026-12-14", None, true);
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        assert_eq!(
+            v.tip,
+            Some(Tip {
+                blocks: 92_700,
+                mediantime: noon(2026, 12, 14)
+            })
+        );
+        // A height that fits its date passes (mainnet block 977,500 is about a day after the
+        // checkpoint).
+        let v = check(Network::Main, "977 600", "2026-11-24");
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        // A right height with a date two years before the checkpoint's day shows C1 naming the
+        // date; the date typed today clears it.
+        let v = check(Network::Main, "977,600", "2024-11-24");
+        assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
+        assert!(v.text.contains("24 November 2024"), "{}", v.text);
+        let v = check(Network::Main, "977,600", "24 November 2026");
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        // The date before the checkpoint's day (a wrong clock) with a height that fits it.
+        let v = check(Network::Main, "977,600", "2000-01-01");
+        assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
+        // Regtest has no checkpoint: any readable pair passes.
+        let v = check(Network::Regtest, "5", "2000-01-01");
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        // A node's height is not checked: with no typed height and a node there is nothing to
+        // check here (A6 shows the node's tip as is), so the check is only for typed values.
+        // The typed pair is the approval's chain reference at noon UTC.
+        assert_eq!(v.tip.unwrap().mediantime, noon(2000, 1, 1));
+    }
+
+    /// R-32 (A6, D7): one line at a time in the order H1, H2, H3, then C1 or the doubt question.
+    #[test]
+    fn moh_a6_one_line_order_h1_h2_h3_c1() {
+        let l = |h: &str, d: &str| check(Network::Main, h, d);
+        // H1 with H3 shows H1; H2 with H3 shows H2.
+        let v = l("92a", "14/12/2026");
+        assert_eq!((line(&v), v.text.as_str()), (Some(A6Line::H1), H1));
+        let v = l("0", "14/12/2026");
+        assert_eq!((line(&v), v.text.as_str()), (Some(A6Line::H2), H2));
+        // 92,700 is below mainnet's anchor, signet has none.
+        assert_eq!(line(&l("92,700", "2026-12-14")), Some(A6Line::H2));
+        // H3 with a misfit shows H3 and no C1 line.
+        let v = l("92700", "14/12/2026");
+        assert_eq!(line(&v), Some(A6Line::H2));
+        let v = check(Network::Signet, "92700", "14/12/2026");
+        assert_eq!((line(&v), v.text.as_str()), (Some(A6Line::H3), H3));
+        assert!(!v.approvable);
+        // Fixing the date shows the next that applies: C1.
+        let v = check(Network::Signet, "92700", "14 December 2026");
+        assert_eq!(line(&v), Some(A6Line::C1));
+        // "927 000" and "927,000" are accepted as heights, "92a" is not.
+        for h in ["927 000", "927,000", "927000"] {
+            assert_ne!(line(&l(h, "2026-12-14")), Some(A6Line::H1), "{h}");
+            assert_ne!(line(&l(h, "2026-12-14")), Some(A6Line::H2), "{h}");
+        }
+        // An empty field shows no line and keeps Approve disabled.
+        for (h, d) in [("", ""), ("", "2026-12-14"), ("977000", "")] {
+            let v = l(h, d);
+            assert!(!v.approvable, "{h:?} {d:?}");
+            assert!(v.line.is_none(), "{h:?} {d:?}: {:?}", v.line);
+        }
+        // C1's misfit with the doubt question: C1's line shows, and one press clears both.
+        let node = Tip {
+            blocks: 977_600,
+            mediantime: noon(2026, 11, 24),
+        };
+        let v = a6_check(Network::Main, "977,000", "2026-11-24", Some(node), false);
+        assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
+        assert!(!v.approvable);
+        let v = a6_check(Network::Main, "977,000", "2026-11-24", Some(node), true);
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        // The doubt question alone (a height that fits the checkpoint but not the node's tip).
+        let near = Tip {
+            blocks: 978_900,
+            mediantime: noon(2026, 12, 3),
+        };
+        let v = a6_check(Network::Main, "977,600", "2026-11-24", Some(near), false);
+        assert_eq!(line(&v), Some(A6Line::Doubt), "{v:?}");
+        assert!(v.text.contains("typing mistake"), "{}", v.text);
+        let v = a6_check(Network::Main, "977,600", "2026-11-24", Some(near), true);
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+    }
+}

@@ -7,7 +7,7 @@ use crate::common;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::by_label;
+use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::create_round::CreateHandle;
@@ -62,10 +62,13 @@ fn settle(app: &AppWindow) {
 
 /// The window over a Synced node, on the shell's Start screen.
 fn rig() -> (AppWindow, CreateHandle) {
+    rig_core(script())
+}
+
+fn rig_core(sc: ScriptedCore) -> (AppWindow, CreateHandle) {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
     common::quiet_settings();
-    let sc = script();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -313,7 +316,11 @@ fn scratch_dir(name: &str) -> std::path::PathBuf {
 
 /// Create at step 4 on the preselected route, over save services of `dir`.
 fn at_step_4_in(dir: &std::path::Path) -> (AppWindow, CreateHandle) {
-    let (app, create) = rig();
+    at_step_4_core(dir, script())
+}
+
+fn at_step_4_core(dir: &std::path::Path, sc: ScriptedCore) -> (AppWindow, CreateHandle) {
+    let (app, create) = rig_core(sc);
     create.set_services(services_in(dir));
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     settle(&app);
@@ -384,4 +391,139 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
         "the plan lands next to the file"
     );
     assert!(b.get_sitting_guide_open(), "the export went on");
+}
+
+/// Export on the preset route through the Save dialog (A5) up to A6's page.
+fn open_a6(app: &AppWindow) -> mr_gui::ui::CreateBridge<'_> {
+    use mr_gui::ui::SaveLoadBridge;
+    let b = app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    settle(app);
+    assert!(app.global::<SaveLoadBridge>().get_save_open());
+    app.global::<SaveLoadBridge>().invoke_save_press();
+    pump_saved(app);
+    settle(app);
+    assert!(b.get_sitting_guide_open(), "the approve page is open");
+    b
+}
+
+/// The label of the interactive element the one visible focus ring surrounds.
+fn focus_label(app: &AppWindow) -> Option<String> {
+    let nodes = common::dump(app);
+    let &(x, y, w, h) = common::focus_rings(app).first()?;
+    nodes
+        .into_iter()
+        .filter(|n| common::INTERACTIVE.contains(&n.role))
+        .filter(|n| {
+            n.x >= x - 1.0 && n.y >= y - 1.0 && n.x + n.w <= x + w + 1.0 && n.y + n.h <= y + h + 1.0
+        })
+        .min_by(|a, b| {
+            let gap = |n: &common::Node| {
+                (n.x - x).abs() + (n.y - y).abs() + (n.w - w).abs() + (n.h - h).abs()
+            };
+            gap(a).total_cmp(&gap(b))
+        })
+        .map(|n| n.label)
+}
+
+/// R-6 (A6): a synced node's tip shows as "Today: block <height>, <date>. From your Bitcoin
+/// node." in the page's largest text; no ten-digit number is on the page, and no field asks.
+#[test]
+fn moh_a6_approval_shows_node_tip_as_date() {
+    let dir = scratch_dir("a6_node");
+    let (app, _create) = at_step_4_in(&dir);
+    let b = open_a6(&app);
+    assert!(b.get_a6_route() && b.get_a6_node());
+    assert_eq!(
+        b.get_a6_first_line().as_str(),
+        "Today: block 324,700, 3 October 2026. From your Bitcoin node."
+    );
+    let items = common::text_items(app.window());
+    let first = items
+        .iter()
+        .find(|t| t.text == b.get_a6_first_line().as_str())
+        .expect("the first line is on screen");
+    assert!(
+        items
+            .iter()
+            .all(|t| t.size.unwrap_or(0.0) <= first.size.unwrap_or(0.0)),
+        "the first line is the page's largest text"
+    );
+    for t in &items {
+        let mut run = 0;
+        for c in t.text.chars() {
+            run = if c.is_ascii_digit() { run + 1 } else { 0 };
+            assert!(run < 10, "a ten-digit number on the page: {}", t.text);
+        }
+    }
+    assert!(!has_label(&app, "Today's block height"), "no field asks");
+    assert!(!has_label(&app, "Median block time (Unix seconds)"));
+    assert!(b.get_a6_approvable());
+    assert_eq!(
+        b.get_a6_instruction().as_str(),
+        "Approve to start the sitting. The heir's lock is checked against this block height."
+    );
+}
+
+/// R-7 (A6, STOP-1 (a)): with no synced node the page asks "Today's block height" (empty, with
+/// the focus) and "Today's date" (prefilled); Approve is disabled until the height is typed;
+/// H1 for "92a", H2 for 0, H3 for "14/12/2026"; "927 000" and "927,000" are accepted.
+#[test]
+fn moh_a6_no_node_asks_height_only() {
+    let dir = scratch_dir("a6_nonode");
+    let sc = script();
+    let (app, _create) = at_step_4_core(&dir, sc.clone());
+    // The node falls back to initial block download: no synced node.
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    assert_ne!(app.global::<NodeBridge>().get_state_name(), "Synced");
+    let b = open_a6(&app);
+    assert!(b.get_a6_route() && !b.get_a6_node());
+    assert_eq!(
+        b.get_a6_instruction().as_str(),
+        "Type today's block height from a source you trust. The heir's lock is checked against it."
+    );
+    assert!(has_label(&app, "Today's block height"));
+    assert!(
+        !has_label(&app, "Median block time (Unix seconds)"),
+        "no Unix seconds"
+    );
+    assert_eq!(b.get_a6_height().as_str(), "", "the height is empty");
+    let today = chrono::Utc::now().date_naive();
+    let shown = chrono::NaiveDate::parse_from_str(b.get_a6_date().as_str(), "%Y-%m-%d")
+        .expect("the date is prefilled as YYYY-MM-DD");
+    assert!((shown - today).num_days().abs() <= 1, "{shown} vs {today}");
+    assert_eq!(focus_label(&app).as_deref(), Some("Today's block height"));
+    assert!(!b.get_a6_approvable(), "Approve waits for the height");
+    let type_in = |h: &str, d: &str| {
+        b.set_a6_height(h.into());
+        b.set_a6_date(d.into());
+        b.invoke_a6_edited();
+    };
+    use refugium_view::create::approve::{H1, H2, H3};
+    type_in("92a", "2026-12-14");
+    assert_eq!(b.get_a6_line().as_str(), H1);
+    assert!(!b.get_a6_approvable());
+    type_in("0", "2026-12-14");
+    assert_eq!(b.get_a6_line().as_str(), H2);
+    type_in("92,700", "2026-12-14");
+    assert_eq!(
+        b.get_a6_line().as_str(),
+        H2,
+        "92,700 is below a mainnet anchor"
+    );
+    type_in("927000", "14/12/2026");
+    assert_eq!(b.get_a6_line().as_str(), H3);
+    for h in ["927 000", "927,000"] {
+        type_in(h, "2026-12-14");
+        assert_ne!(b.get_a6_line().as_str(), H1, "{h}");
+        assert_ne!(b.get_a6_line().as_str(), H2, "{h}");
+    }
 }

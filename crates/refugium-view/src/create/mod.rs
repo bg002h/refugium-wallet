@@ -23,6 +23,7 @@
 //! `gui-d23-3-provisional-stops` and `gui-d23-2-provisional-stops` record
 //! Brian's rulings.
 
+pub mod approve;
 mod backups;
 pub mod cards;
 mod draft;

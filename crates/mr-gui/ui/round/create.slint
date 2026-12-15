@@ -650,6 +650,23 @@ export global CreateBridge {
     callback answer-backup-check(bool);
     callback review-offline(string,string);
     callback approve-offline();
+    // MOH A6: the approve page of a preset route (it replaces the guide's height and time fields).
+    in property <bool> a6-route;
+    // A synced node's tip is shown as the first line; otherwise the two fields ask.
+    in property <bool> a6-node;
+    in property <string> a6-first-line;
+    in-out property <string> a6-height;
+    in-out property <string> a6-date;
+    // The one line shown (H1 to H3, C1 or the doubt question) and its More.
+    in property <string> a6-line;
+    in property <string> a6-line-more;
+    in property <bool> a6-confirmable;
+    in property <bool> a6-approvable;
+    in property <string> a6-instruction;
+    in property <string> a6-more;
+    callback a6-edited();
+    callback a6-confirm();
+    callback a6-approve();
     in property <bool> offline-return;
     in property <bool> wallet-sitting;
     // The Open walk (spec 3.3.2 to 3.3.7): shown at step 6 once a result is imported.
