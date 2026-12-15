@@ -383,11 +383,7 @@ os.execvp("tmux", ["tmux", "-S", str(work/"tmux"), "-f", "/dev/null", "new-sessi
         assert found[0].do_action(0)
         time.sleep(0.3)
 
-    def begin(self, *, heir_height=None):
-        if heir_height is not None:
-            # The owner-heir preset passes step 3 by and its lock is fixed (A3): the mature drill
-            # has no editor for the heir's lock on this route. Open question in the report.
-            raise RuntimeError("the mature drill cannot set the heir's lock on the owner-heir route (A3 passes step 3 by)")
+    def begin(self):
         self.wait(
             lambda: (
                 self.find("Create a Refugium", ("button",))

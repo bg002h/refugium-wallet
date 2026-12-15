@@ -657,16 +657,12 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     xvfb, xdotool, xenv = start_x(work, env, cleanup)
     from offline_sitting_gui import Desktop
 
-    # The mature drill runs on a private regtest chain whose heir lock is GUI_HEIGHT; the signet
-    # drill (--visible-wallet) and the other journeys keep signet and the preset's own lock.
+    # The mature drill runs on a private regtest chain. The owner-heir preset fixes the heir's
+    # lock at block 1,260,000 (A3 passes step 3 by): the drill takes it as Brian does and its
+    # spending restore climbs to it (visible_wallet_journey.Core.mine).
     network = "regtest" if mature else "signet"
     window = Desktop(work, binaries, xenv, xdotool, cleanup, network=network)
-    if mature:
-        from visible_wallet_journey import kit_spend
-
-        window.begin(heir_height=kit_spend.GUI_HEIGHT)
-    else:
-        window.begin()
+    window.begin()
     (approval,) = work.glob("refugium-approval-*.json")
     doc = json.loads(approval.read_text())
     assert doc["network"] == network and doc["format"] == "refugium-offline-sitting-2"

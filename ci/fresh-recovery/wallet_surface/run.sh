@@ -167,6 +167,8 @@ case ${1:-all} in
         exit "$rc" ;;
     --visible-wallet-mature-only)
         rc=0
+        # The climb to the preset's lock holds Core's clock (scripts/test_mature_climb.py).
+        python3 -B "$wallet/scripts/test_mature_climb.py" || exit 1
         visible_wallet_journey --visible-wallet-mature visible-mature.log || rc=$?
         # The journey's own PASS lines are not enough: both holders' EVIDENCE lines must be there.
         if ((rc == 0)); then

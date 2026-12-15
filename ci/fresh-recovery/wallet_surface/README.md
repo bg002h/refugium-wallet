@@ -36,8 +36,11 @@ The test exercises one additional 1,000-address window. An empty window can also
 
 Fresh-recovery's nightly `wallet` surface builds the debug GUI and its finalizer with the
 test-only `test-regtest` feature. The normal GUI still rejects `--network regtest`.
-The driver edits the Owner and heir deadline in the running application to
-33,000 blocks, beyond the initial 180-day deposit lead. An unexpected lock
+The driver takes the Owner and heir preset as Brian does: its heir lock is fixed at
+block 1,260,000 (A3 passes step 3 by). The spending restore's private chain climbs to
+that block in about two minutes, holding Core's clock at the later of the wall clock and
+the tip (`setmocktime`), and a restart of the climbed chain starts on that clock
+(`-mocktime`); `scripts/test_mature_climb.py` tests both. An unexpected lock
 warning stops this drill. The separate personal-kit drill keeps its default
 preset and tests early rejection. The GUI backup journey keeps the signet run
 (`--visible-wallet`).

@@ -116,16 +116,30 @@ class Core:
             return
         while count > 0:
             n = min(count, 2048)
+            # Each block must be later than the median of the 11 before it, so a fast climb runs
+            # one second ahead per six blocks, and Core refuses a block more than two hours past
+            # its clock (time-too-new; at block 43,219 of an unmocked climb). Before each batch set
+            # the node's clock to the later of the wall clock and the tip (never back: a clock
+            # at an old tip dates the chain to 2011): a batch runs at most 342 seconds past it.
+            self.rpc("setmocktime", max(int(time.time()), self.rpc("getblockchaininfo")["time"]))
             hashes = self.rpc("generatetodescriptor", n, desc)
             if len(hashes) != n:
                 raise RuntimeError("incomplete regtest block batch")
             count -= n
+        # The tip is now about 58 hours past the wall clock at 1,260,000 blocks: a restart keeps
+        # this clock (node(resume=True)), else Core refuses its own tip as from the future.
+        (self.dir / MOCKTIME).write_text(str(self.rpc("getblockchaininfo")["time"]))
+
+
+# The node clock a mature climb ended on (Core.mine), kept in the chain's own directory.
+MOCKTIME = "drill-mocktime"
 
 
 @contextmanager
 def node(directory, resume=False, mature=False):
     directory.mkdir(exist_ok=resume)
     core = Core(directory, mature)
+    clock = directory / MOCKTIME
     proc = subprocess.Popen(
         [
             core.bin / "bitcoind",
@@ -136,6 +150,8 @@ def node(directory, resume=False, mature=False):
                     # (kit_spend.py's node, the same comment): keep normal validation
                     # throughout the climb to the heir's lock.
                     "-checkblockindex=0",
+                    # A resumed climbed chain starts on the clock its climb ended on.
+                    *([f"-mocktime={clock.read_text()}"] if resume and clock.is_file() else []),
                 ]
                 if mature
                 else ["-signetchallenge=51"]
