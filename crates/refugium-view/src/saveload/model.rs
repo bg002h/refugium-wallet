@@ -1306,7 +1306,11 @@ impl SaveSession {
                 if same_card {
                     let inputs = records
                         .into_iter()
-                        .filter(|r| r.kind == KIND_PLATE || r.kind == KIND_SEAT_CHECK)
+                        .filter(|r| {
+                            r.kind == KIND_PLATE
+                                || r.kind == KIND_SEAT_CHECK
+                                || r.kind == super::format::KIND_WALLET_STATE
+                        })
                         .collect();
                     Some((Action::SaveInputs(id), plain, inputs))
                 } else {

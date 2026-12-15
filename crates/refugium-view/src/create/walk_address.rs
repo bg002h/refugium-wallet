@@ -45,18 +45,19 @@ pub struct WalkAddressCall {
 }
 
 impl WalkAddressCall {
-    /// A restored wallet's job: refuge 0 at epoch 0 over its own inputs (MOH R5, W4).
+    /// A restored wallet's job: refuge 0 at R5's epoch `epoch` over its own inputs (MOH R5, W4).
     pub(crate) fn for_wallet(
         ticket: Ticket,
         inputs: Inputs,
         name: String,
         generation: u64,
+        epoch: u64,
     ) -> WalkAddressCall {
         WalkAddressCall {
             ticket,
             inputs,
             k: 0,
-            e: 0,
+            e: epoch,
             name,
             generation,
             digest: String::new(),

@@ -103,6 +103,8 @@ pub struct W1gRow {
 pub struct DeviceSetup {
     seats: Vec<DeviceSeat>,
     network: String,
+    /// The epoch whose lock, registration and first address R5 uses (spec 5.3 R5).
+    epoch: u64,
 }
 
 impl DeviceSetup {
@@ -111,6 +113,14 @@ impl DeviceSetup {
     /// a fingerprint on the card. Any other card keeps today's device walk (spec R5).
     #[must_use]
     pub fn from_card(card: &[String], network: &str) -> Option<DeviceSetup> {
+        Self::from_card_at(card, network, 0)
+    }
+
+    /// The setup at epoch `epoch` (spec 5.3 R5: the deposit epoch d(0)): the template is told
+    /// from member (0, 0), as [`Self::from_card`] tells it, and seat @1's lock is member
+    /// (`epoch`, 0)'s.
+    #[must_use]
+    pub fn from_card_at(card: &[String], network: &str, epoch: u64) -> Option<DeviceSetup> {
         let codec = super::session_network();
         let card = mr_codec::app::common::read_card(card, codec).ok()?;
         if card.seat_letters.len() != 2 {
@@ -126,6 +136,24 @@ impl DeviceSetup {
         let text = mr_codec::describe::template_text(card.walk());
         let (at0, at1) = (text.find("@0")?, text.find("@1")?);
         if at0 > at1 || text.matches("after(").count() != 1 {
+            return None;
+        }
+        // SPEC R5: only the owner-heir and owner-heir-tr templates, at any lock (rw#327 I3).
+        let (head, tail) = text.split_once("after(")?;
+        let (_, rest) = tail.split_once(')')?;
+        let norm = format!("{head}after(1260000){rest}");
+        if !mr_codec::app::create::TEMPLATE_PRESETS[..2]
+            .iter()
+            .any(|(_, t, _)| *t == norm)
+        {
+            return None;
+        }
+        // Seat @1's lock is the bound epoch's (spec 5.3 R5), not epoch 0's.
+        let at = card.evaluator().member(epoch, 0).ok()?;
+        let [lock] = at.locks.as_slice() else {
+            return None;
+        };
+        if lock.kind != mr_codec::tree::AbsKind::Height || !lock.in_range || lock.value < 0 {
             return None;
         }
         let fps = card.descriptor().tlv.fingerprints.as_ref()?;
@@ -147,7 +175,14 @@ impl DeviceSetup {
         Some(DeviceSetup {
             seats,
             network: network.to_owned(),
+            epoch,
         })
+    }
+
+    /// The epoch R5 uses: W3's lock line, W3's registration file and W4's address.
+    #[must_use]
+    pub fn epoch(&self) -> u64 {
+        self.epoch
     }
 
     /// The card's seats.
@@ -378,21 +413,57 @@ impl RestoreModel {
         if self.held() {
             return None;
         }
-        DeviceSetup::from_card(
+        DeviceSetup::from_card_at(
             &self.card_values(),
-            refugium_node::node::Network::session().chain(),
+            // mr-sitting's own spelling (testnet4 is `testnet`), rw#327 I1.
+            super::session_network().as_str(),
+            self.device_epoch()?,
         )
     }
 
-    // RED STUB (rw#327 I2): removed by the GREEN commit, which adds the real methods.
-    /// R5's epoch; the stub knows none.
+    /// R5's epoch (spec 5.3): d(0), the deposit epoch, as Receive reads it (mr's first
+    /// receivable epoch of refuge 0 at the 180-day lead, at the session tip); `None` before a
+    /// session tip, or when mr answers none or refuses.
     #[must_use]
     pub fn device_epoch(&self) -> Option<u64> {
-        None
+        self.device_epoch.as_ref().and_then(|(_, _, e)| *e)
     }
 
-    /// Read R5's epoch again; the stub reads nothing.
-    pub fn device_epoch_refresh(&mut self, _node: &refugium_node::node::Node) {}
+    /// Read R5's epoch again when the session tip or the card changed since the last read (spec
+    /// 5.3 R5: R5 is built again when its epoch changes). Without a session tip the held value
+    /// stays.
+    pub fn device_epoch_refresh(&mut self, node: &refugium_node::node::Node) {
+        let Some(tip) = node.session_tip() else {
+            return;
+        };
+        let card = self.card_values();
+        if self
+            .device_epoch
+            .as_ref()
+            .is_some_and(|(t, c, _)| *t == tip && *c == card)
+        {
+            return;
+        }
+        let strings = card.clone();
+        let read = move || match crate::balance::first_epoch(
+            &strings,
+            0,
+            crate::epoch::LEAD_DAYS,
+            super::session_network(),
+            tip,
+            &crate::balance::RealAddressApi,
+        ) {
+            crate::balance::FirstEpoch::Epoch(e) => Some(e),
+            _ => None,
+        };
+        let e = std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(read)
+            .ok()
+            .and_then(|h| h.join().ok())
+            .flatten();
+        self.device_epoch = Some((tip, card, e));
+    }
 
     fn state_seat(&self, letter: char) -> Option<&serde_json::Value> {
         self.wallet_state.as_ref()?.seats.iter().find(|s| {
@@ -403,9 +474,16 @@ impl RestoreModel {
     /// Whether the seat of `letter` is counted: W4 matched for it on this computer.
     #[must_use]
     pub fn device_counted(&self, letter: char) -> bool {
-        self.state_seat(letter)
-            .and_then(|s| s.get("address_at"))
-            .is_some_and(|d| d.is_string())
+        let Some(s) = self.state_seat(letter) else {
+            return false;
+        };
+        // W-31's rule counts at the current epoch (spec 5.3 R5): W4 matched at R5's epoch. An
+        // entry with no "epoch" was written while R5 bound epoch 0.
+        let at = s.get("epoch").map_or(Some(0), serde_json::Value::as_u64);
+        s.get("address_at")
+            .is_some_and(serde_json::Value::is_string)
+            && at.is_some()
+            && at == self.device_epoch()
     }
 
     /// The dates of the seat of `letter`: `fp_at`, `registered_at`, `address_at`.
@@ -436,6 +514,9 @@ impl RestoreModel {
             })
         });
         entry[key] = serde_json::Value::String(iso(now));
+        if key == "address_at" {
+            entry["epoch"] = serde_json::json!(setup.epoch());
+        }
         match pos {
             Some(p) => state.seats[p] = entry,
             None => state.seats.push(entry),
@@ -687,6 +768,7 @@ impl RestoreModel {
             .session_tip()
             .ok_or_else(|| crate::create::walk_address::OP_ADDR_NO_NODE.to_owned())?;
         let inputs = self.inputs().ok_or_else(String::new)?;
+        let epoch = self.device_setup().ok_or_else(String::new)?.epoch();
         let name = self.device_name(node);
         let height = u32::try_from(tip.blocks).map_err(|_| "the tip is out of range".to_owned())?;
         let time =
@@ -694,7 +776,7 @@ impl RestoreModel {
         let build = move || {
             let req = MemberRequest {
                 card: inputs.card.clone(),
-                epoch: 0,
+                epoch,
                 shape: None,
                 slot: 0,
                 keys: KeyRequest {
@@ -775,6 +857,7 @@ impl RestoreModel {
             return None;
         }
         let inputs = self.inputs()?;
+        let epoch = self.device_setup()?.epoch();
         let name = self.device_name(node);
         let ticket = node
             .begin_job_as(
@@ -787,6 +870,7 @@ impl RestoreModel {
             inputs,
             name,
             self.generation,
+            epoch,
         ))
     }
 
