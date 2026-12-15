@@ -567,17 +567,6 @@ fn moh_a10_marks_and_added_kits_saved() {
     assert_eq!(KitsStatus::from_bytes(&held.data), Some(after));
 }
 
-/// The result's inventory values, by value.
-fn inventory_values(packet: &Value) -> Vec<String> {
-    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
-    inv[1]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t[2].as_str().unwrap().to_owned())
-        .collect()
-}
-
 fn labels(p: &refugium_view::create::k1::Page) -> Vec<String> {
     p.codes.iter().map(|c| c.heading()).collect()
 }
@@ -662,7 +651,7 @@ fn moh_inventory_lists_secret_backups_only() {
 /// R-9: every string on the page equals the accepted result's.
 #[test]
 fn moh_k1_public_page_strings_equal_result() {
-    let (m, packet, _l) = accepted(
+    let (m, _packet, _l) = accepted(
         1_700_000_000,
         Tip {
             blocks: 301_234,
@@ -673,28 +662,26 @@ fn moh_k1_public_page_strings_equal_result() {
     let kit = m.kits_rows()[0].id.clone();
     let page = m.k1_page(&kit).unwrap();
     let src = m.finish_source().unwrap();
-    let inv = inventory_values(&packet);
+    // SPEC D5: the public items are the GUI's, not the result's; they equal `finish_source` only.
     for c in page
         .codes
         .iter()
         .filter(|c| c.label.starts_with("Wallet card"))
     {
         assert!(src.card.contains(&c.text));
-        assert!(
-            inv.contains(&c.text),
-            "the card string is the result's: {}",
-            c.text
-        );
     }
+    let held = refugium_view::create::finish::held_inputs(&src).unwrap();
+    let plates = held.plates.join(" ");
     for c in page
         .codes
         .iter()
         .filter(|c| c.label.starts_with("Key plate"))
     {
         assert!(
-            inv.iter()
-                .any(|v| v.split_whitespace().any(|p| p == c.text) || *v == c.text),
-            "a plate part is the result's: {}",
+            plates
+                .split_whitespace()
+                .any(|p| p == c.text || p.split_once('=').is_some_and(|(_, v)| v == c.text)),
+            "a plate part is the finish source's: {}",
             c.text
         );
     }

@@ -326,6 +326,7 @@ impl CreateModel {
             words_qr: _,
             letter_moved: _,
             sitting: _,
+            approved_owner_heir: _,
         } = self;
         let mut v = json!({
             "schema": SCHEMA,

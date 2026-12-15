@@ -273,6 +273,13 @@ fn utc(secs: u64) -> String {
         )
 }
 
+/// Whether an approval's policy has the line `preset owner-heir` (MOH item 8, SPEC D5).
+pub(in crate::create) fn policy_has_owner_heir(approval: &Value) -> bool {
+    approval["policy"]
+        .as_str()
+        .is_some_and(|p| p.lines().any(|l| l.trim() == "preset owner-heir"))
+}
+
 /// The absolute locks (`after(N)`) of a policy text, in the order they appear. A `preset NAME`
 /// line holds its locks in the named preset's template, so that is read too.
 fn absolute_locks(policy: &str) -> Vec<u64> {
@@ -746,6 +753,7 @@ impl CreateModel {
         if !m.from_draft(draft.to_string().as_bytes()) {
             return Err(INVALID.into());
         }
+        m.approved_owner_heir = policy_has_owner_heir(a);
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
         if !same_approval(&m.approval_value(&r, bytes)?, a) {

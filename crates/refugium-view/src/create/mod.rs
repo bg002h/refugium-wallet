@@ -698,6 +698,9 @@ pub struct CreateModel {
     next_id: u32,
     seats: Vec<Option<char>>,
     sibling: bool,
+    /// MOH item 8: the finalizer's approval policy has the line `preset owner-heir` (the GUI's
+    /// model reads it from its retained approval instead).
+    approved_owner_heir: bool,
     cleared: Option<ClearedNotice>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
@@ -820,6 +823,7 @@ impl CreateModel {
             next_id: 1,
             seats: Vec::new(),
             sibling: false,
+            approved_owner_heir: false,
             cleared: None,
             key_ids: Vec::new(),
             keys_by_hand: false,
