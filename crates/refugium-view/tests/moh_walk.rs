@@ -380,3 +380,33 @@ fn moh_w_unix_1_sweep_texts_show_dates() {
     assert!(FIRST_ADDRESS_TOO_CLOSE.contains("<date>"));
     assert!(!FIRST_ADDRESS_TOO_CLOSE.contains("median time"));
 }
+
+/// R-75 (W-DASH-1, rewalk 1 fold, review walkfix1 s1 I1 and s2 I1): the wallet Create's finish
+/// holds is an owner-heir wallet too (its dashboard has no view switcher); a restored one and a
+/// held one answer alike, and a held card of another shape is not one.
+#[test]
+fn moh_w_dash_1_held_owner_heir_wallet_is_owner_heir() {
+    use refugium_node::node::Network;
+    use refugium_view::restore::{HeldInputs, RestoreModel};
+    let _ = Network::signet().bind_session();
+    let held = |card: &str| {
+        let mut m = RestoreModel::new();
+        m.hold(HeldInputs {
+            card: vec![card.to_owned()],
+            digest: String::new(),
+            plates: vec![],
+            seat_checks: vec![],
+            born: None,
+        });
+        assert!(m.held());
+        m
+    };
+    assert!(held(RCARD).is_owner_heir(), "a held owner-heir wallet");
+    let mut restored = RestoreModel::new();
+    let _ = restored.edit_card(RCARD);
+    assert!(!restored.held() && restored.is_owner_heir());
+    assert!(
+        held(RCARD).device_setup().is_none(),
+        "a held wallet has no device setup (its own held() exclusion stays)"
+    );
+}

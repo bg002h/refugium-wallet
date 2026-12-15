@@ -407,12 +407,11 @@ fn iso(now: u64) -> String {
 
 impl RestoreModel {
     /// Whether the open wallet's card is an owner-heir card (rewalk 1, W-DASH-1: its dashboard
-    /// has no view switcher). Not a wallet Create's finish holds.
+    /// has no view switcher). A wallet Create's finish holds counts too: the card's shape
+    /// decides, not how the wallet came to be open (review walkfix1 s1 I1).
     #[must_use]
     pub fn is_owner_heir(&self) -> bool {
-        !self.held()
-            && DeviceSetup::from_card(&self.card_values(), super::session_network().as_str())
-                .is_some()
+        DeviceSetup::from_card(&self.card_values(), super::session_network().as_str()).is_some()
     }
 
     /// The wallet's device setup: only a restored owner-heir wallet has one (not a wallet

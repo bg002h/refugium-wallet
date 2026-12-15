@@ -2899,6 +2899,29 @@ pub(crate) fn preset_at_check_with(
     ),
     String,
 > {
+    let (Rig { app, create, .. }, path, guards) = preset_at_check_rig(device_b)?;
+    Ok((app, create, path, guards))
+}
+
+/// [`imported_preset`] with the window's Restore handle and scripted Core too (rewalk 1 fold:
+/// the rows that finish the Create to Watching).
+pub(crate) fn imported_preset_with_core() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    mr_gui::restore_round::RestoreHandle,
+    ScriptedCore,
+    Box<dyn std::any::Any>,
+) {
+    let (r, _path, guards) = preset_at_check_rig("later").expect("the result is read");
+    let b = r.app.global::<CreateBridge>();
+    common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (r.app, r.create, r.restore, r.sc, guards)
+}
+
+/// The rig of [`preset_at_check_with`].
+fn preset_at_check_rig(device_b: &str) -> Result<(Rig, PathBuf, Box<dyn std::any::Any>), String> {
     let (r, d, stubs) = preset_rig();
     r.create.hold_finish(&r.app, true);
     let b = r.app.global::<CreateBridge>();
@@ -2920,8 +2943,7 @@ pub(crate) fn preset_at_check_with(
     }
     settle(&r.app);
     let path = sf.0.join("w2-test.refugium");
-    let Rig { app, create, .. } = r;
-    Ok((app, create, path, Box::new((d, stubs, sf))))
+    Ok((r, path, Box::new((d, stubs, sf))))
 }
 
 /// A preset route whose sitting result was delivered on this computer (mr-sitting's mark sits in

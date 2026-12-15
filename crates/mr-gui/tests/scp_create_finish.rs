@@ -1491,3 +1491,59 @@ fn c3e_g5_8_finish_back_open_inline() {
         .count();
     assert_eq!(opens, 1, "narrow: one Open your Refugium button");
 }
+
+/// R-76 (W-DASH-1, rewalk 1 fold, review walkfix1 s1 I1 and s2 I1): an owner-heir Create (the
+/// MOH route) finished to Watching opens a dashboard with one view: Theme.owner-heir is set and
+/// no Map, Cards, Register, Guided or "Dashboard view" label is drawn.
+#[cfg(unix)]
+#[test]
+fn moh_w_dash_1_finished_owner_heir_create_opens_a_one_view_dashboard() {
+    use refugium_node::node::Tip;
+    use refugium_view::restore::RestoreModel;
+    let (app, create, restore, sc, _guards) = crate::w2_sitting_wiring::imported_preset_with_core();
+    let source = create
+        .with_model(&app, |m| m.finish_source())
+        .expect("the import made the card");
+    let held = refugium_view::create::finish::held_inputs(&source).expect("the plates");
+    let mut probe = RestoreModel::new();
+    probe.hold(held);
+    let req = probe
+        .export_request(Tip {
+            blocks: 324_700,
+            mediantime: TIP_TIME,
+        })
+        .expect("the finish's export request");
+    let descs: Vec<serde_json::Value> = std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let mut io = mr_codec::api::ScriptedIo::new("");
+            mr_codec::api::export(req, MrNetwork::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+    let rn = format!("watch-{}", &source.set_id[..8]);
+    script_check_and_run(&sc, &rn, &descs);
+    script_read(&sc, &rn, &descs);
+    create.hold_finish(&app, false);
+    pump_until(&app, "the ready note", |a| {
+        idle(a) && has_label(a, "Your Refugium is ready")
+    });
+    assert!(restore.with_model(|m| m.held()), "the finish holds the wallet");
+    press(&app, "Open your Refugium");
+    pump_until(&app, "the dashboard", |a| route(a) == Route::Dashboard);
+    pump_until(&app, "the read", |a| idle(a) && has_label(a, "Confirmed"));
+    assert!(
+        app.global::<mr_gui::ui::Theme>().get_owner_heir(),
+        "the dashboard Create opens is the owner-heir one"
+    );
+    for label in ["Map", "Cards", "Register", "Guided", "Dashboard view"] {
+        assert!(!has_label(&app, label), "{label:?} is drawn on the dashboard");
+    }
+}
