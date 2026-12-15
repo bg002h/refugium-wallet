@@ -325,6 +325,20 @@ fn json_of(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
 }
 
+/// R-27 (E17, E18, review rw#326 s1 I2): a 2-of-3-and-heir wallet has no kits record and no
+/// Receive gate: no E18 or E17 line, no `0x0011` in its file.
+#[test]
+fn moh_e18_other_presets_have_no_receive_gate() {
+    let m = accepted_other_preset("2of3-heir");
+    assert!(!m.e18_holds(), "no E18");
+    assert_eq!(m.kit_page_line(), None, "no E17 or E18 line");
+    let (_, records) = items::setup_records(&m).expect("a minted setup");
+    assert!(
+        records.iter().all(|r| r.kind != KIND_BACKUP_STATUS),
+        "no kits record in the file"
+    );
+}
+
 /// R-36 (spec W-32, A8 and E-MOH-10): the `0x0011` record is written at A8 from the accepted
 /// receipt: a `seed` item and the `device` values give its backups, copies, statuses and kits;
 /// the file keeps the same record after a reopen.
@@ -743,14 +757,9 @@ fn moh_k1_public_page_strings_equal_result() {
     }
     assert_eq!(page.set_id, src.set_id);
     assert_eq!(page.wallet_name, "Ann and Ben");
-    assert_eq!(
-        page.kit_title,
-        m.kits_rows()
-            .iter()
-            .find(|r| r.id == kit)
-            .map(|_| page.kit_title.clone())
-            .unwrap()
-    );
+    // The page's title is the kit's own title (review rw#326 s2 I1: it was compared with itself).
+    assert_eq!(Some(page.kit_title.clone()), m.kit_title(&kit));
+    assert!(!page.kit_title.is_empty());
     // The HTML carries each string once, escaped, and no script.
     let html = page.html(&|s| Some(format!("<svg data-for=\"{}\"/>", s.len())));
     for c in &page.codes {

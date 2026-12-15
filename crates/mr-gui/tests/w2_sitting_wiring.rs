@@ -578,14 +578,13 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     assert_ne!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
 }
 
-/// A preset route (2-of-3 and heir) with a save file open and a sitting folder chosen.
+/// A preset route (the owner-heir preset, the MOH route) with a save file open and a sitting folder chosen.
 fn preset_rig() -> (Rig, TempDir, TempDir) {
     let r = rig();
     r.create.set_api(Arc::new(refugium_view::create::RealApi));
     r.create.with_model(&r.app, |m| {
-        m.start_toggle_preset("2of3-heir")
+        m.start_toggle_preset("owner-heir")
             .expect("the preset is added");
-        common::grow_non_cosigners(m);
     });
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);

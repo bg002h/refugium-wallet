@@ -871,7 +871,9 @@ impl Walk {
     pub fn seed_instruction(&self, screen: SeedScreen) -> String {
         match screen {
             SeedScreen::Load(l) => {
-                if self.input.skip {
+                // A brought seed has no backup page from the sitting: today's W1 text stays
+                // (review rw#326 s1 I3; decision W7-1 is reversed for that case).
+                if self.input.skip || self.seed(l).is_some_and(|s| s.brought) {
                     return self.seed_text(screen);
                 }
                 if self.own_page(l) {
@@ -920,7 +922,9 @@ impl Walk {
     /// W3 (RW-18), and for W4 only the line E18 adds.
     pub fn seed_more(&self, screen: SeedScreen) -> Option<String> {
         match screen {
-            SeedScreen::Load(_) if self.input.skip => None,
+            SeedScreen::Load(l) if self.input.skip || self.seed(l).is_some_and(|s| s.brought) => {
+                None
+            }
             SeedScreen::Load(_) => Some(self.seed_text(screen)),
             SeedScreen::Addr(..) => self
                 .receive_gated

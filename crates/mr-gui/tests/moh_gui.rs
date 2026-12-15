@@ -883,6 +883,46 @@ fn moh_a9_rows_per_seed() {
     );
 }
 
+/// P-W10 (E18, review rw#326 s1 I1): while no kit page is made and checked, W4 (the address the
+/// device shows) carries "Do not send coins here until a kit page is made and checked." under
+/// its text; the line is not on the earlier screens.
+#[test]
+fn moh_w4_more_says_not_to_send_while_e18_holds() {
+    const LINE: &str = "Do not send coins here until a kit page is made and checked.";
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let b = app.global::<CreateBridge>();
+    let rows = walk_row_texts(&app);
+    let row = rows
+        .iter()
+        .position(|r| r.0.ends_with(": loaded in the sitting"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    b.invoke_walk_press(i32::try_from(row).unwrap(), 0);
+    settle(&app);
+    // The seed's screens: fingerprint (It matches), registration (Done), then W4, the first
+    // address of the refuge (its text is the "address missing" one with no node read, but W4's
+    // More is E18's line all the same).
+    for label in ["It matches", "Done"] {
+        let at = b
+            .get_walk_buttons()
+            .iter()
+            .position(|s| s.as_str() == label)
+            .unwrap_or_else(|| {
+                panic!(
+                    "no {label}: {:?}",
+                    b.get_walk_buttons().iter().collect::<Vec<_>>()
+                )
+            });
+        b.invoke_walk_press(-1, i32::try_from(at).unwrap());
+        settle(&app);
+    }
+    assert_eq!(
+        b.get_walk_more().as_str(),
+        LINE,
+        "W4's More while E18 holds"
+    );
+}
+
 /// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
 /// B's backup when it has one; a `seed` item for a seed whose device is not `later` is RF-G4.
 #[test]
@@ -1133,14 +1173,18 @@ fn moh_k3_packed_checkbox() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
     let b = app.global::<CreateBridge>();
     let boxes = |app: &AppWindow| -> Vec<ElementHandle> {
-        ["Packed", "Sealed"]
+        ["Sealed", "Packed"]
             .into_iter()
             .flat_map(|l| ElementHandle::find_by_accessible_label(app, l))
             .collect()
     };
     // K3: the box sits under the kit's instruction line.
     let first_line = create.with_model(&app, |m| m.k3_lines(&m.kits_rows()[0].id)[0].clone());
-    assert!(first_line.ends_with("and keep it safe."), "{first_line}");
+    // The owner-heir kit 0 is the sealed one: its page goes in the tamper-evident bag.
+    assert!(
+        first_line.starts_with("Seal this page in the tamper-evident bag"),
+        "{first_line}"
+    );
     assert!(
         b.get_kits_rows()
             .row_data(0)
@@ -1170,7 +1214,8 @@ fn moh_k3_packed_checkbox() {
     assert_eq!(public, "made", "Packed never changes the check");
     assert_eq!(
         b.get_kits_rows().row_data(0).unwrap().packed_label.as_str(),
-        "Packed"
+        "Sealed",
+        "the sealed kit's box"
     );
     boxes(&app).remove(0).invoke_accessible_default_action();
     settle(&app);
@@ -1186,23 +1231,15 @@ fn moh_k3_packed_checkbox() {
 fn moh_p_k3_passphrase_and_instruction_lines() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
     let b = app.global::<CreateBridge>();
-    // A grown seed and a drawn one, found from the fixture's approval.
-    let (grown, drawn) = create.with_model(&app, |m| {
-        let g = m.grown_letters();
+    // On the owner-heir fixture no grown seed can carry a passphrase (review rw#326 s1 M6, filed),
+    // so the passphrase line is pinned for a drawn seed whose own backup is in the kit.
+    let drawn = create.with_model(&app, |m| {
         let mut drawn = None;
-        let mut grown_seat = None;
         for seat in 0..8 {
             m.set_retained_passphrase_for_test(seat);
-            let on = m.passphrase_letters_for_k3();
-            for l in on {
-                if g.contains(&l) {
-                    grown_seat.get_or_insert(l);
-                } else {
-                    drawn.get_or_insert(l);
-                }
-            }
+            drawn = drawn.or_else(|| m.passphrase_letters_for_k3().first().copied());
         }
-        (grown_seat.unwrap(), drawn.unwrap())
+        drawn.expect("a seed with a passphrase")
     });
     let status = serde_json::json!({"schema": 1, "backups": [
         {"id": "root-1", "what": "Root 1", "seed": null, "device": null,
@@ -1231,10 +1268,6 @@ fn moh_p_k3_passphrase_and_instruction_lines() {
         format!(
             "Put root 1's backup, seed {drawn}'s backup and this page in Ann's kit, and keep it safe."
         )
-    );
-    assert!(
-        lines[0].contains(&passphrase(grown)),
-        "grown seed: root 1's backup is here"
     );
     assert!(
         lines[0].contains(&passphrase(drawn)),
@@ -1317,6 +1350,49 @@ fn moh_k1_show_page_no_file_and_k2_from_photo() {
         format!("{t2}: wallet restore page made, not read back.")
     );
     assert_eq!(listing(&folder), before, "no file at any point");
+}
+
+/// R-28 (E18, review rw#326 s1 C1): the wallet page's own Receive is off too while no kit page is
+/// made and checked: its control is disabled with E18's line, pressing it hands out no address,
+/// and a wallet opened with Receive pressed does not press it by itself.
+#[test]
+fn moh_receive_off_on_the_wallet_page_too() {
+    // The balance rig uses the testing backend's mock time: no timer runs, so pump by hand.
+    fn pump(app: &AppWindow) {
+        for _ in 0..40 {
+            slint::quit_event_loop().unwrap();
+            slint::run_event_loop_until_quit().unwrap();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = app;
+    }
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    let a0 = crate::w2_receive_warns_screen::member00_address_at(0);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled(), "the header Receive is off");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump(&app);
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Wallet);
+    let controls = app.global::<ShellBridge>().get_wallet_controls();
+    let first = controls.row_data(0).expect("the wallet's controls");
+    assert_eq!(first.label.as_str(), "Receive");
+    assert!(
+        !first.enabled,
+        "the wallet page's Receive is off ({})",
+        first.line
+    );
+    assert_eq!(first.line.as_str(), E18_LINE);
+    b.invoke_show_address();
+    pump(&app);
+    assert!(
+        !has_label(&app, &a0),
+        "no address is handed out while E18 holds"
+    );
 }
 
 /// R-28 (E18): Receive is off, with E18's line, until a kit page is made and checked; a
