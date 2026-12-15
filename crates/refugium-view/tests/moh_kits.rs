@@ -634,6 +634,31 @@ fn moh_page_numbers_every_code() {
     }
 }
 
+/// MOH item 8 (SPEC D5): for an approval whose policy has the line `preset owner-heir` the
+/// result's kit inventory lists seed rows only, with empty plans; the public items are the GUI's.
+#[test]
+fn moh_inventory_lists_secret_backups_only() {
+    let (_m, packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+    let items = inv[1].as_array().unwrap();
+    assert!(!items.is_empty(), "the seed rows remain");
+    for t in items {
+        let v = t[2].as_str().unwrap();
+        assert!(
+            !["mr1", "mk1", "md1"].iter().any(|p| v.starts_with(p)),
+            "no public string in the inventory: {v}"
+        );
+    }
+    assert_eq!(inv[2], json!([]), "empty plans");
+}
+
 /// R-9: every string on the page equals the accepted result's.
 #[test]
 fn moh_k1_public_page_strings_equal_result() {
