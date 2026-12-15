@@ -4278,7 +4278,7 @@ export component SittingGuide inherits Modal {
     focus-last => { launch.focus(); }
     HorizontalLayout {
         spacing: Theme.sp-12;
-        SectionTitle { text: "Before your sitting"; font-size: 16px; horizontal-stretch: 1; }
+        SectionTitle { text: "Before your sitting"; font-size: Theme.fs-label; horizontal-stretch: 1; }
         toggle := IceButton {
             label: root.show-text ? "View diagram" : "View as text";
             enabled: CreateBridge.sitting-map.width > 0;

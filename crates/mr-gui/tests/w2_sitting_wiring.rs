@@ -2947,9 +2947,10 @@ pub(crate) fn preset_delivered_here() -> (AppWindow, Box<dyn std::any::Any>) {
         b.invoke_toggle_first_word(word.letter);
     }
     write_preset_result(&r, "later");
-    let path = r.create.with_model(&r.app, |m| m.offline_return_path().unwrap());
-    let packet: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let path = r
+        .create
+        .with_model(&r.app, |m| m.offline_return_path().unwrap());
+    let packet: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
     let mark = path.with_extension("sha256");
     std::fs::write(run.0.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();

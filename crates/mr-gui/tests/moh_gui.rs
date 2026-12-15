@@ -1053,8 +1053,6 @@ fn run_until_file(p: &std::path::Path) -> bool {
 const K2_OFF: &str = "Receive stays off until one kit's wallet restore page is made and checked.";
 const E18_RECEIVE_LINE: &str =
     "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
-const E18_LINE: &str =
-    "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
 
 /// Kit row `row`'s id, title and the page's strings.
 fn kit_page(app: &AppWindow, create: &CreateHandle, row: usize) -> (String, String, Vec<String>) {
@@ -1490,7 +1488,9 @@ fn buttons_of(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
             let (p, s) = (e.absolute_position(), e.size());
             if s.width > 0.0 && s.height > 0.0 {
                 out.push((
-                    e.accessible_label().map(|l| l.to_string()).unwrap_or_default(),
+                    e.accessible_label()
+                        .map(|l| l.to_string())
+                        .unwrap_or_default(),
                     p.x,
                     p.y,
                     s.width,
@@ -1507,7 +1507,9 @@ fn buttons_of(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
 fn outside(app: &AppWindow, (x0, y0, x1, y1): (f32, f32, f32, f32)) -> Vec<String> {
     buttons_of(app)
         .into_iter()
-        .filter(|&(_, x, y, w, h)| x < x0 - 0.5 || y < y0 - 0.5 || x + w > x1 + 0.5 || y + h > y1 + 0.5)
+        .filter(|&(_, x, y, w, h)| {
+            x < x0 - 0.5 || y < y0 - 0.5 || x + w > x1 + 0.5 || y + h > y1 + 0.5
+        })
         .map(|(l, x, y, w, h)| format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0}"))
         .collect()
 }
@@ -1632,9 +1634,14 @@ fn modal_buttons(app: &AppWindow) -> (Vec<String>, usize) {
     let bad = mine
         .iter()
         .filter(|&&(_, x, y, w, h)| {
-            x < p.x - 0.5 || y < p.y - 0.5 || x + w > p.x + s.width + 0.5 || y + h > p.y + s.height + 0.5
+            x < p.x - 0.5
+                || y < p.y - 0.5
+                || x + w > p.x + s.width + 0.5
+                || y + h > p.y + s.height + 0.5
         })
-        .map(|(l, x, y, w, h)| format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0} outside the box {p:?} {s:?}"))
+        .map(|(l, x, y, w, h)| {
+            format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0} outside the box {p:?} {s:?}")
+        })
         .collect();
     (bad, mine.len())
 }
@@ -1694,7 +1701,10 @@ fn digit_run(s: &str) -> usize {
 fn no_unix_time_on_screen(app: &AppWindow) {
     for t in common::text_items(app.window()) {
         let s = t.text.to_string();
-        assert!(digit_run(&s) < 9, "a Unix-time-sized number is shown: {s:?}");
+        assert!(
+            digit_run(&s) < 9,
+            "a Unix-time-sized number is shown: {s:?}"
+        );
         assert!(!s.to_lowercase().contains("unix"), "Unix is named: {s:?}");
     }
 }
@@ -1712,7 +1722,10 @@ fn moh_w_unix_1_approve_route_shows_no_unix_time() {
         ("sitting.rs", include_str!("../src/create_round/sitting.rs")),
     ] {
         assert!(!src.contains("Unix"), "{name} still names Unix");
-        assert!(!src.contains("median block time"), "{name} still asks a median block time");
+        assert!(
+            !src.contains("median block time"),
+            "{name} still asks a median block time"
+        );
     }
 }
 
@@ -1750,7 +1763,10 @@ fn moh_w_a8_1_result_check_shown_on_every_import() {
         has_label(&app, "The result check matches"),
         "the check is shown on the same computer"
     );
-    assert!(!b.get_minted(), "nothing is made before the holder presses it");
+    assert!(
+        !b.get_minted(),
+        "nothing is made before the holder presses it"
+    );
     let c = b.get_result_check().to_string();
     let groups: Vec<&str> = c.split(' ').collect();
     assert_eq!(groups.len(), 4, "{c}");
@@ -1798,7 +1814,10 @@ fn moh_w_rcv_1_receive_off_says_what_to_do() {
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled());
     assert_eq!(b.get_header_receive_needs().as_str(), E18_RECEIVE_LINE);
-    assert!(common::shows_line(&app, E18_RECEIVE_LINE), "the line is on screen");
+    assert!(
+        common::shows_line(&app, E18_RECEIVE_LINE),
+        "the line is on screen"
+    );
     assert!(b.get_receive_needs_kits());
     assert!(has_label(&app, "Kits"), "a Kits button sits beside Receive");
     app.global::<ShellBridge>()
@@ -1810,7 +1829,10 @@ fn moh_w_rcv_1_receive_off_says_what_to_do() {
         .row_data(0)
         .expect("controls");
     assert_eq!(first.line.as_str(), E18_RECEIVE_LINE);
-    assert!(common::shows_line(&app, E18_RECEIVE_LINE), "the wallet page shows it");
+    assert!(
+        common::shows_line(&app, E18_RECEIVE_LINE),
+        "the wallet page shows it"
+    );
     assert!(has_label(&app, "Kits"), "the wallet page has a Kits button");
     by_label(&app, "Kits").invoke_accessible_default_action();
     pump_hard(&app);

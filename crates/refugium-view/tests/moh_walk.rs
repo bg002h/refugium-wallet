@@ -373,7 +373,10 @@ fn moh_w_unix_1_sweep_texts_show_dates() {
         .unwrap_err();
     assert!(!err.to_lowercase().contains("unix"), "{err}");
     assert!(err.contains("date"), "{err}");
-    assert!(!FIRST_ADDRESS_TOO_CLOSE.contains("<T>"), "a raw time is filled in");
+    assert!(
+        !FIRST_ADDRESS_TOO_CLOSE.contains("<T>"),
+        "a raw time is filled in"
+    );
     assert!(FIRST_ADDRESS_TOO_CLOSE.contains("<date>"));
     assert!(!FIRST_ADDRESS_TOO_CLOSE.contains("median time"));
 }
