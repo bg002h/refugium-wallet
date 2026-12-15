@@ -1594,6 +1594,9 @@ impl Job {
             .env_remove("DISPLAY")
             .env_remove("WAYLAND_DISPLAY")
             .env_remove("XDG_RUNTIME_DIR")
+            // Not the desktop's session bus either: an action that reaches it (a portal chooser)
+            // waits on the desktop and the walk hangs (papercuts 2026-12-15, seed 9).
+            .env_remove("DBUS_SESSION_BUS_ADDRESS")
             .env("MONKEY_INNER", "1")
             .env("MONKEY_INNER_SANDBOX", &sand)
             .env("MONKEY_INNER_DIR", &self.dir)
