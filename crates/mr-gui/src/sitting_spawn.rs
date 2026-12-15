@@ -14,7 +14,9 @@ use crate::clipboard::Clipboard;
 
 /// The script `/bin/sh -c` runs in the terminal (§W2-6): the values and paths arrive as
 /// positional arguments, never inside the text; the shell does not `exec`.
-pub const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; s=$?; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
+/// Ask the helper selected by the same private PATH, in the terminal, before
+/// sending the plan. This is a compatibility check, never a trust assertion.
+pub const SCRIPT: &str = r#"p=$1 l=$2 x=$3; shift 3; helper() { /usr/bin/env -i PATH="$p" TERM="$TERM" ${l:+"LANG=$l"} ${x:+"XDG_RUNTIME_DIR=$x"} mr-sitting "$@"; }; if [ "$1" = sit ] && { ! fmt=$(helper --sitting-format </dev/null 2>/dev/null) || [ "$fmt" != refugium-offline-sitting-2 ]; }; then printf "%s" "mr-sitting is older than this Refugium Wallet and cannot read its approval. Install the mr-sitting from the same release, then try again. "; s=64; else helper "$@"; s=$?; fi; [ "$s" -eq 0 ] && [ "$1" = sit ] || { printf "%s" "Press Enter to close this window."; read -r _; }; exit "$s""#;
 
 /// The variables the terminal gets, each only when set (§W2-6).
 const KEPT: [&str; 6] = [
