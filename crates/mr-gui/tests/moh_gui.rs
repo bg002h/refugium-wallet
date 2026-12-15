@@ -1736,3 +1736,26 @@ fn moh_w_unix_1_approve_route_shows_no_unix_time_typed() {
     settle(&app);
     no_unix_time_on_screen(&app);
 }
+
+/// R-71 (W-A8-1, rewalk 1): a result delivered on this very computer still shows the result check
+/// (four groups of four hex digits) and waits for "The result check matches" before the wallet
+/// is made; the same-machine skip no longer applies to the owner-heir route.
+#[test]
+fn moh_w_a8_1_result_check_shown_on_every_import() {
+    let (app, _guards) = crate::w2_sitting_wiring::preset_delivered_here();
+    let b = app.global::<CreateBridge>();
+    assert!(
+        has_label(&app, "The result check matches"),
+        "the check is shown on the same computer"
+    );
+    assert!(!b.get_minted(), "nothing is made before the holder presses it");
+    let c = b.get_result_check().to_string();
+    let groups: Vec<&str> = c.split(' ').collect();
+    assert_eq!(groups.len(), 4, "{c}");
+    assert!(
+        groups
+            .iter()
+            .all(|g| g.len() == 4 && g.chars().all(|ch| ch.is_ascii_hexdigit())),
+        "{c}"
+    );
+}

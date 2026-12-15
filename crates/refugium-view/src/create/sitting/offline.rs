@@ -1483,8 +1483,11 @@ impl CreateModel {
             .network;
         check_sitting_receipt(packet, &file["receipt"], &network)?;
         let (banner, skipped) = Self::banner_of(&file["receipt"]);
-        let here =
-            at_return_path && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
+        // Rewalk 1 (W-A8-1): the owner-heir route always shows the result check, also for a result
+        // delivered on this computer; the same-machine skip stays for the other presets.
+        let here = !self.moh_route()
+            && at_return_path
+            && delivered_here(self.sitting.runtime_dir.as_deref(), &digest(a), &id);
         if !here && self.sitting.matched.as_deref() != Some(id.as_str()) {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());

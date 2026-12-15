@@ -2924,6 +2924,44 @@ pub(crate) fn preset_at_check_with(
     Ok((app, create, path, Box::new((d, stubs, sf))))
 }
 
+/// A preset route whose sitting result was delivered on this computer (mr-sitting's mark sits in
+/// the session's private runtime folder): up to the result read, nothing pressed (rewalk 1,
+/// W-A8-1: the desktop shows the result check here too). The guards keep the rig's folders.
+pub(crate) fn preset_delivered_here() -> (AppWindow, Box<dyn std::any::Any>) {
+    use sha2::Digest;
+    let (r, d, stubs) = preset_rig();
+    let run = private_run();
+    r.create.set_env(stub_env_run(&stubs.0, &run.0));
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let sf = save_to_file(&r);
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_preset_result(&r, "later");
+    let path = r.create.with_model(&r.app, |m| m.offline_return_path().unwrap());
+    let packet: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    let id = sha2::Sha256::digest(packet["core"].to_string().as_bytes());
+    let mark = path.with_extension("sha256");
+    std::fs::write(run.0.join(mark.file_name().unwrap()), format!("{id:x}\n")).unwrap();
+    // The watch reads the result: compared (check shown) or imported at once (the old skip).
+    assert!(run_until(&r.app, 8, |a| {
+        common::has_label(a, MATCHES) || a.global::<CreateBridge>().get_minted()
+    }));
+    settle(&r.app);
+    let Rig { app, .. } = r;
+    (app, Box::new((d, stubs, sf, run)))
+}
+
 /// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
 /// every item `skipped-test-network` (spec 4.4); `core` is unchanged, so the result check is too.
 fn write_skip_result(r: &Rig) {
