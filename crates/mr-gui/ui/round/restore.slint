@@ -6,7 +6,7 @@
 import { Theme } from "../theme.slint";
 import { ActionNotice, FadeInText, Heading, IceButton, PageKey, StepFade } from "../widgets.slint";
 import { RailStep, WizButton, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { CrRail, DetailsButton, GuardedField, MrPanel, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, Pill, PillRow, PanelView, RoundPage, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeForm } from "node.slint";
 import { RailNodeMark } from "../rail.slint";
 import { BalanceBridge } from "balance.slint";
@@ -152,6 +152,16 @@ export global RestoreBridge {
     in-out property <string> scan-feedback;
     in-out property <bool> scan-error;
     callback watch();
+    // MOH R4: the watch goes on once A5's save went through (no second click).
+    callback watch-saved();
+    // The wallet-file screen's route (kept for the waiting-run tests); no button calls it.
+    callback watch-screen();
+    // MOH R4: the month question over Watch (empty when code 1 holds the birth date), the month
+    // chosen (0 none, 1 to 12) and the year typed.
+    in property <string> month-prompt;
+    in property <int> month;
+    in property <string> year;
+    callback set-month(int, string);
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);
     // The flow's own Back (rows E2 and E3).
@@ -276,10 +286,6 @@ component ScanPanel inherits VerticalLayout {
             text: RestoreBridge.scan-feedback;
         }
         if RestoreBridge.scan-feedback != "" && !RestoreBridge.scan-error: Muted { text: RestoreBridge.scan-feedback; }
-        if RestoreBridge.step != 5 && RestoreBridge.check-enabled: HorizontalLayout {
-            alignment: start;
-            IceButton { label: "Review and check"; clicked => { let ok = RestoreBridge.open-step(5); } }
-        }
         Muted {
             text: "Creator photo? On the offline computer, run mr-sitting restore-sheet with --photo and --public-out. Import the resulting public kit here.";
         }
@@ -456,6 +462,30 @@ component Step5 inherits VerticalLayout {
             restore-digest := SelectableText { text: RestoreBridge.card-digest; }
         }
         if RestoreBridge.has-interrupted: restore-interrupted := SelectableNotice { text: RestoreBridge.interrupted-text; font-size: Theme.body-size; }
+        if RestoreBridge.month-prompt != "": VerticalLayout {
+            spacing: Theme.sp-8;
+            Text {
+                text: RestoreBridge.month-prompt;
+                font-size: Theme.body-size;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            PillRow {
+                for name[i] in ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]: Pill {
+                    label: name;
+                    chosen: RestoreBridge.month == i + 1;
+                    picked => { RestoreBridge.set-month(RestoreBridge.month == i + 1 ? 0 : i + 1, RestoreBridge.year); }
+                }
+            }
+            GuardedField {
+                label: "Year";
+                text: RestoreBridge.year;
+                edited(t) => { RestoreBridge.set-month(RestoreBridge.month, t); }
+            }
+        }
+        Muted {
+            text: "Press Watch this Refugium to make its watch-only wallet in Bitcoin Core.";
+        }
         HorizontalLayout {
             spacing: Theme.sp-16;
             alignment: start;
@@ -475,16 +505,7 @@ component Step5 inherits VerticalLayout {
                 clicked => { RestoreBridge.back(); }
             }
         }
-        // [W3a-E2] mr's panels, one press away (Brian Q1 (a), 2026-11-17).
-        if RestoreBridge.panels.length > 0 || RestoreBridge.has-interrupted: DetailsButton {
-            open: RestoreBridge.details-open;
-            toggled => { RestoreBridge.details-open = !RestoreBridge.details-open; }
-        }
-        if RestoreBridge.details-open: VerticalLayout {
-            spacing: Theme.sp-18;
-            for c in RestoreBridge.panels: MrPanel { view: c.panel; }
-            if RestoreBridge.has-interrupted: MrPanel { view: RestoreBridge.interrupted-panel; }
-        }
+        // MOH R4: no More (RW-6); the panels stay under the saved-kit view.
     }
 }
 

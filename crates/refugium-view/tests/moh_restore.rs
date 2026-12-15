@@ -475,7 +475,7 @@ fn mt(h: u64) -> u64 {
     utc(2026, 12, 14) - 301_100 * 600 + h * 600
 }
 
-const TIP: u64 = 310_000;
+const TIP: u64 = 324_700;
 
 /// A node a Connect gave Synced with a session tip of `blocks`.
 fn node_at(blocks: u64) -> (Node, ScriptedCore) {
@@ -562,7 +562,10 @@ fn import_stamps_and_passes(sc: &ScriptedCore) -> (Vec<Value>, Vec<Value>) {
 /// run asks Core first (the start search), then the import and the pass.
 fn run_first(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore, before: impl FnOnce()) {
     ws::listed(sc);
-    ws::items_4_5(sc, &[]);
+    // Items 4 and 5 (ws::items_4_5 also scripts the floor's block, which a start search replaces).
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
     before();
     sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
     sc.reply(

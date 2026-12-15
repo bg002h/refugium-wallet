@@ -5104,11 +5104,12 @@ fn slp4_restore_draft_public_only() {
     let ran = w.to_draft();
     let never = watch_support::restore_set().to_draft();
     let inputs =
-        |v: &[Record]| -> Vec<Record> { v.iter().filter(|r| r.kind != 8).cloned().collect() };
+        |v: &[Record]| -> Vec<Record> { v.iter().filter(|r| r.kind != 8 && r.kind != 0x12).cloned().collect() };
     assert_eq!(inputs(&ran), inputs(&never));
     let all: Vec<u8> = ran.iter().flat_map(|r| r.data.clone()).collect();
     assert!(!String::from_utf8_lossy(&all).contains(&digest));
-    assert!(ran.iter().all(|r| (4..=8).contains(&r.kind)));
+    // 0x12 is the wallet's state (MOH): birth, scan start; no secret.
+    assert!(ran.iter().all(|r| (4..=8).contains(&r.kind) || r.kind == 0x12));
 }
 
 // ---- P4 mutation-gate kills (not plan rows) -----------------------------------------

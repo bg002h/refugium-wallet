@@ -1135,6 +1135,8 @@ fn run_e23_r11_result_used() {
             Method::GetWalletInfo,
             Method::GetWalletInfo,
             Method::ListDescriptors,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
             Method::GetWalletInfo,
             Method::ImportDescriptors,
             Method::GetWalletInfo,

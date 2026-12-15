@@ -382,9 +382,10 @@ fn scpp_open_saved_work_refuses_failed_revalidation() {
         Method::ListDescriptors,
         json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
     );
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle(&app);
     assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
     drop(rb);
@@ -437,9 +438,10 @@ fn scpp_open_saved_work_lands_on_dashboard() {
         Method::ListDescriptors,
         json!({ "wallet_name": RN, "descriptors": r_descriptors() }),
     );
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle(&app);
     assert_eq!(items_in(&dir, &path)[0].kind, 3, "a finished setup");
     drop(rb);
@@ -591,9 +593,10 @@ fn script_read_conf(sc: &ScriptedCore, trusted: &str, untrusted: &str, conf: u64
 fn watching(sc: &ScriptedCore) -> AppWindow {
     script_run(sc);
     let app = restore_step5(sc);
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
@@ -631,9 +634,10 @@ fn scp_step6_opens_dashboard() {
     let sc = script();
     let release = { script_run_held(&sc) };
     let app = restore_step5(&sc);
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "step 6", |a| {
         a.global::<RestoreBridge>().get_step() == 6
     });
@@ -2044,9 +2048,10 @@ fn dashboard_two(d: Vec<FirstEpoch>) -> AppWindow {
     }
     assert!(rb.invoke_open_step(5));
     drop(rb);
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
@@ -3057,9 +3062,10 @@ fn wait_wallet_at_height(
     let app = restore_step5(&sc);
     mr_gui::restore_round::set_test_api(None);
     mr_gui::balance_round::set_test_api(None);
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });

@@ -1068,7 +1068,7 @@ pub fn w2_h_07(l: char) -> String {
 // ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
 
 /// T-CE-17: step 8's intro.
-pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off.";
+pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit.";
 /// T-CE-18: the wallet line.
 pub const REGISTER_WALLET: &str = "Wallet: <WALLET>. Its name on each signer: <NAME>.";
 /// T-CE-19: the file button.

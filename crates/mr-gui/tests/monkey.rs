@@ -965,6 +965,7 @@ fn script(a0: &str) -> ScriptedCore {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,

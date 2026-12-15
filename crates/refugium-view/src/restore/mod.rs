@@ -202,6 +202,10 @@ pub struct RestoreModel {
     r2: r2::R2State,
     /// MOH code 1 as read at R3, whole.
     birth_line: Option<String>,
+    /// MOH R4's month (1 to 12, 0 for none) and year, as typed.
+    month: (u8, String),
+    /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
+    wallet_state: Option<state::WalletState>,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.

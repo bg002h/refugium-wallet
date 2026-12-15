@@ -405,7 +405,7 @@ fn watch_item5_missing_by_descriptor() {
     assert_eq!(imports.len(), 1);
     assert_eq!(
         imports[0],
-        vec![json!([{ "desc": third, "range": [0, 999], "active": false, "timestamp": 0 }])],
+        vec![json!([{ "desc": third, "range": [0, 999], "active": false, "timestamp": watch_support::TIP_TIME }])],
         "only the missing descriptor, with its checksum"
     );
 }
@@ -473,7 +473,7 @@ fn watch_item5c_rescan_on_press() {
 // ---- item 6 ---------------------------------------------------------------------
 
 fn import_object(desc: &str) -> Value {
-    json!({ "desc": desc, "range": [0, 999], "active": false, "timestamp": 0 })
+    json!({ "desc": desc, "range": [0, 999], "active": false, "timestamp": watch_support::TIP_TIME })
 }
 
 #[test]
@@ -491,8 +491,10 @@ fn watch_item6_import_objects() {
         [vec![Value::Array(objects)]]
     );
     // mr's own object text, parsed, is the same object.
-    let mr: Value =
+    // (The timestamp is the run's: block S's median time, MOH R4; mr's is 0.)
+    let mut mr: Value =
         serde_json::from_str(&mr_codec::export::import_object(&d[0].descriptor)).unwrap();
+    mr["timestamp"] = json!(watch_support::TIP_TIME);
     assert_eq!(mr, import_object(&d[0].descriptor));
 
     // 1,001 missing: two calls, of 1,000 and 1.
@@ -722,7 +724,7 @@ fn watch_item7_rescan_rule() {
     go.send(()).unwrap();
     live.finish(&mut m, &mut node, Duration::ZERO);
     assert_eq!(
-        calls_from(&sc, before)[4..],
+        calls_from(&sc, before)[6..],
         [
             Method::GetWalletInfo,
             Method::ImportDescriptors,
@@ -735,7 +737,7 @@ fn watch_item7_rescan_rule() {
     );
     assert_eq!(
         params_of(&sc, Method::RescanBlockchain),
-        [vec![], vec![]] as [Vec<Value>; 2]
+        [vec![json!(300_000)], vec![json!(300_000)]]
     );
     assert_eq!(m.step6(&node, Duration::ZERO).state, Step6State::Watching);
 
@@ -753,7 +755,7 @@ fn watch_item7_rescan_rule() {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     watch(&mut m, &mut node, &sc);
     assert_eq!(
-        calls_from(&sc, before)[4..],
+        calls_from(&sc, before)[6..],
         [
             Method::GetWalletInfo,
             Method::ImportDescriptors,

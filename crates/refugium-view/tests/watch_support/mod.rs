@@ -437,6 +437,21 @@ pub fn items_4_5(sc: &ScriptedCore, present: &[String]) {
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
     sc.reply(Method::ListDescriptors, listdescriptors(present));
+    // A descriptor missing: the run finds its first import's start before item 6 (MOH R4).
+    if desc_texts(&descriptors()).iter().any(|d| !present.contains(d)) {
+        start_block(sc);
+    }
+}
+
+/// MOH R4: a first import with no birth and no month starts at the network's floor (signet,
+/// 300,000: the session tip is above it): the one block asked for its median time, the
+/// import's timestamp.
+pub fn start_block(sc: &ScriptedCore) {
+    sc.reply(Method::GetBlockHash, json!(format!("{:064x}", 300_000)));
+    sc.reply(
+        Method::GetBlockHeader,
+        json!({ "height": 300_000, "mediantime": TIP_TIME }),
+    );
 }
 
 /// Item 6 for `missing` descriptors in one call, then item 7 with no pass.

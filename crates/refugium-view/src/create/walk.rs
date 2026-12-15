@@ -787,7 +787,7 @@ impl Walk {
             SeedScreen::Reg(_, k) => {
                 let name = &self.input.refuges[k].name;
                 format!(
-                    "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device. Register it with the Coldcard's Skip Checks setting off."
+                    "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
                 )
             }
             SeedScreen::Addr(_, k) => {

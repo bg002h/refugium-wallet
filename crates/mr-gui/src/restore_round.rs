@@ -154,6 +154,12 @@ impl RestoreHandle {
     }
 
     /// Whether Restore holds Create's finish inputs, so Create's finish block shows (fold rw181).
+    /// MOH A5: the name the Save dialog's file takes on a Watch (code 1's, else `watch-<id8>`).
+    pub(crate) fn save_name(&self) -> Option<String> {
+        let ctl = self.ctl.borrow();
+        ctl.node.with_ref(|n| ctl.model.save_name(n))
+    }
+
     pub(crate) fn finish_held(&self) -> bool {
         self.ctl.try_borrow().is_ok_and(|ctl| ctl.model.held())
     }
@@ -313,17 +319,25 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_card(move |t| {
+        let mut refused = false;
         if editable(&c) {
-            c.borrow_mut().model.edit_card(&t);
+            refused = c.borrow_mut().model.edit_card(&t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_digest(move |t| {
+        let mut refused = false;
         if editable(&c) {
-            c.borrow_mut().model.edit_digest(&t);
+            refused = c.borrow_mut().model.edit_digest(&t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_add_plate(move || {
@@ -337,12 +351,16 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_plate(move |i, t| {
+        let mut refused = false;
         if editable(&c)
             && let Ok(i) = usize::try_from(i)
         {
-            c.borrow_mut().model.edit_plate(i, &t);
+            refused = c.borrow_mut().model.edit_plate(i, &t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_add_seat_check(move || {
@@ -356,12 +374,16 @@ pub fn install(
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_edit_seat_check(move |i, t| {
+        let mut refused = false;
         if editable(&c)
             && let Ok(i) = usize::try_from(i)
         {
-            c.borrow_mut().model.edit_seat_check(i, &t);
+            refused = c.borrow_mut().model.edit_seat_check(i, &t);
         }
         redraw(&w, &c);
+        if !refused {
+            auto_check(&w, &c);
+        }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_check(move || {
@@ -372,7 +394,33 @@ pub fn install(
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_watch(move || {
         if let Some(app) = w.upgrade() {
+            // MOH R4: A5's Save dialog first; the wallet is made once it saves.
+            let held = app.global::<crate::ui::SaveLoadBridge>().get_save_open();
+            if !held {
+                app.global::<crate::ui::SaveLoadBridge>().invoke_watch_save_first();
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch_screen(move || {
+        if let Some(app) = w.upgrade() {
             if start_run(&app, &c, RestoreModel::begin_watch) {
+                c.borrow_mut().model.open_step(6);
+            }
+            refresh(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_month(move |m, y| {
+        let m = u8::try_from(m).unwrap_or(0);
+        c.borrow_mut().model.set_month(m, &y);
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch_saved(move || {
+        if let Some(app) = w.upgrade() {
+            if start_run(&app, &c, RestoreModel::begin_watch_saved) {
                 c.borrow_mut().model.open_step(6);
             }
             refresh(&app, &c);
@@ -451,6 +499,19 @@ fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
     if let Some(app) = w.upgrade() {
         refresh(&app, c);
     }
+}
+
+/// MOH R3: the check runs by itself once the last code is read (the Check button stays for a
+/// repeat). Only on Restore's own route, with no Create finish under way.
+fn auto_check(w: &slint::Weak<AppWindow>, c: &Shared) {
+    let Some(app) = w.upgrade() else { return };
+    if c.borrow().finish.is_some()
+        || app.global::<crate::ui::ShellBridge>().get_route() != crate::ui::Route::Restore
+        || !c.borrow().model.auto_check_due()
+    {
+        return;
+    }
+    start_check(&app, c);
 }
 
 /// Start a Check job (row E4); whether it started.
@@ -689,6 +750,17 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     node.changed();
     refresh(app, c);
     finish_checked(app, c);
+    // MOH R3: a check that ran by itself shows its result at R4.
+    let (idle, state) = {
+        let ctl = c.borrow();
+        (ctl.finish.is_none(), ctl.node.with_ref(|n| ctl.model.step5(n).state))
+    };
+    // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
+    let entering = (2..=4).contains(&c.borrow().model.current_step());
+    if idle && entering && matches!(state, Step5State::Checked | Step5State::NotEveryTied) {
+        c.borrow_mut().model.open_step(5);
+        refresh(app, c);
+    }
 }
 
 /// Create's finish: its Check ended. Only 'Checked' goes on to step 6's run; 'Checked, not
@@ -957,6 +1029,9 @@ fn draw(app: &AppWindow, c: &Shared) {
             *drawn_interrupted = ip;
         }
         let watch = m.watch_gate(node);
+        b.set_month_prompt(m.month_prompt().unwrap_or_default().into());
+        b.set_month(i32::from(m.month_chosen().0));
+        b.set_year(m.month_chosen().1.into());
         b.set_watch_enabled(watch.enabled);
         let watch_reason = watch.reason.unwrap_or_default();
         b.set_finish_watch_reason(refugium_view::create::texts::on_create(&watch_reason).into());

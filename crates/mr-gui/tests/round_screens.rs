@@ -230,6 +230,7 @@ fn add_run_import(sc: &ScriptedCore) {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(Method::ImportDescriptors, imported());
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -441,7 +442,9 @@ fn create_steps_1_and_2(app: &AppWindow) {
 /// "Open a Refugium from its plates" ask the New question first; these rows start fresh work,
 /// so they answer "Close without saving".
 fn answer_new(app: &AppWindow) {
-    if let Some(b) = by_role(app, AccessibleRole::Button, "Close without saving") {
+    if let Some(b) = by_role(app, AccessibleRole::Button, "Close without saving")
+        .or_else(|| by_role(app, AccessibleRole::Button, "Close and start"))
+    {
         b.invoke_accessible_default_action();
     }
 }
@@ -505,10 +508,18 @@ fn restore_step5(app: &AppWindow) {
     assert!(b.invoke_open_step(5));
 }
 
+/// MOH R4 checks by itself once the set is complete: press Check only if that did not.
+fn check_unless_auto(app: &AppWindow) {
+    pump_for(Duration::from_millis(300));
+    if !app.global::<RestoreBridge>().get_watch_enabled() {
+        press(app, "Check");
+    }
+}
+
 /// Step 5 Checked (the script holds the Check's tip read).
 fn checked(app: &AppWindow) {
     restore_step5(app);
-    press(app, "Check");
+    check_unless_auto(app);
     pump_until(app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
@@ -518,6 +529,7 @@ fn checked(app: &AppWindow) {
 fn watching(app: &AppWindow) {
     checked(app);
     press(app, "Watch this Refugium");
+    common::watch_save(app);
     pump_until(app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });
@@ -571,7 +583,13 @@ fn screen(app: &AppWindow) -> Vec<String> {
 /// and Synced), the start screen, Create steps 1 to 5 (with the save dialog
 /// and the close question), Restore steps 1 to 6 (with the wallet-file
 /// screen), Balance, Receive and Send (with a Review and the save dialog).
-fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
+fn tour(visit: impl FnMut(&str, &AppWindow)) {
+    tour_with(false, visit);
+}
+
+/// The tour; `retypes` when `visit` retypes fields (each retype of Restore's last seat check
+/// starts one more automatic Check, so the script holds one more tip read for it).
+fn tour_with(retypes: bool, mut visit: impl FnMut(&str, &AppWindow)) {
     let sc = ScriptedCore::new();
     sc.cookie("__cookie__:aaaa");
     sc.fail(Method::GetNetworkInfo, Failure::NoReply);
@@ -645,25 +663,32 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
     let k = r.invoke_add_seat_check();
     r.invoke_edit_seat_check(k, SC0.into());
     let l = r.invoke_add_seat_check();
+    if retypes {
+        // The seed-rule test retypes this step's fields: the last seat check stays empty until it
+        // has, so no automatic Check starts under it.
+        visit("Restore step 4", &app);
+    }
+    // MOH R4 checks by itself when this last code is in: its tip read is scripted first.
+    add_check(&sc);
     r.invoke_edit_seat_check(l, SC1.into());
-    visit("Restore step 4", &app);
+    pump_until(&app, "the automatic Check", idle);
+    assert!(r.invoke_open_step(4));
+    if !retypes {
+        visit("Restore step 4", &app);
+    }
     assert!(r.invoke_open_step(1));
     visit("Restore step 1", &app);
     assert!(r.invoke_open_step(5));
     visit("Restore step 5", &app);
-    add_check(&sc);
-    press(&app, "Check");
+    check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     visit("Restore step 5, Checked", &app);
-    // [W3a-E2] mr's panels are under "Show details", closed until pressed.
-    press(&app, "Show details");
-    visit("Restore step 5, Checked, details open", &app);
-    press(&app, "Hide details");
+    // MOH R4 has no More: no "Show details" here.
     sc.reply(Method::ListWallets, json!([]));
     sc.reply(Method::ListWalletDir, json!({ "wallets": [] }));
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -675,6 +700,7 @@ fn tour(mut visit: impl FnMut(&str, &AppWindow)) {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(Method::ImportDescriptors, imported());
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -3476,6 +3502,7 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": [] }),
             );
+            common::start_block(&sc);
             sc.reply(Method::GetWalletInfo, usable(0));
             let go = sc.hold();
             sc.reply(Method::ImportDescriptors, imported());
@@ -3486,6 +3513,7 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": [] }),
             );
+            common::start_block(&sc);
             sc.reply(Method::GetWalletInfo, usable(0));
             sc.reply(Method::ImportDescriptors, imported());
             sc.reply(Method::GetWalletInfo, usable(2));
@@ -3503,6 +3531,7 @@ fn held_run(held: Held) -> (AppWindow, ScriptedCore, TestClock, Go) {
     start_up(&app);
     checked(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     if held == Held::Rescan {
         pump_until(&app, "the rescan offer", |a| {
             has_label(a, "Rescan the chain") && !a.global::<NodeBridge>().get_job_running()
@@ -3577,6 +3606,7 @@ fn run_ended(script: fn(&ScriptedCore)) -> Case {
         start_up(a);
         checked(a);
         press(a, "Watch this Refugium");
+        common::watch_save(a);
         pump_until(a, "the run's end", |a| {
             idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
         });
@@ -3686,7 +3716,7 @@ fn round_no_call_on_mock_time() {
             at_rest(sc, |a| {
                 start_up(a);
                 restore_step5(a);
-                press(a, "Check");
+                check_unless_auto(a);
                 pump_until(a, "the Check", idle);
                 open_node_screen(a);
                 assert_eq!(state_name(a), "Node not reachable");
@@ -3891,6 +3921,7 @@ fn round_no_call_on_mock_time() {
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": [] }),
             );
+            common::start_block(&sc);
             sc.reply(Method::GetWalletInfo, usable(0));
             let mut r: Vec<Value> = (0..DESCRIPTORS)
                 .map(|_| json!({ "success": true }))
@@ -3958,6 +3989,7 @@ fn round_no_call_on_mock_time() {
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": [] }),
             );
+            common::start_block(&sc);
             sc.reply(Method::GetWalletInfo, usable(0));
             let mut r: Vec<Value> = (0..DESCRIPTORS)
                 .map(|_| json!({ "success": true }))
@@ -3968,6 +4000,7 @@ fn round_no_call_on_mock_time() {
                 start_up(a);
                 checked(a);
                 press(a, "Watch this Refugium");
+                common::watch_save(a);
                 pump_until(a, "Import failed", |a| {
                     idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 3
                 });
@@ -4217,7 +4250,7 @@ fn round_no_call_on_mock_time() {
         let app = app_with(&sc, &clock);
         start_up(&app);
         checked(&app);
-        press(&app, "Watch this Refugium");
+        common::watch_screen(&app);
         pump_until(&app, "the wallet-file screen", |a| {
             a.global::<RestoreBridge>().get_s6_kind() == 2
         });
@@ -4427,7 +4460,7 @@ fn round_no_call_on_mock_time() {
 fn round_fields_take_seed_rule() {
     let mut failures = Vec::new();
     let mut fields: Vec<String> = Vec::new();
-    tour(|name, app| {
+    tour_with(true, |name, app| {
         // Send's fields are tried at "Send"; an edit on the Review would
         // drop the PSBT the tour saves next (§12.3 Build).
         if name == "Send, a Review" {
@@ -4462,6 +4495,8 @@ fn round_fields_take_seed_rule() {
                 failures.push(format!("{name}: {label:?} shows no seed-rule text"));
             }
             e.set_accessible_value(old);
+            // MOH R4: a retyped field can start the automatic Check; the next field waits for it.
+            pump_until(app, "the automatic Check", idle);
             fields.push(format!("{name}: {label}"));
         }
     });
@@ -4877,7 +4912,7 @@ fn at_wallet_file(sc: &ScriptedCore) -> AppWindow {
     let app = app_with(sc, &TestClock::default());
     start_up(&app);
     checked(&app);
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -4986,13 +5021,14 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     want(&app, "Mint", true, "with the keys given");
     restore_step5(&app);
     want(&app, "Watch this Refugium", false, "before a Check");
-    want(&app, "Check", true, "before a Check");
-    press(&app, "Check");
+    // MOH R4: the Check runs by itself once the set is in, so its button is disabled meanwhile.
+    want(&app, "Check", false, "while the automatic Check runs");
+    common::check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     want(&app, "Watch this Refugium", true, "after a Check");
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     pump_until(&app, "the wallet-file screen", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2
     });
@@ -5003,7 +5039,11 @@ fn walk1_m3_disabled_buttons_accessible_state() {
     // run waits; the New question's "Close without saving" discards the waiting run and gives
     // back its node job lock (review rw#149 I-1), so Restore's Check works again and Create's
     // Mint is enabled once Create is filled.
+    add_check(&sc);
     restore_step5(&app);
+    pump_until(&app, "the second Check", |a| {
+        idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
+    });
     want(&app, "Check", true, "after the waiting run was discarded");
     create_step4(&app);
     let c = app.global::<CreateBridge>();
@@ -5402,7 +5442,24 @@ fn walk1_n7_mint_reason_names_restores_card() {
     // the Run's line, whose "The card, plates and seat checks" read as the
     // card being minted. Erratum D24-E9: it names Restore's card.
     let (app, _sc, _clock, go) = held_run(Held::Import);
-    create_steps_1_and_2(&app);
+    // MOH A5: the Watch saved a file, so the New question comes up (a moment after the click).
+    to_start(&app);
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
+    pump_for(Duration::from_millis(300));
+    answer_new(&app);
+    pump_for(Duration::from_millis(300));
+    if route(&app) != Route::CreateSetup {
+        let mut v = Vec::new();
+        app.root_element().visit_descendants(|e| {
+            if e.accessible_role() == Some(AccessibleRole::Button) {
+                v.extend(e.accessible_label().map(|l| l.to_string()));
+            }
+            std::ops::ControlFlow::<()>::Continue(())
+        });
+        panic!("route {:?}, buttons {v:?}", route(&app));
+    }
+    create_fill_1_and_2(&app);
     let c = app.global::<CreateBridge>();
     assert!(c.invoke_open_step(4));
     c.invoke_edit_key(0, REC0.into());
@@ -6032,11 +6089,10 @@ fn round_type_roles() {
         assert!(found.contains(want), "no {want} found");
     }
     // "What mr printed" is one component's title (`MrPanel`) on every
-    // screen; the tour shows it on Create, Restore and Receive (Balance has
+    // screen; the tour shows it on Create and Receive (MOH R4 has no More) (Balance has
     // no panel; Send shows one only after a refused Build).
     for (flow, t) in [
         ("Create", "What mr printed"),
-        ("Restore", "What mr printed"),
         ("Receive", "What mr printed"),
         ("Create", "This Mint was refused"),
         ("Create", "Refugium minted"),
@@ -7372,18 +7428,9 @@ fn w3a_r10_watch_above_the_fold() {
         in_view(&app, "Watch this Refugium"),
         "W3a I-2: Watch in view after Check"
     );
-    let d =
-        by_role(&app, AccessibleRole::Button, "Show details").expect("no button \"Show details\"");
-    assert_eq!(d.accessible_expanded(), Some(false));
+    // MOH R4 has no More (RW-6): no "Show details", no panels.
+    assert!(by_role(&app, AccessibleRole::Button, "Show details").is_none());
     assert!(!common::shows_line(&app, "What mr printed"));
-    press(&app, "Show details");
-    pump_until(&app, "details", |a| {
-        common::shows_line(a, "What mr printed")
-    });
-    assert!(
-        in_view(&app, "Watch this Refugium"),
-        "Watch stays where it was"
-    );
 }
 
 // ---- W3a: paging keys on the round's screens (UI §5.5 [W3a-E1]) ---------------

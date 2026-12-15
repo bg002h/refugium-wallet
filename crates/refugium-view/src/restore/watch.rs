@@ -433,6 +433,12 @@ impl RestoreModel {
         }
         self.watch.runs += 1;
         self.watch.latest = None;
+        let scan_from = run::scan_from(kept.born, node.session_tip());
+        let (plan, tip) = if scan_from.is_some() {
+            (run::StartPlan::Whole, 0)
+        } else {
+            self.start_plan(node)
+        };
         let cancel = Arc::new(AtomicBool::new(false));
         self.watch.running = Some(Running {
             phase: Phase::Started,
@@ -452,7 +458,9 @@ impl RestoreModel {
             screen: !self.watch.wallet_file_shown,
             resume: Resume::FromItem2,
             cancel,
-            scan_from: run::scan_from(kept.born, node.session_tip()),
+            scan_from,
+            plan,
+            tip,
         })
     }
 
@@ -465,6 +473,18 @@ impl RestoreModel {
         }
         let kept = self.step5_kept(node).ok_or_else(|| gate.clone())?;
         self.start(node, kept, false, false)
+    }
+
+    /// MOH R4: "Watch this Refugium" after A5's save: as [`Self::begin_watch`], with no
+    /// wallet-file screen; a wallet Core lacks is created at item 3 (today's second click goes).
+    pub fn begin_watch_saved(&mut self, node: &mut Node) -> Result<RunCall, Gate> {
+        let call = self.begin_watch(node)?;
+        // The screen is not shown again this session (as row E7's second click sets it).
+        self.watch.wallet_file_shown = true;
+        Ok(RunCall {
+            screen: false,
+            ..call
+        })
     }
 
     /// Try again, Retry or Check again (row E6): a run at item 2 with the
@@ -575,6 +595,8 @@ impl RestoreModel {
     /// N6), and step 6 and the session facts its outcome.
     pub fn finish_run(&mut self, node: &mut Node, done: RunDone) {
         let wallet = done.call.wallet.clone();
+        let (started, run_tip) = (done.started, done.call.tip);
+        let watched = matches!(done.outcome, Outcome::Watching { .. });
         let place = (
             done.call.values().port,
             done.call.values().cookie_file.clone(),
@@ -596,6 +618,9 @@ impl RestoreModel {
             return;
         }
         self.watch.running = None;
+        if let (Some(s), true) = (started, watched) {
+            self.record_start(s, run_tip);
+        }
         let mut refusal = None;
         let ended = match (outcome, reply) {
             // Row E18: no result; the node's results epoch has moved.

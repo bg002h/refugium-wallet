@@ -140,6 +140,7 @@ fn script(r: &str, c: &str, change: &str) -> ScriptedCore {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -278,11 +279,12 @@ fn send_screen_builds_and_saves() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
@@ -430,11 +432,12 @@ fn send_replace_writes_only_the_file_asked() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });
@@ -542,11 +545,12 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && common::shows_line(a, "Watching")
     });

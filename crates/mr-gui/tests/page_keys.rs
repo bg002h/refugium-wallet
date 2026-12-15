@@ -162,17 +162,16 @@ fn restore_step5(size: (f32, f32)) -> AppWindow {
     app
 }
 
-/// Step 5 Checked, mr's panels open, the page at its top.
+/// Step 5 Checked, in a short window, the page at its top.
 fn checked_open(size: (f32, f32)) -> AppWindow {
     let app = restore_step5(size);
-    press(&app, "Check");
+    common::check_unless_auto(&app);
     pump_until(&app, "the Check", |a| {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
-    if let Some(d) = by_role(&app, AccessibleRole::Button, "Show details") {
-        d.invoke_accessible_default_action();
-    }
-    pump_until(&app, "details", |a| shows_line(a, "What mr printed"));
+    // MOH R4 has no More (RW-6): the page overflows a short window instead of mr's panels.
+    i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
+    pump_once();
     app
 }
 
@@ -190,38 +189,28 @@ fn page_bottom(app: &AppWindow) -> f32 {
     page(app).absolute_position().y + page(app).size().height
 }
 
-/// R1: Page Down moves the page by its height less 40 px, again by as
-/// much, and Page Up moves it back.
+/// R1: Page Down moves the page by at most its height less 40 px, and Page Up moves it back.
+/// (MOH R4 has no More, so the step's end is its Watch button, not export's panel.)
 #[test]
 fn restore_step5_page_down_pages() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     let step = page(&app).size().height - 40.0;
+    let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::PageDown, &[]);
-    let y1 = export_block(&app).expect("export's block in view").0;
-    key(&app, Key::PageDown, &[]);
-    let y2 = export_block(&app).expect("export's block in view").0;
-    assert_eq!(y1 - y2, step, "W3a: Page Down pages by the page less 40 px");
+    let y1 = button_y(&app, "Check").unwrap();
+    assert!(y0 - y1 > 0.0 && y0 - y1 <= step + 0.5, "W3a: Page Down pages: {y0} to {y1}");
     key(&app, Key::PageUp, &[]);
-    assert_eq!(
-        export_block(&app).map(|b| b.0),
-        Some(y1),
-        "Page Up pages back"
-    );
+    assert_eq!(button_y(&app, "Check"), Some(y0), "Page Up pages back");
 }
 
-/// R2: End reaches the end of the step (export's block ends in view), Home
-/// brings Check back.
+/// R2: End reaches the end of the step (the Watch button is in view), Home brings Check back.
 #[test]
 fn restore_step5_end_and_home() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::End, &[]);
     assert!(!in_view(&app, "Check"), "W3a: End leaves the top");
-    let end = export_block(&app).expect("export's block in view").1;
-    assert!(
-        end <= page_bottom(&app) + 0.5,
-        "W3a: End reaches the step's end"
-    );
+    assert!(in_view(&app, "Watch this Refugium"), "W3a: End reaches the step's end");
     key(&app, Key::Home, &[]);
     assert_eq!(button_y(&app, "Check"), Some(y0), "Home: the top");
 }
@@ -256,7 +245,7 @@ fn tab_to_block(app: &AppWindow) {
 /// R3: Page Down pages from a focused selectable block.
 #[test]
 fn page_down_from_a_selectable_block() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     tab_to_block(&app);
     let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::PageDown, &[]);
@@ -270,7 +259,7 @@ fn page_down_from_a_selectable_block() {
 /// R4 (guard): End in a selectable block moves the text cursor, not the page.
 #[test]
 fn home_end_stay_in_a_selectable_block() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     tab_to_block(&app);
     let y0 = button_y(&app, "Check");
     key(&app, Key::End, &[]);
@@ -284,7 +273,7 @@ fn home_end_stay_in_a_selectable_block() {
 /// R7 (guard): with Ctrl, Page Down is not paging.
 #[test]
 fn ctrl_page_down_is_not_paging() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     key(&app, Key::PageDown, &[]);
     let y1 = button_y(&app, "Check");
     key(&app, Key::PageDown, &[Key::Control]);
@@ -295,7 +284,7 @@ fn ctrl_page_down_is_not_paging() {
 /// ring: End pages, Home returns, Page Down pages.
 #[test]
 fn w3a_q3_step_change_gives_the_page_the_keys() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     let b = app.global::<RestoreBridge>();
     assert!(b.invoke_open_step(4));
     pump_until(&app, "step 4", |a| {
@@ -307,10 +296,6 @@ fn w3a_q3_step_change_gives_the_page_the_keys() {
         a.global::<RestoreBridge>().get_step() == 5
     });
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
-    assert!(
-        shows_line(&app, "What mr printed"),
-        "precondition: panels shown"
-    );
     assert!(
         in_view(&app, "Check"),
         "precondition: the step opens at its top"
@@ -331,7 +316,7 @@ fn w3a_q3_step_change_gives_the_page_the_keys() {
 /// under it.
 #[test]
 fn dialog_keys_do_not_page() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     app.global::<mr_gui::ui::SaveLoadBridge>()
         .set_save_open(true);
     pump_once();
@@ -349,7 +334,7 @@ fn dialog_keys_do_not_page() {
 /// with the wheel; Home still pages to the top.
 #[test]
 fn h13_restore_step5_home_after_the_wheel_scrolled_the_focus_away() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     let y0 = button_y(&app, "Check").unwrap();
     // Tab onto the page's first control (Check), then scroll it away.
     for _ in 0..8 {
@@ -387,7 +372,7 @@ fn h13_restore_step5_home_after_the_wheel_scrolled_the_focus_away() {
 /// selectable block; End still moves the text cursor, not the page.
 #[test]
 fn h13_wheel_leaves_the_focus_in_a_selectable_block() {
-    let app = checked_open((1440.0, 900.0));
+    let app = checked_open((1440.0, 420.0));
     tab_to_block(&app);
     let position = slint::LogicalPosition::new(900.0, 250.0);
     {

@@ -28,6 +28,8 @@ pub(super) fn ingest(app: &AppWindow, c: &Shared, text: &str) -> String {
         Ok(s) | Err(s) => s.clone(),
     };
     feedback(app, result);
+    // MOH R3: the records read may be all there is to read.
+    super::auto_check(&app.as_weak(), c);
     message
 }
 

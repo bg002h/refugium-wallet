@@ -1319,6 +1319,7 @@ fn w_a3_answered_question_ends_at_ready_note() {
         Method::ListDescriptors,
         json!({ "wallet_name": rn, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(&rn));
     sc.reply(
         Method::ImportDescriptors,

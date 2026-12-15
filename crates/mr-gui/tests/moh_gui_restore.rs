@@ -287,6 +287,7 @@ fn moh_p_r4_lines_and_chain_refusal() {
     let r = rig_in("w13b", watch_script());
     let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
     // R3: another chain's code 1 is refused with the line; the session's own is not.
+    button(app, "Scan or import public kit").expect("the scan button").invoke_accessible_default_action();
     b.invoke_scan_public_records("wallet birth: testnet4 301234 2026-12-14 Owner and Heir".into());
     let refusal = "That code is for a testnet4 wallet, and this Refugium runs on signet.";
     assert!(shows_line(app, refusal));

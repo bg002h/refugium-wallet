@@ -161,6 +161,7 @@ pub fn script_receive_at(blocks: u64, n: usize, reads: &[(String, &str)]) -> Scr
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,

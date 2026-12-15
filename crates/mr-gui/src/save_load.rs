@@ -116,6 +116,10 @@ pub(crate) struct SaveState {
     /// MOH A5: Export was pressed on a preset route with no save file open: the Save dialog came
     /// first, and the export goes on once the save succeeds (nothing is exported when cancelled).
     pub(crate) export_after_save: bool,
+    /// MOH R4: "Watch this Refugium" was pressed on Restore with no save file open: A5's Save
+    /// dialog came first, and the watch goes on once the save succeeds (nothing is created when
+    /// it is cancelled).
+    pub(crate) watch_after_save: bool,
 }
 
 impl SaveState {
@@ -167,6 +171,7 @@ impl SaveState {
             from_header: false,
             approve_after_save: false,
             export_after_save: false,
+            watch_after_save: false,
         }
     }
 
@@ -267,6 +272,12 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
     });
 
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_watch_save_first(move || {
+        if let Some(app) = w.upgrade() {
+            save_first_for_watch(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_header_save(move || {
         if let Some(app) = w.upgrade() {
             header_save(&app, &c);
@@ -297,6 +308,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
                 ctl.save.after = None;
                 cancelled_approve = std::mem::take(&mut ctl.save.approve_after_save);
                 ctl.save.export_after_save = false;
+                ctl.save.watch_after_save = false;
             }
             clear_save_fields(&app);
             app.global::<SaveLoadBridge>().set_save_open(false);
@@ -978,6 +990,31 @@ fn spawn_mr(app: &AppWindow, c: &Shared, work: impl FnOnce() -> JobDone + Send +
     }
 }
 
+/// MOH R4: open A5's Save dialog on Restore before the watch (no save file is open), at
+/// `<config dir>/<wallet name>.refugium` (code 1's name, else `watch-<id8>`); the wallet is made
+/// once the save succeeds. Returns whether the dialog opened.
+pub(crate) fn save_first_for_watch(app: &AppWindow, c: &Shared) {
+    // A save file is already open (the draft): no dialog, the wallet is made now.
+    if c.borrow().save.session.is_open() {
+        app.global::<crate::ui::RestoreBridge>().invoke_watch_saved();
+        return;
+    }
+    c.borrow_mut().save.watch_after_save = true;
+    open_save_dialog(app, c, true, false);
+    let b = app.global::<SaveLoadBridge>();
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let name = ctl.save.restore.as_ref().and_then(|r| r.save_name());
+        let svc = ctl.save.svc.borrow().clone();
+        if let (Some(d), Some(name)) = (ctl.save.save_dialog.as_mut(), name) {
+            d.use_default_wallet_name(&svc, &name);
+            b.set_save_to(d.path().into());
+        }
+    }
+    refresh(app, c);
+}
+
 fn header_save(app: &AppWindow, c: &Shared) {
     header_save_for(app, c, on_restore_screen(app));
 }
@@ -1305,6 +1342,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let mut failed_close = false;
     let mut approve_resume = false;
     let mut export_resume = false;
+    let mut watch_resume = false;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1325,6 +1363,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     approve_resume = std::mem::take(&mut ctl.save.approve_after_save)
                         && ctl.save.session.is_open();
                     export_resume = std::mem::take(&mut ctl.save.export_after_save)
+                        && ctl.save.session.is_open();
+                    watch_resume = std::mem::take(&mut ctl.save.watch_after_save)
                         && ctl.save.session.is_open();
                 }
             }
@@ -1418,6 +1458,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     if approve_resume {
         // SH-5: the save went through, so the approval goes on.
         app.global::<CreateBridge>().invoke_approve_offline();
+    }
+    if watch_resume {
+        // MOH R4: the save went through, so the wallet is made (no second click).
+        app.global::<RestoreBridge>().invoke_watch_saved();
     }
     if export_resume {
         // MOH A5: the save went through; the sitting folder is `<file stem>-sitting` next to the

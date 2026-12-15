@@ -541,6 +541,47 @@ impl RestoreModel {
         ))
     }
 
+    /// MOH K1 for a restored wallet: the "Wallet restore page" of exactly the codes read at R3,
+    /// numbered as a created wallet's page is, code 1 from the wallet's state, else the read
+    /// code 1, else its `unknown yet` form with the Core wallet's name; `None` until every
+    /// code of the page is read and the check gave the set id.
+    pub fn restored_page(&self, node: &Node) -> Option<state::RestoredPage> {
+        let kit = Kit::from_fields(self).ok()?;
+        let set_id = self.step5(node).set_id?;
+        let chain = refugium_node::node::Network::session().chain();
+        let name = self
+            .birth_line
+            .as_deref()
+            .and_then(|l| BirthCode::parse(l, chain).ok())
+            .map_or_else(|| run::wallet_name(&set_id), |b| b.name);
+        let unknown = format!("wallet birth: {chain} unknown yet {name}");
+        let network = session_network();
+        let rows = std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(move || kit.page(network, &unknown))
+            .ok()?
+            .join()
+            .ok()??;
+        let mut codes: Vec<state::PageCode> = rows
+            .into_iter()
+            .map(|(number, total, label, string)| state::PageCode {
+                number,
+                total,
+                label,
+                string,
+            })
+            .collect();
+        if let Some(code1) = self.wallet_state.as_ref().and_then(|w| w.code1())
+            && let Some(first) = codes.first_mut()
+        {
+            first.string = code1;
+        }
+        Some(state::RestoredPage {
+            codes,
+            warning: state::RESTORED_WARNING,
+        })
+    }
+
     /// MOH R3 (RW-5b): whether the records in the fields are enough for the
     /// panel to check at once: the card, every key plate (or seat-key line) and
     /// the check of every seat the card leaves untied are read. Code 1 and the

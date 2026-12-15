@@ -231,6 +231,7 @@ fn watching(sc: &ScriptedCore) -> AppWindow {
     press(&app, "Check");
     settle(&app);
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| {
         idle(a) && a.global::<RestoreBridge>().get_s6_kind() == 4
     });

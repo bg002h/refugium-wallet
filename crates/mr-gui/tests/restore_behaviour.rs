@@ -87,6 +87,14 @@ fn settle(app: &AppWindow) {
     });
 }
 
+/// MOH R4 checks by itself when the set is complete: press Check only if that did not check.
+fn check_unless_auto(app: &AppWindow) {
+    pump_until(app, "a job did not end", idle);
+    if !app.global::<RestoreBridge>().get_watch_enabled() {
+        press(app, "Check");
+    }
+}
+
 /// Run the event loop until `done` holds (a run waiting at item 3's screen
 /// still holds the job lock, so `settle` would wait for ever).
 fn settle_until(app: &AppWindow, done: fn(&AppWindow) -> bool) {
@@ -219,8 +227,8 @@ fn restore_screens_render_model() {
     // Step 5: Check, then Checked with its text, the two lines and panels,
     // and "Watch this Refugium" enabled.
     assert!(b.invoke_open_step(5));
-    assert!(b.get_check_enabled(), "{}", b.get_check_reason());
-    press(&app, "Check");
+    // MOH R4: the Check starts by itself once the set is in.
+    check_unless_auto(&app);
     settle(&app);
     for t in [
         "mr checked the Refugium plate, the key plates and every seat.",
@@ -231,15 +239,11 @@ fn restore_screens_render_model() {
     ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
-    // [W3a-E2] mr's panels are under "Show details", closed.
-    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
-        assert!(!common::shows_line(&app, t), "{t} folded");
+    // MOH R4 has no More (RW-6): mr's panels are not on the page, though the model holds them.
+    for t in ["What mr printed", "card digest: matches"] {
+        assert!(!common::shows_line(&app, t), "{t} is not on R4");
     }
-    press(&app, "Show details");
-    settle(&app);
-    for t in ["What mr printed", "card digest: matches", "verify: passed"] {
-        assert!(common::shows_line(&app, t), "{t}");
-    }
+    assert!(by_role(&app, AccessibleRole::Button, "Show details").is_none());
     assert_eq!(
         slint::Model::row_count(&b.get_panels()),
         2,
@@ -295,6 +299,7 @@ fn restore_rail_six_steps() {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -343,10 +348,10 @@ fn restore_rail_six_steps() {
     // Check, then "Watch this Refugium": step 6 renders the model's texts.
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     assert_eq!(b.get_step(), 6, "Watch this Refugium opens step 6");
     assert!(
@@ -416,6 +421,7 @@ fn elapsed_display_redraw_no_call() {
                     Method::ListDescriptors,
                     json!({ "wallet_name": N, "descriptors": [] }),
                 );
+                common::start_block(&sc);
                 sc.reply(Method::GetWalletInfo, usable(0));
                 go = sc.hold();
                 held = Method::ImportDescriptors;
@@ -445,6 +451,7 @@ fn elapsed_display_redraw_no_call() {
                     Method::ListDescriptors,
                     json!({ "wallet_name": N, "descriptors": [] }),
                 );
+                common::start_block(&sc);
                 sc.reply(Method::GetWalletInfo, usable(0));
                 sc.reply(
                     Method::ImportDescriptors,
@@ -496,11 +503,12 @@ fn elapsed_display_redraw_no_call() {
         let b = app.global::<RestoreBridge>();
         fill_restore_set(&b);
         assert!(b.invoke_open_step(5));
-        press(&app, "Check");
+        check_unless_auto(&app);
         pump_until(&app, "the Check", |a| {
             idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
         });
         press(&app, "Watch this Refugium");
+        common::watch_save(&app);
         assert!(b.invoke_open_step(6));
         if case.contains("5c") {
             pump_until(&app, &format!("{case}: the offer"), |a| {
@@ -617,10 +625,11 @@ fn offered_window(sc: &ScriptedCore) -> AppWindow {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle(&app);
     assert_eq!(b.get_step(), 6);
     assert!(has_label(&app, "Watching"), "the state Watching");
@@ -717,6 +726,7 @@ fn lock_diag_wait_and_cancel_on_step6() {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
 
     let (app, installed) = app_installed(&sc);
@@ -732,10 +742,11 @@ fn lock_diag_wait_and_cancel_on_step6() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle_until(&app, |a| {
         by_role(a, AccessibleRole::Button, "Cancel").is_some()
     });
@@ -830,6 +841,7 @@ fn ratify_item_15_lock_holder_gone_text() {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
 
     let (app, installed) = app_installed(&sc);
@@ -845,10 +857,11 @@ fn ratify_item_15_lock_holder_gone_text() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     settle_until(&app, |a| {
         by_role(a, AccessibleRole::Button, "Cancel").is_some()
     });
@@ -909,7 +922,7 @@ fn ratify_item_36_not_tied_warns_receive() {
     let j = b.invoke_add_plate();
     b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(common::shows_line(&app, NOT_TIED), "{}", b.get_s5_text());
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
@@ -931,6 +944,7 @@ fn restore_every_step_last_control_reachable() {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -959,10 +973,10 @@ fn restore_every_step_last_control_reachable() {
         ));
     }
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     errs.extend(common::last_control_errors(&app, "step 5 checked", &hs));
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     errs.extend(common::last_control_errors(&app, "step 6 wallet file", &hs));
     press(&app, "Create the wallet");
@@ -992,6 +1006,7 @@ fn w3b_w3d_step6_says_what_next() {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -1006,9 +1021,9 @@ fn w3b_w3d_step6_says_what_next() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
-    press(&app, "Watch this Refugium");
+    common::watch_screen(&app);
     settle_until(&app, |a| a.global::<RestoreBridge>().get_s6_kind() == 2);
     // W3b: the wallet-file screen says what to press, and why Continue is off.
     assert!(
@@ -1086,27 +1101,20 @@ fn restore_not_tied_line_above_the_fold() {
     let j = b.invoke_add_plate();
     b.invoke_edit_plate(j, format!("@1={PLATE1}").into());
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
-    // The line, read from the panels (opened if there is a fold).
-    if by_role(&app, AccessibleRole::Button, "Show details").is_some() {
-        press(&app, "Show details");
-    }
     let tie = panel_lines_with(&app, "verify: passed, but ");
     assert_eq!(tie.len(), 1, "precondition: verify's tie line: {tie:?}");
-    if by_role(&app, AccessibleRole::Button, "Hide details").is_some() {
-        press(&app, "Hide details");
-    }
     let blocks = blocks_of(&app, &tie[0]);
     assert_eq!(
         blocks.len(),
         1,
         "W3a Q2: the tie line is a block above the fold"
     );
-    let details = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
+    let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
     assert!(
-        blocks[0].absolute_position().y < details.absolute_position().y,
-        "the tie line stands above \"Show details\""
+        blocks[0].absolute_position().y < watch.absolute_position().y,
+        "the tie line stands above \"Watch this Refugium\""
     );
 }
 
@@ -1128,26 +1136,20 @@ fn restore_warning_lines_above_the_fold() {
     let b = app.global::<RestoreBridge>();
     fill_restore_set(&b);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
-    if by_role(&app, AccessibleRole::Button, "Show details").is_some() {
-        press(&app, "Show details");
-    }
     let warnings = panel_lines_with(&app, "warning: ");
     assert!(
         !warnings.is_empty(),
         "precondition: mr prints a warning line here"
     );
-    if by_role(&app, AccessibleRole::Button, "Hide details").is_some() {
-        press(&app, "Hide details");
-    }
     for w in &warnings {
         let blocks = blocks_of(&app, w);
         assert_eq!(blocks.len(), 1, "W3a: {w:?} is a block above the fold");
-        let details = by_role(&app, AccessibleRole::Button, "Show details").expect("Show details");
+        let watch = by_role(&app, AccessibleRole::Button, "Watch this Refugium").expect("Watch");
         assert!(
-            blocks[0].absolute_position().y < details.absolute_position().y,
-            "{w:?} stands above \"Show details\""
+            blocks[0].absolute_position().y < watch.absolute_position().y,
+            "{w:?} stands above \"Watch this Refugium\""
         );
     }
 }
@@ -1223,7 +1225,7 @@ fn bulk_public_kit_reaches_verified_wallet() {
     assert!(b.get_scan_error());
     assert_eq!(b.get_card_text(), before);
     assert!(b.invoke_open_step(5));
-    press(&app, "Check");
+    check_unless_auto(&app);
     settle(&app);
     assert!(b.get_watch_enabled(), "{}", b.get_s5_text());
     assert_eq!(b.get_set_id(), SET_ID);
