@@ -3337,6 +3337,13 @@ fn s2_picker_sanitising_reason_and_editor() {
     let mut w = world();
     let (alice, bob, carol, v) = (w.alice, w.bob, w.carol, w.vault);
     let m = &mut w.m;
+    // MOH T4 (D1): Build my own keeps Drawn as the default of every seed kind.
+    for s in m.build_seeds() {
+        assert_eq!(
+            m.seed_make(s),
+            Some(refugium_view::create::menu::seeds::Make::Draws)
+        );
+    }
     // The add button's reason: none with no panel open or with a type chosen.
     assert_eq!(m.picker_add_reason(), None);
     m.open_picker(v);
@@ -3365,8 +3372,9 @@ fn s2_picker_sanitising_reason_and_editor() {
     assert_eq!(m.editor_open(), None);
 }
 
-/// A row about the root's custody sentences: every seed but a Co-signer's is set to Grown (SH-4
-/// makes the default W2_S_01, so these rows ask for the root).
+/// A row about the root's custody sentences: every seed but a Co-signer's is set to Grown (Build
+/// my own keeps W2_S_01 as every seed's default, MOH D1, so these rows ask for the root; a preset
+/// card's Creator and Heir seeds start Grown already).
 fn grow_non_cosigners(m: &mut CreateModel) {
     for s in m.build_seeds() {
         if s.kind != SeedKind::Cosigner {

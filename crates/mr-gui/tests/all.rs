@@ -32,6 +32,7 @@ mod menu_records;
 mod message_keys;
 mod message_pdeathsig;
 mod modifiers;
+mod moh_gui;
 mod monkey;
 mod motion;
 mod node_screen;

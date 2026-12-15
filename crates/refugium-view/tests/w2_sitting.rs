@@ -192,6 +192,17 @@ fn w2_make_defaults() {
     // The fixture set these two to Grown by hand and they stay so.
     assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
     assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
+    // D1 (MOH T16): Build my own, as above, keeps Draws for every kind. A path from a preset card
+    // starts a Creator seed and an Heir seed Grown and a Cosigner seed Draws, by kind.
+    let mut p = CreateModel::new();
+    p.start_toggle_preset("2of3-heir").unwrap();
+    for s in p.build_seeds() {
+        let want = match s.kind {
+            SeedKind::Creator | SeedKind::Heir => Make::Grown,
+            SeedKind::Cosigner | SeedKind::Emergency => Make::Draws,
+        };
+        assert_eq!(p.seed_make(s), Some(want), "a preset's {:?} seed", s.kind);
+    }
 }
 
 #[test]
