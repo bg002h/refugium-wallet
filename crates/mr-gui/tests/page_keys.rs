@@ -11,7 +11,7 @@ use crate::common;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use common::{by_label, shows_line};
+use common::by_label;
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::shell;
 use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge};
@@ -66,12 +66,6 @@ fn idle(a: &AppWindow) -> bool {
 
 fn by_role(app: &AppWindow, role: AccessibleRole, label: &str) -> Option<ElementHandle> {
     ElementHandle::find_by_accessible_label(app, label).find(|e| e.accessible_role() == Some(role))
-}
-
-fn press(app: &AppWindow, label: &str) {
-    by_role(app, AccessibleRole::Button, label)
-        .unwrap_or_else(|| panic!("no button {label:?}"))
-        .invoke_accessible_default_action();
 }
 
 /// One key press and release, with `held` modifier keys down around it, then
@@ -173,20 +167,6 @@ fn checked_open(size: (f32, f32)) -> AppWindow {
     i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(16));
     pump_once();
     app
-}
-
-/// The tallest selectable block on the screen (export's panel text, with
-/// mr's panels open): its top and bottom.
-fn export_block(app: &AppWindow) -> Option<(f32, f32)> {
-    common::dump(app)
-        .into_iter()
-        .filter(|n| n.role == AccessibleRole::Text && n.type_name == "TextInput")
-        .max_by(|a, b| a.h.total_cmp(&b.h))
-        .map(|n| (n.y, n.y + n.h))
-}
-
-fn page_bottom(app: &AppWindow) -> f32 {
-    page(app).absolute_position().y + page(app).size().height
 }
 
 /// R1: Page Down moves the page by at most its height less 40 px, and Page Up moves it back.
