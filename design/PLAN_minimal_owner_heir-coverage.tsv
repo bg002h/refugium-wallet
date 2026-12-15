@@ -1,0 +1,397 @@
+quote	section	row or owner
+**A1. Start.** Where: GUI Start screen (rw:crates/mr-gui/ui/start.slint:148-191@9397132f).	3.1 A1 (line 171)	R-2
+> Instruction: Where are you starting? Create a new Refugium, or open one from its plates.	3.1 A1 (line 173)	R-2
+Acted on: buttons "Create a Refugium", "Open a Refugium from its plates", and the link button "How Refugium wo	3.1 A1 (line 175)	R-2
+**A2. Step 1, who can spend and when.**	3.1 A2 (line 180)	R-40
+> Instruction: Owner and heir is picked. Press Continue, or pick another refuge first.	3.1 A2 (line 182)	R-40
+Acted on: the preset cards, texts unchanged, and "Build my own". "Owner and heir" is already picked when the p	3.1 A2 (line 184)	R-40
+**A3. Step 2, people.**	3.1 A3 (line 191)	R-3
+> Instruction: Type each person's name, or keep Owner and Heir.	3.1 A3 (line 193)	R-3
+Acted on: two Name fields prefilled "Owner" and "Heir" (new defaults for this preset); roles fixed (Creator, H	3.1 A3 (line 195)	R-3
+**A4. Step 4, how each seed is made.**	3.1 A4 (line 201)	R-1
+> Instruction: Both seeds grow from root 1, so one backup restores both. Press Export when ready.	3.1 A4 (line 203)	R-1
+That line shows while both rows are Grown and every switch is off. When any row is "Drawn in the sitting" the	3.1 A4 (line 205)	R-22
+> Instruction: Grown seeds share root 1's backup; a Drawn seed gets its own. Press Export when ready.	3.1 A4 (line 208)	R-1
+When any row's passphrase switch is on, this instruction reads instead of both lines above (it holds whatever	3.1 A4 (line 210)	R-22
+> Instruction: Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Expor	3.1 A4 (line 213)	R-22
+Acted on: two rows, "<owner>'s seed (seed B)" and "<heir>'s seed (seed C)". On this route each row offers only	3.1 A4 (line 215)	R-1
+> Shows: Every kit page holds this seed's key plate. Anyone holding a page and a backup of this seed can test	3.1 A4 (line 222)	R-22
+The line is PASSPHRASE_TEST_NOTE's warning (mr:crates/mr-codec/src/kits.rs:35@88a355c6b) in three sentences: t	3.1 A4 (line 224)	R-29
+> Shows: Drawn: this seed gets its own backup, made and checked in the sitting.	3.1 A4 (line 229)	R-4
+"More options" (closed) holds today's letters and labels, the phone wallet question (default no), the sitting	3.1 A4 (line 231)	R-1
+**A5. Save first.** Today's dialog (rw:crates/refugium-view/src/saveload/texts.rs:251@9397132f), opened before	3.1 A5 (line 246)	R-5
+> Instruction: Press Save to keep this Refugium in a file. A password is optional.	3.1 A5 (line 249)	R-41
+Acted on: file path, "Password", "Password again", "Save". The password fields are shown, and Save works with	3.1 A5 (line 251)	R-41
+> Shows: No password: anyone with a copy of this file can read it and see this wallet's coins. It holds no see	3.1 A5 (line 260)	R-41
+"It holds no seed" is true by the UI-wide seed rule (rw:crates/refugium-view/src/field_guard.rs:1-15@9397132f)	3.1 A5 (line 262)	R-5
+**A6. Approve.** Replaces today's SittingGuide (its height and Unix-seconds fields, G12) and the separate appr	3.1 A6 (line 269)	R-7
+> Shows: Today: block <height>, <date>. From your Bitcoin node.	3.1 A6 (line 272)	R-7
+> Instruction: Approve to start the sitting. The heir's lock is checked against this block height.	3.1 A6 (line 273)	R-7
+The first line is the page's largest text. Acted on: today's seed family tree diagram and its "View as text".	3.1 A6 (line 275)	R-6
+With no synced node or an unsynced one (STOP-1 (a)) the first line is replaced by two fields, "Today's block h	3.1 A6 (line 279)	R-7
+> Instruction: Type today's block height from a source you trust. The heir's lock is checked against it.	3.1 A6 (line 284)	R-7
+The height field takes digits, with or without thousands commas or spaces. A value that is not digits shows li	3.1 A6 (line 286)	R-7
+> Instruction: Type the height in digits, as your node or block explorer shows it.	3.1 A6 (line 292)	R-7
+> Instruction: That height is too low for this network. Type today's block height from a source you trust.	3.1 A6 (line 293)	R-7
+> Instruction: Type the date as 2026-12-13, or as 13 December 2026.	3.1 A6 (line 294)	R-6
+(H1, H2 and H3 in this order.) **Checkpoint check (C1).** Each mr-gui release holds one checkpoint per network	3.1 A6 (line 296)	R-23
+> Instruction: Block <height> does not fit <date>. Retype the height or the date, or press These values are ri	3.1 A6 (line 305)	R-7
+This one line serves every misfit, because the fault can be the height or the date: a computer's clock that is	3.1 A6 (line 307)	R-7
+**One line at a time (D7).** The page shows one of these lines at a time, the first that applies, in this orde	3.1 A6 (line 319)	R-7
+**A7. The sitting runs.** Step 5, today's launched page (G15). The instruction depends on today's route (rw:cr	3.1 A7 (line 326)	R-16
+W2-SI-02, the sitting opened in a terminal on this computer:	3.1 A7 (line 328)	R-16
+> Instruction: The sitting opened in a terminal. Finish it there; this page moves on by itself.	3.1 A7 (line 330)	R-16
+W2-SI-03 and W2-SI-04, a command to run in a terminal on this computer:	3.1 A7 (line 332)	R-16
+> Instruction: Run this command in a terminal on this computer. This page moves on by itself.	3.1 A7 (line 334)	R-16
+W2-SI-05 and W2-SI-08, no terminal here (not Linux, or mr-sitting not found):	3.1 A7 (line 336)	R-16
+> Instruction: Copy the approval file to the offline computer, run this command there, and bring its result fi	3.1 A7 (line 338)	R-16
+> Shows: No offline computer? You can make one from a spare computer and two USB sticks.	3.1 A7 (line 339)	R-16
+A button "How" under that line opens the offline-computer guide (RW-12; its text is below W1g); "Close" return	3.1 A7 (line 341)	R-16
+Acted on: the route's command with a copy button (today's). More: today's step 5 text. Default: none (it waits	3.1 A7 (line 343)	R-16
+Order: B1, B3 (only with an absolute lock; this preset always has one; B3d and B3w when shown), B2, B4 and B5	3.1 A7 (line 350)	R-16
+Keys on every sitting screen B1 to B13: Esc opens today's step list (§T4,	3.1 A7 (line 361)	R-16
+**B1. Host checks.** Unchanged (the network and stick checks of `net.rs`); the later D7 pass cuts it.	3.2 B1 (line 365)	not this plan's: unchanged host checks (net.rs), no change
+**B2. Start** (after B3, W-7). Replaces "Prepare for the sitting" (mr:crates/mr-sitting/src/sit.rs:175@88a355c	3.2 B2 (line 367)	M-21
+> Shows: This sitting makes <k> seed backups: root 1's, for <owner>; seed C's, for <heir>.	3.2 B2 (line 369)	M-21
+> Instruction: Have paper or plates for <k> backups ready, then press Enter to start.	3.2 B2 (line 370)	M-21
+When seed B is grown (it may need its own backup at B10's `l`), the instruction reads instead:	3.2 B2 (line 372)	M-21
+> Instruction: Have paper or plates for <k> backups ready, one more to load seed B later, then press Enter.	3.2 B2 (line 374)	M-21
+The list names every secret backup in backup order, one per line: root 1's only when a seed is grown, then see	3.2 B2 (line 376)	M-21
+**B3. Chain tip (D11).** Replaces today's step (mr:crates/mr-sitting/src/tipcheck.rs:258-289@88a355c6b).	3.2 B3 (line 381)	M-2
+> Shows: Block <height> · <date>. From the desktop's node when you approved.	3.2 B3 (line 383)	M-2
+> Instruction: Is this today's block height and date? Press Enter if yes, or e to change them.	3.2 B3 (line 384)	M-2
+With `"tip_source": "typed"` the second sentence of the first line reads "Typed on the desktop when you approv	3.2 B3 (line 386)	M-2
+> Instruction: Type today's block height, from a node or block explorer you trust:	3.2 B3 (line 392)	M-2
+> Instruction: Type today's date, UTC, as YYYY-MM-DD:	3.2 B3 (line 393)	M-2
+then the 12-06 doubts (mr:crates/mr-sitting/src/tipcheck.rs:78-94@88a355c6b, unchanged), whose lines stay and	3.2 B3 (line 395)	M-2
+**B3d. A typed value does not fit the approval.**	3.2 B3d (line 399)	M-3
+> Instruction: Is this a typing mistake? Type y to type them again, or n to keep them.	3.2 B3d (line 401)	M-3
+`y` asks both prompts again; `n` keeps them. Next: B3w or B2.	3.2 B3d (line 403)	M-3
+**B3w. Lock warnings (12-06 rule, unchanged conditions).** One instruction per warning; `?` shows today's full	3.2 B3w (line 405)	M-4
+> Instruction: Approval is <n> blocks old. To count locks from today, type stop and approve again. Else type K	3.2 B3w (line 409)	M-4
+> Instruction: Lock at block <lock> is open or opens within 144 blocks. Too soon? Type stop, else KEEP APPROVE	3.2 B3w (line 410)	M-4
+> Instruction: Lock on <date> is open or opens within a day. Too soon? Type stop, else KEEP APPROVED LOCKS.	3.2 B3w (line 411)	M-4
+`KEEP APPROVED LOCKS` goes on; `stop` ends as B-STOP's stop (exit 130, nothing delivered); anything else shows	3.2 B3w (line 413)	M-4
+**B4. Randomness source** (root 1 when a seed is grown, then each Drawn seed). Today's choice (mr:crates/mr-si	3.2 B4 (line 416)	P-M3
+> Instruction: How do you want to draw root 1's random bits? Press Enter for dice, hand-checkable.	3.2 B4 (line 418)	P-M3
+For a Drawn seed "root 1's" reads "seed <L>'s". Acted on: today's four numbered sources. `?`: today's option t	3.2 B4 (line 420)	P-M3
+**B5. Dice.** Today's entry (mr:crates/mr-sitting/src/tui.rs:1558@88a355c6b), which is B4's mode 1, dice hand-	3.2 B5 (line 423)	M-5
+> Instruction: Hand-checkable dice: roll one die and type each result, 1 to 6, as it lands.	3.2 B5 (line 427)	M-5
+Acted on: the roll counter and the roll-to-bit table (1: 00, 2: 01, 3: 10, 4: 11, 5: 0, 6: 1, as today's table	3.2 B5 (line 429)	M-5
+**B5p. Passphrase** (each switched-on seed, in letter order, after the sitting's last roll and before B6; for	3.2 B5p (line 435)	M-19
+> Instruction: Type seed <L>'s passphrase (hidden), then press Enter. Then type it again to confirm.	3.2 B5p (line 440)	M-19
+`?`: today's passphrase text. Default: none. Next: the next switched-on seed's B5p, else B6.	3.2 B5p (line 442)	M-19
+**B6. Wallet made and checked.** Merges today's finalize and wallet-check screens	3.2 B6 (line 444)	P-M3
+> Shows: Wallet <set id> is made and checked.	3.2 B6 (line 447)	P-M3
+> Instruction: Press Enter to make the seed backups.	3.2 B6 (line 448)	P-M3
+`?`: today's finalize and check texts (set id, digest, seat checks, "verify: passed"). Default: Enter. A faile	3.2 B6 (line 450)	P-M3
+**B7. Backup form (A2, D2).** One question for every secret backup of the sitting. The sitting checks once, he	3.2 B7 (line 453)	M-7
+> Instruction: Make every seed backup as a page on screen? Press Enter for yes, or type hand, steel or both.	3.2 B7 (line 457)	M-7
+(The page is Brian's W-16 and W-17 on-screen backup; the old line said "printed paper", which named a route th	3.2 B7 (line 459)	M-7
+> Instruction: Make every seed backup on paper, by hand? Press Enter for yes, or type steel or both.	3.2 B7 (line 463)	M-7
+`?`: "A backup page has the 24 words, the ms1 string and an ms1 QR code" and, when the Words QR switch is on (	3.2 B7 (line 465)	M-7
+**B7h. Hand copy: words or ms1 string** (W-14, Brian: "Hand should allow words OR ms1 string"). Shown once, wh	3.2 B7h (line 472)	M-32
+> Instruction: Copy each backup's 24 words or its ms1 string? Press Enter for words, or type ms1.	3.2 B7h (line 475)	M-32
+`?`: "Either one alone restores the seed. A signing device takes the words; the ms1 string's checksum catches	3.2 B7h (line 477)	M-32
+**B8. Make one backup** (W-14 to W-17, W-24; architect point 2). A new full-screen page (mr:crates/mr-sitting/	3.2 B8 (line 481)	M-30
+> Shows: Every photo of this page is a seed backup, and so is the camera's memory card. Keep them as safely as	3.2 B8 (line 483)	M-30
+> Instruction: Photograph this page, or press p to print it. Then press Enter to check it.	3.2 B8 (line 484)	M-30
+That instruction shows when a printer is found. With no printer, and always on the stick (which never offers `	3.2 B8 (line 486)	M-30
+> Instruction: Photograph this page, then press Enter to check the photo.	3.2 B8 (line 488)	M-30
+After `p`, in the instruction's place:	3.2 B8 (line 490)	M-23
+> Shows: Printing. The printer can keep a copy in its memory: use one that is not shared or networked.	3.2 B8 (line 492)	M-30
+> Instruction: When the page is printed, press Enter to check it.	3.2 B8 (line 493)	M-30
+If `lp` fails the screen shows "Printing failed: <lp's message>. Photograph the page instead." and the first i	3.2 B8 (line 495)	M-30
+> Instruction: Make this window larger: the whole backup page must fit on one screen.	3.2 B8 (line 498)	M-29
+By hand (B7's `hand`, with the form chosen at B7h; for seed C the fill reads "seed C's"), the screen shows the	3.2 B8 (line 500)	M-35
+> Instruction: Write root 1's 24 words on paper, then press Enter.	3.2 B8 (line 503)	M-35
+> Instruction: Write root 1's ms1 string on paper, then press Enter.	3.2 B8 (line 504)	M-35
+Printing (the only print path; the sitting prints, no file is opened): `p` is offered only when B7's probe fou	3.2 B8 (line 506)	M-30
+`?`: "This page is the backup. Photograph it with a camera that is not a phone (a phone copies photos to its c	3.2 B8 (line 514)	M-30
+**B9. Check the backup (A3).** Straight from B8; today's seed form (E-SIT-65) with this instruction (for seed	3.2 B9 (line 519)	M-8
+> Instruction: Scan the ms1 QR on root 1's page, or type its 24 words from the page, not memory.	3.2 B9 (line 522)	M-8
+With the switch on:	3.2 B9 (line 524)	M-8
+> Instruction: Scan the ms1 QR, not the words QR, on root 1's page, or type its 24 words.	3.2 B9 (line 526)	M-8
+The words QR is never a B9 input (same seed; a wedge scanner sends it as binary). B9 reads a photo or a print	3.2 B9 (line 528)	M-8
+> Instruction: Type root 1's 24 words from your paper, not memory.	3.2 B9 (line 532)	M-8
+> Instruction: Type root 1's ms1 string from your paper, not memory.	3.2 B9 (line 533)	M-8
+The other form is neither a match nor a mismatch (no B9m, nothing counted); the field clears and shows:	3.2 B9 (line 535)	M-8
+> Instruction: Your paper has the 24 words. Type them, not the ms1 string.	3.2 B9 (line 537)	M-8
+> Instruction: Your paper has the ms1 string. Type it, not the 24 words.	3.2 B9 (line 538)	M-8
+A match goes to B9c (no Enter for the match itself). A mismatch shows today's result line ("SEED DID NOT MATCH	3.2 B9 (line 540)	M-8
+**B9c. Checked** (W-19, Brian: "I expect confirmation that something was confirmed and to be told what that so	3.2 B9c (line 543)	M-34
+> Shows: Checked: root 1's <form> matches. It restores seed B and seed C.	3.2 B9c (line 548)	M-34
+> Shows: Checked: seed <L>'s <form> matches. It restores seed <L>, <holder>'s key.	3.2 B9c (line 549)	M-34
+The first line is for root 1 (a grown wallet; Drawn seeds have no root 1). Then the status list, then:	3.2 B9c (line 551)	M-34
+> Instruction: Press Enter to go on.	3.2 B9c (line 553)	M-34
+The list has one row per item, each row's statuses in this fixed order, joined by " · ", only those reached:	3.2 B9c (line 555)	M-34
+Root 1              made · backed up · checked	3.2 B9c (line 557)	M-34
+Statuses: `made` (rolled or read), `backed up` (B8 passed), `checked` (B9 matched), `on device` (B10 or B11 En	3.2 B9c (line 562)	M-34
+**B9m. Mismatch menu** (SI-MM, cut).	3.2 B9m (line 573)	M-9
+> Instruction: No match. Type a: type again, e: make again, f: make on <form>, q: stop.	3.2 B9m (line 575)	M-9
+`<form>` is steel for a paper copy and paper for a steel copy; where SI-MM offers no `f`, the line has no "f:	3.2 B9m (line 577)	M-9
+**B10. The owner's seed on the owner's device (D10).** A new TUI screen: seed B's CompactSeedQR, drawn large.	3.2 B10 (line 580)	M-10
+> Shows: Seed B fingerprint: <fp>.	3.2 B10 (line 583)	M-10
+> Instruction: Scan this QR with <owner>'s signing device. Check it shows fingerprint <fp>, then press Enter.	3.2 B10 (line 584)	M-10
+When seed B's switch is on, the instruction reads instead (a CompactSeedQR carries no passphrase; the fingerpr	3.2 B10 (line 586)	M-20
+> Instruction: With a passphrase, type it on the device after the scan. Check it shows fingerprint <fp>, then	3.2 B10 (line 589)	M-20
+`?` (grown): "Seed B grows from root 1, so root 1's backup restores it: seed B gets no backup of its own. Load	3.2 B10 (line 591)	M-10
+> Instruction: The device holds another seed or passphrase. Wipe it, scan this QR again, then press Enter.	3.2 B10 (line 599)	M-20
+and when the switch is on:	3.2 B10 (line 601)	M-10
+> Instruction: The device holds another seed or passphrase. Type seed <L>'s passphrase on it, or wipe it and s	3.2 B10 (line 603)	M-20
+**`l`, load later** (W-20, Brian: "I choose option for adding to signing device later which forces me to backu	3.2 B10 (line 605)	M-33
+> Shows: Load later: seed B gets its own backup page now. Load seed B from it later.	3.2 B10 (line 610)	M-10
+For a Drawn seed B, `l` records "load later" and goes on (its backup exists). Seed B's status row reads `load	3.2 B10 (line 612)	M-33
+**The receipt** (mr:crates/mr-sitting/src/receipt.rs:61-115@88a355c6b) gains two facts; its format name stays	3.2 receipt (line 613)	M-33
+**B11. The heir's seed on the heir's device (D10).** The same screen for seed C, shown only after seed C's B9c	3.2 B11 (line 622)	M-12
+> Shows: Seed C fingerprint: <fp>.	3.2 B11 (line 624)	M-12
+> Instruction: If <heir>'s signing device is here, scan this QR with it, then press Enter. Otherwise press l.	3.2 B11 (line 625)	M-12
+When seed C's switch is on, the instruction reads instead:	3.2 B11 (line 627)	M-12
+> Instruction: If <heir>'s device is here, scan this QR, type seed C's passphrase on it, then press Enter. Oth	3.2 B11 (line 629)	M-20
+`?` with the Words QR switch off: "<heir> can load seed C later by typing the 24 words from seed C's backup pa	3.2 B11 (line 631)	M-12
+**B12. Recovery sheet offer** (SI-PHOTO; shown only when its memory probe passes, as today; W-24, Brian: "I mi	3.2 B12 (line 638)	M-24
+> Instruction: Also show one recovery sheet with every seed, to photograph or print? Press Enter for no, or ty	3.2 B12 (line 641)	M-24
+> Shows: This sheet holds every seed, so one photo or print of it is every backup at once. Keep it safe, or de	3.2 B12 (line 642)	M-24
+`?`: today's text (mr:crates/mr-sitting/src/session/photo_r2.rs:6@88a355c6b). Default: Enter = no. Other: `she	3.2 B12 (line 644)	M-24
+**B13. Deliver.** Replaces today's two deliver screens (mr:crates/mr-sitting/src/session/si_end_r2.rs:248@88a3	3.2 B13 (line 650)	M-15
+> Instruction: Every seed backup is made and checked. Press Enter to deliver the wallet to the desktop.	3.2 B13 (line 653)	M-15
+Default: Enter. When a printed seed page is still in the print queue after the purge was tried, B13 also shows	3.2 B13 (line 655)	P-M6
+> Shows: A printed seed page is still in this computer's print queue. Run cancel -x <job> before you leave thi	3.2 B13 (line 657)	P-M6
+Next: B14.	3.2 B13 (line 659)	M-15
+**B14. End.** Today's result check line kept (mr:crates/mr-sitting/src/session/si_end_r2.rs:379@88a355c6b).	3.2 B14 (line 661)	M-18
+> Shows: Result check for the desktop: <xxxx xxxx xxxx xxxx>.	3.2 B14 (line 663)	M-18
+> Instruction: Keep this screen open until the desktop shows the wallet, then press Enter.	3.2 B14 (line 664)	M-18
+Enter wipes and ends as today (exit 0). The wallet is delivered: B-STOP is never shown from B13's Enter on; Ct	3.2 B14 (line 666)	M-18
+**B-STOP. Stop question** (`q` in B9m; `stop` typed at B3w). Replaces STOP_Q (mr:crates/mr-sitting/src/session	3.2 B-STOP (line 669)	M-14
+> Instruction: Stop the sitting? Nothing is delivered, and no seed made here is ever used. Type stop, or press	3.2 B-STOP (line 671)	M-14
+`stop` ends with today's typed stop (exit 130); Enter returns to the screen it came from. `?` after B10 or B11	3.2 B-STOP (line 673)	M-14
+**Not shown for this preset** (today's rows from the recon): the inventory and its two optional questions (S16	3.2 not shown (line 677)	M-6
+**A8. Result.** Today's import. When the result came from another computer, today's compare, cut:	3.3 A8 (line 686)	R-17
+> Instruction: Check the sitting shows this result check, then press "The result check matches".	3.3 A8 (line 688)	R-17
+Acted on: the 16-hex result check, button "The result check matches" (rw:crates/mr-gui/ui/round/create.slint:2	3.3 A8 (line 690)	R-17
+**A9. Step 6, ready.** Replaces OP-2's intro (rw:crates/refugium-view/src/create/walk.rs:651-660@9397132f).	3.3 A9 (line 693)	R-18
+> Instruction: Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices.	3.3 A9 (line 695)	R-18
+Acted on: "Create the wallet" (primary), then one row per seed. Each row follows the receipt's `device` for th	3.3 A9 (line 697)	R-18
+> Shows: No kit page is made and checked yet: until one is, this wallet lives only on this computer.	3.3 A9 (line 708)	R-18
+Once one is checked, "Receive" works, and until every kit row is "Packed" (or "Sealed") the same places show i	3.3 A9 (line 710)	R-18
+> Shows: Kits not made yet. Make each kit's wallet restore page from Kits.	3.3 A9 (line 712)	R-18
+**W1. Load** (rw:crates/refugium-view/src/create/walk.rs:764-790@9397132f). For a seed with its own backup pag	3.3 W1 (line 714)	R-8
+> Instruction: Type the 24 words from seed <L>'s backup page into the signing device.	3.3 W1 (line 718)	R-8
+With `words_qr` true (A4):	3.3 W1 (line 720)	R-8
+> Instruction: Scan the CompactSeedQR on seed <L>'s backup page with the signing device, or type its 24 words.	3.3 W1 (line 722)	R-8
+For a grown seed with no page of its own (seed B, `device` `sitting`), with the command `mr-sitting child --ne	3.3 W1 (line 724)	R-8
+> Instruction: On the offline computer, regrow seed B from root 1's backup with this command.	3.3 W1 (line 727)	R-8
+More: today's Load texts. Buttons as today; the "Done" button reads "My device now holds my seed" (RW-16). Nex	3.3 W1 (line 729)	R-8
+**W2. Fingerprint.** Today's text and buttons, unchanged.	3.3 W2 (line 731)	R-25
+> Instruction: On the device, show its master key fingerprint. Does it show <fp>?	3.3 W2 (line 733)	R-25
+"It does not match" shows, from the walk's `WalkSeed.passphrase` for the seed being loaded (<L> is its letter)	3.3 W2 (line 735)	R-25
+> Instruction: The device holds another seed or passphrase. Wipe it and load seed <L> again.	3.3 W2 (line 737)	R-25
+Switch on:	3.3 W2 (line 739)	R-25
+> Instruction: The device holds another seed or passphrase. Type seed <L>'s passphrase on it, or wipe it and l	3.3 W2 (line 741)	R-25
+**W3. Register.**	3.3 W3 (line 743)	R-19
+> Instruction: Register <refuge> on the device: open its registration file or QR code, and accept it.	3.3 W3 (line 745)	R-19
+W3 has no More (RW-18, E-MOH-11). **W4. Address**, today's text:	3.3 W3 (line 747)	R-19
+> Instruction: On the device, show the first address of <refuge> (index 0). Does it show this one?	3.3 W3 (line 749)	R-19
+While E18 holds, W4's More adds: "Do not send coins here until a kit page is made and checked."	3.3 W3 (line 751)	R-19
+**Receive before a device has checked the address** (W-31; Brian chose "Warn: not device-checked"). While no s	3.3 Receive line (line 753)	R-42
+> Shows: No signing device has confirmed this address yet. Check it on one before sending much.	3.3 Receive line (line 760)	R-42
+The line goes when one seed is counted, which is when W4 matches for one seat.	3.3 Receive line (line 762)	R-42
+**A10. Kits.** A new page, opened first after A8 (its "Continue" goes to A9) and later by a "Kits" button on t	4 A10 (line 766)	R-27
+> Instruction: Make each kit now or on any later day: show or print its wallet restore page, check it, pack it	4 A10 (line 770)	R-27
+**Rows.** Acted on: one row per kit: `<kit>: <copy>, <copy>, and its wallet restore page.` where `<copy>` is `	4 A10 (line 772)	R-27
+**The record (W-32, Brian: "our wallet file needs to know the status of backups/kits and allow user to report	4 record (line 791)	R-36
+{"schema":1,	4 record (line 797)	R-36
+`form`: page, hand-words, hand-ms1, steel or sheet. `status`: backed up or checked. `device` (seeds): sitting,	4 record (line 803)	R-36
+**Source.** At A8, from the accepted receipt only, never from the draft: each `items[]` entry with kind seed o	4 record (line 808)	R-36
+**Marks** (stored and shown; they change no other rule: E17, E18 and Receive are unchanged): each copy and eac	4 marks (line 813)	R-37
+> Shows: Marked securely destroyed on <date>.	4 marks (line 816)	R-37
+> Shows: Marked stolen or lost on <date>.	4 marks (line 817)	R-37
+What the wallet then does is not decided here (the FOLLOWUPS line `moh-marks-consequence`).	4 marks (line 819)	R-37
+**The wallet-state record** (RW-7, RW-9b, RW-21). The `.refugium` file gains `KIND_WALLET_STATE = 0x0012` (hom	4 wallet-state (line 820)	P-W5
+`birth`: code 1's fields, and `fixed`; null while the birth is unknown (R3 read no code 1, or code 1's `unknow	4 wallet-state (line 830)	P-W5
+**More kits.** "Add a kit": a title field, then the copies to move into it (none means a public-only kit, for	4 more kits (line 839)	P-W6
+**K1. Show or print the wallet restore page.** Two buttons, "Show wallet restore page" first and "Print wallet	4 K1 (line 844)	R-20
+*Show wallet restore page* (W-26, Brian: "I might do any 1 of those three"): a full-window view of the same pa	4 K1 (line 847)	R-20
+> Instruction: Photograph this page; it holds no secret. Then close it and check your photo.	4 K1 (line 851)	R-9
+*Print wallet restore page:*	4 K1 (line 853)	R-20
+> Instruction: Choose where to save <kit>'s wallet restore page, then print it from your browser.	4 K1 (line 855)	R-20
+The page's headline (RW-4a, Brian: "Wallet restore page" everywhere, and this headline), at the top of the sho	4 K1 (line 857)	R-20
+> Printed: WALLET RESTORE PAGE. Scan this page to restore the wallet. It holds no secret and cannot spend.	4 K1 (line 859)	R-20
+Acted on: a save dialog prefilled `<folder of the .refugium file>/<kit title> wallet restore page.html`; after	4 K1 (line 861)	R-9
+> Printed: Seed <L> has a passphrase. Anyone holding this page and a backup that regrows seed <L> can test pas	4 K1 (line 870)	R-20
+On a restored wallet's "Wallet restore page" the state is unknown, so the page prints one general line instead	4 K1 (line 872)	R-20
+> Printed: If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can t	4 K1 (line 874)	R-20
+With every switch off and on a created wallet, no warning line is printed. Every string comes from the accepte	4 K1 (line 876)	R-20
+**Labels, numbers and code 1** (RW-5a, RW-7). Labels: `Wallet birth`, `Wallet card, part <i> of <k>`, `Seat ch	4 labels and code 1 (line 882)	R-47
+wallet birth: <chain> <height> <YYYY-MM-DD> <wallet name>	4 labels and code 1 (line 889)	R-47
+`<chain>` is Core's chain name (`signet`, `testnet4`, `regtest` or `main`), `<height>` digits, the date the UT	4 labels and code 1 (line 891)	R-47
+wallet birth: <chain> unknown yet <wallet name>	4 labels and code 1 (line 901)	R-47
+"yet" is there for R3's seed rule: "birth", "main" and "unknown" are list words and "yet" is not, so this form	4 labels and code 1 (line 903)	R-47
+**K2. Check the page** (offered, may be skipped; walk-qr3 2026-12-12). Checking is from a photo or a print, ne	4 K2 (line 907)	R-10
+> Instruction: Scan each QR code from your photo or print of <kit>'s page, not from this screen.	4 K2 (line 910)	R-11
+Acted on: a field and the page's checklist; each item ticks when its string equals the accepted result's. The	4 K2 (line 912)	R-11
+> Shows: <kit>: wallet restore page made and checked.	4 K2 (line 916)	R-11
+While E18 holds (a wallet made from an owner-heir approval, no page made and checked), K2 also shows (W-27, Br	4 K2 (line 918)	R-11
+> Shows: Receive stays off until one kit's wallet restore page is made and checked.	4 K2 (line 921)	R-11
+A string that matches no item:	4 K2 (line 923)	R-11
+> Instruction: That string is not on <kit>'s page. Scan the next QR, or print the page again.	4 K2 (line 925)	R-11
+Other: "Skip the check" sets this status, repeats the line above when E18 holds, and the row keeps "Check the	4 K2 (line 927)	R-10
+> Shows: <kit>: wallet restore page made, not read back.	4 K2 (line 929)	R-11
+Only "made and checked" lets "Receive" work (E18); "not read back" does not. The Packed box (K3) is a separate	4 K2 (line 931)	R-11
+**K3. Pack the kit.**	4 K3 (line 934)	R-21
+> Instruction: Put root 1's backup, seed B's backup and this page in <owner>'s kit, and keep it safe.	4 K3 (line 936)	R-21
+> Instruction: Seal this page in the tamper-evident bag, and seed C's backup in its own envelope.	4 K3 (line 937)	R-21
+The first line is the owner's kit when seed B has its own backup (Drawn, or made at B10's `l`); when seed B ha	4 K3 (line 939)	R-21
+For each seat whose switch is on in the accepted approval and whose key plate is on this page, when this kit h	4 K3 (line 946)	R-21
+> Shows: Seed <L> has a passphrase, and this kit holds its key plate and a backup of it. Use a long passphrase	4 K3 (line 951)	P-W10
+**R1.** A1 with "Open a Refugium from its plates".	5.1 R1 (line 957)	not this plan's: unchanged (A1 with Open a Refugium from its plates)
+**R2. Node, found by itself** (RW-2, Brian: "I expect it to connect automatically by discovering any and every	5.1 R2 (line 959)	R-43
+- Exactly one candidate counts and is synced: connected, R2 is passed by (Brian chose "Skip R2" over "show R2	5.1 R2 (line 974)	R-43
+- Two or more: R2 lists them, one radio each labelled `<data folder> (port <port>)`, the remembered one first,	5.1 R2 (line 976)	R-44
+> Instruction: Several Bitcoin Core nodes run on this computer. Choose the one this Refugium uses.	5.1 R2 (line 979)	R-44
+- One counts but is not synced: today's syncing line.	5.1 R2 (line 981)	R-43
+- None: today's form, with above it:	5.1 R2 (line 982)	R-43
+> Shows: No Bitcoin Core node was found on this computer for <network>.	5.1 R2 (line 984)	R-43
+> Instruction: Start Bitcoin Core, then press Try again, or fill in its details below.	5.1 R2 (line 985)	R-43
+"Try again" repeats the search. A node typed in the form is checked as today (no genesis check is added to the	5.1 R2 (line 987)	R-44
+**R3. Scan the wallet restore page.** Today's restore scan panel (rw:crates/mr-gui/ui/round/restore.slint:225-	5.1 R3 (line 989)	R-45
+> Instruction: Scan each QR code on your kit's wallet restore page, or type the string under it.	5.1 R3 (line 991)	R-45
+> Instruction: Never scan a page titled ROOT or SEED here: this computer is online.	5.1 R3 (line 992)	R-46
+The second line (RW-4b, Brian: "I might scan the seed by accident") is shown from R3's first frame, before any	5.1 R3 (line 994)	R-45
+Acted on: the "Scan a public record" field and the list of records read. "More options" holds "Import kit file	5.1 R3 (line 998)	R-45
+> Instruction: That is a seed backup. Treat that seed as exposed, and never scan it here. More says what to do	5.1 R3 (line 1013)	R-46
+More: the seed rule's text, verbatim (SEED_RULE_TEXT, field_guard.rs). H3's field and K2's field apply the sam	5.1 R3 (line 1015)	R-45
+**R3's panel line** (RW-5a, Brian: "I agree with your recommendations"). The panel's "Still needed" line on th	5.1 R3 panel (line 1019)	R-48
+> Shows: Read <k> of <N> codes. Still needed: code <n> (<label>), code <n> (<label>).	5.1 R3 panel (line 1022)	R-48
+<N> is known once the card and one part of every key plate are read. Before that:	5.1 R3 panel (line 1024)	R-48
+> Shows: Read <k> codes so far. Still needed: <label>, <label>.	5.1 R3 panel (line 1026)	R-48
+In the second form an item whose number is known is written `code <n> (<label>)`. A key plate with no part rea	5.1 R3 panel (line 1028)	R-48
+**R4. Checked.**	5.1 R4 (line 1032)	R-12
+R4 shows today's check result for the state mr's verify gives: CHECKED_TEXT ("mr checked the Refugium plate, t	5.1 R4 (line 1034)	R-12
+> Instruction: Press Watch this Refugium to make its watch-only wallet in Bitcoin Core.	5.1 R4 (line 1040)	R-12
+Acted on: "Watch this Refugium" (rw:crates/refugium-view/src/restore/texts.rs:47@9397132f); it first shows A5'	5.1 R4 (line 1042)	R-12
+**Scan start** (RW-7). With code 1's birth read at R3, Watch imports from block S = min(<height>, H(<date> 00:	5.1 scan start (line 1052)	R-51
+> Shows: That code is for a <chain> wallet, and this Refugium runs on <network>.	5.1 scan start (line 1059)	R-51
+Without a birth, R4 shows a month list and a year field above Watch, with the first line when R3 read no code	5.1 scan start (line 1061)	R-52
+> Instruction: Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.	5.1 scan start (line 1064)	R-52
+> Instruction: Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.	5.1 scan start (line 1065)	R-52
+With a month and year, S = H(the first day of the month before, 00:00 UTC) − 144; empty, S is the network's fl	5.1 scan start (line 1067)	R-52
+**H1 to H3.** R1 to R3 with the heir's wallet restore page (STOP-3): the node found by itself, the never-scan	5.2 H1 to H5 (line 1075)	R-61
+**R5. Set up a signing device.** A restored owner-heir wallet has no hand-back: it knows no names, no seed ori	5.3 R5 (line 1083)	R-13
+> Shows: No signing device is set up for this wallet on this computer.	5.3 R5 (line 1093)	R-13
+The line goes and the button turns secondary once one seat is counted. A finished setup is saved as today's wa	5.3 R5 (line 1095)	R-13
+**Missing payments** (RW-7, RW-9b). After a restored wallet's first scan, when S was above the floor, the wall	5.3 missing payments (line 1098)	R-53
+> Shows: Does a payment seem to be missing? Scan again from block <floor> to look further back.	5.3 missing payments (line 1101)	R-53
+The scan button rescans from the floor and the line goes; "Nothing is missing" hides it. Either choice is save	5.3 missing payments (line 1103)	R-53
+**Birth after the check** (fold STOP 1; Brian: "Unknown is only but always a temporary status. Once checked, b	5.3 birth after check (line 1108)	R-63
+**The birth rolls forward** (Brian's rule, every wallet: a restored wallet, a created wallet from A8's birth o	5.3 birth rolls (line 1123)	R-66
+- the end of a scan of this wallet that the GUI ran, today's scan end (rw:crates/refugium-view/src/restore/sca	5.3 birth rolls (line 1128)	R-64
+- the catch-up of a saved wallet the GUI opens again (Watch's own `.refugium` file, or "Open saved work"), rea	5.3 birth rolls (line 1131)	R-64
+Then, with F and T read as at the check:	5.3 birth rolls (line 1137)	R-64
+- a confirmed transaction exists: b = F − 144 with its UTC date, `fixed` true, saved. From now on the birth ne	5.3 birth rolls (line 1139)	R-65
+- none exists: b' = T − 144 (never below 0); if b' is later than the held b, the birth becomes b' with its UTC	5.3 birth rolls (line 1142)	R-65
+The saved birth is the one K1 prints (K1). A created wallet's pages printed at the sitting keep the sitting's	5.3 birth rolls (line 1145)	R-66
+A restore from a page starts at or before b − 144 (Scan start), so never after the first transaction, and this	5.3 birth rolls (line 1148)	R-65
+**W1r. What you have** (RW-11, Brian: "Those three buttons make no sense. Explain each": W1r now asks the ques	5.3 W1r (line 1153)	R-56
+> Instruction: What do you have for this signing device?	5.3 W1r (line 1156)	R-56
+Answers, one button each: "A page titled SEED <L1> or SEED <L2>" (the card's letters, from its seat map) to W1	5.3 W1r (line 1158)	R-56
+**W1s. Load from a seed page.**	5.3 W1s (line 1161)	R-56
+> Instruction: Type the 24 words from your SEED page into the device, or scan its words QR.	5.3 W1s (line 1163)	R-56
+Button "My device now holds my seed" (primary) to W2r; "Back" to W1r. More: "A page titled ROOT 1 never goes o	5.3 W1s (line 1165)	R-56
+**W1g. Regrow from root 1.**	5.3 W1g (line 1169)	R-15
+> Instruction: On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command	5.3 W1g (line 1171)	R-15
+Acted on: one row per seat: its spend label and `mr-sitting child --network <net> --letters <L>` (<L> the card	5.3 W1g (line 1173)	R-15
+**The offline-computer guide** (RW-12, Brian: "Guide now, image later"; the boot image is the FOLLOWUPS line	5.3 guide (line 1179)	R-57
+> Instruction: 1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.	5.3 guide (line 1184)	R-57
+> Instruction: 2. Copy mr-sitting for Linux from Refugium's download page to a second USB stick.	5.3 guide (line 1185)	R-57
+> Instruction: 3. Unplug the spare computer's network cable, then start it from the first stick.	5.3 guide (line 1186)	R-57
+> Instruction: 4. In the live system, turn Wi-Fi off before anything else.	5.3 guide (line 1187)	R-57
+> Instruction: 5. Plug in the second stick and run mr-sitting from it in a terminal.	5.3 guide (line 1188)	R-57
+> Instruction: 6. When done, shut the computer down: the live system keeps nothing.	5.3 guide (line 1189)	R-57
+**The load page** (RW-14, Brian: "I look at a screen full of gibberish and wonder what do I do to load the req	5.3 load page (line 1191)	M-39
+> Instruction: Scan the QR with your signing device, or type the 24 words. Then press Enter.	5.3 load page (line 1198)	M-39
+Enter wipes the screen and shows the next letter's page; after the last it ends (exit 0). The root fingerprint	5.3 load page (line 1200)	M-39
+**W2r. Which seat** (RW-17, Brian: "I only see a hex number, not words like spends anytime so I click none of	5.3 W2r (line 1207)	R-14
+> Instruction: On the device, show its master key fingerprint, and type its 8 characters here.	5.3 W2r (line 1209)	R-59
+A field and "Check" (default). Spaces are ignored and case does not matter; anything but 8 characters 0-9 or A	5.3 W2r (line 1211)	R-59
+> Instruction: Type the 8 characters, 0 to 9 and A to F, that the device shows.	5.3 W2r (line 1214)	R-59
+A match with a seat (compared case-insensitively with each seat's fingerprint from the card) leads to W3 for t	5.3 W2r (line 1216)	R-59
+> Shows: This device spends any time.	5.3 W2r (line 1219)	R-14
+> Shows: This device spends after block <lock>.	5.3 W2r (line 1220)	R-14
+No match:	5.3 W2r (line 1222)	R-59
+> Shows: No seat of this wallet has fingerprint <typed, upper case>.	5.3 W2r (line 1224)	R-59
+> Instruction: Type the seed's passphrase on the device if it has one; else wipe it and load again.	5.3 W2r (line 1225)	R-14
+The field stays for a new try (a passphrase typed on the device changes the fingerprint); "Back" goes to W1r.	5.3 W2r (line 1227)	R-59
+- **D1 (grown by default, by seed kind).** On every preset card a Creator (owner) seed and an Heir seed start	2 D1 (line 141)	R-1
+- **D7 (word budget).** Binding on every screen of every journey. This spec cuts the screens of section 3 to 5	2 D7 (line 151)	R-6
+- **D11 (chain tip, never a Unix time).** B3 replaces today's tip check for every policy with an absolute lock	2 D11 (line 155)	M-16
+- **D12 (no synced node).** A6's no-node form (STOP-1 (a)) applies to every preset's approval.	2 D12 (line 164)	R-6
+| E1 | No node, or a node not synced | STOP-1 (a): A6's typed-height form, checked by H1 to H3 and C1's checkp	6 E1 (line 1237)	R-7
+| E2 | A height typed in B3 disagrees with the approval | 12-06 doubts unchanged; B3d asks; `n` keeps the type	6 E2 (line 1238)	M-3
+| E3 | Stale approval (confirmed tip 10,000 or more blocks past the approved height) | B3w's first line; typed	6 E3 (line 1239)	M-4
+| E4 | A lock is open, or opens fewer than 144 blocks after the confirmed tip | B3w's second (height) or third	6 E4 (line 1240)	M-4
+| E5 | An independent seed is chosen (A4 "Drawn in the sitting") | B4 and B5 draw it; it gets its own backup (	6 E5 (line 1241)	M-13
+| E6 | Read-back mismatch | B9m; no Enter skips a seed backup |	6 E6 (line 1242)	M-9
+| E7 | Quit mid-sitting | Ctrl-Q or Ctrl-C: today's quit question; `q` in B9m or `stop` at B3w: B-STOP's stop,	6 E7 (line 1243)	M-14
+| E8 | Kit page check skipped | K2's "not read back" check; the row keeps offering the check; "Receive" stays	6 E8 (line 1244)	R-10
+| E9 | Heir with words only, no QR scanner | R3 and H3 accept typed strings; W1 offers typing the 24 words on	6 E9 (line 1245)	R-45
+| E10 | Device shows another fingerprint | Sitting: B10 or B11's `d` line; GUI: W2's "It does not match" line,	6 E10 (line 1246)	M-11
+| E11 | The heir's device is not at the sitting | B11: `l`; the heir loads later from seed C's backup page (W1	6 E11 (line 1247)	M-12
+| E12 | The sitting cannot draw a page (line mode, or no RAM folder) | B7's second form; B8's by-hand line |	6 E12 (line 1248)	M-22
+| E13 | A seed's passphrase is turned on | STOP-2 (a): B5p after the last roll; B10, B11, their `d` line and W	6 E13 (line 1249)	M-19
+| E14 | Kits made on a later day | A10 opens from the wallet page any day; the wallet restore pages come from	6 E14 (line 1250)	R-27
+| E15 | A holder loads root 1 (ROOT 1: OFFLINE COMPUTER ONLY) onto a device | W1r's answers send a ROOT 1 page	6 E15 (line 1251)	R-56
+| E16 | A typed height (no node) does not fit the date, or is below the release checkpoint, or the date is bef	6 E16 (line 1252)	R-23
+| E17 | Kits not made | Only for a wallet made from an approval with `preset owner-heir`: until every kit row'	6 E17 (line 1253)	R-27
+| E18 | Desktop lost before any wallet restore page is made and checked | Only a wallet made from an approval	6 E18 (line 1254)	R-28
+| E19 | A seed's passphrase switch is on | A4 shows its warning line beside the switch (it names the remedy, a	6 E19 (line 1255)	R-29
+| E20 | B8's page cannot be shown or printed as asked | No default printer: no `p`, the photograph line only;	6 E20 (line 1256)	M-23
+| E21 | A photo or print of a seed page exists | It is a seed backup: B8's Shows line says so on the screen, B	6 E21 (line 1257)	M-23
+| E22 | A hand copy is typed in the other form | B9 shows "Your paper has the 24 words. Type them, not the ms1	6 E22 (line 1258)	M-32
+| E23 | Seed B is loaded later (B10's `l`) | A grown seed B gets its own backup now (B8, B9, B9c); the receipt	6 E23 (line 1259)	M-33
+| E24 | The first save has no password | A5's T51 line shows; Save works; the file reopens with "Open saved wo	6 E24 (line 1260)	R-41
+| E25 | Receive before any signing device has checked the address | The wallet page shows the W-31 line beside	6 E25 (line 1261)	R-42
+| E26 | A backup or a kit is marked "securely destroyed" or "stolen or lost" | Stored in the `.refugium` file	6 E26 (line 1262)	R-37
+| E27 | R2 finds no node, an unsynced one, or several | None: today's form with the no-node line and "Try agai	6 E27 (line 1263)	R-44
+| E28 | The wallet restore page lacks a seat's check (printed before codes were numbered) | R3 does not check	6 E28 (line 1264)	R-49
+| E29 | Code 1 is not read, reads `unknown yet`, or is for another chain | Not read or `unknown yet`: R4 asks	6 E29 (line 1265)	R-51
+| E30 | No signing device is set up on a restored wallet | R5's line shows and "Set up a signing device" is th	6 E30 (line 1266)	R-54
+| E31 | The 8 characters typed at W2r match no seat | W2r's two no-match lines; the field stays for a new try,	6 E31 (line 1267)	R-59
+| E32 | The holder has no offline computer | W1g and A7's no-terminal variant show the guide line; "How" opens	6 E32 (line 1268)	R-57
+| E33 | A restored wallet's page was printed before the check | Its code 1 reads `unknown yet`: a restore from	6 E33 (line 1269)	R-62
+| E34 | A signet or testnet4 wallet paid before the floor | A floor scan does not reach those payments and sti	6 E34 (line 1270)	R-53
+| E35 | The only transaction of a wallet is reorged out of the chain after it fixed the birth | The birth stay	6 E35 (line 1271)	R-65
+| E36 | A rescan finds a payment below a rolled-forward birth (a wrong code 1, or E34's kin) | The first trans	6 E36 (line 1272)	R-65
+| E37 | A wallet is opened while Core scans or syncs, or on a node with a lower tip | While Core scans or sync	6 E37 (line 1273)	R-53
+- Exit codes: none change (mr-sitting's closed scheme, mr:design/SPEC_mr_sitting.md:99-106@88a355c6b).	7 (line 1277)	not this plan's: exit codes unchanged (spec 7 first bullet; no code change)
+- Refusals added: A6's fields refuse input (H1 to H3; Approve stays disabled) and a typed height that does not	7 (line 1278)	R-7
+(E16; overridden by "These values are right"); R3, H3 and K2 refuse and clear a seed backup (the line of R3);	7 (line 1279)	R-24
+B5p refuses an empty passphrase, as today's explicit Yes. "Receive" is disabled until a kit page is made and	7 (line 1280)	R-28
+checked (E18). B9's hand-copy form accepts only the form copied and answers the other with a line (E22); B8 sh	7 (line 1281)	M-32
+only the resize line in a window too small for the page (E20); K2's field is disabled while the page is shown.	7 (line 1282)	R-38
+removed.	7 (line 1283)	R-38
+- Warnings: B3w's three lines replace the visible text of today's three tip warnings (their full text moves to	7 (line 1284)	M-4
+conditions and the typed acknowledgement are unchanged, and each line names its remedy. B3d's question replace	7 (line 1285)	M-3
+MISTAKE_ASK (mr:crates/mr-sitting/src/tipcheck.rs:170@88a355c6b). New GUI lines: K2's no-match line and Receiv	7 (line 1286)	R-11
+mismatch lines; A4's passphrase warning, K1's printed passphrase warnings and K3's passphrase line (warn, neve	7 (line 1287)	R-29
+names the remedy, a long passphrase); E17's and E18's lines (for an owner-heir wallet only) and W4's More line	7 (line 1288)	R-27
+sentence; B8's photo line and its printing line; B12's sheet line; B13's purge line; the marks' lines (A10); t	7 (line 1289)	M-30
+line beside Receive. Each names its next step (keep or destroy the photo, use a printer that is not shared, ru	7 (line 1290)	R-42
+command, type a password, check the address on a device).	7 (line 1291)	R-42
+- Restore walk (RW-1 to RW-21): refusals added: R3 refuses a code 1 for another chain (its line); W2r refuses	7 (line 1292)	R-45
+characters 0-9 or A-F (its format line); no other refusal. Warnings added: R3's and H3's never-scan line (befo	7 (line 1293)	R-46
+names the pages not to scan, "ROOT" and "SEED"); R2's no-node line (it names "Try again"); R4's amber NOT_TIED	7 (line 1294)	R-44
+that lacks a seat's check (today's text); the missing-payments line (it names the scan from the floor); R5's n	7 (line 1295)	R-53
+primary button is the next step); W1s's More (wipe the device now); W2r's no-match lines (type the passphrase,	7 (line 1296)	R-55
+again). Removed: R4's More, W3's More, R2's own form when a node is found. Heights show with thousands separat	7 (line 1297)	R-50
+screen shows a Unix time.	7 (line 1298)	R-6
+- Removed prompts: listed under "Not shown for this preset" (3.2) and A6's removal of G12's fields.	7 (line 1299)	M-6
+| P1 | B5 | the dice paragraph under `?` | Flat vector illustration, soft muted colours (slate blue, warm sand	8 (line 1308)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P2 | B8 | the "what a backup page holds" sentence | Same style. One printed sheet of paper lying flat: one s	8 (line 1309)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P3 | B10, B11, W1 | the load instructions | Same style. A small handheld signing device with a camera window	8 (line 1310)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P4 | B10, W2 | the fingerprint check | Same style. A handheld signing device and a computer screen side by s	8 (line 1311)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P5 | A10, K3 | the pack-the-kit sentence | Same style. Two kits on a table: one a plain folder holding a pri	8 (line 1312)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P6 | R3, H3 | the scan instruction | Same style. A person at a desktop computer holds a printed page with se	8 (line 1313)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P7 | B9c, B13 | the status list | Requested from Astra, not written here (W-19, Brian: "Show Astra the diagr	8 (line 1314)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P8 | R3, H3 | the "never scan a ROOT or SEED page here" line (answer 2) | Same style. One printed page held	8 (line 1315)	not this plan's: Astra's renderings (build impact item 15; deferred)
+| P9 | W1g, A7 | the "No offline computer?" guide (answer 9) | Same style. An ordinary laptop with its network	8 (line 1316)	not this plan's: Astra's renderings (build impact item 15; deferred)
