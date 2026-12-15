@@ -525,10 +525,73 @@ fn moh_p_r3_incomplete_plate_holds_the_check_and_birth_repeat_and_conflict() {
     assert!(first.contains("1 added · 0 already entered."), "{first}");
     let again = m.scan_public_records(&n, BIRTH).unwrap();
     assert!(again.contains("0 added · 1 already entered."), "{again}");
+    // A different one replaces it, with no refusal (Brian 2026-12-14, "Later replaces").
     let other = "wallet birth: signet 301235 2026-12-14 Owner and Heir";
-    let err = m.scan_public_records(&n, other).unwrap_err();
-    assert_eq!(
-        err,
-        "This wallet birth code conflicts with the one already entered."
-    );
+    m.scan_public_records(&n, other).unwrap();
+    assert_eq!(m.birth_code(), Some(other));
+}
+
+const BIRTH_B: &str = "wallet birth: signet 301235 2026-12-14 Owner and Heir";
+
+// rw#323 fold, s1 I-2: Close ends the item, and code 1 goes with it.
+#[test]
+fn moh_r3_close_drops_code1() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    assert_eq!(m.birth_code(), Some(BIRTH));
+    m.clear();
+    assert_eq!(m.birth_code(), None, "Close kept wallet A's code 1");
+    // Wallet B's code 1 is then read like any first one.
+    let r = m.scan_public_records(&n, BIRTH_B).unwrap();
+    assert!(r.contains("1 added · 0 already entered."), "{r}");
+    assert_eq!(m.birth_code(), Some(BIRTH_B));
+}
+
+// rw#323 fold, s1 I-2: Create's finish holds the holder's code 1 and gives it back.
+#[test]
+fn moh_r3_hold_release_keeps_code1() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    m.hold(refugium_view::restore::HeldInputs {
+        card: vec![CARD.into()],
+        digest: String::new(),
+        plates: vec![],
+        seat_checks: vec![],
+        born: None,
+    });
+    assert_eq!(m.birth_code(), None, "the finish's inputs carry no code 1");
+    m.release_held();
+    assert_eq!(m.birth_code(), Some(BIRTH));
+}
+
+// rw#323 fold, Brian 2026-12-14 ("Later replaces"): a second code 1 replaces the first.
+#[test]
+fn moh_r3_second_code1_replaces() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    m.scan_public_records(&n, BIRTH).unwrap();
+    let r = m.scan_public_records(&n, BIRTH_B).unwrap();
+    assert!(r.contains("1 added · 0 already entered."), "{r}");
+    assert_eq!(m.birth_code(), Some(BIRTH_B));
+    m.scan_public_records(&n, CARD).unwrap();
+    let line = panel(m.scan_public_records(&n, SC0));
+    // Code 1 counts once (birth, card, one seat check) and is not listed as missing.
+    assert!(line.starts_with("Read 3 codes so far."), "{line}");
+    assert!(!line.contains("Wallet birth"), "{line}");
+}
+
+// rw#323 fold: a code 1 line that does not parse is refused, whatever the wording.
+#[test]
+fn moh_r3_unparseable_code1_refused() {
+    let n = signet();
+    let mut m = RestoreModel::new();
+    for bad in [
+        "wallet birth: signet 12x 2026-12-14 Owner",
+        "wallet birth: signet 301234 2026-13-14 Owner",
+    ] {
+        assert!(m.scan_public_records(&n, bad).is_err(), "{bad}");
+        assert_eq!(m.birth_code(), None);
+    }
 }

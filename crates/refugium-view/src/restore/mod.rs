@@ -210,6 +210,7 @@ struct Parked {
     digest: GuardedText,
     plates: Vec<Entry>,
     seat_checks: Vec<Entry>,
+    birth_line: Option<String>,
 }
 
 /// What Create's finish gives Restore (SP-4 item 3): the Minted card, its digest, its plates and
@@ -469,6 +470,7 @@ impl RestoreModel {
                 digest: std::mem::take(&mut self.digest),
                 plates: std::mem::take(&mut self.plates),
                 seat_checks: std::mem::take(&mut self.seat_checks),
+                birth_line: self.birth_line.take(),
             }));
         }
         let text = |v: &str| {
@@ -509,6 +511,7 @@ impl RestoreModel {
             self.digest = p.digest;
             self.plates = p.plates;
             self.seat_checks = p.seat_checks;
+            self.birth_line = p.birth_line;
             self.generation += 1;
             self.results = None;
             self.interrupted = None;

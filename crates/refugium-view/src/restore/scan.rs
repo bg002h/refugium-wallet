@@ -137,17 +137,16 @@ impl Kit {
                     self.chain
                 ));
             }
-            Err(BirthError::Unreadable) => return Err("Unreadable wallet birth code.".into()),
+            // Not a code 1 the parser reads: the generic refusal of an unknown line.
+            Err(BirthError::Unreadable) => return self.add_record(line).map_err(str::to_owned),
         }
         self.last_label = "Wallet birth".into();
-        match &self.birth {
-            Some(old) if old == line => Ok(false),
-            Some(_) => Err("This wallet birth code conflicts with the one already entered.".into()),
-            None => {
-                self.birth = Some(line.to_owned());
-                Ok(true)
-            }
+        // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).
+        if self.birth.as_deref() == Some(line) {
+            return Ok(false);
         }
+        self.birth = Some(line.to_owned());
+        Ok(true)
     }
 
     fn add(&mut self, line: &str) -> Result<bool, String> {
