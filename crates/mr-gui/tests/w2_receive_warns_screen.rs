@@ -229,9 +229,9 @@ impl SaveClock for FixedClock {
         1_000
     }
 }
-const PW: &str = "correct horse";
+pub(crate) const PW: &str = "correct horse";
 
-fn services(dir: &std::path::Path) -> SaveServices {
+pub(crate) fn services(dir: &std::path::Path) -> SaveServices {
     let home = dir.join("home").to_string_lossy().into_owned();
     let cfg = dir.join("cfg").to_string_lossy().into_owned();
     SaveServices {
@@ -271,6 +271,17 @@ pub fn receive_with(
     card_in_file: &str,
     record: Option<Vec<u8>>,
     walk: Option<(Vec<u8>, Vec<u8>)>,
+    sc: ScriptedCore,
+) -> (AppWindow, String) {
+    receive_with_status(card_in_file, record, walk, None, sc)
+}
+
+/// [`receive_with`] with the item's `0x0011` kits record `status` (MOH E17, E18).
+pub fn receive_with_status(
+    card_in_file: &str,
+    record: Option<Vec<u8>>,
+    walk: Option<(Vec<u8>, Vec<u8>)>,
+    status: Option<Vec<u8>>,
     sc: ScriptedCore,
 ) -> (AppWindow, String) {
     i_slint_backend_testing::init_integration_test_with_mock_time();
@@ -340,6 +351,11 @@ pub fn receive_with(
         .into_iter()
         .chain(record.map(|data| Record {
             kind: refugium_view::saveload::format::KIND_STEP_RECORD,
+            tier: 2,
+            data,
+        }))
+        .chain(status.into_iter().map(|data| Record {
+            kind: refugium_view::saveload::format::KIND_BACKUP_STATUS,
             tier: 2,
             data,
         }))

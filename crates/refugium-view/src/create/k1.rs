@@ -206,6 +206,31 @@ impl CreateModel {
         }
     }
 
+    /// The letters of the seeds the approval has grown (make `grown`).
+    #[doc(hidden)]
+    pub fn grown_letters(&self) -> Vec<char> {
+        let Some(make) = self
+            .retained_offline_approval()
+            .and_then(|a| a["configuration"]["sitting"]["make"].as_array().cloned())
+        else {
+            return Vec::new();
+        };
+        self.build_seeds()
+            .into_iter()
+            .filter(|s| {
+                make.iter()
+                    .any(|e| e["make"] == "grown" && e["seed"] == super::draft::seed_value(*s))
+            })
+            .filter_map(|s| self.seed_letter(s))
+            .collect()
+    }
+
+    /// The letters whose passphrase switch is on (none when no approval is held).
+    #[doc(hidden)]
+    pub fn passphrase_letters_for_k3(&self) -> Vec<char> {
+        self.passphrase_letters().unwrap_or_default()
+    }
+
     /// The wallet-state record (`0x0012`) as JSON.
     fn wallet_state_value(&self) -> Option<Value> {
         serde_json::from_slice(self.sitting.wallet_state.as_deref()?).ok()
@@ -226,7 +251,7 @@ impl CreateModel {
 
     /// The letters of the seats whose passphrase switch is on in the accepted approval; `None`
     /// when no approval is held (the state is then unknown).
-    fn passphrase_letters(&self) -> Option<Vec<char>> {
+    pub(super) fn passphrase_letters(&self) -> Option<Vec<char>> {
         let a = self.retained_offline_approval()?;
         let make = a["configuration"]["sitting"]["make"].as_array()?;
         let mut out: Vec<char> = Vec::new();
@@ -338,6 +363,7 @@ impl CreateModel {
     pub fn k1_show(&mut self, kit: &str) -> Result<ShowView, String> {
         let page = self.k1_page(kit)?;
         self.k1_made(kit);
+        self.sitting.k1_screen = true;
         Ok(ShowView::new(page))
     }
 

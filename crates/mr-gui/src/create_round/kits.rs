@@ -6,7 +6,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use refugium_view::create::a10::Mark;
 
 use super::Shared;
-use crate::ui::{AppWindow, CrKitCopy, CrKitPick, CrKitRow, CreateBridge};
+use crate::ui::{AppWindow, CrK2Item, CrKitCopy, CrKitPick, CrKitRow, CreateBridge};
 
 /// Draw A10 from the model.
 pub(super) fn draw(b: &CreateBridge<'_>, m: &refugium_view::create::CreateModel) {
@@ -22,6 +22,48 @@ pub(super) fn draw(b: &CreateBridge<'_>, m: &refugium_view::create::CreateModel)
     b.set_kits_open(m.kits_open());
     b.set_kits_instruction(A10_INSTRUCTION.into());
     b.set_kits_reminder(m.kits_reminder().into());
+    let v = m.k2_view();
+    b.set_k2_open(v.is_some());
+    b.set_k2_enabled(v.as_ref().is_some_and(|v| v.enabled));
+    b.set_k2_title(
+        v.as_ref()
+            .map(|v| v.kit_title.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_k2_instruction(
+        v.as_ref()
+            .map(|v| v.instruction.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_k2_status(
+        v.as_ref()
+            .map(|v| v.status.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_k2_reminder(
+        v.as_ref()
+            .map(|v| v.reminder.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_k2_unknown(
+        v.as_ref()
+            .map(|v| v.unknown.as_str())
+            .unwrap_or_default()
+            .into(),
+    );
+    b.set_k2_items(ModelRc::new(VecModel::from(
+        v.iter()
+            .flat_map(|v| &v.items)
+            .map(|i| CrK2Item {
+                label: i.label.as_str().into(),
+                ticked: i.ticked,
+            })
+            .collect::<Vec<_>>(),
+    )));
     b.set_kits_rows(ModelRc::new(VecModel::from(
         rows.iter()
             .map(|k| CrKitRow {
@@ -42,6 +84,12 @@ pub(super) fn draw(b: &CreateBridge<'_>, m: &refugium_view::create::CreateModel)
                 packable: k.packable,
                 mark_line: line(&k.mark),
                 menu_open: menu.as_deref() == Some(k.id.as_str()),
+                k3: ModelRc::new(VecModel::from(
+                    m.k3_lines(&k.id)
+                        .iter()
+                        .map(|l| l.as_str().into())
+                        .collect::<Vec<slint::SharedString>>(),
+                )),
             })
             .collect::<Vec<_>>(),
     )));
@@ -128,6 +176,35 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_kits_check_page(move |ki| {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.k1_note.clear();
+            if let Some((kit, _)) = ids(&ctl.model, ki, -1)
+                && let Err(t) = ctl.model.k2_open(&kit)
+            {
+                ctl.k1_note = t;
+            }
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_k2_scan(move |text| {
+        c.borrow_mut().model.k2_scan(text.as_str());
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_k2_skip(move || {
+        c.borrow_mut().model.k2_skip();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_k2_done(move || {
+        c.borrow_mut().model.k2_close();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_kits_show_page(move |ki| {
         {
             let mut guard = c.borrow_mut();
@@ -179,7 +256,11 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_k1_close(move || {
-        c.borrow_mut().k1_view = None;
+        {
+            let mut ctl = c.borrow_mut();
+            ctl.k1_view = None;
+            ctl.model.k1_closed();
+        }
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());

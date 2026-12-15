@@ -76,6 +76,8 @@ pub struct KitRow {
     pub packed: bool,
     /// The heir's kit (the box reads "Sealed"); set by the model, which knows the heir's name.
     pub sealed: bool,
+    /// Made by "Add a kit" (K3 words its line differently).
+    pub added: bool,
     /// The box can be ticked (the page is made).
     pub packable: bool,
     /// The kit's mark and the mark's date.
@@ -199,10 +201,50 @@ impl KitsStatus {
                     public,
                     packed: k["packed"] == true,
                     sealed: false,
+                    added: k["added"] == true,
                     mark: mark_of(k),
                 }
             })
             .collect()
+    }
+
+    /// The backups kit `kit` holds a copy of: (backup id, the seed's letter when it is a seed's).
+    #[must_use]
+    pub fn kit_backups(&self, kit: &str) -> Vec<(String, Option<String>)> {
+        let Some(k) = self.0["kits"]
+            .as_array()
+            .and_then(|a| a.iter().find(|k| k["id"] == kit))
+        else {
+            return Vec::new();
+        };
+        let mut out: Vec<(String, Option<String>)> = Vec::new();
+        for id in k["holds"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if let Some((b, _)) = self.copy(id) {
+                let entry = (
+                    b["id"].as_str().unwrap_or_default().to_owned(),
+                    b["seed"].as_str().map(str::to_owned),
+                );
+                if !out.contains(&entry) {
+                    out.push(entry);
+                }
+            }
+        }
+        out
+    }
+
+    /// The name of backup `id` as the record words it (`Root 1`, `Seed B`).
+    #[must_use]
+    pub fn backup_what(&self, id: &str) -> Option<String> {
+        self.0["backups"]
+            .as_array()?
+            .iter()
+            .find(|b| b["id"] == id)
+            .and_then(|b| b["what"].as_str().map(str::to_owned))
     }
 
     /// Whether any kit's wallet restore page is made and checked (E18).
@@ -284,7 +326,7 @@ impl KitsStatus {
         let id = format!("kit-{n}");
         kits.push(
             json!({"id": id, "title": title, "holds": [], "public": PUBLIC_NOT_MADE,
-            "packed": false, "mark": null, "marked": null}),
+            "packed": false, "mark": null, "marked": null, "added": true}),
         );
         for c in copies {
             self.move_copy(c, &id);
@@ -431,6 +473,8 @@ impl super::CreateModel {
         self.sitting.kits_open = false;
         self.sitting.kits_menu = None;
         self.sitting.kits_add = None;
+        self.sitting.k2 = None;
+        self.sitting.k1_screen = false;
     }
 
     /// The id of the kit or copy whose Mark menu is open.

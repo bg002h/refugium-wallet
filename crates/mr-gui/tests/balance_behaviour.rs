@@ -289,6 +289,19 @@ pub(crate) fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow,
     (app, a0, a1)
 }
 
+/// The Balance screen of a saved Create item with the kits record `status`, after its read.
+pub(crate) fn balance_with_status(status: Vec<u8>) -> AppWindow {
+    use crate::w2_receive_warns_screen as w2;
+    let a0 = w2::member00_address_at(0);
+    let a1 = w2::member00_address_at(1);
+    let sc = w2::script_receive(&[(a0, "0.00100000"), (a1, "0.00000000")]);
+    let (app, _) = w2::receive_with_status(w2::CARD, None, None, Some(status), sc);
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+    app
+}
+
 /// Right after an import no device is registered: Receive shows index 0 only, though index 0
 /// has been paid, with OP-RCV-NONE (D8, D9).
 #[test]

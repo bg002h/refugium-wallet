@@ -226,6 +226,19 @@ impl CreateHandle {
         c.save.receive_limit(card, refuge, epoch)
     }
 
+    /// What holds Receive of `card` off (flag true, E18) or only shows E17's line (flag false):
+    /// the card this window holds, else a saved item of the open file with the same card.
+    pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        let Ok(c) = self.ctl.try_borrow() else {
+            // Busy: fail closed.
+            return Some((true, refugium_view::create::k2::E18_LINE.to_owned()));
+        };
+        if c.model.holds_card(card) {
+            return c.model.receive_gate_for(card);
+        }
+        c.save.receive_gate(card)
+    }
+
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
     /// section, which set the draft up the way a holder would through steps 1 to 4.
     pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {
@@ -817,6 +830,7 @@ fn draw_walk(
     };
     // Spec 3.3.1: OP-OK or OP-SKIP, the model's own text, at the top of the walk.
     b.set_walk_banner(m.import_banner().unwrap_or_default().into());
+    b.set_walk_kit_line(m.kit_page_line().unwrap_or_default().into());
     let mut walk = walk.clone();
     walk.set_connected(connected);
     let v = ui.view(&walk, &m.walk_phone_accounts());

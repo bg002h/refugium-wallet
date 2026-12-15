@@ -455,6 +455,10 @@ pub(super) struct State {
     pub(super) kits_menu: Option<String>,
     /// MOH A10: "Add a kit" is open with its title and the copies picked to move into it.
     pub(super) kits_add: Option<(String, Vec<String>)>,
+    /// MOH K2: the page check under way.
+    pub(super) k2: Option<super::k2::K2State>,
+    /// MOH K1: the Show view is on the screen (the K2 field is then disabled).
+    pub(super) k1_screen: bool,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -1899,6 +1903,8 @@ impl CreateModel {
         self.sitting.kits_open = false;
         self.sitting.kits_menu = None;
         self.sitting.kits_add = None;
+        self.sitting.k2 = None;
+        self.sitting.k1_screen = false;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

@@ -75,6 +75,20 @@ export struct CrKitRow {
     packable: bool,
     mark-line: string,
     menu-open: bool,
+    // K3: the pack lines, and the passphrase lines.
+    k3: [string],
+}
+
+// K2's field: a field of public records, so it refuses seed backups the way Restore's do.
+export component PageCheckField inherits GuardedField {
+    label: "Scan a code from your photo or print";
+    public-record: false;
+}
+
+// One item of K2's checklist.
+export struct CrK2Item {
+    label: string,
+    ticked: bool,
 }
 
 // A copy that "Add a kit" can move into the new kit.
@@ -716,6 +730,23 @@ export global CreateBridge {
     in property <bool> k1-has-next;
     in property <[string]> k1-below;
     in property <string> k1-note;
+    // MOH K2: the page check of one kit.
+    in property <bool> k2-open;
+    in property <bool> k2-enabled;
+    in property <string> k2-title;
+    in property <string> k2-instruction;
+    in property <string> k2-status;
+    in property <string> k2-reminder;
+    in property <string> k2-unknown;
+    in property <[CrK2Item]> k2-items;
+    // The kit whose check is open (-1 none); in-out so the field can be cleared by the page.
+    in-out property <string> k2-field;
+    callback kits-check-page(int);
+    callback k2-scan(string);
+    callback k2-skip();
+    callback k2-done();
+    // A9 and the wallet page: E18's or E17's line.
+    in property <string> walk-kit-line;
     callback kits-show-page(int);
     callback kits-print-page(int);
     callback k1-next();
@@ -2742,17 +2773,38 @@ component KitsStep inherits VerticalLayout {
     SectionTitle { text: "Kits"; }
     Body { text: CreateBridge.kits-instruction; }
     if CreateBridge.kits-reminder != "": SelectableNotice { text: CreateBridge.kits-reminder; }
+    if CreateBridge.k2-open: VerticalLayout {
+        spacing: Theme.sp-8;
+        RowTitle { text: "Check the page: " + CreateBridge.k2-title; }
+        Body { text: CreateBridge.k2-instruction; }
+        PageCheckField {
+            enabled: CreateBridge.k2-enabled;
+            text <=> CreateBridge.k2-field;
+            accepted => { CreateBridge.k2-scan(CreateBridge.k2-field); CreateBridge.k2-field = ""; }
+        }
+        for it in CreateBridge.k2-items: Body { text: (it.ticked ? "[x] " : "[ ] ") + it.label; }
+        if CreateBridge.k2-unknown != "": SelectableNotice { text: CreateBridge.k2-unknown; }
+        if CreateBridge.k2-status != "": Body { text: CreateBridge.k2-status; }
+        if CreateBridge.k2-reminder != "": SelectableNotice { text: CreateBridge.k2-reminder; }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            IceButton { label: "Skip the check"; clicked => { CreateBridge.k2-skip(); } }
+            IceButton { label: "Done"; clicked => { CreateBridge.k2-done(); } }
+        }
+    }
     for k[ki] in CreateBridge.kits-rows: VerticalLayout {
         spacing: Theme.sp-8;
         Body { text: k.text; }
         Body { text: k.public-line; }
         if k.mark-line != "": Muted { text: k.mark-line; }
+        for l in k.k3: Body { text: l; }
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
             IceButton { label: "Show wallet restore page"; clicked => { CreateBridge.kits-show-page(ki); } }
             IceButton { label: "Print wallet restore page"; clicked => { CreateBridge.kits-print-page(ki); } }
-            IceButton { label: "Check the page"; enabled: false; }
+            IceButton { label: "Check the page"; enabled: k.packable; clicked => { CreateBridge.kits-check-page(ki); } }
             IceButton { label: "Mark"; clicked => { CreateBridge.kits-mark-menu(ki, -1); } }
             TickBox {
                 label: k.packed-label;
@@ -2824,7 +2876,7 @@ component WalkStep inherits VerticalLayout {
     // Spec 3.3.1: OP-OK or OP-SKIP at the top of the walk; empty for none.
     if CreateBridge.walk-banner != "": Body { text: CreateBridge.walk-banner; }
     SectionTitle { text: CreateBridge.walk-title; }
-    if CreateBridge.kits-reminder != "": SelectableNotice { text: CreateBridge.kits-reminder; }
+    if CreateBridge.walk-kit-line != "": SelectableNotice { text: CreateBridge.walk-kit-line; }
     if CreateBridge.walk-text != "": Body { text: CreateBridge.walk-text; }
     if CreateBridge.walk-command != "": SitCommandRow {
         command: CreateBridge.walk-command;

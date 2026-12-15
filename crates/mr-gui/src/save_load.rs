@@ -134,6 +134,11 @@ impl SaveState {
         self.session.receive_limit(card, refuge, epoch)
     }
 
+    /// E18 and E17 for `card` from the open file's saved kits record.
+    pub(crate) fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        self.session.receive_gate(card)
+    }
+
     /// W2-V-07 for a Receive read of `card`, from the open file's saved minted items.
     pub(crate) fn receive_warnings(&self, card: &[String]) -> Vec<String> {
         self.session.receive_warnings(card)

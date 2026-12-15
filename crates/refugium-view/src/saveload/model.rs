@@ -1079,6 +1079,13 @@ impl SaveSession {
             .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge, epoch))
     }
 
+    /// What holds Receive of `card` off (E18) by the open file's saved kits record.
+    pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        self.file
+            .as_ref()
+            .and_then(|f| crate::balance::receive_gate(f.body(), card))
+    }
+
     /// The open file's full path, `None` before a file is open (MOH A5: its folder and stem name
     /// the sitting folder).
     pub fn file_path(&self) -> Option<PathBuf> {

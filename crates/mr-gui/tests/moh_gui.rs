@@ -925,3 +925,390 @@ fn run_until_file(p: &std::path::Path) -> bool {
     }
     false
 }
+
+// ---- W10: K2, K3, E18 ----
+
+const K2_OFF: &str = "Receive stays off until one kit's wallet restore page is made and checked.";
+const E18_LINE: &str =
+    "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
+
+/// Kit row `row`'s id, title and the page's strings.
+fn kit_page(app: &AppWindow, create: &CreateHandle, row: usize) -> (String, String, Vec<String>) {
+    create.with_model(app, |m| {
+        let id = m.kits_rows()[row].id.clone();
+        let title = m.kit_title(&id).unwrap();
+        let codes = m
+            .k1_page(&id)
+            .unwrap()
+            .codes
+            .iter()
+            .map(|c| c.text.clone())
+            .collect();
+        (id, title, codes)
+    })
+}
+
+/// Show kit `row`'s page and close the view: the page is made.
+fn make_page(app: &AppWindow, row: i32) {
+    let b = app.global::<CreateBridge>();
+    b.invoke_kits_show_page(row);
+    settle(app);
+    assert!(b.get_k1_open());
+    b.invoke_k1_close();
+    settle(app);
+}
+
+fn k2_ticks(app: &AppWindow) -> Vec<bool> {
+    app.global::<CreateBridge>()
+        .get_k2_items()
+        .iter()
+        .map(|i| i.ticked)
+        .collect()
+}
+
+/// R-10 (K2 skip): "Skip the check" sets "made, not read back", repeats the Receive line while
+/// E18 holds, counts for nothing, and the row keeps "Check the page".
+#[test]
+fn moh_k2_skip_marks_not_read_back() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let (_, title, _) = kit_page(&app, &create, 0);
+    assert!(
+        !by_label(&app, "Check the page")
+            .accessible_enabled()
+            .unwrap_or(true),
+        "no check before the page is made"
+    );
+    make_page(&app, 0);
+    by_label(&app, "Check the page").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_k2_open());
+    assert_eq!(
+        b.get_k2_instruction().as_str(),
+        format!(
+            "Scan each QR code from your photo or print of {title}'s page, not from this screen."
+        )
+    );
+    assert_eq!(b.get_k2_reminder().as_str(), K2_OFF, "E18 holds");
+    by_label(&app, "Skip the check").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(
+        b.get_k2_status().as_str(),
+        format!("{title}: wallet restore page made, not read back.")
+    );
+    assert_eq!(b.get_k2_reminder().as_str(), K2_OFF, "repeated after Skip");
+    let row = b.get_kits_rows().row_data(0).unwrap();
+    assert_eq!(
+        row.public_line.as_str(),
+        "Wallet restore page: made, not read back."
+    );
+    let (any, holds) = create.with_model(&app, |m| {
+        (m.kits_status().unwrap().any_checked(), m.e18_holds())
+    });
+    assert!(!any && holds, "a skipped check counts for nothing");
+    assert!(
+        by_label(&app, "Check the page")
+            .accessible_enabled()
+            .unwrap_or(false),
+        "the row keeps Check the page"
+    );
+}
+
+/// R-11 (K2 no match): a string that is on no item gives the no-match line and ticks nothing;
+/// a string on the page ticks its item only.
+#[test]
+fn moh_k2_unknown_string_line() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let (_, title, codes) = kit_page(&app, &create, 0);
+    make_page(&app, 0);
+    by_label(&app, "Check the page").invoke_accessible_default_action();
+    settle(&app);
+    let line =
+        format!("That string is not on {title}'s page. Scan the next QR, or print the page again.");
+    for wrong in [
+        format!("{}x", codes[1]),
+        codes[1][..codes[1].len() - 1].to_owned(),
+        "mk1 not a string of this page".to_owned(),
+    ] {
+        b.invoke_k2_scan(wrong.as_str().into());
+        settle(&app);
+        assert_eq!(b.get_k2_unknown().as_str(), line, "{wrong}");
+        assert!(k2_ticks(&app).iter().all(|t| !t), "{wrong} ticked an item");
+    }
+    b.invoke_k2_scan(codes[2].as_str().into());
+    settle(&app);
+    assert_eq!(b.get_k2_unknown().as_str(), "", "a match clears the line");
+    let t = k2_ticks(&app);
+    assert_eq!(t.iter().filter(|x| **x).count(), 1);
+    assert!(t[2], "the matching item ticked");
+}
+
+/// R-21 (K3): the check box sets "Packed"; it is off until the page is made, can be
+/// un-ticked, and never changes the check; nothing is typed.
+#[test]
+fn moh_k3_packed_checkbox() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let boxes = |app: &AppWindow| -> Vec<ElementHandle> {
+        ["Packed", "Sealed"]
+            .into_iter()
+            .flat_map(|l| ElementHandle::find_by_accessible_label(app, l))
+            .collect()
+    };
+    // K3: the box sits under the kit's instruction line.
+    let first_line = create.with_model(&app, |m| m.k3_lines(&m.kits_rows()[0].id)[0].clone());
+    assert!(first_line.ends_with("and keep it safe."), "{first_line}");
+    assert!(
+        b.get_kits_rows()
+            .row_data(0)
+            .unwrap()
+            .k3
+            .row_data(0)
+            .unwrap()
+            .as_str()
+            == first_line,
+        "the row shows K3's instruction"
+    );
+    assert!(
+        !boxes(&app)[0].accessible_enabled().unwrap_or(true),
+        "off until the page is made"
+    );
+    make_page(&app, 0);
+    let first = boxes(&app).remove(0);
+    assert!(first.accessible_enabled().unwrap_or(false));
+    assert_eq!(first.accessible_checked(), Some(false));
+    first.invoke_accessible_default_action();
+    settle(&app);
+    let (packed, public) = create.with_model(&app, |m| {
+        let r = &m.kits_rows()[0];
+        (r.packed, r.public.clone())
+    });
+    assert!(packed, "the box sets Packed");
+    assert_eq!(public, "made", "Packed never changes the check");
+    assert_eq!(
+        b.get_kits_rows().row_data(0).unwrap().packed_label.as_str(),
+        "Packed"
+    );
+    boxes(&app).remove(0).invoke_accessible_default_action();
+    settle(&app);
+    assert!(
+        !create.with_model(&app, |m| m.kits_rows()[0].packed),
+        "un-ticked"
+    );
+}
+
+/// P-W10 (K3 lines): the instruction by kind of kit, and the passphrase line only for a seat
+/// whose plate and a backup that regrows it sit in the kit.
+#[test]
+fn moh_p_k3_passphrase_and_instruction_lines() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    // A grown seed and a drawn one, found from the fixture's approval.
+    let (grown, drawn) = create.with_model(&app, |m| {
+        let g = m.grown_letters();
+        let mut drawn = None;
+        let mut grown_seat = None;
+        for seat in 0..8 {
+            m.set_retained_passphrase_for_test(seat);
+            let on = m.passphrase_letters_for_k3();
+            for l in on {
+                if g.contains(&l) {
+                    grown_seat.get_or_insert(l);
+                } else {
+                    drawn.get_or_insert(l);
+                }
+            }
+        }
+        (grown_seat.unwrap(), drawn.unwrap())
+    });
+    let status = serde_json::json!({"schema": 1, "backups": [
+        {"id": "root-1", "what": "Root 1", "seed": null, "device": null,
+         "copies": [{"id": "root-1/1", "form": "page", "status": "checked", "mark": null, "marked": null}]},
+        {"id": "seed-x", "what": format!("Seed {drawn}"), "seed": drawn.to_string(), "device": null,
+         "copies": [{"id": "seed-x/1", "form": "page", "status": "checked", "mark": null, "marked": null}]},
+    ], "kits": [
+        {"id": "kit-1", "title": "Ann's kit", "holds": ["root-1/1", "seed-x/1"], "public": "made",
+         "packed": false, "mark": null, "marked": null},
+        {"id": "kit-2", "title": "Cleo's kit", "holds": [], "public": "made",
+         "packed": false, "mark": null, "marked": null, "added": true},
+        {"id": "kit-3", "title": "Dan's kit", "holds": [], "public": "made",
+         "packed": false, "mark": null, "marked": null},
+    ]});
+    let lines = create.with_model(&app, |m| {
+        m.resume_a8_records(Some(serde_json::to_vec(&status).unwrap()), None);
+        ["kit-1", "kit-2", "kit-3"].map(|k| m.k3_lines(k))
+    });
+    let passphrase = |l: char| {
+        format!(
+            "Seed {l} has a passphrase, and this kit holds its key plate and a backup of it. Use a long passphrase; never store it here."
+        )
+    };
+    assert_eq!(
+        lines[0][0],
+        format!(
+            "Put root 1's backup, seed {drawn}'s backup and this page in Ann's kit, and keep it safe."
+        )
+    );
+    assert!(
+        lines[0].contains(&passphrase(grown)),
+        "grown seed: root 1's backup is here"
+    );
+    assert!(
+        lines[0].contains(&passphrase(drawn)),
+        "drawn seed: its own backup is here"
+    );
+    assert_eq!(lines[1], ["Keep this page where its holder can find it."]);
+    assert_eq!(
+        lines[2],
+        ["Put this page in Dan's kit, and keep it safe."],
+        "no regrowing backup, no passphrase line"
+    );
+    settle(&app);
+    let row = b.get_kits_rows().row_data(0).unwrap();
+    assert_eq!(
+        row.k3.row_count(),
+        lines[0].len(),
+        "the row shows K3's lines"
+    );
+}
+
+/// R-38 (K1 Show, K2 from a photo): Show writes no file; the K2 field is off while the page is
+/// on the screen; after the view closes, the strings tick it; the box and statuses follow.
+#[test]
+fn moh_k1_show_page_no_file_and_k2_from_photo() {
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let (kit, title, codes) = kit_page(&app, &create, 0);
+    let folder = path.parent().unwrap().to_owned();
+    let listing = |d: &std::path::Path| {
+        let mut v: Vec<_> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        v.sort();
+        v
+    };
+    let before = listing(&folder);
+    assert!(!create.with_model(&app, |m| m.kits_rows()[0].packable));
+    by_label(&app, "Show wallet restore page").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_k1_open(), "the view is on the screen");
+    assert_eq!(listing(&folder), before, "Show writes no file");
+    // The field is off while the page is shown, and a scan of the screen reads nothing.
+    let scan = create.with_model(&app, |m| {
+        m.k2_open(&kit).unwrap();
+        m.k2_scan(&codes[1])
+    });
+    assert_eq!(scan, refugium_view::create::k2::K2Scan::Refused);
+    assert!(!b.get_k2_enabled(), "K2's field is disabled");
+    assert!(k2_ticks(&app).iter().all(|t| !t));
+    b.invoke_k1_close();
+    settle(&app);
+    assert!(b.get_k2_enabled(), "enabled after the view closes");
+    assert!(
+        create.with_model(&app, |m| m.kits_rows()[0].packable),
+        "K3's box"
+    );
+    for c in &codes {
+        b.invoke_k2_scan(c.as_str().into());
+    }
+    settle(&app);
+    assert!(k2_ticks(&app).iter().all(|t| *t));
+    assert_eq!(
+        b.get_k2_status().as_str(),
+        format!("{title}: wallet restore page made and checked.")
+    );
+    assert_eq!(b.get_k2_reminder().as_str(), "", "E18 no longer holds");
+    // Another kit: skipped, so "made, not read back".
+    let status = create.with_model(&app, |m| {
+        let k2 = m.kits_rows()[1].id.clone();
+        m.k1_made(&k2);
+        m.k2_close();
+        m.k2_open(&k2).unwrap();
+        m.k2_skip();
+        m.k2_view().unwrap().status
+    });
+    let t2 = create.with_model(&app, |m| m.kit_title(&m.kits_rows()[1].id).unwrap());
+    assert_eq!(
+        status,
+        format!("{t2}: wallet restore page made, not read back.")
+    );
+    assert_eq!(listing(&folder), before, "no file at any point");
+}
+
+/// R-28 (E18): Receive is off, with E18's line, until a kit page is made and checked; a
+/// skipped check or a ticked Packed box does not turn it on; one checked row does.
+#[test]
+fn moh_receive_off_until_kit_page_checked() {
+    use refugium_view::saveload::file::OpenFile;
+    use refugium_view::saveload::format::{
+        KIND_BACKUP_STATUS, KIND_CARD_TEXT, KIND_CREATE_DRAFT, Password, Record,
+    };
+    let status = |public: &str, packed: bool| -> Vec<u8> {
+        serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+            {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": public,
+             "packed": packed, "mark": null, "marked": null}]}))
+        .unwrap()
+    };
+    // What the gate says for each state of a saved item (the same function the window asks).
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("moh_r28_gate");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("home")).unwrap();
+    std::fs::create_dir_all(dir.join("cfg")).unwrap();
+    let svc = crate::w2_receive_warns_screen::services(&dir);
+    let card: Vec<String> = crate::w2_receive_warns_screen::CARD
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let gate = |name: &str, status: Option<Vec<u8>>| {
+        let mut records = vec![
+            Record {
+                kind: KIND_CARD_TEXT,
+                tier: 2,
+                data: crate::w2_receive_warns_screen::CARD.as_bytes().to_vec(),
+            },
+            Record {
+                kind: KIND_CREATE_DRAFT,
+                tier: 2,
+                data: b"{}".to_vec(),
+            },
+        ];
+        records.extend(status.map(|data| Record {
+            kind: KIND_BACKUP_STATUS,
+            tier: 2,
+            data,
+        }));
+        let f = OpenFile::create(
+            &svc,
+            &dir.join("home").join(name),
+            Password::new(crate::w2_receive_warns_screen::PW),
+            3,
+            records,
+        )
+        .unwrap();
+        refugium_view::balance::receive_gate(f.body(), &card)
+    };
+    let e17 = Some((false, E17.to_owned()));
+    let e18 = Some((true, E18_LINE.to_owned()));
+    assert_eq!(gate("a", Some(status("not made", false))), e18);
+    assert_eq!(gate("b", Some(status("made", false))), e18);
+    assert_eq!(
+        gate("c", Some(status("not read back", true))),
+        e18,
+        "skipped, then packed"
+    );
+    assert_eq!(gate("d", Some(status("made and checked", false))), e17);
+    assert_eq!(gate("e", Some(status("made and checked", true))), None);
+    assert_eq!(
+        gate("f", None),
+        None,
+        "Build my own wallet and a restored wallet"
+    );
+    // The window: a skipped, packed page leaves Receive off with the line beside it.
+    let app = crate::balance_behaviour::balance_with_status(status("not read back", true));
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled(), "Receive is off");
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_LINE);
+    assert!(common::shows_line(&app, E18_LINE));
+}
