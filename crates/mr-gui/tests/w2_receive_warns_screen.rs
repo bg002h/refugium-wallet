@@ -161,12 +161,14 @@ pub fn script_receive_at(blocks: u64, n: usize, reads: &[(String, &str)]) -> Scr
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
         serde_json::Value::Array((0..n).map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -229,9 +231,9 @@ impl SaveClock for FixedClock {
         1_000
     }
 }
-const PW: &str = "correct horse";
+pub(crate) const PW: &str = "correct horse";
 
-fn services(dir: &std::path::Path) -> SaveServices {
+pub(crate) fn services(dir: &std::path::Path) -> SaveServices {
     let home = dir.join("home").to_string_lossy().into_owned();
     let cfg = dir.join("cfg").to_string_lossy().into_owned();
     SaveServices {
@@ -271,6 +273,17 @@ pub fn receive_with(
     card_in_file: &str,
     record: Option<Vec<u8>>,
     walk: Option<(Vec<u8>, Vec<u8>)>,
+    sc: ScriptedCore,
+) -> (AppWindow, String) {
+    receive_with_status(card_in_file, record, walk, None, sc)
+}
+
+/// [`receive_with`] with the item's `0x0011` kits record `status` (MOH E17, E18).
+pub fn receive_with_status(
+    card_in_file: &str,
+    record: Option<Vec<u8>>,
+    walk: Option<(Vec<u8>, Vec<u8>)>,
+    status: Option<Vec<u8>>,
     sc: ScriptedCore,
 ) -> (AppWindow, String) {
     i_slint_backend_testing::init_integration_test_with_mock_time();
@@ -340,6 +353,11 @@ pub fn receive_with(
         .into_iter()
         .chain(record.map(|data| Record {
             kind: refugium_view::saveload::format::KIND_STEP_RECORD,
+            tier: 2,
+            data,
+        }))
+        .chain(status.into_iter().map(|data| Record {
+            kind: refugium_view::saveload::format::KIND_BACKUP_STATUS,
             tier: 2,
             data,
         }))

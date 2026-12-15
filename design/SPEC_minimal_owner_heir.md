@@ -825,12 +825,12 @@ owner-heir wallet, created or restored:
      "birth":{"chain":"signet","height":301234,"date":"2026-12-14","name":"Owner and Heir","fixed":false},
      "scan_from":299090,
      "missing":"open",
-     "seats":[{"letter":"B","fp":"7c1e2a90","fp_at":"2026-12-14","registered_at":"2026-12-14","address_at":"2026-12-14"}]}
+     "seats":[{"letter":"B","fp":"7c1e2a90","fp_at":"2026-12-14","registered_at":"2026-12-14","address_at":"2026-12-14","epoch":0}]}
 
 `birth`: code 1's fields, and `fixed`; null while the birth is unknown (R3 read no code 1, or code 1's `unknown yet` form), until the check sets it (**Birth after the check**, 5.3). While `fixed` is false the wallet has had no confirmed transaction, and each completed scan to the tip sets the birth again, later; `fixed` becomes true when the first confirmed transaction sets the birth, and the birth then never changes (5.3). `scan_from`: S of the first scan. `missing`: `open`,
 `dismissed`, `rescanned` or null (no line: S at or below the floor, or a created wallet). `seats`: one per seat with any
 step done on this computer, each date (UTC, ISO, shown as a date, never a number) set when W2r matched, when W3's "Done"
-was pressed and when W4 matched; a step not done is null. A created wallet's record is written at A8 (birth from the
+was pressed and when W4 matched; a step not done is null. "epoch" is R5's epoch when W4 matched (a seat entry without it was written at epoch 0). A created wallet's record is written at A8 (birth from the
 approval, `fixed` false, so it rolls forward like a restored wallet's: Birth after the check, 5.3; `seats` from its own walk); a restored wallet's at Watch's save. Today's walk record (`DeviceRecord`: letter,
 `fp_matched`, counts; rw:crates/refugium-view/src/create/walk.rs:116-138@9397132f) has no dates and R5 still saves a
 finished setup as that record; the Restore records `0x0004-0x0008` (card, digest, plates, seat checks, step) keep the
@@ -1084,10 +1084,13 @@ restore page. W1g stays reachable, since the GUI cannot tell who restored, but t
 no backup pages. It knows each seat's letter (the card's seat map, mr:crates/mr-codec/src/card.rs:974@88a355c6b), each
 seat's fingerprint (the card and the key plates read at R3) and what each seat spends (the card's paths: seat @0
 "spends any time", seat @1 "spends after block <lock>"). R5 is built from these each time the wallet opens; no mr
-format changes. R5 applies only when the card's policy is the owner-heir or owner-heir-tr template (two seats; seat @0
+format changes. R5 uses one epoch, the deposit epoch d(0): mr's first receivable epoch of refuge 0 at the 180-day lead at the
+session tip, the epoch Receive hands out. W3's line names that epoch's lock, W3's registration file is that epoch's member's
+policy and W4's address is that member's first address. R5 reads d(0) again whenever the session tip or the card changes. With
+no deposit epoch (no session tip yet, or mr answers none or refuses) the wallet page shows no R5 button. R5 applies only when the card's policy is the owner-heir or owner-heir-tr template (two seats; seat @0
 spends any time, seat @1 after one absolute lock). For any other restored card the wallet page keeps today's device
 walk and shows no R5 button. The wallet page shows one button, "Set up a signing device", and no per-seed rows: the GUI cannot tell
-who restored. While no seat of this wallet is counted (W-31's rule: a seat is counted when W4 matched, rw:crates/refugium-view/src/create/walk.rs:883-912@9397132f;
+who restored. While no seat of this wallet is counted (W-31's rule: a seat is counted when W4 matched at the current epoch d(0), as Create's walk counts per epoch, rw:crates/refugium-view/src/create/walk.rs:883-912@9397132f;
 the app cannot see a device, so "no signers" means no walk record), it is the page's primary button (RW-9a) and the page shows:
 
 > Shows: No signing device is set up for this wallet on this computer.

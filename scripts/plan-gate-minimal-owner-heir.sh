@@ -128,7 +128,7 @@ for l in plan:
 
 def spec_rows():
     out = {}
-    for l in spec_lines[1383:1496]:
+    for l in spec_lines[1386:1499]:
         if not l.startswith("| ") or l.startswith("| Spec"):
             continue
         c = cells(l)

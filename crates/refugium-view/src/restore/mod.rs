@@ -25,6 +25,7 @@
 
 pub mod birth;
 pub mod check;
+pub mod device;
 mod draft;
 pub mod lock_diag;
 pub mod r2;
@@ -32,6 +33,7 @@ pub mod run;
 mod scan;
 pub use scan::MAX_SCAN_BYTES;
 pub mod scan_record;
+pub mod state;
 pub mod texts;
 mod watch;
 
@@ -201,6 +203,16 @@ pub struct RestoreModel {
     r2: r2::R2State,
     /// MOH code 1 as read at R3, whole.
     birth_line: Option<String>,
+    /// MOH R4's month (1 to 12, 0 for none) and year, as typed.
+    month: (u8, String),
+    /// MOH the wallet's `0x0012` state: read from a reopened file, or written at Watch.
+    wallet_state: Option<state::WalletState>,
+    /// MOH R5: the signing-device panel, while open.
+    device: Option<device::DeviceWalk>,
+    /// MOH R5's epoch, d(0), with the session tip and the card it was read at (spec 5.3 R5).
+    device_epoch: Option<(refugium_node::node::Tip, Vec<String>, Option<u64>)>,
+    /// MOH 5.3: this opening's one catch-up observation has been offered to a run.
+    catch_up_done: bool,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.

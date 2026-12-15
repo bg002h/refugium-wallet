@@ -261,5 +261,222 @@ class PortalPickerTests(unittest.TestCase):
         self.assertEqual(desk.portal_picker(), ["77"])
 
 
+# The owner-heir route (SPEC 3.2, B1 to B14): screens as mr-sitting's moh route draws them.
+WORDS24 = ["abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse",
+           "access", "accident", "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act",
+           "action", "actor", "actress", "actual"]
+MS1 = "ms10entrsq9k4xwzy7vh3jd5c2l8rg6tfa0n"
+
+
+def b8_page(title, fingerprint=None, words=True, ms1=True, instruction="Photograph this page, then press Enter to check the photo."):
+    rows = [title, "\u2588\u2580\u2580\u2580\u2580\u2580\u2588 ms1 QR"]
+    if words:
+        for r in range(6):
+            rows.append("   ".join(f"{6 * c + r + 1:>2} {WORDS24[6 * c + r]:<10}" for c in range(4)).rstrip())
+    if ms1:
+        groups = [MS1[i:i + 4] for i in range(0, len(MS1), 4)]
+        rows.extend(" ".join(groups[i:i + 8]) for i in range(0, len(groups), 8))
+    if fingerprint:
+        rows.append(f"Root 1 fingerprint: {fingerprint}.")
+    rows += ["Every photo of this page is a seed backup.", instruction]
+    return rows
+
+
+class MohPane:
+    """A terminal showing one screen and recording what is pasted and pressed."""
+
+    def __init__(self, screen):
+        self.screen = list(screen)
+        self.pastes = []
+        self.sent = []
+
+    def paste(self, text):
+        self.pastes.append(text)
+
+    def keys(self, k):
+        self.sent.append(k)
+
+    def lines(self):
+        return list(self.screen)
+
+
+class OwnerHeirWalkTests(unittest.TestCase):
+    def walk(self, screen, **kwargs):
+        pane = MohPane(screen)
+        walk = journey.Walk(pane, tempfile.mkdtemp(), **kwargs)
+        return walk, pane
+
+    def test_T1_b3_is_answered_with_enter_and_no_tip_is_typed(self):
+        """D11: B3 confirms the approval's height and date with Enter; the typed-tip prompts are gone."""
+        screen = ["Block 301,234 \u00b7 2026-12-14. From the desktop's node when you approved.",
+                  "Is this today's block height and date? Press Enter if yes, or e to change them."]
+        walk, pane = self.walk(screen)
+        self.assertTrue(walk.answer(screen))
+        self.assertEqual((pane.pastes, pane.sent), ([], ["Enter"]))
+        rxs = [rx for rx, _ in walk.triggers()]
+        for gone in ("Type today's block height", "Type today's date, UTC", "this sitting never changes a lock"):
+            self.assertFalse(any(gone in rx for rx in rxs), gone)
+
+    def test_T1_b2_list_names_each_holder_and_enter_starts(self):
+        screen = ["This sitting makes 2 seed backups:", "root 1's, for Brian;", "seed C's, for Liz.",
+                  "Have paper or plates for 2 backups ready, then press Enter to start."]
+        walk, pane = self.walk(screen)
+        self.assertTrue(walk.answer(screen))
+        self.assertEqual(pane.sent, ["Enter"])
+        self.assertEqual(walk.owners, {"root 1": "Brian", "seed C": "Liz"})
+
+    def test_T1_b2_with_the_test_network_question_is_answered_once_by_skip(self):
+        screen = ["This sitting makes 2 seed backups:", "root 1's, for Brian;", "seed C's, for Liz.",
+                  "Have paper or plates for 2 backups ready, then press Enter to start.",
+                  "This is a signet test sitting. Type skip to skip them, or press Enter to make and check every backup."]
+        walk, pane = self.walk(screen)
+        self.assertTrue(walk.answer(screen))
+        self.assertEqual(pane.sent, ["Enter"])
+        self.assertTrue(walk.saw_skip)
+        self.assertEqual(walk.owners["seed C"], "Liz")
+
+    def test_T1_b5_types_exactly_the_rolls_that_reach_the_bits(self):
+        """B5 goes on at the last roll, so a spare roll would land on the next screen."""
+        screen = ["Hand-checkable dice: roll one die and type each result, 1 to 6, as it lands.",
+                  "Use a fair die. A biased die produces biased bits.", "256 bits are needed, about 154 rolls.",
+                  "Roll to bits    1: 00    2: 01    3: 10    4: 11    5: 0    6: 1"]
+        for _ in range(20):
+            walk, pane = self.walk(screen)
+            self.assertTrue(walk.answer(screen))
+            (rolls,) = pane.pastes
+            bits = [1 if c in "56" else 2 for c in rolls]
+            self.assertGreaterEqual(sum(bits), 256)
+            self.assertLess(sum(bits[:-1]), 256, "a roll after the last needed one")
+            self.assertEqual(pane.sent, [])
+
+    def test_T1_b4_and_b6_take_enter(self):
+        for screen in (["How do you want to draw root 1's random bits? Press Enter for dice, hand-checkable."],
+                       ["Wallet 1a2b is made and checked.", "Press Enter to make the seed backups."]):
+            walk, pane = self.walk(screen)
+            self.assertTrue(walk.answer(screen))
+            self.assertEqual(pane.sent, ["Enter"])
+
+    def test_T1_b7_is_enter_and_b7h_is_answered_only_for_hand(self):
+        b7 = ["Make every seed backup as a page on screen? Press Enter for yes, or type hand, steel or both."]
+        walk, pane = self.walk(b7)
+        self.assertTrue(walk.answer(b7))
+        self.assertEqual((pane.pastes, pane.sent), ([], ["Enter"]))
+        walk, pane = self.walk(b7, form="hand")
+        walk.answer(b7)
+        self.assertEqual((pane.pastes, pane.sent), (["hand"], ["Enter"]))
+        b7h = ["Copy each backup's 24 words or its ms1 string? Press Enter for words, or type ms1."]
+        walk, pane = self.walk(b7h, form="hand")
+        walk.answer(b7h)
+        self.assertEqual((pane.pastes, pane.sent), ([], ["Enter"]))
+        walk, pane = self.walk(b7h, form="hand", hand_ms1=True)
+        walk.answer(b7h)
+        self.assertEqual((pane.pastes, pane.sent), (["ms1"], ["Enter"]))
+
+    def test_T1_b8_page_is_read_by_its_numbers_and_then_enter(self):
+        page = b8_page("ROOT 1: OFFLINE COMPUTER ONLY", fingerprint="1a2b3c4d")
+        walk, pane = self.walk(page)
+        self.assertTrue(walk.answer(page))
+        self.assertEqual(pane.sent, ["Enter"])
+        self.assertEqual(walk.plates["root 1"], " ".join(WORDS24))
+        self.assertEqual(walk.ms1["root 1"], MS1)
+        seed = b8_page("SEED C: SIGNING DEVICE ONLY")
+        walk.pane.screen = seed
+        walk.answer(seed)
+        self.assertEqual(walk.ms1["seed C"], MS1)
+
+    def test_T1_b8_by_hand_reads_only_the_form_shown(self):
+        page = b8_page("ROOT 1: OFFLINE COMPUTER ONLY", words=False, instruction="Write root 1's ms1 string on paper, then press Enter.")
+        walk, pane = self.walk(page)
+        self.assertTrue(walk.answer(page))
+        self.assertEqual(walk.ms1["root 1"], MS1)
+        self.assertNotIn("root 1", walk.plates)
+
+    def test_T1_b9_types_the_scanned_ms1_string(self):
+        screen = ["Check root 1 from its backup",
+                  "Scan the ms1 QR on root 1's page, or type its 24 words from the page, not memory."]
+        pane = MohPane(screen)
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        walk.plates["root 1"], walk.ms1["root 1"] = " ".join(WORDS24), MS1
+
+        class Done(MohPane):
+            def lines(self):
+                return ["Checked: root 1's backup page matches. It restores seed B and seed C."] if self.pastes else self.screen
+
+        walk.pane = pane = Done(screen)
+        self.assertTrue(walk.answer(screen))
+        self.assertEqual((pane.pastes, pane.sent), ([MS1 + "\n"], ["Enter"]))
+
+    def test_T1_b9_hand_copy_types_the_form_that_was_copied(self):
+        for instruction, want in (("Type seed C's 24 words from your paper, not memory.", " ".join(WORDS24)),
+                                  ("Type seed C's ms1 string from your paper, not memory.", MS1)):
+            screen = ["Check seed C from its backup", instruction]
+
+            class Done(MohPane):
+                def lines(self):
+                    return ["Checked: seed C's paper copy matches. It restores seed C, Liz's key."] if self.pastes else self.screen
+
+            pane = Done(screen)
+            walk = journey.Walk(pane, tempfile.mkdtemp())
+            walk.plates["seed C"], walk.ms1["seed C"] = " ".join(WORDS24), MS1
+            walk.answer(screen)
+            self.assertEqual(pane.pastes, [want + "\n"])
+
+    def test_T1_b9c_b10_b11_b12_b13_take_enter(self):
+        for screen in (["Checked: seed C's backup page matches.", "Press Enter to go on."],
+                       ["Seed B fingerprint: 7c1e2a90.",
+                        "Scan this QR with Brian's signing device. Check it shows fingerprint 7c1e2a90, then press Enter."],
+                       ["Seed C fingerprint: 99aa00bb.",
+                        "If Liz's signing device is here, scan this QR with it, then press Enter. Otherwise press l."],
+                       ["Also show one recovery sheet with every seed, to photograph or print? Press Enter for no, or type sheet."],
+                       ["Every seed backup is made and checked. Press Enter to deliver the wallet to the desktop."]):
+            walk, pane = self.walk(screen)
+            self.assertTrue(walk.answer(screen), screen)
+            self.assertEqual((pane.pastes, pane.sent), ([], ["Enter"]), screen)
+
+    def test_T1_qr_screens_b10_b11_never_get_the_viewer_escape(self):
+        for screen in (["Seed B fingerprint: 7c1e2a90.", "\u2588\u2580\u2580\u2580\u2580\u2580\u2588",
+                        "Scan this QR with Brian's signing device. Check it shows fingerprint 7c1e2a90, then press Enter."],):
+            walk, pane = self.walk(screen)
+            self.assertTrue(walk.answer(screen))
+            self.assertEqual(pane.sent, ["Enter"])
+
+    def test_T1_b3w_keeps_the_approved_locks(self):
+        for screen in (["Approval is 900 blocks old. To count locks from today, type stop and approve again. Else type KEEP APPROVED LOCKS."],
+                       ["Lock at block 301300 is open or opens within 144 blocks. Too soon? Type stop, else KEEP APPROVED LOCKS."]):
+            walk, pane = self.walk(screen)
+            self.assertTrue(walk.answer(screen))
+            self.assertEqual(pane.pastes, ["KEEP APPROVED LOCKS"])
+
+    def test_T1_kit_files_come_from_b2_not_an_inventory(self):
+        walk, _ = self.walk([])
+        walk.owners = {"root 1": "Brian", "seed C": "Liz"}
+        walk.plates = {"root 1": "r words", "seed C": "c words"}
+        out = Path(tempfile.mkdtemp())
+        walk.kit_files(out)
+        self.assertEqual((out / "Brian-kit.txt").read_text(), "kit Brian's kit\nroot 1\tr words\n")
+        self.assertEqual((out / "Liz-kit.txt").read_text(), "kit Liz's kit\nseed C\tc words\n")
+
+
+PAGE_HTML = (
+    "<!DOCTYPE html>\n<html><body><h1>WALLET RESTORE PAGE</h1>\n"
+    "<div><h2>Code 1 of 3: Wallet birth</h2>\n<svg></svg>\n<pre>wallet birth: signet 301234 2026-12-14 Brian &amp; Liz</pre>\n</div>\n"
+    "<div><h2>Code 2 of 3: Wallet card, part 1 of 1</h2>\n<svg></svg>\n<pre>mr1qqqq</pre>\n</div>\n"
+    "<div><h2>Code 3 of 3: Seat check B</h2>\n<svg></svg>\n<pre>sc:abc-def</pre>\n</div>\n</body></html>\n"
+)
+
+
+class KitPageTests(unittest.TestCase):
+    def test_T17_kit_page_strings_are_read_in_code_order_and_unescaped(self):
+        self.assertEqual(
+            gui.page_strings(PAGE_HTML),
+            ["wallet birth: signet 301234 2026-12-14 Brian & Liz", "mr1qqqq", "sc:abc-def"],
+        )
+
+    def test_T17_a_page_with_a_missing_code_is_refused(self):
+        broken = PAGE_HTML.replace("<h2>Code 2 of 3: Wallet card, part 1 of 1</h2>", "<h2>Code 3 of 3: Wallet card</h2>")
+        with self.assertRaises(AssertionError):
+            gui.page_strings(broken)
+
+
 if __name__ == "__main__":
     unittest.main()

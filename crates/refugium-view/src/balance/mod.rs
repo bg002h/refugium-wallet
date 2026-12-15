@@ -26,7 +26,7 @@ pub use amount::{UNIT, sats, sbtc};
 pub use read::{MemberRow, ReadCall, ReadDone, epoch_calls, first_epoch, run_read};
 pub use receive::{
     AddressApi, FirstEpoch, LAST_INDEX, MEMBER_00_PREFIX, RealAddressApi, ReceiveCall, ReceiveDone,
-    ReceiveStart, receive_descriptor, receive_limit, receive_warnings, run_receive,
+    ReceiveStart, receive_descriptor, receive_gate, receive_limit, receive_warnings, run_receive,
 };
 pub use texts::*;
 

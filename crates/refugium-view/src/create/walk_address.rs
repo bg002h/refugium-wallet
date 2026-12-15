@@ -45,6 +45,25 @@ pub struct WalkAddressCall {
 }
 
 impl WalkAddressCall {
+    /// A restored wallet's job: refuge 0 at R5's epoch `epoch` over its own inputs (MOH R5, W4).
+    pub(crate) fn for_wallet(
+        ticket: Ticket,
+        inputs: Inputs,
+        name: String,
+        generation: u64,
+        epoch: u64,
+    ) -> WalkAddressCall {
+        WalkAddressCall {
+            ticket,
+            inputs,
+            k: 0,
+            e: epoch,
+            name,
+            generation,
+            digest: String::new(),
+        }
+    }
+
     /// The values the job uses ("Which values a job uses").
     pub fn values(&self) -> &refugium_node::node::NodeValues {
         self.ticket.values()
@@ -67,6 +86,14 @@ pub struct WalkAddressDone {
     e: u64,
     generation: u64,
     digest: String,
+}
+
+impl WalkAddressDone {
+    /// The node takes the job's end; the generation and the address or line come back.
+    pub(crate) fn settle(self, node: &mut Node) -> (u64, Option<Result<String, String>>) {
+        node.finish_job(self.ticket, self.end);
+        (self.generation, self.result)
+    }
 }
 
 /// Run the job (on a thread the caller gives `STACK_BYTES` of stack).

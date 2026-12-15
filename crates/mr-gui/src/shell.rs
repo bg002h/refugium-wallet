@@ -111,6 +111,7 @@ pub fn install_round_with_clipboard(
     restore.install_saved_kits(app, create.clone());
     let held = create.clone();
     let limited = create.clone();
+    let gated = create.clone();
     balance_round::install(
         app,
         node.clone(),
@@ -119,6 +120,8 @@ pub fn install_round_with_clipboard(
         Rc::new(move |card| held.receive_warnings(card)),
         // The (k, e) limit of Receive (spec 3.3.8, D8, D9) replaces the step-9 wait.
         Rc::new(move |card, refuge, epoch| limited.receive_limit(card, refuge, epoch)),
+        // E18 and E17: the kit page lines, and Receive off until a page is made and checked.
+        Rc::new(move |card| gated.receive_gate(card)),
     );
     let (v, w, c) = (view.clone(), app.as_weak(), create.clone());
     app.global::<ShellBridge>().on_navigate(move |r| {

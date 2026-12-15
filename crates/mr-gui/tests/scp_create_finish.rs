@@ -434,6 +434,7 @@ fn minted_preset_under(app: &AppWindow, consent: Option<&str>) {
         .or_else(|| ElementHandle::find_by_accessible_label(app, "Create a Refugium").next())
         .expect("the Create entry")
         .invoke_accessible_default_action();
+    common::blank_start(app);
     assert_eq!(route(app), Route::CreateSetup);
     // RW-2 PORT (plan section 8): the Mint page is gone; the wallet is made by the import of
     // the sitting's result, and the finish gate is that import alone.
@@ -890,12 +891,15 @@ fn journey_second_refugium_is_fresh() {
         "no grid of the first Refugium"
     );
     // The preset starts a second Refugium that is the first's equal, not its leftovers.
+    // MOH A2 and A3: the new Create opens with Owner and heir picked and the people named Owner
+    // and Heir.
     common::kept_create().with_model(&app, |m| {
-        m.start_toggle_preset("owner-heir")
-            .expect("the preset is added");
+        assert!(m.owner_heir_picked(), "the preset is picked at once");
         assert_eq!(m.people().len(), 2, "the preset's two people");
-        assert!(
-            m.people().iter().all(|p| m.person_name(*p).is_empty()),
+        let names: Vec<String> = m.people().iter().map(|p| m.person_name(*p)).collect();
+        assert_eq!(
+            names,
+            ["Owner", "Heir"],
             "no name of the first Refugium (Ann, Ben)"
         );
     });
@@ -1315,12 +1319,14 @@ fn w_a3_answered_question_ends_at_ready_note() {
         Method::ListDescriptors,
         json!({ "wallet_name": rn, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(&rn));
     sc.reply(
         Method::ImportDescriptors,
         serde_json::Value::Array(descs.iter().map(|_| json!({ "success": true })).collect()),
     );
     sc.reply(Method::GetWalletInfo, usable(&rn));
+    common::observe_empty(&sc);
     common::c69_tick_first_address(&app);
     pump_until(&app, "the wallet-file question", |a| {
         a.global::<RestoreBridge>().get_s6_kind() == 2

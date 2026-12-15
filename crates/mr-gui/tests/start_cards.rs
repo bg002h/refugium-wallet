@@ -74,6 +74,7 @@ fn open_start(sc: &ScriptedCore) -> AppWindow {
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    common::blank_start(&app);
     let _ = app.global::<ShellBridge>().get_route();
     app
 }
@@ -98,7 +99,11 @@ fn start_build_my_own_card_click_adds_a_refuge() {
         "Pick a refuge for this Refugium first."
     );
     click_card(&app, "Build my own");
-    assert_eq!(b.get_bar_reason().as_str(), "");
+    // MOH A2: Continue is enabled, and the line says Owner and heir is not the picked card.
+    assert_eq!(
+        b.get_bar_reason().as_str(),
+        "Pick a ready-made refuge, then press Continue."
+    );
 }
 
 /// rw#279 s1 I2: Approve with no save file open opens the Save dialog titled "Save this Refugium

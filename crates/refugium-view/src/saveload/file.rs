@@ -1280,12 +1280,26 @@ fn edit_inputs(
     target.saved_at = svc.clock.now_secs();
     // The plates and seat checks always go; so does a kind the new records hold again (a
     // finished setup's step record, C9-20 item 6).
+    // The wallet-state record (0x0012) keeps its place in the item (rw#327 C1): the item's other
+    // records stay in their order.
+    let mut fresh: Vec<Record> = records.to_vec();
+    if let Some(p) = fresh
+        .iter()
+        .position(|n| n.kind == super::format::KIND_WALLET_STATE)
+        && let Some(old) = target
+            .records
+            .iter_mut()
+            .find(|r| r.kind == super::format::KIND_WALLET_STATE)
+    {
+        *old = fresh.remove(p);
+    }
     target.records.retain(|r| {
         r.kind != super::format::KIND_PLATE
             && r.kind != super::format::KIND_SEAT_CHECK
-            && !records.iter().any(|n| n.kind == r.kind)
+            && (r.kind == super::format::KIND_WALLET_STATE
+                || !fresh.iter().any(|n| n.kind == r.kind))
     });
-    target.records.extend(records.iter().cloned());
+    target.records.extend(fresh);
     Some(())
 }
 
@@ -1307,6 +1321,8 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_STEP_RECORD,
     super::format::KIND_WALK_RECORD,
     super::format::KIND_WALK_INPUT,
+    super::format::KIND_BACKUP_STATUS,
+    super::format::KIND_WALLET_STATE,
 ];
 
 #[cfg(test)]

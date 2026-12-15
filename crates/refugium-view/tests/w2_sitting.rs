@@ -88,7 +88,7 @@ const P_01: &str = "Here you choose how each seed this Refugium needs is made. E
 const P_02: &str = "A seed can be drawn in the sitting from dice, coins or pills, brought by its holder, or grown from root 1, the Creator's root: root 1's plate and passphrase can make every seed grown from it again, as a second backup of an heir's seed.";
 const S_05: &str = "A is a root's letter: a grown seed takes a letter from B to P.";
 const S_06: &str = "Letter: read from the seed in the sitting.";
-const R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+const R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled ROOT 1: OFFLINE COMPUTER ONLY. Keep it with the Creator's kit; never load it on a signer.";
 const PC_02_ROOT: &str = "After Mint, step 6 lists the public plates of each kit; one more, optional, for root 1's label plate, engraved last.";
 const PC_02_NO_ROOT: &str = "After Mint, step 6 lists the public plates of each kit.";
 const K_02: &str = "Filled in when the sitting's hand-back is read.";
@@ -192,6 +192,17 @@ fn w2_make_defaults() {
     // The fixture set these two to Grown by hand and they stay so.
     assert_eq!(make(seed(a, SeedKind::Creator)), Some(Make::Grown));
     assert_eq!(make(seed(c, SeedKind::Heir)), Some(Make::Grown));
+    // D1 (MOH T16): Build my own, as above, keeps Draws for every kind. A path from a preset card
+    // starts a Creator seed and an Heir seed Grown and a Cosigner seed Draws, by kind.
+    let mut p = CreateModel::new();
+    p.start_toggle_preset("2of3-heir").unwrap();
+    for s in p.build_seeds() {
+        let want = match s.kind {
+            SeedKind::Creator | SeedKind::Heir => Make::Grown,
+            SeedKind::Cosigner | SeedKind::Emergency => Make::Draws,
+        };
+        assert_eq!(p.seed_make(s), Some(want), "a preset's {:?} seed", s.kind);
+    }
 }
 
 #[test]
@@ -1897,7 +1908,8 @@ fn read_unverified(root_no: bool, c_no: bool) -> (Ex, TempDir) {
 }
 
 fn root_w() -> String {
-    title_fill(W2_V_01, "KEEP; DO NOT LOAD").replace("<the keys it covers>", "root 1, key B, key D")
+    title_fill(W2_V_01, "ROOT 1: OFFLINE COMPUTER ONLY")
+        .replace("<the keys it covers>", "root 1, key B, key D")
 }
 
 fn c_w() -> String {
@@ -1970,7 +1982,7 @@ fn w2_verify_code() {
     let typed = code.replace('-', "").to_lowercase();
     let r = ex.m.type_verify_code(Plate::Root, &typed);
     assert!(r.accepted);
-    assert_eq!(r.text, title_fill(W2_V_02, "KEEP; DO NOT LOAD"));
+    assert_eq!(r.text, title_fill(W2_V_02, "ROOT 1: OFFLINE COMPUTER ONLY"));
     let w: Vec<String> = ex.m.plate_warnings().into_iter().map(|x| x.text).collect();
     assert_eq!(w, [c_w()], "the root's warning is gone");
     assert_eq!(
@@ -4106,6 +4118,28 @@ fn approval_records_where_the_chain_reference_came_from() {
         .unwrap();
     assert_eq!(a["tip_source"], "typed");
     assert!(a.get("node_height").is_none());
+    // MOH A6: the page's typed height and date make the typed reference, at noon UTC of the date.
+    let page = refugium_view::create::approve::a6_check(
+        mr_codec::Network::Signet,
+        "199,000",
+        "2026-12-13",
+        None,
+        true,
+    );
+    let a =
+        ex.m.preview_offline_chain(&ChainRef {
+            tip: page.tip.expect("a readable height and date"),
+            node: None,
+            typing_confirmed: false,
+        })
+        .unwrap();
+    assert_eq!(a["tip_source"], "typed");
+    assert_eq!(a["height"], 199_000);
+    assert_eq!(
+        a["median_time"].as_u64().unwrap() % 86_400,
+        43_200,
+        "noon UTC"
+    );
     // Typed against a synced node, contradicting it: asked first.
     let typed = tip_at(199_000, NOW - 600);
     let ask = ChainRef {
@@ -6356,7 +6390,12 @@ fn rw2_op_reg_offers_the_registration_file_and_qr() {
         })
         .expect("a Register button");
     assert_eq!(ui.press(w, &[], Some(row), reg), None);
-    if let Some(done) = ui.view(w, &[]).buttons.iter().position(|b| b == "Done") {
+    if let Some(done) = ui
+        .view(w, &[])
+        .buttons
+        .iter()
+        .position(|b| b == "Done" || b == "My device now holds my seed")
+    {
         assert_eq!(ui.press(w, &[], None, done), None);
     }
     let fp = ui

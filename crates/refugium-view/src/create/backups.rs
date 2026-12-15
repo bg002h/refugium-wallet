@@ -24,6 +24,18 @@ pub(super) fn parse_receipt(v: serde_json::Value) -> Option<Receipt> {
 }
 
 impl CreateModel {
+    /// MOH item 8 (SPEC D5): the approval's policy has the line `preset owner-heir`, so the kit
+    /// inventory lists seed rows only (the public items are the GUI's).
+    fn secret_backups_only(&self) -> bool {
+        self.approved_owner_heir
+            || self
+                .sitting
+                .exported
+                .as_ref()
+                .and_then(|e| e.approval.as_ref())
+                .is_some_and(super::sitting::offline::policy_has_owner_heir)
+    }
+
     pub(super) fn backup_inventory(&self) -> Option<Vec<Item>> {
         let groups = self.engrave_list()?.ok()?;
         let mut items = Vec::new();
@@ -33,6 +45,9 @@ impl CreateModel {
                 .find(|g| g.kit == r.owner)
                 .map_or("Separate backup", |g| g.title.as_str());
             items.push((kit.to_owned(), r.title, r.name));
+        }
+        if self.secret_backups_only() {
+            return (!items.is_empty()).then_some(items);
         }
         for g in groups {
             for row in g.rows.into_iter().filter(|r| !r.label) {
@@ -54,7 +69,12 @@ impl CreateModel {
 
     pub(super) fn inventory_bytes(&self) -> Option<Vec<u8>> {
         let binding = self.sitting.hot.backup_binding.as_ref()?;
-        let plans = (1..=self.payloads().len())
+        let n = if self.secret_backups_only() {
+            0
+        } else {
+            self.payloads().len()
+        };
+        let plans = (1..=n)
             .map(|i| self.payload_plan(i)?.ok())
             .collect::<Option<Vec<_>>>()?;
         serde_json::to_vec(&(binding, self.backup_inventory()?, plans)).ok()

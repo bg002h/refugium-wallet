@@ -215,6 +215,8 @@ fn moh_public_scan_refuses_seed_backups() {
         refused(&w, &msg, &format!("{what} pasted whole"));
         reset(&w);
     }
+    // MOH K2: the page check's field is a public-record field, so every leg above holds for it.
+    assert!(w.get_k2_public_record(), "K2's field refuses seed backups");
 }
 
 #[test]

@@ -978,7 +978,7 @@ fn run_e18_node_not_reachable() {
         check_fast(&mut m, &mut node, &sc);
         listed(&sc);
         items_4_5(&sc, &desc_texts(&descriptors())[1..]);
-        import_all(&sc, 1);
+        import_all_to_cookie(&sc, 1);
         sc.cookie_check(Err(failure));
         watch(&mut m, &mut node, &sc);
         assert_e18(&case, &m, &c, &node, &reason, false);
@@ -1127,6 +1127,7 @@ fn run_e23_r11_result_used() {
     sc.reply(Method::GetWalletInfo, walletinfo(2));
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(2));
+    observe_empty(&sc);
     watch(&mut m, &mut node, &sc);
     assert_eq!(
         calls_from(&sc, before),
@@ -1135,11 +1136,17 @@ fn run_e23_r11_result_used() {
             Method::GetWalletInfo,
             Method::GetWalletInfo,
             Method::ListDescriptors,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
             Method::GetWalletInfo,
             Method::ImportDescriptors,
             Method::GetWalletInfo,
             Method::RescanBlockchain,
             Method::GetWalletInfo,
+            Method::GetBlockchainInfo,
+            Method::ListSinceBlock,
+            Method::GetBlockHash,
+            Method::GetBlockHeader,
         ],
         "each item's reply used once, the next item runs"
     );
@@ -1559,6 +1566,7 @@ fn run_facts_session() {
     let go = sc.hold();
     sc.reply(Method::ImportDescriptors, import_ok(1));
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_watch(n));
     live.wait_call(&sc, Method::ImportDescriptors, &mut m, Z);
     assert!(!m.scanned(&node), "item 6's first call");

@@ -5,7 +5,7 @@ import { Theme } from "../theme.slint";
 import { ActionNotice, IceButton, IceGround, NavItem, PageKeys } from "../widgets.slint";
 import { ModeTab, PresetCard, RailStep, WizButton, WizRailItem, WizRailStatus, WizStepState } from "../wizard/parts.slint";
 import { DashButton, DashIcon, DashTone, EpochColumn, EpochTag, SetupTab } from "../dashboard/dashboard.slint";
-import { QuietButton, ShapeCard, CrPreset, TickBox } from "create.slint";
+import { PageCheckField, QuietButton, ShapeCard, CrPreset, TickBox } from "create.slint";
 import { Modal } from "modal.slint";
 import { GuardedField, MrPanel, MrWorking, PanelLines, PanelView, Pill, RoundBridge, RoundPage, SelectableNotice, SelectableText } from "parts.slint";
 
@@ -19,6 +19,8 @@ export component RoundPartsWindow inherits Window {
     out property <int> accepted-count: 0;
     out property <string> accepted-text;
     in-out property <string> field2-text <=> field2.text;
+    // K2's field is a public-record field (R-24's K2 leg).
+    out property <bool> k2-public-record: k2-field.public-record;
     title: "Refugium";
     background: Theme.ground;
     preferred-width: 900px;
@@ -42,6 +44,7 @@ export component RoundPartsWindow inherits Window {
                 field2 := GuardedField { label: "Second field"; }
                 MrWorking { }
                 MrPanel { view: root.panel; }
+                k2-field := PageCheckField { }
             }
         }
     }

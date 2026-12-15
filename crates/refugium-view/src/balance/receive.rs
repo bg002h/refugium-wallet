@@ -151,6 +151,46 @@ pub fn receive_warnings(body: &crate::saveload::format::Body, card: &[String]) -
     out
 }
 
+/// What holds "Receive" of `card` off (E18, flag true) or only shows E17's line (flag false), by
+/// the kits record of a saved Create item of the open file: the line, when an item holds the card with a `0x0011` record and no kit page there is
+/// made and checked. A record that does not read holds Receive off too (fail closed).
+pub fn receive_gate(
+    body: &crate::saveload::format::Body,
+    card: &[String],
+) -> Option<(bool, String)> {
+    use crate::saveload::format::{KIND_BACKUP_STATUS, KIND_CARD_TEXT};
+    let lines = |t: &str| -> Vec<String> {
+        t.lines()
+            .map(|l| l.trim().to_owned())
+            .filter(|l| !l.is_empty())
+            .collect()
+    };
+    let want = lines(&card.join("\n"));
+    if want.is_empty() {
+        return None;
+    }
+    for item in body.items.iter().filter(|i| i.kind == 3) {
+        let Some(text) = item.records.iter().find(|r| r.kind == KIND_CARD_TEXT) else {
+            continue;
+        };
+        if lines(&String::from_utf8_lossy(&text.data)) != want {
+            continue;
+        }
+        let Some(rec) = item.records.iter().find(|r| r.kind == KIND_BACKUP_STATUS) else {
+            continue;
+        };
+        let held = crate::create::a10::KitsStatus::from_bytes(&rec.data);
+        match held {
+            Some(k) if k.any_checked() && k.all_packed() => {}
+            Some(k) if k.any_checked() => {
+                return Some((false, crate::create::k2::E17_LINE.to_owned()));
+            }
+            _ => return Some((true, crate::create::k2::E18_LINE.to_owned())),
+        }
+    }
+    None
+}
+
 /// The limit on Receive of `card` at refuge `refuge`, from the saved Create items of the open
 /// file `body` that hold the same card (spec 3.3.8, D8, D9): the note of the first item whose
 /// walk still limits it. `None` when no item holds the card, when an item has no walk at all

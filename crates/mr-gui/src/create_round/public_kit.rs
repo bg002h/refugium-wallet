@@ -40,6 +40,40 @@ pub(super) fn qr_image(value: &str) -> Image {
     Image::from_rgb8(image)
 }
 
+/// One QR code as inline SVG (K1's printed page); `None` when the value does not fit a code.
+pub(super) fn qr_svg(value: &str) -> Option<String> {
+    let mut scratch = vec![0; Version::MAX.buffer_len()];
+    if value.len() > scratch.len() || value.is_empty() {
+        return None;
+    }
+    scratch[..value.len()].copy_from_slice(value.as_bytes());
+    let mut bytes = vec![0; scratch.len()];
+    let code = QrCode::encode_binary(
+        &mut scratch,
+        value.len(),
+        &mut bytes,
+        QrCodeEcc::Medium,
+        Version::MIN,
+        Version::MAX,
+        None,
+        true,
+    )
+    .ok()?;
+    let n = code.size();
+    let mut path = String::new();
+    for y in 0..n {
+        for x in 0..n {
+            if code.get_module(x, y) {
+                path.push_str(&format!("M{},{}h1v1h-1z", x + 4, y + 4));
+            }
+        }
+    }
+    let w = n + 8;
+    Some(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"256\" height=\"256\" viewBox=\"0 0 {w} {w}\" shape-rendering=\"crispEdges\"><rect width=\"{w}\" height=\"{w}\" fill=\"#fff\"/><path d=\"{path}\"/></svg>"
+    ))
+}
+
 pub(super) fn close(app: &AppWindow, ctl: &mut Ctl) {
     app.global::<crate::ui::RestoreBridge>()
         .set_saved_view_open(false);

@@ -44,7 +44,7 @@ refugium-node = { path = "crates/refugium-node" }
 # pin a904ac9b carried (mr#267 Codex companion security, the M0R typed API additions, the constellation exit
 # codes of errata E105, the `--scheme` rename #250, md-codec 0.48.7 c8cde234) plus mr#270-#289 and mr#290 (serde_json 1.0.157); mr#289 moves
 # ms-codec to a 0.10.3 git dependency (mnemonic-secret rev b3ec82d3) and vendors ripemd.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "1d8e35537dc055cd7ba59458b3f022fdf946c7cf", default-features = false }
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "d0bce74d8efb7b69ba014dcfe15103966ffefb7a", default-features = false }
 
 # Repeated exactly from mnemonic-refugium's workspace (24427af4; unchanged since 2c67cebf): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not

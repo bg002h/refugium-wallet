@@ -154,6 +154,10 @@ pub fn check_sitting_receipt(
             .count()
     });
     let (mut labels, mut md1s) = (0, 0);
+    // MOH A7/B10: a grown seed B loaded later has its own backup, one `seed` item labelled
+    // `SEED <letter>` for a seed grown from a root whose `device` is `later`; no other `seed`
+    // extra is accepted.
+    let mut seed_letters: Vec<&str> = Vec::new();
     for (i, item) in items.iter().enumerate().skip(triples.len()) {
         if item["index"] != json!(i) {
             return wrong();
@@ -161,6 +165,27 @@ pub fn check_sitting_receipt(
         match item["kind"].as_str() {
             Some("label") => labels += 1,
             Some("md1") => md1s += 1,
+            Some("seed") => {
+                let letter = item["label"]
+                    .as_str()
+                    .and_then(|l| l.strip_prefix("SEED "))
+                    .filter(|_| {
+                        receipt["seeds"].as_array().is_some_and(|seeds| {
+                            seeds.iter().any(|s| {
+                                s["letter"].as_str()
+                                    == item["label"].as_str().and_then(|l| l.strip_prefix("SEED "))
+                                    && s["origin"]
+                                        .as_str()
+                                        .is_some_and(|o| o.starts_with("grown root "))
+                                    && s["device"] == "later"
+                            })
+                        })
+                    });
+                match letter {
+                    Some(l) if !seed_letters.contains(&l) => seed_letters.push(l),
+                    _ => return wrong(),
+                }
+            }
             _ => return wrong(),
         }
     }
@@ -246,6 +271,13 @@ fn utc(secs: u64) -> String {
             || "an invalid date".to_owned(),
             |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
         )
+}
+
+/// Whether an approval's policy has the line `preset owner-heir` (MOH item 8, SPEC D5).
+pub(in crate::create) fn policy_has_owner_heir(approval: &Value) -> bool {
+    approval["policy"]
+        .as_str()
+        .is_some_and(|p| p.lines().any(|l| l.trim() == "preset owner-heir"))
 }
 
 /// The absolute locks (`after(N)`) of a policy text, in the order they appear. A `preset NAME`
@@ -363,7 +395,7 @@ impl CreateModel {
         let sit = &d["sitting"];
         let hot = &sit["hot"];
         let settings = json!({
-            "make":sit["make"], "known":sit["known"],
+            "make":sit["make"], "known":sit["known"], "words_qr":sit["words_qr"],
             "hot": {"on":hot["on"], "holder":hot["holder"], "parent":hot["parent"],
                 "words":hot["words"], "plate":hot["plate"]}
         });
@@ -711,7 +743,7 @@ impl CreateModel {
         }
         // Build mutable exchange state locally. No input paths or verification flags enter the model.
         let mut sitting = m.sitting_value();
-        for k in ["make", "known"] {
+        for k in ["make", "known", "words_qr"] {
             sitting[k] = draft["sitting"][k].clone();
         }
         for k in ["on", "holder", "parent", "words", "plate"] {
@@ -721,6 +753,7 @@ impl CreateModel {
         if !m.from_draft(draft.to_string().as_bytes()) {
             return Err(INVALID.into());
         }
+        m.approved_owner_heir = policy_has_owner_heir(a);
         m.consents = serde_json::from_value(a["consents"].clone()).map_err(|_| INVALID)?;
         let bytes = a["plan"].as_str().ok_or(INVALID)?.as_bytes();
         if !same_approval(&m.approval_value(&r, bytes)?, a) {
@@ -1101,6 +1134,29 @@ impl CreateModel {
         self.sitting.walk.as_mut()
     }
 
+    /// MOH A8: the `0x0011` record's bytes the accepted receipt gave, when one is written.
+    #[must_use]
+    pub fn backup_status_record(&self) -> Option<&[u8]> {
+        self.sitting.backup_status.as_deref()
+    }
+
+    /// MOH A8: the `0x0012` record's bytes the accepted approval gave, when one is written.
+    #[must_use]
+    pub fn wallet_state_record(&self) -> Option<&[u8]> {
+        self.sitting.wallet_state.as_deref()
+    }
+
+    /// MOH A8: a reopened wallet takes back the two records its file holds, so a later save
+    /// writes them again.
+    pub fn resume_a8_records(
+        &mut self,
+        backup_status: Option<Vec<u8>>,
+        wallet_state: Option<Vec<u8>>,
+    ) {
+        self.sitting.backup_status = backup_status;
+        self.sitting.wallet_state = wallet_state;
+    }
+
     /// The walk's input and record bytes, as a saved wallet keeps them.
     #[must_use]
     pub fn walk_bytes(&self) -> Option<(Vec<u8>, Vec<u8>)> {
@@ -1285,6 +1341,7 @@ impl CreateModel {
                     .and_then(|n| n.parse().ok()),
                 brought: origin == "brought",
                 passphrase: s["passphrase"] == "set",
+                device: s["device"].as_str().unwrap_or_default().to_owned(),
             });
         }
         let hot = h.hot.as_ref().map(|x| x.letter);
@@ -1346,6 +1403,8 @@ impl CreateModel {
             connected: false,
             skip,
             network: network.to_owned(),
+            words_qr: false,
+            unchecked_warn: false,
         })
     }
 
@@ -1430,6 +1489,24 @@ impl CreateModel {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());
         }
+        let words_qr = a["configuration"]["sitting"]["words_qr"] == true;
+        let owner_heir = self.owner_heir_picked();
+        // MOH A8: an owner-heir wallet's records, from this accepted receipt and approval.
+        if self.moh_route() {
+            let (owner, heir) = self.a5_names();
+            let name = format!(
+                "{} and {}",
+                if owner.is_empty() { "Owner" } else { &owner },
+                if heir.is_empty() { "Heir" } else { &heir }
+            );
+            next.sitting.backup_status = crate::create::a8::backup_status_record(
+                &file["receipt"],
+                packet["inventory"].as_str().unwrap_or_default(),
+            );
+            next.sitting.wallet_state = crate::create::a8::wallet_state_record(a, &name, self.now);
+            // MOH A8: Next opens A10 first.
+            next.sitting.kits_open = next.sitting.backup_status.is_some();
+        }
         next.sibling = self.sibling;
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
@@ -1449,7 +1526,12 @@ impl CreateModel {
             &network,
             skipped,
         )
-        .map(crate::create::walk::Walk::new);
+        .map(|mut input| {
+            // MOH W1: the Words QR switch comes from the accepted approval, never the draft.
+            input.words_qr = words_qr;
+            input.unchecked_warn = owner_heir;
+            crate::create::walk::Walk::new(input)
+        });
         let (cin, _) = next.sit_command().and_then(|s| s.closing).ok_or(INVALID)?;
         for (key, path) in [
             ("inventory", cin.with_extension("kits.json")),

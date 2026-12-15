@@ -82,6 +82,28 @@ impl EnvSnapshot {
             .unwrap_or_default()
     }
 
+    /// Open `path` with the system's default program (K1 Print: the browser). The program is the
+    /// first `xdg-open` (or `open`) on the search path; `Err` is the `<os error>`.
+    pub fn open_default(&self, path: &std::path::Path) -> Result<(), String> {
+        let dirs = self.search_dirs();
+        let program = ["xdg-open", "open"]
+            .into_iter()
+            .find_map(|n| find(&dirs, n))
+            .ok_or_else(|| "no program found to open the file".to_owned())?;
+        let mut cmd = std::process::Command::new(program);
+        cmd.arg(path)
+            .env_clear()
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        for k in KEPT {
+            if let Some(v) = self.vars.get(k) {
+                cmd.env(k, v);
+            }
+        }
+        cmd.spawn().map(drop).map_err(|e| e.to_string())
+    }
+
     /// `XDG_RUNTIME_DIR` when absolute: the session's private folder the terminal also gets, where
     /// mr-sitting marks a result it delivered on this computer.
     pub fn runtime_dir(&self) -> Option<PathBuf> {

@@ -86,6 +86,8 @@ struct Ctl {
     /// The limit on Receive (spec 3.3.8, D8, D9): a card's strings and a refuge to what limits
     /// the refuge's hand-out to its first address; none when nothing does.
     limits: Limits,
+    /// E18 and E17: the kit page line for a card, and whether it holds Receive off.
+    gate: Gate,
     /// The note of the Receive read started last while its limit held; shown beside its address.
     recv_note: Option<refugium_view::create::walk::ReceiveNote>,
     /// The wallet whose opening with Receive pressed already started its hand-out (SP-9).
@@ -121,6 +123,9 @@ pub type Warns = Rc<dyn Fn(&[String]) -> Vec<String>>;
 pub type Limits =
     Rc<dyn Fn(&[String], usize, u64) -> Option<refugium_view::create::walk::ReceiveNote>>;
 
+/// The kit page hook (E18, E17): a card's strings to (Receive off, the line beside Receive).
+pub type Gate = Rc<dyn Fn(&[String]) -> Option<(bool, String)>>;
+
 type Shared = Rc<RefCell<Ctl>>;
 
 /// This computer's local time, for the read line ("Read from Bitcoin Core
@@ -143,6 +148,7 @@ pub fn install(
     clock: Rc<dyn MonotonicClock>,
     warns: Warns,
     limits: Limits,
+    gate: Gate,
 ) {
     let (read_tx, read_rx) = channel();
     let (recv_tx, recv_rx) = channel();
@@ -178,6 +184,7 @@ pub fn install(
         act_drawn: None,
         warns,
         limits,
+        gate,
         recv_note: None,
         auto_done: None,
     }));
@@ -246,6 +253,10 @@ pub fn install(
             let on = {
                 let ctl = c.borrow();
                 ctl.restore.with_model(|r| {
+                    // E18: no address while the kit gate holds, whatever the wallet card says.
+                    if matches!((ctl.gate)(&r.card_values()), Some((true, _))) {
+                        return false;
+                    }
                     ctl.node.with_ref(|n| {
                         ctl.model
                             .wallet_actions(r, n, k, e, &refuge)
@@ -322,8 +333,13 @@ pub fn install(
 /// What the header's Receive does now (SP-9).
 fn receive_entry(c: &Shared) -> ReceiveEntry {
     let ctl = c.borrow();
-    ctl.restore
-        .with_model(|r| ctl.node.with_ref(|n| ctl.model.receive_entry(r, n)))
+    ctl.restore.with_model(|r| {
+        // E18: off until one kit page is made and checked, whatever the read says.
+        if let Some((true, line)) = (ctl.gate)(&r.card_values()) {
+            return ReceiveEntry::Off(line);
+        }
+        ctl.node.with_ref(|n| ctl.model.receive_entry(r, n))
+    })
 }
 
 /// Open wallet (k, e) of `refuge` with Receive pressed (the shell's entry).
@@ -1408,6 +1424,7 @@ fn refresh(app: &AppWindow, c: &Shared) {
     let shown = shown_wallet(app);
     let mut press = false;
     let ctl_auto_done = ctl.auto_done;
+    let gate = ctl.gate.clone();
     let (model, node, drawn) = (&ctl.model, &ctl.node, &mut ctl.drawn);
     let (send, send_drawn) = (&ctl.send, &mut ctl.send_drawn);
     let act_drawn = &mut ctl.act_drawn;
@@ -1453,9 +1470,19 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
+            // E18 (review rw#326 s1 C1): the wallet page's Receive is off too, and nothing
+            // presses it, until one kit page is made and checked.
+            let e18 = match (gate)(&card) {
+                Some((true, line)) => Some(line),
+                _ => None,
+            };
+            if let Some(line) = &e18 {
+                gate_wallet_receive(app, line);
+            }
             if let Some((k, e)) = shown {
                 let sb = app.global::<crate::ui::ShellBridge>();
                 let on = sb.get_receive_pressed()
+                    && e18.is_none()
                     && ctl_auto_done != Some((k, e))
                     && model.receive_gate(r, n).enabled
                     && model
@@ -1465,7 +1492,29 @@ fn refresh(app: &AppWindow, c: &Shared) {
                         .is_some_and(|c| c.enabled);
                 press = on;
             }
-            header_receive(&b, model.receive_entry(r, n));
+            let gated = (gate)(&card);
+            b.set_kit_line(
+                gated
+                    .as_ref()
+                    .filter(|(off, _)| !off)
+                    .map(|(_, l)| l.as_str())
+                    .unwrap_or_default()
+                    .into(),
+            );
+            b.set_header_receive_needs(
+                gated
+                    .as_ref()
+                    .filter(|(off, _)| *off)
+                    .map_or(balance::RECEIVE_NEEDS_TEXT, |(_, l)| l.as_str())
+                    .into(),
+            );
+            header_receive(
+                &b,
+                match gated {
+                    Some((true, line)) => ReceiveEntry::Off(line),
+                    _ => model.receive_entry(r, n),
+                },
+            );
             if let Some(s) = &v.sums {
                 b.set_confirmed(balance::sbtc(s.confirmed).into());
                 b.set_unconfirmed(balance::sbtc(s.unconfirmed).into());
@@ -1488,7 +1537,11 @@ fn refresh(app: &AppWindow, c: &Shared) {
             let held = if r.address.is_some() {
                 let mut v: Vec<String> = note
                     .iter()
-                    .flat_map(|n| std::iter::once(n.text.clone()).chain(n.skip_note.clone()))
+                    .flat_map(|n| {
+                        std::iter::once(n.text.clone())
+                            .chain(n.skip_note.clone())
+                            .chain(n.unchecked_note.clone())
+                    })
                     .collect();
                 v.extend(warns(&card));
                 v
@@ -1779,6 +1832,21 @@ fn wallet_actions(
     sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
     sb.set_wallet_panel(mr_panel_text(&panel).into());
     sb.set_wallet_foot(card.foot.as_str().into());
+}
+
+/// Turns the wallet page's Receive off with E18's line (the control numbered 0).
+fn gate_wallet_receive(app: &AppWindow, line: &str) {
+    let sb = app.global::<crate::ui::ShellBridge>();
+    let controls: Vec<crate::ui::WalletControl> = slint::Model::iter(&sb.get_wallet_controls())
+        .map(|mut c| {
+            if c.idx == 0 {
+                c.enabled = false;
+                c.line = line.into();
+            }
+            c
+        })
+        .collect();
+    sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
 }
 
 fn mr_panel_text(line: &str) -> String {

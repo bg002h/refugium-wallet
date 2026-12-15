@@ -5,7 +5,7 @@ use crate::w2_cross_repo_sitting::ceremony::{self, GuiIssuer, Sitting, drill::La
 use std::os::unix::net::UnixListener;
 
 /// How the window starts the helper. `Approved` is the only route the window offers
-/// (create.slint's "Approve and start sitting"); RW-2 removed the `continue-sitting` callback.
+/// (create.slint's "Approve and start the sitting"); RW-2 removed the `continue-sitting` callback.
 #[derive(Clone, Copy)]
 enum Start {
     Approved,
@@ -40,8 +40,20 @@ impl GuiIssuer for WindowIssuer<'_> {
     }
 }
 
+/// The plan every fresh sitting approves: the drill's Alice, Bob and Carol with one Vault refuge.
+fn configure_fresh(m: &mut CreateModel) {
+    if m.owner_heir_picked() {
+        m.start_toggle_preset("owner-heir").unwrap();
+    }
+    // Keep the first row (configure_model names it Alice); the preset's Heir row goes.
+    for extra in m.people().into_iter().skip(1) {
+        m.remove_person(extra);
+    }
+    ceremony::configure_model(m, Some(Layout::Root));
+}
+
 /// The window half of every sitting: the normal new-wallet flow, export, review, save and
-/// "Approve and start sitting". Returns the save dialog's folder, kept alive by the caller.
+/// "Approve and start the sitting". Returns the save dialog's folder, kept alive by the caller.
 fn open_sitting(
     r: &Rig,
     folder: &Path,
@@ -67,7 +79,7 @@ fn open_sitting(
     );
     r.create.with_model(&r.app, |m| {
         assert!(m.minted().is_none() && !m.backups_complete());
-        ceremony::configure_model(m, Some(Layout::Root));
+        configure_fresh(m);
     });
     r.picker.folders.borrow_mut().push(Some(folder.to_owned()));
     let b = r.app.global::<CreateBridge>();
@@ -76,26 +88,36 @@ fn open_sitting(
     let _sf;
     match start {
         Start::Approved => {
-            // The window fills the chain reference in from the retained approval or a synced node;
-            // the first sitting's one is reused when the window has none (one chain reference).
-            if b.get_offline_height().is_empty()
-                && let Some((height, time)) = chain.clone()
-            {
-                b.set_offline_height(height.into());
-                b.set_offline_time(time.into());
+            // MOH A6: while a node is synced the Approve page shows its tip; otherwise it asks for
+            // the height and date. The window's scripted node stops being synced during a long
+            // walk, so a later sitting may be asked. A retained approval prefills the fields; the
+            // first typed pair is reused otherwise (one chain reference), and the first typed
+            // pair is a plausible signet tip.
+            assert!(b.get_a6_route(), "{}", b.get_offline_message());
+            if !b.get_a6_node() && b.get_a6_height().is_empty() {
+                let (height, date) = chain.clone().unwrap_or_else(|| {
+                    (
+                        "324,700".to_owned(),
+                        chrono::Utc::now()
+                            .date_naive()
+                            .format("%Y-%m-%d")
+                            .to_string(),
+                    )
+                });
+                b.set_a6_height(height.into());
+                b.set_a6_date(date.into());
+                b.invoke_a6_edited();
             }
-            b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-            assert!(
-                !b.get_offline_review().is_empty(),
-                "{}",
-                b.get_offline_message()
-            );
-            *chain = Some((
-                b.get_offline_height().to_string(),
-                b.get_offline_time().to_string(),
-            ));
+            if !b.get_a6_approvable() {
+                assert!(b.get_a6_confirmable(), "{}", b.get_a6_line());
+                b.invoke_a6_confirm();
+            }
+            assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
+            if !b.get_a6_node() {
+                *chain = Some((b.get_a6_height().to_string(), b.get_a6_date().to_string()));
+            }
             _sf = save_to_file(r);
-            common::by_label(&r.app, "Approve and start sitting")
+            common::by_label(&r.app, "Approve and start the sitting")
                 .invoke_accessible_default_action();
         }
     }
@@ -266,15 +288,24 @@ fn fresh_profile_reads_public_plates() {
     common::by_label(&r.app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(r.app.global::<ShellBridge>().get_route(), Route::Restore);
     let b = r.app.global::<RestoreBridge>();
+    // The Restore window checks by itself as soon as the scanned records are enough (MOH), and
+    // the check reads the tip once: queue that one reply before the scans, or the check finds an
+    // empty script and the node drops to "Node not reachable" (the case then failed 22 of 30 runs).
+    r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
     b.invoke_scan_public_records(alice.clone().into());
     assert!(!b.get_scan_error(), "recipient kit scan refused");
     b.invoke_scan_public_records(remaining.into());
     assert!(!b.get_scan_error(), "missing seat scan refused");
     assert!(b.invoke_open_step(5));
-    r.sc.reply(refugium_node::core::Method::GetBlockchainInfo, tip_reply());
     b.invoke_check();
     settle(&r.app);
-    assert!(b.get_watch_enabled());
+    assert!(
+        b.get_watch_enabled(),
+        "watch off: {:?}; check: {:?}; step 5: {:?}",
+        b.get_watch_reason(),
+        b.get_check_reason(),
+        b.get_s5_text()
+    );
     assert_eq!(b.get_set_id().as_str(), id);
     // Derive the verification receipt solely from the checked Restore model.
     // The issuer's address oracle is read only by the external test driver.
@@ -308,4 +339,20 @@ fn fresh_profile_reads_public_plates() {
         serde_json::to_vec(&recovered).unwrap(),
     )
     .unwrap();
+}
+
+/// The window opens a new Create with "Owner and heir" picked (MOH A2). The sitting case plans
+/// only its Vault, so the preselected card and its people are gone: otherwise the card holds a
+/// second wallet whose owner seed is also a Vault key, and mr refuses that hot/cold pair without
+/// `--hot-cold-seed` after the whole sitting has been typed.
+#[test]
+fn fresh_gui_plan_has_only_the_vault() {
+    let r = rig();
+    common::by_label(&r.app, "Create a Refugium").invoke_accessible_default_action();
+    r.create.with_model(&r.app, |m| {
+        configure_fresh(m);
+        assert_eq!(m.refuges().len(), 1, "one refuge: the Vault");
+        let names: Vec<_> = m.people().into_iter().map(|p| m.person_name(p)).collect();
+        assert_eq!(names, ["Alice", "Bob", "Carol"]);
+    });
 }

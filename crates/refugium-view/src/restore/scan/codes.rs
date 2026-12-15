@@ -17,6 +17,8 @@ struct Entry {
     number: Option<usize>,
     label: String,
     read: bool,
+    /// The code as the page prints it, when it is read.
+    string: Option<String>,
 }
 
 /// The listed codes, numbered while every earlier group's size is known.
@@ -26,11 +28,12 @@ struct List {
 }
 
 impl List {
-    fn push(&mut self, label: String, read: bool) {
+    fn push(&mut self, label: String, string: Option<String>) {
         self.entries.push(Entry {
             number: self.next,
             label,
-            read,
+            read: string.is_some(),
+            string,
         });
         if let Some(n) = &mut self.next {
             *n += 1;
@@ -43,6 +46,7 @@ impl List {
             number: None,
             label,
             read: false,
+            string: None,
         });
         self.next = None;
     }
@@ -56,11 +60,37 @@ fn letter(c: &card::Card, seat: u8) -> char {
 
 impl Kit {
     pub(super) fn progress(&self, net: mr_codec::Network) -> Progress {
+        self.listed(net).0
+    }
+
+    /// The wallet restore page's codes in print order, each with its string, when every code is
+    /// read (a restored wallet's page prints exactly the codes read; `birth` is code 1 when R3
+    /// read none).
+    pub(super) fn page(
+        &self,
+        net: mr_codec::Network,
+        birth: &str,
+    ) -> Option<Vec<(usize, usize, String, String)>> {
+        let list = self.listed(net).1;
+        let total = list.len();
+        let mut out = Vec::new();
+        for (i, e) in list.into_iter().enumerate() {
+            let string = if i == 0 {
+                e.string.unwrap_or_else(|| birth.to_owned())
+            } else {
+                e.string?
+            };
+            out.push((e.number?, total, e.label, string));
+        }
+        Some(out)
+    }
+
+    fn listed(&self, net: mr_codec::Network) -> (Progress, Vec<Entry>) {
         let mut list = List {
             entries: Vec::new(),
             next: Some(1),
         };
-        list.push("Wallet birth".into(), self.birth.is_some());
+        list.push("Wallet birth".into(), self.birth.clone());
         let card = if self.card.complete() {
             let rows: Vec<_> = self.card.rows.values().collect();
             chunked::decode_strings(&rows, net).ok()
@@ -71,7 +101,7 @@ impl Kit {
             for i in 0..self.card.count {
                 list.push(
                     format!("Wallet card, part {} of {}", i + 1, self.card.count),
-                    self.card.rows.contains_key(&i),
+                    self.card.rows.get(&i).cloned(),
                 );
             }
         } else {
@@ -87,7 +117,10 @@ impl Kit {
             for &seat in &required {
                 list.push(
                     format!("Seat check {}", letter(c, seat)),
-                    self.checks.contains_key(&u32::from(seat)),
+                    self.checks.get(&u32::from(seat)).map(|a| match &a.set_id {
+                        Some(id) => format!("{id}:@{}={}", a.seat, a.check),
+                        None => format!("@{}={}", a.seat, a.check),
+                    }),
                 );
             }
             let assigned = self.assign(c, &required);
@@ -102,7 +135,7 @@ impl Kit {
                         for i in 0..g.parts.count {
                             list.push(
                                 format!("Key plate {l}, part {} of {}", i + 1, g.parts.count),
-                                g.parts.rows.contains_key(&i),
+                                g.parts.rows.get(&i).cloned(),
                             );
                         }
                         plates_read &= g.parts.complete();
@@ -150,7 +183,7 @@ impl Kit {
         } else {
             format!("{head} Still needed: {}.", missing.join(", "))
         };
-        Progress { text, ready }
+        (Progress { text, ready }, list.entries)
     }
 
     /// Which key group is each required seat's: by the seat label typed with

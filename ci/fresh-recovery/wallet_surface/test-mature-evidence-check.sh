@@ -10,8 +10,8 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 L=$work/log
 T=abababababababababababababababababababababababababababababababab
-SP="EVIDENCE visible-wallet-mature spending txid=$T locktime=33000 witness-items=2 testmempoolaccept-allowed=true broadcast=none"
-HE="EVIDENCE visible-wallet-mature heir txid=$T locktime=33000 witness-items=4 testmempoolaccept-allowed=true broadcast=none"
+SP="EVIDENCE visible-wallet-mature spending txid=$T locktime=1260000 witness-items=2 testmempoolaccept-allowed=true broadcast=none"
+HE="EVIDENCE visible-wallet-mature heir txid=$T locktime=1260000 witness-items=4 testmempoolaccept-allowed=true broadcast=none"
 fails=0
 # row NAME EXPECTED_OUTPUT EXPECTED_RC: the log $L is already written.
 row() {

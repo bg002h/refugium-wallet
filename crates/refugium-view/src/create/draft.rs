@@ -322,8 +322,11 @@ impl CreateModel {
             makes: _,
             // W2-15 `known`: written in `sitting_value`.
             brought_known: _,
+            passphrases: _,
+            words_qr: _,
             letter_moved: _,
             sitting: _,
+            approved_owner_heir: _,
         } = self;
         let mut v = json!({
             "schema": SCHEMA,
@@ -367,9 +370,25 @@ impl CreateModel {
     /// fresh Create's one unnamed Creator.
     pub fn has_input(&self) -> bool {
         let ids = self.people.ids();
-        !self.plane.refuges.is_empty()
+        let some = !self.plane.refuges.is_empty()
             || ids.len() != 1
-            || ids.iter().any(|i| !self.people.name(*i).is_empty())
+            || ids.iter().any(|i| !self.people.name(*i).is_empty());
+        some && !self.is_preselected_start()
+    }
+
+    /// Whether this is a new Create exactly as it opens (MOH A2): "Owner and heir" picked and its
+    /// people named Owner and Heir, nothing typed since. That is no input of the holder's, so a
+    /// close or a New asks nothing about it.
+    fn is_preselected_start(&self) -> bool {
+        if !self.owner_heir_picked() || self.plane.refuges.len() != 1 {
+            return false;
+        }
+        let mut fresh = CreateModel::new();
+        if fresh.start_toggle_preset("owner-heir").is_err() {
+            return false;
+        }
+        fresh.current = self.current;
+        fresh.to_draft() == self.to_draft()
     }
 
     /// Load `draft` into this model (D-5); `false` (T14) leaves it unchanged.
@@ -531,14 +550,22 @@ impl CreateModel {
         }
         // W2-15: each seed's make is kept in `sitting`.
         let seeds = m.build_seeds();
-        m.makes.sync(&seeds);
+        let on_preset = m.preset_seeds();
+        m.makes.sync(&seeds, |s| on_preset.contains(&s));
         for e in field(top.get("sitting")?, "make")?.as_array()? {
             let s = read_seed(field(e, "seed")?)?;
             let make = make_of_word(field(e, "make")?.as_str()?)?;
             if seeds.contains(&s) {
                 m.makes.set(s, make);
+                // MOH A4: the passphrase flag; a draft from before it has none.
+                if e.get("passphrase").and_then(Value::as_bool) == Some(true)
+                    && !m.passphrases.contains(&s)
+                {
+                    m.passphrases.push(s);
+                }
             }
         }
+        m.words_qr = top.get("sitting")?.get("words_qr").and_then(Value::as_bool) == Some(true);
         // W2-15 `known`: only a brought seed of this model counts; a missing key means none.
         if let Some(k) = top.get("sitting")?.get("known") {
             for e in k.as_array()? {

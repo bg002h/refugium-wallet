@@ -84,6 +84,12 @@ pub struct RunCall {
     /// Walk-create F10: where an import (item 6) and its item 7 passes start, when every
     /// seed was born in the sitting; `None`: the whole chain.
     pub(crate) scan_from: Option<ScanFrom>,
+    /// MOH R4: where a restore's first import starts, found in the run once Core is asked.
+    pub(crate) plan: StartPlan,
+    /// The session tip's height when the run started (the search for H(t) is over `0..=tip`).
+    pub(crate) tip: u64,
+    /// MOH 5.3: the birth observation.
+    pub(crate) observe: ObservePlan,
     /// Set by Cancel while a scan record write waits for the lock (erratum
     /// D24-E10).
     pub(crate) cancel: Arc<AtomicBool>,
@@ -95,6 +101,51 @@ pub struct RunCall {
 pub const BORN_MARGIN_SECS: u64 = 86_400;
 /// As [`BORN_MARGIN_SECS`], in blocks.
 pub const BORN_MARGIN_BLOCKS: u64 = 144;
+
+/// MOH R4 (RW-7): how a restore's first import finds its start S.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartPlan {
+    /// The whole chain (a created wallet's own start, or no session tip).
+    Whole,
+    /// Code 1's birth: S = min(`height`, H(`date`)) - 144, `date` as Unix time at 00:00 UTC.
+    Birth {
+        /// Code 1's height.
+        height: u64,
+        /// Code 1's date, 00:00 UTC.
+        date: u64,
+    },
+    /// A month: S = H(`first`) - 144, `first` the first day of the month before, 00:00 UTC.
+    Month {
+        /// The Unix time.
+        first: u64,
+    },
+    /// No month: S is this floor (0 when it is above the tip).
+    Floor(u64),
+}
+
+/// MOH 5.3: what a run knows of the wallet's birth, for the birth observation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ObservePlan {
+    /// The held birth's height and whether it is fixed; `None`: no birth held.
+    pub held: Option<(u64, bool)>,
+    /// The scan floor of this network at the session tip (0 when above the tip).
+    pub floor: u64,
+    /// This run is the one catch-up of an opening: with no scan it observes (a held birth only).
+    pub catch_up: bool,
+    /// "Scan again from block <floor>": the rescan's start.
+    pub rescan_from: Option<u64>,
+    /// "Nothing is missing": the run is the check alone, no other call.
+    pub only: bool,
+}
+
+/// MOH 5.3: the birth an observation sets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Observed {
+    pub height: u64,
+    /// The UTC date, ISO.
+    pub date: String,
+    pub fixed: bool,
+}
 
 /// Where a born-in-sitting import starts: `importdescriptors`' `timestamp` and the
 /// `start_height` of item 7's passes.
@@ -177,12 +228,18 @@ pub struct RunDone {
     pub(crate) call: RunCall,
     pub(crate) end: JobEnd,
     pub(crate) outcome: Outcome,
+    /// MOH R4: S of an import this run started (0: the whole chain); `None`: it started none.
+    pub(crate) started: Option<u64>,
+    /// MOH 5.3: the birth this run's observation sets.
+    pub(crate) observed: Option<Observed>,
 }
 
 impl RunDone {
     /// The run's ticket back to the node (a run that waits keeps it).
     pub(crate) fn finish(self, node: &mut Node) -> (Outcome, Option<Reply>, Option<RunCall>) {
-        let RunDone { call, end, outcome } = self;
+        let RunDone {
+            call, end, outcome, ..
+        } = self;
         if outcome == Outcome::WalletFile {
             return (outcome, None, Some(call));
         }
@@ -266,6 +323,12 @@ struct Steps<'a, 'r> {
     clock: &'a dyn Clock,
     /// [W3d] The last `getwalletinfo` `txcount` this run read.
     txcount_seen: Option<u64>,
+    /// Where the import and its passes start (the call's, or found at its plan).
+    scan_from: Option<ScanFrom>,
+    /// S of the import this run started.
+    started: Option<u64>,
+    /// MOH 5.3: the birth the observation sets.
+    observed: Option<Observed>,
 }
 
 /// A scan record write's wait for the lock, told to the model as
@@ -445,7 +508,7 @@ impl Steps<'_, '_> {
                     let mut o: Value =
                         serde_json::from_str(&mr_codec::export::import_object(&w.descriptor))
                             .unwrap_or(Value::Null);
-                    if let (Some(s), Some(m)) = (self.call.scan_from, o.as_object_mut()) {
+                    if let (Some(s), Some(m)) = (self.scan_from, o.as_object_mut()) {
                         m.insert("timestamp".to_owned(), json!(s.time));
                     }
                     o
@@ -497,7 +560,7 @@ impl Steps<'_, '_> {
             (self.report)(Progress::ScanningAgain);
             // Walk-create F10: after a born-in-sitting import (item 6; item 5c gives a `stop`), each
             // pass starts at the scan-from height when this wallet has processed that far.
-            let start = match (import, self.call.scan_from, last_processed(&info)) {
+            let start = match (import, self.scan_from, last_processed(&info)) {
                 (true, Some(s), Some(h)) if s.height <= h => Some(s.height),
                 _ => None,
             };
@@ -568,7 +631,136 @@ impl Steps<'_, '_> {
         }
     }
 
+    /// The median time of the block at `height`: `getblockhash`, then `getblockheader`.
+    fn block_median(&mut self, height: u64) -> Step<u64> {
+        let unreadable = || Stop::Outcome(Outcome::Unreadable(Method::GetBlockHeader));
+        let hash = self.call(false, Method::GetBlockHash, vec![json!(height)])?;
+        let hash = value(&hash).ok_or_else(unreadable)?;
+        let header = self.call(false, Method::GetBlockHeader, vec![hash])?;
+        value(&header)
+            .and_then(|v| v.get("mediantime").and_then(Value::as_u64))
+            .ok_or_else(unreadable)
+    }
+
+    /// H(t): the highest block whose median time is before `t`, over `0..=tip`.
+    fn h_of(&mut self, t: u64) -> Step<u64> {
+        let mut stop = None;
+        let tip = self.call.tip;
+        let found = refugium_node::birth::h_of_t(
+            &mut |h| match self.block_median(h) {
+                Ok(m) => Ok(m),
+                Err(e) => {
+                    stop = Some(e);
+                    Err(refugium_node::core::Failure::Rpc {
+                        code: -1,
+                        message: String::new(),
+                    })
+                }
+            },
+            tip,
+            t,
+        );
+        match (found, stop) {
+            (Ok(h), _) => Ok(h),
+            (Err(_), Some(e)) => Err(e),
+            (Err(_), None) => Err(Stop::Reply),
+        }
+    }
+
+    /// MOH R4: S for a restore's first import (the spec's scan start), then its timestamp, the
+    /// median time of block S. S of 0 is the whole chain: no call, no scan-from.
+    fn resolve_start(&mut self) -> Step<()> {
+        let s = match self.call.plan {
+            StartPlan::Whole => return Ok(()),
+            StartPlan::Birth { height, date } => height
+                .min(self.h_of(date)?)
+                .saturating_sub(BORN_MARGIN_BLOCKS),
+            StartPlan::Month { first } => self.h_of(first)?.saturating_sub(BORN_MARGIN_BLOCKS),
+            StartPlan::Floor(floor) => floor,
+        };
+        self.started = Some(s);
+        if s > 0 {
+            let time = self.block_median(s)?;
+            self.scan_from = Some(ScanFrom { time, height: s });
+        }
+        Ok(())
+    }
+
+    /// MOH 5.3: the birth observation (a check event or a catch-up): the tip, then the wallet's
+    /// transactions; F is the lowest block of a confirmed one. A confirmed transaction fixes the
+    /// birth at F - 144 (a fixed birth only ever moves earlier); none rolls an unfixed birth to
+    /// T - 144 when that is later. `check`: a check event, which may set a birth where none is
+    /// held; a catch-up may not.
+    fn observe(&mut self, check: bool) -> Step<()> {
+        let unreadable = |m| Stop::Outcome(Outcome::Unreadable(m));
+        let info = self.call(false, Method::GetBlockchainInfo, vec![])?;
+        let info = value(&info).ok_or_else(|| unreadable(Method::GetBlockchainInfo))?;
+        if !check && info.get("initialblockdownload").and_then(Value::as_bool) != Some(false) {
+            return Ok(());
+        }
+        let tip = info
+            .get("blocks")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| unreadable(Method::GetBlockchainInfo))?;
+        let list = self.call(true, Method::ListSinceBlock, vec![])?;
+        let list = value(&list).ok_or_else(|| unreadable(Method::ListSinceBlock))?;
+        let first = list
+            .get("transactions")
+            .and_then(Value::as_array)
+            .ok_or_else(|| unreadable(Method::ListSinceBlock))?
+            .iter()
+            .filter_map(|t| t.get("blockheight").and_then(Value::as_u64))
+            .min();
+        let (target, fixed) = match first {
+            Some(f) => (f.saturating_sub(BORN_MARGIN_BLOCKS), true),
+            None => (tip.saturating_sub(BORN_MARGIN_BLOCKS), false),
+        };
+        let apply = match (self.call.observe.held, fixed) {
+            (None, _) => check,
+            (Some((h, true)), true) => target < h,
+            (Some((_, true)), false) => false,
+            (Some(_), true) => true,
+            (Some((h, false)), false) => target > h,
+        };
+        if apply {
+            let time = self.block_median(target)?;
+            let date = chrono::DateTime::from_timestamp(i64::try_from(time).unwrap_or(0), 0)
+                .map(|t| t.format("%Y-%m-%d").to_string())
+                .ok_or_else(|| unreadable(Method::GetBlockHeader))?;
+            self.observed = Some(Observed {
+                height: target,
+                date,
+                fixed,
+            });
+        }
+        Ok(())
+    }
+
+    /// MOH 5.3: whether a scan that started at `s` and ended counts as a check event or a roll.
+    fn counts(&self, s: u64) -> bool {
+        let o = &self.call.observe;
+        s <= o.floor || o.held.is_some_and(|(h, _)| s <= h)
+    }
+
+    /// Item 8 after a scan that started at `s`: as [`Self::scan_ended`], then the observation
+    /// when the scan completed and counts.
+    fn scan_checked(&mut self, evidence: bool, s: u64) -> Step<Outcome> {
+        let outcome = self.scan_ended(evidence);
+        if evidence && self.counts(s) {
+            self.observe(true)?;
+        }
+        Ok(outcome)
+    }
+
     fn all(&mut self) -> Step<Outcome> {
+        if self.call.observe.only {
+            self.observe(true)?;
+            return Ok(Outcome::Watching {
+                completed: false,
+                recent: false,
+                txcount: None,
+            });
+        }
         self.items_2_3()?;
         self.item_4()?;
         let missing = self.item_5()?;
@@ -578,6 +770,9 @@ impl Steps<'_, '_> {
                 // ruling 2026-10-21); an earlier session's recent end gives
                 // 5b (STOP 1 ruled); the model decides the offer.
                 let recent = !self.call.scanned && self.recent_end();
+                if self.call.observe.catch_up && self.call.observe.held.is_some() {
+                    self.observe(false)?;
+                }
                 return Ok(Outcome::Watching {
                     completed: false,
                     recent,
@@ -588,16 +783,22 @@ impl Steps<'_, '_> {
             let before = self.txcount()?;
             self.pending_start(true)?;
             (self.report)(Progress::Rescan);
-            let stop = self.rescan_pass(None)?;
+            let from = self.call.observe.rescan_from;
+            let stop = self.rescan_pass(from)?;
             let evidence = self.item_7(before, Some(stop))?;
-            return Ok(self.scan_ended(evidence));
+            return self.scan_checked(evidence, from.unwrap_or(0));
         }
+        self.resolve_start()?;
         let before = self.txcount()?;
         self.pending_start(false)?;
         (self.report)(Progress::Importing);
         self.item_6(&missing)?;
         let evidence = self.item_7(before, None)?;
-        Ok(self.scan_ended(evidence))
+        let s = self
+            .started
+            .or(self.scan_from.map(|f| f.height))
+            .unwrap_or(0);
+        self.scan_checked(evidence, s)
     }
 }
 
@@ -609,19 +810,28 @@ pub fn run_watch(
     clock: &dyn Clock,
     report: &mut dyn FnMut(Progress),
 ) -> RunDone {
-    let (outcome, end) = {
+    let (outcome, end, started, observed) = {
         let mut steps = Steps {
             job: JobRun::new(&call.ticket, core, clock),
             call: &call,
             report,
             clock,
             txcount_seen: None,
+            scan_from: call.scan_from,
+            started: None,
+            observed: None,
         };
         let outcome = match steps.all() {
             Ok(o) | Err(Stop::Outcome(o)) => o,
             Err(Stop::Reply) => Outcome::Ended,
         };
-        (outcome, steps.job.end())
+        (outcome, steps.job.end(), steps.started, steps.observed)
     };
-    RunDone { call, end, outcome }
+    RunDone {
+        call,
+        end,
+        outcome,
+        started,
+        observed,
+    }
 }

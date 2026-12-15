@@ -40,6 +40,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod kits;
 mod phone;
 mod public_kit;
 pub(crate) mod sitting;
@@ -64,6 +65,8 @@ enum SaveTarget {
     Holders,
     /// OP-REG's "Save the registration file…" for refuge `k`.
     Registration(usize),
+    /// K1's "Print wallet restore page" for the A10 kit at this row.
+    RestorePage(usize),
 }
 
 impl Ctl {
@@ -81,6 +84,10 @@ pub(crate) struct Ctl {
     home: PathBuf,
     save_open: bool,
     save_target: SaveTarget,
+    /// K1: the line after a printed page that did not open.
+    k1_note: String,
+    /// K1: the Show view while it is open.
+    k1_view: Option<create::k1::ShowView>,
     /// OP-REG's QR: the registration file's text, or the line that says why there is none.
     walk_qr: Option<Result<String, String>>,
     ask_replace: bool,
@@ -219,6 +226,19 @@ impl CreateHandle {
         c.save.receive_limit(card, refuge, epoch)
     }
 
+    /// What holds Receive of `card` off (flag true, E18) or only shows E17's line (flag false):
+    /// the card this window holds, else a saved item of the open file with the same card.
+    pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
+        let Ok(c) = self.ctl.try_borrow() else {
+            // Busy: fail closed.
+            return Some((true, refugium_view::create::k2::E18_LINE.to_owned()));
+        };
+        if c.model.holds_card(card) {
+            return c.model.receive_gate_for(card);
+        }
+        c.save.receive_gate(card)
+    }
+
     /// Run `f` on the model, then redraw: the model seam of the rows of the sitting
     /// section, which set the draft up the way a holder would through steps 1 to 4.
     pub fn with_model<R>(&self, app: &AppWindow, f: impl FnOnce(&mut CreateModel) -> R) -> R {
@@ -273,6 +293,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         home: home_dir(),
         save_open: false,
         save_target: SaveTarget::Whole,
+        k1_note: String::new(),
+        k1_view: None,
         walk_qr: None,
         finish_started: None,
         finish_held: false,
@@ -320,6 +342,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     wire_plane(app, &ctl);
     wire_walk(app, &ctl);
     wire_print_kit_notes(app, &ctl);
+    kits::wire(app, &ctl);
     sitting::wire(app, &ctl);
     phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
@@ -807,8 +830,10 @@ fn draw_walk(
     };
     // Spec 3.3.1: OP-OK or OP-SKIP, the model's own text, at the top of the walk.
     b.set_walk_banner(m.import_banner().unwrap_or_default().into());
+    b.set_walk_kit_line(m.kit_page_line().unwrap_or_default().into());
     let mut walk = walk.clone();
     walk.set_connected(connected);
+    walk.set_receive_gated(m.e18_holds());
     let v = ui.view(&walk, &m.walk_phone_accounts());
     let strs = |v: &[String]| -> ModelRc<SharedString> {
         ModelRc::new(VecModel::from(
@@ -852,6 +877,8 @@ fn draw_walk(
     );
     b.set_walk_title(v.title.into());
     b.set_walk_text(v.text.into());
+    b.set_walk_more(v.more.into());
+    b.set_walk_command(v.command.into());
     b.set_walk_buttons(strs(&v.buttons));
     b.set_walk_rows(ModelRc::new(VecModel::from(
         v.rows
@@ -891,6 +918,13 @@ fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
 /// the card, RW-2 gap 2c); "Connect" runs the existing node-connect path (gap 2b); the walk's
 /// record is kept with the wallet by the autosave, which sees every changed answer (gap 2e).
 fn wire_walk(app: &AppWindow, ctl: &Shared) {
+    let w = app.as_weak();
+    app.global::<CreateBridge>().on_copy_walk_command(move || {
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_walk_command();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<CreateBridge>()
         .on_walk_press(move |row, button| {
@@ -1210,6 +1244,18 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                     ctl.model
                         .save_walk_registration(k, Path::new(&path), replace)
                 }
+                SaveTarget::RestorePage(row) => {
+                    let kit = ctl.model.kits_rows().get(row).map(|r| r.id.clone());
+                    match kit {
+                        Some(kit) => ctl.model.save_k1_page(
+                            &kit,
+                            Path::new(&path),
+                            replace,
+                            &public_kit::qr_svg,
+                        ),
+                        None => SaveResult::NothingToSave,
+                    }
+                }
             }
         };
         match result {
@@ -1222,6 +1268,15 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 ctl.save_open = false;
                 ctl.ask_replace = false;
                 ctl.save_message.clear();
+                // K1: the saved page opens in the system's default browser, after the save.
+                if matches!(ctl.save_target, SaveTarget::RestorePage(_))
+                    && matches!(result, SaveResult::Saved)
+                    && let Err(e) = ctl.sit.open_in_default_program(Path::new(&path))
+                {
+                    ctl.k1_note = format!(
+                        "The page was saved to {path}; it did not open ({e}). Open it from your file manager."
+                    );
+                }
             }
             SaveResult::AskReplace => {
                 ctl.ask_replace = true;
@@ -1280,6 +1335,10 @@ fn strings<S: AsRef<str>>(v: &[S]) -> ModelRc<SharedString> {
 fn set_texts(b: &CreateBridge) {
     b.set_tip_note(create::TIP_NOTE.into());
     b.set_people_instruction(create::menu::BMO_PEOPLE_INSTRUCTION.into());
+    b.set_a4_more_options(create::A4_MORE_OPTIONS.into());
+    b.set_a4_words_qr_label(create::A4_WORDS_QR_LABEL.into());
+    b.set_a4_words_qr_more(create::A4_WORDS_QR_MORE.into());
+    b.set_a4_passphrase_more(create::A4_PASSPHRASE_MORE.into());
     b.set_roles_label(create::menu::ROLES_LABEL.into());
     b.set_add_person_label(create::menu::ADD_PERSON.into());
     b.set_key_record_text(
@@ -1828,6 +1887,19 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
         });
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_seed_passphrase(move |k, on| {
+        act(&w, &c, |model| {
+            let seed = usize::try_from(k - 1)
+                .ok()
+                .and_then(|k| model.build_seeds().get(k).copied());
+            if let Some(s) = seed {
+                model.set_seed_passphrase(s, on);
+            }
+        });
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_set_words_qr(move |on| act(&w, &c, |model| model.set_words_qr(on)));
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
@@ -2276,6 +2348,10 @@ fn seed_blocks(model: &CreateModel) -> Vec<CrSeedBlock> {
                     .into(),
                 brought_record_warning: "".into(),
                 letter_notice: model.seed_letter_notice(s).unwrap_or_default().into(),
+                route: model.moh_route(),
+                passphrase: model.seed_passphrase(s),
+                passphrase_warning: model.seed_passphrase_warning(s).unwrap_or_default().into(),
+                hint: model.seed_hint(s).unwrap_or_default().into(),
             }
         })
         .collect()
@@ -2382,6 +2458,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             .set_import_banner(m.import_banner().unwrap_or_default().into());
         d.set_seat_line(m.import_seat_line().unwrap_or_default().into());
         phone::draw(&b, m);
+        kits::draw(&b, m);
+        kits::draw_k1(&b, ctl.k1_view.as_ref(), &ctl.k1_note);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(
@@ -2528,6 +2606,8 @@ fn draw(app: &AppWindow, c: &Shared) {
         b.set_slot_tables(ModelRc::new(VecModel::from(slots)));
         sync_rows(&ctl.rows, rows(m));
         b.set_bmo(m.entry() == create::Entry::BuildMyOwn);
+        b.set_a4_route(m.moh_route());
+        b.set_words_qr(m.words_qr());
         sync_people(&ctl.people, people_rows(m));
         sync_bands(
             &ctl.bands,

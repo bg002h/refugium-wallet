@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -18,11 +19,10 @@ sys.path.insert(0, str(HERE.parent))
 from run_mr import payload, require, rpc, run
 
 HEIGHT = 1_260_000
-# The visible drill funds at height 2 and matures the coinbase.
-# The separate full-duration personal-kit drill keeps the shipping preset.
-# Stay beyond the wallet's 180-day lead (25,920 blocks) at creation.
-# The first epoch remains receivable. Mine to this height before Send.
-GUI_HEIGHT = 33_000
+# The visible drill funds at height 2 and matures the coinbase, then mines to this height
+# before Send. The owner-heir preset fixes the heir's lock (A3 passes step 3 by), so the
+# mature GUI drill climbs to the preset's own lock, as the personal-kit drill does.
+GUI_HEIGHT = HEIGHT
 PEOPLE = ("Brian", "Liz")
 # Public, deterministic regtest payee, independent of either kit.
 PAYEE = "wpkh(0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798)"
@@ -459,7 +459,8 @@ def settle():
 
     confirm("Brian", 103)
     while (height := rpc("getblockcount")) < HEIGHT - 1:
-        rpc("setmocktime", 1_800_000_000 + height)
+        # Never before the wall clock nor the tip (a fixed date goes stale: 1.8e9 is 2027-01-15).
+        rpc("setmocktime", max(int(time.time()), rpc("getblockchaininfo")["time"]))
         rpc("generatetodescriptor", min(8192, HEIGHT - 1 - height), "raw(6a)")
     raw = Path("/signed/Liz").read_text()
     (refused,) = rpc("testmempoolaccept", [raw])

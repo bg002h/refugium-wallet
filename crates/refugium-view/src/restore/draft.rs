@@ -10,7 +10,7 @@ use super::{Entry, RestoreModel};
 use crate::field_guard::GuardedText;
 use crate::saveload::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP,
-    Record,
+    KIND_WALLET_STATE, Record,
 };
 
 /// A text record's text, when it is UTF-8 and the seed rule keeps it.
@@ -75,6 +75,14 @@ impl RestoreModel {
             tier: 1,
             data: vec![self.current],
         });
+        // MOH: the wallet's state (birth, scan start, the missing-payments line, seats).
+        if let Some(data) = self.wallet_state_record() {
+            records.push(Record {
+                kind: KIND_WALLET_STATE,
+                tier: 2,
+                data,
+            });
+        }
         crate::saveload::format::tag_network(&mut records, 1);
         records
     }
@@ -98,6 +106,9 @@ impl RestoreModel {
         self.generation += 1;
         self.results = None;
         self.interrupted = None;
+        self.wallet_state = None;
+        self.birth_line = None;
+        self.month = (0, String::new());
     }
 
     /// The item Close ends: every input empty, step 1 (SL-10). The results of
@@ -129,6 +140,13 @@ impl RestoreModel {
         };
         self.set_inputs(inputs);
         self.current = step;
+        // MOH: a reopened restored wallet keeps its state; code 1 is the state's birth.
+        self.wallet_state = records
+            .iter()
+            .find(|r| r.kind == KIND_WALLET_STATE)
+            .and_then(|r| super::state::WalletState::from_record(&r.data));
+        self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.catch_up_done = false;
         true
     }
 
@@ -164,6 +182,13 @@ impl RestoreModel {
         }));
         // A Shape has no preset entry, so no card is known to hold heirs alone (SH-1a).
         self.roles_known = false;
+        // MOH: a finished setup carries the wallet state (rw#327 C1), as `from_draft` reads it.
+        self.wallet_state = records
+            .iter()
+            .find(|r| r.kind == KIND_WALLET_STATE)
+            .and_then(|r| super::state::WalletState::from_record(&r.data));
+        self.birth_line = self.wallet_state.as_ref().and_then(|w| w.code1());
+        self.catch_up_done = false;
         true
     }
 

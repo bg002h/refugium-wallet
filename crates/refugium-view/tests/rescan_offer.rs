@@ -250,6 +250,7 @@ fn rescan_ruling_offer_press_rescans_once() {
     let go = sc.hold();
     sc.reply(Method::RescanBlockchain, rescan_ok());
     sc.reply(Method::GetWalletInfo, walletinfo(0));
+    observe_empty(&sc);
     let mut live = Live::start(&mut m, &mut node, &sc, |m, n| m.begin_rescan(n));
     live.wait_call(&sc, Method::RescanBlockchain, &mut m, Z);
     let s = m.step6(&node, secs(60));
@@ -840,6 +841,9 @@ fn rescan_ruling_rpc_evidence_rule() {
                         walletinfo(0)
                     };
                     sc.reply(Method::GetWalletInfo, after);
+                    if c == "rescan: all evidence holds" {
+                        observe_empty(&sc);
+                    }
                 }
             }
             rescan(&mut m, &mut node, &sc);
@@ -868,6 +872,9 @@ fn rescan_ruling_rpc_evidence_rule() {
                         sc.reply(Method::GetWalletInfo, walletinfo(0));
                     }
                 }
+            }
+            if case.contains("all evidence holds") {
+                observe_empty(&sc);
             }
             watch(&mut m, &mut node, &sc);
         }

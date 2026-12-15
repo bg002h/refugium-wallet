@@ -228,7 +228,7 @@ pub struct ChainRef {
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
-    approval: Option<Value>,
+    pub(super) approval: Option<Value>,
     accepted: Option<String>,
     pub(super) bytes: Vec<u8>,
     pub(super) plan_id: String,
@@ -445,6 +445,20 @@ pub(super) struct State {
     /// The imported `core`'s `holders` text, as the result held it (Print kit notes saves these
     /// bytes, never a re-made text); `None` until a v2 import is accepted.
     pub(super) holders: Option<String>,
+    /// MOH A8: the `0x0011` record's bytes, written from the accepted receipt.
+    pub(super) backup_status: Option<Vec<u8>>,
+    /// MOH A8: the `0x0012` record's bytes, written from the accepted approval.
+    pub(super) wallet_state: Option<Vec<u8>>,
+    /// MOH A10: the Kits page is shown.
+    pub(super) kits_open: bool,
+    /// MOH A10: the id of the kit or copy whose Mark menu is open.
+    pub(super) kits_menu: Option<String>,
+    /// MOH A10: "Add a kit" is open with its title and the copies picked to move into it.
+    pub(super) kits_add: Option<(String, Vec<String>)>,
+    /// MOH K2: the page check under way.
+    pub(super) k2: Option<super::k2::K2State>,
+    /// MOH K1: the Show view is on the screen (the K2 field is then disabled).
+    pub(super) k1_screen: bool,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -601,7 +615,7 @@ impl CreateModel {
             out.push(PlateInfo {
                 plate: Plate::Root,
                 block: "root 1".to_owned(),
-                title: "KEEP; DO NOT LOAD".to_owned(),
+                title: "ROOT 1: OFFLINE COMPUTER ONLY".to_owned(),
                 covers: covers.join(", "),
                 holder,
                 fp: r
@@ -693,7 +707,7 @@ impl CreateModel {
             .into_iter()
             .filter_map(|s| {
                 let m = self.makes.get(s)?;
-                Some(json!({ "seed": seed_value(s), "make": make_word(m) }))
+                Some(json!({ "seed": seed_value(s), "make": make_word(m), "passphrase": self.moh_route() && self.passphrases.contains(&s) }))
             })
             .collect();
         // W2-15 `known`: the brought seeds whose letter is the holder's answer, in `make`'s order.
@@ -719,6 +733,7 @@ impl CreateModel {
             "offline_result": self.sitting.exported.as_ref().and_then(|e| e.accepted.as_ref()),
             "make": make,
             "known": known,
+            "words_qr": self.moh_route() && self.words_qr,
             "folder": self.sitting.folder.as_deref().map_or(Value::Null, path),
             "exported_to": self.sitting.exported.as_ref().map_or(Value::Null, |e| path(&e.exported_to)),
             "plan": self.sitting.exported.as_ref().map_or(Value::Null, |e| text(&e.bytes)),
@@ -1883,6 +1898,13 @@ impl CreateModel {
         self.sitting.import_skipped = false;
         self.sitting.walk = None;
         self.sitting.holders = None;
+        self.sitting.backup_status = None;
+        self.sitting.wallet_state = None;
+        self.sitting.kits_open = false;
+        self.sitting.kits_menu = None;
+        self.sitting.kits_add = None;
+        self.sitting.k2 = None;
+        self.sitting.k1_screen = false;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

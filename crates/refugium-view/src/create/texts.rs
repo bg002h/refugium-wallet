@@ -386,6 +386,13 @@ pub const KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 9";
 pub const KICKER_SPOKEN: &str = "Step <n> of 9";
 /// The bar's reason on step 1 while no preset is chosen (P-21).
 pub const PICK_SHAPE_FIRST: &str = "Pick a refuge for this Refugium first.";
+/// Step 1's bar line while Owner and heir is not the picked card (MOH A2).
+pub const PICK_THEN_CONTINUE: &str = "Pick a ready-made refuge, then press Continue.";
+/// MOH A2: step 1's instruction while Owner and heir is picked.
+pub const A2_INSTRUCTION: &str =
+    "Owner and heir is picked. Press Continue, or pick another refuge first.";
+/// MOH A3: step 2's instruction on the owner-heir route.
+pub const A3_INSTRUCTION: &str = "Type each person's name, or keep Owner and Heir.";
 /// The cards' titles, by `wsh` preset (`owner-heir`, `2of3-heir`,
 /// `3of5-2heirs`; P-7).
 pub const CARD_TITLES: [&str; 3] = ["Owner and heir", "2-of-3 and heir", "3-of-5 and two heirs"];
@@ -821,6 +828,29 @@ pub const W2_S_01: &str = "Drawn in the sitting";
 pub const W2_S_02: &str = "Grown from root 1";
 /// W2-S-03 (radio): brought.
 pub const W2_S_03: &str = "Brought: its holder types an existing seed in the sitting";
+/// MOH A4's step 4 instruction while both rows are Grown and every switch is off.
+pub const A4_INSTRUCTION_GROWN: &str =
+    "Both seeds grow from root 1, so one backup restores both. Press Export when ready.";
+/// MOH A4's step 4 instruction while a row is Drawn in the sitting.
+pub const A4_INSTRUCTION_DRAWN: &str =
+    "Grown seeds share root 1's backup; a Drawn seed gets its own. Press Export when ready.";
+/// MOH A4's step 4 instruction while any passphrase switch is on.
+pub const A4_INSTRUCTION_PASSPHRASE: &str = "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready.";
+/// MOH A4: the hint under a row set to "Drawn in the sitting".
+pub const A4_DRAWN_HINT: &str =
+    "Drawn: this seed gets its own backup, made and checked in the sitting.";
+/// MOH A4: the line beside a passphrase switch that is on.
+pub const A4_PASSPHRASE_WARNING: &str = "Every kit page holds this seed's key plate. Anyone holding a page and a backup of this seed can test passphrase guesses offline. Use a long passphrase.";
+/// MOH A4: the passphrase switch's label.
+pub const A4_PASSPHRASE_LABEL: &str = "Passphrase";
+/// MOH A4: the passphrase switch's More.
+pub const A4_PASSPHRASE_MORE: &str = "With a passphrase, the seed's words alone give a different key: you type the passphrase on the signing device after loading the seed. Lose the passphrase and that seed's key can never sign.";
+/// MOH A4: the words QR switch's label.
+pub const A4_WORDS_QR_LABEL: &str = "Add a words QR (CompactSeedQR) to each seed backup page";
+/// MOH A4: the words QR switch's More.
+pub const A4_WORDS_QR_MORE: &str = "Adds a second QR code holding the seed's 24 words, which many signing devices scan. It is as secret as the words.";
+/// MOH A4: the disclosure's label.
+pub const A4_MORE_OPTIONS: &str = "More options";
 /// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
 pub fn w2_s_04(row_title: &str) -> String {
     "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.".replace("<row title>", row_title)
@@ -864,7 +894,7 @@ pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
         .replace("<letters>", letters)
 }
 /// W2-R-02 (hint): what the root plate is.
-pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled KEEP; DO NOT LOAD. Keep it with the Creator's kit; never load it on a signer.";
+pub const W2_R_02: &str = "Root 1 is a seed of its own, made in the sitting and engraved on a plate titled ROOT 1: OFFLINE COMPUTER ONLY. Keep it with the Creator's kit; never load it on a signer.";
 /// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
 pub fn w2_pc_01(n: &str, parts: &str) -> String {
     "Blank plates for the sitting: <n> (<parts>)."
@@ -1043,7 +1073,7 @@ pub fn w2_h_07(l: char) -> String {
 // ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
 
 /// T-CE-17: step 8's intro.
-pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit. Register it with the Coldcard's Skip Checks setting off.";
+pub const REGISTER_INTRO: &str = "Register this Refugium's first deposit wallet on each signer, so that each signer checks its own key before any deposit.";
 /// T-CE-18: the wallet line.
 pub const REGISTER_WALLET: &str = "Wallet: <WALLET>. Its name on each signer: <NAME>.";
 /// T-CE-19: the file button.

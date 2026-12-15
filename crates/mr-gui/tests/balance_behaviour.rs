@@ -100,6 +100,7 @@ fn script(a0: &str) -> ScriptedCore {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
+    common::start_block(&sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(
         Method::ImportDescriptors,
@@ -110,6 +111,7 @@ fn script(a0: &str) -> ScriptedCore {
         ),
     );
     sc.reply(Method::GetWalletInfo, usable(0));
+    common::observe_empty(&sc);
     // Balance read.
     sc.reply(Method::GetBlockchainInfo, tip());
     sc.reply(Method::GetWalletInfo, usable(0));
@@ -233,6 +235,7 @@ fn receive_copy_clipboard_rule() {
         idle(a) && a.global::<RestoreBridge>().get_watch_enabled()
     });
     press(&app, "Watch this Refugium");
+    common::watch_save(&app);
     pump_until(&app, "Watching", |a| idle(a) && has_label(a, "Watching"));
 
     // Step 6's Open your Refugium opens the dashboard, which reads; its Receive opens
@@ -272,7 +275,7 @@ fn receive_copy_clipboard_rule() {
 const RCV_NONE: &str = "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices.";
 
 /// Receive of a saved Create item with `walk` and index 0 already paid: the address shown.
-fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
+pub(crate) fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, String) {
     use crate::w2_receive_warns_screen as w2;
     let a0 = w2::member00_address_at(0);
     let a1 = w2::member00_address_at(1);
@@ -287,6 +290,19 @@ fn receive_paid_zero(walk: Option<(Vec<u8>, Vec<u8>)>) -> (AppWindow, String, St
         idle(a) && (has_label(a, &w0) || has_label(a, &w1))
     });
     (app, a0, a1)
+}
+
+/// The Balance screen of a saved Create item with the kits record `status`, after its read.
+pub(crate) fn balance_with_status(status: Vec<u8>) -> AppWindow {
+    use crate::w2_receive_warns_screen as w2;
+    let a0 = w2::member00_address_at(0);
+    let a1 = w2::member00_address_at(1);
+    let sc = w2::script_receive(&[(a0, "0.00100000"), (a1, "0.00000000")]);
+    let (app, _) = w2::receive_with_status(w2::CARD, None, None, Some(status), sc);
+    pump_until(&app, "Balance's read", |a| {
+        idle(a) && has_label(a, "Confirmed")
+    });
+    app
 }
 
 /// Right after an import no device is registered: Receive shows index 0 only, though index 0

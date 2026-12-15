@@ -30,7 +30,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 RAIL = re.compile(r"^.{0,22}│ ?")
 FOOTER = "Enter  Continue"
-HEIGHT_DATE = re.compile(r"block height ([0-9,]+), median block time (\d{4}-\d\d-\d\d)")
+# B8's page (SPEC 3.2): the title, the numbered words in four columns, the ms1 string in groups of four.
+PAGE_TITLE = re.compile(r"^(?:ROOT (\d+)|SEED ([A-Z])): ")
+MS1_GROUPS = re.compile(r"^(?:[0-9a-z]{4} )*[0-9a-z]{1,4}$")
+# B2's list: one backup per entry, "root 1's, for Brian;".
+B2_ENTRY = re.compile(r"(root \d+|seed [A-Z])'s,\s+for\s+([^;.]+?)[;.]")
 WORDS_LINE = re.compile(r"^(?:\s*\d{1,2} [a-z]+)+\s*$")
 KIT_ITEM = re.compile(r"^(?P<kit>[^·]+?) · (?P<label>.+)$")
 
@@ -105,7 +109,8 @@ class Pane:
 class Walk:
     """One sitting: answers each prompt the way a holder would, and records what it typed."""
 
-    def __init__(self, pane, work, interrupt_at=None, desktop_ready=None, *, reject_lock_warning=False):
+    def __init__(self, pane, work, interrupt_at=None, desktop_ready=None, *, reject_lock_warning=False,
+                 form="page", hand_ms1=False):
         self.pane = pane
         self.work = Path(work)
         self.interrupt_at = interrupt_at
@@ -115,6 +120,10 @@ class Walk:
         self.items = {}  # label -> typed string, in inventory order
         self.kits = {}  # kit name -> [labels]
         self.plates = {}  # "root 1" / "seed C" -> typed phrase
+        self.ms1 = {}  # "root 1" / "seed C" -> ms1 string read from B8's page
+        self.owners = {}  # "root 1" / "seed C" -> the person B2 names
+        self.form = form  # B7: "page" (Enter) or "hand"
+        self.hand_ms1 = hand_ms1  # B7h: copy the ms1 string, not the words
         self.viewer_esc_sent = False
         self.last_plate = None
         self.shown = None  # the label of the public item on screen
@@ -125,6 +134,39 @@ class Walk:
     def fail(self, why):
         shown = "\n".join(self.pane.lines()[-14:])
         raise RuntimeError(f"{why}\n--- screen ---\n{shown}")
+
+    def note_b2(self, text):
+        """B2 names every secret backup and its holder: keep them for the kit files."""
+        for what, who in B2_ENTRY.findall(" ".join(text.split())):
+            self.owners.setdefault(what, who.strip())
+
+    def record_page(self, lines):
+        """B8's page (SPEC 3.2): title, numbered words (when shown) and ms1 groups (when shown)."""
+        if any("Make this window larger" in l for l in lines):
+            self.fail("the window is too small for the whole backup page")
+        title = next((m for l in lines if (m := PAGE_TITLE.match(l))), None)
+        if title is None:
+            self.fail("no backup page title on screen")
+        key = f"root {title[1]}" if title[1] else f"seed {title[2]}"
+        numbered = {}
+        for l in lines:
+            if WORDS_LINE.match(l):
+                numbered.update({int(n): w for n, w in re.findall(r"(\d{1,2}) ([a-z]+)", l)})
+        if numbered:
+            if sorted(numbered) not in (list(range(1, 13)), list(range(1, 25))):
+                self.fail(f"cannot read the seed words ({len(numbered)})")
+            self.plates[key] = " ".join(numbered[n] for n in sorted(numbered))
+        first = next((i for i, l in enumerate(lines) if l.startswith("ms1") and MS1_GROUPS.match(l)), None)
+        if first is not None:
+            groups = []
+            for l in lines[first:]:
+                if not MS1_GROUPS.match(l):
+                    break
+                groups.append(l.replace(" ", ""))
+            self.ms1[key] = "".join(groups)
+        if key not in self.plates and key not in self.ms1:
+            self.fail("the backup page shows neither the words nor the ms1 string")
+        self.last_plate = key
 
     def read_inventory(self, lines):
         start = next(i for i, l in enumerate(lines) if l.startswith("This wallet needs"))
@@ -163,18 +205,16 @@ class Walk:
         def enter(_t):
             p.keys("Enter")
 
-        def skip(_t):
+        def skip(t):
             self.saw_skip = True
+            self.note_b2(t)
             p.keys("Enter")
 
-        def height(t):
-            self.height = HEIGHT_DATE.search(t)
-            p.paste(self.height[1].replace(",", ""))
-            p.keys("Enter")
-
-        def date(_t):
-            p.paste(self.height[2])
-            p.keys("Enter")
+        def start(t):
+            # B2 on a network with no SI-SKIP question: the list, then Enter.
+            self.note_b2(t)
+            if "Type skip to skip them" not in t:
+                p.keys("Enter")
 
         def keep(_t):
             if self.reject_lock_warning:
@@ -182,9 +222,55 @@ class Walk:
             p.paste("KEEP APPROVED LOCKS")
             p.keys("Enter")
 
-        def dice(_t):
-            p.paste("".join(self.rolls("123456") for _ in range(230)))
-            time.sleep(0.5)
+        def dice(t):
+            if "Hand-checkable dice" in t:
+                # B5: the next screen follows the last roll at once, so type exactly the rolls
+                # that reach the bits the screen asks for, and no more (a spare roll would be a
+                # key press on the next screen).
+                need = int(re.search(r"(\d+) bits are needed", t)[1])
+                rolls, bits = "", 0
+                while bits < need:
+                    roll = self.rolls("123456")
+                    rolls += roll
+                    bits += 1 if roll in "56" else 2
+                p.paste(rolls)
+                time.sleep(0.5)
+            elif "Dice entry complete" not in t:
+                p.paste("".join(self.rolls("123456") for _ in range(230)))
+                time.sleep(0.5)
+
+        def b7(_t):
+            if self.form == "hand":
+                p.paste("hand")
+            p.keys("Enter")
+
+        def b7h(_t):
+            if self.hand_ms1:
+                p.paste("ms1")
+            p.keys("Enter")
+
+        def page(t):
+            self.record_page(t.splitlines())
+            if self.interrupt_at == "secret":
+                (self.work / "interrupt").write_text("1")
+                raise Interrupted
+            p.keys("Enter")
+
+        def checked_form(t):
+            # B9: the instruction names the backup; a page is read by its ms1 string (the scanner
+            # sends it), a hand copy by the form that was copied (B7h).
+            named = re.findall(r"(root \d+|seed [A-Z])'s (?:page|24 words|12 words|ms1 string)", t)
+            key = named[-1] if named else None
+            if key not in self.plates:
+                self.fail(f"asked to check {key}'s backup, which was never shown on screen")
+            words_wanted = bool(re.search(r"Type (?:root \d+|seed [A-Z])'s (?:24|12) words from your paper", t))
+            p.paste((self.plates[key] if words_wanted else self.ms1[key]) + "\n")
+            p.keys("Enter")
+            end = time.monotonic() + 20
+            while time.monotonic() < end and not re.search(
+                r"Checked: |DID NOT|COULD NOT", "\n".join(p.lines())
+            ):
+                time.sleep(0.1)
 
         def no(_t):
             p.keys("n")
@@ -255,14 +341,29 @@ class Walk:
             )
             raise Done
 
+        def F(rx):
+            return rx.replace(" ", r"\s+")
+
         return [
             (r"Type skip to skip them, or press Enter to make and check every backup", skip),
-            (r"Type today's block height", height),
-            (r"Type today's date, UTC, as YYYY-MM-DD:", date),
-            (r"The approved locks stay as approved; this sitting never changes a lock\.", enter),
-            (r"type KEEP APPROVED LOCKS", keep),
+            # D11 (T1): B3 shows the approval's height and date, and Enter confirms them.
+            (F(r"Is this today's block height and date\? Press Enter if yes"), enter),
+            (F(r"(?:type|else) KEEP APPROVED LOCKS"), keep),
+            (F(r"Have paper or plates for \d+ backups ready"), start),
             (r"Press Enter for 1, or type 2, 3 or 4", enter),
-            (r"Roll to bits", lambda t: None if "Dice entry complete" in t else dice(t)),
+            (F(r"Press Enter for dice, hand-checkable"), enter),
+            (r"Roll to bits", dice),
+            (F(r"Press Enter to make the seed backups\."), enter),
+            (F(r"Make every seed backup (?:as a page on screen|on paper, by hand)\?"), b7),
+            (F(r"Copy each backup's 24 words or its ms1 string\?"), b7h),
+            (F(r"Photograph this page, (?:or press p to print it\. Then press Enter to check it|then press Enter to check the photo)\."), page),
+            (F(r"(?:Write|Copy) .{0,12}(?:24 words|12 words|ms1 string) on paper, then press Enter\."), page),
+            (F(r"Scan the ms1 QR(?:, not the words QR,)? on (?:root \d+|seed [A-Z])'s page"), checked_form),
+            (F(r"Type (?:root \d+|seed [A-Z])'s (?:24 words|12 words|ms1 string) from your paper, not memory"), checked_form),
+            (F(r"Check it shows fingerprint [0-9a-f]+, then press Enter"), enter),
+            (F(r"type seed [A-Z]'s passphrase on it, then press Enter\. Otherwise press l"), enter),
+            (F(r"scan this QR with it, then press Enter\. Otherwise press l"), enter),
+            (F(r"Also show one recovery sheet with every seed"), enter),
             (r"Dice entry complete\. Press Enter to continue", enter),
             (r"Use a BIP39 passphrase with this seed\?", no),
             (r"This wallet needs \d+ backups", inventory),
@@ -282,7 +383,7 @@ class Walk:
             (r"The sheet did not read back", self.sheet_failed),
             (r"Still needed: [^\n]*\. Matched \d+ seed", self.sheet_add_missing),
             (r"Still needed: recovery metadata part", self.sheet_rescan),
-            (r"Press Enter to deliver the wallet\.", enter),
+            (F(r"Press Enter to deliver the wallet(?: to the desktop)?\."), enter),
             (r"Keep this screen open until the desktop shows the wallet", done),
             (r"[Pp]ress Enter to go on|Press Enter to (check the wallet|continue)", enter),
         ]
@@ -293,7 +394,11 @@ class Walk:
         # mr#314's KIT BACKUP viewer of a public hand copy opens before the paper prompt: Esc closes
         # it once (nothing is typed in it), then the normal capture and read-back follow. It is the
         # footer line of the record viewer or, when only the QR shows, its finder pattern.
-        if re.search(r"^\[ previous record\s+\] next\s+Up/Down scroll", text, re.M) or "█▀▀▀▀▀█" in text:
+        # B8's backup page and B10's and B11's QR screens draw QR codes on purpose: never that viewer.
+        on_page = any(PAGE_TITLE.match(l) for l in lines) or bool(re.search(r"^Seed [A-Z] fingerprint: ", text, re.M))
+        if not on_page and (
+            re.search(r"^\[ previous record\s+\] next\s+Up/Down scroll", text, re.M) or "█▀▀▀▀▀█" in text
+        ):
             if not self.viewer_esc_sent:
                 self.viewer_esc_sent = True
                 self.pane.keys("Escape")
@@ -481,6 +586,10 @@ class Walk:
 
     def kit_files(self, directory, person_dirs=True):
         """Write <Name>-kit.txt per kit (kit name, then label TAB typed string per item)."""
+        if not self.kits and self.owners:
+            # The owner-heir route has no inventory: B2's list says whose backup each is.
+            for what, who in self.owners.items():
+                self.kits.setdefault(f"{who}'s kit", []).append(what)
         for kit, labels in self.kits.items():
             name = kit.split("'")[0]
             rows = [f"kit {kit}"]
@@ -539,7 +648,7 @@ def note_best_effort():
     print(f"NOTE PTY sitting ran --best-effort-memory (RLIMIT_MEMLOCK {shown})", flush=True)
 
 
-def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=False):
+def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=False, skip_check=False):
     env = dict(os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT="brian-liz")
     driver = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--test", "w2_sitting",
               "--run-ignored", "only", "-E", "test(offline_sitting_journey)"]
@@ -548,16 +657,12 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     xvfb, xdotool, xenv = start_x(work, env, cleanup)
     from offline_sitting_gui import Desktop
 
-    # The mature drill runs on a private regtest chain whose heir lock is GUI_HEIGHT; the signet
-    # drill (--visible-wallet) and the other journeys keep signet and the preset's own lock.
+    # The mature drill runs on a private regtest chain. The owner-heir preset fixes the heir's
+    # lock at block 1,260,000 (A3 passes step 3 by): the drill takes it as Brian does and its
+    # spending restore climbs to it (visible_wallet_journey.Core.mine).
     network = "regtest" if mature else "signet"
     window = Desktop(work, binaries, xenv, xdotool, cleanup, network=network)
-    if mature:
-        from visible_wallet_journey import kit_spend
-
-        window.begin(heir_height=kit_spend.GUI_HEIGHT)
-    else:
-        window.begin()
+    window.begin()
     (approval,) = work.glob("refugium-approval-*.json")
     doc = json.loads(approval.read_text())
     assert doc["network"] == network and doc["format"] == "refugium-offline-sitting-2"
@@ -579,6 +684,9 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
 
     def desktop_shows_wallet():
         window.accept()
+        if not (visible_wallet or mature):
+            # The visible-wallet creation walk does A10's K1 to K3 itself, then Continue.
+            window.kits_continue()
 
     walk = Walk(pane, work, desktop_ready=desktop_shows_wallet, reject_lock_warning=mature)
     note_best_effort()
@@ -588,6 +696,12 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     (work / "offline-comparison.txt").write_text(walk.identity[1])
     walk.kit_files(work)
     assert list(work.glob("refugium-result-*.json"))
+    if skip_check:
+        from visible_wallet_journey import skip_check_journey
+
+        # The second creation run (T3): "Skip the check" leaves Receive off with E18's line.
+        skip_check_journey(window, work)
+        return
     if visible_wallet or mature:
         from visible_wallet_journey import journeys
 
@@ -782,6 +896,8 @@ if __name__ == "__main__":
                        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
     modes.add_argument("--visible-wallet-mature", action="store_true",
                        help="Run the visible-wallet journey on a private regtest chain to the heir's lock and test both holders' signed GUI payment.")
+    modes.add_argument("--skip-check", action="store_true",
+                       help="The second creation run of --visible-wallet (started by it, in a fresh process): press Skip the check and test that Receive stays off.")
     parser.add_argument("--drill-dir", type=Path,
                         help="ab, issue root|independent: where the Rust case writes its kits.")
     parser.add_argument("--layout", dest="issue_layout", choices=["root", "independent", "example"],
@@ -809,4 +925,10 @@ if __name__ == "__main__":
             ExitStack() as cleanup,
         ):
             run_brian_liz(Path(tmp), args.binaries.resolve(), cleanup, args.spend_kits,
-                          args.visible_wallet, args.visible_wallet_mature)
+                          args.visible_wallet or args.skip_check, args.visible_wallet_mature,
+                          skip_check=args.skip_check)
+        if args.visible_wallet:
+            # The signet journey only: a second creation run presses "Skip the check". It runs in a
+            # fresh process (a second Desktop in this one sees no AT-SPI controls).
+            sp.run([os.sys.executable, __file__, str(args.binaries.resolve()), "brian-liz", "--gui",
+                    "--skip-check"], check=True)

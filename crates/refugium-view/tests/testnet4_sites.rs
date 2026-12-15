@@ -148,6 +148,7 @@ fn testnet4_walk_address_job_asks_mr_on_testnet() {
             root: None,
             brought: false,
             passphrase: false,
+            device: String::new(),
         }],
         refuges: vec![WalkRefuge {
             name: "Savings".to_owned(),
@@ -165,6 +166,8 @@ fn testnet4_walk_address_job_asks_mr_on_testnet() {
         connected: true,
         skip: false,
         network: "testnet".to_owned(),
+        words_qr: false,
+        unchecked_warn: false,
     });
     assert!(m.resume_walk(&w.input().to_bytes(), &w.record().to_bytes()));
     let (mut node, sc) = connected(324_700);

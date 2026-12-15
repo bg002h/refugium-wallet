@@ -359,6 +359,8 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    // MOH A5: a preset route saves first at Export; with a file already open the chooser serves.
+    let _sf0 = save_to_file(&r);
     b.invoke_export_plan();
     assert!(
         b.get_sitting_guide_open(),
@@ -388,15 +390,10 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
+    // MOH A6: the page shows the synced node's tip and approves with its own button.
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
     let _sf = save_to_file(&r);
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -581,6 +578,26 @@ fn w2_wire_rig_never_spawns_from_process_path() {
     assert_ne!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
 }
 
+/// A preset route (the owner-heir preset, the MOH route) with a save file open and a sitting folder chosen.
+fn preset_rig() -> (Rig, TempDir, TempDir) {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("owner-heir")
+            .expect("the preset is added");
+    });
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    script(&stubs.0, "mr-sitting", MR_SITTING);
+    // K1: the default browser's opener records what it was asked to open, next to the file.
+    script(&stubs.0, "xdg-open", r#"printf '%s\n' "$@" > "$1.opened""#);
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    (r, d, stubs)
+}
+
 #[test]
 fn w2_wire_export_spawns() {
     let r = rig_with_example(Platform::Linux);
@@ -614,19 +631,19 @@ fn w2_wire_export_spawns() {
                 && row.plate.contains("ROOT 1")
                 && row.destination.contains("path 1"))
     );
-    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     settle(&r.app);
     assert!(!stubs.0.join("sit.argv").exists());
     b.invoke_export_plan();
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
+    // MOH A6 (D11): Build my own gets the same Approve page: the synced node's tip as a date, and
+    // no Unix-seconds field.
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
     let _sf = save_to_file(&r);
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
@@ -641,6 +658,27 @@ fn w2_wire_export_spawns() {
         "mr-sitting got the plan path: {argv}"
     );
     assert!(b.get_sitting_exported());
+    // MOH A6 (T7): on a preset route the page has no Unix-seconds field and its own approve.
+    let (r, d, stubs) = preset_rig();
+    let _sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_a6_route() && b.get_a6_node());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    assert!(!stubs.0.join("sit.argv").exists());
+    b.invoke_a6_approve();
+    settle(&r.app);
+    assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
+    let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
+    let exported = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .unwrap();
+    assert!(argv.lines().any(|l| Path::new(l) == d.0.join(&exported)));
 }
 
 #[test]
@@ -725,7 +763,7 @@ fn w2_wire_refused_re_export_keeps_guide_closed() {
         .set_size(slint::LogicalSize::new(1000.0, 700.0));
     b.invoke_export_plan();
     assert!(b.get_sitting_guide_open());
-    common::by_label(&r.app, "Back to setup").invoke_accessible_default_action();
+    common::by_label(&r.app, "Back to seeds").invoke_accessible_default_action();
     assert!(!b.get_sitting_guide_open());
     assert!(b.get_sitting_exported(), "the first plan stays exported");
     // The folder is now one that does not exist: the next export is refused, and the
@@ -761,6 +799,14 @@ fn exported() -> (Rig, TempDir) {
 /// the draft first (SH-5), then the approve button's callback. The save folder lives on.
 fn approve_in_ui(r: &Rig) {
     let b = r.app.global::<CreateBridge>();
+    if b.get_a6_route() {
+        // MOH A6: a preset route's page has its own approve button.
+        let sf = save_to_file(r);
+        b.invoke_a6_approve();
+        settle(&r.app);
+        std::mem::forget(sf);
+        return;
+    }
     b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
     let sf = save_to_file(r);
     b.invoke_approve_offline();
@@ -997,13 +1043,33 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)]) -> String {
     use mr_codec::sitting::{handback, plan};
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    let rec = |seat: u32| {
-        fx.keys
+    // A seat the fixture lacks (a preset's plan) is derived at its own path from a fixed seed.
+    let rec = |seat: u32, path: &str| {
+        let mut r = fx
+            .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap()
-            .clone()
+            .cloned()
+            .unwrap_or_else(|| {
+                let seed = mr_codec::seeds::Seed::from_entropy(
+                    mr_codec::seeds::SeedLanguage::English,
+                    &[0x45; 32],
+                    "",
+                )
+                .unwrap();
+                handback::Record {
+                    seat,
+                    fingerprint: seed.master_fingerprint().to_string(),
+                    path: path.trim_start_matches("m/").to_owned(),
+                    xpub: seed
+                        .xpub_at(&path.parse().unwrap(), mr_codec::api::Network::Signet)
+                        .unwrap()
+                        .to_string(),
+                }
+            });
+        r.seat = seat;
+        r
     };
     let keys: Vec<handback::Key> = p
         .keys
@@ -1018,7 +1084,8 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)]) -> String {
                         .map(|(_, l)| *l)
                 })
                 .unwrap();
-            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            let records: Vec<handback::Record> =
+                k.seats.iter().map(|s| rec(s.seat, &s.path)).collect();
             handback::Key {
                 letter,
                 person: k.person.clone(),
@@ -2124,6 +2191,56 @@ fn rwa3_handback_read_is_bounded() {
     );
 }
 
+/// MOH A6 (D11, review s1 I-2): Build my own with no synced node approves through the same page,
+/// by a typed height and a date (no Unix-seconds field), and the approval records them as typed.
+#[test]
+fn moh_a6_build_my_own_typed_approval_through_the_new_page() {
+    let r = rig_with_example(Platform::Other);
+    r.sc.reply(
+        refugium_node::core::Method::GetBlockchainInfo,
+        serde_json::json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    r.app.global::<NodeBridge>().invoke_connect();
+    settle(&r.app);
+    let d = TempDir::new();
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert!(b.get_a6_route() && !b.get_a6_node(), "the typed form");
+    assert!(common::has_label(&r.app, "Today's block height"));
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    assert!(!b.get_a6_approvable(), "Approve waits for the height");
+    // The node's own tip, typed (the page fits it to the checkpoint's pace and asks once).
+    let today = chrono::Utc::now().date_naive();
+    b.set_a6_height("324,700".into());
+    b.set_a6_date(today.format("%Y-%m-%d").to_string().into());
+    b.invoke_a6_edited();
+    if !b.get_a6_approvable() {
+        assert!(b.get_a6_confirmable(), "{}", b.get_a6_line());
+        b.invoke_a6_confirm();
+    }
+    assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
+    let _sf = save_to_file(&r);
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let p = plan_files(&d.0)
+        .into_iter()
+        .find(|p| p.starts_with("refugium-approval-"))
+        .expect("the approval is written");
+    let value: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(d.0.join(p)).unwrap()).unwrap();
+    assert_eq!(value["tip_source"], "typed");
+    assert_eq!(value["height"], 324_700);
+}
+
 #[cfg(target_os = "linux")]
 mod fresh;
 
@@ -2139,7 +2256,8 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         let top = button.absolute_position().y;
         assert!(
             top >= 0.0 && top + button.size().height <= 720.0,
-            "{label} at {top}"
+            "{label} at {top} high {}",
+            button.size().height
         );
     };
     let d = TempDir::new();
@@ -2162,56 +2280,22 @@ fn offline_approval_uses_the_reviewed_chain_reference_and_keeps_private_input_of
         );
     };
     assert_view(true);
-    visible_action("Next");
-    assert!(!b.get_sibling());
-    assert!(
-        !b.get_offline_height().is_empty(),
-        "the synced node's tip is filled in"
-    );
-    common::by_label(&r.app, "Next").invoke_accessible_default_action();
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
-    let check_review = || {
-        let scroll = |delta_y| {
-            r.app
-                .window()
-                .dispatch_event(slint::platform::WindowEvent::PointerScrolled {
-                    position: slint::LogicalPosition::new(640.0, 360.0),
-                    delta_x: 0.0,
-                    delta_y,
-                });
-            settle(&r.app);
-        };
-        let review = b.get_offline_review();
-        for _ in 0..30 {
-            if common::has_label(&r.app, review.as_str()) {
-                break;
-            }
-            scroll(-100.0);
-        }
-        assert!(
-            common::has_label(&r.app, review.as_str()),
-            "approval details reachable by scrolling"
-        );
-        scroll(10000.0);
-    };
-    visible_action("Approve and start sitting");
+    // MOH A6 (D11): the Approve page is the same on Build my own; its button is reachable and
+    // there is no Unix-seconds field.
+    assert!(b.get_a6_route() && b.get_a6_node());
+    assert!(!common::has_label(
+        &r.app,
+        "Median block time (Unix seconds)"
+    ));
+    visible_action("Approve and start the sitting");
     assert_view(true);
     common::by_label(&r.app, "View as text").invoke_accessible_default_action();
     assert_view(false);
-    check_review();
-    common::by_label(&r.app, "Edit reference").invoke_accessible_default_action();
-    assert_view(false);
-    common::by_label(&r.app, "Next").invoke_accessible_default_action();
-    assert_view(false);
     common::by_label(&r.app, "View diagram").invoke_accessible_default_action();
     assert_view(true);
-    check_review();
     let _sf = save_to_file(&r);
-    b.invoke_approve_offline();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
+    settle(&r.app);
     assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
     let p = std::fs::read_dir(&d.0)
         .unwrap()
@@ -2264,6 +2348,26 @@ fn save_to_file(r: &Rig) -> TempDir {
 /// is approved and the page shows RF-G10.
 #[test]
 fn approve_without_save_file_opens_save_first() {
+    // MOH A5 (T6 rewritten): on a preset route the Save dialog opens at Export, before the guide
+    // (and so before any approval); cancelled, nothing is exported.
+    {
+        let r = rig();
+        r.create.with_model(&r.app, |m| {
+            m.start_toggle_preset("owner-heir").unwrap();
+        });
+        let d = TempDir::new();
+        r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+        let b = r.app.global::<CreateBridge>();
+        let sl = r.app.global::<SaveLoadBridge>();
+        b.invoke_export_plan();
+        assert!(sl.get_save_open(), "the Save dialog opens at Export");
+        assert!(!b.get_sitting_guide_open(), "no guide before the save");
+        sl.invoke_save_cancel();
+        assert!(!sl.get_save_open());
+        assert!(!b.get_sitting_guide_open(), "a cancel exports nothing");
+        assert!(plan_files(&d.0).is_empty(), "no plan file");
+    }
+    // Build my own keeps the save at Approve (RF-G10).
     let (r, d) = guide_rig();
     let b = r.app.global::<CreateBridge>();
     let sl = r.app.global::<SaveLoadBridge>();
@@ -2616,6 +2720,35 @@ fn w2_wire_offline_retained_approval_keeps_its_tip_until_set_aside() {
     b.invoke_approve_offline();
     assert_eq!(approved_at(&r), Some(h.parse().unwrap()));
     assert!(!b.get_held_superseded());
+    // MOH A6 (T10): the same on a preset route, through A6's page. The approval is at the node's
+    // tip; opened again the page shows it; setting it aside is loud and can be taken back.
+    let (r, _d, _stubs) = preset_rig();
+    let _sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    let first = b.get_a6_first_line().to_string();
+    b.invoke_a6_approve();
+    settle(&r.app);
+    assert!(!b.get_sitting_guide_open(), "{}", b.get_offline_message());
+    let at = r.create.with_model(&r.app, |m| {
+        m.retained_offline_approval()
+            .map(|a| a["height"].as_u64().unwrap())
+    });
+    assert!(at.is_some());
+    b.invoke_export_plan();
+    assert!(b.get_sitting_guide_open());
+    assert_eq!(b.get_a6_first_line().as_str(), first, "the approved tip");
+    b.invoke_set_aside_offline();
+    assert!(!b.get_sitting_guide_open());
+    assert!(b.get_held_superseded());
+    b.invoke_keep_earlier_offline();
+    assert!(!b.get_held_superseded());
+    let again = r.create.with_model(&r.app, |m| {
+        m.retained_offline_approval()
+            .map(|a| a["height"].as_u64().unwrap())
+    });
+    assert_eq!(again, at);
 }
 
 // ---- Brian 2026-12-08: the holder never types a hash (architect-handback-no-typed-hash-1208) ----
@@ -2691,6 +2824,104 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
     common::by_label(&r.app, MATCHES).invoke_accessible_default_action();
     settle(&r.app);
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
+}
+
+/// The preset rig's result: the sitting's receipt names the seeds grown from root 1 (one kept for
+/// later, one made at the sitting) so the import has backups to record (A8).
+fn write_preset_result(r: &Rig, device_b: &str) {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let hb = handback_for(&plan, &[]);
+    let mut packet = common::v2_result(&a, &hb);
+    let letters = mr_codec::sitting::plan::parse(&plan).unwrap().roots[0]
+        .letters
+        .clone();
+    let kit = packet["receipt"]["items"][0]["kit"].clone();
+    let at = packet["receipt"]["items"].as_array().unwrap().len();
+    packet["receipt"]["items"].as_array_mut().unwrap().push(
+        serde_json::json!({"index":at,"kit":kit,"label":format!("SEED {}", letters[0]),
+            "kind":"seed","state":"verified","copies":[{"form":"paper"}]}),
+    );
+    let mut seeds = vec![
+        serde_json::json!({"letter":"root 1","origin":"made","holder":"Owner","device":"sitting"}),
+        serde_json::json!({"letter":letters[0].to_string(),"origin":"grown root 1","holder":"Owner","device":device_b}),
+    ];
+    // Seed C (when the plan has a second letter): loaded in the sitting, with no page of its own.
+    if let Some(c) = letters.get(1) {
+        seeds.push(serde_json::json!({"letter":c.to_string(),"origin":"grown root 1","holder":"Heir","device":"sitting"}));
+    }
+    packet["receipt"]["seeds"] = serde_json::Value::Array(seeds);
+    std::fs::write(&path, packet.to_string()).unwrap();
+}
+
+/// MOH A10 rows: a preset route taken through the save, the approval and the sitting's result to
+/// the accepted import (A8), as a window, its Create handle, the save file's path and guards that
+/// keep the rig's folders alive.
+pub(crate) fn imported_preset() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    PathBuf,
+    Box<dyn std::any::Any>,
+) {
+    let (app, create, path, guards) = preset_at_check();
+    let b = app.global::<CreateBridge>();
+    common::by_label(&app, MATCHES).invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (app, create, path, guards)
+}
+
+/// A preset route up to A8's offered "The result check matches" (not yet pressed).
+pub(crate) fn preset_at_check() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    PathBuf,
+    Box<dyn std::any::Any>,
+) {
+    preset_at_check_with("later").expect("the result is read")
+}
+
+/// [`preset_at_check`] with seed B's receipt `device` given; `Err` holds the refusal when the
+/// result is not offered (RF-G4).
+pub(crate) fn preset_at_check_with(
+    device_b: &str,
+) -> Result<
+    (
+        AppWindow,
+        mr_gui::create_round::CreateHandle,
+        PathBuf,
+        Box<dyn std::any::Any>,
+    ),
+    String,
+> {
+    let (r, d, stubs) = preset_rig();
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let sf = save_to_file(&r);
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_preset_result(&r, device_b);
+    if !run_until(&r.app, 8, |a| common::has_label(a, MATCHES)) {
+        return Err(b.get_handback_refusal().to_string());
+    }
+    settle(&r.app);
+    let path = sf.0.join("w2-test.refugium");
+    let Rig { app, create, .. } = r;
+    Ok((app, create, path, Box::new((d, stubs, sf))))
 }
 
 /// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
@@ -3104,4 +3335,39 @@ fn brought_after_approval_closes_step_5_until_undone() {
         b.invoke_open_step(5),
         "undone: step 5 opens on the same approval"
     );
+}
+
+/// MOH A7: a preset route taken to the launched page with the stubs `terminal` and `mr_sitting`
+/// present or not: the window and the guards that keep its folders alive.
+pub(crate) fn a7_page(terminal: bool, mr_sitting: bool) -> (AppWindow, Box<dyn std::any::Any>) {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+        common::grow_non_cosigners(m);
+    });
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    if terminal {
+        script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    }
+    if mr_sitting {
+        script(&stubs.0, "mr-sitting", MR_SITTING);
+    }
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.create.hold_finish(&r.app, true);
+    let sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    let Rig { app, create, .. } = r;
+    (app, Box::new((d, stubs, sf, create)))
 }
