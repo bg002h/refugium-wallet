@@ -214,6 +214,77 @@ fn moh_a4_words_qr_switch_records_in_approval() {
     );
 }
 
+/// R-33 (A4, SPEC section 1, review s1 I-1): the Passphrase and Words QR switches belong to the
+/// owner-heir route only. On every other preset the heir row offers no passphrase switch, A4
+/// carries no passphrase hint, and an approval carries `passphrase: false` and `words_qr: false`
+/// on every row even when the switch was left on under the owner-heir card.
+#[test]
+fn moh_a4_other_presets_offer_no_owner_heir_switches() {
+    for preset in ["2of3-heir", "3of5-2heirs"] {
+        let mut m = CreateModel::new();
+        m.set_now(NOW);
+        m.start_toggle_preset(preset).unwrap();
+        let heir = seed_of(&m, SeedKind::Heir);
+        assert!(
+            !m.set_seed_passphrase(heir, true),
+            "{preset}: no passphrase switch"
+        );
+        assert!(!m.seed_passphrase(heir), "{preset}");
+        assert_eq!(m.seed_hint(heir), None, "{preset}: no A4 hint");
+        m.set_words_qr(true);
+        m.set_sibling_tick(true);
+        let a = approval_configuration(&mut m);
+        let s = &a["configuration"]["sitting"];
+        assert_eq!(s["words_qr"], serde_json::json!(false), "{preset}");
+        assert!(
+            s["make"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|e| e["passphrase"] == serde_json::json!(false)),
+            "{preset}: {s}"
+        );
+    }
+    // A switch left on under the owner-heir card cannot reach another card's approval.
+    let mut m = owner_heir();
+    m.set_words_qr(true);
+    m.set_seed_passphrase(seed_of(&m, SeedKind::Heir), true);
+    m.start_toggle_preset("owner-heir").unwrap();
+    m.start_toggle_preset("2of3-heir").unwrap();
+    m.set_sibling_tick(true);
+    let a = approval_configuration(&mut m);
+    let s = &a["configuration"]["sitting"];
+    assert_eq!(s["words_qr"], serde_json::json!(false), "{s}");
+    assert!(
+        s["make"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|e| e["passphrase"] == serde_json::json!(false)),
+        "{s}"
+    );
+}
+
+/// R-2, R-40, R-3 (A1 to A3, review s1 I-3): step 1 opens with the A2 line while Owner and heir
+/// is picked, step 2 shows the A3 line, and any other pick keeps today's intros.
+#[test]
+fn moh_a2_a3_instruction_lines() {
+    let mut m = CreateModel::new();
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert_eq!(
+        m.page_intro(1),
+        "Owner and heir is picked. Press Continue, or pick another refuge first."
+    );
+    assert_eq!(
+        m.page_intro(2),
+        "Type each person's name, or keep Owner and Heir."
+    );
+    let mut other = CreateModel::new();
+    other.start_toggle_preset("2of3-heir").unwrap();
+    assert_ne!(other.page_intro(1), m.page_intro(1));
+    assert_ne!(other.page_intro(2), m.page_intro(2));
+}
+
 /// P-W2 (A4): the three instruction variants of step 4.
 #[test]
 fn moh_p_a4_instruction_variants() {
@@ -346,6 +417,12 @@ mod a6 {
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // The date before the checkpoint's day (a wrong clock) with a height that fits it.
         let v = check(Network::Main, "977,520", "2000-01-01");
+        assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
+        // Signet's own checkpoint pair (block 324,700, median time 2026-10-02 21:37:40 UTC,
+        // review s1 M-1) fits itself, and the day before is a misfit.
+        let v = check(Network::Signet, "324,700", "2026-10-02");
+        assert!(v.line.is_none() && v.approvable, "{v:?}");
+        let v = check(Network::Signet, "324,700", "2026-10-01");
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
         // Regtest has no checkpoint: any readable pair passes.
         let v = check(Network::Regtest, "5", "2000-01-01");

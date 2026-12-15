@@ -120,6 +120,26 @@ fn moh_a1_first_launch_shows_no_intro() {
     );
 }
 
+/// R-2 (A1, review s1 I-3): the title is "Where are you starting?" and the instruction is its own
+/// line under it.
+#[test]
+fn moh_a1_start_instruction_is_its_own_line() {
+    let (app, _create) = rig();
+    let items = common::text_items(app.window());
+    let at = |t: &str| {
+        items
+            .iter()
+            .find(|i| i.text == t)
+            .unwrap_or_else(|| panic!("no text {t:?}"))
+    };
+    let title = at("Where are you starting?");
+    let line = at("Create a new Refugium, or open one from its plates.");
+    assert!(
+        line.rect.1 > title.rect.1,
+        "the instruction sits under the title"
+    );
+}
+
 /// R-40 (A2): "Owner and heir" is picked when step 1 opens and Continue is enabled; another pick
 /// shows today's line.
 #[test]
@@ -132,6 +152,11 @@ fn moh_a2_owner_heir_preselected() {
         "Continue is enabled at first view"
     );
     assert_eq!(b.get_bar_reason().as_str(), "", "no pick-first line");
+    assert_eq!(
+        b.get_page_intro().as_str(),
+        "Owner and heir is picked. Press Continue, or pick another refuge first.",
+        "the A2 line says what is picked"
+    );
     create.with_model(&app, |m| {
         let names: Vec<_> = m
             .refuges()
@@ -180,6 +205,11 @@ fn moh_a3_preset_defaults_names_and_passes_step_3() {
         })
     };
     assert_eq!(names(&create), ["Owner", "Heir"]);
+    assert_eq!(
+        b.get_page_intro().as_str(),
+        "Type each person's name, or keep Owner and Heir.",
+        "the A3 line"
+    );
     assert!(b.get_bar_primary_enabled());
     assert_eq!(b.get_bar_primary_to(), 4, "Continue passes step 3 by");
     assert!(b.invoke_open_step(b.get_bar_primary_to()));
@@ -268,6 +298,51 @@ fn moh_a4_passphrase_switch_shows_warning() {
     b.invoke_set_seed_passphrase(2, false);
     settle(&app);
     assert_eq!(count(&app, PASS_WARN), 0, "off again: the line goes");
+}
+
+/// R-34 (A4), GUI leg: the words QR switch is under "More options", and pressing it reaches the
+/// model.
+#[test]
+fn moh_a4_words_qr_switch_is_wired() {
+    const LABEL: &str = "Add a words QR (CompactSeedQR) to each seed backup page";
+    let (app, create) = at_step_4();
+    let b = app.global::<CreateBridge>();
+    assert_eq!(count(&app, LABEL), 0, "closed: the switch is not shown");
+    by_label(&app, "More options").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(count(&app, LABEL), 1, "open: the switch is on the page");
+    assert!(!create.with_model(&app, |m| m.words_qr()), "off by default");
+    by_label(&app, LABEL).invoke_accessible_default_action();
+    settle(&app);
+    assert!(
+        create.with_model(&app, |m| m.words_qr()),
+        "the press reaches the model"
+    );
+    assert!(b.get_words_qr());
+}
+
+/// R-33 (A4, review s1 I-1): another preset's A4 has no Passphrase switch and no Words QR
+/// switch, because the sitting reads them only on the owner-heir route.
+#[test]
+fn moh_a4_other_preset_shows_no_owner_heir_switches() {
+    let (app, create) = open_create();
+    create.with_model(&app, |m| {
+        m.start_toggle_preset("owner-heir").unwrap();
+        m.start_toggle_preset("2of3-heir").unwrap();
+    });
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert_eq!(b.get_step(), 4);
+    assert!(!b.get_a4_route(), "not the owner-heir route");
+    assert_eq!(count(&app, "Passphrase"), 0, "no Passphrase switch");
+    assert_eq!(
+        count(
+            &app,
+            "Add a words QR (CompactSeedQR) to each seed backup page"
+        ),
+        0
+    );
 }
 
 /// R-33 (A4): on the Owner and heir route each row offers Grown and Drawn only.
