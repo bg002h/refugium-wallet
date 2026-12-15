@@ -65,6 +65,7 @@ fn wseed(letter: char, person: &str) -> WalkSeed {
         root: None,
         brought: false,
         passphrase: false,
+        device: String::new(),
     }
 }
 
@@ -99,6 +100,8 @@ fn winput(seeds: Vec<WalkSeed>, refuges: Vec<WalkRefuge>) -> WalkInput {
         connected: false,
         skip: false,
         network: "signet".to_owned(),
+        words_qr: false,
+        unchecked_warn: false,
     }
 }
 
@@ -134,9 +137,7 @@ fn rv_fp_mismatch_not_counted() {
     let mut w = Walk::new(winput(abc(), vec![r]));
     assert_eq!(
         w.answer_fp('A', false).as_deref(),
-        Some(
-            "This device does not hold seed A with its passphrase, so it is not counted. Check the words against the backup SEED A and the passphrase, then load it again."
-        )
+        Some("The device holds another seed or passphrase. Wipe it and load seed A again.")
     );
     assert!(w.answer_addr('A', 0, true).is_none());
     assert!(!w.is_counted('A', 0));
@@ -359,6 +360,7 @@ fn rv_open_signing_devices_rows_three_states() {
 
 #[test]
 fn rv_open_load_and_register_texts() {
+    // T9 (MOH W1 to W4): the instruction lines; the old texts are the More texts.
     let mut seeds = abc();
     seeds[2].root = Some(2);
     seeds[2].passphrase = true;
@@ -366,20 +368,41 @@ fn rv_open_load_and_register_texts() {
     let r1 = wrefuge("Spare", "AC", vec![wpath(&[&[0]], false)]);
     let w = Walk::new(winput(seeds, vec![r0, r1]));
     assert_eq!(
-        w.seed_text(SeedScreen::Load('A')),
-        "Load seed A into Ann's signing device from its backup SEED A. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+        w.seed_instruction(SeedScreen::Load('A')),
+        "Type the 24 words from seed A's backup page into the signing device."
     );
     assert_eq!(
-        w.seed_text(SeedScreen::Load('C')),
-        "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
+        w.seed_more(SeedScreen::Load('A')).as_deref(),
+        Some(
+            "Load seed A into Ann's signing device from its backup SEED A. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed A has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+        )
     );
     assert_eq!(
-        w.seed_text(SeedScreen::Reg('A', 1)),
-        "Register Spare on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
+        w.seed_instruction(SeedScreen::Load('C')),
+        "On the offline computer, regrow seed C from root 2's backup with this command."
     );
     assert_eq!(
-        w.seed_text(SeedScreen::Addr('A', 0)),
+        w.seed_command(SeedScreen::Load('C')).as_deref(),
+        Some("mr-sitting child --network signet --letters C")
+    );
+    assert_eq!(
+        w.seed_more(SeedScreen::Load('C')).as_deref(),
+        Some(
+            "Seed C grows from root 2, and root 2's plate is never loaded on a device. On the offline computer, run: mr-sitting child --network signet --letters C. Type root 2's plate when it asks, and root 2's passphrase if it has one, and type the words it prints for seed C into the device, with seed C's passphrase if it has one."
+        )
+    );
+    assert_eq!(
+        w.seed_instruction(SeedScreen::Reg('A', 1)),
+        "Register Spare on the device: open its registration file or QR code, and accept it."
+    );
+    assert_eq!(w.seed_more(SeedScreen::Reg('A', 1)), None, "W3 has no More");
+    assert_eq!(
+        w.seed_instruction(SeedScreen::Addr('A', 0)),
         "On the device, show the first address of Savings (index 0). Does it show this one? tb1qsavings0"
+    );
+    assert_eq!(
+        w.seed_instruction(SeedScreen::Fp('A')),
+        "On the device, show its master key fingerprint. Does it show 0a1b2c3d?"
     );
     // OP-REG once per refuge that has a seat of the seed, not once per seed.
     assert_eq!(
@@ -829,7 +852,7 @@ fn rv_walk_ui_buttons_answer_the_walk() {
     assert!(
         at(&ui, &w)
             .text
-            .starts_with("This device does not hold seed A")
+            .starts_with("The device holds another seed or passphrase.")
     );
     assert!(!w.record().devices.iter().any(|d| d.fp_matched));
 }

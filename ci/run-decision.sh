@@ -144,7 +144,8 @@ CODE_DOCS=(
   # Read by scripts/plan-preset-gate.sh (not run by CI).
   design/PLAN_preset_multi_role.md
   design/PLAN_preset_multi_role-coverage.tsv
-  # Read by scripts/plan-gate-minimal-owner-heir.sh and scripts/spec-gate-minimal-owner-heir.sh (not run by CI).
+  # Named by the MOH tests and gate scripts (scripts/spec-gate-minimal-owner-heir.sh,
+  # scripts/plan-gate-minimal-owner-heir.sh), which read them; not run by CI.
   design/SPEC_minimal_owner_heir.md
   design/PLAN_minimal_owner_heir.md
   design/PLAN_minimal_owner_heir-coverage.tsv

@@ -59,6 +59,30 @@ export struct CrWalkRow {
     buttons: [string],
 }
 
+// MOH A10: one copy of a backup in a kit row, and one kit row.
+export struct CrKitCopy {
+    text: string,
+    mark-line: string,
+    menu-open: bool,
+}
+
+export struct CrKitRow {
+    text: string,
+    copies: [CrKitCopy],
+    public-line: string,
+    packed: bool,
+    packed-label: string,
+    packable: bool,
+    mark-line: string,
+    menu-open: bool,
+}
+
+// A copy that "Add a kit" can move into the new kit.
+export struct CrKitPick {
+    text: string,
+    picked: bool,
+}
+
 export struct CrLetter {
     letter: string,
     on: bool,
@@ -610,6 +634,11 @@ export global CreateBridge {
     in property <string> sitting-warning;
     in property <[string]> sitting-refusal;
     in property <string> sitting-stale;
+    // MOH A7: the instruction by route over today's lines (More), and what shows under it.
+    in property <string> sitting-instruction;
+    in property <string> sitting-shows;
+    // MOH A7: the copy route shows the read button from the start.
+    in property <bool> sitting-read-always;
     in property <[CrLine]> sitting-start;
     in property <string> sitting-command;
     in property <bool> sitting-exported;
@@ -669,12 +698,52 @@ export global CreateBridge {
     callback a6-approve();
     in property <bool> offline-return;
     in property <bool> wallet-sitting;
+    // MOH A10: the Kits page, shown first after A8 and by the "Kits" button.
+    in property <bool> kits-open;
+    in property <string> kits-instruction;
+    // E17's line.
+    in property <string> kits-reminder;
+    in property <[CrKitRow]> kits-rows;
+    in property <bool> kits-adding;
+    // MOH K1: the Show view (full window, one code per screen) and the line after a print.
+    in property <bool> k1-open;
+    in property <string> k1-instruction;
+    in property <string> k1-headline;
+    in property <[string]> k1-lines;
+    in property <string> k1-heading;
+    in property <string> k1-text;
+    in property <image> k1-qr;
+    in property <bool> k1-has-next;
+    in property <[string]> k1-below;
+    in property <string> k1-note;
+    callback kits-show-page(int);
+    callback kits-print-page(int);
+    callback k1-next();
+    callback k1-close();
+    in-out property <string> kits-new-title;
+    in property <[CrKitPick]> kits-new-picks;
+    callback kits-show();
+    callback kits-continue();
+    callback kits-packed(int);
+    // The kit row and the copy (-1: the kit itself) whose Mark menu opens.
+    callback kits-mark-menu(int, int);
+    // Kit row, copy (-1: the kit), entry: 0 destroyed, 1 stolen or lost, 2 clear.
+    callback kits-mark(int, int, int);
+    callback kits-add-start();
+    callback kits-add-title-edited();
+    callback kits-add-pick(int);
+    callback kits-add-confirm();
+    callback kits-add-cancel();
     // The Open walk (spec 3.3.2 to 3.3.7): shown at step 6 once a result is imported.
     in property <bool> walk-open;
     in property <string> walk-title;
     in property <string> walk-text;
     // OP-OK or OP-SKIP (spec 3.3.1), the import's banner.
     in property <string> walk-banner;
+    // MOH W1 to W4, A9: the page's More text behind its instruction, and a command with a copy button.
+    in property <string> walk-more;
+    in property <string> walk-command;
+    callback copy-walk-command();
     in property <[CrWalkRow]> walk-rows;
     in property <[string]> walk-buttons;
     // The row (-1: the page) and the button pressed.
@@ -2630,6 +2699,124 @@ component HeldApproval inherits VerticalLayout {
     }
 }
 
+// MOH A10 (spec A10): the kits, one row each with its copies, the wallet restore page's state,
+// "Mark" and the Packed (or Sealed) box; "Add a kit"; "Continue" goes to A9.
+component K1View inherits FocusScope {
+    key-pressed(e) => {
+        if (e.text == Key.Escape) { CreateBridge.k1-close(); return accept; }
+        reject
+    }
+    init => { self.focus(); }
+    VerticalLayout {
+        spacing: Theme.sp-8;
+        SectionTitle { text: CreateBridge.k1-headline; }
+        Body { text: CreateBridge.k1-instruction; }
+        for l in CreateBridge.k1-lines: Body { text: l; }
+        RowTitle { text: CreateBridge.k1-heading; }
+        if CreateBridge.k1-qr.width > 0: Image {
+            source: CreateBridge.k1-qr;
+            height: 264px;
+            image-fit: contain;
+            image-rendering: pixelated;
+            accessible-role: image;
+            accessible-label: CreateBridge.k1-heading;
+        }
+        SelectableText { text: CreateBridge.k1-text; }
+        for l in CreateBridge.k1-below: Body { text: l; }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            if CreateBridge.k1-has-next: IceButton { label: "Next"; primary: true; clicked => { CreateBridge.k1-next(); } }
+            IceButton { label: "Close"; clicked => { CreateBridge.k1-close(); } }
+        }
+    }
+}
+
+component KitsStep inherits VerticalLayout {
+    spacing: Theme.sp-8;
+    if CreateBridge.k1-open: K1View { }
+    if !CreateBridge.k1-open: VerticalLayout {
+    spacing: Theme.sp-8;
+    if CreateBridge.k1-note != "": SelectableNotice { text: CreateBridge.k1-note; }
+    if CreateBridge.walk-banner != "": Body { text: CreateBridge.walk-banner; }
+    SectionTitle { text: "Kits"; }
+    Body { text: CreateBridge.kits-instruction; }
+    if CreateBridge.kits-reminder != "": SelectableNotice { text: CreateBridge.kits-reminder; }
+    for k[ki] in CreateBridge.kits-rows: VerticalLayout {
+        spacing: Theme.sp-8;
+        Body { text: k.text; }
+        Body { text: k.public-line; }
+        if k.mark-line != "": Muted { text: k.mark-line; }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            IceButton { label: "Show wallet restore page"; clicked => { CreateBridge.kits-show-page(ki); } }
+            IceButton { label: "Print wallet restore page"; clicked => { CreateBridge.kits-print-page(ki); } }
+            IceButton { label: "Check the page"; enabled: false; }
+            IceButton { label: "Mark"; clicked => { CreateBridge.kits-mark-menu(ki, -1); } }
+            TickBox {
+                label: k.packed-label;
+                checked: k.packed;
+                enabled: k.packable;
+                reason: "Make the wallet restore page first.";
+                toggled => { CreateBridge.kits-packed(ki); }
+            }
+        }
+        if k.menu-open: HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            IceButton { label: "Securely destroyed"; clicked => { CreateBridge.kits-mark(ki, -1, 0); } }
+            IceButton { label: "Stolen or lost"; clicked => { CreateBridge.kits-mark(ki, -1, 1); } }
+            IceButton { label: "Clear mark"; clicked => { CreateBridge.kits-mark(ki, -1, 2); } }
+        }
+        for c[ci] in k.copies: VerticalLayout {
+            spacing: Theme.sp-8;
+            Body { text: "    " + c.text; }
+            if c.mark-line != "": Muted { text: "    " + c.mark-line; }
+            HorizontalLayout {
+                spacing: Theme.sp-12;
+                alignment: start;
+                IceButton { label: "Mark"; clicked => { CreateBridge.kits-mark-menu(ki, ci); } }
+            }
+            if c.menu-open: HorizontalLayout {
+                spacing: Theme.sp-12;
+                alignment: start;
+                IceButton { label: "Securely destroyed"; clicked => { CreateBridge.kits-mark(ki, ci, 0); } }
+                IceButton { label: "Stolen or lost"; clicked => { CreateBridge.kits-mark(ki, ci, 1); } }
+                IceButton { label: "Clear mark"; clicked => { CreateBridge.kits-mark(ki, ci, 2); } }
+            }
+        }
+    }
+    if CreateBridge.kits-adding: VerticalLayout {
+        spacing: Theme.sp-8;
+        GuardedField {
+            label: "Kit title";
+            text <=> CreateBridge.kits-new-title;
+            edited(t) => { CreateBridge.kits-add-title-edited(); }
+            init => { self.focus(); }
+        }
+        Body { text: "Copies to move into it (none makes a kit of the wallet restore page only):"; }
+        for p[pi] in CreateBridge.kits-new-picks: TickBox {
+            label: p.text;
+            checked: p.picked;
+            toggled => { CreateBridge.kits-add-pick(pi); }
+        }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            IceButton { label: "Make the kit"; primary: true; clicked => { CreateBridge.kits-add-confirm(); } }
+            IceButton { label: "Cancel"; clicked => { CreateBridge.kits-add-cancel(); } }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        alignment: start;
+        if !CreateBridge.kits-adding: IceButton { label: "Add a kit"; clicked => { CreateBridge.kits-add-start(); } }
+        IceButton { label: "Continue"; primary: true; clicked => { CreateBridge.kits-continue(); } }
+    }
+    }
+}
+
 // The Open walk's page (spec 3.3.2 to 3.3.7, DS-22): the title, the text, the rows with their
 // buttons, then the page's own buttons. What each button does is `WalkUi::press`.
 component WalkStep inherits VerticalLayout {
@@ -2637,7 +2824,13 @@ component WalkStep inherits VerticalLayout {
     // Spec 3.3.1: OP-OK or OP-SKIP at the top of the walk; empty for none.
     if CreateBridge.walk-banner != "": Body { text: CreateBridge.walk-banner; }
     SectionTitle { text: CreateBridge.walk-title; }
+    if CreateBridge.kits-reminder != "": SelectableNotice { text: CreateBridge.kits-reminder; }
     if CreateBridge.walk-text != "": Body { text: CreateBridge.walk-text; }
+    if CreateBridge.walk-command != "": SitCommandRow {
+        command: CreateBridge.walk-command;
+        copy => { CreateBridge.copy-walk-command(); }
+    }
+    if CreateBridge.walk-more != "": Muted { text: CreateBridge.walk-more; }
     for r[ri] in CreateBridge.walk-rows: VerticalLayout {
         spacing: Theme.sp-8;
         Body { text: r.text; }
@@ -2666,6 +2859,10 @@ component WalkStep inherits VerticalLayout {
             label: CreateBridge.print-kit-notes-label;
             enabled: CreateBridge.print-kit-notes-reason == "";
             clicked => { CreateBridge.print-kit-notes(); }
+        }
+        if CreateBridge.kits-rows.length > 0: IceButton {
+            label: "Kits";
+            clicked => { CreateBridge.kits-show(); }
         }
     }
     if CreateBridge.print-kit-notes-reason != "": Body { text: CreateBridge.print-kit-notes-reason; }
@@ -2701,8 +2898,11 @@ component SittingControls inherits VerticalLayout {
                     clicked => { CreateBridge.choose-sitting-folder(); }
                 }
             }
+            if CreateBridge.sitting-instruction != "": Body { text: CreateBridge.sitting-instruction; }
+            if CreateBridge.sitting-shows != "": Body { text: CreateBridge.sitting-shows; }
             for l in CreateBridge.sitting-start: VerticalLayout {
-                if !l.warning: Body { text: l.text; }
+                if !l.warning && CreateBridge.sitting-instruction == "": Body { text: l.text; }
+                if !l.warning && CreateBridge.sitting-instruction != "": Muted { text: l.text; }
                 if l.warning: SelectableNotice { text: l.text; }
             }
             if CreateBridge.sitting-command != "": SitCommandRow {
@@ -2724,12 +2924,14 @@ component SittingControls inherits VerticalLayout {
                         clicked => { CreateBridge.confirm-result-check(); }
                     }
                 }
-                Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
+                // MOH A8: on a preset route the instruction is the cut line.
+                if CreateBridge.a6-route: Body { text: "Check the sitting shows this result check, then press \"The result check matches\"."; }
+                if !CreateBridge.a6-route: Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;
                 alignment: start;
-                if !CreateBridge.offline-return || CreateBridge.result-present: IceButton {
+                if !CreateBridge.offline-return || CreateBridge.result-present || CreateBridge.sitting-read-always: IceButton {
                     label: CreateBridge.sitting-read-label;
                     primary: true;
                     clicked => { CreateBridge.read-handback(); }
@@ -3937,7 +4139,8 @@ export component CreateScreen inherits Rectangle {
                                 Body { text: "Create and verify your backups in the sitting. When the verified wallet returns, complete the checks below."; }
                                 SittingControls { }
                             }
-                            if CreateBridge.step == 6 && CreateBridge.bmo && CreateBridge.walk-open: WalkStep { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo && CreateBridge.kits-open: KitsStep { }
+                            if CreateBridge.step == 6 && CreateBridge.bmo && CreateBridge.walk-open && !CreateBridge.kits-open: WalkStep { }
                             // The finish stands under the walk, or alone when no walk stands (spec 3.3.7).
                             if CreateBridge.step == 6 && CreateBridge.bmo: FinishBlock { }
                             // Where the step ends as laid out.

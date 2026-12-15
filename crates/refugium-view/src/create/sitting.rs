@@ -228,7 +228,7 @@ pub struct ChainRef {
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
-    approval: Option<Value>,
+    pub(super) approval: Option<Value>,
     accepted: Option<String>,
     pub(super) bytes: Vec<u8>,
     pub(super) plan_id: String,
@@ -449,6 +449,12 @@ pub(super) struct State {
     pub(super) backup_status: Option<Vec<u8>>,
     /// MOH A8: the `0x0012` record's bytes, written from the accepted approval.
     pub(super) wallet_state: Option<Vec<u8>>,
+    /// MOH A10: the Kits page is shown.
+    pub(super) kits_open: bool,
+    /// MOH A10: the id of the kit or copy whose Mark menu is open.
+    pub(super) kits_menu: Option<String>,
+    /// MOH A10: "Add a kit" is open with its title and the copies picked to move into it.
+    pub(super) kits_add: Option<(String, Vec<String>)>,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -1890,6 +1896,9 @@ impl CreateModel {
         self.sitting.holders = None;
         self.sitting.backup_status = None;
         self.sitting.wallet_state = None;
+        self.sitting.kits_open = false;
+        self.sitting.kits_menu = None;
+        self.sitting.kits_add = None;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

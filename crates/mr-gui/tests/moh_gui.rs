@@ -20,7 +20,7 @@ use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
 use refugium_view::fixtures;
 use serde_json::json;
-use slint::{ComponentHandle, Timer, TimerMode};
+use slint::{ComponentHandle, Model, Timer, TimerMode};
 
 fn now() -> u64 {
     SystemClock.now()
@@ -348,7 +348,7 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     use refugium_view::restore::scan_record::{ConfigOs, config_dir};
     // Cancel leg.
     let dir = scratch_dir("a5_cancel");
-    let (app, create) = at_step_4_in(&dir);
+    let (app, _create) = at_step_4_in(&dir);
     let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
     let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
     b.invoke_export_plan();
@@ -535,4 +535,393 @@ fn moh_a6_no_node_asks_height_only() {
         assert_ne!(b.get_a6_line().as_str(), H1, "{h}");
         assert_ne!(b.get_a6_line().as_str(), H2, "{h}");
     }
+}
+
+// ---- A10: the kits page (W6) ----
+
+const E17: &str = "Kits not made yet. Make each kit's wallet restore page from Kits.";
+
+fn pump(app: &AppWindow) {
+    slint::quit_event_loop().unwrap();
+    slint::run_event_loop_until_quit().unwrap();
+    std::thread::sleep(Duration::from_millis(5));
+    let _ = app;
+}
+
+/// The `0x0011` record of the saved file at `path`, read from a copy of it (the window holds the
+/// file's lock); `None` while it is not in the file.
+fn file_kits(path: &std::path::Path) -> Option<refugium_view::create::a10::KitsStatus> {
+    use refugium_view::saveload::file::OpenFile;
+    use refugium_view::saveload::format::{KIND_BACKUP_STATUS, Password};
+    let copy = path.parent().unwrap().join("copy");
+    std::fs::create_dir_all(&copy).unwrap();
+    let to = copy.join(path.file_name().unwrap());
+    std::fs::copy(path, &to).unwrap_or_else(|e| panic!("copy {path:?}: {e}"));
+    let svc = refugium_view::saveload::file::SaveServices::production();
+    let f = OpenFile::open(&svc, &to, Password::new("correct horse"))
+        .unwrap_or_else(|e| panic!("open {to:?}: {e:?}"));
+    let rec = f.body().items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_BACKUP_STATUS)?
+        .data
+        .clone();
+    refugium_view::create::a10::KitsStatus::from_bytes(&rec)
+}
+
+/// Pump the window until `done` holds of the saved file's kits, or fail after 30 s.
+fn wait_file(
+    app: &AppWindow,
+    path: &std::path::Path,
+    done: impl Fn(&refugium_view::create::a10::KitsStatus) -> bool,
+) -> refugium_view::create::a10::KitsStatus {
+    let until = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(k) = file_kits(path).filter(|k| done(k)) {
+            return k;
+        }
+        assert!(
+            Instant::now() < until,
+            "the file never held the change: {:?}",
+            file_kits(path).map(|k| k.rows().iter().map(|r| r.packed).collect::<Vec<_>>())
+        );
+        pump(app);
+    }
+}
+
+/// R-27 (A8, A10, E17, E18): A8's Next opens A10 first; each kit's check and Packed box are saved
+/// in the `.refugium` file at each change, with no Save press, and read back after a reopen;
+/// E17's line shows until every row's box is ticked.
+#[test]
+fn moh_kits_status_persists_and_reminds() {
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let has = create.with_model(&app, |m| {
+        (
+            m.backup_status_record().is_some(),
+            m.kits_open(),
+            m.passes_step_3(),
+        )
+    });
+    assert!(b.get_kits_open(), "A8's Next opens A10 first {has:?}");
+    assert_eq!(b.get_kits_reminder().as_str(), E17);
+    let rows = slint::Model::row_count(&b.get_kits_rows());
+    assert!(rows >= 1);
+    let tick = |app: &AppWindow| -> bool {
+        let boxes: Vec<ElementHandle> = ["Packed", "Sealed"]
+            .into_iter()
+            .flat_map(|l| ElementHandle::find_by_accessible_label(app, l))
+            .filter(|e| e.accessible_checked() == Some(false))
+            .collect();
+        match boxes.first() {
+            Some(e) => {
+                e.invoke_accessible_default_action();
+                true
+            }
+            None => false,
+        }
+    };
+    // A box is disabled while its page is not made: pressing it ticks nothing.
+    let first = ElementHandle::find_by_accessible_label(&app, "Packed")
+        .next()
+        .or_else(|| ElementHandle::find_by_accessible_label(&app, "Sealed").next())
+        .expect("a Packed or Sealed box");
+    assert!(!first.accessible_enabled().unwrap_or(true));
+    // The pages are made and checked (K1, K2 are later phases): the boxes enable.
+    create.with_model(&app, |m| {
+        for k in m.kits_rows() {
+            assert!(m.kit_set_public(&k.id, "made and checked"));
+        }
+    });
+    settle(&app);
+    for done in 1..=rows {
+        assert!(tick(&app));
+        settle(&app);
+        let all = done == rows;
+        assert_eq!(
+            b.get_kits_reminder().as_str(),
+            if all { "" } else { E17 },
+            "E17 shows until every box is ticked"
+        );
+        // The file holds the change without a Save press.
+        wait_file(&app, &path, |k| {
+            k.rows().iter().filter(|r| r.packed).count() == done
+        });
+    }
+    let kits = file_kits(&path).unwrap();
+    assert!(kits.all_packed());
+    assert!(kits.any_checked(), "the check is kept too");
+}
+
+/// P-W6 (A10): the rows and the Kits button; Add a kit; an added kit counts for E17.
+#[test]
+fn moh_p_a10_rows_and_add_a_kit() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    for label in [
+        "Show wallet restore page",
+        "Print wallet restore page",
+        "Check the page",
+        "Mark",
+        "Add a kit",
+        "Continue",
+    ] {
+        assert!(has_label(&app, label), "{label}");
+    }
+    assert!(common::text_items(app.window()).iter().any(|t| t
+        .text
+        .contains("Make each kit now or on any later day: show or print its wallet restore page, check it, pack it.")));
+    let rows = slint::Model::row_count(&b.get_kits_rows());
+    // Continue goes to A9; the Kits button brings A10 back.
+    by_label(&app, "Continue").invoke_accessible_default_action();
+    settle(&app);
+    assert!(!b.get_kits_open());
+    by_label(&app, "Kits").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_kits_open());
+    // Every page made, every box ticked: E17 gone; an added kit brings it back.
+    create.with_model(&app, |m| {
+        for k in m.kits_rows() {
+            m.kit_set_public(&k.id, "made and checked");
+            m.kit_set_packed(&k.id, true);
+        }
+    });
+    settle(&app);
+    assert_eq!(b.get_kits_reminder().as_str(), "");
+    by_label(&app, "Add a kit").invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_kits_adding());
+    b.set_kits_new_title("Third party".into());
+    b.invoke_kits_add_title_edited();
+    by_label(&app, "Make the kit").invoke_accessible_default_action();
+    settle(&app);
+    assert!(!b.get_kits_adding());
+    assert_eq!(slint::Model::row_count(&b.get_kits_rows()), rows + 1);
+    assert_eq!(
+        b.get_kits_reminder().as_str(),
+        E17,
+        "an added kit counts for E17"
+    );
+    assert!(common::text_items(app.window()).iter().any(|t| {
+        t.text
+            .contains("Third party: its wallet restore page only.")
+    }));
+}
+
+/// R-16 (A7): one instruction line per route; the copy route shows the read button.
+#[test]
+fn moh_a7_instruction_per_route() {
+    const TERMINAL: &str =
+        "The sitting opened in a terminal. Finish it there; this page moves on by itself.";
+    const COMMAND: &str =
+        "Run this command in a terminal on this computer. This page moves on by itself.";
+    const COPY: &str = "Copy the approval file to the offline computer, run this command there, and bring its result file back.";
+    const SHOWS: &str =
+        "No offline computer? You can make one from a spare computer and two USB sticks.";
+    // (terminal stub, mr-sitting stub): terminal opened, no terminal, no mr-sitting.
+    for (terminal, sitting, line, shows, read) in [
+        (true, true, TERMINAL, "", false),
+        (false, true, COMMAND, "", false),
+        (false, false, COPY, SHOWS, true),
+    ] {
+        let (app, _guards) = crate::w2_sitting_wiring::a7_page(terminal, sitting);
+        let b = app.global::<CreateBridge>();
+        assert_eq!(b.get_sitting_instruction().as_str(), line);
+        assert_eq!(b.get_sitting_shows().as_str(), shows);
+        assert!(
+            common::text_items(app.window())
+                .iter()
+                .any(|t| t.text == line),
+            "{line}"
+        );
+        assert_eq!(has_label(&app, "Read the hand-back"), read, "{line}");
+    }
+}
+
+/// R-17 (A8): the cut line, and the button "The result check matches".
+#[test]
+fn moh_a8_compare_line() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::preset_at_check();
+    assert!(has_label(&app, "The result check matches"));
+    assert!(common::text_items(app.window()).iter().any(|t| t.text
+        == "Check the sitting shows this result check, then press \"The result check matches\"."));
+    assert!(
+        !common::text_items(app.window())
+            .iter()
+            .any(|t| t.text.starts_with("If they differ, do not press it")),
+        "today's long sentence is gone on a preset route"
+    );
+}
+
+fn walk_row_texts(app: &AppWindow) -> Vec<(String, Vec<String>)> {
+    let b = app.global::<CreateBridge>();
+    b.get_walk_rows()
+        .iter()
+        .map(|r| {
+            (
+                r.text.to_string(),
+                r.buttons.iter().map(|s| s.to_string()).collect(),
+            )
+        })
+        .collect()
+}
+
+/// A9 after A10's Continue: the page the rows show on.
+fn at_a9(app: &AppWindow) {
+    let b = app.global::<CreateBridge>();
+    if b.get_kits_open() {
+        by_label(app, "Continue").invoke_accessible_default_action();
+        settle(app);
+    }
+    assert!(!b.get_kits_open());
+}
+
+/// R-18 (A9): the row texts and buttons of seed A (loaded in the sitting) and seed B (grown, its
+/// page made later); "Register", "Load and register", "Later".
+#[test]
+fn moh_a9_rows_per_seed() {
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let rows = walk_row_texts(&app);
+    let later = rows
+        .iter()
+        .find(|r| r.0.ends_with("'s backup page"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    assert!(later.0.contains(": loads from seed "), "{rows:?}");
+    assert_eq!(later.1, ["Load and register", "Later"]);
+    let sitting = rows
+        .iter()
+        .find(|r| r.0.ends_with(": loaded in the sitting"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    assert_eq!(sitting.1, ["Register", "Load and register"]);
+    assert!(
+        common::text_items(app.window()).iter().any(|t| t.text
+            == "Press Create the wallet to watch this Refugium in Bitcoin Core, then set up the devices."),
+        "A9's instruction"
+    );
+}
+
+/// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
+/// B's backup when it has one; a `seed` item for a seed whose device is not `later` is RF-G4.
+#[test]
+fn moh_a9_seed_b_row_follows_device() {
+    // device `later`: the seed has its own page, and the seed item is accepted.
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let a9 = walk_row_texts(&app);
+    assert!(
+        a9.iter().any(|r| r.0.starts_with("Seed B, ")
+            && r.0.ends_with("loads from seed B's backup page")
+            && r.1 == ["Load and register", "Later"]),
+        "seed B's two A9 buttons follow its device: {a9:?}"
+    );
+    assert!(
+        a9.iter()
+            .any(|r| r.0.ends_with("loaded in the sitting")
+                && r.1 == ["Register", "Load and register"]),
+        "a `sitting` seed's two A9 buttons: {a9:?}"
+    );
+    let rows = create.with_model(&app, |m| m.kits_rows());
+    assert!(
+        rows.iter().any(|r| r.text.contains("backup")),
+        "A10's owner row names seed B's backup: {rows:?}"
+    );
+    // device `sitting`: B is loaded in the sitting and no seed item may carry it.
+    let refused = crate::w2_sitting_wiring::preset_at_check_with("sitting");
+    assert!(
+        refused
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.starts_with("This result does not show every backup checked")),
+        "RF-G4 for a seed item of a `sitting` seed: {:?}",
+        refused.as_ref().err()
+    );
+}
+
+/// R-42 (W-31): with no seed counted, Receive shows the line beside the address of an
+/// owner-heir wallet and OP-RCV-NONE's note stays; one counted seed removes both.
+#[test]
+fn moh_receive_warns_until_a_device_checks_address() {
+    use crate::balance_behaviour::receive_paid_zero;
+    const LINE: &str =
+        "No signing device has confirmed this address yet. Check it on one before sending much.";
+    let mut input = common::walk_test_input();
+    input.unchecked_warn = true;
+    let walk = refugium_view::create::walk::Walk::new(input.clone());
+    let (app, _a0, _a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert!(common::shows_line(&app, LINE), "W-31 line");
+    assert!(
+        common::shows_line(
+            &app,
+            "Only the first address is shown: no signing device is registered for Savings yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+        ),
+        "OP-RCV-NONE stays"
+    );
+    // One counted seed lifts the limit and the line; a wallet of another template has none.
+    let mut walk = refugium_view::create::walk::Walk::new(input);
+    assert!(
+        walk.limit_note(0, 0)
+            .is_some_and(|n| n.unchecked_note.as_deref() == Some(LINE))
+    );
+    assert!(walk.answer_fp('A', true).is_none());
+    assert!(walk.answer_addr('A', 0, true).is_some());
+    assert!(
+        walk.limit_note(0, 0).is_none(),
+        "the limit and its lines lift together"
+    );
+    let other = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    assert!(
+        other
+            .limit_note(0, 0)
+            .is_some_and(|n| n.unchecked_note.is_none())
+    );
+}
+
+/// R-20 (K1 Print): the save dialog is prefilled `<folder of the .refugium file>/<kit title>
+/// wallet restore page.html`; the browser opens the file only after the save.
+#[test]
+fn moh_k1_save_path_and_browser_open() {
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let title = create.with_model(&app, |m| m.kits_rows()[0].id.clone());
+    let title = create.with_model(&app, |m| m.kit_title(&title).unwrap());
+    let want = path
+        .parent()
+        .unwrap()
+        .join(format!("{title} wallet restore page.html"));
+    by_label(&app, "Print wallet restore page").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(b.get_save_path().as_str(), want.display().to_string());
+    let opened = std::path::PathBuf::from(format!("{}.opened", want.display()));
+    assert!(
+        !want.exists() && !opened.exists(),
+        "nothing before the save"
+    );
+    b.invoke_save();
+    settle(&app);
+    assert!(want.exists(), "the page is saved");
+    let html = std::fs::read_to_string(&want).unwrap();
+    assert!(html.contains("WALLET RESTORE PAGE. Scan this page to restore the wallet."));
+    assert!(html.contains("<svg"), "a QR image per code");
+    assert!(
+        run_until_file(&opened),
+        "the system's opener was asked to open the saved file"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap().trim(),
+        want.display().to_string()
+    );
+    // The page is made.
+    let public = create.with_model(&app, |m| m.kits_rows()[0].public.clone());
+    assert_eq!(public, "made");
+}
+
+fn run_until_file(p: &std::path::Path) -> bool {
+    for _ in 0..100 {
+        if p.exists() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
 }

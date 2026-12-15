@@ -590,6 +590,8 @@ fn preset_rig() -> (Rig, TempDir, TempDir) {
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
     script(&stubs.0, "mr-sitting", MR_SITTING);
+    // K1: the default browser's opener records what it was asked to open, next to the file.
+    script(&stubs.0, "xdg-open", r#"printf '%s\n' "$@" > "$1.opened""#);
     r.create.set_env(stub_env(&stubs.0));
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));
@@ -1042,13 +1044,33 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)]) -> String {
     use mr_codec::sitting::{handback, plan};
     let p = plan::parse(plan_bytes).unwrap();
     let fx = handback::parse(HANDBACK_FIXTURE.as_bytes()).unwrap();
-    let rec = |seat: u32| {
-        fx.keys
+    // A seat the fixture lacks (a preset's plan) is derived at its own path from a fixed seed.
+    let rec = |seat: u32, path: &str| {
+        let mut r = fx
+            .keys
             .iter()
             .flat_map(|k| k.records.iter())
             .find(|r| r.seat == seat)
-            .unwrap()
-            .clone()
+            .cloned()
+            .unwrap_or_else(|| {
+                let seed = mr_codec::seeds::Seed::from_entropy(
+                    mr_codec::seeds::SeedLanguage::English,
+                    &[0x45; 32],
+                    "",
+                )
+                .unwrap();
+                handback::Record {
+                    seat,
+                    fingerprint: seed.master_fingerprint().to_string(),
+                    path: path.trim_start_matches("m/").to_owned(),
+                    xpub: seed
+                        .xpub_at(&path.parse().unwrap(), mr_codec::api::Network::Signet)
+                        .unwrap()
+                        .to_string(),
+                }
+            });
+        r.seat = seat;
+        r
     };
     let keys: Vec<handback::Key> = p
         .keys
@@ -1063,7 +1085,8 @@ fn handback_for(plan_bytes: &[u8], brought: &[(&str, char)]) -> String {
                         .map(|(_, l)| *l)
                 })
                 .unwrap();
-            let records: Vec<handback::Record> = k.seats.iter().map(|s| rec(s.seat)).collect();
+            let records: Vec<handback::Record> =
+                k.seats.iter().map(|s| rec(s.seat, &s.path)).collect();
             handback::Key {
                 letter,
                 person: k.person.clone(),
@@ -2787,6 +2810,104 @@ fn w2_wire_rc5_result_check_is_compared_not_typed() {
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
 }
 
+/// The preset rig's result: the sitting's receipt names the seeds grown from root 1 (one kept for
+/// later, one made at the sitting) so the import has backups to record (A8).
+fn write_preset_result(r: &Rig, device_b: &str) {
+    let (a, plan, path) = r.create.with_model(&r.app, |m| {
+        (
+            m.retained_offline_approval().unwrap().clone(),
+            m.exported_plan().unwrap().to_vec(),
+            m.offline_return_path().unwrap(),
+        )
+    });
+    let hb = handback_for(&plan, &[]);
+    let mut packet = common::v2_result(&a, &hb);
+    let letters = mr_codec::sitting::plan::parse(&plan).unwrap().roots[0]
+        .letters
+        .clone();
+    let kit = packet["receipt"]["items"][0]["kit"].clone();
+    let at = packet["receipt"]["items"].as_array().unwrap().len();
+    packet["receipt"]["items"].as_array_mut().unwrap().push(
+        serde_json::json!({"index":at,"kit":kit,"label":format!("SEED {}", letters[0]),
+            "kind":"seed","state":"verified","copies":[{"form":"paper"}]}),
+    );
+    let mut seeds = vec![
+        serde_json::json!({"letter":"root 1","origin":"made","holder":"Owner","device":"sitting"}),
+        serde_json::json!({"letter":letters[0].to_string(),"origin":"grown root 1","holder":"Owner","device":device_b}),
+    ];
+    // Seed C (when the plan has a second letter): loaded in the sitting, with no page of its own.
+    if let Some(c) = letters.get(1) {
+        seeds.push(serde_json::json!({"letter":c.to_string(),"origin":"grown root 1","holder":"Heir","device":"sitting"}));
+    }
+    packet["receipt"]["seeds"] = serde_json::Value::Array(seeds);
+    std::fs::write(&path, packet.to_string()).unwrap();
+}
+
+/// MOH A10 rows: a preset route taken through the save, the approval and the sitting's result to
+/// the accepted import (A8), as a window, its Create handle, the save file's path and guards that
+/// keep the rig's folders alive.
+pub(crate) fn imported_preset() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    PathBuf,
+    Box<dyn std::any::Any>,
+) {
+    let (app, create, path, guards) = preset_at_check();
+    let b = app.global::<CreateBridge>();
+    common::by_label(&app, MATCHES).invoke_accessible_default_action();
+    settle(&app);
+    assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    (app, create, path, guards)
+}
+
+/// A preset route up to A8's offered "The result check matches" (not yet pressed).
+pub(crate) fn preset_at_check() -> (
+    AppWindow,
+    mr_gui::create_round::CreateHandle,
+    PathBuf,
+    Box<dyn std::any::Any>,
+) {
+    preset_at_check_with("later").expect("the result is read")
+}
+
+/// [`preset_at_check`] with seed B's receipt `device` given; `Err` holds the refusal when the
+/// result is not offered (RF-G4).
+pub(crate) fn preset_at_check_with(
+    device_b: &str,
+) -> Result<
+    (
+        AppWindow,
+        mr_gui::create_round::CreateHandle,
+        PathBuf,
+        Box<dyn std::any::Any>,
+    ),
+    String,
+> {
+    let (r, d, stubs) = preset_rig();
+    r.create.hold_finish(&r.app, true);
+    let b = r.app.global::<CreateBridge>();
+    let sf = save_to_file(&r);
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    b.invoke_set_sibling(true);
+    for word in b.get_first_words().iter() {
+        b.invoke_toggle_first_word(word.letter);
+    }
+    write_preset_result(&r, device_b);
+    if !run_until(&r.app, 8, |a| common::has_label(a, MATCHES)) {
+        return Err(b.get_handback_refusal().to_string());
+    }
+    settle(&r.app);
+    let path = sf.0.join("w2-test.refugium");
+    let Rig { app, create, .. } = r;
+    Ok((app, create, path, Box::new((d, stubs, sf))))
+}
+
 /// A result of the rig's approval from a test-network skip: receipt `test_network_skip` true and
 /// every item `skipped-test-network` (spec 4.4); `core` is unchanged, so the result check is too.
 fn write_skip_result(r: &Rig) {
@@ -3198,4 +3319,39 @@ fn brought_after_approval_closes_step_5_until_undone() {
         b.invoke_open_step(5),
         "undone: step 5 opens on the same approval"
     );
+}
+
+/// MOH A7: a preset route taken to the launched page with the stubs `terminal` and `mr_sitting`
+/// present or not: the window and the guards that keep its folders alive.
+pub(crate) fn a7_page(terminal: bool, mr_sitting: bool) -> (AppWindow, Box<dyn std::any::Any>) {
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    r.create.with_model(&r.app, |m| {
+        m.start_toggle_preset("2of3-heir")
+            .expect("the preset is added");
+        common::grow_non_cosigners(m);
+    });
+    let (d, stubs) = (TempDir::new(), TempDir::new());
+    if terminal {
+        script(&stubs.0, "x-terminal-emulator", TERMINAL);
+    }
+    if mr_sitting {
+        script(&stubs.0, "mr-sitting", MR_SITTING);
+    }
+    r.create.set_env(stub_env(&stubs.0));
+    r.create
+        .with_model(&r.app, |m| m.set_platform(Platform::Linux));
+    r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    r.create.hold_finish(&r.app, true);
+    let sf = save_to_file(&r);
+    let b = r.app.global::<CreateBridge>();
+    b.invoke_export_plan();
+    assert!(b.get_a6_route());
+    b.invoke_a6_approve();
+    r.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::CreateSetup);
+    settle(&r.app);
+    let Rig { app, create, .. } = r;
+    (app, Box::new((d, stubs, sf, create)))
 }

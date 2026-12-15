@@ -151,6 +151,11 @@ impl SittingUi {
         self.picker = p;
     }
 
+    /// K1: open a saved file with the system's default program.
+    pub(super) fn open_in_default_program(&self, path: &std::path::Path) -> Result<(), String> {
+        self.env.open_default(path)
+    }
+
     pub(super) fn set_env(&mut self, e: EnvSnapshot) {
         self.env = e;
     }
@@ -1269,6 +1274,17 @@ pub(super) fn draw(
         ),
         None => (Vec::new(), String::new()),
     };
+    // MOH A7: on a preset route the instruction by route sits over today's lines.
+    let a7 = if m.passes_step_3() {
+        start
+            .first()
+            .and_then(|(first, _)| refugium_view::create::a7::instruction(first))
+    } else {
+        None
+    };
+    b.set_sitting_instruction(a7.as_ref().map_or("", |a| a.line).into());
+    b.set_sitting_shows(a7.as_ref().and_then(|a| a.shows).unwrap_or("").into());
+    b.set_sitting_read_always(a7.as_ref().is_some_and(|a| a.read_button));
     b.set_sitting_start(lines(start));
     b.set_sitting_command(command.into());
     b.set_sitting_exported(section.is_some() && m.exported_to().is_some());

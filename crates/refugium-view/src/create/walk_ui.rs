@@ -36,6 +36,10 @@ pub struct WalkView {
     pub rows: Vec<WalkRowView>,
     /// The page's buttons.
     pub buttons: Vec<String>,
+    /// The page's More text, behind the instruction line (empty when there is none).
+    pub more: String,
+    /// The command under a W1 regrow line (copy button), empty when there is none.
+    pub command: String,
 }
 
 /// Where the holder is inside one seed's screens (not kept: a closed wallet reopens at the
@@ -79,15 +83,19 @@ impl WalkUi {
         if let Some(s) = self.seed_screen(w) {
             return WalkView {
                 title: "Signing devices".to_owned(),
-                text: with_notice(w.seed_text(s)),
+                text: with_notice(w.seed_instruction(s)),
                 rows: Vec::new(),
                 buttons: w.seed_buttons(s),
+                more: w.seed_more(s).unwrap_or_default(),
+                command: w.seed_command(s).unwrap_or_default(),
             };
         }
         match w.screen() {
             Screen::Node => {
                 let (title, buttons) = w.node_screen().unwrap_or_default();
                 WalkView {
+                    more: String::new(),
+                    command: String::new(),
                     title,
                     text: with_notice(String::new()),
                     rows: Vec::new(),
@@ -106,6 +114,12 @@ impl WalkUi {
                     })
                     .collect(),
                 buttons: vec!["Done".to_owned(), "Skip".to_owned()],
+                more: if w.devices_intro() == w.devices_more() {
+                    String::new()
+                } else {
+                    w.devices_more()
+                },
+                command: String::new(),
             },
             Screen::Phone => match w.phone_screen(accounts) {
                 Some(p) => {
@@ -122,6 +136,8 @@ impl WalkUi {
                         buttons: vec!["None of these".to_owned()],
                     });
                     WalkView {
+                        more: String::new(),
+                        command: String::new(),
                         title: p.title,
                         text: with_notice(p.text),
                         rows,
@@ -129,6 +145,8 @@ impl WalkUi {
                     }
                 }
                 None => WalkView {
+                    more: String::new(),
+                    command: String::new(),
                     title: String::new(),
                     text: String::new(),
                     rows: Vec::new(),
@@ -138,6 +156,8 @@ impl WalkUi {
             Screen::Test => {
                 let t = w.test_screen();
                 WalkView {
+                    more: String::new(),
+                    command: String::new(),
                     title: t.title,
                     text: with_notice(t.text),
                     rows: Vec::new(),
@@ -147,6 +167,8 @@ impl WalkUi {
             Screen::Finish => {
                 let f = w.finish_screen(true);
                 WalkView {
+                    more: String::new(),
+                    command: String::new(),
                     title: "Finish".to_owned(),
                     text: with_notice(f.ready_note),
                     rows: Vec::new(),
@@ -204,6 +226,9 @@ impl WalkUi {
     }
 
     fn press_device(&mut self, w: &mut Walk, letter: char, label: &str) {
+        if label == "Later" {
+            return;
+        }
         if label.starts_with("This device no longer holds seed") {
             w.clear_device(letter);
         } else {

@@ -40,6 +40,7 @@ use crate::ui::{
 };
 use crate::{diag, worker};
 
+mod kits;
 mod phone;
 mod public_kit;
 pub(crate) mod sitting;
@@ -64,6 +65,8 @@ enum SaveTarget {
     Holders,
     /// OP-REG's "Save the registration file…" for refuge `k`.
     Registration(usize),
+    /// K1's "Print wallet restore page" for the A10 kit at this row.
+    RestorePage(usize),
 }
 
 impl Ctl {
@@ -81,6 +84,10 @@ pub(crate) struct Ctl {
     home: PathBuf,
     save_open: bool,
     save_target: SaveTarget,
+    /// K1: the line after a printed page that did not open.
+    k1_note: String,
+    /// K1: the Show view while it is open.
+    k1_view: Option<create::k1::ShowView>,
     /// OP-REG's QR: the registration file's text, or the line that says why there is none.
     walk_qr: Option<Result<String, String>>,
     ask_replace: bool,
@@ -273,6 +280,8 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         home: home_dir(),
         save_open: false,
         save_target: SaveTarget::Whole,
+        k1_note: String::new(),
+        k1_view: None,
         walk_qr: None,
         finish_started: None,
         finish_held: false,
@@ -320,6 +329,7 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
     wire_plane(app, &ctl);
     wire_walk(app, &ctl);
     wire_print_kit_notes(app, &ctl);
+    kits::wire(app, &ctl);
     sitting::wire(app, &ctl);
     phone::wire(app, &ctl);
     save_load::wire(app, &ctl);
@@ -852,6 +862,8 @@ fn draw_walk(
     );
     b.set_walk_title(v.title.into());
     b.set_walk_text(v.text.into());
+    b.set_walk_more(v.more.into());
+    b.set_walk_command(v.command.into());
     b.set_walk_buttons(strs(&v.buttons));
     b.set_walk_rows(ModelRc::new(VecModel::from(
         v.rows
@@ -891,6 +903,13 @@ fn wire_print_kit_notes(app: &AppWindow, ctl: &Shared) {
 /// the card, RW-2 gap 2c); "Connect" runs the existing node-connect path (gap 2b); the walk's
 /// record is kept with the wallet by the autosave, which sees every changed answer (gap 2e).
 fn wire_walk(app: &AppWindow, ctl: &Shared) {
+    let w = app.as_weak();
+    app.global::<CreateBridge>().on_copy_walk_command(move || {
+        if let Some(app) = w.upgrade() {
+            let text = app.global::<CreateBridge>().get_walk_command();
+            app.global::<RoundBridge>().invoke_copy(text);
+        }
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     app.global::<CreateBridge>()
         .on_walk_press(move |row, button| {
@@ -1210,6 +1229,18 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                     ctl.model
                         .save_walk_registration(k, Path::new(&path), replace)
                 }
+                SaveTarget::RestorePage(row) => {
+                    let kit = ctl.model.kits_rows().get(row).map(|r| r.id.clone());
+                    match kit {
+                        Some(kit) => ctl.model.save_k1_page(
+                            &kit,
+                            Path::new(&path),
+                            replace,
+                            &public_kit::qr_svg,
+                        ),
+                        None => SaveResult::NothingToSave,
+                    }
+                }
             }
         };
         match result {
@@ -1222,6 +1253,15 @@ fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 ctl.save_open = false;
                 ctl.ask_replace = false;
                 ctl.save_message.clear();
+                // K1: the saved page opens in the system's default browser, after the save.
+                if matches!(ctl.save_target, SaveTarget::RestorePage(_))
+                    && matches!(result, SaveResult::Saved)
+                    && let Err(e) = ctl.sit.open_in_default_program(Path::new(&path))
+                {
+                    ctl.k1_note = format!(
+                        "The page was saved to {path}; it did not open ({e}). Open it from your file manager."
+                    );
+                }
             }
             SaveResult::AskReplace => {
                 ctl.ask_replace = true;
@@ -2403,6 +2443,8 @@ fn draw(app: &AppWindow, c: &Shared) {
             .set_import_banner(m.import_banner().unwrap_or_default().into());
         d.set_seat_line(m.import_seat_line().unwrap_or_default().into());
         phone::draw(&b, m);
+        kits::draw(&b, m);
+        kits::draw_k1(&b, ctl.k1_view.as_ref(), &ctl.k1_note);
         let rail_items = m.rail();
         // The rail's reason line: why the later steps are locked (T-CE-40), one for them all.
         b.set_steps_reason(

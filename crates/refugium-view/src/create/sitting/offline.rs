@@ -1333,6 +1333,7 @@ impl CreateModel {
                     .and_then(|n| n.parse().ok()),
                 brought: origin == "brought",
                 passphrase: s["passphrase"] == "set",
+                device: s["device"].as_str().unwrap_or_default().to_owned(),
             });
         }
         let hot = h.hot.as_ref().map(|x| x.letter);
@@ -1394,6 +1395,8 @@ impl CreateModel {
             connected: false,
             skip,
             network: network.to_owned(),
+            words_qr: false,
+            unchecked_warn: false,
         })
     }
 
@@ -1478,6 +1481,8 @@ impl CreateModel {
             self.sitting.pending = Some(id);
             return Err(RESULT_CHECK_ASK.into());
         }
+        let words_qr = a["configuration"]["sitting"]["words_qr"] == true;
+        let owner_heir = self.owner_heir_picked();
         // MOH A8: an owner-heir wallet's records, from this accepted receipt and approval.
         if self.passes_step_3() {
             let (owner, heir) = self.a5_names();
@@ -1491,6 +1496,8 @@ impl CreateModel {
                 packet["inventory"].as_str().unwrap_or_default(),
             );
             next.sitting.wallet_state = crate::create::a8::wallet_state_record(a, &name, self.now);
+            // MOH A8: Next opens A10 first.
+            next.sitting.kits_open = next.sitting.backup_status.is_some();
         }
         next.sibling = self.sibling;
         next.sitting.folder = self.sitting.folder.clone();
@@ -1511,7 +1518,12 @@ impl CreateModel {
             &network,
             skipped,
         )
-        .map(crate::create::walk::Walk::new);
+        .map(|mut input| {
+            // MOH W1: the Words QR switch comes from the accepted approval, never the draft.
+            input.words_qr = words_qr;
+            input.unchecked_warn = owner_heir;
+            crate::create::walk::Walk::new(input)
+        });
         let (cin, _) = next.sit_command().and_then(|s| s.closing).ok_or(INVALID)?;
         for (key, path) in [
             ("inventory", cin.with_extension("kits.json")),

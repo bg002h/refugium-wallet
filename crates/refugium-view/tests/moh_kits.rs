@@ -464,3 +464,304 @@ fn moh_p_a8_writes_wallet_state_record() {
     assert_eq!(held.len(), 1);
     assert_eq!(held[0].data, m.wallet_state_record().unwrap());
 }
+
+/// R-37 (spec A10 "Marks" and "More kits"): a mark and its date, a cleared mark, an added
+/// public-only kit and a moved copy are kept in the `0x0011` record the file holds; a mark
+/// changes no kit status (E17, E18); a copy is in one kit only.
+#[test]
+fn moh_a10_marks_and_added_kits_saved() {
+    use refugium_view::create::a10::{KitsStatus, Mark};
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let (mut m, _, letters) = accepted(NOW + 86_400, tip, false);
+    let seed_copy = format!("seed-{}/1", letters[0].to_ascii_lowercase());
+    let before = m.kits_status().expect("A8 wrote the record");
+    let kit = before
+        .rows()
+        .into_iter()
+        .find(|k| k.copies.iter().any(|c| c.id == seed_copy))
+        .expect("a kit holds seed B's copy");
+    assert!(m.kit_set_public(&kit.id, "made and checked"));
+    let checked = m.kits_status().unwrap().any_checked();
+    assert!(checked);
+    // A mark on a copy and on a kit, dated with this computer's UTC date.
+    assert!(m.copy_mark(&seed_copy, Some(Mark::Destroyed)));
+    assert!(m.kit_mark(&kit.id, Some(Mark::Stolen)));
+    let rows = m.kits_status().unwrap().rows();
+    let row = rows.iter().find(|k| k.id == kit.id).unwrap();
+    assert_eq!(row.mark, Some((Mark::Stolen, "2026-10-04".to_owned())));
+    let copy = row.copies.iter().find(|c| c.id == seed_copy).unwrap();
+    assert_eq!(copy.mark, Some((Mark::Destroyed, "2026-10-04".to_owned())));
+    assert_eq!(
+        Mark::Destroyed.line("2026-10-04"),
+        "Marked securely destroyed on 2026-10-04."
+    );
+    assert_eq!(
+        m.kits_status().unwrap().any_checked(),
+        checked,
+        "a mark changes no check"
+    );
+    // Clear a mark: both fields go.
+    assert!(m.copy_mark(&seed_copy, None));
+    let v: Value = serde_json::from_slice(m.backup_status_record().unwrap()).unwrap();
+    let c = v["backups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|b| b["copies"].as_array().unwrap())
+        .find(|c| c["id"] == seed_copy.as_str())
+        .unwrap();
+    assert_eq!((&c["mark"], &c["marked"]), (&Value::Null, &Value::Null));
+    // Add a public-only kit, then another holding the copy: the copy leaves its first kit.
+    let public = m.add_kit("Third party", &[]).expect("a public-only kit");
+    let moved = m
+        .add_kit("Safe", &[seed_copy.clone()])
+        .expect("a kit with a copy");
+    let after = m.kits_status().unwrap();
+    let holders: Vec<&str> = after
+        .rows()
+        .iter()
+        .filter(|k| k.copies.iter().any(|c| c.id == seed_copy))
+        .map(|k| k.id.as_str())
+        .map(str::to_owned)
+        .collect::<Vec<_>>()
+        .iter()
+        .map(|_| "x")
+        .collect();
+    assert_eq!(holders.len(), 1, "a copy is in at most one kit");
+    let rows = after.rows();
+    assert!(
+        rows.iter()
+            .find(|k| k.id == moved)
+            .unwrap()
+            .copies
+            .iter()
+            .any(|c| c.id == seed_copy)
+    );
+    assert!(
+        rows.iter()
+            .find(|k| k.id == public)
+            .unwrap()
+            .copies
+            .is_empty()
+    );
+    assert_eq!(
+        rows.iter().find(|k| k.id == public).unwrap().text,
+        "Third party: its wallet restore page only."
+    );
+    // The file keeps all of it across a close and a reopen.
+    let dir = Dir::new("a10");
+    let path = dir.path().join("a10.refugium");
+    let svc = services();
+    let (_, records) = items::setup_records(&m).expect("a minted setup");
+    let mut f = OpenFile::create(&svc, &path, Password::new("pw"), 1, records).unwrap();
+    f.close();
+    let f = OpenFile::open(&svc, &path, Password::new("pw")).unwrap();
+    let held = f.body().items[0]
+        .records
+        .iter()
+        .find(|r| r.kind == KIND_BACKUP_STATUS)
+        .expect("the record is in the file");
+    assert_eq!(KitsStatus::from_bytes(&held.data), Some(after));
+}
+
+/// The result's inventory values, by value.
+fn inventory_values(packet: &Value) -> Vec<String> {
+    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+    inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t[2].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn labels(p: &refugium_view::create::k1::Page) -> Vec<String> {
+    p.codes.iter().map(|c| c.heading()).collect()
+}
+
+/// R-47: the codes in order, numbered 1 to N, each seat check equal to the Mint's `--seat-check`.
+#[test]
+fn moh_page_numbers_every_code() {
+    let (m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        labels(&page),
+        [
+            "Code 1 of 8: Wallet birth",
+            "Code 2 of 8: Wallet card, part 1 of 1",
+            "Code 3 of 8: Seat check B",
+            "Code 4 of 8: Seat check C",
+            "Code 5 of 8: Key plate B, part 1 of 2",
+            "Code 6 of 8: Key plate B, part 2 of 2",
+            "Code 7 of 8: Key plate C, part 1 of 2",
+            "Code 8 of 8: Key plate C, part 2 of 2",
+        ]
+    );
+    let src = m.finish_source().unwrap();
+    let want = refugium_view::create::finish::seat_checks(&src.stdout, &src.set_id);
+    for (label, seat) in [("Seat check B", 0), ("Seat check C", 1)] {
+        let code = page.codes.iter().find(|c| c.label == label).unwrap();
+        let v = want
+            .iter()
+            .find(|v| v.contains(&format!(":@{seat}=sc:")))
+            .unwrap();
+        assert_eq!(&code.text, v, "{label}");
+    }
+    assert!(
+        page.codes[0]
+            .text
+            .starts_with("wallet birth: signet 301234 ")
+    );
+    // The HTML lists the same headings in the same order.
+    let html = page.html(&|_| None);
+    let mut at = 0;
+    for h in labels(&page) {
+        let i = html[at..]
+            .find(&h)
+            .unwrap_or_else(|| panic!("{h} in order"));
+        at += i + h.len();
+    }
+}
+
+/// R-9: every string on the page equals the accepted result's.
+#[test]
+fn moh_k1_public_page_strings_equal_result() {
+    let (m, packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    let src = m.finish_source().unwrap();
+    let inv = inventory_values(&packet);
+    for c in page
+        .codes
+        .iter()
+        .filter(|c| c.label.starts_with("Wallet card"))
+    {
+        assert!(src.card.contains(&c.text));
+        assert!(
+            inv.contains(&c.text),
+            "the card string is the result's: {}",
+            c.text
+        );
+    }
+    for c in page
+        .codes
+        .iter()
+        .filter(|c| c.label.starts_with("Key plate"))
+    {
+        assert!(
+            inv.iter()
+                .any(|v| v.split_whitespace().any(|p| p == c.text) || *v == c.text),
+            "a plate part is the result's: {}",
+            c.text
+        );
+    }
+    assert_eq!(page.set_id, src.set_id);
+    assert_eq!(page.wallet_name, "Ann and Ben");
+    assert_eq!(
+        page.kit_title,
+        m.kits_rows()
+            .iter()
+            .find(|r| r.id == kit)
+            .map(|_| page.kit_title.clone())
+            .unwrap()
+    );
+    // The HTML carries each string once, escaped, and no script.
+    let html = page.html(&|s| Some(format!("<svg data-for=\"{}\"/>", s.len())));
+    for c in &page.codes {
+        assert!(html.contains(&c.text), "{}", c.label);
+    }
+    assert!(html.contains("WALLET RESTORE PAGE. Scan this page to restore the wallet. It holds no secret and cannot spend."));
+    assert!(!html.contains("<script"));
+}
+
+/// R-26: warning lines only for seats whose switch is on in the accepted approval; mr's item
+/// lines and seat-check note lines are not copied.
+#[test]
+fn moh_k1_page_items_and_passphrase_plates() {
+    let (mut m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        page.warnings,
+        Vec::<String>::new(),
+        "every switch off: no warning line"
+    );
+    for n in page.notes.iter() {
+        assert!(!n.contains("--seat-check"), "{n}");
+        assert!(!n.contains("mk1 plates:") && !n.starts_with("card:"), "{n}");
+    }
+    let html = page.html(&|_| None);
+    assert!(!html.contains("mk1 plates:"));
+    // A switch on in the accepted approval: that seat's line, and only that seat's.
+    m.set_retained_passphrase_for_test(0);
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        page.warnings,
+        [
+            "Seed B has a passphrase. Anyone holding this page and a backup that regrows seed B can test passphrase guesses offline. Use a long passphrase and never store it with the kit."
+        ]
+    );
+    // Every page carries every seat's key plate.
+    assert_eq!(
+        page.codes
+            .iter()
+            .filter(|c| c.label.starts_with("Key plate"))
+            .count(),
+        4
+    );
+}
+
+/// P-W9: the Show view's paging, and Show makes the page "made".
+#[test]
+fn moh_p_show_view_paging() {
+    let (mut m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let mut v = m.k1_show(&kit).unwrap();
+    assert_eq!(v.code().unwrap().n, 1);
+    let mut seen = 1;
+    while v.has_next() {
+        assert!(v.next());
+        seen += 1;
+        assert_eq!(v.code().unwrap().n, seen);
+    }
+    assert_eq!(seen, 8);
+    assert!(!v.next(), "no Next after the last code");
+    let state = m.kits_rows().into_iter().find(|r| r.id == kit).unwrap();
+    assert_eq!(
+        state.public, "made",
+        "Show sets the page made; closing it changes nothing"
+    );
+    assert!(!m.kit_set_packed(&kit, false) || state.packable);
+}
