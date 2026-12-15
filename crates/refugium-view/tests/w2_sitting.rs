@@ -2124,11 +2124,11 @@ fn w2_texts_unique() {
     // B4: every id of §W2-17 (W2-S-08 to W2-S-16 are A9a's, plan EXTEND A9a; W2-H-*, W2-C-*
     // and W2-W-* are phase B's).
     let phase_a: Vec<&(String, String)> = cells.iter().collect();
-    assert_eq!(phase_a.len(), 80, "the ids of §W2-17");
+    assert_eq!(phase_a.len(), 81, "the ids of §W2-17");
     let mut ids: Vec<&str> = phase_a.iter().map(|(i, _)| i.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 80, "every id once in the spec");
+    assert_eq!(ids.len(), 81, "every id once in the spec");
     let ours: Vec<(&str, String)> = vec![
         ("W2-P-02", tx::W2_P_02.into()),
         ("W2-S-01", tx::W2_S_01.into()),
