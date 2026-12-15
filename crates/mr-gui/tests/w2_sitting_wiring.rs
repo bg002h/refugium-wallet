@@ -359,6 +359,8 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));
     r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+    // MOH A5: a preset route saves first at Export; with a file already open the chooser serves.
+    let _sf0 = save_to_file(&r);
     b.invoke_export_plan();
     assert!(
         b.get_sitting_guide_open(),

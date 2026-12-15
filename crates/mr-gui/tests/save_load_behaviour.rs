@@ -1035,7 +1035,12 @@ fn slp7_gui_t26_on_screen() {
     let app = open_create(&script(), services(&dir, &knobs, true));
     fill_steps_1_and_2(&app);
     press_id(&app, "StartFlowHeader::header-save");
-    let t26 = item(&app, texts::T26).expect("T26 is on screen at the dialog's opening");
+    // MOH A5 (T18): the empty Password at the opening shows T51, not T26.
+    let t26 = item(&app, texts::T51).expect("T51 is on screen at the dialog's opening");
+    assert!(
+        item(&app, texts::T26).is_none(),
+        "T26 shows at an empty password"
+    );
     assert_eq!(t26.color, app.global::<Theme>().get_amber());
     let again = field(&app, "Password again, hidden").absolute_position().y;
     assert!(t26.rect.1 > again);

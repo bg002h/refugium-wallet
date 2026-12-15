@@ -20,7 +20,7 @@ use super::texts::{
     T16_RESTORE, T17, T17B, T17C, T18, T19, T20, T20B, T21, T22, T23, T24, T25, T26, T27, T28, T30,
     T31, T32, T33, T33_RESTORE, T34, T34_RESTORE, T35, T36, T36_RESTORE, T37, T37_RESTORE, T38,
     T39, T39_RESTORE, T40, T41, T42, T43, T43_RESTORE, T44, T44_RESTORE, T45, T46, T47A, T47B,
-    T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, fill,
+    T47C, T48A, T48B, T48C, T48D, T48E, T48F, T48G, T51, fill,
 };
 use crate::create::{CLOSE_QUESTION, CreateApi, CreateModel, ReplayDone, run_replay};
 use crate::restore::RestoreModel;
@@ -238,10 +238,35 @@ pub fn weak_password(password: &str) -> bool {
     password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
 }
 
-/// MOH A5: the Save dialog's prefilled path for the owner-heir route,
-/// `<dir>/<owner> and <heir>.refugium`. STUB: the RED commit.
-pub fn default_save_path(dir: &Path, _owner: &str, _heir: &str) -> PathBuf {
-    dir.to_path_buf()
+/// MOH A5: the Save dialog's prefilled path for a preset route,
+/// `<dir>/<owner> and <heir>.refugium`. In the names `/ \ : * ? " < > |` and control characters
+/// become `-`; when that file exists, the first free ` 2`, ` 3`, ... goes before `.refugium`. An
+/// empty name reads "Owner" or "Heir".
+pub fn default_save_path(dir: &Path, owner: &str, heir: &str) -> PathBuf {
+    let clean = |name: &str, empty: &str| -> String {
+        let name = name.trim();
+        if name.is_empty() {
+            return empty.to_owned();
+        }
+        name.chars()
+            .map(|c| {
+                if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                    '-'
+                } else {
+                    c
+                }
+            })
+            .collect()
+    };
+    let base = format!("{} and {}", clean(owner, "Owner"), clean(heir, "Heir"));
+    let first = dir.join(format!("{base}.refugium"));
+    if !first.exists() {
+        return first;
+    }
+    (2u32..)
+        .map(|n| dir.join(format!("{base} {n}.refugium")))
+        .find(|p| !p.exists())
+        .unwrap_or(first)
 }
 
 // ---- the Save dialog -----------------------------------------------------------
@@ -271,6 +296,16 @@ impl SaveDialog {
             resolved: PathBuf::new(),
             draft: Zeroizing::default(),
             shape: Shape::Create,
+        }
+    }
+
+    /// MOH A5: prefill "Save to" with [`default_save_path`] in SL-3's folder (the app-data folder,
+    /// else the home directory); the start text stays when neither is known.
+    pub fn use_default_name(&mut self, svc: &SaveServices, owner: &str, heir: &str) {
+        let dir = config_dir(ConfigOs::this(), &svc.env)
+            .or_else(|| svc.env.home.as_ref().map(PathBuf::from));
+        if let Some(dir) = dir {
+            self.path = default_save_path(&dir, owner, heir).display().to_string();
         }
     }
 
@@ -334,6 +369,9 @@ impl SaveDialog {
         password: &str,
         network: mr_codec::api::Network,
     ) -> Option<&'static str> {
+        if password.is_empty() {
+            return Some(T51);
+        }
         weak_password(password).then_some(if network == mr_codec::api::Network::Signet {
             T26
         } else {
@@ -1039,6 +1077,12 @@ impl SaveSession {
         self.file
             .as_ref()
             .and_then(|f| crate::balance::receive_limit(f.body(), card, refuge, epoch))
+    }
+
+    /// The open file's full path, `None` before a file is open (MOH A5: its folder and stem name
+    /// the sitting folder).
+    pub fn file_path(&self) -> Option<PathBuf> {
+        self.file.as_ref().map(|f| f.path().to_path_buf())
     }
 
     /// The open file's name (the last path part), empty before a file is open.

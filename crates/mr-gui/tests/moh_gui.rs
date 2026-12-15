@@ -312,14 +312,14 @@ fn scratch_dir(name: &str) -> std::path::PathBuf {
 }
 
 /// Create at step 4 on the preselected route, over save services of `dir`.
-fn at_step_4_in(dir: &std::path::Path) -> AppWindow {
+fn at_step_4_in(dir: &std::path::Path) -> (AppWindow, CreateHandle) {
     let (app, create) = rig();
     create.set_services(services_in(dir));
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     settle(&app);
     assert!(app.global::<CreateBridge>().invoke_open_step(4));
     settle(&app);
-    app
+    (app, create)
 }
 
 fn pump_saved(app: &AppWindow) {
@@ -341,7 +341,7 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     use refugium_view::restore::scan_record::{ConfigOs, config_dir};
     // Cancel leg.
     let dir = scratch_dir("a5_cancel");
-    let app = at_step_4_in(&dir);
+    let (app, create) = at_step_4_in(&dir);
     let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
     let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
     b.invoke_export_plan();
@@ -357,7 +357,8 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     assert!(!cfg.join("Owner and Heir-sitting").exists(), "no folder");
     // Save leg.
     let dir = scratch_dir("a5_save");
-    let app = at_step_4_in(&dir);
+    let (app, create) = at_step_4_in(&dir);
+    let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
     let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
     b.invoke_export_plan();
     settle(&app);
@@ -375,7 +376,12 @@ fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
     assert!(file.exists(), "the file is written with the empty password");
     let folder = cfg.join("Owner and Heir-sitting");
     assert!(folder.is_dir(), "the sitting folder is next to the file");
-    let plans: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().collect();
-    assert!(!plans.is_empty(), "the plan is written in it");
+    // The plan lives in the approval (RW-2): the export's folder is the one next to the file.
+    let to = create.with_model(&app, |m| m.exported_to().map(|p| p.to_path_buf()));
+    assert_eq!(
+        to.as_deref(),
+        Some(folder.as_path()),
+        "the plan lands next to the file"
+    );
     assert!(b.get_sitting_guide_open(), "the export went on");
 }

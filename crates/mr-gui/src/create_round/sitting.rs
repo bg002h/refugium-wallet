@@ -495,6 +495,11 @@ fn export(app: &AppWindow, c: &Shared) {
     if c.borrow().sit.chooser_open {
         return;
     }
+    // MOH A5: on a preset route with no save file open, the Save dialog comes first.
+    if c.borrow().model.passes_step_3() && !c.borrow().save.session.is_open() {
+        crate::save_load::save_first_for_export(app, c);
+        return;
+    }
     c.borrow_mut().sit.start = None;
     c.borrow_mut().sit.refusal.clear();
     let out = run_export(c);

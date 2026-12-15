@@ -113,6 +113,9 @@ pub(crate) struct SaveState {
     /// SH-5: "Approve and start sitting" was pressed with no save file open: the Save dialog came
     /// first, and the approval goes on once the save succeeds (RF-G10 when it is cancelled).
     pub(crate) approve_after_save: bool,
+    /// MOH A5: Export was pressed on a preset route with no save file open: the Save dialog came
+    /// first, and the export goes on once the save succeeds (nothing is exported when cancelled).
+    pub(crate) export_after_save: bool,
 }
 
 impl SaveState {
@@ -163,6 +166,7 @@ impl SaveState {
             question_message: String::new(),
             from_header: false,
             approve_after_save: false,
+            export_after_save: false,
         }
     }
 
@@ -292,6 +296,7 @@ pub(crate) fn wire(app: &AppWindow, ctl: &Shared) {
                 // A question's Save was cancelled: the question shows again, nothing written.
                 ctl.save.after = None;
                 cancelled_approve = std::mem::take(&mut ctl.save.approve_after_save);
+                ctl.save.export_after_save = false;
             }
             clear_save_fields(&app);
             app.global::<SaveLoadBridge>().set_save_open(false);
@@ -984,6 +989,25 @@ pub(crate) fn save_first_for_approval(app: &AppWindow, c: &Shared) {
     header_save_for(app, c, false);
 }
 
+/// MOH A5: open the Save dialog for Create's work before an Export (no save file is open), at
+/// `<owner> and <heir>.refugium`; the export goes on once the save succeeds.
+pub(crate) fn save_first_for_export(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.export_after_save = true;
+    open_save_dialog(app, c, false, false);
+    let b = app.global::<SaveLoadBridge>();
+    {
+        let mut guard = c.borrow_mut();
+        let ctl = &mut *guard;
+        let (owner, heir) = ctl.model.a5_names();
+        let svc = ctl.save.svc.borrow().clone();
+        if let Some(d) = ctl.save.save_dialog.as_mut() {
+            d.use_default_name(&svc, &owner, &heir);
+            b.set_save_to(d.path().into());
+        }
+    }
+    refresh(app, c);
+}
+
 fn header_save_for(app: &AppWindow, c: &Shared, on_restore: bool) {
     let (open, other, save_as) = {
         let guard = c.borrow();
@@ -1280,6 +1304,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let mut closed = false;
     let mut failed_close = false;
     let mut approve_resume = false;
+    let mut export_resume = false;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1298,6 +1323,8 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     b.set_save_open(false);
                     clear_save_fields(app);
                     approve_resume = std::mem::take(&mut ctl.save.approve_after_save)
+                        && ctl.save.session.is_open();
+                    export_resume = std::mem::take(&mut ctl.save.export_after_save)
                         && ctl.save.session.is_open();
                 }
             }
@@ -1391,6 +1418,23 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     if approve_resume {
         // SH-5: the save went through, so the approval goes on.
         app.global::<CreateBridge>().invoke_approve_offline();
+    }
+    if export_resume {
+        // MOH A5: the save went through; the sitting folder is `<file stem>-sitting` next to the
+        // file, and the export goes on into it.
+        let folder = {
+            let ctl = c.borrow();
+            ctl.save.session.file_path().and_then(|p| {
+                let stem = p.file_stem()?.to_string_lossy().into_owned();
+                Some(p.parent()?.join(format!("{stem}-sitting")))
+            })
+        };
+        if let Some(folder) = folder
+            && std::fs::create_dir_all(&folder).is_ok()
+        {
+            c.borrow_mut().model.choose_sitting_folder(folder);
+        }
+        app.global::<CreateBridge>().invoke_export_plan();
     }
 }
 

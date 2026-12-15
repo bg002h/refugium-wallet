@@ -2200,6 +2200,22 @@ impl CreateModel {
             .collect()
     }
 
+    /// MOH A5: the owner's and the heir's names for the Save dialog's default file name: the first
+    /// Creator seed's person and the first Heir seed's (empty when unnamed).
+    pub fn a5_names(&self) -> (String, String) {
+        let name = |kind| {
+            self.build_seeds()
+                .into_iter()
+                .find(|s| s.kind == kind)
+                .map(|s| self.people.name(s.person))
+                .unwrap_or_default()
+        };
+        (
+            name(menu::seeds::SeedKind::Creator),
+            name(menu::seeds::SeedKind::Heir),
+        )
+    }
+
     /// MOH A4: a seed's "Passphrase" switch (off by default).
     pub fn seed_passphrase(&self, s: menu::seeds::SeedId) -> bool {
         self.passphrases.contains(&s)
