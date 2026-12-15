@@ -32,6 +32,7 @@ pub enum Method {
     WalletCreateFundedPsbt,
     DecodePsbt,
     GetBlockHash,
+    GetBlockHeader,
 }
 
 impl Method {
@@ -58,6 +59,7 @@ impl Method {
             Method::WalletCreateFundedPsbt => "walletcreatefundedpsbt",
             Method::DecodePsbt => "decodepsbt",
             Method::GetBlockHash => "getblockhash",
+            Method::GetBlockHeader => "getblockheader",
         }
     }
 }
@@ -205,6 +207,10 @@ pub trait Core {
     /// `getblockhash` (R2's genesis check; the birth's binary search).
     fn getblockhash(&mut self, params: Vec<Value>) -> CallResult {
         self.call(None, Method::GetBlockHash, params)
+    }
+    /// `getblockheader` (the birth's binary search reads `mediantime`).
+    fn getblockheader(&mut self, params: Vec<Value>) -> CallResult {
+        self.call(None, Method::GetBlockHeader, params)
     }
 }
 

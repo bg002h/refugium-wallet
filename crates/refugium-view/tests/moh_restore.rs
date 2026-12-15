@@ -5,12 +5,14 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use refugium_node::core::{Core, CoreFactory, Method};
+use refugium_node::birth::{h_of_t, median_time_at};
+use refugium_node::core::{Core, CoreFactory, Failure, Method};
 use refugium_node::discover::{self, Candidate, Discovery};
 use refugium_node::fake::{ScriptedCore, synced_chain_info};
 use refugium_node::node::{Clock, Network, Node, NodeState, NodeValues};
 use refugium_view::create::RailStatus;
 use refugium_view::restore::RestoreModel;
+use refugium_view::restore::birth::{Birth, BirthCode, BirthError};
 use refugium_view::restore::r2::{R2Page, R2Row};
 use support::{CARD, PLATE0, PLATE1, SC0, SC1};
 
@@ -308,4 +310,135 @@ fn moh_p_r3_other_chain_line() {
     let after = m.scan_public_records(&n, SC0).unwrap();
     assert!(after.starts_with("Mint-issued check"), "{after}");
     assert!(after.contains("Read 1 code so far."), "{after}");
+}
+
+// ---- W8: the birth core --------------------------------------------------------
+
+/// Median times by height; blocks 3 to 5 tie at 300, blocks 7 and 8 at 500.
+const MEDIANS: [u64; 10] = [100, 100, 200, 300, 300, 300, 400, 500, 500, 600];
+
+#[test]
+fn moh_p_core_methods_and_h_of_t() {
+    assert_eq!(Method::GetBlockHash.name(), "getblockhash");
+    assert_eq!(Method::GetBlockHeader.name(), "getblockheader");
+    let tip = 9;
+    let search = |t: u64| {
+        let mut asked = Vec::new();
+        let h = h_of_t(
+            &mut |h| {
+                asked.push(h);
+                Ok(MEDIANS[h as usize])
+            },
+            tip,
+            t,
+        )
+        .unwrap();
+        (h, asked)
+    };
+    // The highest block whose median time is BEFORE t: a tie at t is not before it.
+    assert_eq!(search(300).0, 2, "an exact tie at t is not before t");
+    assert_eq!(search(301).0, 5);
+    assert_eq!(search(500).0, 6);
+    assert_eq!(search(501).0, 8);
+    assert_eq!(search(200).0, 1);
+    assert_eq!(search(100).0, 0, "no block before t gives 0");
+    assert_eq!(search(1).0, 0);
+    assert_eq!(search(10_000).0, 9, "never above the tip");
+    // A binary search, not a walk: it reads far fewer blocks than the chain has.
+    let (_, asked) = search(301);
+    assert!(asked.len() <= 5, "{asked:?}");
+
+    // The same search over Core: getblockhash [height], then getblockheader [hash].
+    let (want, asked) = search(301);
+    let sc = ScriptedCore::new();
+    for h in &asked {
+        sc.reply(Method::GetBlockHash, serde_json::json!(format!("{h:064x}")));
+        sc.reply(
+            Method::GetBlockHeader,
+            serde_json::json!({ "height": h, "mediantime": MEDIANS[*h as usize] }),
+        );
+    }
+    let mut core = sc.clone();
+    let got = h_of_t(&mut |h| median_time_at(&mut core, h), tip, 301).unwrap();
+    assert_eq!(got, want);
+    let calls = sc.calls();
+    assert_eq!(calls.len(), 2 * asked.len());
+    assert!(calls.chunks(2).all(|p| p == [Method::GetBlockHash, Method::GetBlockHeader]));
+
+    // A failed call ends the search with that failure; an unreadable header is a failure too.
+    let sc = ScriptedCore::new();
+    sc.fail(Method::GetBlockHash, Failure::NoReply);
+    let mut core = sc.clone();
+    assert_eq!(median_time_at(&mut core, 5), Err(Failure::NoReply));
+    let sc = ScriptedCore::new();
+    sc.reply(Method::GetBlockHash, serde_json::json!("00"));
+    sc.reply(Method::GetBlockHeader, serde_json::json!({ "height": 5 }));
+    let mut core = sc.clone();
+    assert!(median_time_at(&mut core, 5).is_err());
+}
+
+#[test]
+fn moh_p_code1_writer_and_parser() {
+    let line = "wallet birth: signet 301234 2026-12-14 Owner and Heir";
+    let code = BirthCode {
+        chain: "signet".into(),
+        birth: Birth::Known {
+            height: 301_234,
+            year: 2026,
+            month: 12,
+            day: 14,
+        },
+        name: "Owner and Heir".into(),
+    };
+    assert_eq!(code.write(), line);
+    assert_eq!(BirthCode::parse(line, "signet"), Ok(code));
+
+    let unknown = "wallet birth: main unknown yet watch-2137a84b";
+    let code = BirthCode {
+        chain: "main".into(),
+        birth: Birth::Unknown,
+        name: "watch-2137a84b".into(),
+    };
+    assert_eq!(code.write(), unknown);
+    assert_eq!(BirthCode::parse(unknown, "main"), Ok(code));
+
+    // The chain is compared: another chain's code names its chain.
+    assert_eq!(
+        BirthCode::parse(line, "testnet4"),
+        Err(BirthError::OtherChain("signet".into()))
+    );
+    // A name that starts with digits or "unknown yet" is still a name.
+    let odd = "wallet birth: regtest 0 2026-02-28 unknown yet 12";
+    assert_eq!(BirthCode::parse(odd, "regtest").unwrap().name, "unknown yet 12");
+
+    // Everything else is unreadable: control characters, an empty name, a bad date or
+    // height, an unknown chain, "unknown" without "yet", another prefix.
+    for bad in [
+        "wallet birth: signet 301234 2026-12-14 Owner\u{7}Heir",
+        "wallet birth: signet 301234 2026-12-14 Owner\tHeir",
+        "wallet birth: signet 301234 2026-12-14 Owner\nHeir",
+        "wallet birth: signet 301234 2026-12-14 ",
+        "wallet birth: signet 301234 2026-12-14",
+        "wallet birth: signet 301234 2026-13-01 Name",
+        "wallet birth: signet 301234 2026-02-30 Name",
+        "wallet birth: signet 301234 2026-1-14 Name",
+        "wallet birth: signet 30x234 2026-12-14 Name",
+        "wallet birth: signet -5 2026-12-14 Name",
+        "wallet birth: signet 99999999999999999999999 2026-12-14 Name",
+        "wallet birth: bitcoin 301234 2026-12-14 Name",
+        "wallet birth: signet unknown Name",
+        "wallet birth: signet unknown yet ",
+        "wallet birth:signet 301234 2026-12-14 Name",
+        "wallet birt: signet 301234 2026-12-14 Name",
+        "",
+    ] {
+        assert_eq!(
+            BirthCode::parse(bad, "signet"),
+            Err(BirthError::Unreadable),
+            "{bad:?}"
+        );
+    }
+    // A leap day is a date.
+    assert!(BirthCode::parse("wallet birth: signet 5 2028-02-29 N", "signet").is_ok());
+    assert!(BirthCode::parse("wallet birth: signet 5 2027-02-29 N", "signet").is_err());
 }

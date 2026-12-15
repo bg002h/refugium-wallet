@@ -23,6 +23,7 @@
 //! is refused, with the first refusal's text, or no card line is given, with
 //! "Check waits for the card: …", erratum D24-E11).
 
+pub mod birth;
 pub mod check;
 mod draft;
 pub mod lock_diag;
