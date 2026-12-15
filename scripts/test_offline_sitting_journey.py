@@ -545,5 +545,19 @@ class ResultCheckTests(unittest.TestCase):
         self.assertGreaterEqual(desk.scrolls, 3)
 
 
+class WalletPageLineTests(unittest.TestCase):
+    def test_rw_journey_1215_wallet_page_waits_for_the_receive_line_rw330_shows(self):
+        """rw#330 (W-RCV-1): on the wallet page of a wallet this window made, E18 shows "Receive turns on
+        ..." (E18_RECEIVE_LINE), no longer E18_LINE (that one stays on A9). Run 49639312314, skip-check."""
+        import re
+
+        root = Path(__file__).resolve().parent.parent
+        k2 = (root / "crates/refugium-view/src/create/k2.rs").read_text()
+        rust = re.search(r'pub const E18_RECEIVE_LINE: &str =\s*"([^"]+)";', k2).group(1)
+        src = (Path(__file__).with_name("visible_wallet_journey.py")).read_text()
+        self.assertIn(f'E18_RECEIVE_LINE = "{rust}"', src)
+        self.assertIn('d.wait(lambda: d.find(E18_RECEIVE_LINE), "E18\'s line on the wallet page")', src)
+
+
 if __name__ == "__main__":
     unittest.main()

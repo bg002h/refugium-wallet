@@ -456,6 +456,8 @@ class Walk:
 
 K2_REMINDER = "Receive stays off until one kit's wallet restore page is made and checked."
 E18_LINE = "No kit page is made and checked yet: until one is, this wallet lives only on this computer."
+# rw#330 (W-RCV-1): the line the wallet page shows beside the off Receive (E18_LINE stays on A9).
+E18_RECEIVE_LINE = "Receive turns on when one kit's wallet restore page is made and checked. Open Kits."
 
 
 def kit_steps(walk, work, row=0, skip=False):
@@ -625,7 +627,7 @@ def creation(walk, core, expected, skip=False):
                 # E18, R-28: a skipped check does not count and Packed does not make it count.
                 enabled = d.atspi.StateType.ENABLED
                 assert not receive[-1].get_state_set().contains(enabled), "Receive is on after a skipped check"
-                d.wait(lambda: d.find(E18_LINE), "E18's line on the wallet page")
+                d.wait(lambda: d.find(E18_RECEIVE_LINE), "E18's line on the wallet page")
                 return None
         elif walk.buttons("Receive"):
             walk.stage = "receive"
