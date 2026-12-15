@@ -105,7 +105,7 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
 
     // One synced node: connected alone, R2 passed by, the rail shows Node done.
     let make = fleet(&[(&a, good())]);
-    let found = discover::discover(net, &[a.clone()], &*make, &FixedClock);
+    let found = discover::discover(net, std::slice::from_ref(&a), &*make, &FixedClock);
     assert!(matches!(found, Discovery::One(_)), "{found:?}");
     let mut node = Node::new(net, resolve());
     let mut m = RestoreModel::new();
@@ -187,7 +187,7 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
 
     // Nothing counts: today's form, with the two lines above it.
     let make = fleet(&[]);
-    let found = discover::discover(net, &[a.clone()], &*make, &FixedClock);
+    let found = discover::discover(net, std::slice::from_ref(&a), &*make, &FixedClock);
     assert_eq!(found, Discovery::None);
     let mut node = Node::new(net, resolve());
     let mut m = RestoreModel::new();
