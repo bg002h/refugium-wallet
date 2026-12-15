@@ -752,12 +752,12 @@ fn moh_p_show_view_paging() {
     assert_eq!(v.code().unwrap().n, 1);
     let mut seen = 1;
     while v.has_next() {
-        assert!(v.next());
+        assert!(v.advance());
         seen += 1;
         assert_eq!(v.code().unwrap().n, seen);
     }
     assert_eq!(seen, 8);
-    assert!(!v.next(), "no Next after the last code");
+    assert!(!v.advance(), "no Next after the last code");
     let state = m.kits_rows().into_iter().find(|r| r.id == kit).unwrap();
     assert_eq!(
         state.public, "made",
