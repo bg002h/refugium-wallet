@@ -1,5 +1,6 @@
 //! MOH (design/SPEC_minimal_owner_heir.md): the Open walk's W1 to W4 lines. Test names are the
 //! TRACE names of design/PLAN_minimal_owner_heir.md.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::create::walk::{SeedScreen, Walk, WalkInput, WalkPath, WalkRefuge, WalkSeed};
 

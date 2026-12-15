@@ -1007,7 +1007,7 @@ fn maybe_start_device_address(app: &AppWindow, c: &Shared) {
     if started.is_err() {
         c.borrow_mut().dev_running = false;
         if let Some(call) = slot.lock().ok().and_then(|mut s| s.take()) {
-            let mut guard = c.borrow_mut();
+            let guard = c.borrow_mut();
             guard.node.with(|n, _| call.abandon(n));
         }
     }
