@@ -368,8 +368,9 @@ component StartFlowHeader inherits Rectangle {
 
 export component AppWindow inherits Window {
     title: NodeBridge.other-network == "" ? SaveLoadBridge.window-title : SaveLoadBridge.window-title + " · " + NodeBridge.band;
-    preferred-width: 1440px;
-    preferred-height: 1080px;
+    // rewalk 1 (Brian 2026-12-15, W-FIT-1): it opens at a size a 1280x720 monitor holds.
+    preferred-width: 1240px;
+    preferred-height: 640px;
     min-width: 960px;
     min-height: 560px;
     background: Theme.ground;
@@ -381,6 +382,9 @@ export component AppWindow inherits Window {
 
     // The window's minimum width (SP-3), read by tests.
     out property <length> window-min-width: root.min-width;
+    // The size the window opens at (W-FIT-1), read by tests.
+    out property <length> window-preferred-width: root.preferred-width;
+    out property <length> window-preferred-height: root.preferred-height;
 
     in property <[ProfileItem]> profiles;
     in property <ProfileItem> active-profile;

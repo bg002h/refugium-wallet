@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use common::{by_label, has_label};
-use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementRoot};
 use mr_gui::clock::InstantClock;
 use mr_gui::create_round::CreateHandle;
 use mr_gui::shell::{self, Installed};
@@ -1469,4 +1469,211 @@ fn moh_receive_off_until_kit_page_checked() {
     assert!(!b.get_header_receive_enabled(), "Receive is off");
     assert_eq!(b.get_header_receive_needs().as_str(), E18_LINE);
     assert!(common::shows_line(&app, E18_LINE));
+}
+
+// ---- rewalk 1 (Brian 2026-12-15): MOH walk fixes ----
+
+/// A 1280x720 window: the standard monitor of W-FIT-1.
+fn fit_1280x720(app: &AppWindow) {
+    app.window()
+        .set_size(slint::LogicalSize::new(1280.0, 720.0));
+    pump_hard(app);
+}
+
+/// Every visible button of the window: its label and rectangle (x, y, w, h).
+fn buttons_of(app: &AppWindow) -> Vec<(String, f32, f32, f32, f32)> {
+    let mut out = Vec::new();
+    app.root_element().visit_descendants(|e| {
+        if e.accessible_role() == Some(AccessibleRole::Button) && e.computed_opacity() > 0.0 {
+            let (p, s) = (e.absolute_position(), e.size());
+            if s.width > 0.0 && s.height > 0.0 {
+                out.push((
+                    e.accessible_label().map(|l| l.to_string()).unwrap_or_default(),
+                    p.x,
+                    p.y,
+                    s.width,
+                    s.height,
+                ));
+            }
+        }
+        std::ops::ControlFlow::<()>::Continue(())
+    });
+    out
+}
+
+/// The buttons whose rectangle is not inside (x0, y0, x1, y1), as text.
+fn outside(app: &AppWindow, (x0, y0, x1, y1): (f32, f32, f32, f32)) -> Vec<String> {
+    buttons_of(app)
+        .into_iter()
+        .filter(|&(_, x, y, w, h)| x < x0 - 0.5 || y < y0 - 0.5 || x + w > x1 + 0.5 || y + h > y1 + 0.5)
+        .map(|(l, x, y, w, h)| format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0}"))
+        .collect()
+}
+
+const ALL: (f32, f32, f32, f32) = (0.0, 0.0, 1280.0, 720.0);
+
+fn pump_hard(app: &AppWindow) {
+    for _ in 0..40 {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let _ = app;
+}
+
+/// Every visible button lies inside the 1280x720 window.
+fn assert_fits(app: &AppWindow, page: &str) {
+    fit_1280x720(app);
+    assert!(
+        !buttons_of(app).is_empty(),
+        "{page}: no button is visible at all"
+    );
+    let bad = outside(app, ALL);
+    assert!(bad.is_empty(), "{page}: outside 1280x720: {bad:?}");
+}
+
+/// R-70 (W-FIT-1): the window opens at a size a 1280x720 monitor holds.
+#[test]
+fn moh_w_fit_1_window_prefers_a_1280x720_monitor() {
+    let (app, _c) = rig();
+    assert!(
+        app.get_window_preferred_width() <= 1280.0 && app.get_window_preferred_height() <= 720.0,
+        "the window opens {}x{}",
+        app.get_window_preferred_width(),
+        app.get_window_preferred_height()
+    );
+    assert!(app.get_window_min_width() <= 1280.0);
+}
+
+/// R-70 (W-FIT-1): Start.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_start() {
+    let (app, _c) = rig();
+    assert_fits(&app, "Start");
+}
+
+/// R-70 (W-FIT-1): create step 1.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_step1() {
+    let (app, _c) = open_create();
+    assert_fits(&app, "step 1");
+}
+
+/// R-70 (W-FIT-1): create step 4.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_step4() {
+    let (app, _c) = at_step_4();
+    assert_fits(&app, "step 4");
+}
+
+/// R-70 (W-FIT-1): A8, the result check.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_a8() {
+    let (app, _create, _path, _g) = crate::w2_sitting_wiring::preset_at_check();
+    assert_fits(&app, "A8");
+}
+
+/// R-70 (W-FIT-1): A10, the kits, then A9, step 6.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_a10_and_a9() {
+    let (app, _create, _path, _g) = crate::w2_sitting_wiring::imported_preset();
+    assert_fits(&app, "A10");
+    // Continue is below the fold of a 720-high window (the page scrolls): press it tall.
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 40000.0));
+    pump_hard(&app);
+    at_a9(&app);
+    assert_fits(&app, "A9");
+}
+
+/// R-70 (W-FIT-1): the wallet page.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_wallet() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    assert_fits(&app, "dashboard");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    assert_fits(&app, "wallet page");
+}
+
+/// R-70 (W-FIT-1): Receive, with its address shown.
+#[test]
+fn moh_w_fit_1_pages_fit_1280x720_receive() {
+    use crate::balance_behaviour::receive_paid_zero;
+    let walk = refugium_view::create::walk::Walk::new(common::walk_test_input());
+    let (app, _a0, _a1) = receive_paid_zero(Some(common::walk_bytes(&walk)));
+    assert_fits(&app, "Receive");
+}
+
+/// The modal's box and the buttons of its own, as rectangles.
+fn modal_buttons(app: &AppWindow) -> (Vec<String>, usize) {
+    let dialog = ElementHandle::find_by_element_id(app, "Modal::dialog")
+        .next()
+        .expect("a modal is open");
+    let (p, s) = (dialog.absolute_position(), dialog.size());
+    let ours = [
+        "View as text",
+        "View diagram",
+        "These values are right",
+        "Back to seeds",
+        "Approve and start the sitting",
+    ];
+    let mine: Vec<_> = buttons_of(app)
+        .into_iter()
+        .filter(|b| ours.contains(&b.0.as_str()))
+        .collect();
+    let bad = mine
+        .iter()
+        .filter(|&&(_, x, y, w, h)| {
+            x < p.x - 0.5 || y < p.y - 0.5 || x + w > p.x + s.width + 0.5 || y + h > p.y + s.height + 0.5
+        })
+        .map(|(l, x, y, w, h)| format!("{l:?} at ({x:.0},{y:.0}) {w:.0}x{h:.0} outside the box {p:?} {s:?}"))
+        .collect();
+    (bad, mine.len())
+}
+
+/// R-69 (W-LAYOUT-1): at 1280x720 the "Before your sitting" modal's buttons lie inside its box
+/// and the window, with a synced node's tip.
+#[test]
+fn moh_w_layout_1_modal_buttons_inside_the_box() {
+    let dir = scratch_dir("w_layout_node");
+    let (app, _create) = at_step_4_in(&dir);
+    let _ = open_a6(&app);
+    fit_1280x720(&app);
+    let (bad, n) = modal_buttons(&app);
+    assert!(n >= 3, "the modal's buttons are visible ({n})");
+    assert!(bad.is_empty(), "{bad:?}");
+    assert!(outside(&app, ALL).is_empty(), "{:?}", outside(&app, ALL));
+}
+
+/// R-69 (W-LAYOUT-1): the same with no node, a typed height that does not fit its date (the
+/// tallest state of the page: line, "These values are right" and the More line).
+#[test]
+fn moh_w_layout_1_modal_buttons_inside_the_box_typed_misfit() {
+    let dir = scratch_dir("w_layout_typed");
+    let sc = script();
+    let (app, _create) = at_step_4_core(&dir, sc.clone());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    let b = open_a6(&app);
+    b.set_a6_height("92,700".into());
+    b.invoke_a6_edited();
+    fit_1280x720(&app);
+    assert!(b.get_a6_confirmable(), "the tallest state shows");
+    let (bad, n) = modal_buttons(&app);
+    assert!(n >= 4, "the modal's buttons are visible ({n})");
+    assert!(bad.is_empty(), "{bad:?}");
+    assert!(outside(&app, ALL).is_empty(), "{:?}", outside(&app, ALL));
 }
