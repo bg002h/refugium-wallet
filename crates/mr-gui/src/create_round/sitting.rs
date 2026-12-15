@@ -231,6 +231,62 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_a6_edited(move || {
+        if let Some(app) = w.upgrade() {
+            refresh_a6_typed(&app, &c);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_a6_confirm(move || {
+        let Some(app) = w.upgrade() else { return };
+        let v = a6_verdict(&app, &c);
+        c.borrow_mut().sit.typing_confirmed = v.tip.map(|t| (t.blocks, t.mediantime));
+        refresh_a6_typed(&app, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_a6_approve(move || {
+        use refugium_view::create::sitting::ChainRef;
+        let Some(app) = w.upgrade() else { return };
+        let bridge = app.global::<CreateBridge>();
+        let chain = if bridge.get_a6_node() {
+            let ctl = c.borrow();
+            let node = synced_tip(&ctl);
+            let retained = ctl.model.retained_offline_approval().and_then(|a| {
+                Some(refugium_node::node::Tip {
+                    blocks: a["height"].as_u64()?,
+                    mediantime: a["median_time"].as_u64()?,
+                })
+            });
+            retained.or(node).map(|tip| ChainRef {
+                tip,
+                node,
+                typing_confirmed: false,
+            })
+        } else {
+            let v = a6_verdict(&app, &c);
+            let ctl = c.borrow();
+            let reference = unsynced_tip(&ctl);
+            v.tip.filter(|_| v.approvable).map(|tip| ChainRef {
+                tip,
+                node: reference,
+                typing_confirmed: ctl.sit.typing_confirmed == Some((tip.blocks, tip.mediantime)),
+            })
+        };
+        let Some(chain) = chain else {
+            refresh_a6_typed(&app, &c);
+            return;
+        };
+        let preview = c.borrow().model.preview_offline_chain(&chain);
+        match preview {
+            Ok(v) => {
+                c.borrow_mut().sit.offline_preview = Some(v);
+                bridge.set_offline_message("".into());
+                bridge.invoke_approve_offline();
+            }
+            Err(e) => bridge.set_offline_message(e.into()),
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
     b.on_confirm_offline_typing(move || {
         let Some(app) = w.upgrade() else { return };
         let bridge = app.global::<CreateBridge>();
@@ -594,9 +650,124 @@ fn after_export(app: &AppWindow, c: &Shared, out: Option<ExportOutcome>) {
         bridge.set_offline_notice("".into());
         bridge.set_offline_review("".into());
         bridge.set_offline_message("".into());
-        bridge.set_sitting_guide_open(true);
+        let route = ctl.model.passes_step_3();
+        drop(ctl);
+        set_a6_page(app, c, route);
+        app.global::<CreateBridge>().set_sitting_guide_open(true);
     }
     redraw(&app.as_weak(), c);
+}
+
+/// The tip of an unsynced node, when it has one: a typed height is asked about against it.
+fn unsynced_tip(ctl: &super::Ctl) -> Option<refugium_node::node::Tip> {
+    ctl.node.with_ref(|n| {
+        if n.state() == &refugium_node::node::NodeState::Synced {
+            None
+        } else {
+            n.session_tip()
+        }
+    })
+}
+
+/// MOH A6: fill the approve page of a preset route (the page shows a synced node's tip as its
+/// first line; otherwise two fields ask for the height and the date). A retained approval
+/// keeps its own tip: typed, it comes back in the fields; from the node, it is the first line.
+fn set_a6_page(app: &AppWindow, c: &Shared, route: bool) {
+    use refugium_view::create::approve as a6;
+    let bridge = app.global::<CreateBridge>();
+    bridge.set_a6_route(route);
+    bridge.set_a6_line("".into());
+    bridge.set_a6_line_more("".into());
+    bridge.set_a6_confirmable(false);
+    if !route {
+        return;
+    }
+    let (retained, node, now) = {
+        let ctl = c.borrow();
+        let retained = ctl.model.retained_offline_approval().and_then(|a| {
+            Some((
+                refugium_node::node::Tip {
+                    blocks: a["height"].as_u64()?,
+                    mediantime: a["median_time"].as_u64()?,
+                },
+                a["tip_source"].as_str() == Some("node"),
+            ))
+        });
+        (retained, synced_tip(&ctl), ctl.clock.now())
+    };
+    let shown = match (retained, node) {
+        (Some((tip, true)), _) => Some(tip),
+        (Some(_), _) => None,
+        (None, node) => node,
+    };
+    bridge.set_a6_node(shown.is_some());
+    bridge.set_a6_instruction(
+        if shown.is_some() {
+            a6::INSTRUCTION_NODE
+        } else {
+            a6::INSTRUCTION_TYPED
+        }
+        .into(),
+    );
+    bridge.set_a6_more(a6::MORE.into());
+    match (shown, retained) {
+        (Some(tip), _) => {
+            bridge.set_a6_first_line(a6::first_line(tip).into());
+            bridge.set_a6_approvable(true);
+        }
+        (None, Some((tip, _))) => {
+            bridge.set_a6_first_line("".into());
+            bridge.set_a6_height(tip.blocks.to_string().into());
+            bridge.set_a6_date(a6::iso_date(tip.mediantime).into());
+            // The approved values are the ones the creator already confirmed.
+            c.borrow_mut().sit.typing_confirmed = Some((tip.blocks, tip.mediantime));
+            refresh_a6_typed(app, c);
+        }
+        (None, None) => {
+            bridge.set_a6_first_line("".into());
+            bridge.set_a6_height("".into());
+            bridge.set_a6_date(a6::iso_date(now).into());
+            refresh_a6_typed(app, c);
+        }
+    }
+}
+
+/// The verdict on the typed height and date, as the bridge's lines and buttons show it.
+fn a6_verdict(app: &AppWindow, c: &Shared) -> refugium_view::create::approve::A6Verdict {
+    use refugium_view::create::approve as a6;
+    let bridge = app.global::<CreateBridge>();
+    let (height, date) = (bridge.get_a6_height(), bridge.get_a6_date());
+    let ctl = c.borrow();
+    let network = refugium_view::restore::session_network();
+    let reference = unsynced_tip(&ctl);
+    let first = a6::a6_check(network, &height, &date, reference, false);
+    let confirmed = first
+        .tip
+        .is_some_and(|t| ctl.sit.typing_confirmed == Some((t.blocks, t.mediantime)));
+    if confirmed {
+        a6::a6_check(network, &height, &date, reference, true)
+    } else {
+        first
+    }
+}
+
+/// Show the verdict on the typed values.
+fn refresh_a6_typed(app: &AppWindow, c: &Shared) {
+    use refugium_view::create::approve as a6;
+    let v = a6_verdict(app, c);
+    let bridge = app.global::<CreateBridge>();
+    bridge.set_a6_line(v.text.clone().into());
+    bridge.set_a6_line_more(
+        if v.line == Some(a6::A6Line::C1) {
+            a6::C1_MORE
+        } else {
+            ""
+        }
+        .into(),
+    );
+    bridge.set_a6_confirmable(matches!(v.line, Some(a6::A6Line::C1 | a6::A6Line::Doubt)));
+    bridge.set_a6_approvable(v.approvable);
+    bridge.set_offline_message("".into());
 }
 
 /// The on-screen legend of the sitting guide (walk 12-05 F8, STOP-5 (a)): the plan, the

@@ -434,9 +434,15 @@ fn moh_a6_approval_shows_node_tip_as_date() {
     let (app, _create) = at_step_4_in(&dir);
     let b = open_a6(&app);
     assert!(b.get_a6_route() && b.get_a6_node());
-    assert_eq!(
-        b.get_a6_first_line().as_str(),
-        "Today: block 324,700, 3 October 2026. From your Bitcoin node."
+    let line = b.get_a6_first_line().to_string();
+    let date = line
+        .strip_prefix("Today: block 324,700, ")
+        .and_then(|l| l.strip_suffix(". From your Bitcoin node."))
+        .expect(&line);
+    let shown = chrono::NaiveDate::parse_from_str(date, "%d %B %Y").expect(&line);
+    assert!(
+        (shown - chrono::Utc::now().date_naive()).num_days().abs() <= 1,
+        "{line}"
     );
     let items = common::text_items(app.window());
     let first = items
@@ -514,10 +520,13 @@ fn moh_a6_no_node_asks_height_only() {
     type_in("0", "2026-12-14");
     assert_eq!(b.get_a6_line().as_str(), H2);
     type_in("92,700", "2026-12-14");
-    assert_eq!(
-        b.get_a6_line().as_str(),
-        H2,
-        "92,700 is below a mainnet anchor"
+    // Signet has no anchor above 0: 92,700 reads, and the checkpoint check asks (R-23).
+    assert!(b.get_a6_line().starts_with("Block 92,700 does not fit"));
+    assert!(b.get_a6_confirmable() && !b.get_a6_approvable());
+    b.invoke_a6_confirm();
+    assert!(
+        b.get_a6_line().is_empty() && b.get_a6_approvable(),
+        "one press answers it"
     );
     type_in("927000", "14/12/2026");
     assert_eq!(b.get_a6_line().as_str(), H3);

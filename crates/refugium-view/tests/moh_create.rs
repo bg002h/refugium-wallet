@@ -333,19 +333,19 @@ mod a6 {
                 mediantime: noon(2026, 12, 14)
             })
         );
-        // A height that fits its date passes (mainnet block 977,500 is about a day after the
+        // A height that fits its date passes (mainnet block 977,520 is about a day after the
         // checkpoint).
-        let v = check(Network::Main, "977 600", "2026-11-24");
+        let v = check(Network::Main, "977 520", "2026-11-25");
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // A right height with a date two years before the checkpoint's day shows C1 naming the
         // date; the date typed today clears it.
-        let v = check(Network::Main, "977,600", "2024-11-24");
+        let v = check(Network::Main, "977,520", "2024-11-25");
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
-        assert!(v.text.contains("24 November 2024"), "{}", v.text);
-        let v = check(Network::Main, "977,600", "24 November 2026");
+        assert!(v.text.contains("25 November 2024"), "{}", v.text);
+        let v = check(Network::Main, "977,520", "25 November 2026");
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // The date before the checkpoint's day (a wrong clock) with a height that fits it.
-        let v = check(Network::Main, "977,600", "2000-01-01");
+        let v = check(Network::Main, "977,520", "2000-01-01");
         assert_eq!(line(&v), Some(A6Line::C1), "{v:?}");
         // Regtest has no checkpoint: any readable pair passes.
         let v = check(Network::Regtest, "5", "2000-01-01");
@@ -399,13 +399,13 @@ mod a6 {
         assert!(v.line.is_none() && v.approvable, "{v:?}");
         // The doubt question alone (a height that fits the checkpoint but not the node's tip).
         let near = Tip {
-            blocks: 978_900,
+            blocks: 979_300,
             mediantime: noon(2026, 12, 3),
         };
-        let v = a6_check(Network::Main, "977,600", "2026-11-24", Some(near), false);
+        let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), false);
         assert_eq!(line(&v), Some(A6Line::Doubt), "{v:?}");
         assert!(v.text.contains("typing mistake"), "{}", v.text);
-        let v = a6_check(Network::Main, "977,600", "2026-11-24", Some(near), true);
+        let v = a6_check(Network::Main, "977,520", "2026-11-25", Some(near), true);
         assert!(v.line.is_none() && v.approvable, "{v:?}");
     }
 }

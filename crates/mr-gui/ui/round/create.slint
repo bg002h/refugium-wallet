@@ -8,7 +8,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Motion, Theme } from "../theme.slint";
 import { SectionSurface, ActionNotice, ArriveIn, FocusRing, Heading, IceButton, Icon, PageKey, StepFade } from "../widgets.slint";
 import { ModeTab, RailStep, WizButton, WizIcons, WizRailStatus, WizStepState } from "../wizard/parts.slint";
-import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
+import { CrRail, DetailsButton, GuardedField, MrPanel, MrWorking, PageTitle, PanelView, Pill, PillGroup, PillRow, RoundBridge, RoundPage, RowTitle, SectionTitle, SelectableNotice, SelectableText, StepHead } from "parts.slint";
 import { NodeBridge, NodeOpener } from "node.slint";
 import { Modal } from "modal.slint";
 import { RailNodeMark } from "../rail.slint";
@@ -4027,7 +4027,33 @@ export component SittingGuide inherits Modal {
             clicked => { root.text-selected = !root.text-selected; }
         }
     }
-    if CreateBridge.offline-review == "": VerticalLayout {
+    if CreateBridge.a6-route: VerticalLayout {
+        spacing: Theme.sp-8;
+        if CreateBridge.a6-node: PageTitle { text: CreateBridge.a6-first-line; }
+        Body { text: CreateBridge.a6-instruction; }
+        if !CreateBridge.a6-node: HorizontalLayout {
+            spacing: Theme.sp-12;
+            GuardedField {
+                label: "Today's block height";
+                text <=> CreateBridge.a6-height;
+                edited(t) => { CreateBridge.a6-edited(); }
+                init => { self.focus(); }
+            }
+            GuardedField {
+                label: "Today's date";
+                text <=> CreateBridge.a6-date;
+                edited(t) => { CreateBridge.a6-edited(); }
+            }
+        }
+        if CreateBridge.a6-line != "": SelectableNotice { text: CreateBridge.a6-line; }
+        if CreateBridge.a6-line-more != "": Muted { text: CreateBridge.a6-line-more; }
+        if CreateBridge.a6-confirmable: HorizontalLayout {
+            alignment: start;
+            IceButton { label: "These values are right"; clicked => { CreateBridge.a6-confirm(); } }
+        }
+        Muted { text: CreateBridge.a6-more; }
+    }
+    if CreateBridge.offline-review == "" && !CreateBridge.a6-route: VerticalLayout {
         Body { text: "Verify the block height and median time past against a trusted Bitcoin node on this network. These values can affect when funds can be spent. Use chain median time, in Unix seconds."; }
         HorizontalLayout {
             GuardedField { label: "Block height"; text <=> CreateBridge.offline-height; }
@@ -4035,7 +4061,7 @@ export component SittingGuide inherits Modal {
         }
     }
     ScrollView {
-        height: max(75px, min(580px, root.height - (CreateBridge.offline-review == "" ? 375px : 215px)));
+        height: max(75px, min(580px, root.height - (CreateBridge.a6-route ? 300px : CreateBridge.offline-review == "" ? 375px : 215px)));
         content-width: self.visible-width;
         content-height: guide.height;
         guide := VerticalLayout {
@@ -4079,13 +4105,15 @@ export component SittingGuide inherits Modal {
     }
     HorizontalLayout {
         spacing: Theme.sp-12;
-        IceButton { label: "Back to setup"; clicked => { root.cancel(); } }
+        IceButton { label: CreateBridge.a6-route ? "Back to seeds" : "Back to setup"; clicked => { root.cancel(); } }
         if CreateBridge.offline-review != "": IceButton { label: "Edit reference"; clicked => { CreateBridge.offline-review = ""; } }
         launch := IceButton {
-            label: CreateBridge.offline-review == "" ? "Next" : "Approve and start sitting";
+            label: CreateBridge.a6-route ? "Approve and start the sitting" : CreateBridge.offline-review == "" ? "Next" : "Approve and start sitting";
             primary: true;
+            enabled: CreateBridge.a6-route ? CreateBridge.a6-approvable : true;
             clicked => {
-                if CreateBridge.offline-review == "" { CreateBridge.review-offline(CreateBridge.offline-height,CreateBridge.offline-time); }
+                if CreateBridge.a6-route { CreateBridge.a6-approve(); }
+                else if CreateBridge.offline-review == "" { CreateBridge.review-offline(CreateBridge.offline-height,CreateBridge.offline-time); }
                 else { CreateBridge.approve-offline(); }
             }
         }

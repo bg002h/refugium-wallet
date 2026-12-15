@@ -390,15 +390,10 @@ fn w2_wire_preset_reaches_sitting_with_root_children() {
             assert!(key.contains(&format!("seat @{i} ")));
         }
     });
-    // The guide fills the synced node's tip; typed values that contradict it are asked about.
-    b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-    assert!(
-        !b.get_offline_review().is_empty(),
-        "{}",
-        b.get_offline_message()
-    );
+    // MOH A6: the page shows the synced node's tip and approves with its own button.
+    assert!(b.get_a6_route() && b.get_a6_node() && b.get_a6_approvable());
     let _sf = save_to_file(&r);
-    common::by_label(&r.app, "Approve and start sitting").invoke_accessible_default_action();
+    common::by_label(&r.app, "Approve and start the sitting").invoke_accessible_default_action();
     settle(&r.app);
     assert_eq!(texts(b.get_sitting_start()), [(W2_SI_02.to_owned(), false)]);
     let argv = std::fs::read_to_string(stubs.0.join("sit.argv")).unwrap();
