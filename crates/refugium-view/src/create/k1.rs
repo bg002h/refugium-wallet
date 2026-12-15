@@ -179,7 +179,7 @@ impl ShowView {
     }
 
     /// "Next": the next code; whether there was one.
-    pub fn next(&mut self) -> bool {
+    pub fn advance(&mut self) -> bool {
         if self.has_next() {
             self.at += 1;
             true
