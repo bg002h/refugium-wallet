@@ -333,7 +333,12 @@ mod tests {
         let me = unsafe { libc::geteuid() };
         let (mut mine, mut other) = (0usize, 0usize);
         for e in std::fs::read_dir("/proc").unwrap().flatten() {
-            if !e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()) {
+            if !e
+                .file_name()
+                .to_string_lossy()
+                .bytes()
+                .all(|b| b.is_ascii_digit())
+            {
                 continue;
             }
             match e.metadata() {

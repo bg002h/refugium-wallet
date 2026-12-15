@@ -344,9 +344,9 @@ fn moh_p_r3_panel_names_missing_card_part() {
     let mut m = RestoreModel::new();
     let mine = chunks_of(CARD, 2);
     let line = m.scan_public_records(&n, &mine[1]).unwrap();
+    assert!(line.contains("code 2 (Wallet card, part 1 of 2)"), "{line}");
     assert!(
-        line.contains("code 2 (Wallet card, part 1 of 2)"),
+        !line.contains("code 3 (Wallet card, part 2 of 2)"),
         "{line}"
     );
-    assert!(!line.contains("code 3 (Wallet card, part 2 of 2)"), "{line}");
 }

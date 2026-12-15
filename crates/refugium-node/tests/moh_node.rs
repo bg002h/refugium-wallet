@@ -141,7 +141,10 @@ fn moh_p_r2_same_cookie_and_port_counts_once() {
         &exists,
         &host,
     );
-    assert_eq!(got, vec![cand("/h/.bitcoin/signet/.cookie", 38332, "/h/.bitcoin")]);
+    assert_eq!(
+        got,
+        vec![cand("/h/.bitcoin/signet/.cookie", 38332, "/h/.bitcoin")]
+    );
     // The same cookie on another port is another candidate.
     let host = FakeHost {
         procs: vec![own(&["bitcoind", "-signet", "-rpcport=38400"])],

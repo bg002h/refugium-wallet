@@ -295,8 +295,7 @@ impl ScriptedCore {
             }
             // R2's genesis check: with no step of its own next, it answers the signet genesis
             // and takes no hold meant for a call after it.
-            if genesis_call
-                && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
+            if genesis_call && !matches!(s.steps.front(), Some(Step::Answer(m, _)) if *m == method)
             {
                 return RawValue::from_string(
                     serde_json::json!(Network::signet().genesis()).to_string(),
