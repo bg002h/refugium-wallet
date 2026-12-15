@@ -238,6 +238,12 @@ pub fn weak_password(password: &str) -> bool {
     password.chars().count() < 12 || u8::from(zxcvbn::zxcvbn(password, &[]).score()) < 3
 }
 
+/// MOH A5: the Save dialog's prefilled path for the owner-heir route,
+/// `<dir>/<owner> and <heir>.refugium`. STUB: the RED commit.
+pub fn default_save_path(dir: &Path, _owner: &str, _heir: &str) -> PathBuf {
+    dir.to_path_buf()
+}
+
 // ---- the Save dialog -----------------------------------------------------------
 
 /// The Save dialog (SL-4 "The first Save").

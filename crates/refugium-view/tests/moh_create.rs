@@ -237,3 +237,50 @@ fn moh_p_a4_instruction_variants() {
     assert!(m.set_seed_passphrase(creator, false));
     assert_eq!(intro(&m), DRAWN);
 }
+
+/// R-39 (A5, W-5): the prefilled path is `<dir>/<owner> and <heir>.refugium`; the ten characters
+/// `/ \ : * ? " < > |` and control characters in a name become `-`; an existing file gives the
+/// first free " 2", " 3" before `.refugium`.
+#[test]
+fn moh_a5_default_path_and_free_name() {
+    use refugium_view::saveload::model::default_save_path;
+    let dir = std::env::temp_dir().join(format!("moh-a5-path-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    assert_eq!(
+        default_save_path(&dir, "Owner", "Heir"),
+        dir.join("Owner and Heir.refugium")
+    );
+    // Every character of the list, and a control character, becomes `-`.
+    for bad in [
+        '/', '\\', ':', '*', '?', '"', '<', '>', '|', '\u{7}', '\u{0}', '\n',
+    ] {
+        let name = format!("A{bad}B");
+        assert_eq!(
+            default_save_path(&dir, &name, "Heir"),
+            dir.join("A-B and Heir.refugium"),
+            "{bad:?}"
+        );
+    }
+    // The first free number: the base name exists, then " 2" too.
+    std::fs::write(dir.join("Owner and Heir.refugium"), b"x").unwrap();
+    assert_eq!(
+        default_save_path(&dir, "Owner", "Heir"),
+        dir.join("Owner and Heir 2.refugium")
+    );
+    std::fs::write(dir.join("Owner and Heir 2.refugium"), b"x").unwrap();
+    assert_eq!(
+        default_save_path(&dir, "Owner", "Heir"),
+        dir.join("Owner and Heir 3.refugium")
+    );
+    // A file of another case does not count as a collision where names are case-sensitive.
+    #[cfg(target_os = "linux")]
+    {
+        std::fs::write(dir.join("ann and ben.refugium"), b"x").unwrap();
+        assert_eq!(
+            default_save_path(&dir, "Ann", "Ben"),
+            dir.join("Ann and Ben.refugium")
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

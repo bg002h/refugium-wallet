@@ -286,3 +286,96 @@ fn moh_a4_owner_heir_offers_grown_and_drawn_only() {
         "no Brought here"
     );
 }
+
+/// Save services over a folder of this test's own: its config folder and home are inside it.
+fn services_in(dir: &std::path::Path) -> refugium_view::saveload::file::SaveServices {
+    use refugium_view::restore::scan_record::ConfigEnv;
+    let cfg = dir.join("cfg").to_string_lossy().into_owned();
+    let mut svc = refugium_view::saveload::file::SaveServices::production();
+    svc.kdf = refugium_view::saveload::format::KdfParams::TEST;
+    svc.env = ConfigEnv {
+        xdg_config_home: Some(cfg.clone()),
+        home: Some(dir.join("home").to_string_lossy().into_owned()),
+        appdata: Some(cfg),
+    };
+    svc
+}
+
+fn scratch_dir(name: &str) -> std::path::PathBuf {
+    let d = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("moh_gui")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(d.join("cfg")).unwrap();
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    d
+}
+
+/// Create at step 4 on the preselected route, over save services of `dir`.
+fn at_step_4_in(dir: &std::path::Path) -> AppWindow {
+    let (app, create) = rig();
+    create.set_services(services_in(dir));
+    by_label(&app, "Create a Refugium").invoke_accessible_default_action();
+    settle(&app);
+    assert!(app.global::<CreateBridge>().invoke_open_step(4));
+    settle(&app);
+    app
+}
+
+fn pump_saved(app: &AppWindow) {
+    let sl = app.global::<mr_gui::ui::SaveLoadBridge>();
+    let until = Instant::now() + Duration::from_secs(60);
+    while sl.get_save_open() && Instant::now() < until {
+        slint::quit_event_loop().unwrap();
+        slint::run_event_loop_until_quit().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// R-5 (A5): Export with no file opens the Save dialog first, at `<owner> and <heir>.refugium`;
+/// the password may stay empty; the sitting folder is `<stem>-sitting` next to the file and holds
+/// the plan. Cancel returns to A4 and writes no plan file and no folder.
+#[test]
+fn moh_a5_export_saves_first_and_folder_is_next_to_file() {
+    use mr_gui::ui::SaveLoadBridge;
+    use refugium_view::restore::scan_record::{ConfigOs, config_dir};
+    // Cancel leg.
+    let dir = scratch_dir("a5_cancel");
+    let app = at_step_4_in(&dir);
+    let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
+    let cfg = config_dir(ConfigOs::this(), &services_in(&dir).env).unwrap();
+    b.invoke_export_plan();
+    settle(&app);
+    assert!(sl.get_save_open(), "the Save dialog opens at Export");
+    assert!(!b.get_sitting_guide_open(), "nothing is exported yet");
+    sl.invoke_save_cancel();
+    settle(&app);
+    assert!(!sl.get_save_open());
+    assert_eq!(b.get_step(), 4, "back on A4");
+    assert!(!b.get_sitting_guide_open());
+    assert!(!cfg.join("Owner and Heir.refugium").exists(), "no file");
+    assert!(!cfg.join("Owner and Heir-sitting").exists(), "no folder");
+    // Save leg.
+    let dir = scratch_dir("a5_save");
+    let app = at_step_4_in(&dir);
+    let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
+    b.invoke_export_plan();
+    settle(&app);
+    assert!(sl.get_save_open(), "the Save dialog opens at Export");
+    let file = cfg.join("Owner and Heir.refugium");
+    assert_eq!(
+        sl.get_save_to().as_str(),
+        file.display().to_string(),
+        "the prefilled path"
+    );
+    assert_eq!(sl.get_save_password().as_str(), "", "no password typed");
+    sl.invoke_save_press();
+    pump_saved(&app);
+    settle(&app);
+    assert!(file.exists(), "the file is written with the empty password");
+    let folder = cfg.join("Owner and Heir-sitting");
+    assert!(folder.is_dir(), "the sitting folder is next to the file");
+    let plans: Vec<_> = std::fs::read_dir(&folder).unwrap().flatten().collect();
+    assert!(!plans.is_empty(), "the plan is written in it");
+    assert!(b.get_sitting_guide_open(), "the export went on");
+}

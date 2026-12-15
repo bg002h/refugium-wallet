@@ -3567,9 +3567,9 @@ fn sl7_weak_password() {
     let dir = scratch("p7-weak");
     let svc = std_p1b(&dir);
     let path = dir.join("weak.dat");
-    // An empty "Password" is weak from the dialog's opening.
+    // An empty "Password" shows T51 from the dialog's opening (MOH A5, E-MOH-9: T18's line).
     let mut d = SaveDialog::new(&svc);
-    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T51));
     // An 8-character password shows T26 and saves.
     d.set_path(&text_of(&path));
     d.set_password("abcd1234");
@@ -3612,6 +3612,34 @@ fn sl7_weak_password() {
     for n in Network::ALL {
         assert_eq!(m.weak_warning(n), None, "{n:?}");
     }
+}
+
+/// R-41 (MOH A5, W-5, E-MOH-9): an empty Password shows T51 on every network and Save stays
+/// enabled; any other weak password keeps T26 on Signet and T27 elsewhere.
+#[test]
+fn sl13_empty_password_shows_no_password_line() {
+    use mr_codec::api::Network;
+    let dir = scratch("sl13-empty");
+    let svc = std_p1b(&dir);
+    let mut d = SaveDialog::new(&svc);
+    d.set_path(&text_of(&dir.join("empty.dat")));
+    assert_eq!(
+        texts::T51,
+        "No password: anyone with a copy of this file can read it and see this wallet's coins. It holds no seed."
+    );
+    for n in Network::ALL {
+        assert_eq!(d.weak_warning(n), Some(texts::T51), "{n:?}");
+        assert_eq!(
+            SaveDialog::weak_warning_for("", n),
+            Some(texts::T51),
+            "{n:?}"
+        );
+    }
+    assert!(d.save_enabled(), "Save works with both fields empty");
+    assert_eq!(d.save_reason(), None);
+    d.set_password("abcd1234");
+    assert_eq!(d.weak_warning(Network::Signet), Some(texts::T26));
+    assert_eq!(d.weak_warning(Network::Main), Some(texts::T27));
 }
 
 #[test]

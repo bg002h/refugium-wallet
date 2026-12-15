@@ -2264,6 +2264,26 @@ fn save_to_file(r: &Rig) -> TempDir {
 /// is approved and the page shows RF-G10.
 #[test]
 fn approve_without_save_file_opens_save_first() {
+    // MOH A5 (T6 rewritten): on a preset route the Save dialog opens at Export, before the guide
+    // (and so before any approval); cancelled, nothing is exported.
+    {
+        let r = rig();
+        r.create.with_model(&r.app, |m| {
+            m.start_toggle_preset("owner-heir").unwrap();
+        });
+        let d = TempDir::new();
+        r.picker.folders.borrow_mut().push(Some(d.0.clone()));
+        let b = r.app.global::<CreateBridge>();
+        let sl = r.app.global::<SaveLoadBridge>();
+        b.invoke_export_plan();
+        assert!(sl.get_save_open(), "the Save dialog opens at Export");
+        assert!(!b.get_sitting_guide_open(), "no guide before the save");
+        sl.invoke_save_cancel();
+        assert!(!sl.get_save_open());
+        assert!(!b.get_sitting_guide_open(), "a cancel exports nothing");
+        assert!(plan_files(&d.0).is_empty(), "no plan file");
+    }
+    // Build my own keeps the save at Approve (RF-G10).
     let (r, d) = guide_rig();
     let b = r.app.global::<CreateBridge>();
     let sl = r.app.global::<SaveLoadBridge>();
