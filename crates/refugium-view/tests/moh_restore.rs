@@ -451,7 +451,6 @@ fn moh_p_code1_writer_and_parser() {
 
 // ---- W13: R4 Watch, the month field, the scan start --------------------------------
 
-#[allow(dead_code)]
 #[path = "watch_support/mod.rs"]
 mod ws;
 

@@ -230,11 +230,11 @@ fn add_run_import(sc: &ScriptedCore) {
         Method::ListDescriptors,
         json!({ "wallet_name": N, "descriptors": [] }),
     );
-    common::start_block(&sc);
+    common::start_block(sc);
     sc.reply(Method::GetWalletInfo, usable(0));
     sc.reply(Method::ImportDescriptors, imported());
     sc.reply(Method::GetWalletInfo, usable(0));
-    common::observe_empty(&sc);
+    common::observe_empty(sc);
 }
 
 /// A Balance read that finds member (0, 0)'s two outputs.
@@ -3925,7 +3925,7 @@ fn round_no_call_on_mock_time() {
                 Method::ListDescriptors,
                 json!({ "wallet_name": N, "descriptors": [] }),
             );
-            common::start_block(&sc);
+            common::start_block(sc);
             sc.reply(Method::GetWalletInfo, usable(0));
             let mut r: Vec<Value> = (0..DESCRIPTORS)
                 .map(|_| json!({ "success": true }))

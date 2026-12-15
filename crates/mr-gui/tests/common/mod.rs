@@ -1022,12 +1022,10 @@ pub fn check_unless_auto(app: &mr_gui::ui::AppWindow) {
     if !app
         .global::<mr_gui::ui::RestoreBridge>()
         .get_watch_enabled()
-    {
-        if let Some(b) = ElementHandle::find_by_accessible_label(app, "Check")
+        && let Some(b) = ElementHandle::find_by_accessible_label(app, "Check")
             .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
-        {
-            b.invoke_accessible_default_action();
-        }
+    {
+        b.invoke_accessible_default_action();
     }
 }
 
