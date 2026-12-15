@@ -166,6 +166,10 @@ export global RestoreBridge {
     in property <string> missing-line;
     in property <string> missing-scan-label;
     callback missing-scan-again();
+    // MOH 5.3 R5: the signing-device offer (RED stub: nothing sets these yet).
+    in property <bool> device-field;
+    in property <bool> device-primary;
+    callback device-edit(string);
     callback missing-nothing();
     // Step 6's button `i` (its meaning follows `s6-kind`).
     callback s6-action(int);

@@ -25,6 +25,7 @@
 
 pub mod birth;
 pub mod check;
+pub mod device;
 mod draft;
 pub mod lock_diag;
 pub mod r2;

@@ -146,6 +146,7 @@ struct Rig {
     app: AppWindow,
     sc: ScriptedCore,
     dir: std::path::PathBuf,
+    restore: mr_gui::restore_round::RestoreHandle,
 }
 
 fn services_in(dir: &std::path::Path) -> refugium_view::saveload::file::SaveServices {
@@ -197,13 +198,19 @@ fn rig_in(name: &str, sc: ScriptedCore) -> Rig {
         Rc::new(InstantClock::new()),
     );
     installed.create.set_services(services_in(&dir));
+    let restore = installed.restore.clone();
     std::mem::forget(installed);
     app.show().unwrap();
     shell::start_up_connect(&app);
     settle(&app);
     by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::Restore);
-    Rig { app, sc, dir }
+    Rig {
+        app,
+        sc,
+        dir,
+        restore,
+    }
 }
 
 /// The restore set typed in: every code but code 1 (the card digest and code 1 never hold the
@@ -336,4 +343,315 @@ fn moh_p_r4_lines_and_chain_refusal() {
         "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure."
     ));
     assert!(common::has_label(app, "Year"), "the year field");
+}
+
+const NO_SIGNER: &str = "No signing device is set up for this wallet on this computer.";
+const SETUP: &str = "Set up a signing device";
+const HOLDS: &str = "My device now holds my seed";
+const FP0: &str = "9a6a2580";
+const FP1: &str = "5d388376";
+
+/// A restored wallet at Watching: every code but code 1 read, Watch, A5's Save, the run settled.
+fn watched(name: &str) -> Rig {
+    let r = rig_in(name, watch_script());
+    let app = &r.app;
+    read_all_but_code_1(app);
+    settle(app);
+    button(app, "Watch this Refugium")
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(app);
+    let sl = app.global::<SaveLoadBridge>();
+    sl.invoke_save_press();
+    pump_saved(app);
+    settle(app);
+    assert!(common::has_label(app, "Watching"));
+    r
+}
+
+fn press_button(app: &AppWindow, label: &str) {
+    button(app, label)
+        .unwrap_or_else(|| panic!("no button {label:?}"))
+        .invoke_accessible_default_action();
+}
+
+fn type_fp(app: &AppWindow, typed: &str) {
+    app.global::<RestoreBridge>().invoke_device_edit(typed.into());
+}
+
+fn no_command(app: &AppWindow) {
+    assert!(
+        !common::dump(app)
+            .iter()
+            .any(|n| n.label.contains("mr-sitting child")),
+        "no command on this screen"
+    );
+}
+
+/// The index-0 address of the card's first descriptor on signet (what W4 compares).
+fn first_address() -> String {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
+    use mr_codec::network::Network;
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let req = ExportRequest {
+                card: vec![CARD.to_owned()],
+                keys: KeyRequest {
+                    keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: vec![
+                        mr_codec::seatcheck::parse(SC0).unwrap(),
+                        mr_codec::seatcheck::parse(SC1).unwrap(),
+                    ],
+                },
+                height: Some(324_700),
+                time: Some(TIP_TIME as u32),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            let d = mr_codec::api::export(req, Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1;
+            mr_codec::export::addresses(&d[0].descriptor, [0, 0], Network::Signet).unwrap()[0]
+                .clone()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// W2r with `typed`, W3's Done, and W4's address read answered: W4 stands with the address.
+fn walk_to_w4(r: &Rig, typed: &str) -> String {
+    let app = &r.app;
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, typed);
+    press_button(app, "Check");
+    press_button(app, "Done");
+    let a0 = first_address();
+    r.sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    r.sc.reply(Method::DeriveAddresses, json!([a0.clone()]));
+    settle(app);
+    a0
+}
+
+/// R-13 (spec 5.3 R5): a restored owner-heir wallet shows the offer and no seed rows; W1r asks,
+/// each answer leads on; the commands are W1g's alone.
+#[test]
+fn moh_r5_restored_wallet_offers_device_setup() {
+    let r = watched("r13");
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    assert!(shows_line(app, NO_SIGNER));
+    assert!(button(app, SETUP).is_some());
+    no_command(app);
+    press_button(app, SETUP);
+    assert!(shows_line(app, "What do you have for this signing device?"));
+    for a in [
+        "A page titled SEED B or SEED P",
+        "A device that already holds my seed",
+        "Only a page titled ROOT 1",
+    ] {
+        assert!(button(app, a).is_some(), "{a}");
+    }
+    no_command(app);
+    press_button(app, "A page titled SEED B or SEED P");
+    no_command(app);
+    press_button(app, "Back");
+    press_button(app, "A device that already holds my seed");
+    assert!(b.get_device_field(), "W2r has the field");
+    press_button(app, "Back");
+    press_button(app, "Only a page titled ROOT 1");
+    assert!(common::dump(app)
+        .iter()
+        .any(|n| n.label.contains("mr-sitting child --network signet --letters B")));
+}
+
+/// R-54 (RW-9a): the line and a primary button until a seat is counted; then neither.
+#[test]
+fn moh_r5_setup_button_primary_until_a_seat_counted() {
+    let r = watched("r54");
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    assert!(shows_line(app, NO_SIGNER));
+    assert!(b.get_device_primary());
+    let a0 = walk_to_w4(&r, FP0);
+    assert!(common::dump(app).iter().any(|n| n.label.contains(&a0)));
+    press_button(app, "Yes");
+    settle(app);
+    press_button(app, "Close");
+    assert!(!shows_line(app, NO_SIGNER), "the line is gone");
+    assert!(!b.get_device_primary(), "the button is secondary");
+    assert!(button(app, SETUP).is_some());
+    assert!(r.restore.with_model(|m| m.device_counted('B')));
+}
+
+/// R-56 (RW-11): W1r's question and three answers with the card's letters; W1s's line and
+/// button; Back from W1s returns to W1r.
+#[test]
+fn moh_w1r_asks_what_the_holder_has() {
+    let r = watched("r56");
+    let app = &r.app;
+    press_button(app, SETUP);
+    assert!(shows_line(app, "What do you have for this signing device?"));
+    press_button(app, "A page titled SEED B or SEED P");
+    assert!(shows_line(
+        app,
+        "Type the 24 words from your SEED page into the device, or scan its words QR."
+    ));
+    assert!(button(app, HOLDS).is_some());
+    press_button(app, "Back");
+    assert!(shows_line(app, "What do you have for this signing device?"));
+    press_button(app, "A device that already holds my seed");
+    assert!(shows_line(
+        app,
+        "On the device, show its master key fingerprint, and type its 8 characters here."
+    ));
+    press_button(app, "Back");
+    press_button(app, "Only a page titled ROOT 1");
+    assert!(shows_line(
+        app,
+        "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below."
+    ));
+}
+
+/// R-57 (RW-12): W1g shows the line and "How"; the six steps stand in order; "Close" returns.
+#[test]
+fn moh_no_offline_computer_guide() {
+    let r = watched("r57");
+    let app = &r.app;
+    press_button(app, SETUP);
+    press_button(app, "Only a page titled ROOT 1");
+    assert!(shows_line(
+        app,
+        "No offline computer? You can make one from a spare computer and two USB sticks."
+    ));
+    press_button(app, "How");
+    let steps = [
+        "On another computer, write a live Linux image, such as Ubuntu, to a USB stick.",
+        "Copy mr-sitting for Linux from Refugium's download page to a second USB stick.",
+        "Unplug the spare computer's network cable, then start it from the first stick.",
+        "In the live system, turn Wi-Fi off before anything else.",
+        "Plug in the second stick and run mr-sitting from it in a terminal.",
+        "When done, shut the computer down: the live system keeps nothing.",
+    ];
+    let labels: Vec<String> = common::dump(app).into_iter().map(|n| n.label).collect();
+    let mut at = 0;
+    for s in steps {
+        let i = labels[at..]
+            .iter()
+            .position(|l| l.contains(s))
+            .unwrap_or_else(|| panic!("step missing or out of order: {s}"));
+        at += i + 1;
+    }
+    press_button(app, "Close");
+    assert!(button(app, "How").is_some(), "back on W1g");
+}
+
+/// R-58 (RW-16): W1g and W1s show "My device now holds my seed", no "Loaded" or "Done".
+#[test]
+fn moh_device_holds_seed_label() {
+    let r = watched("r58");
+    let app = &r.app;
+    press_button(app, SETUP);
+    for answer in ["A page titled SEED B or SEED P", "Only a page titled ROOT 1"] {
+        press_button(app, answer);
+        assert!(button(app, HOLDS).is_some(), "{answer}");
+        assert!(button(app, "Loaded").is_none());
+        assert!(button(app, "Done").is_none());
+        press_button(app, "Back");
+    }
+}
+
+/// R-60 (RW-21): Watch shows A5 prefilled with `watch-<id8>.refugium` (no code 1); Cancel makes
+/// no Core wallet; after Save, W2r, W3 and W4 the seat's three dates are set in the file's state.
+#[test]
+fn moh_restore_watch_saves_file_first() {
+    let r = rig_in("r60", watch_script());
+    let (app, sl) = (&r.app, r.app.global::<SaveLoadBridge>());
+    read_all_but_code_1(app);
+    settle(app);
+    press_button(app, "Watch this Refugium");
+    settle(app);
+    assert!(sl.get_save_open());
+    assert!(sl.get_save_to().as_str().ends_with("watch-2137a84b.refugium"));
+    sl.invoke_save_cancel();
+    settle(app);
+    assert!(!r.sc.calls().contains(&Method::CreateWallet));
+    press_button(app, "Watch this Refugium");
+    settle(app);
+    sl.invoke_save_press();
+    pump_saved(app);
+    settle(app);
+    assert!(common::has_label(app, "Watching"));
+    walk_to_w4(&r, FP0);
+    press_button(app, "Yes");
+    settle(app);
+    let [fp_at, reg_at, addr_at] = r.restore.with_model(|m| m.device_dates('B'));
+    assert!(fp_at.is_some() && reg_at.is_some() && addr_at.is_some());
+    assert!(r
+        .restore
+        .with_model(|m| m.wallet_state().is_some_and(|w| w.scan_from.is_some())));
+}
+
+/// R-61 (H1 to H5): the heir seat's walk: W2r typed with the heir's fingerprint shows "spends
+/// after block 1,260,000", W4 counts the seat, and the primary button turns secondary.
+#[test]
+fn moh_heir_restore_inherits_restore_rules() {
+    let r = watched("r61");
+    let (app, b) = (&r.app, r.app.global::<RestoreBridge>());
+    assert!(b.get_device_primary());
+    press_button(app, SETUP);
+    press_button(app, "A device that already holds my seed");
+    type_fp(app, "5D38 8376");
+    press_button(app, "Check");
+    assert!(shows_line(app, "This device spends after block 1,260,000."));
+    drop(b);
+    walk_after_w3(&r);
+    assert!(!r.app.global::<RestoreBridge>().get_device_primary());
+    assert!(r.restore.with_model(|m| m.device_counted('P')));
+    let _ = FP1;
+}
+
+fn walk_after_w3(r: &Rig) {
+    let app = &r.app;
+    press_button(app, "Done");
+    let a0 = first_address();
+    r.sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 324_700, "headers": 324_700, "time": now(),
+            "mediantime": TIP_TIME, "initialblockdownload": false, "pruned": false,
+        }),
+    );
+    r.sc.reply(Method::DeriveAddresses, json!([a0]));
+    settle(app);
+    press_button(app, "Yes");
+    settle(app);
+}
+
+/// P-W15: W1s's More and W1g's More: the ROOT 1 warning, and today's grown Load text.
+#[test]
+fn moh_p_w1s_line_and_w1g_more() {
+    let r = watched("p15");
+    let app = &r.app;
+    press_button(app, SETUP);
+    press_button(app, "A page titled SEED B or SEED P");
+    assert!(shows_line(
+        app,
+        "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now."
+    ));
+    press_button(app, "Back");
+    press_button(app, "Only a page titled ROOT 1");
+    assert!(common::dump(app).iter().any(|n| n
+        .label
+        .contains("grows from root 1, and root 1's plate is never loaded on a device")));
 }
