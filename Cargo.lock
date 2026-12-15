@@ -2888,8 +2888,8 @@ dependencies = [
 
 [[package]]
 name = "md-codec"
-version = "0.48.7"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=c8cde2346114ae461cbeb3be93ed9b46b00cc31b#c8cde2346114ae461cbeb3be93ed9b46b00cc31b"
+version = "0.50.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df#309a6f0b2e6c80d0754257f9e7491cf2411698df"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -2981,7 +2981,7 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.3"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=d0bce74d8efb7b69ba014dcfe15103966ffefb7a#d0bce74d8efb7b69ba014dcfe15103966ffefb7a"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=b6c1796875e45f8e28c3bc5c26f75d9f06ef0ad2#b6c1796875e45f8e28c3bc5c26f75d9f06ef0ad2"
 dependencies = [
  "aes",
  "aes-gcm",
