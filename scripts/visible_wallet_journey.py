@@ -194,6 +194,21 @@ def oracle(work, core, mature=False):
     return address
 
 
+def seat_fingerprints(work):
+    """Seat -> master key fingerprint (lower case) from the result packet's handback, the way
+    oracle() reads the keys. Public values: they are all R5's W2r asks for."""
+    (packet,) = work.glob("refugium-result-*.json")
+    found = dict(
+        re.findall(
+            r"^record @([01])=\[([0-9a-fA-F]{8})/",
+            json.loads(packet.read_text())["core"]["handback"],
+            re.MULTILINE,
+        )
+    )
+    assert sorted(found) == ["0", "1"], found
+    return {seat: fp.lower() for seat, fp in found.items()}
+
+
 class Walk:
     def __init__(self, desktop, case, mature=False):
         self.d = desktop
@@ -281,7 +296,85 @@ class Walk:
             elif self.buttons("Open your Refugium"):
                 break
             time.sleep(0.4)
+        self.device_walk()
+        self.stage = "open-refugium"
         self.press("Open your Refugium")
+
+    def device_walk(self):
+        """R5 on the Watching step (SPEC 5.2 H5, 5.3; architect P1 to P6). The spending case is
+        the heir (seat @1: SEED page, W1s); the watch-only case is the owner (seat @0: ROOT 1,
+        W1g). Both go through W2r (typed), W3 and W4 and end on the counted screen."""
+        d = self.d
+        heir = self.case == "spending"
+        work = d.work
+        fingerprint = (work / "device-fingerprint").read_text().strip()
+        expected = (work / "expected-address").read_text().strip()
+        network = "regtest" if self.mature else "signet"
+
+        def shown(text):
+            return [
+                o.get_name()
+                for o in d.nodes()
+                if o.get_name() and text in o.get_name()
+            ]
+
+        no_signer = "No signing device is set up for this wallet on this computer."
+        self.stage = "device-what-you-have"
+        d.wait(lambda: shown(no_signer), "R5's no-signer line")
+        self.press("Set up a signing device")
+        if heir:
+            answer = "A page titled SEED"
+        else:
+            answer = "Only a page titled ROOT 1"
+        options = d.wait(
+            lambda: [o for o in d.find(answer, ("button",)) if o.get_name().startswith(answer)],
+            f"W1r's answer {answer}",
+        )
+        assert options[-1].do_action(0)
+        time.sleep(0.35)
+        self.stage = "device-load"
+        if not heir:
+            # W1g: the seat's command is shown; the driver never runs it (architect P4).
+            d.wait(
+                lambda: shown(f"mr-sitting child --network {network} --letters B"),
+                "W1g's command row",
+            )
+        self.press("My device now holds my seed")
+        self.stage = "device-fingerprint"
+        self.field("Fingerprint", fingerprint)
+        self.press("Check")
+        self.stage = "device-register"
+        spends = (
+            f"This device spends after block {kit_spend.HEIGHT:,}."
+            if heir
+            else "This device spends any time."
+        )
+        d.wait(lambda: shown(spends), "W3's spends line")
+        # No registration file is saved, as the creation walk does; the device is told by Done.
+        self.press("Done")
+        self.stage = "device-address"
+        named = []
+        for _ in range(200):
+            named = [n for n in shown("") if self.address.search(n)]
+            if named:
+                break
+            for label in ("Create the wallet", "Check"):
+                if self.buttons(label):
+                    self.press(label)
+                    break
+            time.sleep(0.4)
+        d.wait(lambda: named, "W4's address")
+        assert self.address.search(named[0])[0] == expected, "W4's address is not the oracle's"
+        self.press("Yes, it matches")
+        self.stage = "device-counted"
+        d.wait(
+            lambda: shown("can now spend from") or shown("can spend from"),
+            "R5's counted screen",
+        )
+        self.press("Done")
+        # P6: the no-signer line goes once a seat is counted, and the setup stays offered.
+        d.wait(lambda: not shown(no_signer), "the no-signer line to go")
+        assert d.find("Set up a signing device", ("button",)), "R5's button is no longer offered"
 
     def receive(self):
         self.stage = "receive"
@@ -361,10 +454,15 @@ class Walk:
         (case_dir / "packet").write_text(packet)
 
 
-def kit_steps(walk, work, row=0):
+K2_REMINDER = "Receive stays off until one kit's wallet restore page is made and checked."
+E18_LINE = "No kit page is made and checked yet: until one is, this wallet lives only on this computer."
+
+
+def kit_steps(walk, work, row=0, skip=False):
     """T17 and T3's creation walk, on A10 (K1 to K3): save the wallet restore page of kit `row`
     (K1), type every string from the saved page into the check (K2: a photo or print is read, never
-    the screen), tick Packed (K3). Returns the page's strings. "Continue" is the caller's."""
+    the screen), tick Packed (K3). Returns the page's strings. "Continue" is the caller's.
+    With `skip` the check is skipped (E8, R-28): K2's reminder is asserted, then Packed is ticked."""
     from offline_sitting_gui import page_labelled
 
     d = walk.d
@@ -397,6 +495,19 @@ def kit_steps(walk, work, row=0):
     walk.stage = "kit-check-page"
     d.wait(lambda: walk.buttons("Check the page"), "Check the page")[row].do_action(0)
     time.sleep(0.35)
+    if skip:
+        walk.stage = "kit-skip-check"
+        d.wait(lambda: d.find(K2_REMINDER), "K2's Receive-stays-off line")
+        walk.press("Skip the check")
+        walk.press("Done")  # leaves K2, as after a made and checked page
+        walk.stage = "kit-pack"
+        packed = d.wait(
+            lambda: [o for o in d.find("", ("check box",)) if o.get_name() in ("Packed", "Sealed")],
+            "the Packed or Sealed box",
+        )
+        assert packed[min(row, len(packed) - 1)].do_action(0)
+        time.sleep(0.35)
+        return strings
     for text in strings:
         field = d.wait(
             lambda: d.find("Scan a code from your photo or print", ("entry",)),
@@ -431,7 +542,7 @@ def kit_steps(walk, work, row=0):
     return strings
 
 
-def creation(walk, core, expected):
+def creation(walk, core, expected, skip=False):
     """RW-2: the delivered wallet is imported by itself and the Open walk starts. Seed B is
     loaded and registered, its device fingerprint and first address are confirmed, then Seed C
     is skipped; Receive then shows no limit note (architect Q4)."""
@@ -439,10 +550,13 @@ def creation(walk, core, expected):
     walk.stage = "accept-handback"
     walk.d.tool("windowraise", walk.d.window)
     d = walk.d
-    strings = kit_steps(walk, walk.d.work)
+    strings = kit_steps(walk, walk.d.work, skip=skip)
     # The wallet restore page's strings are the restore walks' only input (R3, H3): no creator sheet.
     (walk.d.work / "kit-page.txt").write_text("\n".join(strings) + "\n")
     d.kits_continue()
+    if skip:
+        walk.stage = "kit-skip-e18"
+        d.wait(lambda: d.find(E18_LINE), "E18's line on A9")
 
     def first(label):
         # Both seed rows offer "Load and register": the first row is Seed B.
@@ -505,7 +619,15 @@ def creation(walk, core, expected):
             break
     walk.stage = "open-created-wallet"
     for _ in range(12):
-        if walk.buttons("Receive"):
+        if skip:
+            receive = [o for o in d.find("Receive", ("button",)) if o.get_name() == "Receive"]
+            if receive and not walk.buttons("Open your Refugium"):
+                # E18, R-28: a skipped check does not count and Packed does not make it count.
+                enabled = d.atspi.StateType.ENABLED
+                assert not receive[-1].get_state_set().contains(enabled), "Receive is on after a skipped check"
+                d.wait(lambda: d.find(E18_LINE), "E18's line on the wallet page")
+                return None
+        elif walk.buttons("Receive"):
             walk.stage = "receive"
             got = walk.receive()
             assert not shown("Only the first address is shown"), "Receive still shows a limit note"
@@ -524,6 +646,19 @@ def creation(walk, core, expected):
                 raise RuntimeError("No forward wallet action")
             walk.press(forward[0])
     raise RuntimeError("Creation did not reach Receive")
+
+
+def skip_check_journey(window, work):
+    """T3's second creation run: "Skip the check" leaves Receive off with E18's line (R-28)."""
+    with node(work / "issuer-chain") as core:
+        walk = Walk(window, "skip-check")
+        try:
+            creation(walk, core, oracle(work, core), skip=True)
+        except Exception:
+            traceback.print_exc()
+            report("skip-check", "FAIL", walk.stage)
+            raise
+        report("skip-check", "PASS", "receive-off")
 
 
 def report(case, result, stage):
@@ -739,6 +874,12 @@ def journeys(window, work, binaries, xvfb, xd, mature=False):
             stage = "recover-photo"
             try:
                 kit(case, work, binaries, case_dir / "public-kit", mature)
+                # R5's inputs, both public: the walked seat's fingerprint (heir seat @1, owner
+                # seat @0) and the oracle's first address. No seed or page enters the sandbox.
+                (case_dir / "device-fingerprint").write_text(
+                    seat_fingerprints(work)["1" if case == "spending" else "0"]
+                )
+                (case_dir / "expected-address").write_text(expected)
                 stage = "restore-window"
                 # Hide all original photos, files and GUI/node state from the restored wallet.
                 # Each new user journey starts with only its optical public transfer.

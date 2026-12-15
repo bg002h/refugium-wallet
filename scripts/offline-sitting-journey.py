@@ -648,7 +648,7 @@ def note_best_effort():
     print(f"NOTE PTY sitting ran --best-effort-memory (RLIMIT_MEMLOCK {shown})", flush=True)
 
 
-def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=False):
+def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=False, skip_check=False):
     env = dict(os.environ, REFUGIUM_OFFLINE_JOURNEY=str(work), REFUGIUM_JOURNEY_LAYOUT="brian-liz")
     driver = ["cargo", "nextest", "run", "--locked", "-p", "refugium-view", "--test", "w2_sitting",
               "--run-ignored", "only", "-E", "test(offline_sitting_journey)"]
@@ -696,6 +696,12 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     (work / "offline-comparison.txt").write_text(walk.identity[1])
     walk.kit_files(work)
     assert list(work.glob("refugium-result-*.json"))
+    if skip_check:
+        from visible_wallet_journey import skip_check_journey
+
+        # The second creation run (T3): "Skip the check" leaves Receive off with E18's line.
+        skip_check_journey(window, work)
+        return
     if visible_wallet or mature:
         from visible_wallet_journey import journeys
 
@@ -890,6 +896,8 @@ if __name__ == "__main__":
                        help="Follow creation and two optical restores into Receive and test the heir on the GUI payment.")
     modes.add_argument("--visible-wallet-mature", action="store_true",
                        help="Run the visible-wallet journey on a private regtest chain to the heir's lock and test both holders' signed GUI payment.")
+    modes.add_argument("--skip-check", action="store_true",
+                       help="The second creation run of --visible-wallet (started by it, in a fresh process): press Skip the check and test that Receive stays off.")
     parser.add_argument("--drill-dir", type=Path,
                         help="ab, issue root|independent: where the Rust case writes its kits.")
     parser.add_argument("--layout", dest="issue_layout", choices=["root", "independent", "example"],
@@ -917,4 +925,10 @@ if __name__ == "__main__":
             ExitStack() as cleanup,
         ):
             run_brian_liz(Path(tmp), args.binaries.resolve(), cleanup, args.spend_kits,
-                          args.visible_wallet, args.visible_wallet_mature)
+                          args.visible_wallet or args.skip_check, args.visible_wallet_mature,
+                          skip_check=args.skip_check)
+        if args.visible_wallet:
+            # The signet journey only: a second creation run presses "Skip the check". It runs in a
+            # fresh process (a second Desktop in this one sees no AT-SPI controls).
+            sp.run([os.sys.executable, __file__, str(args.binaries.resolve()), "brian-liz", "--gui",
+                    "--skip-check"], check=True)

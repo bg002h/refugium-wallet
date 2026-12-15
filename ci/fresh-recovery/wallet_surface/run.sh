@@ -150,7 +150,7 @@ visible_wallet_journey() {
     REFUGIUM_JOURNEY_EXEC_TMP="$bin" python3 -u "$wallet/scripts/offline-sitting-journey.py" \
         "$bin" brian-liz --gui "$flag" >"$log" 2>&1 || rc=$?
     # Only fixed stage identifiers reach CI. Raw accessibility and QR output stays in RAM.
-    grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir) [a-z-]+' "$log" || true
+    grep -Ex '(PASS|FAIL) visible-wallet (creation|watch-only|spending|heir|skip-check) [a-z-]+' "$log" || true
     grep -Ex 'EVIDENCE visible-wallet-mature (spending|heir) txid=[0-9a-f]{64} locktime=[0-9]+ witness-items=[0-9]+ testmempoolaccept-allowed=true broadcast=none' "$log" || true
     if ((rc)); then
         # Show only allowlisted script names and numeric traceback locations.
