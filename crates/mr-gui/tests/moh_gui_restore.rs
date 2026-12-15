@@ -944,11 +944,7 @@ fn setup_records(r: &Rig, tag: &str) -> Option<Vec<refugium_view::saveload::form
     let copy = r.dir.join(format!("copy-{tag}.refugium"));
     std::fs::copy(saved_file(&r.dir), &copy).unwrap();
     let file = OpenFile::open(&services_in(&r.dir), &copy, Password::new("")).expect("opens");
-    let item = file
-        .body()
-        .items
-        .iter()
-        .find(|i| i.kind == 3)?;
+    let item = file.body().items.iter().find(|i| i.kind == 3)?;
     Some(item.records.clone())
 }
 
