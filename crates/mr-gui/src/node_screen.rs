@@ -12,8 +12,9 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use refugium_node::checks::{self, ConnectOutcome};
-use refugium_node::cookie;
+use refugium_node::cookie::{self, CookieEnv, Os};
 use refugium_node::core::Core;
+use refugium_node::discover::{self, Candidate, Discovery, Host};
 use refugium_node::job::JobKind;
 use refugium_node::node::{Network, Node, NodeState, NodeValues, SystemClock, Ticket};
 use refugium_node::remembered::PathStore;
@@ -47,6 +48,12 @@ struct NodeCtl {
     store: Option<Box<dyn PathStore>>,
     tx: Sender<ConnectOutcome>,
     rx: Receiver<ConnectOutcome>,
+    /// What discovery reads of the computer (R2); none for a test's node.
+    host: Option<Box<dyn Host>>,
+    /// Told the search's result, on the UI thread.
+    discovery_done: Option<Box<dyn FnOnce(Discovery)>>,
+    discovery_tx: Sender<Discovery>,
+    discovery_rx: Receiver<Discovery>,
 }
 
 type Shared = Rc<RefCell<NodeCtl>>;
@@ -88,6 +95,88 @@ impl NodeHandle {
         }
     }
 
+    /// What R2's discovery reads of this computer (the app sets the real one for a real node;
+    /// without one no search runs).
+    pub fn set_discovery_host(&self, host: Box<dyn Host>) {
+        self.ctl.borrow_mut().host = Some(host);
+    }
+
+    /// Search this computer for nodes (R2): the candidates are gathered here, each is tried on a
+    /// worker thread with today's checks and the genesis check, and `done` is told the result on
+    /// the UI thread. Gives `false`, and never calls `done`, when no discovery host is set or the
+    /// worker could not start.
+    pub fn discover(&self, done: Box<dyn FnOnce(Discovery)>) -> bool {
+        let Some(app) = self.app.upgrade() else {
+            return false;
+        };
+        let (cores, candidates, network, tx) = {
+            let mut guard = self.ctl.borrow_mut();
+            let ctl = &mut *guard;
+            let Some(host) = ctl.host.as_deref() else {
+                return false;
+            };
+            let network = ctl.node.network();
+            let candidates: Vec<Candidate> = discover::gather(
+                network,
+                ctl.node.remembered(),
+                Os::this(),
+                &CookieEnv::this(),
+                &|p| p.exists(),
+                host,
+            );
+            let cores: Vec<(Candidate, Box<dyn Core + Send>)> = candidates
+                .iter()
+                .map(|c| {
+                    let values = NodeValues {
+                        port: c.port,
+                        cookie_file: c.cookie_file.clone(),
+                        connect_cookie: None,
+                    };
+                    (c.clone(), (ctl.factory)(&values))
+                })
+                .collect();
+            (cores, candidates, network, ctl.discovery_tx.clone())
+        };
+        let weak = app.as_weak();
+        let spawned = worker::spawn_blocking(
+            move || {
+                let pool = std::sync::Mutex::new(cores);
+                let make = move |v: &NodeValues| -> Box<dyn Core + Send> {
+                    let mut pool = pool.lock().unwrap_or_else(|e| e.into_inner());
+                    match pool
+                        .iter()
+                        .position(|(c, _)| c.cookie_file == v.cookie_file && c.port == v.port)
+                    {
+                        Some(i) => pool.swap_remove(i).1,
+                        None => Box::new(Gone),
+                    }
+                };
+                let d = discover::discover(network, &candidates, &make, &SystemClock);
+                let _ = tx.send(d);
+            },
+            move |()| {
+                if let Some(app) = weak.upgrade() {
+                    app.global::<NodeBridge>().invoke_discovery_ended();
+                }
+            },
+        );
+        match spawned {
+            Ok(()) => {
+                self.ctl.borrow_mut().discovery_done = Some(done);
+                true
+            }
+            Err(e) => {
+                diag!("Discovery not started: {e:?}");
+                false
+            }
+        }
+    }
+
+    /// Write the remembered cookie files (a node adopted by discovery moved its path to the top).
+    pub fn persist_remembered(&self) {
+        save_remembered(&self.ctl.borrow());
+    }
+
     /// Call `f` after every change of the node.
     pub fn on_change(&self, f: Rc<dyn Fn()>) {
         self.ctl.borrow_mut().listeners.push(f);
@@ -118,6 +207,36 @@ fn save_remembered(ctl: &NodeCtl) {
     }
 }
 
+/// A Core that answers nothing: for a candidate the pool no longer holds.
+struct Gone;
+
+impl Core for Gone {
+    fn read_cookie(
+        &mut self,
+    ) -> Result<refugium_node::cookie::Cookie, refugium_node::core::Failure> {
+        Err(refugium_node::core::Failure::CookieMissing)
+    }
+    fn call(
+        &mut self,
+        _wallet: Option<&str>,
+        _method: refugium_node::core::Method,
+        _params: Vec<refugium_node::core::Value>,
+    ) -> refugium_node::core::CallResult {
+        Err(refugium_node::core::Failure::CookieMissing)
+    }
+    fn call_named(
+        &mut self,
+        _wallet: Option<&str>,
+        _method: refugium_node::core::Method,
+        _params: refugium_node::core::Map<String, refugium_node::core::Value>,
+    ) -> refugium_node::core::CallResult {
+        Err(refugium_node::core::Failure::CookieMissing)
+    }
+    fn check_cookie(&mut self) -> Result<(), refugium_node::core::Failure> {
+        Err(refugium_node::core::Failure::CookieMissing)
+    }
+}
+
 fn other_network(network: Network) -> Network {
     if network == Network::testnet4() {
         Network::signet()
@@ -145,6 +264,7 @@ pub(crate) fn install_network_launcher(app: &AppWindow, renderer: crate::launche
 /// Install the Node screen's controller on the window. Makes no call.
 pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> NodeHandle {
     let (tx, rx) = channel();
+    let (discovery_tx, discovery_rx) = channel();
     let ctl: Shared = Rc::new(RefCell::new(NodeCtl {
         node: Node::new(Network::session(), resolve_default(&[])),
         factory,
@@ -155,6 +275,10 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
         store: None,
         tx,
         rx,
+        host: None,
+        discovery_done: None,
+        discovery_tx,
+        discovery_rx,
     }));
     let bridge = app.global::<NodeBridge>();
     let network = Network::session();
@@ -165,6 +289,20 @@ pub fn install(app: &AppWindow, view: &SharedView, factory: NodeFactory) -> Node
     bridge.on_connect(move || {
         if let Some(app) = w.upgrade() {
             start(&c, &app, false);
+        }
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    bridge.on_discovery_ended(move || {
+        let (done, results): (_, Vec<Discovery>) = {
+            let mut ctl = c.borrow_mut();
+            let results = ctl.discovery_rx.try_iter().collect();
+            (ctl.discovery_done.take(), results)
+        };
+        let _ = &w;
+        if let Some(done) = done
+            && let Some(d) = results.into_iter().next_back()
+        {
+            done(d);
         }
     });
     let (c, w) = (ctl.clone(), app.as_weak());

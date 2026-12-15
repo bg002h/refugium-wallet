@@ -27,6 +27,17 @@ serde_json = { version = "1.0.151", features = ["raw_value"] }
 # Open the selected cookie without waiting for another process on a FIFO.
 libc = "0.2"
 
+[target.'cfg(windows)'.dependencies]
+# R2's process reader (MOH item 19): own-user processes and their command lines. The 0.60 line
+# is already in Cargo.lock.
+windows-sys = { version = "0.60.2", features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+] }
+
 [features]
 # PMD-1: the Regtest network value, for the regtest rows only. No Cargo.toml
 # enables it; only scripts/regtest.sh does, on its command line.

@@ -15,7 +15,7 @@ use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
-use refugium_node::node::{Node, SystemClock};
+use refugium_node::node::{Node, NodeState, SystemClock};
 use refugium_view::create::warnings::warning_lines;
 use refugium_view::create::{Gate, RailStatus};
 use refugium_view::mr_panel::{LegendContext, Panel};
@@ -281,6 +281,28 @@ pub fn install(
             ctl.node.with_ref(|n| model.open(n));
         }
         redraw(&w, &c);
+        search_nodes(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_try_again(move || search_nodes(&w, &c));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_select(move |i| {
+        if let Ok(i) = usize::try_from(i) {
+            c.borrow_mut().model.r2_select(i);
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_r2_connect(move || {
+        let node = c.borrow().node.clone();
+        {
+            let mut guard = c.borrow_mut();
+            let model = &mut guard.model;
+            node.with(|n, _| model.r2_connect(n));
+        }
+        node.persist_remembered();
+        node.changed();
+        redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_open_step(move |n| {
@@ -400,6 +422,29 @@ pub fn install(
 fn editable(c: &Shared) -> bool {
     let ctl = c.borrow();
     ctl.node.with_ref(|n| ctl.model.inputs_gate(n).enabled)
+}
+
+/// R2: search this computer for nodes while the node is not connected ("At start-up and when R2
+/// opens"; "Try again" repeats it). Nothing happens without a discovery host (a test's node).
+fn search_nodes(w: &slint::Weak<AppWindow>, c: &Shared) {
+    let node = c.borrow().node.clone();
+    if node.with_ref(|n| n.state() == &NodeState::Synced) {
+        return;
+    }
+    let (c2, w2, node2) = (c.clone(), w.clone(), node.clone());
+    node.discover(Box::new(move |d| {
+        {
+            let mut guard = c2.borrow_mut();
+            let model = &mut guard.model;
+            node2.with(|n, _| {
+                let network = n.network();
+                model.apply_discovery(n, network, d);
+            });
+        }
+        node2.persist_remembered();
+        node2.changed();
+        redraw(&w2, &c2);
+    }));
 }
 
 fn redraw(w: &slint::Weak<AppWindow>, c: &Shared) {
@@ -774,6 +819,24 @@ fn draw(app: &AppWindow, c: &Shared) {
             .collect();
         b.set_rail(ModelRc::new(VecModel::from(rail)));
         b.set_step(i32::from(m.current_step()));
+        match m.r2_page(node) {
+            refugium_view::restore::r2::R2Page::List { instruction, rows } => {
+                b.set_r2_instruction(instruction.into());
+                b.set_r2_selected(rows.iter().position(|r| r.selected).map_or(0, |i| i as i32));
+                b.set_r2_rows(strings(
+                    &rows.into_iter().map(|r| r.label).collect::<Vec<_>>(),
+                ));
+                b.set_r2_lines(strings::<&str>(&[]));
+            }
+            refugium_view::restore::r2::R2Page::Form { lines } => {
+                b.set_r2_rows(strings::<&str>(&[]));
+                b.set_r2_lines(strings(&lines));
+            }
+            refugium_view::restore::r2::R2Page::Connected => {
+                b.set_r2_rows(strings::<&str>(&[]));
+                b.set_r2_lines(strings::<&str>(&[]));
+            }
+        }
         b.set_kicker(refugium_view::restore::texts::kicker(m.current_step()).into());
         b.set_kicker_spoken(refugium_view::restore::texts::kicker_spoken(m.current_step()).into());
         let inputs = m.inputs_gate(node);

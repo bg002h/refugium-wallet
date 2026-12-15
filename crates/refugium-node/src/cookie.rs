@@ -208,7 +208,7 @@ fn default_for_chain(
 }
 
 /// This OS's cookie paths, in the order the default tries them.
-fn system_paths(os: Os, env: &CookieEnv, chain: &str) -> Vec<PathBuf> {
+pub(crate) fn system_paths(os: Os, env: &CookieEnv, chain: &str) -> Vec<PathBuf> {
     let home = env.home.clone().unwrap_or_default();
     match os {
         Os::Linux => vec![home.join(".bitcoin").join(chain).join(".cookie")],

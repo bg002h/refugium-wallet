@@ -371,6 +371,11 @@ impl Node {
         }
     }
 
+    /// The network this node's session uses.
+    pub fn network(&self) -> Network {
+        self.network
+    }
+
     /// Once, at start, before the start-up try: the remembered cookie files,
     /// most recent first. The Cookie file field, when the holder has not
     /// edited it, shows the default `resolve` gives with them.
@@ -713,10 +718,14 @@ impl Node {
     /// them and the Connect ends as if the holder had pressed Connect.
     pub fn adopt_discovered(
         &mut self,
-        _candidate: &crate::discover::Candidate,
-        _out: ConnectOutcome,
+        candidate: &crate::discover::Candidate,
+        out: ConnectOutcome,
     ) -> Result<AfterConnect, Refusal> {
-        todo!("W11 GREEN")
+        self.edit_port(&candidate.port.to_string());
+        self.edit_cookie_file(&candidate.cookie_file.display().to_string());
+        let path = candidate.cookie_file.clone();
+        let ticket = self.begin_connect(&move || path.clone())?;
+        Ok(self.finish_connect(ticket, out))
     }
 
     /// One whole Connect, on the calling thread (`make` gives its Core).

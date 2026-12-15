@@ -5,9 +5,9 @@
 use std::path::PathBuf;
 
 use refugium_node::discover::{Discovery, Found};
-use refugium_node::node::{Network, Node};
+use refugium_node::node::{Network, Node, NodeState};
 
-use super::RestoreModel;
+use super::{RestoreModel, texts};
 
 /// One row of R2's list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,30 +47,85 @@ pub(super) struct R2State {
 
 impl RestoreModel {
     /// A search ended: one synced node is connected and R2 is passed by; one
-    /// unsynced node is connected and R2 stays; several are listed; none
-    /// shows the form with its two lines.
-    pub fn apply_discovery(
-        &mut self,
-        _node: &mut Node,
-        _network: Network,
-        _discovery: Discovery,
-    ) {
-        todo!("W11 GREEN")
+    /// unsynced node is connected and R2 stays (today's syncing line); several
+    /// are listed; none shows the form with its two lines.
+    pub fn apply_discovery(&mut self, node: &mut Node, network: Network, discovery: Discovery) {
+        self.r2 = R2State::default();
+        match discovery {
+            Discovery::None => {
+                self.r2.none_for = Some(network.chain().to_owned());
+            }
+            Discovery::One(found) => {
+                if adopt(node, &found) {
+                    self.open(node);
+                }
+            }
+            Discovery::Unsynced(found) => {
+                adopt(node, &found);
+            }
+            Discovery::Several(found) => {
+                self.r2.found = found;
+            }
+        }
     }
 
     /// What R2 shows.
-    pub fn r2_page(&self, _node: &Node) -> R2Page {
-        todo!("W11 GREEN")
+    pub fn r2_page(&self, node: &Node) -> R2Page {
+        if !self.r2.found.is_empty() {
+            return R2Page::List {
+                instruction: texts::R2_SEVERAL_INSTRUCTION,
+                rows: self
+                    .r2
+                    .found
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| R2Row {
+                        label: f.candidate.label(),
+                        selected: i == self.r2.selected,
+                    })
+                    .collect(),
+            };
+        }
+        if node.state() == &NodeState::Synced {
+            return R2Page::Connected;
+        }
+        R2Page::Form {
+            lines: self
+                .r2
+                .none_for
+                .as_deref()
+                .map(|chain| {
+                    vec![
+                        texts::r2_none_line(chain),
+                        texts::R2_NONE_INSTRUCTION.to_owned(),
+                    ]
+                })
+                .unwrap_or_default(),
+        }
     }
 
-    /// The holder chose row `i`.
-    pub fn r2_select(&mut self, _i: usize) {
-        todo!("W11 GREEN")
+    /// The holder chose row `i` (an index past the list changes nothing).
+    pub fn r2_select(&mut self, i: usize) {
+        if i < self.r2.found.len() {
+            self.r2.selected = i;
+        }
     }
 
-    /// "Connect" on the list: the chosen node is connected and R2 is passed by
-    /// when it is synced.
-    pub fn r2_connect(&mut self, _node: &mut Node) -> Option<PathBuf> {
-        todo!("W11 GREEN")
+    /// "Connect" on the list: the chosen node is connected, and R2 is passed by
+    /// when it is synced. Gives the chosen cookie file.
+    pub fn r2_connect(&mut self, node: &mut Node) -> Option<PathBuf> {
+        let found = self.r2.found.get(self.r2.selected)?.clone();
+        self.r2 = R2State::default();
+        if adopt(node, &found) {
+            self.open(node);
+        }
+        Some(found.candidate.cookie_file)
     }
+}
+
+/// The node takes the candidate and its Connect; whether it is now synced.
+fn adopt(node: &mut Node, found: &Found) -> bool {
+    node.adopt_discovered(&found.candidate, found.outcome.clone())
+        .is_ok()
+        && node.state() == &NodeState::Synced
 }

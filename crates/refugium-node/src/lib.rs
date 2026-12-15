@@ -25,5 +25,6 @@ pub mod fake;
 pub mod http;
 pub mod job;
 pub mod node;
+pub mod procs;
 pub mod remembered;
 pub mod reply;

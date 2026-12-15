@@ -90,7 +90,12 @@ fn good() -> Fake {
 #[test]
 fn moh_r2_connects_alone_lists_several_drops_other_chain() {
     let net = Network::signet();
-    let (a, b, c, d) = (cand("/a", 38332), cand("/b", 38333), cand("/c", 38334), cand("/d", 38335));
+    let (a, b, c, d) = (
+        cand("/a", 38332),
+        cand("/b", 38333),
+        cand("/c", 38334),
+        cand("/d", 38335),
+    );
 
     // One synced node: connected alone, R2 passed by, the rail shows Node done.
     let make = fleet(&[(&a, good())]);
@@ -128,7 +133,12 @@ fn moh_r2_connects_alone_lists_several_drops_other_chain() {
         ),
         (&d, good()),
     ]);
-    let found = discover::discover(net, &[a.clone(), b.clone(), c.clone(), d.clone()], &*make, &FixedClock);
+    let found = discover::discover(
+        net,
+        &[a.clone(), b.clone(), c.clone(), d.clone()],
+        &*make,
+        &FixedClock,
+    );
     let Discovery::One(one) = &found else {
         panic!("{found:?}");
     };

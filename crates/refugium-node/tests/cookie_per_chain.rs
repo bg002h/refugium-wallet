@@ -54,11 +54,16 @@ fn per_chain_cookie_paths() {
     );
     // MOH W11 (T21): these two sources stay R2's candidate sources 1 and 2, in that order.
     let rem = [PathBuf::from("/r/signet/.cookie")];
-    let both = |p: &Path| p == Path::new("/r/signet/.cookie") || p == Path::new("/h/.bitcoin/signet/.cookie");
+    let both = |p: &Path| {
+        p == Path::new("/r/signet/.cookie") || p == Path::new("/h/.bitcoin/signet/.cookie")
+    };
     let got = discover::gather(Network::signet(), &rem, Os::Linux, &env, &both, &NoHost);
     let cookies: Vec<&Path> = got.iter().map(|c| c.cookie_file.as_path()).collect();
     assert_eq!(
         cookies,
-        [Path::new("/r/signet/.cookie"), Path::new("/h/.bitcoin/signet/.cookie")]
+        [
+            Path::new("/r/signet/.cookie"),
+            Path::new("/h/.bitcoin/signet/.cookie")
+        ]
     );
 }

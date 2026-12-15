@@ -49,7 +49,8 @@ fn moh_r2_candidates_from_processes_and_conf() {
     // A top-level rpcport applies to mainnet only; [signet]'s applies here.
     files.insert(
         PathBuf::from("/c/a.conf"),
-        "# a comment\nrpcport=1\ndatadir=/e\n[main]\nrpcport=2\n[signet]\nrpcport=38339\n".to_owned(),
+        "# a comment\nrpcport=1\ndatadir=/e\n[main]\nrpcport=2\n[signet]\nrpcport=38339\n"
+            .to_owned(),
     );
     // The `signet.` prefix form.
     files.insert(
@@ -69,13 +70,23 @@ fn moh_r2_candidates_from_processes_and_conf() {
             own(&["/usr/bin/bitcoind", "-signet", "-conf=/c/a.conf"]),
             own(&["bitcoin-qt", "-signet", "-conf=/c/b.conf", "-datadir=/f"]),
             own(&["bitcoin-node", "-signet", "-conf=/c/c.conf", "-datadir=/i"]),
-            own(&["bitcoind", "-signet", "-datadir=/j", "-rpcport=38400", "-rpccookiefile=/k/c2"]),
+            own(&[
+                "bitcoind",
+                "-signet",
+                "-datadir=/j",
+                "-rpcport=38400",
+                "-rpccookiefile=/k/c2",
+            ]),
             own(&["bitcoind", "-signet", "-datadir=/g"]),
             own(&["bitcoind", "-signet"]),
             // Another user's process is skipped.
             Proc {
                 own_user: false,
-                cmdline: Some(vec!["bitcoind".into(), "-signet".into(), "-datadir=/other".into()]),
+                cmdline: Some(vec![
+                    "bitcoind".into(),
+                    "-signet".into(),
+                    "-datadir=/other".into(),
+                ]),
             },
             // An unreadable command line is skipped, and the search goes on.
             Proc {

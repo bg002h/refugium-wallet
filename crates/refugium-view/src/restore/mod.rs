@@ -357,6 +357,8 @@ impl RestoreModel {
     /// Restore is opened: at step 1 (Node), skipped when the node is Synced
     /// (§12.1's step table).
     pub fn open(&mut self, node: &Node) {
+        // A new opening searches again (MOH R2).
+        self.r2 = r2::R2State::default();
         self.current = if node.state() == &NodeState::Synced {
             2
         } else {
