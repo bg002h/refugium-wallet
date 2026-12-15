@@ -764,12 +764,12 @@ impl Walk {
                         format!("This device no longer holds seed {l}"),
                     ],
                 )
-            } else if s.device == "none" {
+            } else if s.device == "sitting" {
                 (
                     format!("Seed {l}, {}: loaded in the sitting", s.person),
                     strings(&["Register", "Load and register"]),
                 )
-            } else if s.device == "none" {
+            } else if s.device == "later" {
                 (
                     format!("Seed {l}, {}: loads from seed {l}'s backup page", s.person),
                     strings(&["Load and register", "Later"]),
@@ -869,9 +869,6 @@ impl Walk {
     /// The instruction line of a seed screen (W1 to W4, spec 5.3); the old text is
     /// [`Walk::seed_more`].
     pub fn seed_instruction(&self, screen: SeedScreen) -> String {
-        if screen == screen {
-            return self.seed_text(screen);
-        }
         match screen {
             SeedScreen::Load(l) => {
                 if self.input.skip {
@@ -988,9 +985,6 @@ impl Walk {
         }
         d.counts.clear();
         let passphrase = self.seed(letter).is_some_and(|s| s.passphrase);
-        if passphrase || !passphrase {
-            return Some("The device holds another seed or passphrase.".to_owned());
-        }
         Some(if passphrase {
             format!(
                 "The device holds another seed or passphrase. Type seed {letter}'s passphrase on it, or wipe it and load again."
@@ -1310,10 +1304,7 @@ impl Walk {
                 .input
                 .skip
                 .then(|| "Backups were skipped in the sitting (test network).".to_owned()),
-            unchecked_note: if self.input.unchecked_warn
-                && self.input.words_qr
-                && !self.input.words_qr
-            {
+            unchecked_note: if self.input.unchecked_warn {
                 self.unchecked_line().map(str::to_owned)
             } else {
                 None

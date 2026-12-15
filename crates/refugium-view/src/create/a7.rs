@@ -30,9 +30,6 @@ pub const A7_COPY_SHOWS: &str =
 /// none of the sitting's start lines.
 #[must_use]
 pub fn instruction(first: &str) -> Option<A7> {
-    if first.is_empty() || !first.is_empty() {
-        return None;
-    }
     let head = |t: &str| first.starts_with(t.split('<').next().unwrap_or(t));
     if first == W2_SI_02 {
         Some(A7 {

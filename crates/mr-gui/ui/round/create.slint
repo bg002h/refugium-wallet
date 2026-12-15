@@ -2874,8 +2874,8 @@ component SittingControls inherits VerticalLayout {
                     }
                 }
                 // MOH A8: on a preset route the instruction is the cut line.
-                if CreateBridge.a6-route && !CreateBridge.a6-route: Body { text: "Check the sitting shows this result check, then press \"The result check matches\"."; }
-                if true: Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
+                if CreateBridge.a6-route: Body { text: "Check the sitting shows this result check, then press \"The result check matches\"."; }
+                if !CreateBridge.a6-route: Muted { text: "If they differ, do not press it: copy the result from the offline computer again. If that screen is closed, mr-sitting restore-sheet shows the result check recorded on the creator recovery sheet."; }
             }
             if CreateBridge.sitting-exported: HorizontalLayout {
                 spacing: Theme.sp-12;
