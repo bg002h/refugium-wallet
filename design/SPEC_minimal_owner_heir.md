@@ -814,13 +814,16 @@ page and on step 6. "Continue" (to A9) is always shown. Brian: "I need to be rem
 
 > Instruction: Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.
 
-**A10, rewalk 1 (Brian 2026-12-15, W-A9-1, W-FIT-1).** A10 is the first screen after A8 (checked on the real binary at
-1280x720); its first instruction line names the one next action; Step 6 (A9) likewise. Every page and modal fits a 1280x720
+**A10, rewalk 1 (Brian 2026-12-15, W-A9-1, W-FIT-1).** A10 is the first screen after A8 (checked in the GUI harness on the real AppWindow; the
+real-binary drive at 1280x720 is owed); its first instruction line names the one next action; Step 6 (A9) likewise. Every page and modal fits a 1280x720
 window with every button reachable without resizing (W-FIT-1; Brian: "It needs to be able to fit on a standard size
 monitor"). **Owner-heir dashboard (W-DASH-1, Brian):** the owner-heir dashboard has no "Map cards", "Register" or "Guided"
 buttons (Register's job is A9's rows; heir registration in Spend is a separate follow-up); other presets are unchanged.
 **Receive (W-RCV-1):** while "Receive" is disabled (E18), the line beside it and a tooltip on the button read "Receive turns
-on when one kit's wallet restore page is made and checked. Open Kits.", and a "Kits" button sits beside it.
+on when one kit's wallet restore page is made and checked. Open Kits.", and a "Kits" button sits beside it. The line and the button
+are for a wallet this window's Create holds; on a wallet opened from its saved file the line reads "Receive turns on when one kit's
+wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits." and there is no button (Kits would
+start a new Create there; review walkfix1 s1 I2). The tooltip shows when the pointer is on the disabled button (s1 I3).
 
 **Rows.** Acted on: one row per kit: `<kit>: <copy>, <copy>, and its wallet restore page.` where `<copy>` is `<what>'s <form>
 (<status>)`, e.g. "Owner's kit: root 1's backup page (checked), and its wallet restore page."; a public-only kit reads `<kit>:
@@ -1559,7 +1562,10 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | W-A8-1 (rewalk 1) | R-71 `moh_w_a8_1_result_check_shown_on_every_import` | an imported result shows its 16-hex result check and "The result check matches", also when it came from this machine |
 | W-A9-1 (rewalk 1) | R-72 `moh_w_a9_1_kits_open_first_with_one_instruction` | after A8 the Kits page is showing; its first line names one next action; step 6's likewise |
 | W-DASH-1 (rewalk 1) | R-73 `moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided` | the owner-heir dashboard has none of the three buttons; another preset's dashboard still has them |
-| W-RCV-1 (rewalk 1) | R-74 `moh_w_rcv_1_receive_off_says_what_to_do` | the line beside the disabled Receive and its tooltip read the W-RCV-1 text, and a Kits button opens Kits |
+| W-RCV-1 (rewalk 1) | R-74 `moh_w_rcv_1_receive_off_says_what_to_do` | the line beside the disabled Receive and its tooltip read the W-RCV-1 text, and a Kits button opens the Kits page (kits_open), on a wallet this window's Create just made |
+| W-RCV-1 fold (rewalk 1) | R-75 `moh_w_dash_1_held_owner_heir_wallet_is_owner_heir`, R-76 `moh_w_dash_1_finished_owner_heir_create_opens_a_one_view_dashboard` | a held owner-heir wallet is an owner-heir wallet, and the dashboard an owner-heir Create finished to Watching opens has one view (review walkfix1 s1 I1, s2 I1) |
+| W-RCV-1 fold (rewalk 1) | R-77 `moh_w_rcv_1_saved_wallet_names_the_path_and_has_no_kits_button`, R-78 `moh_w_rcv_1_saved_work_path_reaches_kits`, R-79 `moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits` | a wallet opened from its saved file shows the saved-work line and no Kits button; the way that line names reaches the Kits page; the busy gate fails closed with the neutral line (s1 I2, M2) |
+| W-RCV-1 fold (rewalk 1) | R-80 `moh_w_rcv_1_tooltip_shows_when_the_pointer_is_on_the_disabled_receive`, R-81 `moh_w_rcv_1_enabled_receive_still_takes_a_pointer_click` | the pointer on the disabled Receive shows the tip (dashboard header and wallet page); an enabled Receive still takes a click (s1 I3) |
 | W-RAND-1 (rewalk 1) | M-41 `moh_w_rand_1_b4_shows_numbered_menu` | B4 shows the instruction and the 1-4 list; Enter is 1; `?` shows the option texts |
 | W-AFTERDICE-1 (rewalk 1) | M-42 `moh_w_afterdice_1_seed_rows_done_and_b6_says_what_happened` | every grown seed row is marked done (B too); B6's first line says what happened |
 | W-B6-1 (rewalk 1) | M-43 `moh_w_b6_1_one_enter_and_detail_behind_question_mark` | B6 shows the made-and-checked line and one Enter; the detail is behind `?`; a failed check keeps today's texts |

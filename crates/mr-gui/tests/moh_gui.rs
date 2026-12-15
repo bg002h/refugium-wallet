@@ -1386,7 +1386,7 @@ fn moh_receive_off_on_the_wallet_page_too() {
         "the wallet page's Receive is off ({})",
         first.line
     );
-    assert_eq!(first.line.as_str(), E18_RECEIVE_LINE);
+    assert_eq!(first.line.as_str(), E18_SAVED_LINE);
     b.invoke_show_address();
     pump(&app);
     assert!(
@@ -1448,7 +1448,7 @@ fn moh_receive_off_until_kit_page_checked() {
         refugium_view::balance::receive_gate(f.body(), &card)
     };
     let e17 = Some((false, E17.to_owned()));
-    let e18 = Some((true, E18_RECEIVE_LINE.to_owned()));
+    let e18 = Some((true, E18_SAVED_LINE.to_owned()));
     assert_eq!(gate("a", Some(status("not made", false))), e18);
     assert_eq!(gate("b", Some(status("made", false))), e18);
     assert_eq!(
@@ -1467,8 +1467,8 @@ fn moh_receive_off_until_kit_page_checked() {
     let app = crate::balance_behaviour::balance_with_status(status("not read back", true));
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled(), "Receive is off");
-    assert_eq!(b.get_header_receive_needs().as_str(), E18_RECEIVE_LINE);
-    assert!(common::shows_line(&app, E18_RECEIVE_LINE));
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
 }
 
 // ---- rewalk 1 (Brian 2026-12-15): MOH walk fixes ----
@@ -1800,16 +1800,13 @@ fn moh_w_dash_1_owner_heir_dashboard_has_no_map_register_guided() {
     assert_eq!(shown(&app), 4, "the other presets keep the four views");
 }
 
-/// R-74 (W-RCV-1, rewalk 1): while E18 holds Receive off, the line beside it (header and wallet
-/// page) and the button's own reason say what to do, and a "Kits" button sits beside it and opens
-/// the Kits page.
+/// R-74 (W-RCV-1, rewalk 1): while E18 holds Receive off on a wallet this window's Create just
+/// made, the line beside it (header and wallet page) and the button's own reason say what to do,
+/// and a "Kits" button sits beside it and opens the Kits page itself (review walkfix1 s1 I2).
+#[cfg(unix)]
 #[test]
 fn moh_w_rcv_1_receive_off_says_what_to_do() {
-    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
-        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
-         "packed": false, "mark": null, "marked": null}]}))
-    .unwrap();
-    let app = crate::balance_behaviour::balance_with_status(status);
+    let (app, _create, _restore, _guards) = crate::scp_create_finish::finished_owner_heir_dashboard();
     pump_hard(&app);
     let b = app.global::<mr_gui::ui::BalanceBridge>();
     assert!(!b.get_header_receive_enabled());
@@ -1837,6 +1834,135 @@ fn moh_w_rcv_1_receive_off_says_what_to_do() {
     by_label(&app, "Kits").invoke_accessible_default_action();
     pump_hard(&app);
     assert_eq!(app.global::<ShellBridge>().get_route(), Route::CreateSetup);
+    assert!(
+        app.global::<CreateBridge>().get_kits_open(),
+        "the Kits button opens the Kits page, not a new Create"
+    );
+}
+
+/// The line beside Receive on a wallet opened from its saved file (no Create of this window
+/// holds it): it names the way to a Kits page, and no "Kits" button is offered.
+const E18_SAVED_LINE: &str = "Receive turns on when one kit's wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits.";
+
+/// R-77 (W-RCV-1, review walkfix1 s1 I2): a wallet opened from its saved file shows the saved-work
+/// line and no "Kits" button (that button would start a new Create at step 1), on the dashboard
+/// and on the wallet page.
+#[test]
+fn moh_w_rcv_1_saved_wallet_names_the_path_and_has_no_kits_button() {
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    pump_hard(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled());
+    assert_eq!(b.get_header_receive_needs().as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
+    assert!(!b.get_receive_needs_kits());
+    assert!(!has_label(&app, "Kits"), "no Kits button on the dashboard");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    let first = app
+        .global::<ShellBridge>()
+        .get_wallet_controls()
+        .row_data(0)
+        .expect("controls");
+    assert_eq!(first.line.as_str(), E18_SAVED_LINE);
+    assert!(common::shows_line(&app, E18_SAVED_LINE));
+    assert!(!has_label(&app, "Kits"), "no Kits button on the wallet page");
+}
+
+/// R-79 (W-RCV-1, review walkfix1 s1 M2): when the Create handle is busy the gate fails closed
+/// with the neutral line, which names no Kits button (any wallet can meet it).
+#[test]
+fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
+    let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let card = ["any card".to_owned()];
+    let busy = create.with_model(&app, |_| create.receive_gate(&card));
+    let (off, line) = busy.expect("fails closed");
+    assert!(off, "Receive stays off");
+    assert!(!line.contains("Open Kits"), "{line}");
+    assert!(line.starts_with("No kit page is made and checked yet"), "{line}");
+}
+
+/// R-80 (W-RCV-1, review walkfix1 s1 I3): the pointer on the disabled Receive shows its tip, on
+/// the dashboard header and on the wallet page (the button's own touch area took the hover).
+#[test]
+fn moh_w_rcv_1_tooltip_shows_when_the_pointer_is_on_the_disabled_receive() {
+    use slint::platform::WindowEvent;
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    fit_1280x720(&app);
+    let tip = app
+        .global::<mr_gui::ui::BalanceBridge>()
+        .get_header_receive_needs()
+        .to_string();
+    let count = |app: &AppWindow| {
+        common::text_items(app.window())
+            .into_iter()
+            .filter(|t| t.text.as_str() == tip)
+            .count()
+    };
+    let hover = |app: &AppWindow, where_: &str| {
+        let before = count(app);
+        let (x, y, w, h) = buttons_of(app)
+            .into_iter()
+            .find(|b| b.0 == "Receive")
+            .map(|b| (b.1, b.2, b.3, b.4))
+            .unwrap_or_else(|| panic!("{where_}: no Receive button"));
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(x + w / 2.0, y + h / 2.0),
+        });
+        pump_hard(app);
+        let after = count(app);
+        app.window().dispatch_event(WindowEvent::PointerMoved {
+            position: slint::LogicalPosition::new(1.0, 1.0),
+        });
+        pump_hard(app);
+        assert!(after > before, "{where_}: the tip does not show on hover ({before} -> {after})");
+    };
+    hover(&app, "dashboard header");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump_hard(&app);
+    hover(&app, "wallet page");
+}
+
+/// R-81 (W-RCV-1 control for R-80): the pointer still presses an ENABLED Receive.
+#[test]
+fn moh_w_rcv_1_enabled_receive_still_takes_a_pointer_click() {
+    use slint::platform::{PointerEventButton, WindowEvent};
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "made and checked",
+         "packed": true, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    fit_1280x720(&app);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(b.get_header_receive_enabled(), "Receive is on");
+    let (_, x, y, w, h) = buttons_of(&app)
+        .into_iter()
+        .find(|b| b.0 == "Receive")
+        .expect("Receive");
+    let at = slint::LogicalPosition::new(x + w / 2.0, y + h / 2.0);
+    let before = (app.global::<ShellBridge>().get_route(), b.get_picker_open());
+    app.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    app.window().dispatch_event(WindowEvent::PointerPressed {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    app.window().dispatch_event(WindowEvent::PointerReleased {
+        position: at,
+        button: PointerEventButton::Left,
+    });
+    pump_hard(&app);
+    let after = (app.global::<ShellBridge>().get_route(), b.get_picker_open());
+    assert_ne!(before, after, "the click did nothing");
 }
 
 /// R-72 (W-A9-1, rewalk 1): after A8 the Kits page is showing, and its first instruction line

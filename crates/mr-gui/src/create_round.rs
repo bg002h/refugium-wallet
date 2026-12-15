@@ -231,7 +231,7 @@ impl CreateHandle {
     pub fn receive_gate(&self, card: &[String]) -> Option<(bool, String)> {
         let Ok(c) = self.ctl.try_borrow() else {
             // Busy: fail closed.
-            return Some((true, refugium_view::create::k2::E18_RECEIVE_LINE.to_owned()));
+            return Some((true, refugium_view::create::k2::E18_LINE.to_owned()));
         };
         if c.model.holds_card(card) {
             return c.model.receive_gate_for(card);

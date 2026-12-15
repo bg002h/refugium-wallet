@@ -1511,7 +1511,10 @@ fn refresh(app: &AppWindow, c: &Shared) {
                     .unwrap_or_default()
                     .into(),
             );
-            b.set_receive_needs_kits(matches!(gated, Some((true, _))));
+            // Only a wallet this window's Create holds gets the "Kits" button (review walkfix1 s1 I2).
+            b.set_receive_needs_kits(
+                matches!(&gated, Some((true, line)) if refugium_view::create::k2::line_offers_kits(line)),
+            );
             b.set_header_receive_needs(
                 gated
                     .as_ref()

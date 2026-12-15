@@ -3432,3 +3432,55 @@ pub(crate) fn a7_page(terminal: bool, mr_sitting: bool) -> (AppWindow, Box<dyn s
     let Rig { app, create, .. } = r;
     (app, Box::new((d, stubs, sf, create)))
 }
+
+/// R-78 (W-RCV-1, review walkfix1 s1 I2): the way the saved-work Receive line names reaches a
+/// Kits page: a preset wallet's saved file, opened in a fresh window with Open saved work, asks
+/// "Continue at <step>"; Continue shows Create's last step with a "Kits" button, and that
+/// opens the Kits page itself (not step 1 of a new Create). The file is a copy because a window
+/// of this process keeps the original's lock.
+#[test]
+fn moh_w_rcv_1_saved_work_path_reaches_kits() {
+    let (app, create, path0, _guards) = imported_preset();
+    let path = path0.with_file_name("copy.refugium");
+    std::fs::copy(&path0, &path).unwrap();
+    drop(app);
+    drop(create);
+    let r = rig();
+    r.create.set_api(Arc::new(refugium_view::create::RealApi));
+    common::by_label(&r.app, "Open saved work").invoke_accessible_default_action();
+    settle(&r.app);
+    let field = |l: &str| {
+        i_slint_backend_testing::ElementHandle::find_by_accessible_label(&r.app, l)
+            .find(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::TextInput))
+            .unwrap_or_else(|| panic!("no field {l:?}"))
+    };
+    field("Open from").set_accessible_value(path.display().to_string());
+    field("Password, hidden").set_accessible_value("correct horse");
+    common::press_id(&r.app, "SlOpenDialog::open-button");
+    assert!(
+        run_until(&r.app, 40, |a| common::has_label(a, "Continue at Open")),
+        "the file asks Continue or Open wallet"
+    );
+    common::press_id(&r.app, "SlReopenQuestion::reopen-continue");
+    assert!(
+        run_until(&r.app, 60, |a| !common::has_label(a, "Continue at Open")),
+        "Continue ran"
+    );
+    settle(&r.app);
+    let b = r.app.global::<CreateBridge>();
+    assert_eq!(
+        r.app.global::<ShellBridge>().get_route(),
+        Route::CreateSetup,
+        "Continue shows Create"
+    );
+    assert!(!b.get_kits_open(), "Continue itself does not open Kits");
+    common::by_label(&r.app, "Kits").invoke_accessible_default_action();
+    settle(&r.app);
+    assert!(b.get_kits_open(), "the Kits button opens the Kits page");
+    assert!(
+        common::has_label(&r.app, "Show wallet restore page")
+            || common::has_label(&r.app, "Check the page")
+            || b.get_kits_instruction().starts_with("Show or print the first kit's"),
+        "the page's own instruction shows"
+    );
+}
