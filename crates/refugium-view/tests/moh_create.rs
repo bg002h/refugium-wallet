@@ -94,3 +94,146 @@ fn moh_d1_quorum_presets_default_by_kind() {
         assert_eq!(*make, Some(expected(*kind)), "3of5-2heirs: a {kind:?} seed");
     }
 }
+
+const NOW: u64 = 1_790_986_000;
+
+/// The Owner and heir preset with its seeds as W1 leaves them (both Grown).
+fn owner_heir() -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.start_toggle_preset("owner-heir").unwrap();
+    m
+}
+
+fn seed_of(m: &CreateModel, kind: SeedKind) -> refugium_view::create::menu::seeds::SeedId {
+    m.build_seeds()
+        .into_iter()
+        .find(|s| s.kind == kind)
+        .expect("the seed")
+}
+
+/// The approval the sitting accepts for `m`'s plan: its `configuration`.
+fn approval_configuration(m: &mut CreateModel) -> serde_json::Value {
+    use refugium_node::node::{Network, Node, Tip};
+    use refugium_view::create::RealApi;
+    use refugium_view::create::sitting::ExportOutcome;
+    let dir = std::env::temp_dir().join(format!("moh-create-{}-{}", std::process::id(), line!()));
+    std::fs::create_dir_all(&dir).unwrap();
+    m.choose_sitting_folder(dir);
+    let node = Node::new(
+        Network::signet(),
+        std::path::PathBuf::from("/nonexistent/.cookie"),
+    );
+    assert!(matches!(
+        m.export_plan(&node, &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 200_000,
+        mediantime: NOW - 600,
+    };
+    let v = m.preview_offline_sitting(tip).unwrap();
+    m.accept_offline_preview(&v).unwrap();
+    m.retained_offline_approval().unwrap().clone()
+}
+
+/// R-22 (A4, STOP-2 (a), STOP-4): the passphrase switch is per seed, the heir's too; the draft
+/// and the approval's `sitting.make` entries carry it; root 1 has no entry.
+#[test]
+fn moh_a4_passphrase_switch_records_in_approval() {
+    let mut m = owner_heir();
+    let (creator, heir) = (seed_of(&m, SeedKind::Creator), seed_of(&m, SeedKind::Heir));
+    assert!(
+        !m.seed_passphrase(creator) && !m.seed_passphrase(heir),
+        "off by default"
+    );
+    assert!(
+        m.set_seed_passphrase(heir, true),
+        "the heir's row has the switch"
+    );
+    assert!(m.seed_passphrase(heir) && !m.seed_passphrase(creator));
+    assert!(!m.set_seed_passphrase(heir, true), "no change, no report");
+    let flags = |v: &serde_json::Value| -> Vec<(String, bool)> {
+        v["make"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["seed"].to_string(), e["passphrase"].as_bool().unwrap()))
+            .collect()
+    };
+    let draft: serde_json::Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    let in_draft = flags(&draft["sitting"]);
+    assert_eq!(in_draft.len(), 2, "two seed rows and no root 1 entry");
+    assert_eq!(in_draft.iter().filter(|(_, on)| *on).count(), 1);
+    // The draft comes back with the switch.
+    let mut back = CreateModel::new();
+    assert!(back.from_draft(&m.to_draft()));
+    assert!(back.seed_passphrase(seed_of(&back, SeedKind::Heir)));
+    assert!(!back.seed_passphrase(seed_of(&back, SeedKind::Creator)));
+    // The approval's configuration carries the same flags.
+    m.set_sibling_tick(true);
+    let a = approval_configuration(&mut m);
+    assert_eq!(flags(&a["configuration"]["sitting"]), in_draft);
+    // Turned off again: the flag goes back to false.
+    let mut m = owner_heir();
+    let heir = seed_of(&m, SeedKind::Heir);
+    assert!(m.set_seed_passphrase(heir, true));
+    assert!(m.set_seed_passphrase(heir, false));
+    let draft: serde_json::Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    assert!(flags(&draft["sitting"]).iter().all(|(_, on)| !*on));
+}
+
+/// R-34 (A4): the words QR switch is a `words_qr` key of the `sitting` object in the draft and
+/// the approval, beside `make`, `known` and `hot`; off by default, never under `make`.
+#[test]
+fn moh_a4_words_qr_switch_records_in_approval() {
+    let mut m = owner_heir();
+    assert!(!m.words_qr(), "off by default");
+    let draft: serde_json::Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["words_qr"], serde_json::json!(false));
+    m.set_words_qr(true);
+    assert!(m.words_qr());
+    let draft: serde_json::Value = serde_json::from_slice(&m.to_draft()).unwrap();
+    assert_eq!(draft["sitting"]["words_qr"], serde_json::json!(true));
+    assert!(
+        draft["sitting"]["make"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|e| e.get("words_qr").is_none()),
+        "not under make"
+    );
+    let mut back = CreateModel::new();
+    assert!(back.from_draft(&m.to_draft()));
+    assert!(back.words_qr());
+    m.set_sibling_tick(true);
+    let a = approval_configuration(&mut m);
+    assert_eq!(
+        a["configuration"]["sitting"]["words_qr"],
+        serde_json::json!(true)
+    );
+}
+
+/// P-W2 (A4): the three instruction variants of step 4.
+#[test]
+fn moh_p_a4_instruction_variants() {
+    const BOTH: &str =
+        "Both seeds grow from root 1, so one backup restores both. Press Export when ready.";
+    const DRAWN: &str =
+        "Grown seeds share root 1's backup; a Drawn seed gets its own. Press Export when ready.";
+    const PASS: &str = "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready.";
+    let mut m = owner_heir();
+    let (creator, heir) = (seed_of(&m, SeedKind::Creator), seed_of(&m, SeedKind::Heir));
+    let intro = |m: &CreateModel| m.step4_page().unwrap().intro;
+    assert_eq!(intro(&m), BOTH, "both Grown, every switch off");
+    assert!(m.set_seed_make(heir, Make::Draws));
+    assert_eq!(intro(&m), DRAWN, "a Drawn row");
+    assert!(m.set_seed_make(heir, Make::Grown));
+    assert_eq!(intro(&m), BOTH);
+    assert!(m.set_seed_passphrase(creator, true));
+    assert_eq!(intro(&m), PASS, "a switch on, radios Grown");
+    assert!(m.set_seed_make(heir, Make::Draws));
+    assert_eq!(intro(&m), PASS, "the switch wins over a Drawn row");
+    assert!(m.set_seed_passphrase(creator, false));
+    assert_eq!(intro(&m), DRAWN);
+}

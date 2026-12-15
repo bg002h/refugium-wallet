@@ -192,3 +192,97 @@ fn moh_a3_preset_defaults_names_and_passes_step_3() {
     settle(&app);
     assert_eq!(b.get_step(), 3);
 }
+
+/// How many accessible elements carry exactly `label`.
+fn count(app: &AppWindow, label: &str) -> usize {
+    ElementHandle::find_by_accessible_label(app, label).count()
+}
+
+const HINT: &str = "Drawn: this seed gets its own backup, made and checked in the sitting.";
+const PASS_WARN: &str = "Every kit page holds this seed's key plate. Anyone holding a page and a backup of this seed can test passphrase guesses offline. Use a long passphrase.";
+
+/// Create at step 4 on the preselected Owner and heir route.
+fn at_step_4() -> (AppWindow, CreateHandle) {
+    let (app, create) = open_create();
+    let b = app.global::<CreateBridge>();
+    assert!(b.invoke_open_step(4));
+    settle(&app);
+    assert_eq!(b.get_step(), 4);
+    (app, create)
+}
+
+/// R-4 (A4): a row set to Drawn shows one hint line; Grown rows show none.
+#[test]
+fn moh_a4_drawn_seed_shows_own_backup_hint() {
+    let (app, create) = at_step_4();
+    assert_eq!(count(&app, HINT), 0, "both rows Grown: no hint");
+    let b = app.global::<CreateBridge>();
+    b.invoke_set_seed_make(2, 0);
+    settle(&app);
+    assert_eq!(count(&app, HINT), 1, "one Drawn row: one hint");
+    b.invoke_set_seed_make(1, 0);
+    settle(&app);
+    assert_eq!(count(&app, HINT), 2, "two Drawn rows: a hint each");
+    b.invoke_set_seed_make(1, 1);
+    b.invoke_set_seed_make(2, 1);
+    settle(&app);
+    assert_eq!(count(&app, HINT), 0, "Grown again: the hint goes");
+    // Build my own has no hint (it keeps today's rows).
+    create.with_model(&app, |m| {
+        let r = m.refuges()[0];
+        m.remove_refuge(r);
+        m.start_build_my_own().unwrap();
+        for s in m.build_seeds() {
+            assert_eq!(m.seed_hint(s), None, "no hint on Build my own");
+        }
+    });
+}
+
+/// R-29 (A4): a passphrase switch shows one warning line beside it, with no extra step; turning
+/// it off removes the line.
+#[test]
+fn moh_a4_passphrase_switch_shows_warning() {
+    let (app, _create) = at_step_4();
+    let b = app.global::<CreateBridge>();
+    assert_eq!(
+        count(&app, "Passphrase"),
+        2,
+        "a switch on each row, the heir's too"
+    );
+    assert_eq!(count(&app, PASS_WARN), 0, "off: no line");
+    b.invoke_set_seed_passphrase(2, true);
+    settle(&app);
+    assert_eq!(b.get_step(), 4, "no extra screen");
+    assert_eq!(count(&app, PASS_WARN), 1, "on: one line");
+    assert_eq!(
+        count(
+            &app,
+            "Grown seeds share root 1's backup, but a passphrase seed also needs its passphrase. Press Export when ready."
+        ),
+        1,
+        "the instruction takes the third variant"
+    );
+    b.invoke_set_seed_passphrase(2, false);
+    settle(&app);
+    assert_eq!(count(&app, PASS_WARN), 0, "off again: the line goes");
+}
+
+/// R-33 (A4): on the Owner and heir route each row offers Grown and Drawn only.
+#[test]
+fn moh_a4_owner_heir_offers_grown_and_drawn_only() {
+    let (app, _create) = at_step_4();
+    assert_eq!(count(&app, "Grown from root 1"), 2, "a Grown radio per row");
+    assert_eq!(
+        count(&app, "Drawn in the sitting"),
+        2,
+        "a Drawn radio per row"
+    );
+    assert_eq!(
+        count(
+            &app,
+            "Brought: its holder types an existing seed in the sitting"
+        ),
+        0,
+        "no Brought here"
+    );
+}

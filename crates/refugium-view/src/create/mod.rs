@@ -2186,6 +2186,34 @@ impl CreateModel {
             .collect()
     }
 
+    /// MOH A4: a seed's "Passphrase" switch (off by default). STUB: the RED commit.
+    pub fn seed_passphrase(&self, _s: menu::seeds::SeedId) -> bool {
+        false
+    }
+
+    /// MOH A4: turn a seed's "Passphrase" switch on or off; whether it changed. STUB.
+    pub fn set_seed_passphrase(&mut self, _s: menu::seeds::SeedId, _on: bool) -> bool {
+        false
+    }
+
+    /// MOH A4: the one hint line under a row set to "Drawn in the sitting". STUB.
+    pub fn seed_hint(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
+        None
+    }
+
+    /// MOH A4: the line beside a row's passphrase switch while it is on. STUB.
+    pub fn seed_passphrase_warning(&self, _s: menu::seeds::SeedId) -> Option<&'static str> {
+        None
+    }
+
+    /// MOH A4: the "Add a words QR" switch of "More options" (off by default). STUB.
+    pub fn words_qr(&self) -> bool {
+        false
+    }
+
+    /// MOH A4: turn the words QR switch on or off. STUB.
+    pub fn set_words_qr(&mut self, _on: bool) {}
+
     /// W2-S-04 under a Co-signer seed grown from root 1 (W2-2 item 3).
     pub fn seed_warning(&self, s: menu::seeds::SeedId) -> Option<String> {
         (s.kind == menu::seeds::SeedKind::Cosigner

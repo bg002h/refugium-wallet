@@ -517,6 +517,8 @@ export global CreateBridge {
     callback set-seed-letter(int, string);
     // `set-seed-make`: the seed k (from 1) is made the way m (0 to 3, the radios' order).
     callback set-seed-make(int, int);
+    // `set-seed-passphrase`: the seed k (from 1) has its Passphrase switch turned on or off (MOH A4).
+    callback set-seed-passphrase(int, bool);
     // `set-brought-letter`: the brought seed k (from 1) is answered with a letter, "" for not known yet.
     callback set-brought-letter(int, string);
     in property <[CrSeedBlock]> seed-blocks;
