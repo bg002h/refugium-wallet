@@ -988,7 +988,8 @@ fn moh_r54_counted_seat_reaches_the_file() {
         slint::run_event_loop_until_quit().unwrap();
         std::thread::sleep(Duration::from_millis(20));
         let seats = reopened_state(&setup_records(&r, "b")).map(|s| s.seats);
-        if seats.as_ref().is_some_and(|s| !s.is_empty()) || Instant::now() > until {
+        let dated = |s: &Vec<serde_json::Value>| s.iter().any(|e| e["address_at"].is_string());
+        if seats.as_ref().is_some_and(dated) || Instant::now() > until {
             break seats;
         }
     };
