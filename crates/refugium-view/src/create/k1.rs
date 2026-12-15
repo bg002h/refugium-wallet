@@ -245,20 +245,6 @@ impl CreateModel {
     /// The wallet restore page of kit `kit` (A10's id), made from the accepted result; `Err` is
     /// the reason it cannot be made now.
     pub fn k1_page(&self, kit: &str) -> Result<Page, String> {
-        // RED stub: no codes, no warnings.
-        let _ = self.k1_page_real(kit)?;
-        Ok(Page {
-            kit_title: String::new(),
-            wallet_name: String::new(),
-            set_id: String::new(),
-            codes: Vec::new(),
-            warnings: Vec::new(),
-            notes: Vec::new(),
-        })
-    }
-
-    #[allow(dead_code)]
-    fn k1_page_real(&self, kit: &str) -> Result<Page, String> {
         const NONE: &str = "The wallet restore page cannot be made: no accepted result is held.";
         let title = self.kit_title(kit).ok_or(NONE)?;
         let src = self.finish_source().ok_or(NONE)?;
@@ -344,8 +330,7 @@ impl CreateModel {
     /// The save dialog's file name for kit `kit`'s page: `<kit title> wallet restore page.html`.
     #[must_use]
     pub fn k1_file_name(&self, kit: &str) -> Option<String> {
-        let _ = self.kit_title(kit)?;
-        None
+        Some(format!("{} wallet restore page.html", self.kit_title(kit)?))
     }
 
     /// "Show wallet restore page": the view of kit `kit`'s page. Opening it sets the page "made,
