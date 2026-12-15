@@ -198,7 +198,10 @@ fn restore_step5_page_down_pages() {
     let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::PageDown, &[]);
     let y1 = button_y(&app, "Check").unwrap();
-    assert!(y0 - y1 > 0.0 && y0 - y1 <= step + 0.5, "W3a: Page Down pages: {y0} to {y1}");
+    assert!(
+        y0 - y1 > 0.0 && y0 - y1 <= step + 0.5,
+        "W3a: Page Down pages: {y0} to {y1}"
+    );
     key(&app, Key::PageUp, &[]);
     assert_eq!(button_y(&app, "Check"), Some(y0), "Page Up pages back");
 }
@@ -210,7 +213,10 @@ fn restore_step5_end_and_home() {
     let y0 = button_y(&app, "Check").unwrap();
     key(&app, Key::End, &[]);
     assert!(!in_view(&app, "Check"), "W3a: End leaves the top");
-    assert!(in_view(&app, "Watch this Refugium"), "W3a: End reaches the step's end");
+    assert!(
+        in_view(&app, "Watch this Refugium"),
+        "W3a: End reaches the step's end"
+    );
     key(&app, Key::Home, &[]);
     assert_eq!(button_y(&app, "Check"), Some(y0), "Home: the top");
 }

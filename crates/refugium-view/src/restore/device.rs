@@ -539,7 +539,7 @@ impl RestoreModel {
                     "Back",
                 ]);
             }
-            DScreen::W4(i) => match &d.address {
+            DScreen::W4(_) => match &d.address {
                 Some(Ok(a)) => {
                     v.text = vec![DeviceSetup::addr_text(&name, a)];
                     v.buttons = strs(&["Yes, it matches", "No, it is different", "Back"]);

@@ -179,6 +179,7 @@ impl ShowView {
     }
 
     /// "Next": the next code; whether there was one.
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> bool {
         if self.has_next() {
             self.at += 1;
