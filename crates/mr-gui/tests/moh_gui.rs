@@ -883,6 +883,38 @@ fn moh_a9_rows_per_seed() {
     );
 }
 
+/// P-W10 (E18, review rw#326 s1 I1): while no kit page is made and checked, W4 (the address the
+/// device shows) carries "Do not send coins here until a kit page is made and checked." under
+/// its text; the line is not on the earlier screens.
+#[test]
+fn moh_w4_more_says_not_to_send_while_e18_holds() {
+    const LINE: &str = "Do not send coins here until a kit page is made and checked.";
+    let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    at_a9(&app);
+    let b = app.global::<CreateBridge>();
+    let rows = walk_row_texts(&app);
+    let row = rows
+        .iter()
+        .position(|r| r.0.ends_with(": loaded in the sitting"))
+        .unwrap_or_else(|| panic!("{rows:?}"));
+    b.invoke_walk_press(i32::try_from(row).unwrap(), 0);
+    settle(&app);
+    let mut seen = Vec::new();
+    for _ in 0..6 {
+        seen.push(b.get_walk_buttons().iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        if b.get_walk_buttons().iter().any(|s| s.as_str() == "Yes, it matches") {
+            break;
+        }
+        b.invoke_walk_press(-1, 0);
+        settle(&app);
+    }
+    assert!(
+        b.get_walk_buttons().iter().any(|s| s.as_str() == "Yes, it matches"),
+        "W4 is reached: {seen:?}"
+    );
+    assert_eq!(b.get_walk_more().as_str(), LINE, "W4's More while E18 holds");
+}
+
 /// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
 /// B's backup when it has one; a `seed` item for a seed whose device is not `later` is RF-G4.
 #[test]
@@ -1317,6 +1349,49 @@ fn moh_k1_show_page_no_file_and_k2_from_photo() {
         format!("{t2}: wallet restore page made, not read back.")
     );
     assert_eq!(listing(&folder), before, "no file at any point");
+}
+
+/// R-28 (E18, review rw#326 s1 C1): the wallet page's own Receive is off too while no kit page is
+/// made and checked: its control is disabled with E18's line, pressing it hands out no address,
+/// and a wallet opened with Receive pressed does not press it by itself.
+#[test]
+fn moh_receive_off_on_the_wallet_page_too() {
+    // The balance rig uses the testing backend's mock time: no timer runs, so pump by hand.
+    fn pump(app: &AppWindow) {
+        for _ in 0..40 {
+            slint::quit_event_loop().unwrap();
+            slint::run_event_loop_until_quit().unwrap();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = app;
+    }
+    let status = serde_json::to_vec(&json!({"schema": 1, "backups": [], "kits": [
+        {"id": "kit-1", "title": "Owner's kit", "holds": [], "public": "not made",
+         "packed": false, "mark": null, "marked": null}]}))
+    .unwrap();
+    let app = crate::balance_behaviour::balance_with_status(status);
+    let a0 = crate::w2_receive_warns_screen::member00_address_at(0);
+    let b = app.global::<mr_gui::ui::BalanceBridge>();
+    assert!(!b.get_header_receive_enabled(), "the header Receive is off");
+    app.global::<ShellBridge>()
+        .invoke_open_wallet(0, 0, "".into());
+    pump(&app);
+    assert_eq!(app.global::<ShellBridge>().get_route(), Route::Wallet);
+    let controls = app.global::<ShellBridge>().get_wallet_controls();
+    let first = controls.row_data(0).expect("the wallet's controls");
+    assert_eq!(first.label.as_str(), "Receive");
+    assert!(
+        !first.enabled,
+        "the wallet page's Receive is off ({})",
+        first.line
+    );
+    assert_eq!(first.line.as_str(), E18_LINE);
+    b.invoke_show_address();
+    pump(&app);
+    assert!(
+        !has_label(&app, &a0),
+        "no address is handed out while E18 holds"
+    );
 }
 
 /// R-28 (E18): Receive is off, with E18's line, until a kit page is made and checked; a
