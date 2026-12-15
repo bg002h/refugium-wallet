@@ -833,6 +833,7 @@ fn draw_walk(
     b.set_walk_kit_line(m.kit_page_line().unwrap_or_default().into());
     let mut walk = walk.clone();
     walk.set_connected(connected);
+    walk.set_receive_gated(m.e18_holds());
     let v = ui.view(&walk, &m.walk_phone_accounts());
     let strs = |v: &[String]| -> ModelRc<SharedString> {
         ModelRc::new(VecModel::from(

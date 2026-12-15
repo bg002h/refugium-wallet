@@ -899,20 +899,28 @@ fn moh_w4_more_says_not_to_send_while_e18_holds() {
         .unwrap_or_else(|| panic!("{rows:?}"));
     b.invoke_walk_press(i32::try_from(row).unwrap(), 0);
     settle(&app);
-    let mut seen = Vec::new();
-    for _ in 0..6 {
-        seen.push(b.get_walk_buttons().iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        if b.get_walk_buttons().iter().any(|s| s.as_str() == "Yes, it matches") {
-            break;
-        }
-        b.invoke_walk_press(-1, 0);
+    // The seed's screens: fingerprint (It matches), registration (Done), then W4, the first
+    // address of the refuge (its text is the "address missing" one with no node read, but W4's
+    // More is E18's line all the same).
+    for label in ["It matches", "Done"] {
+        let at = b
+            .get_walk_buttons()
+            .iter()
+            .position(|s| s.as_str() == label)
+            .unwrap_or_else(|| {
+                panic!(
+                    "no {label}: {:?}",
+                    b.get_walk_buttons().iter().collect::<Vec<_>>()
+                )
+            });
+        b.invoke_walk_press(-1, i32::try_from(at).unwrap());
         settle(&app);
     }
-    assert!(
-        b.get_walk_buttons().iter().any(|s| s.as_str() == "Yes, it matches"),
-        "W4 is reached: {seen:?}"
+    assert_eq!(
+        b.get_walk_more().as_str(),
+        LINE,
+        "W4's More while E18 holds"
     );
-    assert_eq!(b.get_walk_more().as_str(), LINE, "W4's More while E18 holds");
 }
 
 /// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
@@ -1165,14 +1173,18 @@ fn moh_k3_packed_checkbox() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
     let b = app.global::<CreateBridge>();
     let boxes = |app: &AppWindow| -> Vec<ElementHandle> {
-        ["Packed", "Sealed"]
+        ["Sealed", "Packed"]
             .into_iter()
             .flat_map(|l| ElementHandle::find_by_accessible_label(app, l))
             .collect()
     };
     // K3: the box sits under the kit's instruction line.
     let first_line = create.with_model(&app, |m| m.k3_lines(&m.kits_rows()[0].id)[0].clone());
-    assert!(first_line.ends_with("and keep it safe."), "{first_line}");
+    // The owner-heir kit 0 is the sealed one: its page goes in the tamper-evident bag.
+    assert!(
+        first_line.starts_with("Seal this page in the tamper-evident bag"),
+        "{first_line}"
+    );
     assert!(
         b.get_kits_rows()
             .row_data(0)
@@ -1202,7 +1214,8 @@ fn moh_k3_packed_checkbox() {
     assert_eq!(public, "made", "Packed never changes the check");
     assert_eq!(
         b.get_kits_rows().row_data(0).unwrap().packed_label.as_str(),
-        "Packed"
+        "Sealed",
+        "the sealed kit's box"
     );
     boxes(&app).remove(0).invoke_accessible_default_action();
     settle(&app);
@@ -1218,23 +1231,15 @@ fn moh_k3_packed_checkbox() {
 fn moh_p_k3_passphrase_and_instruction_lines() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
     let b = app.global::<CreateBridge>();
-    // A grown seed and a drawn one, found from the fixture's approval.
-    let (grown, drawn) = create.with_model(&app, |m| {
-        let g = m.grown_letters();
+    // On the owner-heir fixture no grown seed can carry a passphrase (review rw#326 s1 M6, filed),
+    // so the passphrase line is pinned for a drawn seed whose own backup is in the kit.
+    let drawn = create.with_model(&app, |m| {
         let mut drawn = None;
-        let mut grown_seat = None;
         for seat in 0..8 {
             m.set_retained_passphrase_for_test(seat);
-            let on = m.passphrase_letters_for_k3();
-            for l in on {
-                if g.contains(&l) {
-                    grown_seat.get_or_insert(l);
-                } else {
-                    drawn.get_or_insert(l);
-                }
-            }
+            drawn = drawn.or_else(|| m.passphrase_letters_for_k3().first().copied());
         }
-        (grown_seat.unwrap(), drawn.unwrap())
+        drawn.expect("a seed with a passphrase")
     });
     let status = serde_json::json!({"schema": 1, "backups": [
         {"id": "root-1", "what": "Root 1", "seed": null, "device": null,
@@ -1263,10 +1268,6 @@ fn moh_p_k3_passphrase_and_instruction_lines() {
         format!(
             "Put root 1's backup, seed {drawn}'s backup and this page in Ann's kit, and keep it safe."
         )
-    );
-    assert!(
-        lines[0].contains(&passphrase(grown)),
-        "grown seed: root 1's backup is here"
     );
     assert!(
         lines[0].contains(&passphrase(drawn)),

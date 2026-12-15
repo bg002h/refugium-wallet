@@ -253,6 +253,10 @@ pub fn install(
             let on = {
                 let ctl = c.borrow();
                 ctl.restore.with_model(|r| {
+                    // E18: no address while the kit gate holds, whatever the wallet card says.
+                    if matches!((ctl.gate)(&r.card_values()), Some((true, _))) {
+                        return false;
+                    }
                     ctl.node.with_ref(|n| {
                         ctl.model
                             .wallet_actions(r, n, k, e, &refuge)
@@ -1466,9 +1470,19 @@ fn refresh(app: &AppWindow, c: &Shared) {
             // The grid (design/SPEC_grid.md): drawn only with a read with amounts (GR-3.1).
             crate::grid_round::show(app, model.grid_read(r, n).as_ref());
             wallet_body(app, model, r, n);
+            // E18 (review rw#326 s1 C1): the wallet page's Receive is off too, and nothing
+            // presses it, until one kit page is made and checked.
+            let e18 = match (gate)(&card) {
+                Some((true, line)) => Some(line),
+                _ => None,
+            };
+            if let Some(line) = &e18 {
+                gate_wallet_receive(app, line);
+            }
             if let Some((k, e)) = shown {
                 let sb = app.global::<crate::ui::ShellBridge>();
                 let on = sb.get_receive_pressed()
+                    && e18.is_none()
                     && ctl_auto_done != Some((k, e))
                     && model.receive_gate(r, n).enabled
                     && model
@@ -1818,6 +1832,21 @@ fn wallet_actions(
     sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
     sb.set_wallet_panel(mr_panel_text(&panel).into());
     sb.set_wallet_foot(card.foot.as_str().into());
+}
+
+/// Turns the wallet page's Receive off with E18's line (the control numbered 0).
+fn gate_wallet_receive(app: &AppWindow, line: &str) {
+    let sb = app.global::<crate::ui::ShellBridge>();
+    let controls: Vec<crate::ui::WalletControl> = slint::Model::iter(&sb.get_wallet_controls())
+        .map(|mut c| {
+            if c.idx == 0 {
+                c.enabled = false;
+                c.line = line.into();
+            }
+            c
+        })
+        .collect();
+    sb.set_wallet_controls(slint::ModelRc::new(slint::VecModel::from(controls)));
 }
 
 fn mr_panel_text(line: &str) -> String {

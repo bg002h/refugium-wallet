@@ -166,13 +166,24 @@ fn moh_w1_brought_seed_keeps_todays_text() {
     let mut brought = seed('B', "Ann", None, "sitting");
     brought.brought = true;
     let w = Walk::new(input(
-        vec![seed('A', "Ann", None, "sitting"), brought, seed('C', "Ben", Some(1), "later")],
+        vec![
+            seed('A', "Ann", None, "sitting"),
+            brought,
+            seed('C', "Ben", Some(1), "later"),
+        ],
         false,
     ));
     let line = w.seed_instruction(SeedScreen::Load('B'));
     assert_eq!(line, w.seed_text(SeedScreen::Load('B')), "today's W1 text");
-    assert!(!line.contains("24 words from seed B's backup page"), "{line}");
-    assert_eq!(w.seed_more(SeedScreen::Load('B')), None, "nothing behind More");
+    assert!(
+        !line.contains("24 words from seed B's backup page"),
+        "{line}"
+    );
+    assert_eq!(
+        w.seed_more(SeedScreen::Load('B')),
+        None,
+        "nothing behind More"
+    );
     assert_eq!(
         w.seed_instruction(SeedScreen::Load('A')),
         "Type the 24 words from seed A's backup page into the signing device.",
