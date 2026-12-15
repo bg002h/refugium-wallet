@@ -575,7 +575,7 @@ takes B9's place in this rule.
 > Instruction: No match. Type a: type again, e: make again, f: make on <form>, q: stop.
 
 `<form>` is steel for a paper copy and paper for a steel copy; where SI-MM offers no `f`, the line has no "f: make on
-<form>,". `a` repeats B9, `e` repeats B8, `f` as SI-MM, `q` B-STOP. Next: as chosen.
+<form>,". `a` repeats B9, `e` repeats B8, `f` as SI-MM, `q` B-STOP. A steel copy made on paper instead (this `f`, or SI-SF's `f` after a failed SeedHammer write) runs B8, B9 and B9c for that backup in B7's paper form; after B7 `steel`, in the form B7's Enter gives: the page where this route can draw one, else by hand, with B7h first when it has not been asked. Its B9m has no `f`, and B7's form stays `steel` for the later backups. Next: as chosen.
 
 **B10. The owner's seed on the owner's device (D10).** A new TUI screen: seed B's CompactSeedQR, drawn large. Shown
 only after the B9c of a checked backup that covers seed B (3.2).
@@ -1469,7 +1469,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | B-STOP | M-14 `moh_stop_question_text` | the cut line; `stop` exits 130 |
 | B13, B14 | M-15 `moh_deliver_one_screen_and_end_line` | one deliver screen; the result check line |
 | D11 all presets | M-16 `moh_tipcheck_prefilled_for_any_lock` | a non-owner-heir lock policy shows B3 too |
-| 3.2 order, steel and both | M-17 `moh_steel_and_both_order` | steel: B10 after root 1's steel read-back and its B9c, B11 after seed C's; both: B10 and B11 after the paper checks, every steel copy after B11 and before B12; Drawn seed B: its QR only after its own check; load later (`l`) with steel and with both: seed B's paper copy now and its steel copy in the steel series after B11, order root 1, seed B, seed C |
+| 3.2 order, steel and both | M-17 `moh_steel_and_both_order` | steel: B10 after root 1's steel read-back and its B9c, B11 after seed C's; both: B10 and B11 after the paper checks, every steel copy after B11 and before B12; Drawn seed B: its QR only after its own check; load later (`l`) with steel: seed B's steel steps at once, no page and no paper copy, then B11 (line mode too); with both: seed B's paper copy now and its steel copy in the steel series after B11, order root 1, seed B, seed C |
 | B14 | M-18 `moh_b14_no_stop_after_delivery` | B14 never shows B-STOP; Enter wipes and exits 0 |
 | B5p | M-19 `moh_passphrase_switch_on_grown_seed_asked` | switch on for grown seed B: one hidden entry after root 1's last roll, before B6; key B's fingerprint is the one with the passphrase; root 1 is never asked |
 | B10, B11, W2 with a passphrase | M-20 `moh_b10_b11_passphrase_lines` | switch on: B10's passphrase line, B11's new passphrase line (ending "Otherwise press l.") and the `d` line; R-25 checks W2's two lines with <L> filled |
@@ -1492,6 +1492,7 @@ Row names are the TRACE names a plan gives these tests (R-n rw, M-n mr); each ru
 | Root prompt, pipe (RW-13a) | M-37 `child_root_prompt_pipe_keeps_empty_line_end` | fi3's `fi_mr_child_root_over_two_lines_then_empty_line` and `fi_mr_child_root_form_words_and_ms1_accepted` stay green unchanged |
 | Root page (RW-13b) | M-38 `b8_root_page_has_no_compact_seedqr` | with `words_qr` true, root 1's B8 page has only the ms1 QR and seed C's has both |
 | Load page (RW-14) | M-39 `sitting_child_shows_load_page_per_letter` | under the pty harness (`mr314-pty-sitting-test-time` pattern): `--letters B` shows one page with the title, a QR, and words 1-24 numbered; Enter clears the screen and the exit code is 0; `--letters B,C` shows two pages in order; piped stdout keeps today's lines |
+| B9m `f` on steel (steel copy made on paper) | M-40 `moh_steel_to_paper_makes_b8_b9_b9c` | B7 `steel`, SI-SF `f` where a page can be drawn: root 1's page, its check and "Checked: root 1's backup page matches."; no page: B7h once, then "Write root 1's ms1 string on paper, then press Enter." and both B9c lines read "paper copy"; B9m `f` on a steel read-back: the page and its B9c; never "written correctly"; B7's form stays steel |
 
 ## 12. Errata
 
