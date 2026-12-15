@@ -445,6 +445,10 @@ pub(super) struct State {
     /// The imported `core`'s `holders` text, as the result held it (Print kit notes saves these
     /// bytes, never a re-made text); `None` until a v2 import is accepted.
     pub(super) holders: Option<String>,
+    /// MOH A8: the `0x0011` record's bytes, written from the accepted receipt.
+    pub(super) backup_status: Option<Vec<u8>>,
+    /// MOH A8: the `0x0012` record's bytes, written from the accepted approval.
+    pub(super) wallet_state: Option<Vec<u8>>,
     /// This session's private runtime folder (`$XDG_RUNTIME_DIR`), where mr-sitting marks the
     /// result it delivered on this computer.
     pub(super) runtime_dir: Option<PathBuf>,
@@ -1884,6 +1888,8 @@ impl CreateModel {
         self.sitting.import_skipped = false;
         self.sitting.walk = None;
         self.sitting.holders = None;
+        self.sitting.backup_status = None;
+        self.sitting.wallet_state = None;
         self.sitting.exported = Some(Exported {
             approval: None,
             accepted: None,

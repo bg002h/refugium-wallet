@@ -356,7 +356,7 @@ pub fn setup_name(set_id: &str) -> String {
 /// the card's strings one per line, its digest and the kit notes, then the Create
 /// draft as it is and the Mint replay record, all home tier 2; with the card's set
 /// id. `None` while Create shows no Minted card.
-pub(super) fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
+pub fn setup_records(create: &CreateModel) -> Option<(String, Vec<Record>)> {
     let card = create.minted()?;
     let text = |kind, data: String| Record {
         kind,
