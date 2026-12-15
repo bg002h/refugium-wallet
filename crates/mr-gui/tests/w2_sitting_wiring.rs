@@ -544,6 +544,7 @@ shift
 printf '\n' | "$@" > "$d/term.out" 2>/dev/null
 exit $?"#;
 const MR_SITTING: &str = r#"d=$(dirname "$0")
+if [ "$1" = --sitting-format ]; then echo refugium-offline-sitting-2; exit 0; fi
 printf '%s\n' "$@" > "$d/sit.argv"
 exit 0"#;
 
