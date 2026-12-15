@@ -321,3 +321,8 @@ pub fn r2_none_line(network: &str) -> String {
 /// MOH R2: the instruction under it.
 pub const R2_NONE_INSTRUCTION: &str =
     "Start Bitcoin Core, then press Try again, or fill in its details below.";
+
+/// MOH R3: the first instruction over the scan field.
+pub const R3_SCAN_INSTRUCTION: &str = "";
+/// MOH R3 and H3: the never-scan line, shown from the first frame.
+pub const R3_NEVER_SCAN_LINE: &str = "";

@@ -518,6 +518,11 @@ impl RestoreModel {
         self.finish_note.as_deref()
     }
 
+    /// MOH R3: whether the scanned records are complete enough for the panel to check at once.
+    pub fn auto_check_due(&self) -> bool {
+        todo!("W12 GREEN")
+    }
+
     fn changed(&mut self, before: &Option<check::Inputs>, refusals_before: bool) {
         let after = self.inputs();
         let refusals_after = self.first_refusal().is_some();
