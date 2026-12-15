@@ -515,7 +515,7 @@ impl CreateModel {
             || r.tip.mediantime == 0
             || u32::try_from(r.tip.mediantime).is_err()
         {
-            return Err("Enter a valid chain height and median block time in Unix seconds.".into());
+            return Err("Enter a valid block height and date for this network.".into());
         }
         let bytes = self.exported_plan().ok_or(INVALID)?;
         if let Some(existing) = self.retained_offline_approval() {

@@ -1677,3 +1677,62 @@ fn moh_w_layout_1_modal_buttons_inside_the_box_typed_misfit() {
     assert!(bad.is_empty(), "{bad:?}");
     assert!(outside(&app, ALL).is_empty(), "{:?}", outside(&app, ALL));
 }
+
+/// The longest run of ASCII digits in `s`.
+fn digit_run(s: &str) -> usize {
+    let (mut best, mut cur) = (0, 0);
+    for c in s.chars() {
+        cur = if c.is_ascii_digit() { cur + 1 } else { 0 };
+        best = best.max(cur);
+    }
+    best
+}
+
+/// Every text on screen has no run of 9 or more digits (a Unix time is 10) and no "Unix".
+fn no_unix_time_on_screen(app: &AppWindow) {
+    for t in common::text_items(app.window()) {
+        let s = t.text.to_string();
+        assert!(digit_run(&s) < 9, "a Unix-time-sized number is shown: {s:?}");
+        assert!(!s.to_lowercase().contains("unix"), "Unix is named: {s:?}");
+    }
+}
+
+/// R-67 (W-UNIX-1, rewalk 1): the approve route (with the node) shows no Unix time, and the
+/// sources that build its texts never name Unix seconds. The old field's dead block is gone.
+#[test]
+fn moh_w_unix_1_approve_route_shows_no_unix_time() {
+    let dir = scratch_dir("w_unix_node");
+    let (app, _create) = at_step_4_in(&dir);
+    let _b = open_a6(&app);
+    no_unix_time_on_screen(&app);
+    for (name, src) in [
+        ("create.slint", include_str!("../ui/round/create.slint")),
+        ("sitting.rs", include_str!("../src/create_round/sitting.rs")),
+    ] {
+        assert!(!src.contains("Unix"), "{name} still names Unix");
+        assert!(!src.contains("median block time"), "{name} still asks a median block time");
+    }
+}
+
+/// R-67 (W-UNIX-1): the same with no node (the typed route).
+#[test]
+fn moh_w_unix_1_approve_route_shows_no_unix_time_typed() {
+    let dir = scratch_dir("w_unix_typed");
+    let sc = script();
+    let (app, _create) = at_step_4_core(&dir, sc.clone());
+    sc.reply(
+        Method::GetBlockchainInfo,
+        json!({
+            "chain": "signet", "blocks": 100, "headers": 324_700, "time": now(),
+            "mediantime": 1_598_918_400u64, "initialblockdownload": true, "pruned": false,
+        }),
+    );
+    app.global::<NodeBridge>().invoke_connect();
+    settle(&app);
+    let b = open_a6(&app);
+    no_unix_time_on_screen(&app);
+    b.set_a6_height("324700".into());
+    b.invoke_a6_edited();
+    settle(&app);
+    no_unix_time_on_screen(&app);
+}

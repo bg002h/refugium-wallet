@@ -1120,7 +1120,7 @@ pub const FIRST_ADDRESS_INTRO: &str = "The first deposit address of this Refugiu
 pub const FIRST_ADDRESS_UNDER: &str =
     "On your signer: Address Explorer, then <NAME>. Its first address (index 0) must be this one.";
 /// T-CE-44: the epoch is too close.
-pub const FIRST_ADDRESS_TOO_CLOSE: &str = "This wallet's first deadline is now too close to hand out an address: the chain is at height <H>, median time <T>. On the offline computer, open the copy you kept there, type this height and time at Register signers, and register the new wallet on every signer.";
+pub const FIRST_ADDRESS_TOO_CLOSE: &str = "This wallet's first deadline is now too close to hand out an address: the chain is at height <H>, on <date>. On the offline computer, open the copy you kept there, type this height and date at Register signers, and register the new wallet on every signer.";
 
 // ---- the ready note and the finish (C9-8; T-CE-29, T-CE-30, T-EN-01) ----
 
