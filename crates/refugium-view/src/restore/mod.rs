@@ -198,6 +198,8 @@ pub struct RestoreModel {
     finish_note: Option<String>,
     /// R2's discovery (MOH spec 5.1 R2).
     r2: r2::R2State,
+    /// MOH code 1 as read at R3, whole.
+    birth_line: Option<String>,
 }
 
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
@@ -366,6 +368,11 @@ impl RestoreModel {
         };
     }
 
+    /// MOH code 1 as read at R3, whole.
+    pub fn birth_code(&self) -> Option<&str> {
+        self.birth_line.as_deref()
+    }
+
     /// The step shown.
     pub fn current_step(&self) -> u8 {
         self.current
@@ -516,11 +523,6 @@ impl RestoreModel {
     /// Why Create's finish watches nothing, when it does not.
     pub fn finish_note(&self) -> Option<&str> {
         self.finish_note.as_deref()
-    }
-
-    /// MOH R3: whether the scanned records are complete enough for the panel to check at once.
-    pub fn auto_check_due(&self) -> bool {
-        todo!("W12 GREEN")
     }
 
     fn changed(&mut self, before: &Option<check::Inputs>, refusals_before: bool) {

@@ -755,6 +755,8 @@ fn set_texts(b: &RestoreBridge) {
     b.set_plate_label(restore::PLATE_LABEL.into());
     b.set_seat_check_label(restore::SEAT_CHECK_LABEL.into());
     b.set_seat_check_intro(restore::SEAT_CHECK_INTRO.into());
+    b.set_r3_instruction(restore::R3_SCAN_INSTRUCTION.into());
+    b.set_r3_never_scan(restore::R3_NEVER_SCAN_LINE.into());
     b.set_step6_intro(restore::STEP6_INTRO.into());
     b.set_add_another(restore::ADD_ANOTHER.into());
     b.set_check_label(restore::CHECK_LABEL.into());

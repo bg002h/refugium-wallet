@@ -6,6 +6,8 @@ use mk_codec::string_layer::{StringLayerHeader, decode_string};
 use mr_codec::{card, chunked, plates, seatkey};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod codes;
+
 /// Maximum bytes accepted in a single scan batch or public kit file.
 pub const MAX_SCAN_BYTES: usize = 256 * 1024;
 const MAX_RECORDS: usize = 2048;
@@ -36,14 +38,6 @@ impl Parts {
     fn complete(&self) -> bool {
         self.count > 0 && self.rows.len() == usize::from(self.count)
     }
-
-    fn missing(&self) -> String {
-        (0..self.count)
-            .filter(|n| !self.rows.contains_key(n))
-            .map(|n| (n + 1).to_string())
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
 }
 
 #[derive(Default)]
@@ -55,6 +49,9 @@ struct Kit {
     keys: BTreeMap<String, KeyParts>,
     lines: BTreeMap<u8, String>,
     checks: BTreeMap<u32, seatcheck::SeatCheckArg>,
+    /// MOH code 1 as scanned, kept whole (the session's chain is `chain`).
+    birth: Option<String>,
+    chain: &'static str,
 }
 
 #[derive(Default)]
@@ -80,7 +77,7 @@ impl Kit {
         }
         let (count, index) = chunk.map_or((1, 0), |c| (c.count, c.index));
         self.card_id = id;
-        self.last_label = format!("Refugium plate · part {} of {count}", index + 1);
+        self.last_label = format!("Wallet card, part {} of {count}", index + 1);
         self.card.put(count, index, text.to_ascii_lowercase())
     }
 
@@ -122,7 +119,41 @@ impl Kit {
         Ok(group.parts.put(count, index, text)? || bound)
     }
 
-    fn add(&mut self, line: &str) -> Result<bool, &'static str> {
+    fn add_birth(&mut self, line: &str) -> Result<bool, String> {
+        const UNREADABLE: &str = "Unreadable wallet birth code.";
+        if line.chars().any(char::is_control) {
+            return Err(UNREADABLE.into());
+        }
+        let rest = line.strip_prefix("wallet birth:").unwrap_or(line);
+        let chain = rest.split_whitespace().next().unwrap_or_default();
+        if !["main", "signet", "testnet4", "regtest"].contains(&chain) {
+            return Err(UNREADABLE.into());
+        }
+        if !self.chain.is_empty() && chain != self.chain {
+            return Err(format!(
+                "That code is for a {chain} wallet, and this Refugium runs on {}.",
+                self.chain
+            ));
+        }
+        self.last_label = "Wallet birth".into();
+        match &self.birth {
+            Some(old) if old == line => Ok(false),
+            Some(_) => Err("This wallet birth code conflicts with the one already entered.".into()),
+            None => {
+                self.birth = Some(line.to_owned());
+                Ok(true)
+            }
+        }
+    }
+
+    fn add(&mut self, line: &str) -> Result<bool, String> {
+        if line.starts_with("wallet birth:") {
+            return self.add_birth(line);
+        }
+        self.add_record(line).map_err(str::to_owned)
+    }
+
+    fn add_record(&mut self, line: &str) -> Result<bool, &'static str> {
         if let Some(d) = line
             .strip_prefix("card digest:")
             .map(str::trim)
@@ -225,6 +256,7 @@ impl Kit {
             return Err("Correct the refused manual input before adding scans.".into());
         }
         let mut kit = Self::default();
+        kit.birth = m.birth_line.clone();
         let raw = m
             .card_values()
             .into_iter()
@@ -243,7 +275,6 @@ impl Kit {
     }
 
     fn verify_and_describe(&mut self, net: mr_codec::Network) -> Result<String, String> {
-        let mut pending = Vec::new();
         let card = if self.card.complete() {
             let rows: Vec<_> = self.card.rows.values().collect();
             Some(
@@ -251,11 +282,6 @@ impl Kit {
                     .map_err(|_| "The completed Refugium plate is invalid for this network.")?,
             )
         } else {
-            if self.card.rows.is_empty() {
-                pending.push("Refugium plate".into());
-            } else {
-                pending.push(format!("Refugium plate part(s) {}", self.card.missing()));
-            }
             None
         };
         if let Some(c) = &card {
@@ -273,9 +299,6 @@ impl Kit {
             }) {
                 return Err("A seat check belongs to another set or names an absent seat.".into());
             }
-        }
-        if self.digest.is_none() {
-            pending.push("minted card digest".into());
         }
         let stubs = card
             .as_ref()
@@ -303,9 +326,8 @@ impl Kit {
             }
             cover(*seat, &line.xpub)?;
         }
-        for (id, k) in &mut self.keys {
+        for k in self.keys.values_mut() {
             if !k.parts.complete() {
-                pending.push(format!("key group {id} part(s) {}", k.parts.missing()));
                 continue;
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
@@ -363,20 +385,8 @@ impl Kit {
                     }
                 }
             }
-            for &seat in c.card_seats().untied.intersection(&used) {
-                if !covered.contains_key(&seat) {
-                    pending.push(format!("key for seat @{seat}"));
-                }
-                if !self.checks.contains_key(&u32::from(seat)) {
-                    pending.push(format!("check for seat @{seat}"));
-                }
-            }
         }
-        if pending.is_empty() {
-            Ok("Run Check to verify the collected records.".into())
-        } else {
-            Ok(format!("Still needed: {}.", pending.join("; ")))
-        }
+        Ok(self.progress(net).text)
     }
 
     fn commit(self, m: &mut RestoreModel) {
@@ -407,6 +417,7 @@ impl Kit {
                 m.card.edit(&card);
             }
             m.digest.edit(&self.digest.unwrap_or_default());
+            m.birth_line = self.birth;
             m.plates = entries(keys);
             m.seat_checks = entries(self.checks.values().map(check_text).collect());
             false
@@ -466,6 +477,7 @@ impl RestoreModel {
             return Err("Private seed input refused. Use the offline sitting for seeds.".into());
         }
         let mut kit = Kit::from_fields(self)?;
+        kit.chain = node.network().chain();
         let mut accepted = 0;
         let mut repeats = 0;
         for line in text
@@ -521,5 +533,25 @@ impl RestoreModel {
         Ok(format!(
             "{label}{accepted} added · {repeats} already entered. {summary}"
         ))
+    }
+
+    /// MOH R3 (RW-5b): whether the records in the fields are enough for the
+    /// panel to check at once: the card, every key plate (or seat-key line) and
+    /// the check of every seat the card leaves untied are read. Code 1 and the
+    /// card digest never hold it back; whether the records agree is Check's.
+    pub fn auto_check_due(&self) -> bool {
+        if self.results.is_some() || self.first_refusal().is_some() {
+            return false;
+        }
+        let Ok(kit) = Kit::from_fields(self) else {
+            return false;
+        };
+        let network = session_network();
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(move || kit.progress(network).ready)
+            .ok()
+            .and_then(|h| h.join().ok())
+            .unwrap_or(false)
     }
 }

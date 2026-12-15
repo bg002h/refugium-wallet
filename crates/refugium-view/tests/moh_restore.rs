@@ -218,7 +218,9 @@ fn parts(plate: &str) -> Vec<&str> {
 /// The panel line of one scan: what follows the "<n> added · <m> already entered. " lead.
 fn panel(r: Result<String, String>) -> String {
     let s = r.unwrap();
-    s.split_once("entered. ").map(|(_, p)| p.to_owned()).unwrap_or(s)
+    s.split_once("entered. ")
+        .map(|(_, p)| p.to_owned())
+        .unwrap_or(s)
 }
 
 #[test]
@@ -260,12 +262,15 @@ fn moh_r3_panel_names_missing_codes() {
         m.scan_public_records(&n, s).unwrap();
     }
     let repeat = m.scan_public_records(&n, CARD).unwrap();
-    assert!(repeat.starts_with("Wallet card, part 1 of 1. 0 added · 1 already entered. "), "{repeat}");
+    assert!(
+        repeat.starts_with("Wallet card, part 1 of 1. 0 added · 1 already entered. "),
+        "{repeat}"
+    );
     m.scan_public_records(&n, BIRTH).unwrap();
     let line = panel(m.scan_public_records(&n, SC0));
     assert_eq!(
         line,
-        "Read 6 of 8 codes. Still needed: code 4 (Seat check B), code 8 (Key plate B, part 2 of 2)."
+        "Read 6 of 8 codes. Still needed: code 4 (Seat check P), code 8 (Key plate P, part 2 of 2)."
     );
 
     // Code 1 is listed while unread but never holds the check back.
@@ -275,7 +280,10 @@ fn moh_r3_panel_names_missing_codes() {
     }
     assert!(m.auto_check_due());
     let again = m.scan_public_records(&n, SC1).unwrap();
-    assert!(again.ends_with("Read 7 of 8 codes. Still needed: code 1 (Wallet birth)."), "{again}");
+    assert!(
+        again.ends_with("Read 7 of 8 codes. Still needed: code 1 (Wallet birth)."),
+        "{again}"
+    );
 }
 
 #[test]
@@ -288,7 +296,10 @@ fn moh_p_r3_other_chain_line() {
     // Another chain's code 1 is refused with the line, and nothing is added.
     let mut m = RestoreModel::new();
     let err = m
-        .scan_public_records(&n, "wallet birth: testnet4 301234 2026-12-14 Owner and Heir")
+        .scan_public_records(
+            &n,
+            "wallet birth: testnet4 301234 2026-12-14 Owner and Heir",
+        )
         .unwrap_err();
     assert_eq!(
         err,

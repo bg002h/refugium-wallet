@@ -16,14 +16,17 @@ fn scan_shuffled_parts_and_duplicate_without_editing_other_fields() {
     let mut m = RestoreModel::new();
     let p: Vec<_> = PLATE0.split_whitespace().collect();
     let status = m.scan_public_records(&n, p[1]).unwrap();
-    assert!(status.contains("part(s) 1"), "{status}");
+    assert!(status.contains("Read 1 code so far."), "{status}");
     assert!(
         m.scan_public_records(&n, p[1])
             .unwrap()
             .contains("1 already entered")
     );
     let status=m.scan_public_records(&n,&format!("# Refugium public kit v1\r\n--seat-check {SC1}\r\n{PLATE1}\n{CARD}\n{}\ncard digest: 688c769b7ed82cee\n{SC0}",p[0])).unwrap();
-    assert!(status.contains("Run Check"), "{status}");
+    assert!(
+        status.ends_with("Read 7 of 8 codes. Still needed: code 1 (Wallet birth)."),
+        "{status}"
+    );
     let keys = m.plate_values();
     assert_eq!(keys.len(), 2);
     assert!(keys.contains(&PLATE0.to_string()) && keys.contains(&PLATE1.to_string()));
@@ -70,7 +73,7 @@ fn scan_keeps_existing_manual_fields_and_refuses_to_replace_mistyped_plate() {
     assert!(m.seat_check_values().is_empty());
     m.edit_plate(i, PLATE0);
     let result = m.scan_public_records(&n, SC0).unwrap();
-    assert!(result.contains("check for seat @1"));
+    assert!(result.contains("code 4 (Seat check P)"), "{result}");
     assert!(m.plate_values().contains(&PLATE0.to_owned()));
 }
 

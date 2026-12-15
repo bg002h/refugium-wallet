@@ -56,6 +56,8 @@ export global RestoreBridge {
     in property <string> plate-label;
     in property <string> seat-check-label;
     in property <string> seat-check-intro;
+    in property <string> r3-instruction;
+    in property <string> r3-never-scan;
     in property <string> step6-intro;
     in property <string> add-another;
     in property <string> check-label;
@@ -231,6 +233,8 @@ component ScanPanel inherits VerticalLayout {
         RestoreBridge.scan-epoch += 1;
         RestoreBridge.scan-feedback = "";
     }
+    Muted { text: RestoreBridge.r3-instruction; }
+    Muted { text: RestoreBridge.r3-never-scan; }
     HorizontalLayout {
         alignment: start;
         IceButton {

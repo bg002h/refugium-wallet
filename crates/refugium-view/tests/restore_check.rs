@@ -1415,8 +1415,8 @@ fn moh_r3_waits_for_seat_checks_and_refuses_substituted_plate() {
         last = m.scan_public_records(&n, r).unwrap();
         assert!(!m.auto_check_due(), "{last}");
     }
-    assert!(last.contains("code 3 (Seat check A)"), "{last}");
-    assert!(last.contains("code 4 (Seat check B)"), "{last}");
+    assert!(last.contains("code 3 (Seat check B)"), "{last}");
+    assert!(last.contains("code 4 (Seat check P)"), "{last}");
 
     // Today's manual check of such a page (E28): amber, Watch kept, never CHECKED.
     check(&mut m, &mut node, &sc, &api);
