@@ -361,6 +361,16 @@ impl super::CreateModel {
         true
     }
 
+    /// A kit's title (A10's row title), `None` for an id no kit has.
+    #[must_use]
+    pub fn kit_title(&self, kit: &str) -> Option<String> {
+        self.kits_status()?.0["kits"]
+            .as_array()?
+            .iter()
+            .find(|k| k["id"] == kit)
+            .and_then(|k| k["title"].as_str().map(str::to_owned))
+    }
+
     /// A kit's wallet restore page state (made, not read back, made and checked).
     pub fn kit_set_public(&mut self, kit: &str, public: &str) -> bool {
         self.edit_kits(|k, _| k.set_public(kit, public))

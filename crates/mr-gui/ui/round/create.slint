@@ -705,6 +705,21 @@ export global CreateBridge {
     in property <string> kits-reminder;
     in property <[CrKitRow]> kits-rows;
     in property <bool> kits-adding;
+    // MOH K1: the Show view (full window, one code per screen) and the line after a print.
+    in property <bool> k1-open;
+    in property <string> k1-instruction;
+    in property <string> k1-headline;
+    in property <[string]> k1-lines;
+    in property <string> k1-heading;
+    in property <string> k1-text;
+    in property <image> k1-qr;
+    in property <bool> k1-has-next;
+    in property <[string]> k1-below;
+    in property <string> k1-note;
+    callback kits-show-page(int);
+    callback kits-print-page(int);
+    callback k1-next();
+    callback k1-close();
     in-out property <string> kits-new-title;
     in property <[CrKitPick]> kits-new-picks;
     callback kits-show();
@@ -2686,8 +2701,43 @@ component HeldApproval inherits VerticalLayout {
 
 // MOH A10 (spec A10): the kits, one row each with its copies, the wallet restore page's state,
 // "Mark" and the Packed (or Sealed) box; "Add a kit"; "Continue" goes to A9.
+component K1View inherits FocusScope {
+    key-pressed(e) => {
+        if (e.text == Key.Escape) { CreateBridge.k1-close(); return accept; }
+        reject
+    }
+    init => { self.focus(); }
+    VerticalLayout {
+        spacing: Theme.sp-8;
+        SectionTitle { text: CreateBridge.k1-headline; }
+        Body { text: CreateBridge.k1-instruction; }
+        for l in CreateBridge.k1-lines: Body { text: l; }
+        RowTitle { text: CreateBridge.k1-heading; }
+        if CreateBridge.k1-qr.width > 0: Image {
+            source: CreateBridge.k1-qr;
+            height: 264px;
+            image-fit: contain;
+            image-rendering: pixelated;
+            accessible-role: image;
+            accessible-label: CreateBridge.k1-heading;
+        }
+        SelectableText { text: CreateBridge.k1-text; }
+        for l in CreateBridge.k1-below: Body { text: l; }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            if CreateBridge.k1-has-next: IceButton { label: "Next"; primary: true; clicked => { CreateBridge.k1-next(); } }
+            IceButton { label: "Close"; clicked => { CreateBridge.k1-close(); } }
+        }
+    }
+}
+
 component KitsStep inherits VerticalLayout {
     spacing: Theme.sp-8;
+    if CreateBridge.k1-open: K1View { }
+    if !CreateBridge.k1-open: VerticalLayout {
+    spacing: Theme.sp-8;
+    if CreateBridge.k1-note != "": SelectableNotice { text: CreateBridge.k1-note; }
     if CreateBridge.walk-banner != "": Body { text: CreateBridge.walk-banner; }
     SectionTitle { text: "Kits"; }
     Body { text: CreateBridge.kits-instruction; }
@@ -2700,8 +2750,8 @@ component KitsStep inherits VerticalLayout {
         HorizontalLayout {
             spacing: Theme.sp-12;
             alignment: start;
-            IceButton { label: "Show wallet restore page"; enabled: false; }
-            IceButton { label: "Print wallet restore page"; enabled: false; }
+            IceButton { label: "Show wallet restore page"; clicked => { CreateBridge.kits-show-page(ki); } }
+            IceButton { label: "Print wallet restore page"; clicked => { CreateBridge.kits-print-page(ki); } }
             IceButton { label: "Check the page"; enabled: false; }
             IceButton { label: "Mark"; clicked => { CreateBridge.kits-mark-menu(ki, -1); } }
             TickBox {
@@ -2763,6 +2813,7 @@ component KitsStep inherits VerticalLayout {
         alignment: start;
         if !CreateBridge.kits-adding: IceButton { label: "Add a kit"; clicked => { CreateBridge.kits-add-start(); } }
         IceButton { label: "Continue"; primary: true; clicked => { CreateBridge.kits-continue(); } }
+    }
     }
 }
 

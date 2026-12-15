@@ -590,6 +590,8 @@ fn preset_rig() -> (Rig, TempDir, TempDir) {
     let (d, stubs) = (TempDir::new(), TempDir::new());
     script(&stubs.0, "x-terminal-emulator", TERMINAL);
     script(&stubs.0, "mr-sitting", MR_SITTING);
+    // K1: the default browser's opener records what it was asked to open, next to the file.
+    script(&stubs.0, "xdg-open", r#"printf '%s\n' "$@" > "$1.opened""#);
     r.create.set_env(stub_env(&stubs.0));
     r.create
         .with_model(&r.app, |m| m.set_platform(Platform::Linux));

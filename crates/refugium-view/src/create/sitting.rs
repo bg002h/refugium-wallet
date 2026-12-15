@@ -228,7 +228,7 @@ pub struct ChainRef {
 /// The exported plan (§W2-6).
 #[derive(Clone, Debug)]
 pub(super) struct Exported {
-    approval: Option<Value>,
+    pub(super) approval: Option<Value>,
     accepted: Option<String>,
     pub(super) bytes: Vec<u8>,
     pub(super) plan_id: String,

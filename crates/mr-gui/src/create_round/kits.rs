@@ -63,6 +63,47 @@ pub(super) fn draw(b: &CreateBridge<'_>, m: &refugium_view::create::CreateModel)
     b.set_kits_new_picks(ModelRc::new(VecModel::from(picks)));
 }
 
+/// Draw K1's Show view (when open) and the print note.
+pub(super) fn draw_k1(
+    b: &CreateBridge<'_>,
+    view: Option<&refugium_view::create::k1::ShowView>,
+    note: &str,
+) {
+    use refugium_view::create::k1;
+    b.set_k1_note(note.into());
+    b.set_k1_open(view.is_some());
+    let Some(v) = view else {
+        b.set_k1_qr(slint::Image::default());
+        return;
+    };
+    let p = v.page();
+    b.set_k1_instruction(k1::SHOW_INSTRUCTION.into());
+    b.set_k1_headline(k1::HEADLINE.into());
+    b.set_k1_lines(ModelRc::new(VecModel::from(vec![
+        slint::SharedString::from(p.kit_title.as_str()),
+        format!("Wallet: {}", p.wallet_name).into(),
+        format!("Set id: {}", p.set_id).into(),
+    ])));
+    let code = v.code();
+    b.set_k1_heading(code.map(k1::PageCode::heading).unwrap_or_default().into());
+    b.set_k1_text(code.map(|c| c.text.as_str()).unwrap_or_default().into());
+    b.set_k1_qr(code.map_or_else(slint::Image::default, |c| {
+        super::public_kit::qr_image(&c.text)
+    }));
+    b.set_k1_has_next(v.has_next());
+    // The page's warning lines and kit notes show under the last code.
+    let below: Vec<slint::SharedString> = if v.has_next() {
+        Vec::new()
+    } else {
+        p.warnings
+            .iter()
+            .chain(&p.notes)
+            .map(|l| l.as_str().into())
+            .collect()
+    };
+    b.set_k1_below(ModelRc::new(VecModel::from(below)));
+}
+
 /// The id of the kit row `ki`, and of its copy `ci` when `ci` is not negative.
 fn ids(
     m: &refugium_view::create::CreateModel,
@@ -84,6 +125,61 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_kits_show(move || {
         c.borrow_mut().model.open_kits();
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_kits_show_page(move |ki| {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.k1_note.clear();
+            if let Some((kit, _)) = ids(&ctl.model, ki, -1) {
+                match ctl.model.k1_show(&kit) {
+                    Ok(v) => ctl.k1_view = Some(v),
+                    Err(t) => ctl.k1_note = t,
+                }
+            }
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_kits_print_page(move |ki| {
+        {
+            let mut guard = c.borrow_mut();
+            let ctl = &mut *guard;
+            ctl.k1_note.clear();
+            let row = usize::try_from(ki).ok();
+            let name = row
+                .and_then(|r| ctl.model.kits_rows().get(r).map(|k| k.id.clone()))
+                .and_then(|id| ctl.model.k1_file_name(&id));
+            if let (Some(row), Some(name), Some(app)) = (row, name, w.upgrade()) {
+                // The folder of the open .refugium file; this computer's home with none open.
+                let folder = ctl
+                    .save
+                    .session
+                    .file_path()
+                    .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+                    .unwrap_or_else(|| ctl.home.clone());
+                ctl.save_open = true;
+                ctl.save_target = super::SaveTarget::RestorePage(row);
+                ctl.ask_replace = false;
+                ctl.save_message.clear();
+                app.global::<CreateBridge>()
+                    .set_save_path(folder.join(name).display().to_string().into());
+            }
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_k1_next(move || {
+        if let Some(v) = c.borrow_mut().k1_view.as_mut() {
+            v.next();
+        }
+        redraw(&w, &c);
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_k1_close(move || {
+        c.borrow_mut().k1_view = None;
         redraw(&w, &c);
     });
     let (c, w) = (ctl.clone(), app.as_weak());

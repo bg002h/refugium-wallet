@@ -31,6 +31,7 @@ mod backups;
 pub mod cards;
 mod draft;
 pub mod finish;
+pub mod k1;
 mod keys;
 pub mod kits;
 pub mod late;

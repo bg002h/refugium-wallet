@@ -151,6 +151,11 @@ impl SittingUi {
         self.picker = p;
     }
 
+    /// K1: open a saved file with the system's default program.
+    pub(super) fn open_in_default_program(&self, path: &std::path::Path) -> Result<(), String> {
+        self.env.open_default(path)
+    }
+
     pub(super) fn set_env(&mut self, e: EnvSnapshot) {
         self.env = e;
     }

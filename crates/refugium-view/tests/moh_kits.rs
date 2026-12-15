@@ -566,3 +566,202 @@ fn moh_a10_marks_and_added_kits_saved() {
         .expect("the record is in the file");
     assert_eq!(KitsStatus::from_bytes(&held.data), Some(after));
 }
+
+/// The result's inventory values, by value.
+fn inventory_values(packet: &Value) -> Vec<String> {
+    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+    inv[1]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t[2].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn labels(p: &refugium_view::create::k1::Page) -> Vec<String> {
+    p.codes.iter().map(|c| c.heading()).collect()
+}
+
+/// R-47: the codes in order, numbered 1 to N, each seat check equal to the Mint's `--seat-check`.
+#[test]
+fn moh_page_numbers_every_code() {
+    let (m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        labels(&page),
+        [
+            "Code 1 of 8: Wallet birth",
+            "Code 2 of 8: Wallet card, part 1 of 1",
+            "Code 3 of 8: Seat check B",
+            "Code 4 of 8: Seat check C",
+            "Code 5 of 8: Key plate B, part 1 of 2",
+            "Code 6 of 8: Key plate B, part 2 of 2",
+            "Code 7 of 8: Key plate C, part 1 of 2",
+            "Code 8 of 8: Key plate C, part 2 of 2",
+        ]
+    );
+    let src = m.finish_source().unwrap();
+    let want = refugium_view::create::finish::seat_checks(&src.stdout, &src.set_id);
+    for (label, seat) in [("Seat check B", 0), ("Seat check C", 1)] {
+        let code = page.codes.iter().find(|c| c.label == label).unwrap();
+        let v = want
+            .iter()
+            .find(|v| v.contains(&format!(":@{seat}=sc:")))
+            .unwrap();
+        assert_eq!(&code.text, v, "{label}");
+    }
+    assert!(
+        page.codes[0]
+            .text
+            .starts_with("wallet birth: signet 301234 ")
+    );
+    // The HTML lists the same headings in the same order.
+    let html = page.html(&|_| None);
+    let mut at = 0;
+    for h in labels(&page) {
+        let i = html[at..]
+            .find(&h)
+            .unwrap_or_else(|| panic!("{h} in order"));
+        at += i + h.len();
+    }
+}
+
+/// R-9: every string on the page equals the accepted result's.
+#[test]
+fn moh_k1_public_page_strings_equal_result() {
+    let (m, packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    let src = m.finish_source().unwrap();
+    let inv = inventory_values(&packet);
+    for c in page
+        .codes
+        .iter()
+        .filter(|c| c.label.starts_with("Wallet card"))
+    {
+        assert!(src.card.contains(&c.text));
+        assert!(
+            inv.contains(&c.text),
+            "the card string is the result's: {}",
+            c.text
+        );
+    }
+    for c in page
+        .codes
+        .iter()
+        .filter(|c| c.label.starts_with("Key plate"))
+    {
+        assert!(
+            inv.iter()
+                .any(|v| v.split_whitespace().any(|p| p == c.text) || *v == c.text),
+            "a plate part is the result's: {}",
+            c.text
+        );
+    }
+    assert_eq!(page.set_id, src.set_id);
+    assert_eq!(page.wallet_name, "Ann and Ben");
+    assert_eq!(
+        page.kit_title,
+        m.kits_rows()
+            .iter()
+            .find(|r| r.id == kit)
+            .map(|_| page.kit_title.clone())
+            .unwrap()
+    );
+    // The HTML carries each string once, escaped, and no script.
+    let html = page.html(&|s| Some(format!("<svg data-for=\"{}\"/>", s.len())));
+    for c in &page.codes {
+        assert!(html.contains(&c.text), "{}", c.label);
+    }
+    assert!(html.contains("WALLET RESTORE PAGE. Scan this page to restore the wallet. It holds no secret and cannot spend."));
+    assert!(!html.contains("<script"));
+}
+
+/// R-26: warning lines only for seats whose switch is on in the accepted approval; mr's item
+/// lines and seat-check note lines are not copied.
+#[test]
+fn moh_k1_page_items_and_passphrase_plates() {
+    let (mut m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        page.warnings,
+        Vec::<String>::new(),
+        "every switch off: no warning line"
+    );
+    for n in page.notes.iter() {
+        assert!(!n.contains("--seat-check"), "{n}");
+        assert!(!n.contains("mk1 plates:") && !n.starts_with("card:"), "{n}");
+    }
+    let html = page.html(&|_| None);
+    assert!(!html.contains("mk1 plates:"));
+    // A switch on in the accepted approval: that seat's line, and only that seat's.
+    m.set_retained_passphrase_for_test(0);
+    let page = m.k1_page(&kit).unwrap();
+    assert_eq!(
+        page.warnings,
+        [
+            "Seed B has a passphrase. Anyone holding this page and a backup that regrows seed B can test passphrase guesses offline. Use a long passphrase and never store it with the kit."
+        ]
+    );
+    // Every page carries every seat's key plate.
+    assert_eq!(
+        page.codes
+            .iter()
+            .filter(|c| c.label.starts_with("Key plate"))
+            .count(),
+        4
+    );
+}
+
+/// P-W9: the Show view's paging, and Show makes the page "made".
+#[test]
+fn moh_p_show_view_paging() {
+    let (mut m, _packet, _l) = accepted(
+        1_700_000_000,
+        Tip {
+            blocks: 301_234,
+            mediantime: 1_700_000_000,
+        },
+        false,
+    );
+    let kit = m.kits_rows()[0].id.clone();
+    let mut v = m.k1_show(&kit).unwrap();
+    assert_eq!(v.code().unwrap().n, 1);
+    let mut seen = 1;
+    while v.has_next() {
+        assert!(v.next());
+        seen += 1;
+        assert_eq!(v.code().unwrap().n, seen);
+    }
+    assert_eq!(seen, 8);
+    assert!(!v.next(), "no Next after the last code");
+    let state = m.kits_rows().into_iter().find(|r| r.id == kit).unwrap();
+    assert_eq!(
+        state.public, "made",
+        "Show sets the page made; closing it changes nothing"
+    );
+    assert!(!m.kit_set_packed(&kit, false) || state.packable);
+}

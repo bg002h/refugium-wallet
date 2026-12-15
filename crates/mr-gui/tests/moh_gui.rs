@@ -876,3 +876,52 @@ fn moh_receive_warns_until_a_device_checks_address() {
             .is_some_and(|n| n.unchecked_note.is_none())
     );
 }
+
+/// R-20 (K1 Print): the save dialog is prefilled `<folder of the .refugium file>/<kit title>
+/// wallet restore page.html`; the browser opens the file only after the save.
+#[test]
+fn moh_k1_save_path_and_browser_open() {
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let b = app.global::<CreateBridge>();
+    let title = create.with_model(&app, |m| m.kits_rows()[0].id.clone());
+    let title = create.with_model(&app, |m| m.kit_title(&title).unwrap());
+    let want = path
+        .parent()
+        .unwrap()
+        .join(format!("{title} wallet restore page.html"));
+    by_label(&app, "Print wallet restore page").invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(b.get_save_path().as_str(), want.display().to_string());
+    let opened = std::path::PathBuf::from(format!("{}.opened", want.display()));
+    assert!(
+        !want.exists() && !opened.exists(),
+        "nothing before the save"
+    );
+    b.invoke_save();
+    settle(&app);
+    assert!(want.exists(), "the page is saved");
+    let html = std::fs::read_to_string(&want).unwrap();
+    assert!(html.contains("WALLET RESTORE PAGE. Scan this page to restore the wallet."));
+    assert!(html.contains("<svg"), "a QR image per code");
+    assert!(
+        run_until_file(&opened),
+        "the system's opener was asked to open the saved file"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap().trim(),
+        want.display().to_string()
+    );
+    // The page is made.
+    let public = create.with_model(&app, |m| m.kits_rows()[0].public.clone());
+    assert_eq!(public, "made");
+}
+
+fn run_until_file(p: &std::path::Path) -> bool {
+    for _ in 0..100 {
+        if p.exists() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
