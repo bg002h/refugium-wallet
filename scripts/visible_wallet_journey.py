@@ -62,49 +62,25 @@ def public_rows(rows):
     return clean
 
 
-def kit(case, work, binaries, out, mature=False):
-    optical = codes(work / "creator.png")
-    if case == "watch-only":
-        # Read the engraved public key/card QRs directly. Seat checks are
-        # public metadata captured in the same frame. Never submit seed QRs.
-        metadata = kit_spend.sheet_manifest(optical)
-        rows = [r for r in optical if r.startswith(("mr1", "@"))]
-        rows += [
-            r
-            for r in metadata["public_records"]
-            if r.startswith(("card digest:", "--seat-check "))
-        ]
-    else:
-        # Recover using just seed plates and wallet card. Supplying the MK1s
-        # here could hide a failure to derive a public key from the seed.
-        native = [r for r in optical if r.startswith(("ms1", "mr1"))]
-        assert sum(r.startswith("ms1") for r in native) == 3
-        child = pexpect.spawn(
-            str(binaries / "mr-sitting"),
-            [
-                "restore-sheet",
-                "--network",
-                "regtest" if mature else "signet",
-                "--scan",
-                "--public-out",
-                str(out),
-            ],
-            encoding="utf8",
-            timeout=45,
-            env=dict(os.environ, XDG_RUNTIME_DIR=str(work)),
-        )
-        try:
-            while child.expect(["press Enter to go on", "Scan recovery codes"]) == 0:
-                child.sendline()
-            child.send("\r".join(native) + "\r")
-            child.sendcontrol("d")
-            while child.expect(["Passphrase for [^:\r\n]+:", pexpect.EOF]) == 0:
-                child.sendline()
-            child.close()
-            assert child.exitstatus == 0
-        finally:
-            child.close(force=True)
-        rows = out.read_text().splitlines()
+def kit(case, work, binaries, out, mature=False, cli=False):
+    """The restore walks' input: the strings of the saved wallet restore page (T3: R3 and H3 take
+    exactly these, no restore-sheet and no creator sheet on the owner-heir route). With `cli`, the
+    same strings as the `mr member` records a holder's signing kit reads: the card, each seat's
+    key plate (`@<seat>=<parts>`) and each seat check (`--seat-check <value>`)."""
+    if not cli:
+        out.write_text((work / "kit-page.txt").read_text())
+        return
+    labelled = json.loads((work / "kit-page-labelled.json").read_text())
+    seats = [lab.removeprefix("Seat check ") for lab, _ in labelled if lab.startswith("Seat check ")]
+    rows = []
+    for lab, text in labelled:
+        if lab.startswith("Wallet card"):
+            rows.append(text)
+        elif lab.startswith("Seat check "):
+            rows.append(f"--seat-check {text}")
+        elif lab.startswith("Key plate "):
+            seat = seats.index(lab.removeprefix("Key plate ").split(",")[0])
+            rows.append(f"@{seat}={text}")
     out.write_text("\n".join(public_rows(rows)) + "\n")
 
 
@@ -234,23 +210,61 @@ class Walk:
         self.d.wait(lambda: self.d.find("synced to block"), f"local {core.chain} connected")
 
     def restore(self, core, records):
+        """R1 to R4 (and Watch): the node is found by itself (R2, R-44) when it is the only one."""
         self.stage = "open-plates"
         if self.buttons("Back to start"):
             self.press("Back to start")
         self.press("Open a Refugium from its plates")
-        self.connect(core)
-        self.press("Continue")
-        self.stage = "scan-plates"
-        self.press("Scan or import public kit")
+        self.stage = "node-r2"
+        for _ in range(100):
+            if self.d.find("Scan a public record", ("entry",)):
+                break
+            if self.buttons("Scan or import public kit"):
+                self.press("Scan or import public kit")
+            elif self.d.find("Port", ("entry",)):
+                self.connect(core)
+                self.press("Continue")
+            elif self.buttons("Continue"):
+                self.press("Continue")
+            time.sleep(0.4)
+        self.stage = "scan-page"
         for row in records:
-            self.field("Scan a public record", row)
+            field = self.d.wait(
+                lambda: self.d.find("Scan a public record", ("entry",)), "the R3 field"
+            )[0]
+            self.d.write(field, row, verify=False)
             self.d.tool("key", "Return")
             time.sleep(0.15)
-        self.press("Review and check")
-        self.press("Check")
+        self.stage = "checked-r4"
+        for _ in range(100):
+            if self.buttons("Watch this Refugium"):
+                break
+            for label in ("Review and check", "Check"):
+                if self.buttons(label):
+                    self.press(label)
+            time.sleep(0.4)
         self.stage = "watch-wallet"
         self.press("Watch this Refugium")
-        self.press("Create the wallet")
+        # A5's save at Watch: the wallet file is saved with no password before it is opened.
+        self.stage = "watch-save"
+        for _ in range(50):
+            if self.d.find("Save to", ("entry",)) or self.buttons("Create the wallet"):
+                break
+            time.sleep(0.3)
+        if self.d.find("Save to", ("entry",)):
+            self.field("Save to", str(self.d.work / "restored.refugium"))
+            exact = [o for o in self.d.find("Save", ("button",)) if o.get_name() == "Save"]
+            assert exact[-1].do_action(0)
+            time.sleep(0.5)
+        self.stage = "watch-wallet"
+        # R5 offers "Set up a signing device"; the watch wallet is made by the Open step itself
+        # when "Create the wallet" is still offered.
+        for _ in range(150):
+            if self.buttons("Create the wallet"):
+                self.press("Create the wallet")
+            elif self.buttons("Open your Refugium"):
+                break
+            time.sleep(0.4)
         self.press("Open your Refugium")
 
     def receive(self):
@@ -335,7 +349,7 @@ def kit_steps(walk, work, row=0):
     """T17 and T3's creation walk, on A10 (K1 to K3): save the wallet restore page of kit `row`
     (K1), type every string from the saved page into the check (K2: a photo or print is read, never
     the screen), tick Packed (K3). Returns the page's strings. "Continue" is the caller's."""
-    from offline_sitting_gui import page_strings
+    from offline_sitting_gui import page_labelled
 
     d = walk.d
     walk.stage = "kit-save-page"
@@ -348,7 +362,9 @@ def kit_steps(walk, work, row=0):
     save = [o for o in d.find("Save", ("button",)) if o.get_name() == "Save"]
     assert save[-1].do_action(0)
     d.wait(lambda: target.is_file() and not d.find("Save to", ("entry",)), "the saved page", 30)
-    strings = page_strings(target.read_text())
+    labelled = page_labelled(target.read_text())
+    strings = [text for _, text in labelled]
+    (walk.d.work / "kit-page-labelled.json").write_text(json.dumps(labelled))
     # Saving the page opens it in the browser: that is the page "shown on screen" and K2's field
     # stays off until it is closed; the strings are then read from the saved file only.
     walk.stage = "kit-close-shown-page"
@@ -407,7 +423,9 @@ def creation(walk, core, expected):
     walk.stage = "accept-handback"
     walk.d.tool("windowraise", walk.d.window)
     d = walk.d
-    kit_steps(walk, walk.d.work)
+    strings = kit_steps(walk, walk.d.work)
+    # The wallet restore page's strings are the restore walks' only input (R3, H3): no creator sheet.
+    (walk.d.work / "kit-page.txt").write_text("\n".join(strings) + "\n")
     d.kits_continue()
 
     def first(label):
@@ -548,7 +566,7 @@ def restore_case(case_dir, binaries, xvfb, xd, case, mature=False):
             with node(case_dir / "chain", mature=mature) as core:
                 walk.restore(
                     core,
-                    public_rows((case_dir / "public-kit").read_text().splitlines()),
+                    [r for r in (case_dir / "public-kit").read_text().splitlines() if r.strip()],
                 )
                 got = walk.receive()
                 wallets = core.rpc("listwallets")
@@ -697,7 +715,7 @@ def journeys(window, work, binaries, xvfb, xd, mature=False):
 
     # Route 2: each holder signs from <Name>-kit.txt and <Name>-public-kit.txt. The public rows
     # are the creator sheet's public QR records, read as the watch-only case reads them.
-    kit("watch-only", work, binaries, work / "Brian-public-kit.txt", mature)
+    kit("watch-only", work, binaries, work / "Brian-public-kit.txt", mature, cli=True)
     shutil.copy(work / "Brian-public-kit.txt", work / "Liz-public-kit.txt")
     for case in ("watch-only", "spending"):
         with tempfile.TemporaryDirectory(dir="/dev/shm", prefix="rw-restore-") as path:

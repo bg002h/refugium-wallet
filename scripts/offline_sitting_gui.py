@@ -25,6 +25,12 @@ def page_strings(page_html):
     return pre
 
 
+def page_labelled(page_html):
+    """(label, string) of each code of a saved wallet restore page, in code order."""
+    heads = re.findall(r"<h2>Code \d+ of \d+: (.*?)</h2>", page_html, re.S)
+    return list(zip((html.unescape(h) for h in heads), page_strings(page_html)))
+
+
 class Desktop:
     """The GUI owns the plan and imports the result of the terminal it launched."""
 
