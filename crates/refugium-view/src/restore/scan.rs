@@ -1,5 +1,6 @@
 //! Intake for a keyboard scanner and the per-recipient public kit file.
 //! Grouping a part is independent of Check proving its seat belongs to the wallet.
+use super::birth::{BirthCode, BirthError};
 use super::*;
 use miniscript::bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 use mk_codec::string_layer::{StringLayerHeader, decode_string};
@@ -120,20 +121,23 @@ impl Kit {
     }
 
     fn add_birth(&mut self, line: &str) -> Result<bool, String> {
-        const UNREADABLE: &str = "Unreadable wallet birth code.";
-        if line.chars().any(char::is_control) {
-            return Err(UNREADABLE.into());
-        }
-        let rest = line.strip_prefix("wallet birth:").unwrap_or(line);
-        let chain = rest.split_whitespace().next().unwrap_or_default();
-        if !["main", "signet", "testnet4", "regtest"].contains(&chain) {
-            return Err(UNREADABLE.into());
-        }
-        if !self.chain.is_empty() && chain != self.chain {
-            return Err(format!(
-                "That code is for a {chain} wallet, and this Refugium runs on {}.",
-                self.chain
-            ));
+        // The session's chain is known to a scan; a read of the fields alone has none.
+        let chain = if self.chain.is_empty() {
+            line.strip_prefix("wallet birth: ")
+                .and_then(|r| r.split(' ').next())
+                .unwrap_or_default()
+        } else {
+            self.chain
+        };
+        match BirthCode::parse(line, chain) {
+            Ok(_) => {}
+            Err(BirthError::OtherChain(other)) => {
+                return Err(format!(
+                    "That code is for a {other} wallet, and this Refugium runs on {}.",
+                    self.chain
+                ));
+            }
+            Err(BirthError::Unreadable) => return Err("Unreadable wallet birth code.".into()),
         }
         self.last_label = "Wallet birth".into();
         match &self.birth {

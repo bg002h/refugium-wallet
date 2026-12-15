@@ -16,10 +16,10 @@
 //! - [`remembered`]: the remembered cookie files (`cookie-paths`).
 //! - `fake` (debug assertions only): `ScriptedCore`.
 
+pub mod birth;
 pub mod checks;
 pub mod cookie;
 pub mod core;
-pub mod birth;
 pub mod discover;
 #[cfg(debug_assertions)]
 pub mod fake;

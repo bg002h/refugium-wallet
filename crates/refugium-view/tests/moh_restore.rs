@@ -363,7 +363,11 @@ fn moh_p_core_methods_and_h_of_t() {
     assert_eq!(got, want);
     let calls = sc.calls();
     assert_eq!(calls.len(), 2 * asked.len());
-    assert!(calls.chunks(2).all(|p| p == [Method::GetBlockHash, Method::GetBlockHeader]));
+    assert!(
+        calls
+            .chunks(2)
+            .all(|p| p == [Method::GetBlockHash, Method::GetBlockHeader])
+    );
 
     // A failed call ends the search with that failure; an unreadable header is a failure too.
     let sc = ScriptedCore::new();
@@ -409,7 +413,10 @@ fn moh_p_code1_writer_and_parser() {
     );
     // A name that starts with digits or "unknown yet" is still a name.
     let odd = "wallet birth: regtest 0 2026-02-28 unknown yet 12";
-    assert_eq!(BirthCode::parse(odd, "regtest").unwrap().name, "unknown yet 12");
+    assert_eq!(
+        BirthCode::parse(odd, "regtest").unwrap().name,
+        "unknown yet 12"
+    );
 
     // Everything else is unreadable: control characters, an empty name, a bad date or
     // height, an unknown chain, "unknown" without "yet", another prefix.
