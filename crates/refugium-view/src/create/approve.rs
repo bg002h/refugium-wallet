@@ -89,7 +89,7 @@ pub fn checkpoint(network: mr_codec::Network) -> Option<Checkpoint> {
         }),
         mr_codec::Network::Signet => Some(Checkpoint {
             height: 324_700,
-            time: 1_790_985_704,
+            time: 1_790_977_060,
         }),
         mr_codec::Network::Testnet | mr_codec::Network::Regtest => None,
     }

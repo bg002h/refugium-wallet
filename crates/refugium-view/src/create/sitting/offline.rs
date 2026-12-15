@@ -1492,7 +1492,7 @@ impl CreateModel {
         let words_qr = a["configuration"]["sitting"]["words_qr"] == true;
         let owner_heir = self.owner_heir_picked();
         // MOH A8: an owner-heir wallet's records, from this accepted receipt and approval.
-        if self.passes_step_3() {
+        if self.moh_route() {
             let (owner, heir) = self.a5_names();
             let name = format!(
                 "{} and {}",

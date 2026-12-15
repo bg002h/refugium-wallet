@@ -265,6 +265,62 @@ fn accepted(now: u64, tip: Tip, typed: bool) -> (CreateModel, Value, Vec<char>) 
     (m, packet, letters)
 }
 
+/// A model on another catalog preset (not owner-heir) whose result was accepted (A8).
+fn accepted_other_preset(preset: &str) -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    assert!(m.start_toggle_preset(preset).is_ok());
+    m.set_sibling_tick(true);
+    let dir = Dir::new("other");
+    m.choose_sitting_folder(dir.path().to_path_buf());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 324_700,
+        mediantime: NOW - 600,
+    };
+    let chain = ChainRef {
+        tip,
+        node: Some(tip),
+        typing_confirmed: false,
+    };
+    let path = m.approve_offline_chain(&chain).unwrap();
+    let a: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    let plan_bytes = m.exported_plan().unwrap().to_vec();
+    let p = plan::parse(&plan_bytes).unwrap();
+    let h = handback_for(&plan_bytes, &[], false);
+    let mut seeds: Vec<Value> = Vec::new();
+    for r in &p.roots {
+        seeds.push(json!({"letter":format!("root {}", r.number),"origin":"made","holder":"Ann"}));
+        for l in &r.letters {
+            seeds.push(
+                json!({"letter":l.to_string(),"origin":format!("grown root {}", r.number),
+                "holder":"Ann","device":"sitting"}),
+            );
+        }
+    }
+    let packet = result(&a, &h, json!(seeds), &[], "none", "verified");
+    m.confirm_offline_result_check();
+    let _ = m.import_offline_result(&packet);
+    m.confirm_offline_result_check();
+    m.import_offline_result(&packet).unwrap();
+    m
+}
+
+/// R-27 (A8, E17, E18, review s1 I-1, rw#326 s1 I2): only an owner-heir wallet gets the kits
+/// records; a 2-of-3-and-heir wallet's A8 writes neither `0x0011` nor
+/// `0x0012`, so it has no A10 and no Receive gate.
+#[test]
+fn moh_a8_other_presets_write_no_kits_records() {
+    // 3-of-5 and two heirs is not run here: this file's hand-back helper gives two seats of a
+    // five-key plan one master fingerprint, which mr refuses. It shares the 2of3-heir route.
+    let m = accepted_other_preset("2of3-heir");
+    assert!(m.backup_status_record().is_none(), "0x0011");
+    assert!(m.wallet_state_record().is_none(), "0x0012");
+}
+
 fn json_of(bytes: &[u8]) -> Value {
     serde_json::from_slice(bytes).unwrap()
 }
