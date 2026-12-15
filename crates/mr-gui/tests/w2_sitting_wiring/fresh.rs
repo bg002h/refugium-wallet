@@ -5,7 +5,7 @@ use crate::w2_cross_repo_sitting::ceremony::{self, GuiIssuer, Sitting, drill::La
 use std::os::unix::net::UnixListener;
 
 /// How the window starts the helper. `Approved` is the only route the window offers
-/// (create.slint's "Approve and start sitting"); RW-2 removed the `continue-sitting` callback.
+/// (create.slint's "Approve and start the sitting"); RW-2 removed the `continue-sitting` callback.
 #[derive(Clone, Copy)]
 enum Start {
     Approved,
@@ -41,7 +41,7 @@ impl GuiIssuer for WindowIssuer<'_> {
 }
 
 /// The window half of every sitting: the normal new-wallet flow, export, review, save and
-/// "Approve and start sitting". Returns the save dialog's folder, kept alive by the caller.
+/// "Approve and start the sitting". Returns the save dialog's folder, kept alive by the caller.
 fn open_sitting(
     r: &Rig,
     folder: &Path,
@@ -76,26 +76,32 @@ fn open_sitting(
     let _sf;
     match start {
         Start::Approved => {
-            // The window fills the chain reference in from the retained approval or a synced node;
-            // the first sitting's one is reused when the window has none (one chain reference).
-            if b.get_offline_height().is_empty()
-                && let Some((height, time)) = chain.clone()
-            {
-                b.set_offline_height(height.into());
-                b.set_offline_time(time.into());
+            // MOH A6: no node is synced here, so the Approve page asks for the height and date.
+            // A retained approval prefills them; the first sitting's pair is reused otherwise
+            // (one chain reference), and the very first sitting types a plausible signet tip.
+            assert!(b.get_a6_route(), "{}", b.get_offline_message());
+            if !b.get_a6_node() && b.get_a6_height().is_empty() {
+                let (height, date) = chain.clone().unwrap_or_else(|| {
+                    (
+                        "324,700".to_owned(),
+                        chrono::Utc::now()
+                            .date_naive()
+                            .format("%Y-%m-%d")
+                            .to_string(),
+                    )
+                });
+                b.set_a6_height(height.into());
+                b.set_a6_date(date.into());
+                b.invoke_a6_edited();
             }
-            b.invoke_review_offline(b.get_offline_height(), b.get_offline_time());
-            assert!(
-                !b.get_offline_review().is_empty(),
-                "{}",
-                b.get_offline_message()
-            );
-            *chain = Some((
-                b.get_offline_height().to_string(),
-                b.get_offline_time().to_string(),
-            ));
+            if !b.get_a6_approvable() {
+                assert!(b.get_a6_confirmable(), "{}", b.get_a6_line());
+                b.invoke_a6_confirm();
+            }
+            assert!(b.get_a6_approvable(), "{}", b.get_a6_line());
+            *chain = Some((b.get_a6_height().to_string(), b.get_a6_date().to_string()));
             _sf = save_to_file(r);
-            common::by_label(&r.app, "Approve and start sitting")
+            common::by_label(&r.app, "Approve and start the sitting")
                 .invoke_accessible_default_action();
         }
     }
