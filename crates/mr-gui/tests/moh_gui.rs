@@ -623,6 +623,7 @@ fn moh_a6_no_node_asks_height_only() {
 
 const E17: &str = "Kits not made yet. Make each kit's wallet restore page from Kits.";
 
+#[cfg(unix)]
 fn pump(app: &AppWindow) {
     slint::quit_event_loop().unwrap();
     slint::run_event_loop_until_quit().unwrap();
@@ -630,6 +631,7 @@ fn pump(app: &AppWindow) {
     let _ = app;
 }
 
+#[cfg(unix)]
 /// The `0x0011` record of the saved file at `path`, read from a copy of it (the window holds the
 /// file's lock); `None` while it is not in the file.
 fn file_kits(path: &std::path::Path) -> Option<refugium_view::create::a10::KitsStatus> {
@@ -651,6 +653,7 @@ fn file_kits(path: &std::path::Path) -> Option<refugium_view::create::a10::KitsS
     refugium_view::create::a10::KitsStatus::from_bytes(&rec)
 }
 
+#[cfg(unix)]
 /// Pump the window until `done` holds of the saved file's kits, or fail after 30 s.
 fn wait_file(
     app: &AppWindow,
@@ -674,6 +677,7 @@ fn wait_file(
 /// R-27 (A8, A10, E17, E18): A8's Next opens A10 first; each kit's check and Packed box are saved
 /// in the `.refugium` file at each change, with no Save press, and read back after a reopen;
 /// E17's line shows until every row's box is ticked.
+#[cfg(unix)]
 #[test]
 fn moh_kits_status_persists_and_reminds() {
     let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -736,6 +740,7 @@ fn moh_kits_status_persists_and_reminds() {
 }
 
 /// P-W6 (A10): the rows and the Kits button; Add a kit; an added kit counts for E17.
+#[cfg(unix)]
 #[test]
 fn moh_p_a10_rows_and_add_a_kit() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -791,6 +796,7 @@ fn moh_p_a10_rows_and_add_a_kit() {
 }
 
 /// R-16 (A7): one instruction line per route; the copy route shows the read button.
+#[cfg(unix)]
 #[test]
 fn moh_a7_instruction_per_route() {
     const TERMINAL: &str =
@@ -821,6 +827,7 @@ fn moh_a7_instruction_per_route() {
 }
 
 /// R-17 (A8): the cut line, and the button "The result check matches".
+#[cfg(unix)]
 #[test]
 fn moh_a8_compare_line() {
     let (app, _create, _path, _guards) = crate::w2_sitting_wiring::preset_at_check();
@@ -835,6 +842,7 @@ fn moh_a8_compare_line() {
     );
 }
 
+#[cfg(unix)]
 fn walk_row_texts(app: &AppWindow) -> Vec<(String, Vec<String>)> {
     let b = app.global::<CreateBridge>();
     b.get_walk_rows()
@@ -848,6 +856,7 @@ fn walk_row_texts(app: &AppWindow) -> Vec<(String, Vec<String>)> {
         .collect()
 }
 
+#[cfg(unix)]
 /// A9 after A10's Continue: the page the rows show on.
 fn at_a9(app: &AppWindow) {
     let b = app.global::<CreateBridge>();
@@ -860,6 +869,7 @@ fn at_a9(app: &AppWindow) {
 
 /// R-18 (A9): the row texts and buttons of seed A (loaded in the sitting) and seed B (grown, its
 /// page made later); "Register", "Load and register", "Later".
+#[cfg(unix)]
 #[test]
 fn moh_a9_rows_per_seed() {
     let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -886,6 +896,7 @@ fn moh_a9_rows_per_seed() {
 /// P-W10 (E18, review rw#326 s1 I1): while no kit page is made and checked, W4 (the address the
 /// device shows) carries "Do not send coins here until a kit page is made and checked." under
 /// its text; the line is not on the earlier screens.
+#[cfg(unix)]
 #[test]
 fn moh_w4_more_says_not_to_send_while_e18_holds() {
     const LINE: &str = "Do not send coins here until a kit page is made and checked.";
@@ -925,6 +936,7 @@ fn moh_w4_more_says_not_to_send_while_e18_holds() {
 
 /// R-35 (A9 and RF-G4): seed B's rows follow the receipt's `device`; A10's owner row names seed
 /// B's backup when it has one; a `seed` item for a seed whose device is not `later` is RF-G4.
+#[cfg(unix)]
 #[test]
 fn moh_a9_seed_b_row_follows_device() {
     // device `later`: the seed has its own page, and the seed item is accepted.
@@ -1001,6 +1013,7 @@ fn moh_receive_warns_until_a_device_checks_address() {
 
 /// R-20 (K1 Print): the save dialog is prefilled `<folder of the .refugium file>/<kit title>
 /// wallet restore page.html`; the browser opens the file only after the save.
+#[cfg(unix)]
 #[test]
 fn moh_k1_save_path_and_browser_open() {
     let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1038,6 +1051,7 @@ fn moh_k1_save_path_and_browser_open() {
     assert_eq!(public, "made");
 }
 
+#[cfg(unix)]
 fn run_until_file(p: &std::path::Path) -> bool {
     for _ in 0..100 {
         if p.exists() {
@@ -1050,10 +1064,13 @@ fn run_until_file(p: &std::path::Path) -> bool {
 
 // ---- W10: K2, K3, E18 ----
 
+#[cfg(unix)]
 const K2_OFF: &str = "Receive stays off until one kit's wallet restore page is made and checked.";
+#[cfg(unix)]
 const E18_RECEIVE_LINE: &str =
     "Receive turns on when one kit's wallet restore page is made and checked. Open Kits.";
 
+#[cfg(unix)]
 /// Kit row `row`'s id, title and the page's strings.
 fn kit_page(app: &AppWindow, create: &CreateHandle, row: usize) -> (String, String, Vec<String>) {
     create.with_model(app, |m| {
@@ -1070,6 +1087,7 @@ fn kit_page(app: &AppWindow, create: &CreateHandle, row: usize) -> (String, Stri
     })
 }
 
+#[cfg(unix)]
 /// Show kit `row`'s page and close the view: the page is made.
 fn make_page(app: &AppWindow, row: i32) {
     let b = app.global::<CreateBridge>();
@@ -1080,6 +1098,7 @@ fn make_page(app: &AppWindow, row: i32) {
     settle(app);
 }
 
+#[cfg(unix)]
 fn k2_ticks(app: &AppWindow) -> Vec<bool> {
     app.global::<CreateBridge>()
         .get_k2_items()
@@ -1090,6 +1109,7 @@ fn k2_ticks(app: &AppWindow) -> Vec<bool> {
 
 /// R-10 (K2 skip): "Skip the check" sets "made, not read back", repeats the Receive line while
 /// E18 holds, counts for nothing, and the row keeps "Check the page".
+#[cfg(unix)]
 #[test]
 fn moh_k2_skip_marks_not_read_back() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1138,6 +1158,7 @@ fn moh_k2_skip_marks_not_read_back() {
 
 /// R-11 (K2 no match): a string that is on no item gives the no-match line and ticks nothing;
 /// a string on the page ticks its item only.
+#[cfg(unix)]
 #[test]
 fn moh_k2_unknown_string_line() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1168,6 +1189,7 @@ fn moh_k2_unknown_string_line() {
 
 /// R-21 (K3): the check box sets "Packed"; it is off until the page is made, can be
 /// un-ticked, and never changes the check; nothing is typed.
+#[cfg(unix)]
 #[test]
 fn moh_k3_packed_checkbox() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1227,6 +1249,7 @@ fn moh_k3_packed_checkbox() {
 
 /// P-W10 (K3 lines): the instruction by kind of kit, and the passphrase line only for a seat
 /// whose plate and a backup that regrows it sit in the kit.
+#[cfg(unix)]
 #[test]
 fn moh_p_k3_passphrase_and_instruction_lines() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1290,6 +1313,7 @@ fn moh_p_k3_passphrase_and_instruction_lines() {
 
 /// R-38 (K1 Show, K2 from a photo): Show writes no file; the K2 field is off while the page is
 /// on the screen; after the view closes, the strings tick it; the box and statuses follow.
+#[cfg(unix)]
 #[test]
 fn moh_k1_show_page_no_file_and_k2_from_photo() {
     let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1571,6 +1595,7 @@ fn moh_w_fit_1_pages_fit_1280x720_step4() {
 }
 
 /// R-70 (W-FIT-1): A8, the result check.
+#[cfg(unix)]
 #[test]
 fn moh_w_fit_1_pages_fit_1280x720_a8() {
     let (app, _create, _path, _g) = crate::w2_sitting_wiring::preset_at_check();
@@ -1578,6 +1603,7 @@ fn moh_w_fit_1_pages_fit_1280x720_a8() {
 }
 
 /// R-70 (W-FIT-1): A10, the kits, then A9, step 6.
+#[cfg(unix)]
 #[test]
 fn moh_w_fit_1_pages_fit_1280x720_a10_and_a9() {
     let (app, _create, _path, _g) = crate::w2_sitting_wiring::imported_preset();
@@ -1776,6 +1802,7 @@ fn moh_w_unix_1_approve_route_shows_no_unix_time_typed() {
 /// R-71 (W-A8-1, rewalk 1): a result delivered on this very computer still shows the result check
 /// (four groups of four hex digits) and waits for "The result check matches" before the wallet
 /// is made; the same-machine skip no longer applies to the owner-heir route.
+#[cfg(unix)]
 #[test]
 fn moh_w_a8_1_result_check_shown_on_every_import() {
     let (app, _guards) = crate::w2_sitting_wiring::preset_delivered_here();
@@ -1901,6 +1928,7 @@ fn moh_w_rcv_1_saved_wallet_names_the_path_and_has_no_kits_button() {
 
 /// R-79 (W-RCV-1, review walkfix1 s1 M2): when the Create handle is busy the gate fails closed
 /// with the neutral line, which names no Kits button (any wallet can meet it).
+#[cfg(unix)]
 #[test]
 fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -1917,6 +1945,7 @@ fn moh_w_rcv_1_busy_gate_is_neutral_and_offers_no_kits() {
 
 /// R-82 (W-RCV-1, review walkfix1 s2 M2): the Create session's gate for the card it holds says
 /// E18's line that names Kits while no kit page is made and checked.
+#[cfg(unix)]
 #[test]
 fn moh_w_rcv_1_create_session_gate_names_kits() {
     let (app, create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
@@ -2011,6 +2040,7 @@ fn moh_w_rcv_1_enabled_receive_still_takes_a_pointer_click() {
 
 /// R-72 (W-A9-1, rewalk 1): after A8 the Kits page is showing, and its first instruction line
 /// names one next action (no "now or on any later day" list of three); step 6's likewise.
+#[cfg(unix)]
 #[test]
 fn moh_w_a9_1_kits_open_first_with_one_instruction() {
     let (app, _create, _path, _guards) = crate::w2_sitting_wiring::imported_preset();
