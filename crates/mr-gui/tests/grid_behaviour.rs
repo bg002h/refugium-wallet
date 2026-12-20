@@ -49,6 +49,7 @@ fn init() {
 
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()

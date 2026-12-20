@@ -169,6 +169,10 @@ fn services(dir: &Path, knobs: &Arc<Knobs>, locks: bool) -> SaveServices {
 /// the app's own).
 fn app_with(sc: &ScriptedCore, svc: Option<SaveServices>) -> AppWindow {
     init();
+    if svc.is_none() {
+        // The app's own services name the process's app-data folder.
+        common::redirect_config_env();
+    }
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()

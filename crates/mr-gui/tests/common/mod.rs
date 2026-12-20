@@ -972,6 +972,54 @@ pub fn blank_start(app: &mr_gui::ui::AppWindow) {
     });
 }
 
+static CONFIG_REDIRECTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Send the app-data folder the window's production services name (`APPDATA` on Windows,
+/// `XDG_CONFIG_HOME` on Unix) into this test binary's scratch tree, once per process. The services
+/// read those variables when the window is made (`SaveState::new`), so call this BEFORE
+/// `AppWindow::new()`. A save through the window writes `last-save-path` (SL-8) there; with the
+/// real folder it would write the account's own, which `launcher_windows` watches. Each nextest
+/// test is its own process.
+pub fn redirect_config_env() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("config-redirect-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // SAFETY: called before the window and its worker threads exist.
+        unsafe {
+            std::env::set_var("APPDATA", &dir);
+            std::env::set_var("XDG_CONFIG_HOME", &dir);
+        }
+        CONFIG_REDIRECTED.store(true, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+/// The guard, after a save through the window that began at `since`. After
+/// [`redirect_config_env`]: the services wrote `last-save-path` into the redirected folder (so the
+/// window was made after the redirect). Without it: the process's own folder (the real one, unless
+/// the test gave its services a scratch one) was not written since `since`.
+pub fn assert_config_redirected(since: std::time::SystemTime) {
+    use refugium_view::restore::scan_record::{ConfigEnv, ConfigOs, config_dir};
+    let dir = config_dir(ConfigOs::this(), &ConfigEnv::from_process())
+        .expect("a folder: APPDATA or XDG_CONFIG_HOME is set");
+    let file = dir.join("last-save-path");
+    if CONFIG_REDIRECTED.load(std::sync::atomic::Ordering::SeqCst) {
+        assert!(
+            dir.starts_with(env!("CARGO_TARGET_TMPDIR")) && file.is_file(),
+            "the save did not write last-save-path into the redirected folder {dir:?}: the window was made before redirect_config_env, so its services name the real folder"
+        );
+    } else {
+        let written = std::fs::metadata(&file)
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t >= since);
+        assert!(
+            !written,
+            "the save wrote last-save-path into the REAL app-data folder {dir:?}: call common::redirect_config_env() before AppWindow::new()"
+        );
+    }
+}
+
 /// MOH A5: Restore's "Watch this Refugium" opens the Save dialog first. This answers it: the file
 /// goes to a scratch name of this test process (never the holder's folder), unencrypted, and the
 /// Save ends; the wallet is made after it.
@@ -984,6 +1032,7 @@ pub fn watch_save(app: &mr_gui::ui::AppWindow) {
     if !sl.get_save_open() {
         return;
     }
+    let since = std::time::SystemTime::now();
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("watch_save");
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join(format!(
@@ -1000,6 +1049,7 @@ pub fn watch_save(app: &mr_gui::ui::AppWindow) {
         slint::run_event_loop_until_quit().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+    assert_config_redirected(since);
 }
 
 /// MOH R4 checks by itself once the set is complete: let that run end, and press Check only if

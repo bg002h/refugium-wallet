@@ -61,6 +61,7 @@ fn app_with(sc: &ScriptedCore) -> AppWindow {
 fn app_installed(sc: &ScriptedCore) -> (AppWindow, shell::Installed) {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(i_slint_backend_testing::init_integration_test_with_system_time);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -489,6 +490,7 @@ fn elapsed_display_redraw_no_call() {
         common::observe_empty(&sc);
 
         let clock = TestClock::default();
+        crate::common::redirect_config_env();
         let app = AppWindow::new().unwrap();
         common::quiet_settings();
         app.window()

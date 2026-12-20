@@ -316,6 +316,7 @@ fn init() {
 /// A window over `sc` and `clock`; no start-up try yet.
 fn app_with(sc: &ScriptedCore, clock: &TestClock) -> AppWindow {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -886,6 +887,7 @@ fn tokens_of(text: &str, prop: &str) -> BTreeSet<String> {
 #[test]
 fn round_screens_contrast() {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     let t = app.global::<Theme>();
@@ -6057,6 +6059,7 @@ fn round_type_roles() {
         .iter()
         .find(|s| s.name == "dashboard-overview-signet")
         .expect("the shot");
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     let view = shell::install(
@@ -6803,6 +6806,7 @@ impl refugium_view::create::CreateApi for ScriptedCreate {
 /// `app_with`, through `install_round`, its Create on `api`.
 fn app_with_api(sc: &ScriptedCore, clock: &TestClock, api: ScriptedCreate) -> AppWindow {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
