@@ -209,6 +209,7 @@ fn receive_copy_clipboard_rule() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let a0 = member00_address();
     let sc = script(&a0);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()

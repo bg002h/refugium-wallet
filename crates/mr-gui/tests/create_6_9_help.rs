@@ -52,6 +52,7 @@ fn init() {
 
 fn app_with(sc: &ScriptedCore) -> (AppWindow, Installed) {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));

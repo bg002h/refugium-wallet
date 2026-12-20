@@ -158,6 +158,7 @@ struct Rig {
 fn rig() -> Rig {
     init();
     let sc = ScriptedCore::new().synced(now());
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -2330,6 +2331,7 @@ fn pump_save(r: &Rig) {
 /// A save file opened in a folder of its own (SH-5: an approval needs one).
 fn save_to_file(r: &Rig) -> TempDir {
     let dir = TempDir::new();
+    let since = std::time::SystemTime::now();
     let sl = r.app.global::<SaveLoadBridge>();
     sl.invoke_header_save();
     if !sl.get_save_open() {
@@ -2341,6 +2343,7 @@ fn save_to_file(r: &Rig) -> TempDir {
     sl.invoke_save_press();
     pump_save(r);
     assert!(!sl.get_save_open(), "{}", sl.get_save_message());
+    common::assert_config_redirected(since);
     dir
 }
 

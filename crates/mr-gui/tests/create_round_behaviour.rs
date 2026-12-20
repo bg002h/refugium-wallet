@@ -59,6 +59,7 @@ fn init() {
 fn app_with(sc: &ScriptedCore) -> AppWindow {
     init();
     mr_gui::grid_round::set_settings_dir(None);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -1684,6 +1685,7 @@ impl Clock for MovedClock {
 fn bmo_at_step5(sc: &ScriptedCore, clock: &std::sync::Arc<MovedClock>) -> AppWindow {
     use refugium_view::create::menu::{self, Offer, path};
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -1791,6 +1793,7 @@ fn s4c_redraw_reads_the_clock() {
 /// An app through `install_round`, so the test can reach the Create handle.
 fn app_with_handle(sc: &ScriptedCore) -> (AppWindow, mr_gui::create_round::CreateHandle) {
     init();
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     app.window()
         .set_size(slint::LogicalSize::new(1440.0, 40000.0));
@@ -2109,6 +2112,7 @@ fn approve_note_waits_for_the_approval() {
     assert_eq!(b.get_approve_note().as_str(), "", "no file, no note");
     let dir = std::env::temp_dir().join(format!("pw14-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    let since = std::time::SystemTime::now();
     let sl = app.global::<mr_gui::ui::SaveLoadBridge>();
     sl.invoke_header_save();
     sl.set_save_to(dir.join("pw14.refugium").display().to_string().into());
@@ -2122,6 +2126,7 @@ fn approve_note_waits_for_the_approval() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(!sl.get_save_open(), "{}", sl.get_save_message());
+    common::assert_config_redirected(since);
     let _ = dir;
     assert_eq!(b.get_approve_note().as_str(), "", "only a draft was saved");
 }

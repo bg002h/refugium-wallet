@@ -261,6 +261,7 @@ fn send_screen_builds_and_saves() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -416,6 +417,7 @@ fn send_replace_writes_only_the_file_asked() {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let (r, c, change, _label) = export();
     let sc = script(&r, &c, &change);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
@@ -529,6 +531,7 @@ fn to_balance(size: (f32, f32)) -> (AppWindow, ScriptedCore, String) {
     i_slint_backend_testing::init_integration_test_with_mock_time();
     let (r, c, change, label) = export();
     let sc = script(&r, &c, &change);
+    crate::common::redirect_config_env();
     let app = AppWindow::new().unwrap();
     common::quiet_settings();
     app.window()
