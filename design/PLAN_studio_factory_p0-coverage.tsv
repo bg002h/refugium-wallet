@@ -1,0 +1,228 @@
+# Coverage map of design/PLAN_studio_factory_p0.md: spec section, a verbatim quote of the spec sentence (whitespace-normalised), and the rows, steps or owners that cover it. Checked by scripts/plan-gate-studio-p0.sh coverage. Tab-separated.
+SP-1	A wallet built from the P0 head shows the same screens, the same	p0_goldens_untouched, p0_literals_unchanged, step:W1
+SP-1	`cargo nextest run --locked --workspace --exclude mr-gui-ui` (CI job `linux`)	step:W1, step:W2, step:W3, step:W4, step:W5, step:W6
+SP-1	The CI jobs `clippy`, `clippy-windows-gnu`, `windows`, `policy`, `regtest`, `recovery`	step:W1, step:W5
+SP-1	no file under `crates/mr-gui/tests/goldens` changes	p0_goldens_untouched
+SP-1	the multiset of Rust	p0_literals_unchanged, literal_lexer_handles_rust_edge_cases
+SP-2	`mr-gui-ui` (the skin; name kept, Brian's opt-level ruling names it)	p0_skin_ui_lives_in_mr_gui_ui
+SP-2	`refugium-words` (new)	words_files_follow_the_move_rule, p0_words_crate_has_no_dependency
+SP-2	`refugium-bridge` (new)	p0_route_lives_in_bridge, zx_manifest_deps_differ
+SP-2	`mr-gui` (the glue; stays)	zone_of_every_path_matches_the_table
+SP-2	Dependency directions: the skin depends on no wallet crate	p0_words_crate_has_no_dependency, zx_manifest_deps_differ
+SP-2	compares the lists of the crates named in `[deps]`	zx_manifest_deps_differ
+SP-2.1	all 55 files	skin_move_is_pure_rename
+SP-2.1	No byte of a moved file changes.	skin_move_is_pure_rename, p0_goldens_untouched
+SP-2.1	becomes `let entry = "ui/app.slint";`	p0_skin_ui_lives_in_mr_gui_ui, step:W1
+SP-2.1	so every relative path inside a `.slint` file (imports, `@image-url`) stays as it is	p0_goldens_untouched, step:W1
+SP-2.1	One new file is added,	yours_host_source_shape
+SP-2.2	The move rule (mechanical; the builder applies it item by item	words_files_follow_the_move_rule, words_names_survive
+SP-2.2	An item this rule would move still stays when it is, or holds, one of SP-2.7's kept kinds	owner:build-report-W2 (the list of kept items by reason is the builder's report; not machine-checkable)
+SP-2.2	Moved items keep their names and values and become `pub`.	words_names_survive, p0_literals_unchanged, words_files_follow_the_move_rule
+SP-2.2	gains, as its first item after the module comment	words_reexport_is_first_item
+SP-2.2	`variants.rs:19` becomes `pub use refugium_words::variants::BUTTON_LABEL;`	variants_button_label_is_reexported
+SP-2.2	Size, measured with Studio's own Rust text index	owner:spec-gate (measured counts, recorded in the spec author's report)
+SP-2.2	carries `[lints.clippy] unwrap_used = "deny"`	words_crate_has_unwrap_deny
+SP-2.2	(each `pub mod` in `src/lib.rs`, in this order)	words_files_follow_the_move_rule
+SP-2.3	`git mv crates/refugium-view/src/route.rs crates/refugium-bridge/src/route.rs`. One line changes	route_move_changes_one_line
+SP-2.3	`src/lib.rs` holds	p0_route_lives_in_bridge
+SP-2.3	becomes `pub use refugium_bridge::route;`	p0_route_lives_in_bridge
+SP-2.3	Same lints table as SP-2.2.	bridge_crate_has_unwrap_deny
+SP-2.3	Zones: `src/route.rs` Warned (route)	zone_of_every_path_matches_the_table
+SP-2.4	They are Warned (Brian: "mr-gui behaviour glue"), except 10 files that are	zone_of_every_path_matches_the_table
+SP-2.4	Four Warned files that hold a password, a passphrase or a	zone_of_every_path_matches_the_table, record_approves_only_its_content
+SP-2.4	`build.rs`, `Cargo.toml`, `tests/` and `examples/` are Core	zone_of_every_path_matches_the_table
+SP-2.4	is kept for reference only:	owner:reference-only (no behaviour)
+SP-2.5	Unchanged except: `route.rs` leaves	route_move_changes_one_line, words_names_survive
+SP-2.5	Every wallet-safety invariant of the repository's	p0_literals_unchanged, step:W2, step:W3
+SP-2.6	`members` gains `crates/refugium-words` and `crates/refugium-bridge`	zx_manifest_member_not_key, step:W2, step:W3
+SP-2.6	`./crates/mr-gui/ui` becomes `./crates/mr-gui-ui/ui`	old_skin_path_is_unnamed
+SP-2.6	the comment names `crates/mr-gui-ui/ui`	old_skin_path_is_unnamed
+SP-2.6	`studio/engine/tests/real_source.rs` (Studio branch): its `project()` copies the new directories	couplings_follow_a_changed_manifest, step:S1
+SP-2.6	Design documents and agent reports that name `crates/mr-gui/ui` are not edited	old_skin_path_is_unnamed
+SP-2.7	Studio never edits a Core path, not even one literal	core_edit_writes_a_core_work_order
+SP-2.7	Until the words move, a words edit that reaches a Core path is refused with a core work order	core_edit_writes_a_core_work_order, free_and_core_places_make_nothing
+SP-2.7	P0 then moves the words out (B-18, its own PR after B-1 to B-17; P0 is not done until it	step:W6, core_words_are_moved_or_listed
+SP-2.7	Every literal the index finds in `crates/refugium-view/src` outside the fixtures either moves into the	core_words_are_moved_or_listed
+SP-2.7	as a `pub fn` whose arguments are `&str` or `impl std::fmt::Display`	words_moved_format_strings_take_str_or_display
+SP-2.7	A moved word takes the zone of its refugium-words file	zone_of_every_path_matches_the_table
+SP-2.7	The fixtures stay Core	core_words_are_moved_or_listed
+SP-2.7	SP-1 holds after B-18: the literal multiset	p0_literals_unchanged, p0_goldens_untouched
+SP-3.1	the first entry whose `glob` matches the whole path gives the zone	zone_of_every_path_matches_the_table, zx_zone_stage_prints_the_table
+SP-3.1	`*` matches any characters but `/`, `**` matches any characters including `/`.	zx_zone_stage_prints_the_table, zone_of_every_path_matches_the_table
+SP-3.1	the entry whose key is the longest directory that is a prefix of the path	zx_zone_stage_prints_the_table, zone_of_every_path_matches_the_table
+SP-3.1	Anything the manifest does not name is Core.	zx_zone_stage_prints_the_table
+SP-3.1	gives a zone other than `core`	zx_manifest_core_dir_gives_non_core
+SP-3.1	when a workspace member's directory is not a key of	zx_manifest_member_not_key
+SP-3.1	when a key of `[crates]` is not a workspace member's directory	zx_manifest_key_not_member
+SP-3.1	when a crate's direct normal	zx_manifest_deps_differ
+SP-3.2	after removing `//` and `/* */` comments	zx_comments_removed_strings_kept
+SP-3.2	**C1 (kind `route`)**: the text of the `enum Route { ... }` block	zx_c1_route_enum, zone_engine_and_script_agree
+SP-3.2	**C2 (kind `bridge`)**: the text of each `global <Name>Bridge { ... }` block	zx_c2_struct_named_in_a_bridge, ST-6
+SP-3.2	**C3 (kind `bridge`)**: the multiset of tokens	zx_c3_tokens_and_navigate, ST-6, ST-12
+SP-3.2	**C4 (kind `router`)**: the multiset of tokens `Route.<name>`	zx_c4_first_argument_exceptions, ST-8
+SP-3.2	**C5 (kind `funds-words`)**: only in the files of `[funds] files`	zx_c5_exceptions, ST-7, ST-21
+SP-3.2	Measured at bc15dcf5 over the 40 files	owner:spec-gate (measured counts)
+SP-3.2	What this makes Free in a Free file: style, layout, art	zone_engine_and_script_agree, ST-1, ST-12
+SP-3.2	What it makes Warned: a changed Route enum	zone_engine_and_script_agree, ST-6, ST-8, ST-7
+SP-3.2	Studio keeps `.studio/made.json`: a JSON object from project path	made_json_follows_edits_and_undo
+SP-3.2	An edit sets the entry of each file it writes only when the file's bytes before	made_json_follows_edits_and_undo, studio_edit_does_not_take_in_a_hand_edit
+SP-3.2	`revert-path` and `confirm` set the entry whatever it held	made_json_follows_edits_and_undo, confirm_records_one_override_per_finding, revert_path_puts_the_file_back
+SP-3.2	The file is committed with every saved version and is part of each	made_json_follows_edits_and_undo
+SP-3.2	gives the Warned finding (path, `hand`)	ST-14, ST-15, ST-16, ST-18, hand_reworded_warning_refuses_build, zone_engine_and_script_agree
+SP-3.3	`warning-hidden`: hiding, on an Original screen	hiding_a_warning_is_flagged_and_showing_it_takes_the_flag_away, warning_hidden_on_your_screen_stays_a_flag
+SP-3.3	`funds-words`: changing words of a part that shows on at least one funds screen	funds_words_of_a_shared_part_are_warned
+SP-3.3	`warning-words`: changing words that read as a warning	warning_reworded_is_warned, warning_words_on_your_screen_stays_a_flag
+SP-3.4	`crates/mr-gui-ui/ui/app.slint` (the export list)	zone_of_every_path_matches_the_table
+SP-3.4	`crates/refugium-words/src/{shell,wizard}.rs`	zone_of_every_path_matches_the_table
+SP-3.4	`.studio/**` (Studio's records)	zx_studio_records_are_ignored, owner:STOP-2
+SP-3.5	Never from the project's working tree.	manifest_from_base_not_tree
+SP-3.5	`refs/studio-base/<slug>` (new; outside	base_ref_is_set_when_a_project_is_made, a_version_named_base_does_not_move_the_base
+SP-3.5	Studio sets it when it makes the project and moves it to the source repository's HEAD commit	base_ref_moves_to_the_source_head, base_ref_is_set_when_a_project_is_made
+SP-3.5	A project that is not a git worktree (the engine's own tests) reads	non_git_project_reads_manifest_from_disk
+SP-3.5	A project with no base ref (made before P0) uses the commit at	pre_p0_project_uses_original_as_base
+SP-3.6	Exactly these, each overridable with a reason	warned_edit_with_reason_is_recorded, zone_of_every_path_matches_the_table
+SP-3.6	Nothing in Core can be	core_edit_writes_a_core_work_order, confirm_refusals
+SP-4.1	As today: the edit is made, no question, no override.	override_without_finding_is_ignored, warning_words_on_your_screen_stays_a_flag
+SP-4.2	Before writing, the engine computes the edit's Warned findings	warned_edit_without_reason_is_not_made, zone_engine_and_script_agree
+SP-4.2	A dialog: title `Are you sure?`	warned_dialog_text_is_the_spec_text, window_walk_on_a_hidden_display
+SP-4.2	the new verbs' labels are `Kept the changes to <path>`	warned_dialog_text_is_the_spec_text
+SP-4.2	| `route` | `the list of the app's screens` |	warned_dialog_text_is_the_spec_text
+SP-4.2	Every verb that edits (`hide`, `show`, `text`	warned_edit_without_reason_is_not_made, help_names_override
+SP-4.2	This section does not apply to `revert-path`, which needs no reason	revert_path_puts_the_file_back
+SP-4.2	To make it anyway, run it again with --override "WHY"	warned_edit_without_reason_is_not_made
+SP-4.2	and exit 3; for an edit with several kinds, one line `It also changes <phrase>.`	several_findings_one_reason, owner:STOP-4
+SP-4.2	`  OVERRIDE: <phrase> (<path>): <reason>`. `--json` adds	warned_edit_with_reason_is_recorded, overrides_json_and_override_lines
+SP-4.2	Trimmed, every whitespace run folded to one space.	override_reason_rules
+SP-4.2	A reason that starts with `--` (the next option	override_with_blank_reason_is_refused
+SP-4.2	Longer than 500 characters: not made	override_reason_rules
+SP-4.2	A `--override` on an edit with no Warned finding is ignored	override_without_finding_is_ignored
+SP-4.2	`.studio/overrides.json` (committed with every saved version, as `flags.json` is	warned_edit_with_reason_is_recorded, made_json_follows_edits_and_undo
+SP-4.2	`id` (`o-1`, `o-2`, ... never reused in a project)	overrides_json_and_override_lines
+SP-4.2	Findings of one edit share	several_findings_one_reason
+SP-4.2	The records are part of the edit's journal entry: Undo removes them	undo_takes_the_override_record_away
+SP-4.3	**Review** (window): a group `Overrides` after the flags	review_groups_list_overrides_and_core_orders, window_walk_on_a_hidden_display
+SP-4.3	`## Overrides: Warned edits made anyway, with the reason given`	overrides_show_in_report_and_exports
+SP-4.3	`## Zone check` with the zone check's last	overrides_show_in_report_and_exports
+SP-4.3	a section `## Overrides in this build`, the same lines as the build	overrides_show_in_report_and_exports
+SP-4.4	An edit with any Core path is not made (none of it, also where its other places are Free)	core_edit_writes_a_core_work_order, free_and_core_places_make_nothing
+SP-4.4	Not made: “<label>” would change the wallet's core (<path>). Studio never changes the core.	core_edit_writes_a_core_work_order
+SP-4.4	`<path>` is the edit's first Core place (by path, then line), followed by ` and <n> more`	core_order_numbering_and_text
+SP-4.4	(local date; `NNN` the next free three-digit number	core_order_numbering_and_text, owner:STOP-5
+SP-4.4	# Core work order <NNN>	core_edit_writes_a_core_work_order, core_order_numbering_and_text
+SP-4.4	The `In the core:` line is repeated for each Core place	core_order_numbering_and_text
+SP-4.4	These words live in a core file. If the wallet shows them as words	core_edit_writes_a_core_work_order
+SP-4.4	Review gets a group	review_groups_list_overrides_and_core_orders, core_order_numbering_and_text
+SP-4.5	`1` any other	agent_run_headless_follows_the_cli_rules
+SP-4.5	`2` refused because it would change the core	core_edit_writes_a_core_work_order, build_refuses_on_zone_check_failure
+SP-4.5	`3` a Warned edit not made	warned_edit_without_reason_is_not_made, build_refuses_on_zone_check_failure
+SP-4.5	`zone PATH...`: one line per path	zone_verb_lines
+SP-4.5	`overrides [--json]`: the records, one line each as in Review; exit 0.	overrides_verb_output, owner:STOP-4
+SP-4.5	`confirm PATH --override "WHY"`: for a change already made	confirm_records_one_override_per_finding
+SP-4.5	`Nothing to confirm: <path> needs no override.` and exit 1	confirm_refusals
+SP-4.5	`<path> is in the wallet's core and cannot be kept.	confirm_refusals
+SP-4.5	`revert-path PATH`: puts the file back as it is at the base commit	revert_path_puts_the_file_back
+SP-4.5	`<path> is as it was.` and exit 1 when unchanged	revert_path_refusals
+SP-4.5	`promote-screen SCREEN --override "WHY"`: SP-6.	promote_screen_is_warned_and_registers_route, owner:STOP-6
+SP-5	is deleted. A screen is	funds_function_and_word_list_are_gone, funds_screens_come_from_the_manifest
+SP-5	a screen of yours is never one; a copy	funds_screens_come_from_the_manifest
+SP-5	`screens --json` gains a field `funds` (bool).	funds_screens_come_from_the_manifest
+SP-5	the engine refuses to open a project whose screen list holds an Original screen	unclassified_screen_refuses_the_project
+SP-5	The 66 screens Studio lists on bc15dcf5 (engine `screens`, run): 37 funds, 29 not.	funds_screens_come_from_the_manifest, manifest_funds_lists_equal_the_spec
+SP-5	**Missed by the word list, funds after (14):**	funds_screens_come_from_the_manifest
+SP-5	**Flagged by the word list, not funds after (7):**	funds_screens_come_from_the_manifest
+SP-5	**The 17 funds files** (`[funds] files`, for C5;	manifest_funds_lists_equal_the_spec, zx_manifest_funds_file_missing
+SP-6	`export global YourScreens` with `in-out property <string> current: "";`	yours_screens_slots_shift, p0_host_is_empty_and_hidden
+SP-6	`open(id: string)` (shifts the slots	yours_screens_slots_shift
+SP-6	`back()` (sets `current = back-1`, shifts the slots up one	yours_screens_slots_shift
+SP-6	`leave(to: Route)` (clears `current` and	yours_leave_clears_and_navigates
+SP-6	`export component YourScreensHost inherits Rectangle`	yours_host_source_shape
+SP-6	`import { YourScreens, YourScreensHost } from "yours/host.slint";`	shell_and_app_wire_the_host
+SP-6	`if YourScreens.current != "": YourScreensHost { }`. With `current` always empty the wallet shows nothing new.	p0_host_is_empty_and_hidden, shell_and_app_wire_the_host
+SP-6	so no existing element address moves	shell_and_app_wire_the_host, funds_screens_come_from_the_manifest
+SP-6	`export { YourScreens } from "yours/host.slint";`	shell_and_app_wire_the_host, p0_host_is_empty_and_hidden
+SP-6	Its file `ui/yours/<name>.slint` (today's naming,	your_screen_registers_skin_side
+SP-6	Wiring a button to it writes	your_screen_registers_skin_side, a_button_wired_to_a_screen_of_yours_opens_it_and_deleting_it_unwires_and_flags
+SP-6	Rename and delete edit only `ui/yours/**`	renaming_a_screen_changes_every_name_and_keeps_its_wiring_and_notes, deleting_a_new_screen_gives_back_the_source
+SP-6	The engine lists each registry line of `host.slint` as a screen of yours	registry_screens_are_listed_shown_and_reached
+SP-6	**Promote (Warned).** `promote-screen SCREEN --override "WHY"`	promote_screen_is_warned_and_registers_route
+SP-6	renamed from `YourScreens` and kept in `ui/yours/back.slint` only	promote_screen_is_warned_and_registers_route
+SP-6	A promoted screen is not demoted (delete it instead).	owner:no-row (a negative sentence: no demote verb exists; covered by help_names_promote_screen listing none)
+SP-6	stays and keeps its meaning; only its path changes (SP-11).	round_screens::route_all_is_the_ui_route_enum
+SP-7	Every key is required; an unknown key or a `contract` other than `1`	manifest_unknown_key_refuses_project, manifest_contract_must_be_1, owner:STOP-1
+SP-7.1	[words]      dirs = ["crates/refugium-words/src", "crates/refugium-bridge/src"	words_in_bridge_are_found, manifest_funds_lists_equal_the_spec
+SP-7.1	| 27 | `crates/mr-gui/src/**` | warned | glue |	zone_of_every_path_matches_the_table, zx_zone_stage_prints_the_table
+SP-7.1	`funds.bridges` is used by the engine's disconnection check of copies	couplings_follow_a_changed_manifest
+SP-7.2	| rw:studio/engine/src/project.rs:30@3cae2d6f `UI`; :49 the `app.slint` check in `open()` | `ui.dir`, `ui.entry` |	couplings_follow_a_changed_manifest, engine_names_no_wallet_crate
+SP-7.2	`words.dirs`, `words.skip_reach`	couplings_follow_a_changed_manifest
+SP-7.2	`screens.route_file`	couplings_follow_a_changed_manifest, promote_follows_the_manifest_paths
+SP-7.2	`commands.check`	couplings_follow_a_changed_manifest
+SP-7.2	`funds.screens`, `funds.not_screens`	funds_screens_come_from_the_manifest
+SP-7.2	`funds.guard_callbacks`	couplings_follow_a_changed_manifest
+SP-7.3	The engine crate still names no wallet crate.	engine_names_no_wallet_crate
+SP-8	In the wallet repository (Core; the engine runs the copy at the base commit	zone_check_could_not_run, build_refuses_on_zone_check_failure
+SP-8	Usage, exit codes (`0` pass, `1` problems found, `2` bad usage or an unknown stage	zx_usage_exits_2, zx_cannot_run_exits_3
+SP-8	CORE <path>: changed, and Studio never changes the core	zx_last_line_formats, ST-2
+SP-8	a file that is not a JSON object whose values are strings: exit 3 with `made.json is not readable.`	zx_made_json_unreadable
+SP-8	A Warned finding is a whole-file Warned path (SP-3.1) or a construct	zone_self_test_catches_every_plant, zone_engine_and_script_agree
+SP-8	and an `after` equal to the finding's value at the head	ST-17, ST-19, ST-20, zx_after_vectors, zx_deleted_file_after
+SP-8	kind `bridge` joins its two constructs	zx_after_vectors, zone_engine_and_script_agree
+SP-8	A record whose path did	ST-9
+SP-8	`zone check: PASS (<n> files: <f> free, <w> warned with a reason)`	zx_last_line_formats
+SP-8	`manifest`: the refusals of SP-3.1 against `cargo metadata --locked --no-deps	p0_words_crate_has_no_dependency, zx_manifest_deps_differ
+SP-8	`screens` and `not_screens` are disjoint, every glob matches at least one tracked path	zx_manifest_lists_overlap, zx_manifest_glob_matches_nothing
+SP-8	`zone`: one line per path, as the engine's `zone` verb (SP-4.5), exit 0.	zx_zone_stage_prints_the_table
+SP-8	`--self-test`: builds a scratch repository in a fresh `mktemp -d`	zone_self_test_catches_every_plant
+SP-8	| ST-1 | a colour changed in a Free `.slint` file | PASS |	zone_self_test_catches_every_plant
+SP-8	| ST-21 | an `@image-url("...")` argument changed in `round/send.slint` | PASS |	zone_self_test_catches_every_plant, zone_engine_and_script_agree
+SP-8	(1) The engine's `build` runs `check --base <base> --head <version commit>` before cargo	build_refuses_on_zone_check_failure
+SP-8	The engine decides by the problem lines, never by the script's own exit status	zone_check_could_not_run
+SP-8	(2) Every export (`todo`, `work-order`) runs it and writes its last line into the export's header.	exports_carry_the_zone_line
+SP-8	(3) The wallet CI `policy` job runs	ci_policy_runs_the_zone_check
+SP-8	so when there is a `WARNED` line the advice depends on whether the version	build_advice_can_be_followed
+SP-9	**E-1 A file moves zones in a core bump.**	zone_move_needs_confirm, review_lines_for_zone_moves, owner:STOP-7
+SP-9	**E-2 An override with no reason.**	override_with_blank_reason_is_refused, zx_record_trimmed_reason
+SP-9	**E-3 An agent run headless.**	agent_run_headless_follows_the_cli_rules
+SP-9	**E-4 An old project made before the split.**	old_project_is_look_only, merge_in_of_an_old_project_makes_it_normal
+SP-9	**E-5 An edit with Free and Core places at once**	free_and_core_places_make_nothing
+SP-9	**E-6 An edit with several Warned findings**: one dialog (one reason), one record per finding.	several_findings_one_reason
+SP-9	**E-7 Undo of a Warned edit**: its records go	undo_takes_the_override_record_away, revert_path_puts_the_file_back
+SP-9	**E-8 A change made outside Studio**	hand_change_review_line_and_refusal, review_lines_for_zone_moves
+SP-10	**Words location** (option A vs B): resolved by round 3	owner:resolved-in-spec (decisions recorded; built by W2 and W6)
+SP-11	Path edits only (`join("ui")` becomes	skin_move_is_pure_rename, step:W1
+SP-11.1	Meaning kept, list of places widened:	no_timer_in_node_or_models, moh_texts_name_root_1_and_seed_pages
+SP-11.1	also refuses `crates/mr-gui-ui/ui/sitting.slint`.	w2_sitting_deleted
+SP-11.1	Source-reading tests read the concatenation of the words file and the remaining `texts.rs`	grid_behaviour::grid_variant_explainer_cites_boards, moh_restore_page_named_and_headlined, w2_texts_unique, rv_sitting_page_texts_new_w2_si
+SP-11.1	No other wallet test changes; `scripts/check-unwrap-deny.sh` needs none	words_crate_has_unwrap_deny, bridge_crate_has_unwrap_deny
+SP-11.2	`project()` (rw:studio/engine/tests/real_source.rs:30@3cae2d6f) copies	couplings_follow_a_changed_manifest, step:S1
+SP-11.2	asserts the registry line in `host.slint` and that `route.rs` and `shell.rs` are byte-equal	a_new_screen_is_one_of_your_screens_and_undo_gives_back_every_byte
+SP-11.2	`YourScreens.open("<id>")` and the string back slots instead of Route values.	deleting_a_new_screen_gives_back_the_source, back_goes_back_through_every_screen_it_came_through
+SP-11.2	without `--override` the edit is refused (Warned, `bridge`)	wiring_is_flagged_when_the_button_did_work
+SP-11.2	uses a Free words file	program_text_changes_here_and_everywhere
+SP-11.2	its assertions on	a_work_order_on_a_funds_screen_says_look_only
+SP-11.2	walks	names_the_program_reads_by_are_not_offered_as_words
+SP-12	Names are exact. RED: each runs and fails on the P0 base	step:W1, step:S1
+SP-13	B-18 Words out of Core files (SP-2.7)	step:W6
+SP-16	`scripts/spec-gate-studio-p0.sh <stage> SPEC` re-checks	owner:spec-gate (the spec's own gate, run by this plan's gate stage `spec`)
+SP-2.2	| `src/balance.rs` | rw:crates/refugium-view/src/balance/texts.rs@bc15dcf5 | Warned (funds-words) |	zone_of_every_path_matches_the_table, words_names_survive
+SP-2.2	| `src/wizard.rs` | rw:crates/refugium-view/src/wizard/texts.rs@bc15dcf5 | Free |	zone_of_every_path_matches_the_table
+SP-2.2	| `src/lib.rs` | new: the `pub mod` lines | Core |	words_files_follow_the_move_rule, zone_of_every_path_matches_the_table
+SP-3.3	### SP-3.3 Warned kinds the engine adds (not seen by the zone check)	warning_reworded_is_warned, funds_words_of_a_shared_part_are_warned, zone_engine_and_script_agree
+SP-3.4	| `crates/refugium-bridge/src/route.rs` (Route, ALL, SIDEBAR, label, needs_profile) | Warned | `route` |	words_in_bridge_are_found, zone_of_every_path_matches_the_table
+SP-4.2	| `hand` | `a change made outside Studio, which Studio cannot check part by part` |	warned_dialog_text_is_the_spec_text, hand_reworded_warning_refuses_build
+SP-4.2	**On the command line.**	warned_edit_without_reason_is_not_made, warned_edit_with_reason_is_recorded
+SP-7.1	[check]      zone_script = "scripts/studio-zone-check.sh"	zone_check_could_not_run, build_refuses_on_zone_check_failure
+SP-7.1	binary = "mr-gui"	couplings_follow_a_changed_manifest
+SP-14	**STOP-1 Words in Core files.** Decided: Core paths stay Core	owner:decided-in-spec (built by W6; proof core_words_are_moved_or_listed)
+SP-14	**STOP-2 Rewording a warning on a non-funds Original screen.**	warning_reworded_is_warned, warning_words_on_your_screen_stays_a_flag
+SP-14	**STOP-3 Secret- and node-handling glue.**	zone_of_every_path_matches_the_table
+SP-14	**STOP-4 Over-flag screens with possible funds content.**	funds_screens_come_from_the_manifest
+SP-15	The fixture base and the Studio repo; licence files	owner:out-of-scope (SP-15)
+SP-12	| `p0_skin_ui_lives_in_mr_gui_ui` | wallet, refugium-view tests | SP-2.1 |	p0_skin_ui_lives_in_mr_gui_ui
+SP-12	| `p0_words_crate_has_no_dependency` | wallet, zone check `manifest` | SP-2 |	p0_words_crate_has_no_dependency
+SP-12	| `p0_route_lives_in_bridge` | wallet | SP-2.3 |	p0_route_lives_in_bridge
+SP-12	| `p0_host_is_empty_and_hidden` | wallet gui_tests | SP-6 |	p0_host_is_empty_and_hidden
+SP-12	| `words_in_bridge_are_found` | Studio engine | SP-7.1 |	words_in_bridge_are_found
+SP-12	| `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 |	zone_of_every_path_matches_the_table
+SP-12	| `zone_engine_and_script_agree` | Studio engine | SP-3.2 |	zone_engine_and_script_agree
+SP-12	| `old_project_is_look_only` | Studio engine | SP-9 E-4 |	old_project_is_look_only
+SP-12	| `manifest_from_base_not_tree` | Studio engine | SP-3.5 |	manifest_from_base_not_tree
