@@ -5454,7 +5454,11 @@ fn walk1_n7_mint_reason_names_restores_card() {
     to_start(&app);
     by_label(&app, "Create a Refugium").invoke_accessible_default_action();
     common::blank_start(&app);
-    pump_for(Duration::from_millis(300));
+    // The save job the click starts holds the file; the question comes when it has ended.
+    pump_until(&app, "the New question", |a| {
+        by_role(a, AccessibleRole::Button, "Close without saving").is_some()
+            || by_role(a, AccessibleRole::Button, "Close and start").is_some()
+    });
     answer_new(&app);
     pump_for(Duration::from_millis(300));
     if route(&app) != Route::CreateSetup {

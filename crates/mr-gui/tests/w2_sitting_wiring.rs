@@ -1581,7 +1581,11 @@ fn w2_wire_phone_closing_write_again() {
 use mr_gui::ui::{Route, ShellBridge};
 
 /// Run the event loop until `done` holds or `secs` pass; true when `done` held.
-fn run_until(app: &AppWindow, secs: u64, done: impl Fn(&AppWindow) -> bool + 'static) -> bool {
+pub(crate) fn run_until(
+    app: &AppWindow,
+    secs: u64,
+    done: impl Fn(&AppWindow) -> bool + 'static,
+) -> bool {
     let weak = app.as_weak();
     let done = Rc::new(done);
     let inner = done.clone();

@@ -231,11 +231,12 @@ pub(super) fn wire(app: &AppWindow, ctl: &Shared) {
                 .and_then(|r| ctl.model.kits_rows().get(r).map(|k| k.id.clone()))
                 .and_then(|id| ctl.model.k1_file_name(&id));
             if let (Some(row), Some(name), Some(app)) = (row, name, w.upgrade()) {
-                // The folder of the open .refugium file; this computer's home with none open.
+                // The folder of the open .refugium file (while a save runs, of the file it was
+                // started with); this computer's home with none known.
                 let folder = ctl
                     .save
                     .session
-                    .file_path()
+                    .last_known_path()
                     .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
                     .unwrap_or_else(|| ctl.home.clone());
                 ctl.save_open = true;

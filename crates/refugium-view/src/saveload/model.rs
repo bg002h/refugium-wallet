@@ -970,6 +970,8 @@ pub struct SaveSession {
     shape: Shape,
     file_name: String,
     running: bool,
+    /// The path of the file the running save job was started with.
+    running_path: Option<PathBuf>,
     /// The draft the last successful save (or the open) wrote.
     last_written: Option<Zeroizing<Vec<u8>>>,
     /// The filled SL-7 text of the last save, when it failed.
@@ -1028,6 +1030,7 @@ impl SaveSession {
             shape: Shape::Create,
             file_name: String::new(),
             running: false,
+            running_path: None,
             last_written: None,
             last_error: None,
             latch: None,
@@ -1115,6 +1118,13 @@ impl SaveSession {
     /// the sitting folder).
     pub fn file_path(&self) -> Option<PathBuf> {
         self.file.as_ref().map(|f| f.path().to_path_buf())
+    }
+
+    /// The open file's path, or the path its running save job started with: Print's save dialog
+    /// opens in this file's folder while a save runs.
+    pub fn last_known_path(&self) -> Option<PathBuf> {
+        self.file_path()
+            .or_else(|| self.running.then(|| self.running_path.clone()).flatten())
     }
 
     /// The open file's name (the last path part), empty before a file is open.
@@ -1514,6 +1524,7 @@ impl SaveSession {
         records: Vec<Record>,
     ) -> Option<SaveJob> {
         let file = self.file.take()?;
+        self.running_path = Some(file.path().to_path_buf());
         self.running = true;
         self.close_failed = false;
         Some(SaveJob {
