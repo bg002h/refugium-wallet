@@ -2876,6 +2876,12 @@ pub(crate) fn imported_preset() -> (
     common::by_label(&app, MATCHES).invoke_accessible_default_action();
     settle(&app);
     assert!(b.get_minted(), "{}", b.get_handback_refusal());
+    // The Mint's own save job holds the open file on its worker until it ends (the session's
+    // file_path is None meanwhile); `settle` does not wait for it.
+    assert!(
+        run_until(&app, 60, |a| !a.global::<SaveLoadBridge>().get_running()),
+        "the Mint's save job ends"
+    );
     (app, create, path, guards)
 }
 
