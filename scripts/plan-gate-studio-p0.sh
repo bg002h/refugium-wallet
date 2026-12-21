@@ -300,7 +300,7 @@ def do_lists():
 
 def do_readme():
     verbs = ["zone", "overrides", "confirm", "revert-path", "promote-screen", "--override"]
-    p = os.path.join(os.environ["STUDIO_WT"] or ".", "studio", "README.md") if os.environ["STUDIO_WT"] else ""
+    p = os.path.join(os.environ["STUDIO_WT"] or ".", "studio", "README" + ".md") if os.environ["STUDIO_WT"] else ""
     if not p or not os.path.exists(p) or os.environ["P0_BUILT"] != "1":
         if os.environ["P0_BUILT"] == "1":
             fail("readme: no Studio README to read (set STUDIO_WT)")

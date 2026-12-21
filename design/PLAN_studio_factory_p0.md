@@ -305,6 +305,7 @@ A deleted file's `after` is the word `deleted` (not a hash); that case is `zx_de
   `scripts/studio-xvfb.sh`) on a hidden display (row `window_walk_on_a_hidden_display`), never on the real desktop. Its
   click coordinates are constants at the top of the script, read by the builder from a `studio-xvfb.sh shot` at S9 and
   shown with that shot in the S9 report.
+- **Review seam (plan-decided names, not product points):** S8 creates in `studio/engine/src/overrides.rs` `pub fn review(p: &Project) -> Vec<ReviewRow>` (`ReviewRow { group: String, text: String, path: String, address: String }`; group `Zone` for the E-1 and E-8 lines) and the S8 rows read it; S9 adds the groups `Overrides` and `Core work orders` to the same function and the window only displays its rows. S9's dialog function is `overrides::warned_dialog(kinds: &[Kind], label: &str) -> Dialog`.
 - **Core fixture:** `core_edit_writes_a_core_work_order` adds `crates/refugium-view/src/p0_fixture.rs` to the project copy only,
   so the row keeps its meaning after W6 moves words.
 
@@ -361,8 +362,7 @@ Studio (SP-11.2, plus the tests the grep at 3cae2d6f found beyond it: the last s
 | a_work_order_lists_every_visible_difference_of_a_redesigned_copy | S | `package(studio-engine) & binary(real_source) & test(=a_work_order_lists_every_visible_difference_of_a_redesigned_copy)` | 1 | 1 | S5 | found by grep (names `funds`) |
 
 The helper `project()` (rw:studio/engine/tests/real_source.rs:30@3cae2d6f) changes in S1: it copies `crates/mr-gui-ui/ui`,
-`crates/mr-gui/src`, `crates/refugium-view/src`, `crates/refugium-words/src`, `crates/refugium-bridge/src` and
-`studio-base.toml`. The helper `leaks()` (rw:studio/engine/tests/real_source.rs:1814@3cae2d6f) changes in S6: its `nav`
+`crates/mr-gui/src`, `crates/refugium-view/src`, `crates/refugium-words/src`, `crates/refugium-bridge/src`, `studio-base.toml` and `scripts/studio-zone-check.sh`, and the `git add` of the base commit takes `crates`, `studio-base.toml` and `scripts` (today `git add -A crates` leaves a root file out, so the base would hold no manifest and no zone script and every project would be look-only under E-4). After the commit the helper sets `refs/studio-base/<slug>` to it with `git update-ref` (`<slug>` as `art::slug` gives it for the project name). The rows that need a project with no base ref or no manifest at its base (`pre_p0_project_uses_original_as_base`, `old_project_is_look_only`) call `project_with(name, Base { base_ref: false, manifest: true })` or `project_with(name, Base { base_ref: true, manifest: false })`; `project(name)` is `project_with(name, Base { base_ref: true, manifest: true })`, never a second copy of the helper. The helper `leaks()` (rw:studio/engine/tests/real_source.rs:1814@3cae2d6f) changes in S6: its `nav`
 accepts `{ YourScreens.back(); }`, `{ YourScreens.open("<id>"); }`, `{ YourScreens.leave(Route.<name>); }`,
 `{ YourRoutes.back(); }` and `{ YourRoutes.open(Route.<name>); }` (after a promote, SP-6) and `{ ShellBridge.navigate(Route.<name>); }`,
 and no longer `{ YourScreens.open(Route.`; its five callers keep their assertions. Any other test of the suite that fails
@@ -371,7 +371,7 @@ at a Studio GREEN and is not named here is a STOP (the grep above is a guide, no
 ## Phase gate commands (each step's GREEN, run once to a file and grepped)
 
 Wallet steps: `cargo nextest run --locked --workspace --exclude mr-gui-ui` (CI `linux`); `bash scripts/check-unwrap-deny.sh`;
-`scripts/p0-invariants.sh all` (from W1); `cargo clippy --locked --workspace --all-targets -- -D warnings` (the CI `clippy`
+`scripts/p0-invariants.sh all` (from W1); `bash ci/code-docs-check.sh` and `bash ci/run-decision-test.sh` (the CI `policy` job's steps); `cargo clippy --locked --workspace --all-targets -- -D warnings` (the CI `clippy`
 job's flags are read from `.github/workflows/ci.yml` by the builder); the PR's CI green on its head (jobs of SP-1 item 2,
 `regtest`, `recovery` and the Windows jobs run there). W5 adds `scripts/studio-zone-check.sh manifest`,
 `scripts/studio-zone-check.sh --self-test` and `scripts/studio-zone-check-test.sh all`.
