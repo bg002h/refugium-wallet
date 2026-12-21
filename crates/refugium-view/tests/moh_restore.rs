@@ -227,10 +227,32 @@ fn panel(r: Result<String, String>) -> String {
 #[test]
 fn moh_restore_page_named_and_headlined() {
     // No rw holder-visible constant names the page "public page", in any case.
+    // SP-2.2: each file is read together with its refugium-words file.
     for (name, text) in [
-        ("create/texts.rs", include_str!("../src/create/texts.rs")),
-        ("restore/texts.rs", include_str!("../src/restore/texts.rs")),
-        ("texts.rs", include_str!("../src/texts.rs")),
+        (
+            "create/texts.rs",
+            [
+                include_str!("../../refugium-words/src/create.rs"),
+                include_str!("../src/create/texts.rs"),
+            ]
+            .concat(),
+        ),
+        (
+            "restore/texts.rs",
+            [
+                include_str!("../../refugium-words/src/restore.rs"),
+                include_str!("../src/restore/texts.rs"),
+            ]
+            .concat(),
+        ),
+        (
+            "texts.rs",
+            [
+                include_str!("../../refugium-words/src/shell.rs"),
+                include_str!("../src/texts.rs"),
+            ]
+            .concat(),
+        ),
     ] {
         assert!(
             !text.to_ascii_lowercase().contains("public page"),

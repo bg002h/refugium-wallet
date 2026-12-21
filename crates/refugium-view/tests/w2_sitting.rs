@@ -2252,9 +2252,14 @@ fn w2_texts_unique() {
         .collect();
     assert_eq!(labels, BLOCKS);
     // Each text is defined once in the texts module.
-    let src =
-        std::fs::read_to_string(workspace_root().join("crates/refugium-view/src/create/texts.rs"))
-            .unwrap();
+    // SP-2.2: the words file and the old `texts.rs` together.
+    let src = [
+        "crates/refugium-words/src/create.rs",
+        "crates/refugium-view/src/create/texts.rs",
+    ]
+    .iter()
+    .map(|p| std::fs::read_to_string(workspace_root().join(p)).unwrap())
+    .collect::<String>();
     let mut defined: Vec<&str> = ours.iter().map(|(i, _)| *i).collect();
     defined.extend([
         "W2-S-10", "W2-S-14", "W2-S-15", "W2-H-02", "W2-H-03", "W2-H-06", "W2-H-07",
@@ -5081,7 +5086,12 @@ fn rv_sitting_page_texts_new_w2_si() {
     assert_eq!(ex.m.sitting_section(&idle_node()).unwrap().body, SPEC_SI_01);
     // Spec 3.1 line 220: W2_SI_07 (verify code) is removed with the per-plate checks.
     assert!(
-        !include_str!("../src/create/texts.rs").contains("W2_SI_07"),
+        ![
+            include_str!("../../refugium-words/src/create.rs"),
+            include_str!("../src/create/texts.rs")
+        ]
+        .concat()
+        .contains("W2_SI_07"),
         "W2_SI_07 is kept"
     );
 }

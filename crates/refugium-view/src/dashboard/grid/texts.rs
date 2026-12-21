@@ -3,6 +3,10 @@
 //! are built from them. Plain text only. The parent's T-WS texts are quoted from
 //! `wallet::texts`, never copied.
 
+// Every item of this file stays in Core (the words test keeps its literals), so the module is empty.
+#[allow(unused_imports)]
+pub use refugium_words::grid::*;
+
 use super::{Axis, Cell, Grid, Path, Row, Tag};
 use crate::balance::sbtc;
 use crate::dashboard::format::{self, Dating, block, epoch_a11y, epoch_title, wait_text, when};

@@ -188,7 +188,10 @@ whole `<...>` placeholder, or words joined by `_`. `id`: the whole literal is an
 `const` or `static` whose name appears so in `crates/*/src`. The exact patterns are the plan's; a kept literal costs
 a core work order, a moved command or key a wrong result, so the test errs towards keeping. The PR of W2 and of W6
 lists every literal moved into `shell.rs` or `wizard.rs` (Free); its class B reviewer reads each, and one the program
-reads is a STOP that adds a marker here.
+reads is a STOP that adds a marker here. A placeholder that `fill` replaces (a `<`, a letter, then any characters but
+`<` up to the next `>`) does not make its literal read: in every Rust literal Studio's index takes it as a filled-in
+value, as it takes `{name}`, so an edit that drops or repeats it is refused (`The app fills in {n} here, so it has to
+stay in the text. Nothing was changed.`).
 
 ## SP-3 The zone map
 
@@ -944,7 +947,7 @@ literal edited in a scratch copy) and pass on the base.
   section).
 - B-17 The SP-11 test changes on both sides.
 - B-18 Words out of Core files (SP-2.7): the moves, the kept list with the words test's markers in the build report; its own PR, the last
-  of P0.
+  of P0. Before it, at S1, Studio's Rust text index takes each `<...>` placeholder as a filled-in value (SP-2.7).
 
 ## SP-14 STOP items (decided by the architect, 2026-12-20)
 

@@ -16,7 +16,7 @@ use crate::wallet::{
 };
 
 /// T-VM-06: the button, the crumb part and step 1's title.
-pub const BUTTON_LABEL: &str = "Move them into this wallet";
+pub use refugium_words::variants::BUTTON_LABEL;
 /// T-VM-19d: the lead's ending, later.
 pub const END_LATER: &str = ": they open to your heirs later than they do now.";
 /// T-VM-19e: the lead's ending, every coin sooner.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/mr-gui", "crates/mr-gui-ui", "crates/refugium-node", "crates/refugium-view"]
+members = ["crates/mr-gui", "crates/mr-gui-ui", "crates/refugium-node", "crates/refugium-view", "crates/refugium-words"]
 # The patched accesskit_atspi_common below is a path dependency, not a member.
 exclude = ["third_party/accesskit_atspi_common", "fuzz", "ci/.build"]
 
@@ -39,6 +39,8 @@ skrifa = { version = "=0.44.0", default-features = false }
 refugium-view = { path = "crates/refugium-view" }
 # Plan lane D23 (D23-2): the node client, GUI-free.
 refugium-node = { path = "crates/refugium-node" }
+# Studio P0 (SP-2.2): the words moved out of refugium-view, no dependency.
+refugium-words = { path = "crates/refugium-words" }
 # mr-codec has no features (MD13 (c)).
 # Pinned by git rev to mnemonic-refugium master a0ae5934 (2026-12-16); it carries mr#328 (mr-sitting `mod page` gated to Linux), mr#325, mr#326, mr#327 and everything the 1d8e3553 pin (2026-12-07) carried, which carried everything the previous
 # pin a904ac9b carried (mr#267 Codex companion security, the M0R typed API additions, the constellation exit
