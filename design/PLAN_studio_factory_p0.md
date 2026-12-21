@@ -276,16 +276,16 @@ A deleted file's `after` is the word `deleted` (not a hash); that case is `zx_de
   `file` `://|\.(json|toml|psbt|txt|md|rs|slint|png|svg|csv|tsv|conf|log|dat|sqlite|lock)\b|<!DOCTYPE|</?(html|head|body|meta|title|p|div|span|br|hr|table|tr|td|th|ul|ol|li|a|img|style|pre|code|h[1-6])\b[^>]*>`;
   `key` `^\s*<[^<>]+>\s*$|\b[a-z][a-z0-9]*_[a-z0-9_]+\b`; `id` `^\s*([A-Z]{1,6}(-[A-Z0-9]+)+|§[0-9][0-9.]*( step [0-9]+)?)\s*$`; `token` `<v>` trimmed
   holds no space and does not match `^[A-Z][a-z’']+[.!?…:]?$`; `list` the literal's line holds `"` `,` `"` (two literals
-  separated by a comma), or the line begins with the literal and the line before begins with `[`; `compared` the text
+  separated by a comma), or the literal is a direct element, across lines, of an array `[...]` (not an attribute `#[`) or a tuple `(...)` (a `(` after no identifier other than `return` `in` `match` `if` `while` `break`, no `!`, `)`, `]` and no `>` but that of `=>`) that holds two or more literals at its own depth; `compared` the text
   before the literal on its line ends with `==`, `!=` (then optional `&`), `#[...`, `matches!(<x>, ` or the `(` of
   `starts_with ends_with contains strip_prefix strip_suffix find rfind split split_once splitn rsplit rsplit_once rsplitn replace replacen
   trim_matches trim_start_matches trim_end_matches get eq matches var var_os new arg args join from with_extension
-  set_extension env`, or the text after it starts with `=>`, `|`, `==` or `!=`, or the literal lies before the first `=>` of its line (a match-arm pattern such as `(_, None, "Done") =>`), or it is the whole value of a `const` or
+  set_extension env` (a literal that begins its line is also tested with the line before as that text), or the text after it starts with `=>`, `|`, `==` or `!=`, or the literal lies before the first `=>` of its line (a match-arm pattern such as `(_, None, "Done") =>`), or it is the whole value of a `const` or
   `static` whose name appears so on a line of `crates/*/src/**/*.rs`, or its `<v>` equals the `<v>` of a literal under `crates/*/src` to which `compared` applies by any of these means (a label or key stays with the literal that matches it). Self-test cases (in `--self-test`), one per marker
   and three words: kept `"m/86h/1h/0h"` path, `"wsh(sortedmulti({},{}))"` script, `"testnet4"` chain,
   `"Try starting it with --software-render."` command, `"delta-blocks 52560"` command, `"<!DOCTYPE html>"` file,
-  `("<row title>", x)` key, `"T-GR-01"` id, `("§8 step 2", X)` id, `"libX11"` token, `["Vpub", "Upub"]` list, `"Heir" => 1` (the first of `match k { "Heir" => 1, _ => 0 }`) compared, `("mr repair", _) => {` compared; words `"Recheck balance"`, `"Send"`, `"{e_title} opens to your heirs on {date}."`.
-  Measured on bc15dcf5 (architect probe): it keeps 39 of the 668 constants of the ten `texts.rs` files and 964 of the
+  `("<row title>", x)` key, `"T-GR-01"` id, `("§8 step 2", X)` id, `"libX11"` token, `["Vpub", "Upub"]` list, `"Heir" => 1` (the first of `match k { "Heir" => 1, _ => 0 }`) compared, `("mr repair", _) => {` compared, `x == texts::D` for `const D = "Done"` compared, `"Run it"` the value of a wrapped `const R: &str =` compared by `x == R`, a multi-line array `["warning: tip height ", "warning: the tip"]` list, a multi-line tuple after `1 => (` (`"Ready now"`) list, `"Ready"` the first argument of a multi-line `l.replace(` compared; words `"Recheck balance"`, `"Send"`, `"{e_title} opens to your heirs on {date}."`.
+  Measured on bc15dcf5 (architect probe, before the W1 review's `list` and `compared` readings, so W2's report states its own kept count from `words --list`): it keeps 39 of the 668 constants of the ten `texts.rs` files and 964 of the
   2,025 other literals of `crates/refugium-view/src`, and keeps each of the five literals SP-2.7 names.
 
 ## Test seams

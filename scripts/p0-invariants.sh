@@ -202,8 +202,73 @@ def lex(src):
     return out
 
 
+LIST_NOT_TUPLE = ("return", "in", "match", "if", "while", "break")
+
+
+def list_members(src, spans):
+    """The start offsets of the literals that are direct elements of an array `[...]` (not an attribute `#[`) or a
+    tuple `(...)` (a `(` that follows no identifier other than LIST_NOT_TUPLE, no `!`, `)`, `]` and no `>` other than
+    that of `=>`) holding two or more literals at its own depth, read across lines with literals, comments and char
+    literals skipped."""
+    starts = {s: e for s, e, _ in spans}
+    stack = []  # [is a list frame, literal starts at this depth]
+    out = set()
+    n = len(src)
+    i = 0
+    prev = pprev = ""  # the last two significant tokens before i (an identifier, or one character)
+    while i < n:
+        c = src[i]
+        if i in starts:
+            if stack:
+                stack[-1][1].append(i)
+            i, prev, pprev = starts[i], '"', prev
+        elif src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if src.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif src.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif c == "'" and (src[i + 1:i + 2] == "\\" or src[i + 2:i + 3] == "'"):
+            k = i + 3 if src[i + 1:i + 2] != "\\" else src.find("'", i + 3) + 1 or n
+            i, prev, pprev = k, "'", prev
+        elif c == "_" or c.isalnum():
+            j = i + 1
+            while j < n and (src[j] == "_" or src[j].isalnum()):
+                j += 1
+            i, prev, pprev = j, src[i:j], prev
+        elif c in "[({":
+            if c == "[":
+                is_list = prev != "#" and (prev, pprev) != ("!", "#")
+            elif c == "(":
+                ident = prev[:1] == "_" or prev[:1].isalnum()
+                is_list = not (ident and prev not in LIST_NOT_TUPLE) and prev not in ("!", ")", "]") and (
+                    prev != ">" or pprev == "=")
+            else:
+                is_list = False
+            stack.append([is_list, []])
+            i, prev, pprev = i + 1, c, prev
+        elif c in "])}":
+            if stack:
+                is_list, members = stack.pop()
+                if is_list and len(members) >= 2:
+                    out.update(members)
+            i, prev, pprev = i + 1, c, prev
+        else:
+            if not c.isspace():
+                prev, pprev = c, prev
+            i += 1
+    return out
+
+
 class Lit:
-    __slots__ = ("start", "end", "value", "line", "before", "after", "pos", "linetext", "prevline", "raw", "v")
+    __slots__ = ("start", "end", "value", "line", "before", "after", "pos", "linetext", "prevline", "raw", "v",
+                 "inlist")
 
 
 def literals(src):
@@ -211,7 +276,9 @@ def literals(src):
     nl = [m.start() for m in re.finditer("\n", src)]
     lines = src.split("\n")
     res = []
-    for start, end, value in lex(src):
+    spans = lex(src)
+    members = list_members(src, spans)
+    for start, end, value in spans:
         ln = bisect.bisect_left(nl, start)  # 0-based line index of the token start
         ls = nl[ln - 1] + 1 if ln else 0
         le = nl[ln] if ln < len(nl) else len(src)
@@ -225,6 +292,7 @@ def literals(src):
         lit.prevline = lines[ln - 1] if ln else ""
         lit.raw = src[start:end]
         lit.v = re.sub(r"\{[^{}]*\}", "", value)
+        lit.inlist = start in members
         res.append(lit)
     return res
 
@@ -268,6 +336,12 @@ def compared_at(before, after, pos, linetext):
     return 0 <= arrow and pos < arrow
 
 
+def compared_lit(lit):
+    # rustfmt moves a long first argument or right-hand side to its own line: read the line before as its context
+    wrapped = not lit.before.strip() and compared_at(lit.prevline.rstrip() + " ", "", len(lit.prevline) + 1, "")
+    return wrapped or compared_at(lit.before, lit.after, lit.pos, lit.linetext)
+
+
 class Index:
     """What `compared` needs from every crates/*/src file: the values of the literals compared by direct context or
     by a constant's name, and the names of the constants compared somewhere."""
@@ -278,7 +352,7 @@ class Index:
         names = set()
         for path, src in sources:
             for lit in literals(src):
-                m = CONST_DEF_RE.search(lit.before)
+                m = CONST_DEF_RE.search(lit.before) or (not lit.before.strip() and CONST_DEF_RE.search(lit.prevline))
                 lit_const = m.group(1) if m and re.match(r"\s*;", lit.after) else None
                 if lit_const:
                     names.add(lit_const)
@@ -288,17 +362,18 @@ class Index:
             for text in src.split("\n"):
                 for m in IDENT_RE.finditer(text):
                     if m.group(0) in names and not re.search(r"\b(const|static)\s+(mut\s+)?$", text[:m.start()]):
-                        if compared_at(text[:m.start()], text[m.end():], m.start(), text):
+                        pre = re.sub(r"(?:\b(?:crate|super|self|[A-Za-z_]\w*)::)+$", "", text[:m.start()])
+                        if compared_at(pre, text[m.end():], m.start(), text):
                             used.add(m.group(0))
         for lit, c in lits:
-            if compared_at(lit.before, lit.after, lit.pos, lit.linetext) or (c and c in used):
+            if compared_lit(lit) or (c and c in used):
                 self.values.add(lit.v)
         self.used = used
 
     def compared(self, lit):
-        if compared_at(lit.before, lit.after, lit.pos, lit.linetext):
+        if compared_lit(lit):
             return True
-        m = CONST_DEF_RE.search(lit.before)
+        m = CONST_DEF_RE.search(lit.before) or (not lit.before.strip() and CONST_DEF_RE.search(lit.prevline))
         if m and re.match(r"\s*;", lit.after) and m.group(1) in self.used:
             return True
         return lit.v in self.values
@@ -311,9 +386,7 @@ def _token(lit, idx):
 
 
 def _list(lit, idx):
-    if LIST_PAIR_RE.search(lit.linetext):
-        return True
-    return lit.linetext.lstrip().startswith(lit.raw) and lit.prevline.lstrip().startswith("[")
+    return bool(LIST_PAIR_RE.search(lit.linetext)) or lit.inlist
 
 
 MARKERS = [
@@ -527,7 +600,7 @@ def stage_all():
 # ---------------------------------------------------------------- the self-test
 
 LEXER_CASES = [
-    ("lifetime is not a char literal", "fn f<'a>(x: &'a str) -> &'a str { let s = \"after\"; x }", ["after"]),
+    ("lifetime is not a char literal", "fn f<'a>(x: &'a str) -> &'a str { let s = \"after\"; x }\nlet v: Vec<&'a str> = vec![\"hit\"]; let w: &'a str = \"x\";", ["after", "hit", "x"]),
     ("raw strings", 'let a = r"p"; let b = r#"q "inner" q"#; let c = r##"z"#y"##;', ["p", 'q "inner" q', 'z"#y']),
     ("strings in comments are not literals",
      '// "no"\n/* "no" /* "nested" */ "no" */ let a = "yes"; /// "doc"\n', ["yes"]),
@@ -555,6 +628,13 @@ WORDS_CASES = [
     ("Vpub", 'let k = ["Vpub", "Upub"];', "Vpub", "list"),
     ("Heir", 'fn f(k: &str) -> u8 { match k { "Heir" => 1, _ => 0 } }', "Heir", "compared"),
     ("mr repair", 'match x {\n    ("mr repair", _) => {}\n}', "mr repair", "compared"),
+    ("Done", 'pub const D: &str = "Done";\nfn f(x: &str) -> bool { x == texts::D }', "Done", "compared"),
+    ("Run it", 'pub const R: &str =\n    "Run it";\nfn f(x: &str) -> bool { x == R }', "Run it", "compared"),
+    ("warning: tip height ", 'pub const P: [&str; 2] = [\n    "warning: tip height ",\n    "warning: the tip",\n];',
+     "warning: tip height ", "list"),
+    ("Ready now", 'fn f(k: u8) -> (&str, &str) {\n    match k {\n        1 => (\n            "Ready now",\n            "Go on",\n        ),\n        _ => ("", ""),\n    }\n}', "Ready now", "list"),
+    ("Send it", 'fn f() {\n    g(\n        "Send it",\n        "Wait here",\n    );\n}', "Send it", None),
+    ("Ready", 'fn f(l: &str) -> String {\n    l.replace(\n        "Ready",\n        "x",\n    )\n}', "Ready", "compared"),
     ("Recheck balance", 'pub const R: &str = "Recheck balance";', "Recheck balance", None),
     ("Send", 'pub const S: &str = "Send";', "Send", None),
     ("{e_title} opens to your heirs on {date}.", 'pub fn t(e_title: &str, date: &str) -> String { format!("{e_title} opens to your heirs on {date}.") }',
