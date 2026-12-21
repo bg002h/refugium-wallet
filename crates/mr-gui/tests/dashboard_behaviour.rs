@@ -662,7 +662,7 @@ fn set_width(face: &common::Face, text: &str, size: f32) -> f32 {
     use skrifa::instance::{LocationRef, Size};
     use skrifa::{FontRef, MetadataProvider};
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("ui/fonts")
+        .join("../mr-gui-ui/ui/fonts")
         .join(&face.file);
     let data = std::fs::read(path).unwrap();
     let font = FontRef::new(&data).unwrap();

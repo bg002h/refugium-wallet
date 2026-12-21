@@ -1,5 +1,5 @@
 //! Compiles the Slint UI with every image and font embedded (addendum G-2).
-//! The `.slint` sources stay in `crates/mr-gui/ui` (the tests of mr-gui read
+//! The `.slint` sources are in `crates/mr-gui-ui/ui` (the tests of mr-gui read
 //! them there); the git stamp for `mr-gui --version` stays in mr-gui's build
 //! script, so a commit does not recompile this crate.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
@@ -27,7 +27,7 @@ fn main() {
     if std::env::var("PROFILE").is_ok_and(|p| p == "debug") {
         config = config.with_debug_info(true);
     }
-    let entry = "../mr-gui/ui/app.slint";
+    let entry = "ui/app.slint";
     if let Err(e) = slint_build::compile_with_config(entry, config) {
         eprintln!("slint compile failed: {e}");
         std::process::exit(1);

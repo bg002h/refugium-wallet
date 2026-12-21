@@ -803,7 +803,7 @@ fn component_body(text: &str, name: &str) -> String {
 /// status bar and header, the widgets and wizard parts their `import` lines
 /// name), each body alone.
 fn round_sources() -> Vec<(String, String)> {
-    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui");
     let read = |p: &Path| std::fs::read_to_string(p).unwrap();
     let mut out = Vec::new();
     let mut round: Vec<PathBuf> = std::fs::read_dir(ui.join("round"))
@@ -2097,7 +2097,9 @@ const LOOKS_S5A: &[Look] = &[
 /// `SelectableNotice`: Plex Sans, `body-min`, amber, the warning icon in
 /// amber).
 fn look_of(file: &str, id: &str) -> Result<[String; 6], String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui").join(file);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../mr-gui-ui/ui")
+        .join(file);
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let (ty, props) = element_at(&text, id).ok_or_else(|| format!("no `{id} := ` in {file}"))?;
     let (mut family, mut size, mut color, mut icon, mut icon_color) = match ty.as_str() {
@@ -4415,7 +4417,7 @@ fn round_no_call_on_mock_time() {
             "timers under crates/mr-gui/src/ outside round_timers.rs and the base's (the wider patterns): {extra:?}"
         ));
     }
-    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui");
     let mut slints = Vec::new();
     walk(&ui, &mut slints);
     let mut help_timers = 0;
@@ -7207,7 +7209,7 @@ fn w38_event_stream_held_modifier_kept() {
 fn route_all_is_the_ui_route_enum() {
     let text = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("ui")
+            .join("../mr-gui-ui/ui")
             .join("bridge.slint"),
     )
     .unwrap();

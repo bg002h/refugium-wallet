@@ -327,7 +327,7 @@ fn texts(app: &AppWindow) -> Vec<String> {
         .collect()
 }
 
-const GRID_SRC: &str = include_str!("../ui/dashboard/grid.slint");
+const GRID_SRC: &str = include_str!("../../mr-gui-ui/ui/dashboard/grid.slint");
 
 // ---- step 1.5: the panel on screen ------------------------------------------------------------
 
@@ -4164,7 +4164,7 @@ fn dashvis_move_soon_shield_fits_box() {
 /// the component's source: it must not follow the theme.
 #[test]
 fn dashvis_move_soon_shield_ground_is_dark_on_paper() {
-    let block = include_str!("../ui/widgets.slint")
+    let block = include_str!("../../mr-gui-ui/ui/widgets.slint")
         .split("export component MoveSoonMark")
         .nth(1)
         .and_then(|s| s.split("Image {").next())

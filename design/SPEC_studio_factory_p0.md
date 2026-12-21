@@ -184,7 +184,7 @@ of the toolkit or Core (`mnemonic`, `mr`, `md`, `mk`, `mr-gui`, `mr-studio`, `bi
 option, or a first word joined by `-` (`delta-blocks 52560`). `file`: a URL, a file extension, or HTML markup. `key`: a
 whole `<...>` placeholder, or words joined by `_`. `id`: the whole literal is an id of capitals, digits and `-`
 (`T-GR-01`) or a spec section (`§8 step 2`). `token`: no space and not one capitalized word. `list`: one of two or more literals in an array or tuple.
-`compared`: next to a comparison, a match arm, an attribute or a lookup call on its line, or the whole value of a
+`compared`: next to a comparison, a match arm, an attribute or a lookup call on its line (for a literal that begins its line, also at the end of the line before), or the whole value of a
 `const` or `static` whose name appears so in `crates/*/src`. The exact patterns are the plan's; a kept literal costs
 a core work order, a moved command or key a wrong result, so the test errs towards keeping. The PR of W2 and of W6
 lists every literal moved into `shell.rs` or `wizard.rs` (Free); its class B reviewer reads each, and one the program

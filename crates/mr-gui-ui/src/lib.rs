@@ -1,5 +1,5 @@
-//! The module `slint::include_modules!` generates from `ui/app.slint` (kept in
-//! `crates/mr-gui/ui`).
+//! The module `slint::include_modules!` generates from `ui/app.slint` (in
+//! `crates/mr-gui-ui/ui`).
 //!
 //! This is the one crate of the workspace that does NOT deny
 //! `clippy::unwrap_used` and `clippy::expect_used`: the generated code emits

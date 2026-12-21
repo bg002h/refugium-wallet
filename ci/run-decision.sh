@@ -181,7 +181,7 @@ CODE_DOCS=(
   design/agent-reports/gui-d23-3-stop-7.md
   design/agent-reports/gui-d23-3-stops-decided.md
   design/agent-reports/gui-d23-4-stops-decided.md
-  # Loaded by the Slint UI at build time (@image-url in crates/mr-gui/ui/dashboard/lock-symbol.slint and widgets.slint).
+  # Loaded by the Slint UI at build time (@image-url in crates/mr-gui-ui/ui/dashboard/lock-symbol.slint and widgets.slint).
   design/assets/map-stations/calendar.svg
   design/assets/map-stations/stopwatch.svg
   design/assets/small-marks/calendar-shield-ink.svg

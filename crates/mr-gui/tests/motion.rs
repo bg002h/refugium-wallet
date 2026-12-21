@@ -914,7 +914,7 @@ fn g3_disabled_wiz_button_is_its_enabled_look_at_half_opacity() {
 #[test]
 fn g4_disabled_ice_button_shows_not_allowed_cursor() {
     let src = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/widgets.slint"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui/widgets.slint"),
     )
     .unwrap()
     .replace("\r\n", "\n");
