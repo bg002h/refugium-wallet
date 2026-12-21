@@ -283,7 +283,7 @@ fn slint_files(dir: &Path, out: &mut Vec<PathBuf>) {
 fn sources_holding(needle: &str) -> Vec<PathBuf> {
     let mut files = Vec::new();
     slint_files(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("ui"),
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui"),
         &mut files,
     );
     files
@@ -359,7 +359,7 @@ fn selectable_text_tab_leaves_block() {
 
 #[test]
 fn only_wallet_reordering_changes_mouse_drag_pan() {
-    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/round/balance.slint");
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui/round/balance.slint");
     assert!(std::fs::read_to_string(&page).unwrap().contains(
         "mouse-drag-pan-enabled: !GridBridge.shown || (Theme.map && !Theme.station-map);"
     ));

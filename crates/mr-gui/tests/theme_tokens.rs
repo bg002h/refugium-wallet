@@ -13,7 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn ui_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("ui")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui")
 }
 
 fn slint_files(dir: &Path, out: &mut Vec<PathBuf>) {

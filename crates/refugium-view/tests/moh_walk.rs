@@ -273,7 +273,7 @@ fn moh_texts_name_root_1_and_seed_pages() {
     }
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut hits = Vec::new();
-    for c in ["refugium-view/src", "mr-gui/src", "mr-gui/ui"] {
+    for c in ["refugium-view/src", "mr-gui/src", "mr-gui-ui/ui"] {
         scan(&root.join(c), &mut hits);
     }
     assert!(hits.is_empty(), "the old plate title stands in {hits:?}");

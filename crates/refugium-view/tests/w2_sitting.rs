@@ -56,7 +56,7 @@ fn w2_sitting_deleted() {
     );
 
     let ls = Command::new("git")
-        .args(["ls-files", "crates/mr-gui"])
+        .args(["ls-files", "crates/mr-gui", "crates/mr-gui-ui"])
         .current_dir(&root)
         .output()
         .unwrap();
@@ -67,6 +67,7 @@ fn w2_sitting_deleted() {
         .filter(|p| {
             p.starts_with("crates/mr-gui/src/sitting/")
                 || *p == "crates/mr-gui/ui/sitting.slint"
+                || *p == "crates/mr-gui-ui/ui/sitting.slint"
                 || (p.starts_with("crates/mr-gui/tests/sitting_") && p.ends_with(".rs"))
         })
         .collect();

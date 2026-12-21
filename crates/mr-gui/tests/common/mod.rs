@@ -153,7 +153,7 @@ pub struct Face {
 
 /// The app's own faces.
 pub fn faces() -> Vec<Face> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui/fonts");
     let mut v = Vec::new();
     for e in std::fs::read_dir(&dir).unwrap() {
         let p = e.unwrap().path();

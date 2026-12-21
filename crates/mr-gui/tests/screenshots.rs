@@ -22,7 +22,7 @@ fn render(scale: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
     let fc = tmp.join("empty-fonts.conf");
-    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui/fonts");
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui/fonts");
     let cache = tmp.join("fc-cache");
     std::fs::write(
         &fc,

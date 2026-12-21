@@ -836,7 +836,7 @@ fn continue_sitting_callback_gone_command_names_approval() {
         plan_files(&d.0)
     );
     // The callback is gone from the window: the source declares and handles none.
-    let slint = include_str!("../ui/round/create.slint");
+    let slint = include_str!("../../mr-gui-ui/ui/round/create.slint");
     let handler = include_str!("../src/create_round/sitting.rs");
     assert!(!slint.contains("continue-sitting"));
     assert!(!handler.contains("on_continue_sitting"));

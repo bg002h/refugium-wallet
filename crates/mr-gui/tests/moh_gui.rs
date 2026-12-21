@@ -1748,7 +1748,7 @@ fn moh_w_unix_1_approve_route_shows_no_unix_time() {
     let _b = open_a6(&app);
     no_unix_time_on_screen(&app);
     for (name, src) in [
-        ("create.slint", include_str!("../ui/round/create.slint")),
+        ("create.slint", include_str!("../../mr-gui-ui/ui/round/create.slint")),
         ("sitting.rs", include_str!("../src/create_round/sitting.rs")),
     ] {
         assert!(!src.contains("Unix"), "{name} still names Unix");

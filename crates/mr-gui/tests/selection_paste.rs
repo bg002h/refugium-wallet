@@ -114,7 +114,7 @@ fn selectable_text_middle_click_keeps_value() {
 
     // No other component holds a read-only TextInput (PanelRow's disabled
     // band aside).
-    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("ui");
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui");
     let mut files = Vec::new();
     slint_files(&ui, &mut files);
     let mut found = Vec::new();
