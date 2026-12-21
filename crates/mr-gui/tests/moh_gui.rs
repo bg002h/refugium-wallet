@@ -1051,6 +1051,44 @@ fn moh_k1_save_path_and_browser_open() {
     assert_eq!(public, "made");
 }
 
+/// Print pressed while a save job holds the open file: the dialog is prefilled with the folder
+/// of the last known .refugium path, not this computer's home. The header Save starts the job
+/// at once and nothing runs the event loop before Print, so the job still holds the file.
+#[cfg(unix)]
+#[test]
+fn moh_k1_print_during_save_uses_last_known_folder() {
+    use mr_gui::ui::SaveLoadBridge;
+    let (app, create, path, _guards) = crate::w2_sitting_wiring::imported_preset();
+    let (b, sl) = (app.global::<CreateBridge>(), app.global::<SaveLoadBridge>());
+    let title = create.with_model(&app, |m| m.kits_rows()[0].id.clone());
+    let title = create.with_model(&app, |m| m.kit_title(&title).unwrap());
+    let want = path
+        .parent()
+        .unwrap()
+        .join(format!("{title} wallet restore page.html"));
+    // Make the page, which leaves a save due; the header Save then starts the job at once.
+    by_label(&app, "Print wallet restore page").invoke_accessible_default_action();
+    settle(&app);
+    b.invoke_save();
+    settle(&app);
+    assert!(
+        crate::w2_sitting_wiring::run_until(&app, 60, |a| !a
+            .global::<SaveLoadBridge>()
+            .get_running()),
+        "no save is running yet"
+    );
+    sl.invoke_header_save();
+    assert!(sl.get_running(), "the save job holds the file");
+    by_label(&app, "Print wallet restore page").invoke_accessible_default_action();
+    assert_eq!(b.get_save_path().as_str(), want.display().to_string());
+    assert!(
+        crate::w2_sitting_wiring::run_until(&app, 60, |a| !a
+            .global::<SaveLoadBridge>()
+            .get_running()),
+        "the save job ends"
+    );
+}
+
 #[cfg(unix)]
 fn run_until_file(p: &std::path::Path) -> bool {
     for _ in 0..100 {
