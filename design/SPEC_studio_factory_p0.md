@@ -278,10 +278,12 @@ its entry at the head, gives the Warned finding (path, `hand`).
 Never from the project's working tree. The engine and the zone check read `studio-base.toml` with
 `git show <base>:studio-base.toml`, where `<base>` is the project's base commit: the commit at the ref
 `refs/studio/<slug>/base` (new; `<slug>` as today's `refs/studio/<slug>/Original`,
-rw:studio/engine/src/projects.rs:86@3cae2d6f). Studio sets it when it makes the project and moves it to the merged
-source head after each successful "bring the newest source in" (both the fast-forward and the merge branch of
+rw:studio/engine/src/projects.rs:86@3cae2d6f). Studio sets it when it makes the project and moves it to the source repository's HEAD commit that was brought in (`head` at rw:studio/engine/src/projects.rs:75@3cae2d6f), never to the project's own HEAD after the merge, after each successful "bring the newest source in" (both the fast-forward and the merge branch of
 rw:studio/engine/src/projects.rs:83-96@3cae2d6f). A project that is not a git worktree (the engine's own tests) reads
 `studio-base.toml` from its root on disk.
+A project with no base ref (made before P0) uses the commit at `refs/studio/<slug>/Original` as its base for reading the manifest
+and for `revert-path`; no `studio-base.toml` is there, so E-4 applies. The base ref is created only when a project is made, or by a
+successful "bring the newest source in" (below).
 
 ### SP-3.6 What Warned covers (Brian asked for more than words and skin)
 
@@ -484,7 +486,8 @@ their other uses come through the shared page element above).
 `shell.slint` (rw:crates/mr-gui/ui/shell.slint:1-25@bc15dcf5 imports) gains, as its last import,
 `import { YourScreens, YourScreensHost } from "yours/host.slint";` and, as the last child of `AppWindow` (after the
 Receive picker, rw:crates/mr-gui/ui/shell.slint:719@bc15dcf5, so no existing element address moves),
-`if YourScreens.current != "": YourScreensHost { }`. With `current` always empty the wallet shows nothing new.
+`if YourScreens.current != "": YourScreensHost { }`. With `current` always empty the wallet shows nothing new. `app.slint` (Warned, `bridge`, SP-3.4) gains one line after the `HelpBridge` export,
+`export { YourScreens } from "yours/host.slint";`, so the Rust side gets a `YourScreens` global (Slint makes a Rust API only for exported globals); `YourScreensHost` is not exported.
 
 **What Studio writes for a screen of yours (Free).** Its file `ui/yours/<name>.slint` (today's naming,
 rw:studio/engine/src/yours.rs:22@3cae2d6f), one import and one line `if YourScreens.current == "<id>": <Comp> { }` inside
@@ -632,7 +635,7 @@ head, or a `hand` finding (SP-3.2). It is met by a record with that `path` and `
 empty, and an `after` equal to the finding's value at the head: for a whole-file Warned path or `hand`, the sha256 of
 the file's bytes (`deleted` for a deleted file); for C1-C5, the sha256 of the extraction written as a compact JSON
 array of strings (as Python's `json.dumps(x, ensure_ascii=False, separators=(",", ":"))` and `serde_json::to_string`
-write it): C1 one string (the empty string when the file has no `enum Route` block), C2 the block texts, C3 to C5 the multiset's members, each list sorted by code point. A record
+write it): C1 one string (the empty string when the file has no `enum Route` block), C4 and C5 the multiset's members, each list sorted by code point; kind `bridge` joins its two constructs: the extraction is the two-element array `[<C2 block texts, sorted>, <C3 members, sorted>]` (an empty list is `[]`), written the same compact way. A record
 approves only the content it names: a later change of that file and kind needs a new reason. A record whose path did
 not change is not a problem (a file put back keeps its records). Last line:
 `zone check: PASS (<n> files: <f> free, <w> warned with a reason)` or `zone check: FAIL (<k> problems)`.
@@ -682,7 +685,10 @@ line is followed by `  To keep it, run: mr-studio confirm <path> --override "WHY
 the last problem line is followed by one line: `This version is not the project as it is now. To keep these changes,
 save what you have now as a version if you want it, run mr-studio load "<NAME>", then mr-studio confirm <path>
 --override "WHY" for each path above, then save it again and build it.` Exit 2 when a `CORE` line is among the
-problems, else 3. (2) Every export (`todo`, `work-order`) runs it and writes its last line into the export's header. (3) The
+problems, else 3. The engine decides by the problem lines, never by the script's own exit status: when the script exits 2 or 3, cannot be
+read at the base commit (`git show <base>:<zone_script>` fails) or `python3` is missing, nothing is built, stdout is
+`Not built: the zone check could not run (<the script's last line of stderr, or the reason>).` and the exit is 1; an export then writes
+`zone check: could not run` as its header line. (2) Every export (`todo`, `work-order`) runs it and writes its last line into the export's header. (3) The
 wallet CI `policy` job runs `scripts/studio-zone-check.sh manifest` and `scripts/studio-zone-check.sh --self-test` on
 every push (a `.github/` edit inside the P0 PR, said in its description).
 
@@ -831,7 +837,7 @@ literal edited in a scratch copy) and pass on the base.
 - B-2 Create `crates/refugium-bridge`; move `route.rs`; re-export in refugium-view `lib.rs`.
 - B-3 Move `crates/mr-gui/ui` to `crates/mr-gui-ui/ui`; `build.rs`, `lib.rs` comment, `flake.nix`, the two comments
   (SP-2.6); the SP-11.1 path edits.
-- B-4 Ship `ui/yours/host.slint` and the two `shell.slint` lines (SP-6).
+- B-4 Ship `ui/yours/host.slint`, the two `shell.slint` lines and the `app.slint` export line (SP-6).
 - B-5 `studio-base.toml` v0 (SP-7) at the wallet root.
 - B-6 `scripts/studio-zone-check.sh` with its self-test (SP-8), its catalogue row, and the `policy` job lines.
 - B-7 Engine `zones.rs`: manifest reading from the base commit, the lookup (SP-3.1), constructs C1-C5 (SP-3.2), the
