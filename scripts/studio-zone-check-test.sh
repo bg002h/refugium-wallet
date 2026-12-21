@@ -532,6 +532,11 @@ def row_c3():
         construct_change(lambda r, h=hide: r.replace(SEND, h, h + ' clicked => { SendBridge.broadcast(); }'),
                          free=[SEND], kinds=[(SEND, "bridge")], before=lambda r, h=hide: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        %s' % h))
 
+    # a block comment separates tokens, as in Slint's lexer: (router)
+    for hide in ('return/**/Route.send;', 'return/* x */Route.send;'):
+        construct_change(lambda r, h=hide: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        pure function f() -> Route { %s }' % h),
+                         free=[SEND], kinds=[(SEND, "router")])
+
 
 def row_c4():
     def calls(r):

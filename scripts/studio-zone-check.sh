@@ -966,6 +966,10 @@ def scan_slint(src):
             i = line_comment_end(src, i)
         elif src.startswith("/*", i):
             i = block_comment_end(src, i)
+            if clean and re.match(r"[\w-]", clean[-1][-1:]) and re.match(r"[\w-]", src[i:i + 1]):
+                clean.append(" ")
+                mask.append(" ")
+                pos += 1
         else:
             clean.append(c)
             mask.append(c)
