@@ -118,8 +118,7 @@ fn shell_and_app_wire_the_host() {
     let imp = r#"import { YourScreens, YourScreensHost } from "yours/host.slint";"#;
     let last_import = shell
         .lines()
-        .filter(|l| l.starts_with("import "))
-        .next_back()
+        .rfind(|l| l.starts_with("import "))
         .unwrap();
     assert_eq!(last_import, imp, "the host import is the last import");
     let child = "    if YourScreens.current != \"\": YourScreensHost { }";
