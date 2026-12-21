@@ -10,7 +10,7 @@
 #   SPEC    the spec file
 #   SCREENS optional, for `screens` and `all`: a file whose first tab-separated column lists the
 #           screen ids the Studio engine prints for bc15dcf5 (one per line; a header line holding a
-#           space is skipped); with it the spec's 36 + 30 lists must equal the engine's ids.
+#           space is skipped); with it the spec's 37 + 29 lists must equal the engine's ids.
 #        scripts/spec-gate-studio-p0.sh --self-test SPEC
 #           plants a broken path cite, a cite past a file's end, a broken test name, a wrong count
 #           and a gap in the STOP numbering in copies of SPEC; each must fail its stage.
@@ -23,8 +23,8 @@
 #  tests   every `test:<path>::<name>@<sha>` cite: the file at that commit holds `fn <name>(`;
 #  counts  every count the spec states about the tree (the list in COUNTS below) equals the value
 #          measured at bc15dcf5, and the spec states it in the expected words;
-#  screens the funds list has 36 ids, the not-funds list 30, disjoint, the 14 "missed" all in the
-#          funds list, the 8 "flagged" all in the not-funds list, no id twice; with SCREENS, the
+#  screens the funds list has 37 ids, the not-funds list 29, disjoint, the 14 "missed" all in the
+#          funds list, the 7 "flagged" all in the not-funds list, no id twice; with SCREENS, the
 #          union equals the engine's ids;
 #  stops   STOP-1 .. STOP-n are each defined once as a bold item, numbered without a gap, and
 #          every STOP-k named in the text is defined.
@@ -168,11 +168,11 @@ def idlist(label):
     return [x.strip().rstrip(".") for x in re.sub(r"\s+", " ", m.group(1)).split(",") if x.strip()]
 
 def screens():
-    funds = idlist("Funds (36):")
-    notf = idlist("Not funds (30):")
+    funds = idlist("Funds (37):")
+    notf = idlist("Not funds (29):")
     missed = idlist("Missed by the word list, funds after (14):")
-    over = idlist("Flagged by the word list, not funds after (8):")
-    for name, lst, k in (("funds", funds, 36), ("not funds", notf, 30), ("missed", missed, 14), ("flagged", over, 8)):
+    over = idlist("Flagged by the word list, not funds after (7):")
+    for name, lst, k in (("funds", funds, 37), ("not funds", notf, 29), ("missed", missed, 14), ("flagged", over, 7)):
         if len(lst) != k:
             fails.append(f"screens: {name} list has {len(lst)} ids, the heading says {k}")
         if len(set(lst)) != len(lst):
@@ -239,5 +239,5 @@ plant past-end cites "s.replace('rw:flake.nix:48@bc15dcf5', 'rw:flake.nix:99999@
 plant broken-test tests "s.replace('::route_all_is_the_ui_route_enum@', '::route_all_is_the_ui_route_enumx@', 1)"
 plant wrong-count counts "s.replace('99 \`struct\` declarations', '98 \`struct\` declarations', 1)"
 plant stop-gap stops "s.replace('- **STOP-2 ', '- **STOP-7 ', 1)"
-plant screen-twice screens "s.replace('**Funds (36):** round-send,', '**Funds (36):** round-send, round-send,', 1)"
+plant screen-twice screens "s.replace('**Funds (37):** round-send,', '**Funds (37):** round-send, round-send,', 1)"
 [ $bad -eq 0 ] && echo "self-test: PASS" || { echo "self-test: FAIL"; exit 1; }

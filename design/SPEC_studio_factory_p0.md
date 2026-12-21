@@ -117,8 +117,18 @@ Core.
 
 ### SP-2.4 The glue: `crates/mr-gui`
 
-`src/` keeps its 43 files (20,094 lines). They are Warned as a whole (Brian: "mr-gui behaviour glue"), including the
-four the recon called FUNDS (args, kit_readback/model, launcher, libcheck) and the secret-handling files (STOP-3).
+`src/` keeps its 43 files (20,094 lines). They are Warned (Brian: "mr-gui behaviour glue"), except 10 files that are
+Core because each exists to keep a secret, the network or a check safe (STOP-3, decided): `main.rs` (installs the
+zero-on-free allocator, rw:crates/mr-gui/src/main.rs:10-12@bc15dcf5), `zero_free.rs`, `child.rs` (the panic hook that
+never writes the payload, and core dumps off, rw:crates/mr-gui/src/child.rs:20-36@bc15dcf5,
+rw:crates/mr-gui/src/child.rs:177-183@bc15dcf5), `protocol.rs`, `diagnostics.rs` (no log file, wallet data redacted,
+rw:crates/mr-gui/src/diagnostics.rs:1-3@bc15dcf5), `clipboard.rs` (copies kept out of clipboard history),
+`launcher.rs` (nothing persisted; the child's environment and shader caches,
+rw:crates/mr-gui/src/launcher.rs:318-353@bc15dcf5), `args.rs` (the networks the app accepts,
+rw:crates/mr-gui/src/args.rs:89-96@bc15dcf5), `test_hooks.rs` (fault injection, off in a release build) and
+`kit_readback/model.rs` (the readback comparison). Four Warned files that hold a password, a passphrase or a
+`Zeroizing` value have the Warned kind `secret`: `save_load.rs`, `create_round.rs`, `round_fields.rs` and
+`restore_round/public_scan.rs`. The other 29 files (`worker.rs` and `libcheck.rs` among them) have the kind `glue`.
 `build.rs`, `Cargo.toml`, `tests/` and `examples/` are Core (Studio never edits them). The recon's classification
 (rw-side facts re-measured: 43 files; the files naming refugium_node or mr_codec are args, balance_round, child,
 create_round, create_round/sitting_map, create_round/sitting, kit_readback/model, launcher, message_child,
@@ -141,6 +151,28 @@ CLAUDE.md is untouched because no logic moves.
 - `ci/run-decision.sh:184` (rw:ci/run-decision.sh:184@bc15dcf5): the comment names `crates/mr-gui-ui/ui/...`.
 - `studio/engine/tests/real_source.rs` (Studio branch): its `project()` copies the new directories (SP-11.2).
 - Design documents and agent reports that name `crates/mr-gui/ui` are not edited (they record history).
+
+### SP-2.7 Words left in Core files (STOP-1, decided)
+
+After the move rule, Studio's Rust text index (rw:studio/engine/src/rust_text.rs:14@3cae2d6f) still finds literals in
+Core paths. At bc15dcf5: 2,025 in `crates/refugium-view/src` outside the `texts.rs` files and the fixtures, at most 831
+inside `texts.rs` functions, and 310 in the fixtures (`fixtures.rs`, `fixtures/wizard.rs`, `dashboard/fixtures.rs`).
+Studio never edits a Core path, not even one literal: the index also finds descriptor templates
+(rw:crates/refugium-view/src/create/menu/derive.rs:183@bc15dcf5), derivation paths
+(rw:crates/refugium-view/src/create/phone.rs:920@bc15dcf5), chain names (rw:crates/refugium-view/src/network.rs:60@bc15dcf5)
+and printed commands (rw:crates/refugium-view/src/create/mod.rs:771@bc15dcf5), and a changed one is a wrong address or
+a command that fails as printed.
+
+Until the words move, a words edit that reaches a Core path is refused with a core work order (SP-4.4): that order is
+the path for each such word. P0 then moves the words out (B-18, its own PR after B-1 to B-17; P0 is not done until it
+merges). Every literal the index finds in `crates/refugium-view/src` outside the fixtures either moves into the
+refugium-words file of its module (`create/**` to `create.rs` and so on; a file of no module to `shell.rs`), as a
+`pub const`, or, for a format string, as a `pub fn` whose arguments are `&str` or `impl std::fmt::Display` (so it obeys
+the move rule), the Core file calling it; or it stays, listed in the build report with one of these reasons: the
+program compares or looks it up; a file or record key; a chain or network name; a derivation path; a descriptor or
+script template; a command the holder runs; a spec or test id. A moved word takes the zone of its refugium-words file
+(SP-2.2), so a word on a funds screen becomes Warned. The fixtures stay Core (sample data the tests assert on). SP-1
+holds after B-18: the literal multiset of item 3 counts the three crates together, and no golden picture changes.
 
 ## SP-3 The zone map
 
@@ -194,7 +226,10 @@ screen" shows), a changed screen condition (C4), and changed words in a funds fi
 - `funds-words`: changing words of a part that shows on at least one funds screen (SP-5) when the file is not in
   `[funds] files` (a shared part such as a widget). The engine knows the screens a part shows on (today's "on how many
   screens" count).
-- Changing a warning's words on a non-funds Original screen: STOP-2.
+- `warning-words`: changing words that read as a warning (today's test for the `warning-words` flag,
+  rw:studio/engine/src/ops.rs:1511-1514@3cae2d6f for words in Slint, rw:studio/engine/src/ops.rs:1522@3cae2d6f and
+  rw:studio/engine/src/ops.rs:1541@3cae2d6f for words in Rust), on any screen but a screen of yours. On Your screens it
+  stays today's flag, no override (STOP-2, decided).
 
 ### SP-3.4 The zone of every crate, path and construct
 
@@ -211,7 +246,9 @@ screen" shows), a changed screen condition (C4), and changed words in a funds fi
 | `crates/refugium-words/src/{shell,wizard}.rs` | Free | |
 | `crates/refugium-words/src/{balance,create,dashboard,grid,restore,saveload,send,wallet,variants}.rs` | Warned | `funds-words` |
 | `crates/refugium-words/src/lib.rs`, its `Cargo.toml` | Core | |
-| `crates/mr-gui/src/**` (the router in Rust, `shell.rs` `to_ui`/`from_ui` rw:crates/mr-gui/src/shell.rs:376@bc15dcf5, and all glue) | Warned | `glue` |
+| `crates/mr-gui/src/{main,zero_free,child,protocol,diagnostics,clipboard,launcher,args,test_hooks}.rs`, `crates/mr-gui/src/kit_readback/model.rs` | Core | |
+| `crates/mr-gui/src/{save_load,create_round,round_fields}.rs`, `crates/mr-gui/src/restore_round/public_scan.rs` | Warned | `secret` |
+| every other file of `crates/mr-gui/src/**` (the router in Rust, `shell.rs` `to_ui`/`from_ui` rw:crates/mr-gui/src/shell.rs:376@bc15dcf5, and the other glue) | Warned | `glue` |
 | `crates/mr-gui/{build.rs,Cargo.toml,tests/**,examples/**}` | Core | |
 | `crates/refugium-view/**` (including what stays in the `texts.rs` files, fixtures, `variants.rs`) | Core | |
 | `crates/refugium-node/**` | Core | |
@@ -231,10 +268,11 @@ rw:studio/engine/src/projects.rs:83-96@3cae2d6f). A project that is not a git wo
 ### SP-3.6 What Warned covers (Brian asked for more than words and skin)
 
 Exactly these, each overridable with a reason: the Route list (Rust and Slint); the router (screen conditions in Slint,
-`to_ui`/`from_ui` and all other code in `crates/mr-gui/src`); the bridge declarations and every use of a bridge member
+`to_ui`/`from_ui` and the other Warned code in `crates/mr-gui/src`, SP-2.4, the code that handles a password or a
+passphrase under its own kind `secret`); the bridge declarations and every use of a bridge member
 in Slint (adding, removing or re-pointing wallet data or a wallet call on a part); the app's export list; words on
 funds screens (the 9 Warned words files, the 17 funds `.slint` files, and shared parts shown on a funds screen); hiding
-a warning on an Original screen; promoting a screen of yours into the real flow (SP-6). Nothing in Core can be
+a warning or changing its words on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6). Nothing in Core can be
 overridden.
 
 ## SP-4 Studio's behaviour per zone
@@ -242,7 +280,7 @@ overridden.
 ### SP-4.1 Free
 
 As today: the edit is made, no question, no override. Today's flags that are not zone flags stay as they are
-(`no-code`, `unwired`, `copied`, and `warning-words` pending STOP-2).
+(`no-code`, `unwired`, `copied`, and `warning-words` on Your screens only, SP-3.3).
 
 ### SP-4.2 Warned
 
@@ -261,8 +299,10 @@ the hint `Say why first.`) and `Cancel`. `<label>` is the edit's own label (the 
 | `router` | `which screen the app shows when` |
 | `bridge` | `what the screens and the wallet program pass to each other` |
 | `glue` | `the wallet program's own code` |
+| `secret` | `the wallet program's code that handles passwords and passphrases` |
 | `funds-words` | `words on a funds screen` |
 | `warning-hidden` | `a warning the wallet shows` |
+| `warning-words` | `the words of a warning the wallet shows` |
 
 **On the command line.** Every verb that edits (`hide`, `show`, `text`, `placeholder`, `style`, `move`, `art-in`,
 `art-replace`, `background`, `art-out`, `art-set`, `wire`, `new-screen`, `copy-screen`, `rename-screen`,
@@ -324,8 +364,8 @@ the next free three-digit number in that folder, from `001`). Its text:
     For the wallet team: decide whether to make this change, and make it in the wallet repository through its own review.
 
 For a words edit `<before>`/`<after>` are the old and new words in quotes and one more line follows the last:
-`These words live in a core file. Moving them to crates/refugium-words lets Studio change them next time.`
-(STOP-1). For any other edit `What would change: see the edit` (no before/after). Review gets a group
+`These words live in a core file. If the wallet shows them as words, moving them to crates/refugium-words lets Studio change them next time.`
+(SP-2.7). For any other edit `What would change: see the edit` (no before/after). Review gets a group
 `Core work orders`, one row per order: `<NNN> <label>` with its path.
 
 ### SP-4.5 Command line and exit codes
@@ -356,32 +396,35 @@ refuses to open a project whose screen list holds an Original screen in neither 
 `[funds] not_screens` with `The base does not say whether screen <id> is a funds screen. (studio-base.toml, [funds])`,
 exit 1, so a new wallet screen is classified by the wallet team before Studio edits anything.
 
-The 66 screens Studio lists on bc15dcf5 (engine `screens`, run): 36 funds, 30 not.
+The 66 screens Studio lists on bc15dcf5 (engine `screens`, run): 37 funds, 29 not.
 
-**Funds (36):** round-send, round-send/save-dialog, round-refresh, round-refresh/save-dialog, round-move-forward,
-round-move-in, wallet, dashboard, node, dialog/receive-picker, dialog/save-dialog, dialog/open-dialog, create-setup,
+**Funds (37):** round-send, round-send/save-dialog, round-refresh, round-refresh/save-dialog, round-move-forward,
+round-move-in, wallet, dashboard, node, dialog/receive-picker, dialog/sitting-guide, dialog/save-dialog, dialog/open-dialog, create-setup,
 create-setup/step-1, create-setup/step-2, create-setup/own-step-2, create-setup/step-3, create-setup/own-step-3,
 create-setup/step-4, create-setup/own-step-4, create-setup/step-5, create-setup/own-step-5,
 create-setup/own-step-5-b, create-setup/own-step-6, create-setup/own-step-6-b, create-setup/own-step-6-c,
 create-setup/overview-page, create-setup/save-dialog, restore, restore/public-kit-viewer, restore/step-1,
 restore/step-2, restore/step-3, restore/step-4, restore/step-5, restore/step-6.
 
-**Not funds (30):** start, overview, receive, epochs, setups, plates-kits, signers, recovery-manual, create-wizard,
+**Not funds (29):** start, overview, receive, epochs, setups, plates-kits, signers, recovery-manual, create-wizard,
 open-from-plates, report-compromise, rail-plates, rail-signers, rail-settings, tour, finding-your-way, manual-page,
-glossary-page, dialog/sitting-guide, dialog/close-question, dialog/item-list, dialog/delete-question,
+glossary-page, dialog/close-question, dialog/item-list, dialog/delete-question,
 dialog/mint-question, dialog/reopen-question, dialog/add-dialog, dialog/refuge-delete, dialog/open-question-saved,
 dialog/open-question-unsaved, dialog/explainer-modal, dialog/off-modal.
 
 This is the recon's evidence set (bridges carrying amounts, addresses, fees, seeds or keys, passwords or node state),
-with the whole Create (16 ids) and Restore (8 ids) groups funds as the recon advised. Against the word list:
+with the whole Create (16 ids) and Restore (8 ids) groups funds as the recon advised. `dialog/sitting-guide` is funds
+(STOP-4, decided): it takes today's block height for the plan and approves the start of the sitting
+(rw:crates/mr-gui/ui/round/create.slint:4289-4300@bc15dcf5, rw:crates/mr-gui/ui/round/create.slint:4364-4375@bc15dcf5),
+and lists the plan's seeds, keys and plates. Against the word list:
 
 **Missed by the word list, funds after (14):** dashboard, node, dialog/save-dialog, dialog/open-dialog,
 create-setup/save-dialog, create-setup, create-setup/step-1, create-setup/step-2, create-setup/own-step-2,
 create-setup/own-step-3, create-setup/own-step-6, create-setup/own-step-6-b, create-setup/own-step-6-c,
 create-setup/overview-page.
 
-**Flagged by the word list, not funds after (8):** receive, signers, open-from-plates, plates-kits, rail-plates,
-rail-signers, dialog/mint-question, dialog/sitting-guide.
+**Flagged by the word list, not funds after (7):** receive, signers, open-from-plates, plates-kits, rail-plates,
+rail-signers, dialog/mint-question.
 
 (A rule from bridge reach alone was measured and rejected: a screen whose tree names one of the funds bridges flags 54
 of 66, because the shared page element `shell.slint#AppWindow/0.9` and the footer reach NodeBridge and SaveLoadBridge.)
@@ -457,7 +500,7 @@ engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths a
     [funds]      bridges = ["ActionBridge", "BalanceBridge", "CreateBridge", "DashboardBridge", "GridBridge",
                    "NodeBridge", "RestoreBridge", "RoundBridge", "SaveLoadBridge", "SendBridge"];
                  guard_callbacks = ["guard", "guard-public", "guard-secret"];
-                 screens = [the 36 ids of SP-5]; not_screens = [the 30 ids of SP-5];
+                 screens = [the 37 ids of SP-5]; not_screens = [the 29 ids of SP-5];
                  files = [the 17 files of SP-5, relative to ui.dir]
     [check]      zone_script = "scripts/studio-zone-check.sh"
     [crates]     "crates/mr-gui-ui" = "free"; "crates/refugium-words" = "free"; "crates/refugium-bridge" = "warned";
@@ -479,7 +522,21 @@ engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths a
 | 10 | `crates/refugium-words/src/wizard.rs` | free | |
 | 11 | `crates/refugium-words/src/*.rs` | warned | funds-words |
 | 12 | `crates/refugium-bridge/src/route.rs` | warned | route |
-| 13 | `crates/mr-gui/src/**` | warned | glue |
+| 13 | `crates/mr-gui/src/main.rs` | core | |
+| 14 | `crates/mr-gui/src/zero_free.rs` | core | |
+| 15 | `crates/mr-gui/src/child.rs` | core | |
+| 16 | `crates/mr-gui/src/protocol.rs` | core | |
+| 17 | `crates/mr-gui/src/diagnostics.rs` | core | |
+| 18 | `crates/mr-gui/src/clipboard.rs` | core | |
+| 19 | `crates/mr-gui/src/launcher.rs` | core | |
+| 20 | `crates/mr-gui/src/args.rs` | core | |
+| 21 | `crates/mr-gui/src/test_hooks.rs` | core | |
+| 22 | `crates/mr-gui/src/kit_readback/model.rs` | core | |
+| 23 | `crates/mr-gui/src/save_load.rs` | warned | secret |
+| 24 | `crates/mr-gui/src/create_round.rs` | warned | secret |
+| 25 | `crates/mr-gui/src/round_fields.rs` | warned | secret |
+| 26 | `crates/mr-gui/src/restore_round/public_scan.rs` | warned | secret |
+| 27 | `crates/mr-gui/src/**` | warned | glue |
 
 `funds.bridges` is used by the engine's disconnection check of copies (today's `GUARDS`,
 rw:studio/engine/src/copy.rs:53@3cae2d6f, becomes `guard_callbacks`) and is reported by `screens --json`; it does not
@@ -564,6 +621,7 @@ head. It is met by any record whose `path` is that path and whose trimmed `reaso
 | ST-10 | `studio-base.toml` changed in head | FAIL, `CORE studio-base.toml` |
 | ST-11 | `manifest` with a `[[zone]]` entry making `crates/refugium-view/src/**` free | FAIL, a `MANIFEST` line |
 | ST-12 | `navigate(Route.a)` changed to `navigate(Route.b)` in a button handler | PASS |
+| ST-13 | a line changed in `crates/mr-gui/src/zero_free.rs`, with a record and a reason | FAIL, a `CORE` line |
 
 **Who runs it.** (1) The engine's `build` runs `check --base <base> --head <version commit>` before cargo and refuses
 on failure: stdout `Not built: the zone check failed.` then the problem lines, exit 2 when a `CORE` line is among them,
@@ -600,7 +658,7 @@ every push (a `.github/` edit inside the P0 PR, said in its description).
 
 1. **Words location** (option A vs B): resolved by round 3 ("A words crate is good") and round 4 (funds-screen words
    Warned): option A, SP-2.2, with the move rule limiting it to items that compile alone. The literals left in Core
-   files: STOP-1.
+   files: SP-2.7.
 2. **Own screens leaving the Route enum** (Route.ALL pinned by the round_screens test): resolved by round 4 ("skin-side
    registry by default; wiring into the real flow edits Route/router as a Warned edit"): SP-6; the test stays.
 3. **Per-step funds status of Create and Restore**: resolved by the checked list of SP-5 (all 24 funds, as the recon
@@ -681,16 +739,17 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 | `p0_literals_unchanged` | wallet script (SP-1 item 3) | SP-1 | the two multisets are equal |
 | `p0_goldens_untouched` | wallet script | SP-1 | `git diff --name-only <base> -- crates/mr-gui/tests/goldens` prints nothing |
 | `p0_host_is_empty_and_hidden` | wallet gui_tests | SP-6 | `YourScreens.current` is `""` at start and no `YourScreensHost` element exists in the tree |
-| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-12`, exit 0 |
+| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-13`, exit 0 |
 | `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 | `zone` gives the zone and kind of every row of SP-3.4 (one path per row) |
-| `zone_engine_and_script_agree` | Studio engine | SP-3.2 | for the ST-1..ST-12 trees, the engine's findings equal the script's |
+| `zone_engine_and_script_agree` | Studio engine | SP-3.2 | for the ST-1..ST-13 trees, the engine's findings equal the script's |
 | `warned_edit_without_reason_is_not_made` | Studio engine | SP-4.2 | exit 3, the two lines, file bytes unchanged |
 | `warned_edit_with_reason_is_recorded` | Studio engine | SP-4.2 | record fields in order, `via: "cli"` |
 | `override_with_blank_reason_is_refused` | Studio engine | SP-4.2 | exit 3, `Not made: an override needs a reason. Say why after --override.` |
+| `warning_reworded_is_warned` | Studio engine | SP-3.3 | `text` on `TICK_OVERWRITE_FAILED` (`crates/refugium-words/src/wizard.rs`, Free) with `ok`: without `--override` exit 3 and no byte changed; with a reason made, one record of kind `warning-words`. RED on 3cae2d6f: made, exit 0, a flag only |
 | `undo_takes_the_override_record_away` | Studio engine | SP-4.2 | after Undo `overrides.json` is as before |
 | `core_edit_writes_a_core_work_order` | Studio engine | SP-4.4 | exit 2, the two lines, `core-order.md` with the text of SP-4.4 |
 | `overrides_show_in_report_and_exports` | Studio engine | SP-4.3 | the three sections with the record's line |
-| `funds_screens_come_from_the_manifest` | Studio engine | SP-5 | `screens --json`: `funds` true for the 36, false for the 30; the 14 and the 8 as listed |
+| `funds_screens_come_from_the_manifest` | Studio engine | SP-5 | `screens --json`: `funds` true for the 37, false for the 29; the 14 and the 7 as listed |
 | `unclassified_screen_refuses_the_project` | Studio engine | SP-5 | exit 1 with the text of SP-5 |
 | `your_screen_registers_skin_side` | Studio engine | SP-6 | only `ui/yours/**` changes; route.rs, shell.rs, bridge.slint byte-equal |
 | `promote_screen_is_warned_and_registers_route` | Studio engine | SP-6 | without reason exit 3; with reason four records and today's four edits |
@@ -722,24 +781,19 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 - B-16 Studio README: the zones, the overrides, the new verbs and exit codes (its sections 3, 4, 10 and the agent
   section).
 - B-17 The SP-11 test changes on both sides.
+- B-18 Words out of Core files (SP-2.7): the moves, the kept list with reasons in the build report; its own PR, the last
+  of P0.
 
-## SP-14 STOP items (undecided product points)
+## SP-14 STOP items (decided by the architect, 2026-12-20)
 
-- **STOP-1 Words in Core files.** Studio can change today, and after P0 cannot (Core): 2,025 string literals in
-  refugium-view outside the `texts.rs` files, 831 inside `texts.rs` functions that the move rule keeps, 310 in the
-  fixtures (sample data the fixture routes show). Brian's round 4 makes funds-screen words Warned, never Core. Options:
-  (a) Core-refuse with a core work order asking to move the words (written into SP-4.4 as the proposal); (b) a later
-  build moves shown literals into refugium-words (size unknown: the index counts every literal, not only shown ones);
-  (c) literal-only edits in Core files as Warned (not recommended: literals there include file names, network names
-  and derivation text).
-- **STOP-2 Rewording a warning on a non-funds Original screen.** Today flagged (`warning-words`), no question. Round 4
-  lists "hiding a warning" as Warned, not rewording; round 3 said funds-screen words, "warnings included", are flagged.
-  Free with today's flag, or Warned?
-- **STOP-3 Secret- and node-handling glue.** `zero_free.rs`, `clipboard.rs`, `launcher.rs`, `args.rs`, `worker.rs`,
-  `kit_readback/model.rs`, `libcheck.rs` in `crates/mr-gui/src`: Warned as Brian's "mr-gui behaviour glue" (this
-  spec), or raised to Core by `[[zone]]` entries?
-- **STOP-4 Over-flag screens with possible funds content.** `dialog/sitting-guide` (the recon said "needs a check") and
-  `dialog/mint-question` are not funds in SP-5, following the recon's evidence. Confirm.
+- **STOP-1 Words in Core files.** Decided: Core paths stay Core, also for one literal; a words edit there gets a core
+  work order until B-18 moves the shown words into refugium-words, inside P0 (SP-2.7).
+- **STOP-2 Rewording a warning on a non-funds Original screen.** Decided: Warned, kind `warning-words` (SP-3.3); on Your
+  screens it stays a flag.
+- **STOP-3 Secret- and node-handling glue.** Decided: 10 files of `crates/mr-gui/src` are Core and 4 are Warned with the
+  kind `secret` (SP-2.4, SP-7.1 entries 13 to 26).
+- **STOP-4 Over-flag screens with possible funds content.** Decided: `dialog/sitting-guide` is funds;
+  `dialog/mint-question` is not (SP-5).
 
 ## SP-15 What this spec does not decide or cover
 
@@ -751,5 +805,5 @@ reviewers, not a defence against someone who edits their own clone); contrast or
 
 `scripts/spec-gate-studio-p0.sh <stage> SPEC` re-checks, at the pinned commits, every `rw:` cite (file exists, lines
 inside it), every `test:` cite (`fn <name>(` in that file), the measured counts of SP-2 and SP-3.2, the screen lists
-of SP-5 (36 + 30 = 66, disjoint, the 14 inside the 36, the 8 inside the 30) and the STOP numbering. It states what it
+of SP-5 (37 + 29 = 66, disjoint, the 14 inside the 37, the 7 inside the 29) and the STOP numbering. It states what it
 does not cover in its header.
