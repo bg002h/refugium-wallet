@@ -209,7 +209,7 @@ construct whose extraction differs is a Warned change of that file:
 - **C4 (kind `router`)**: the multiset of tokens `Route.<name>` that are not the first argument of a call to
   `navigate(`, `leave(` or `open(`.
 - **C5 (kind `funds-words`)**: only in the files of `[funds] files` (SP-7): the multiset of string literal values,
-  except the path of an `import` and a literal that is the whole argument of `YourScreens.open(`.
+  except the path of an `import`, a literal that is the whole argument of `@image-url(`, and a literal that is the whole argument of `YourScreens.open(`.
 
 Measured at bc15dcf5 over the 40 files, comments removed: 15 `global *Bridge` blocks
 (rw:crates/mr-gui/ui/bridge.slint:122@bc15dcf5, rw:crates/mr-gui/ui/round/create.slint:545@bc15dcf5 and 13 more,
@@ -277,7 +277,7 @@ its entry at the head, gives the Warned finding (path, `hand`).
 
 Never from the project's working tree. The engine and the zone check read `studio-base.toml` with
 `git show <base>:studio-base.toml`, where `<base>` is the project's base commit: the commit at the ref
-`refs/studio/<slug>/base` (new; `<slug>` as today's `refs/studio/<slug>/Original`,
+`refs/studio-base/<slug>` (new; outside `refs/studio/<slug>/`, where every saved version lives, so no version name can collide with it; `<slug>` as today's `refs/studio/<slug>/Original`,
 rw:studio/engine/src/projects.rs:86@3cae2d6f). Studio sets it when it makes the project and moves it to the source repository's HEAD commit that was brought in (`head` at rw:studio/engine/src/projects.rs:75@3cae2d6f), never to the project's own HEAD after the merge, after each successful "bring the newest source in" (both the fast-forward and the merge branch of
 rw:studio/engine/src/projects.rs:83-96@3cae2d6f). A project that is not a git worktree (the engine's own tests) reads
 `studio-base.toml` from its root on disk.
@@ -525,7 +525,7 @@ engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths a
     [ui]         dir = "crates/mr-gui-ui/ui"; entry = "app.slint"; art_dir = "crates/mr-gui-ui/ui/studio-art";
                  yours_dir = "yours"; yours_host = "yours/host.slint"; route_enum = "bridge.slint";
                  router = "shell.slint"                      (the last four relative to ui.dir)
-    [words]      dirs = ["crates/refugium-words/src", "crates/mr-gui/src", "crates/refugium-view/src"];
+    [words]      dirs = ["crates/refugium-words/src", "crates/refugium-bridge/src", "crates/mr-gui/src", "crates/refugium-view/src"];
                  prefer = "crates/mr-gui/src"; skip_reach = ["test_hooks.rs", "screenshot.rs", "tests.rs"]
     [screens]    route_file = "crates/refugium-bridge/src/route.rs"; router_file = "crates/mr-gui/src/shell.rs";
                  name_files = ["crates/refugium-view/src/variants.rs", "crates/refugium-words/src/variants.rs",
@@ -675,6 +675,7 @@ value at the head unless the row says otherwise:
 | ST-18 | as ST-16, then another `SendBridge` call in `round/send.slint` moved by hand the same way (its `made.json` entry still names the ST-16 bytes) | FAIL, `WARNED ... (hand)` and no other `WARNED` line |
 | ST-19 | as ST-7, with a record (`round/send.slint`, `funds-words`) and a reason | PASS |
 | ST-20 | as ST-19, with the record's `after` the finding's value at the base | FAIL, `WARNED ... (funds-words)` |
+| ST-21 | an `@image-url("...")` argument changed in `round/send.slint` | PASS |
 
 **Who runs it.** (1) The engine's `build` runs `check --base <base> --head <version commit>` before cargo and refuses
 on failure: stdout `Not built: the zone check failed.` then the problem lines. A build reads the saved version, not
@@ -768,6 +769,8 @@ Meaning kept, list of places widened:
   rw:crates/refugium-view/tests/moh_restore.rs:231-233@bc15dcf5 (test:crates/refugium-view/tests/moh_restore.rs::moh_restore_page_named_and_headlined@bc15dcf5),
   rw:crates/refugium-view/tests/w2_sitting.rs:2255@bc15dcf5 (test:crates/refugium-view/tests/w2_sitting.rs::w2_texts_unique@bc15dcf5),
   rw:crates/refugium-view/tests/w2_sitting.rs:5083@bc15dcf5 (test:crates/refugium-view/tests/w2_sitting.rs::rv_sitting_page_texts_new_w2_si@bc15dcf5).
+- rw:crates/refugium-node/tests/jobs.rs:646@bc15dcf5 (test:crates/refugium-node/tests/jobs.rs::no_timer_in_node_or_models@bc15dcf5):
+  also scans `crates/refugium-words/src` and `crates/refugium-bridge/src` (the assertion `files.len() > 10` stays).
 
 No other wallet test changes; `scripts/check-unwrap-deny.sh` needs none (it walks `crates/*/Cargo.toml`).
 
@@ -808,7 +811,8 @@ literal edited in a scratch copy) and pass on the base.
 | `p0_literals_unchanged` | wallet script (SP-1 item 3) | SP-1 | the two multisets are equal |
 | `p0_goldens_untouched` | wallet script | SP-1 | `git diff --name-only <base> -- crates/mr-gui/tests/goldens` prints nothing |
 | `p0_host_is_empty_and_hidden` | wallet gui_tests | SP-6 | `YourScreens.current` is `""` at start and no `YourScreensHost` element exists in the tree |
-| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-20`, exit 0 |
+| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-21`, exit 0 |
+| `words_in_bridge_are_found` | Studio engine | SP-7.1 | `find "Plates"` lists a place in `crates/refugium-bridge/src/route.rs`; `text` there without `--override` exits 3 (kind `route`) |
 | `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 | `zone` gives the zone and kind of every row of SP-3.4 (one path per row; for the construct rows, a plant of that construct in `bridge.slint` or `shell.slint` gives that kind) |
 | `zone_engine_and_script_agree` | Studio engine | SP-3.2 | for the ST-1..ST-20 trees, the engine's findings and `after` values equal the script's |
 | `warned_edit_without_reason_is_not_made` | Studio engine | SP-4.2 | exit 3, the two lines, file bytes unchanged |
@@ -841,7 +845,7 @@ literal edited in a scratch copy) and pass on the base.
 - B-5 `studio-base.toml` v0 (SP-7) at the wallet root.
 - B-6 `scripts/studio-zone-check.sh` with its self-test (SP-8), its catalogue row, and the `policy` job lines.
 - B-7 Engine `zones.rs`: manifest reading from the base commit, the lookup (SP-3.1), constructs C1-C5 (SP-3.2), the
-  engine-only kinds (SP-3.3), `refs/studio/<slug>/base`, `.studio/made.json` and the `hand` finding (SP-3.2).
+  engine-only kinds (SP-3.3), `refs/studio-base/<slug>`, `.studio/made.json` and the `hand` finding (SP-3.2).
 - B-8 Engine: every SP-7.2 coupling point reads the manifest.
 - B-9 Engine: Warned dialog flow, `--override`, `overrides.json`, Undo, the Core refusal and core work orders, exit codes
   2 and 3, verbs `zone`, `overrides`, `confirm`, `revert-path`, the record's `after`, and mr-studio's HELP text.
