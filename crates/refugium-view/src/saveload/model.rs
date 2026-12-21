@@ -1123,11 +1123,8 @@ impl SaveSession {
     /// The open file's path, or the path its running save job started with: Print's save dialog
     /// opens in this file's folder while a save runs.
     pub fn last_known_path(&self) -> Option<PathBuf> {
-        self.file_path().or_else(|| {
-            self.running
-                .then(|| self.running_path.clone())
-                .flatten()
-        })
+        self.file_path()
+            .or_else(|| self.running.then(|| self.running_path.clone()).flatten())
     }
 
     /// The open file's name (the last path part), empty before a file is open.
