@@ -11,6 +11,14 @@ pub const CRASH_HEADLINE: &str = "Refugium Wallet stopped unexpectedly.";
 pub const MISSING_LIBRARIES_LEAD: &str =
     "These system libraries are missing (Debian or Ubuntu package / Fedora package):";
 
+/// The details line: the version and, when known, the source location.
+pub fn details(version: &str, location: Option<&str>) -> String {
+    match location {
+        Some(at) => format!("Version {version}, at {at}"),
+        None => format!("Version {version}"),
+    }
+}
+
 /// "Continue to <place>" on the Node screen (UI §4.2.1 "Connected", D24-E16;
 /// PROVISIONAL P-2): the place the start screen.
 pub const CONTINUE_START: &str = "Continue to the start screen";

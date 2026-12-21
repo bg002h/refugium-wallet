@@ -26,14 +26,6 @@ pub const SOFTWARE_RENDER_HINT: &str = "Try starting it with --software-render."
 /// the shell milestone's, to be confirmed by the UI owner (U0).
 pub const LINUX_DIAGNOSTIC_POINTER: &str = "To see why, run mr-gui --diagnostic from a terminal.";
 
-/// The details line: the version and, when known, the source location.
-fn details(version: &str, location: Option<&str>) -> String {
-    match location {
-        Some(at) => format!("Version {version}, at {at}"),
-        None => format!("Version {version}"),
-    }
-}
-
 /// The crash message (UI §10.3). `software_hint` is the launcher's decision
 /// (addendum G-4: hardware graphics in use, a crash within a few seconds of the
 /// first frame, Linux or Windows).
