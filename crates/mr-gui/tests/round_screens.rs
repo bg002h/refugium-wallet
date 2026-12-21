@@ -2097,7 +2097,9 @@ const LOOKS_S5A: &[Look] = &[
 /// `SelectableNotice`: Plex Sans, `body-min`, amber, the warning icon in
 /// amber).
 fn look_of(file: &str, id: &str) -> Result<[String; 6], String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui").join(file);
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../mr-gui-ui/ui")
+        .join(file);
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let (ty, props) = element_at(&text, id).ok_or_else(|| format!("no `{id} := ` in {file}"))?;
     let (mut family, mut size, mut color, mut icon, mut icon_color) = match ty.as_str() {
