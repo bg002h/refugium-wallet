@@ -6,14 +6,14 @@
 # (both in this repository's object store; 3cae2d6f is on a local branch, not on origin).
 #
 # usage: scripts/spec-gate-studio-p0.sh STAGE SPEC [SCREENS]
-#   STAGE   cites | tests | counts | screens | stops | all
+#   STAGE   cites | tests | counts | screens | stops | cases | all
 #   SPEC    the spec file
 #   SCREENS optional, for `screens` and `all`: a file whose first tab-separated column lists the
 #           screen ids the Studio engine prints for bc15dcf5 (one per line; a header line holding a
 #           space is skipped); with it the spec's 37 + 29 lists must equal the engine's ids.
 #        scripts/spec-gate-studio-p0.sh --self-test SPEC
-#           plants a broken path cite, a cite past a file's end, a broken test name, a wrong count
-#           and a gap in the STOP numbering in copies of SPEC; each must fail its stage.
+#           checks SPEC passes `all`, then plants eight faults in copies of SPEC (two cites, a test
+#           name, a count, a STOP gap, an ST gap, the TRACE ST count, a screen twice); each must fail its stage.
 # exit:  0 every check passed; 1 a check failed; 2 bad usage or an unknown stage;
 #        3 cannot run (git, python3 or a pinned commit missing).
 #
@@ -28,6 +28,8 @@
 #          union equals the engine's ids;
 #  stops   STOP-1 .. STOP-n are each defined once as a bold item, numbered without a gap, and
 #          every STOP-k named in the text is defined.
+#  cases   the self-test rows ST-1 .. ST-n of the zone check (SP-8) are numbered without a gap, no
+#          ST-k beyond n is named, and the TRACE row `zone_self_test_catches_every_plant` names ST-n.
 #
 # Does NOT check: that a decision is right or a text reads well; a bare `:<line>` that follows a
 #   cite (only the first line of such a group is a cite); line numbers quoted from the recon or the
@@ -51,7 +53,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/.." && pwd)
 
 case "$stage" in
-  cites|tests|counts|screens|stops|all|--self-test) ;;
+  cites|tests|counts|screens|stops|cases|all|--self-test) ;;
   *) echo "unknown stage: $stage" >&2; usage ;;
 esac
 [ -f "$spec" ] || { echo "no such spec: $spec" >&2; exit 2; }
@@ -206,8 +208,24 @@ def stops():
         if k not in nums: fails.append(f"stops: STOP-{k} named but not defined")
     print(f"stops: {len(nums)} defined")
 
+def cases():
+    nums = [int(x) for x in re.findall(r"^\| ST-(\d+) \|", spec, flags=re.M)]
+    if not nums:
+        fails.append("cases: no self-test rows"); return
+    n = len(nums)
+    if nums != list(range(1, n + 1)):
+        fails.append(f"cases: self-test rows {nums}, not 1..n in order")
+    m = re.search(r"`zone_self_test_catches_every_plant`[^\n]*?`ok ST-1` \.\. `ok ST-(\d+)`", spec)
+    if not m:
+        fails.append("cases: the TRACE row zone_self_test_catches_every_plant names no `ok ST-1` .. `ok ST-n`")
+    elif int(m.group(1)) != n:
+        fails.append(f"cases: the TRACE row names ST-{m.group(1)}, the table ends at ST-{n}")
+    for k in sorted({int(x) for x in re.findall(r"\bST-(\d+)\b", spec)}):
+        if k > n: fails.append(f"cases: ST-{k} named, the table ends at ST-{n}")
+    print(f"cases: {n} self-test rows")
+
 steps = {"cites": [cites], "tests": [tests], "counts": [counts], "screens": [screens], "stops": [stops],
-         "all": [cites, tests, counts, screens, stops]}[stage]
+         "cases": [cases], "all": [cites, tests, counts, screens, stops, cases]}[stage]
 for f in steps: f()
 for f in fails: print("FAIL " + f)
 print(f"spec gate {stage}: " + ("PASS" if not fails else f"FAIL ({len(fails)} problems)"))
@@ -226,6 +244,8 @@ case "$scratch_root" in /tmp|/tmp/*) echo "SPEC_GATE_SCRATCH must not be under /
 scratch=$(mktemp -d "$scratch_root/spec-gate-studio-p0.XXXXXX")
 trap 'find "$scratch" -type f -delete; rmdir "$scratch"' EXIT
 bad=0
+if run all "$spec" "" >/dev/null 2>&1; then echo "self-test unplanted: passes all"
+else echo "self-test unplanted: FAILS all"; bad=1; fi
 plant() {
   # plant NAME STAGE PYTHON-EXPR-ON-s
   local name=$1 st=$2 expr=$3 copy="$scratch/$1"
@@ -239,5 +259,7 @@ plant past-end cites "s.replace('rw:flake.nix:48@bc15dcf5', 'rw:flake.nix:99999@
 plant broken-test tests "s.replace('::route_all_is_the_ui_route_enum@', '::route_all_is_the_ui_route_enumx@', 1)"
 plant wrong-count counts "s.replace('99 \`struct\` declarations', '98 \`struct\` declarations', 1)"
 plant stop-gap stops "s.replace('- **STOP-2 ', '- **STOP-7 ', 1)"
+plant st-gap cases "s.replace('| ST-2 |', '| ST-20 |', 1)"
+plant trace-st cases "s.replace('\`ok ST-17\`', '\`ok ST-16\`', 1)"
 plant screen-twice screens "s.replace('**Funds (37):** round-send,', '**Funds (37):** round-send, round-send,', 1)"
 [ $bad -eq 0 ] && echo "self-test: PASS" || { echo "self-test: FAIL"; exit 1; }

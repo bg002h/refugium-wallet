@@ -1,7 +1,6 @@
 # SPEC: Studio factory phase 0 (the mr-gui split and the three edit zones)
 
-Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-20. Status: draft for review; four STOP items open (SP-14),
-each marked where it bites. Branch `spec/studio-factory-p0` from origin/main bc15dcf5.
+Author: Claude Opus 5.5 (claude-opus-5-5), 2026-12-20. Status: draft for review; the four STOP items are decided (SP-14). Branch `spec/studio-factory-p0` from origin/main bc15dcf5.
 
 **Revisions read.** Wallet: origin/main `bc15dcf5` (cites `rw:<path>:<line>@bc15dcf5`). Studio: branch
 `studio/screens-p3` at `3cae2d6f` of this same repository (Studio is not on main; cites
@@ -20,7 +19,7 @@ from code, not a word guess."
 
 **Out of this spec.** The tiny fixture base and the Studio repo (phases P2, P3 of the synthesis), the licence files,
 moving Studio's sample data and the `[patch.crates-io]` copy out of `studio/` (they stay where they are until P3,
-SP-7.3), the per-screen Rust model types of the recon's step 3 (not needed for zones: the glue is Warned as a whole).
+SP-7.3), the per-screen Rust model types of the recon's step 3 (not needed for zones: SP-2.4 zones the glue by file).
 
 ## SP-1 The rule: nothing holder-visible changes
 
@@ -54,7 +53,8 @@ unchanged except for the path edits listed in SP-11:
 
 Dependency directions: the skin depends on no wallet crate; `refugium-words` depends on nothing; `refugium-bridge`
 on `refugium-words` only; `refugium-view` on both; `mr-gui` reaches both only through refugium-view's re-exports (no
-new direct dependency). The zone check's `manifest` stage (SP-8) compares these lists with `cargo metadata`.
+new direct dependency). The zone check's `manifest` stage (SP-8) compares the lists of the crates named in `[deps]`
+(SP-7.1) with `cargo metadata`; a crate not named there is not checked.
 
 ### SP-2.1 The skin: `crates/mr-gui/ui` moves to `crates/mr-gui-ui/ui`
 
@@ -91,8 +91,11 @@ Files (each `pub mod` in `src/lib.rs`, in this order):
 
 The move rule (mechanical; the builder applies it item by item and lists moved and kept items by name in the build
 report): an item of a `texts.rs` file moves, with its doc comment and attributes, if and only if it is a `const`,
-`static` or `fn` whose signature and body name no path beginning `crate::`, `super::` or `self::` (other than an item
-that also moves) and no crate other than `std`/`core`/`alloc`. Everything else stays where it is: in particular every
+`static` or `fn` whose signature and body name no path beginning `crate::`, `super::` or `self::` and no item defined in the file or brought
+into it by `use` (other than an item that also moves) and no crate other than `std`/`core`/`alloc`. An item this rule would move still stays when it is, or holds, one of SP-2.7's kept kinds (the program
+compares or looks it up; a file or record key; a chain or network name; a derivation path; a descriptor or script
+template; a command the holder runs; a spec or test id); the build report lists it with that reason. Everything
+else stays where it is: in particular every
 `fn` that names a refugium-view type, `sbtc` or `fee_string` (rw:crates/refugium-view/src/send/texts.rs@bc15dcf5 uses
 both), and every `#[cfg(test)]` module. Moved items keep their names and values and become `pub`. Each of the 10
 `texts.rs` files keeps its place and gains, as its first item after the module comment,
@@ -100,7 +103,7 @@ both), and every `#[cfg(test)]` module. Moved items keep their names and values 
 compiles after. `variants.rs:19` becomes `pub use refugium_words::variants::BUTTON_LABEL;`.
 
 Size, measured with Studio's own Rust text index (rw:studio/engine/src/rust_text.rs:69@3cae2d6f) on bc15dcf5: the 10
-files total 3,867 lines and hold 1,499 string literals, 668 of them the whole value of a constant (the movable part)
+files total 3,867 lines and hold 1,499 string literals, 668 of them the whole value of a constant (the movable part, less SP-2.7's kept kinds)
 and 831 inside functions (moved only where the rule allows).
 
 `crates/refugium-words/Cargo.toml` carries `[lints.clippy] unwrap_used = "deny"`, `expect_used = "deny"` (the
@@ -184,18 +187,18 @@ A path is project-relative (`crates/mr-gui-ui/ui/round/send.slint`). Its zone is
 1. The `[[zone]]` entries, in file order: the first entry whose `glob` matches the whole path gives the zone (and, for
    Warned, the kind). In a glob `*` matches any characters but `/`, `**` matches any characters including `/`.
 2. Else the `[crates]` table: the entry whose key is the longest directory that is a prefix of the path (followed by
-   `/`) gives the zone.
+   `/`) gives the zone; a `warned` zone from this table has the kind `glue`.
 3. Else Core. Anything the manifest does not name is Core.
 
-The manifest is refused (`manifest` stage, SP-8) when a `[[zone]]` entry that matches any path under a directory
+The manifest is refused (`manifest` stage, SP-8) when a `[[zone]]` entry that matches any path tracked at the manifest's revision under a directory
 whose `[crates]` zone is `core` gives a zone other than `core`, when a workspace member's directory is not a key of
 `[crates]`, when a key of `[crates]` is not a workspace member's directory, or when a crate's direct normal
-dependencies differ from its `[deps]` list.
+dependencies differ from its `[deps]` list (a crate with no `[deps]` entry is not checked).
 
 ### SP-3.2 Construct rules inside `.slint` files
 
 A `.slint` file under `ui.dir` whose path zone is Free still holds Warned constructs. The engine and the zone check
-extract them the same way, after removing `//` and `/* */` comments, from the file before and after the change; a
+extract them the same way, after removing `//` and `/* */` comments (a `//` or `/*` inside a string literal is not a comment), from the file before and after the change; a
 construct whose extraction differs is a Warned change of that file:
 
 - **C1 (kind `route`)**: the text of the `enum Route { ... }` block, whitespace runs folded to one space.
@@ -205,7 +208,8 @@ construct whose extraction differs is a Warned change of that file:
   except the token `ShellBridge.navigate`.
 - **C4 (kind `router`)**: the multiset of tokens `Route.<name>` that are not the first argument of a call to
   `navigate(`, `leave(` or `open(`.
-- **C5 (kind `funds-words`)**: only in the files of `[funds] files` (SP-7): the multiset of string literal values.
+- **C5 (kind `funds-words`)**: only in the files of `[funds] files` (SP-7): the multiset of string literal values,
+  except the path of an `import` and a literal that is the whole argument of `YourScreens.open(`.
 
 Measured at bc15dcf5 over the 40 files, comments removed: 15 `global *Bridge` blocks
 (rw:crates/mr-gui/ui/bridge.slint:122@bc15dcf5, rw:crates/mr-gui/ui/round/create.slint:545@bc15dcf5 and 13 more,
@@ -218,6 +222,20 @@ away), words outside the funds files, and wiring a button that only navigated (`
 `Route.b`, or to a screen of yours). What it makes Warned: a changed Route enum, a changed bridge declaration, a part
 whose wallet data or wallet call is removed or added (C3: this is how "a button that did real work now only opens a
 screen" shows), a changed screen condition (C4), and changed words in a funds file (C5).
+
+**Hand edits (kind `hand`).** C1-C5 and SP-3.3 judge Studio's own edits, and for those they are enough: every Studio
+verb moves, hides, adds or deletes whole parts, or changes one handler or one literal, so no verb moves a wallet call,
+wallet data or a funds word from one part to another, or rewords or hides a warning, without changing C3, C5 or an
+SP-3.3 test. A change made outside Studio can do each of these with every multiset unchanged (moving
+`SendBridge.broadcast()` from one button to another; rewording `TICK_OVERWRITE_FAILED` in a Free words file), so it is
+judged as a whole. Studio keeps `.studio/made.json`: a JSON object from project path to the lowercase hex sha256 of the
+file's bytes as Studio last wrote them (`deleted` for a file it deleted). An edit sets the entry of each file it writes only when the file's bytes before
+the edit equal its entry (with no entry: its bytes at the base), so a change made outside Studio is never taken in;
+`revert-path` and `confirm` set the entry whatever it held; a successful source merge sets it, under the same condition
+as an edit, for each file both sides changed. The file is committed with every saved version and is part of each
+edit's journal entry (Undo and Redo restore it). A `.slint` or `.rs` file whose path zone is Free, not under
+`ui.yours_dir`, that differs between the base and the head and whose value at the head (its sha256, or `deleted`) is not
+its entry at the head, gives the Warned finding (path, `hand`).
 
 ### SP-3.3 Warned kinds the engine adds (not seen by the zone check)
 
@@ -272,7 +290,8 @@ Exactly these, each overridable with a reason: the Route list (Rust and Slint); 
 passphrase under its own kind `secret`); the bridge declarations and every use of a bridge member
 in Slint (adding, removing or re-pointing wallet data or a wallet call on a part); the app's export list; words on
 funds screens (the 9 Warned words files, the 17 funds `.slint` files, and shared parts shown on a funds screen); hiding
-a warning or changing its words on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6). Nothing in Core can be
+a warning or changing its words on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6); a change made outside Studio to a Free `.slint` or `.rs`
+file (kind `hand`, SP-3.2). Nothing in Core can be
 overridden.
 
 ## SP-4 Studio's behaviour per zone
@@ -285,7 +304,7 @@ As today: the edit is made, no question, no override. Today's flags that are not
 ### SP-4.2 Warned
 
 Before writing, the engine computes the edit's Warned findings: every (path, kind) from SP-3.1 (whole-file Warned
-paths), SP-3.2 (constructs, comparing the file's text before and after the edit) and SP-3.3.
+paths), SP-3.2 (constructs C1-C5, never `hand`, comparing the file's text before and after the edit) and SP-3.3.
 
 **In the window.** A dialog: title `Are you sure?`; text `“<label>” changes <phrase>. If you go on, Studio makes it
 and flags it for review: under Review, in the build report and in every work order.` (one line per further kind,
@@ -303,6 +322,7 @@ the hint `Say why first.`) and `Cancel`. `<label>` is the edit's own label (the 
 | `funds-words` | `words on a funds screen` |
 | `warning-hidden` | `a warning the wallet shows` |
 | `warning-words` | `the words of a warning the wallet shows` |
+| `hand` | `a change made outside Studio, which Studio cannot check part by part` |
 
 **On the command line.** Every verb that edits (`hide`, `show`, `text`, `placeholder`, `style`, `move`, `art-in`,
 `art-replace`, `background`, `art-out`, `art-set`, `wire`, `new-screen`, `copy-screen`, `rename-screen`,
@@ -312,11 +332,13 @@ Without it a Warned edit is not made; stdout:
     Not made: “<label>” changes <phrase>.
     To make it anyway, run it again with --override "WHY" (the reason is kept and shown for review).
 
-and exit 3. With `--override`, the edit is made, and after today's output one line per finding:
+and exit 3; for an edit with several kinds, one line `It also changes <phrase>.` per further kind follows the
+`Not made:` line. With `--override`, the edit is made, and after today's output one line per finding:
 `  OVERRIDE: <phrase> (<path>): <reason>`. `--json` adds `"overrides": [{"path": ..., "kind": ..., "reason": ...}]`
 to the outcome.
 
-**The reason.** Trimmed, every whitespace run folded to one space. Empty: not made, stdout
+**The reason.** Trimmed, every whitespace run folded to one space. A reason that starts with `--` (the next option,
+taken as the reason by mistake) counts as empty. Empty: not made, stdout
 `Not made: an override needs a reason. Say why after --override.`, exit 3 (the window cannot send one: the button is
 grey). Longer than 500 characters: not made, stdout `Not made: a reason is at most 500 characters.`, exit 3. A
 `--override` on an edit with no Warned finding is ignored (no record, no message).
@@ -324,7 +346,8 @@ grey). Longer than 500 characters: not made, stdout `Not made: a reason is at mo
 **The record.** `.studio/overrides.json` (committed with every saved version, as `flags.json` is,
 rw:studio/engine/src/ops.rs:44-56@3cae2d6f): a JSON array; one object per finding, fields in this order:
 `id` (`o-1`, `o-2`, ... never reused in a project), `path`, `kind`, `address` (the part's address, or `""`), `edit`
-(the label), `reason`, `via` (`window` or `cli`), `at` (UTC, `YYYY-MM-DDTHH:MM:SSZ`). Findings of one edit share
+(the label), `reason`, `via` (`window` or `cli`), `at` (UTC, `YYYY-MM-DDTHH:MM:SSZ`), `after` (the content the reason approves: the
+lowercase hex value the zone check compares, SP-8; `""` for the kinds of SP-3.3, which only the engine computes). Findings of one edit share
 `edit`, `reason`, `via` and `at`. The records are part of the edit's journal entry: Undo removes them, Redo puts them
 back.
 
@@ -343,14 +366,16 @@ back.
 
 ### SP-4.4 Core
 
-An edit with any Core path is not made (none of it, also where its other places are Free). Stdout, and the window's
-status line:
+An edit with any Core path is not made (none of it, also where its other places are Free), except `revert-path`:
+it only puts a file back as it is at the base commit, so it may touch a Core path, and there it cannot be undone.
+Stdout, and the window's status line:
 
     Not made: “<label>” would change the wallet's core (<path>). Studio never changes the core.
     A core work order for the wallet team is in <order path>.
 
-Exit 2. The core work order is `<project>/studio-exports/core/<YYYY-MM-DD>-<NNN>/core-order.md` (local date; `NNN`
-the next free three-digit number in that folder, from `001`). Its text:
+`<path>` is the edit's first Core place (by path, then line), followed by ` and <n> more` when it has more; one edit
+writes one order. Exit 2. The core work order is `<project>/studio-exports/core/<YYYY-MM-DD>-<NNN>/core-order.md`
+(local date; `NNN` the next free three-digit number over all folders of `studio-exports/core`, from `001`). Its text:
 
     # Core work order <NNN>
 
@@ -359,11 +384,12 @@ the next free three-digit number in that folder, from `001`). Its text:
     Asked in Studio: <label>
     In the core: <path>:<line> (<crate>)
     What would change: <before> → <after>
-    Why Studio did not make it: <path> is in the wallet's core. Studio never changes the core.
+    Why Studio did not make it: the places above are in the wallet's core. Studio never changes the core.
 
     For the wallet team: decide whether to make this change, and make it in the wallet repository through its own review.
 
-For a words edit `<before>`/`<after>` are the old and new words in quotes and one more line follows the last:
+The `In the core:` line is repeated for each Core place, by path, then line. For a words edit `<before>`/`<after>`
+are the old and new words in quotes and one more line follows the last:
 `These words live in a core file. If the wallet shows them as words, moving them to crates/refugium-words lets Studio change them next time.`
 (SP-2.7). For any other edit `What would change: see the edit` (no before/after). Review gets a group
 `Core work orders`, one row per order: `<NNN> <label>` with its path.
@@ -376,12 +402,13 @@ a Core finding; `3` a Warned edit not made (no or bad reason) or a build refused
 
 - `zone PATH...`: one line per path, `<path>: free`, `<path>: warned (<kind>)` or `<path>: core`; exit 0.
 - `overrides [--json]`: the records, one line each as in Review; exit 0.
-- `confirm PATH --override "WHY"`: records an override (kind from the zone check's finding for that path) for a change
-  already made (SP-9 E-1); refused with `Nothing to confirm: <path> needs no override.` and exit 1 when the zone check
+- `confirm PATH --override "WHY"`: for a change already made (SP-9 E-1, E-8), records one override per Warned finding of
+  that path that no record meets, each with `after` its value in the project's files (for `hand` it also sets the
+  file's `made.json` entry, SP-3.2); refused with `Nothing to confirm: <path> needs no override.` and exit 1 when the zone check
   finds no Warned finding there without a record.
 - `revert-path PATH`: puts the file back as it is at the base commit, as one undoable edit; refused with
   `<path> is as it was.` and exit 1 when unchanged, and with `Studio's own records cannot be put back this way.` for
-  `.studio/**`.
+  `.studio/**`, exit 1.
 - `promote-screen SCREEN --override "WHY"`: SP-6.
 
 ## SP-5 Funds screens: the word list goes
@@ -459,7 +486,9 @@ the registry markers of `host.slint`. `<id>` is today's route name (`your-backup
 `YourScreens.open("<id>")`; its Back button `YourScreens.back()`; one of its buttons wired to an original screen
 `YourScreens.leave(Route.<name>)`. No Route variant, no `route.rs`, `shell.rs` or `bridge.slint` edit (today's writes at
 rw:studio/engine/src/yours.rs:792@3cae2d6f, :866 and :980 go). Rename and delete edit only `ui/yours/**` and the button
-lines that name the id.
+lines that name the id. The engine lists each registry line of `host.slint` as a screen of yours (`screens`: id
+and route `<id>`, kind `main`, `yours` true, the address of its component); shots and the window show it by setting
+`YourScreens.current` to `"<id>"`; `reach` reports each button holding `YourScreens.open("<id>")` as a way in.
 
 **Promote (Warned).** `promote-screen SCREEN --override "WHY"` (window: *This screen*, button `Put it in the app's
 own screens`, with the Warned dialog) does today's registration: a Route variant in `crates/refugium-bridge/src/route.rs`
@@ -468,7 +497,8 @@ a branch in `shell.slint`; removes its line from the registry; rewrites `YourScr
 `YourRoutes.open(Route.<id>)` everywhere. `YourRoutes` is today's Route-typed way back
 (rw:studio/engine/src/yours.rs:644@3cae2d6f), renamed from `YourScreens` and kept in `ui/yours/back.slint` only
 while a promoted screen exists. Overrides recorded: `route.rs` (route), `shell.rs` (glue), `bridge.slint` (route),
-`shell.slint` (router), one reason. A promoted screen is not demoted (delete it instead).
+`shell.slint` (router) and (bridge), and, on the first promote, `ui/yours/back.slint` (router) and (bridge): one
+record per finding, one reason. A promoted screen is not demoted (delete it instead).
 
 **The test that pins Route.** test:crates/mr-gui/tests/round_screens.rs::route_all_is_the_ui_route_enum@bc15dcf5
 (rw:crates/mr-gui/tests/round_screens.rs:7204-7206@bc15dcf5) stays and keeps its meaning; only its path changes (SP-11).
@@ -520,7 +550,7 @@ engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths a
 | 8 | `crates/mr-gui-ui/ui/app.slint` | warned | bridge |
 | 9 | `crates/refugium-words/src/shell.rs` | free | |
 | 10 | `crates/refugium-words/src/wizard.rs` | free | |
-| 11 | `crates/refugium-words/src/*.rs` | warned | funds-words |
+| 11 | `crates/refugium-words/src/**` | warned | funds-words |
 | 12 | `crates/refugium-bridge/src/route.rs` | warned | route |
 | 13 | `crates/mr-gui/src/main.rs` | core | |
 | 14 | `crates/mr-gui/src/zero_free.rs` | core | |
@@ -577,23 +607,27 @@ the project's own). Python 3 inside bash, like the repository's other gates; sta
 Usage, exit codes (`0` pass, `1` problems found, `2` bad usage or an unknown stage, `3` cannot run: a commit, the
 manifest or `git` missing):
 
-    scripts/studio-zone-check.sh check --base REV --head REV [--trusted REF]
+    scripts/studio-zone-check.sh check --base REV --head REV
     scripts/studio-zone-check.sh manifest [--rev REV]          (default REV: HEAD)
     scripts/studio-zone-check.sh zone [--rev REV] PATH...
     scripts/studio-zone-check.sh --self-test
 
-`check`: reads the manifest at `--base`; with `--trusted`, `--base` must be an ancestor of REF
-(`git merge-base --is-ancestor`), else the line `BASE <rev>: not in <REF>` and exit 1. Takes
+`check`: reads the manifest at `--base`. Takes
 `git diff --name-status -M <base> <head>` (a rename counts as both paths), drops `.studio/**`, reads
 `.studio/overrides.json` at `--head` (missing file: no records), and prints one line per problem:
 
     CORE <path>: changed, and Studio never changes the core
     WARNED <path> (<kind>): changed without an override
     REASON <id> (<path>): the override has no reason
-    STALE <id> (<path>): the override names a file that did not change
 
 A Warned finding is a whole-file Warned path (SP-3.1) or a construct (C1-C5) whose extraction differs between base and
-head. It is met by any record whose `path` is that path and whose trimmed `reason` is not empty. Last line:
+head, or a `hand` finding (SP-3.2). It is met by a record with that `path` and `kind`, a trimmed `reason` that is not
+empty, and an `after` equal to the finding's value at the head: for a whole-file Warned path or `hand`, the sha256 of
+the file's bytes (`deleted` for a deleted file); for C1-C5, the sha256 of the extraction written as a compact JSON
+array of strings (as Python's `json.dumps(x, ensure_ascii=False, separators=(",", ":"))` and `serde_json::to_string`
+write it): C1 one string, C2 the block texts, C3 to C5 the multiset's members, each list sorted by code point. A record
+approves only the content it names: a later change of that file and kind needs a new reason. A record whose path did
+not change is not a problem (a file put back keeps its records). Last line:
 `zone check: PASS (<n> files: <f> free, <w> warned with a reason)` or `zone check: FAIL (<k> problems)`.
 
 `manifest`: the refusals of SP-3.1 against `cargo metadata --locked --no-deps --format-version 1` and
@@ -603,9 +637,11 @@ head. It is met by any record whose `path` is that path and whose trimmed `reaso
 
 `zone`: one line per path, as the engine's `zone` verb (SP-4.5), exit 0.
 
-`--self-test`: builds a scratch repository under `${STUDIO_ZONE_SCRATCH:-/scratch/cache/studio-zone-selftest}` (never
-`/tmp`) holding a minimal tree with the manifest's paths, and runs `check` on planted cases; prints `ok ST-n` or
-`FAIL ST-n` per case and exits 0 only when every case gives its expected result:
+`--self-test`: builds a scratch repository in a fresh `mktemp -d` directory under
+`${STUDIO_ZONE_SCRATCH:-<repo>/target/studio-zone-selftest}` (created if missing; never `/tmp`) holding a minimal tree with the manifest's paths, and runs `check` on planted cases; prints `ok ST-n` or
+`FAIL ST-n` per case and exits 0 only when every case gives its expected result. In every case but ST-14 and ST-15, each changed Free file's
+`.studio/made.json` entry is its sha256 at the head (as after a Studio edit), and a record's `after` is its finding's
+value at the head unless the row says otherwise:
 
 | case | planted | expected |
 |---|---|---|
@@ -617,14 +653,19 @@ head. It is met by any record whose `path` is that path and whose trimmed `reaso
 | ST-6 | a member added to a `global SendBridge` block in a Free file | FAIL, `WARNED ... (bridge)` |
 | ST-7 | a string literal changed in `round/send.slint` | FAIL, `WARNED ... (funds-words)` |
 | ST-8 | `Route.dashboard` changed to `Route.wallet` in a screen condition | FAIL, `WARNED ... (router)` |
-| ST-9 | a record for a file that did not change | FAIL, `STALE` |
+| ST-9 | a record for a file that did not change | PASS |
 | ST-10 | `studio-base.toml` changed in head | FAIL, `CORE studio-base.toml` |
 | ST-11 | `manifest` with a `[[zone]]` entry making `crates/refugium-view/src/**` free | FAIL, a `MANIFEST` line |
 | ST-12 | `navigate(Route.a)` changed to `navigate(Route.b)` in a button handler | PASS |
 | ST-13 | a line changed in `crates/mr-gui/src/zero_free.rs`, with a record and a reason | FAIL, a `CORE` line |
+| ST-14 | in `round/send.slint`, a `SendBridge` call moved by hand from one button's `clicked` to another's (no `made.json` entry) | FAIL, `WARNED ... (hand)` and no other `WARNED` line |
+| ST-15 | `TICK_OVERWRITE_FAILED` reworded by hand in `crates/refugium-words/src/wizard.rs` (no `made.json` entry) | FAIL, `WARNED ... (hand)` |
+| ST-16 | as ST-14, with the file's `made.json` entry its sha256 at the head | PASS |
+| ST-17 | as ST-4, then `shell.rs` changed again with no new record (the record's `after` names the first change) | FAIL, `WARNED ... (glue)` |
 
 **Who runs it.** (1) The engine's `build` runs `check --base <base> --head <version commit>` before cargo and refuses
-on failure: stdout `Not built: the zone check failed.` then the problem lines, exit 2 when a `CORE` line is among them,
+on failure: stdout `Not built: the zone check failed.` then the problem lines, each `WARNED` line followed by
+`  To keep it, run: mr-studio confirm <path> --override "WHY"`, exit 2 when a `CORE` line is among them,
 else 3. (2) Every export (`todo`, `work-order`) runs it and writes its last line into the export's header. (3) The
 wallet CI `policy` job runs `scripts/studio-zone-check.sh manifest` and `scripts/studio-zone-check.sh --self-test` on
 every push (a `.github/` edit inside the P0 PR, said in its description).
@@ -637,8 +678,9 @@ every push (a `.github/` edit inside the P0 PR, said in its description).
   `confirm <path> --override "WHY"` records one. For each `CORE` problem, Review shows
   `Now in the core: <path>. Take your edits back (revert-path) or ask the wallet team (a core work order was written).`,
   Studio writes one core work order per such path (`What would change: see the edit`, plus the file's diff in a fenced
-  block), and the build is refused (exit 2) until `revert-path <path>`. A path that moved to Free keeps its records;
-  they are not stale while the file differs.
+  block), and the build is refused (exit 2) until `revert-path <path>`. A path that moved to Free keeps its records.
+  A Warned file that the merge changed on both sides needs `confirm` again: its records name its bytes before the
+  merge (SP-8).
 - **E-2 An override with no reason.** Refused (SP-4.2), nothing written, exit 3. A record without a reason that reaches
   a saved version (written by hand) fails the zone check (`REASON`).
 - **E-3 An agent run headless.** Exactly the CLI of SP-4.2 and SP-4.5: a Warned edit without `--override` exits 3 and
@@ -652,7 +694,10 @@ every push (a `.github/` edit inside the P0 PR, said in its description).
   `crates/refugium-view/src/route.rs` cannot merge (that file is gone upstream) and stays look-only.
 - **E-5 An edit with Free and Core places at once** (a text "everywhere" where one place is Core): SP-4.4, nothing made.
 - **E-6 An edit with several Warned findings**: one dialog (one reason), one record per finding.
-- **E-7 Undo of a Warned edit**: its records go (SP-4.2); `revert-path` is itself an edit and can be undone.
+- **E-7 Undo of a Warned edit**: its records go (SP-4.2); `revert-path` is itself an edit and can be undone, except on a Core path (SP-4.4).
+- **E-8 A change made outside Studio** (SP-3.2, `hand`). Review shows
+  `Changed outside Studio: <path>. Studio cannot check this change part by part; say why to keep it.` and the build is
+  refused (exit 3) until `confirm <path> --override "WHY"` records a reason or `revert-path <path>` puts the file back.
 
 ## SP-10 The recon's open items, resolved
 
@@ -729,7 +774,9 @@ No other wallet test changes; `scripts/check-unwrap-deny.sh` needs none (it walk
 
 ## SP-12 TRACE rows
 
-Names are exact. RED: each runs and fails on the P0 base for the stated reason, before its GREEN.
+Names are exact. RED: each runs and fails on the P0 base for the stated reason, before its GREEN; the invariant rows
+`p0_goldens_untouched` and `p0_literals_unchanged` instead show RED on a planted change (one golden byte changed; one
+literal edited in a scratch copy) and pass on the base.
 
 | row | where | rule | expected |
 |---|---|---|---|
@@ -739,9 +786,9 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 | `p0_literals_unchanged` | wallet script (SP-1 item 3) | SP-1 | the two multisets are equal |
 | `p0_goldens_untouched` | wallet script | SP-1 | `git diff --name-only <base> -- crates/mr-gui/tests/goldens` prints nothing |
 | `p0_host_is_empty_and_hidden` | wallet gui_tests | SP-6 | `YourScreens.current` is `""` at start and no `YourScreensHost` element exists in the tree |
-| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-13`, exit 0 |
-| `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 | `zone` gives the zone and kind of every row of SP-3.4 (one path per row) |
-| `zone_engine_and_script_agree` | Studio engine | SP-3.2 | for the ST-1..ST-13 trees, the engine's findings equal the script's |
+| `zone_self_test_catches_every_plant` | wallet CI `policy` | SP-8 | `--self-test` prints `ok ST-1` .. `ok ST-17`, exit 0 |
+| `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 | `zone` gives the zone and kind of every row of SP-3.4 (one path per row; for the construct rows, a plant of that construct in `bridge.slint` or `shell.slint` gives that kind) |
+| `zone_engine_and_script_agree` | Studio engine | SP-3.2 | for the ST-1..ST-17 trees, the engine's findings and `after` values equal the script's |
 | `warned_edit_without_reason_is_not_made` | Studio engine | SP-4.2 | exit 3, the two lines, file bytes unchanged |
 | `warned_edit_with_reason_is_recorded` | Studio engine | SP-4.2 | record fields in order, `via: "cli"` |
 | `override_with_blank_reason_is_refused` | Studio engine | SP-4.2 | exit 3, `Not made: an override needs a reason. Say why after --override.` |
@@ -752,11 +799,14 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 | `funds_screens_come_from_the_manifest` | Studio engine | SP-5 | `screens --json`: `funds` true for the 37, false for the 29; the 14 and the 7 as listed |
 | `unclassified_screen_refuses_the_project` | Studio engine | SP-5 | exit 1 with the text of SP-5 |
 | `your_screen_registers_skin_side` | Studio engine | SP-6 | only `ui/yours/**` changes; route.rs, shell.rs, bridge.slint byte-equal |
-| `promote_screen_is_warned_and_registers_route` | Studio engine | SP-6 | without reason exit 3; with reason four records and today's four edits |
+| `promote_screen_is_warned_and_registers_route` | Studio engine | SP-6 | without reason exit 3; with a reason one record per (path, kind) finding (5; 7 on the first promote, which also writes `ui/yours/back.slint`) and today's edits |
 | `build_refuses_on_zone_check_failure` | Studio engine | SP-8 | `Not built: the zone check failed.`, exit 2 for CORE, 3 for WARNED |
+| `hand_reworded_warning_refuses_build` | Studio engine | SP-3.2, SP-8 | `TICK_OVERWRITE_FAILED` reworded in `crates/refugium-words/src/wizard.rs` by a plain file write: `build` exits 3 with `WARNED crates/refugium-words/src/wizard.rs (hand)`; after `confirm` with a reason the zone check's last line is PASS |
+| `studio_edit_does_not_take_in_a_hand_edit` | Studio engine | SP-3.2 | a plain file write to `round/send.slint`, then `style` on that file: its `made.json` entry is unchanged and the zone check still gives `WARNED ... (hand)` |
+| `record_approves_only_its_content` | Studio engine | SP-8 | a line of `crates/mr-gui/src/save_load.rs` changed by a plain file write and confirmed with a reason (PASS), then another line changed: `WARNED crates/mr-gui/src/save_load.rs (secret)` |
 | `zone_move_needs_confirm` | Studio engine | SP-9 E-1 | the Review line, build exit 3, `confirm` clears it |
 | `old_project_is_look_only` | Studio engine | SP-9 E-4 | the E-4 text, exit 1, nothing changed |
-| `manifest_from_base_not_tree` | Studio engine | SP-3.5 | editing the working tree's `studio-base.toml` changes no zone; the zone check reports `CORE studio-base.toml` |
+| `manifest_from_base_not_tree` | Studio engine | SP-3.5 | editing the working tree's `studio-base.toml` changes no zone (`zone` output unchanged) and no saved version holds it; committed into the project branch by plain git, `check --base <base> --head HEAD` reports `CORE studio-base.toml` |
 
 ## SP-13 Build impact (each item one FOLLOWUPS `owed-to-build` line, proposed in the report)
 
@@ -768,16 +818,16 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 - B-5 `studio-base.toml` v0 (SP-7) at the wallet root.
 - B-6 `scripts/studio-zone-check.sh` with its self-test (SP-8), its catalogue row, and the `policy` job lines.
 - B-7 Engine `zones.rs`: manifest reading from the base commit, the lookup (SP-3.1), constructs C1-C5 (SP-3.2), the
-  engine-only kinds (SP-3.3), `refs/studio/<slug>/base`.
+  engine-only kinds (SP-3.3), `refs/studio/<slug>/base`, `.studio/made.json` and the `hand` finding (SP-3.2).
 - B-8 Engine: every SP-7.2 coupling point reads the manifest.
 - B-9 Engine: Warned dialog flow, `--override`, `overrides.json`, Undo, the Core refusal and core work orders, exit codes
-  2 and 3, verbs `zone`, `overrides`, `confirm`, `revert-path`.
+  2 and 3, verbs `zone`, `overrides`, `confirm`, `revert-path`, the record's `after`, and mr-studio's HELP text.
 - B-10 Engine: `funds()` deleted, the manifest list, `screens --json` `funds` field, the unclassified-screen refusal.
 - B-11 Engine: the skin-side registry, `YourRoutes` rename, `promote-screen`.
 - B-12 The two P0 checks of SP-1 item 3 as scripts in the wallet repo (`p0_literals_unchanged`, `p0_goldens_untouched`).
 - B-13 Window: the Warned dialog, Review groups `Overrides` and `Core work orders`, the promote button.
 - B-14 Build report, work order and to-do sections (SP-4.3); the zone check line in exports.
-- B-15 Edge cases E-1 and E-4 (SP-9).
+- B-15 Edge cases E-1, E-4 and E-8 (SP-9).
 - B-16 Studio README: the zones, the overrides, the new verbs and exit codes (its sections 3, 4, 10 and the agent
   section).
 - B-17 The SP-11 test changes on both sides.
@@ -799,11 +849,13 @@ Names are exact. RED: each runs and fails on the P0 base for the stated reason, 
 
 The fixture base and the Studio repo; licence files; the per-screen bridge model types; moving Studio's app, sample
 data and patches; signing or verifying manifests (the zone check is an integrity label for honest agents and their
-reviewers, not a defence against someone who edits their own clone); contrast or z-order checks; Windows/macOS.
+reviewers, not a defence against someone who edits their own clone or Studio's records under `.studio/`); contrast or z-order checks; Windows/macOS.
 
 ## SP-16 The spec gate
 
 `scripts/spec-gate-studio-p0.sh <stage> SPEC` re-checks, at the pinned commits, every `rw:` cite (file exists, lines
 inside it), every `test:` cite (`fn <name>(` in that file), the measured counts of SP-2 and SP-3.2, the screen lists
-of SP-5 (37 + 29 = 66, disjoint, the 14 inside the 37, the 7 inside the 29) and the STOP numbering. It states what it
-does not cover in its header.
+of SP-5 (37 + 29 = 66, disjoint, the 14 inside the 37, the 7 inside the 29) and the STOP numbering. Stage `cases` checks
+that the self-test rows of SP-8 run ST-1 .. ST-n without a gap and that the TRACE row
+`zone_self_test_catches_every_plant` names ST-n. `all` compares the screen lists with the engine's ids only when a
+SCREENS file is given. It states what it does not cover in its header.
