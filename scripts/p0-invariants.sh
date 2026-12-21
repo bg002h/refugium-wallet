@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# p0-invariants.sh: the SP-1 invariants of Studio factory phase 0 (design/SPEC_studio_factory_p0.md SP-1 item 3, SP-2.1,
-# SP-2.7; design/PLAN_studio_factory_p0.md "Plan-decided tool details").
+# p0-invariants.sh: the SP-1 invariants of Studio factory phase 0 (the P0 spec's SP-1 item 3, SP-2.1 and SP-2.7; the P0
+# plan's "Plan-decided tool details"; the files are not named here, ci/code-docs-check.sh forbids code naming a docs file).
 #
 # usage: scripts/p0-invariants.sh STAGE | --self-test | words --list DIR
 #   STAGE: goldens | literals | rename | names | words | all
