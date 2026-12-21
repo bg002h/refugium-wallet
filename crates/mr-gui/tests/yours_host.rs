@@ -116,10 +116,7 @@ fn yours_host_source_shape() {
 fn shell_and_app_wire_the_host() {
     let shell = read("shell.slint");
     let imp = r#"import { YourScreens, YourScreensHost } from "yours/host.slint";"#;
-    let last_import = shell
-        .lines()
-        .rfind(|l| l.starts_with("import "))
-        .unwrap();
+    let last_import = shell.lines().rfind(|l| l.starts_with("import ")).unwrap();
     assert_eq!(last_import, imp, "the host import is the last import");
     let child = "    if YourScreens.current != \"\": YourScreensHost { }";
     let lines: Vec<&str> = shell.lines().collect();
