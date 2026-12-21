@@ -911,6 +911,12 @@ def block_comment_end(src, i):
     return n
 
 
+def line_comment_end(src, i):
+    """The index of the CR or LF ending the `//` comment at i (len(src) if none), as in Slint's lexer."""
+    m = re.compile(r"[\r\n]").search(src, i)
+    return m.start() if m else len(src)
+
+
 def string_end(src, j, comments):
     """The index of the quote closing the string whose body starts at j (len(src) if none). Code inside `\\{ }` may
     hold strings and comments; the comments' spans are appended to `comments`."""
@@ -924,11 +930,7 @@ def string_end(src, j, comments):
             if src[j] == '"':
                 j = string_end(src, j + 1, comments) + 1
             elif src.startswith("//", j) or src.startswith("/*", j):
-                if src[j + 1] == "/":
-                    k = src.find("\n", j)
-                    k = n if k < 0 else k
-                else:
-                    k = block_comment_end(src, j)
+                k = line_comment_end(src, j) if src[j + 1] == "/" else block_comment_end(src, j)
                 comments.append((j, k))
                 j = k
             else:
@@ -961,8 +963,7 @@ def scan_slint(src):
             pos += 1 + len(body) + len(q)
             i = j + 1 if closed else n
         elif src.startswith("//", i):
-            j = src.find("\n", i)
-            i = n if j < 0 else j
+            i = line_comment_end(src, i)
         elif src.startswith("/*", i):
             i = block_comment_end(src, i)
         else:

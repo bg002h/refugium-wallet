@@ -527,6 +527,10 @@ def row_c3():
     for hide in ('tip: "\\{"//"}";', 'tip: "\\{"/*"}";', '/* /* */ " */ tip: "//";'):
         construct_change(lambda r, h=hide: r.replace(SEND, h, h + ' clicked => { SendBridge.broadcast(); }'),
                          free=[SEND], kinds=[(SEND, "bridge")], before=lambda r, h=hide: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        %s' % h))
+    # a bare CR ends a `//` comment, as in Slint's lexer, at top level and inside `\\{ }`: (bridge)
+    for hide in ('// x\r', 'tip: "\\{1 // x\r}";'):
+        construct_change(lambda r, h=hide: r.replace(SEND, h, h + ' clicked => { SendBridge.broadcast(); }'),
+                         free=[SEND], kinds=[(SEND, "bridge")], before=lambda r, h=hide: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        %s' % h))
 
 
 def row_c4():
