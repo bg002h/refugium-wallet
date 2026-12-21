@@ -226,3 +226,20 @@ SP-12	| `zone_of_every_path_matches_the_table` | Studio engine | SP-3.4 |	zone_o
 SP-12	| `zone_engine_and_script_agree` | Studio engine | SP-3.2 |	zone_engine_and_script_agree
 SP-12	| `old_project_is_look_only` | Studio engine | SP-9 E-4 |	old_project_is_look_only
 SP-12	| `manifest_from_base_not_tree` | Studio engine | SP-3.5 |	manifest_from_base_not_tree
+SP-7	The reasons, one text per refusal.	manifest_unknown_key_refuses_project, manifest_contract_must_be_1, zx_manifest_engine_refusals
+SP-7	reports every one of these refusals that applies, each as a `MANIFEST <reason>`	zx_manifest_engine_refusals
+SP-8	`zone[<n>] (<glob>) makes <path> <zone>, but <dir> is core`	zx_manifest_core_dir_gives_non_core
+SP-8	`<dir> is a workspace member but not a key of [crates]`	zx_manifest_member_not_key
+SP-8	`<dir> is a key of [crates] but not a workspace member`	zx_manifest_key_not_member
+SP-8	`<crate> depends on [<names>] but [deps] says [<names>]`	zx_manifest_deps_differ
+SP-8	`funds file <file> does not exist`	zx_manifest_funds_file_missing
+SP-8	`<id> is in both [funds] screens and not_screens`	zx_manifest_lists_overlap
+SP-8	`zone[<n>] (<glob>) matches no tracked path`	zx_manifest_glob_matches_nothing
+SP-4.5	`<path>: not code` for a path under `.studio/`	zone_verb_lines, zone_of_every_path_matches_the_table, zx_zone_stage_prints_the_table
+SP-4.5	Refused before the Warned question, with exit 1 also without	promote_screen_is_warned_and_registers_route
+SP-4.5	Help (`mr-studio --help`, today's text at	help_names_override, help_names_the_new_verbs, help_names_promote_screen
+SP-4.2	Order: kinds (the `Not made:` line, the `It also changes` lines	several_findings_one_reason
+SP-4.5	In file order; with no record it prints	overrides_verb_output
+SP-4.4	one more than the highest `<NNN>` of a folder there named	core_order_numbering_and_text
+SP-4.4	`<crate>` is the name of the workspace crate	core_order_numbering_and_text, zone_move_needs_confirm
+SP-9	`Asked in Studio: edits made before this file moved into the core`	zone_move_needs_confirm

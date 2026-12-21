@@ -340,7 +340,9 @@ Without it a Warned edit is not made; stdout:
 and exit 3; for an edit with several kinds, one line `It also changes <phrase>.` per further kind follows the
 `Not made:` line. With `--override`, the edit is made, and after today's output one line per finding:
 `  OVERRIDE: <phrase> (<path>): <reason>`. `--json` adds `"overrides": [{"path": ..., "kind": ..., "reason": ...}]`
-to the outcome.
+to the outcome. Order: kinds (the `Not made:` line, the `It also changes` lines, the dialog's lines) once each, in the
+order of the phrase table; findings (the `OVERRIDE:` lines, the records and their ids, the `--json` list) by path in
+code-point order, then kind in the table's order.
 
 **The reason.** Trimmed, every whitespace run folded to one space. A reason that starts with `--` (the next option,
 taken as the reason by mistake) counts as empty. Empty: not made, stdout
@@ -380,7 +382,9 @@ Stdout, and the window's status line:
 
 `<path>` is the edit's first Core place (by path, then line), followed by ` and <n> more` when it has more; one edit
 writes one order. Exit 2. The core work order is `<project>/studio-exports/core/<YYYY-MM-DD>-<NNN>/core-order.md`
-(local date; `NNN` the next free three-digit number over all folders of `studio-exports/core`, from `001`). Its text:
+(local date; `NNN` the next free three-digit number over all folders of `studio-exports/core`, from `001`: one more than the highest `<NNN>` of a folder there named
+`<YYYY-MM-DD>-<NNN>`, so a number is never used twice, also after a folder is deleted; other folders are ignored; after
+`999` comes `1000`). Its text:
 
     # Core work order <NNN>
 
@@ -393,7 +397,8 @@ writes one order. Exit 2. The core work order is `<project>/studio-exports/core/
 
     For the wallet team: decide whether to make this change, and make it in the wallet repository through its own review.
 
-The `In the core:` line is repeated for each Core place, by path, then line. For a words edit `<before>`/`<after>`
+The `In the core:` line is repeated for each Core place, by path, then line. `<crate>` is the name of the workspace crate
+whose directory holds the path, or `workspace` when none does. For a words edit `<before>`/`<after>`
 are the old and new words in quotes and one more line follows the last:
 `These words live in a core file. If the wallet shows them as words, moving them to crates/refugium-words lets Studio change them next time.`
 (SP-2.7). For any other edit `What would change: see the edit` (no before/after). Review gets a group
@@ -405,8 +410,10 @@ Exit codes of `mr-studio` (today 0 and 1, rw:studio/engine/src/main.rs:558-566@3
 error (meaning unchanged); `2` refused because it would change the core (an order was written) or a build refused by
 a Core finding; `3` a Warned edit not made (no or bad reason) or a build refused by a Warned finding. New verbs:
 
-- `zone PATH...`: one line per path, `<path>: free`, `<path>: warned (<kind>)` or `<path>: core`; exit 0.
-- `overrides [--json]`: the records, one line each as in Review; exit 0.
+- `zone PATH...`: one line per path, `<path>: free`, `<path>: warned (<kind>)` or `<path>: core`, and `<path>: not code` for a path under `.studio/`
+  (Studio's records, SP-3.4); exit 0.
+- `overrides [--json]`: the records, one line each as in Review; exit 0. In file order; with no record it prints
+  `None.` (with `--json`, `[]`).
 - `confirm PATH --override "WHY"`: for a change already made (SP-9 E-1, E-8), records one override per Warned finding of
   that path that no record meets, each with `after` its value in the project's files (for `hand` it also sets the
   file's `made.json` entry, SP-3.2); refused with `Nothing to confirm: <path> needs no override.` and exit 1 when the zone check
@@ -417,7 +424,38 @@ a Core finding; `3` a Warned edit not made (no or bad reason) or a build refused
   `<path> is as it was.` and exit 1 when unchanged; with `Studio's own records cannot be put back this way.` for
   `.studio/**`, exit 1; with `<path> is not a file of this project.` and exit 1 for a folder, a path outside the
   project, or a path that is neither in the project's files nor in the base commit.
-- `promote-screen SCREEN --override "WHY"`: SP-6.
+- `promote-screen SCREEN --override "WHY"`: SP-6. Refused before the Warned question, with exit 1 also without
+  `--override`: `There is no screen “<SCREEN>”.` when no screen has that id (today's text,
+  rw:studio/engine/src/yours.rs:130@3cae2d6f), and `“<name>” is in the app's own screens already.` for an Original
+  screen or a screen of yours promoted before (`<name>` the screen's title).
+
+Help (`mr-studio --help`, today's text at rw:studio/engine/src/main.rs:14-66@3cae2d6f) gains these lines. Each block
+below is indented four spaces more than the help; descriptions start in column 36, as today's. After the `art [GROUP]`
+line:
+
+      zone PATH...                     the zone of each path: free, warned (and why), core,
+                                       or not code
+      overrides                        the edits made anyway, each with the reason given
+
+After the `wire ADDRESS SCREEN` line:
+
+      confirm PATH --override WHY      keep a change Studio did not make part by part, or one
+                                       the newer source now asks a reason for
+      revert-path PATH                 put a file back as it is in the source
+
+After the `rename-screen SCREEN NAME | delete-screen SCREEN` line:
+
+      promote-screen SCREEN --override WHY
+                                       put a screen of yours in the app's own screens
+
+Before the `An address looks like` line, followed by one empty line:
+
+    Some edits change more than words and looks (the list of screens, the wallet program's own
+    code, words on a funds screen). Studio makes them only with --override "WHY"; the reason is
+    kept and shown for review. Studio never changes the wallet's core: it writes a core work order
+    for the wallet team instead.
+    Exit codes: 0 done, 1 any other error, 2 it would change the core, 3 it needs a reason
+    (--override "WHY").
 
 ## SP-5 Funds screens: the word list goes
 
@@ -517,6 +555,23 @@ Default screens of yours never touch Route, and a promotion edits both enums and
 
 At the wallet repository root, Core. Every key is required; an unknown key or a `contract` other than `1` makes the
 engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths are repository-relative unless noted.
+
+The reasons, one text per refusal. `<key>` is the dotted TOML key; an entry of `[[zone]]` is written `zone[<n>]`, `<n>`
+its number from 1 (e.g. `zone[12].kind`). `kind` is required on a `warned` entry and absent on the others. The keys of
+`[crates]` and `[deps]` are directories and crate names: the `manifest` stage checks them (SP-3.1), this list does not.
+The engine prints one line: the first row below that applies, and in that row the first key in file order (a missing
+key: in SP-7.1 order).
+
+| refusal | `<reason>` |
+|---|---|
+| the file is not TOML | `it does not read as TOML (<the first line of the parser's message>)` |
+| `contract` is not `1` | `contract is <value>, and this Studio reads contract 1 only` |
+| a key is missing | `<key> is missing` |
+| a key is unknown | `<key> is not a key of contract 1` |
+| a value of the wrong type; a zone (a `[[zone]]` `zone`, a `[crates]` value) other than `free`, `warned` or `core`; a `kind` that is not a kind of SP-4.2's table, or on an entry that is not `warned` | `<key> has a value this Studio cannot use` |
+
+The zone check's `manifest` stage (SP-8) reports every one of these refusals that applies, each as a `MANIFEST <reason>`
+line.
 
 ### SP-7.1 Fields
 
@@ -643,7 +698,13 @@ not change is not a problem (a file put back keeps its records). Last line:
 `manifest`: the refusals of SP-3.1 against `cargo metadata --locked --no-deps --format-version 1` and
 `cargo metadata --locked --format-version 1` (direct normal dependencies), plus: every `[funds] files` entry exists,
 `screens` and `not_screens` are disjoint, every glob matches at least one tracked path. One line per problem
-(`MANIFEST <reason>`), last line `manifest: PASS` or `manifest: FAIL (<k> problems)`.
+(`MANIFEST <reason>`), last line `manifest: PASS` or `manifest: FAIL (<k> problems)`. The reasons: first those of SP-7
+(a file that is not TOML gives that one line only), then, in this order, each by entry number, directory, crate or id:
+`zone[<n>] (<glob>) makes <path> <zone>, but <dir> is core` (`<path>` the first such tracked path in code-point order),
+`<dir> is a workspace member but not a key of [crates]`, `<dir> is a key of [crates] but not a workspace member`,
+`<crate> depends on [<names>] but [deps] says [<names>]` (names sorted, separated by `, `),
+`funds file <file> does not exist` (`<file>` as listed), `<id> is in both [funds] screens and not_screens`,
+`zone[<n>] (<glob>) matches no tracked path`.
 
 `zone`: one line per path, as the engine's `zone` verb (SP-4.5), exit 0.
 
@@ -700,8 +761,10 @@ every push (a `.github/` edit inside the P0 PR, said in its description).
   `Now needs a reason: <path> is Warned in the newer source.` (for kind `hand`, the E-8 line instead) and the build is refused (exit 3) until
   `confirm <path> --override "WHY"` records one. For each `CORE` problem, Review shows
   `Now in the core: <path>. Take your edits back (revert-path) or ask the wallet team (a core work order was written).`,
-  Studio writes one core work order per such path (`What would change: see the edit`, plus the file's diff in a fenced
-  block), and the build is refused (exit 2) until `revert-path <path>`. A path that moved to Free keeps its records.
+  Studio writes one core work order per such path (`Asked in Studio: edits made before this file moved into the core`;
+  one line `In the core: <path> (<crate>)`, with no line number; `What would change: see the edit`, plus the file's diff
+  in a fenced block; and, in place of the `Why Studio did not make it:` line,
+  `Why Studio cannot keep it: the newer wallet source puts this file in the wallet's core. Studio never changes the core.`), and the build is refused (exit 2) until `revert-path <path>`. A path that moved to Free keeps its records.
   A Warned file that the merge changed on both sides needs `confirm` again: its records name its bytes before the
   merge (SP-8).
 - **E-2 An override with no reason.** Refused (SP-4.2), nothing written, exit 3. A record without a reason that reaches
