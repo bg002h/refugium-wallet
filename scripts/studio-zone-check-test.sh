@@ -140,7 +140,7 @@ def row_cannot_run():
 
 
 def row_made_json():
-    for body in ("[]", '{"a":1}'):
+    for body in ("[]", '{"a":1}', "{", ""):
         r = mk()
         base = r.head()
         r.write("crates/mr-gui-ui/ui/img/a.png", "x")
@@ -150,6 +150,17 @@ def row_made_json():
         need(c == 3, "made.json %s: exit %s" % (body, c))
         eq(out, [], "stdout for made.json %s" % body)
         eq(err[-1:] if err else [], ["made.json is not readable."], "last stderr line for %s" % body)
+    for body in ("{", "[]", "[1]"):
+        r = mk()
+        base = r.head()
+        r.write("crates/mr-gui-ui/ui/img/a.png", "x")
+        r.write(".studio/made.json", "{}")
+        r.write(".studio/overrides.json", body)
+        head = r.commit("head")
+        c, out, err = chk(r, base, head)
+        need(c == (0 if body == "[]" else 3), "overrides.json %s: exit %s" % (body, c))
+        if c == 3:
+            eq(err[-1:], ["overrides.json is not readable."], "last stderr line for overrides %s" % body)
     r = mk()
     base = r.head()
     r.write("crates/mr-gui-ui/ui/img/a.png", "x")
@@ -276,6 +287,11 @@ def m_deps():
     r.commit("deps")
     manifest_expect(r, ["MANIFEST refugium-bridge depends on [extra, refugium-words] but [deps] says [refugium-words]",
                         "manifest: FAIL (1 problems)"])
+    # a [deps] key that names no workspace crate (a misspelt crate) is refused, after the depends-on lines
+    manifest_with(r, fx_manifest().replace('"refugium-words" = []', '"refugium-words" = []\n"refugium-word" = ["serde"]'))
+    manifest_expect(r, ["MANIFEST refugium-bridge depends on [extra, refugium-words] but [deps] says [refugium-words]",
+                        "MANIFEST refugium-word is a key of [deps] but not a workspace crate",
+                        "manifest: FAIL (2 problems)"])
 
 
 def m_funds_file():
@@ -480,6 +496,16 @@ def row_c1():
 def row_c2():
     construct_change(lambda r: r.replace(BR, "sats: int,", "sats: int,\n    pending: bool,"), free=[BR], kinds=[(BR, "bridge")])
     construct_change(lambda r: r.replace(BR, "text: string,", "text: string,\n    more: bool,"), free=[BR], code=0)
+    # a struct named only in the base's bridge blocks, its file restyled: no (bridge) line for that file
+    def drop_pending(r):
+        r.replace(WID, "#112233", "#445566")
+        r.replace(BR, "    in property <Pending> pending;\n", "")
+
+    def name_pending(r):
+        r.write(WID, r.read(WID) + "export struct Pending {\n    x: int,\n}\n")
+        r.replace(BR, "    in property <Amount> total;\n", "    in property <Amount> total;\n    in property <Pending> pending;\n")
+    # the bridge file lost a property, so it alone is (bridge); the restyled struct file is not
+    construct_change(drop_pending, free=[WID, BR], kinds=[(BR, "bridge")], before=name_pending)
 
 
 def row_c3():
@@ -491,6 +517,8 @@ def row_c3():
                      free=[SEND], kinds=[(SEND, "bridge")])
     construct_change(lambda r: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        tip: SendBridge.Upper;'),
                      free=[SEND], code=0)
+    # a Bridge token inside a string interpolation is code: (bridge)
+    construct_change(lambda r: r.replace(MODAL, '"Close"', '"Close \\{SendBridge.balance}"'), free=[MODAL], kinds=[(MODAL, "bridge")])
 
 
 def row_c4():
@@ -502,6 +530,9 @@ def row_c4():
     construct_change(lambda r: r.replace(SEND, "open(Route.send)", "open(Route.wallet)"), free=[SEND], code=0, before=calls)
     construct_change(lambda r: r.replace(SEND, "root.mode == Route.wallet", "root.mode == Route.dashboard"), free=[SEND],
                      kinds=[(SEND, "router")])
+    # a Route token that is not the first argument is counted
+    construct_change(lambda r: r.replace(SEND, "Route.zz", "Route.yy"), free=[SEND], kinds=[(SEND, "router")],
+                     before=lambda r: r.replace(SEND, 'text: "Back";', 'text: "Back"; tip: Shell.navigate(root.x, Route.zz);'))
 
 
 def row_c5():
@@ -510,6 +541,10 @@ def row_c5():
         r.replace(SEND, '@image-url("../img/send.png")', '@image-url("../img/other.png")')
         r.replace(SEND, 'YourScreens.open("mine")', 'YourScreens.open("other")')
     construct_change(three, free=[SEND], code=0)
+    # a literal that is not the whole argument, or an argument of another call, is not exempt
+    for form in ('@image-url("zz" + root.v)', 'YourScreens.open("zz" + root.v)', 'Other.open("zz")', 'Other.call("zz")'):
+        construct_change(lambda r: r.replace(SEND, '"zz"', '"yy"'), free=[SEND], kinds=[(SEND, "funds-words")],
+                         before=lambda r, f=form: r.replace(SEND, 'text: "Back";', 'text: "Back"; tip: %s;' % f))
     construct_change(lambda r: r.replace(SEND, 'text: "Back";', 'text: "Return";'), free=[SEND], kinds=[(SEND, "funds-words")])
     construct_change(lambda r: r.replace(MODAL, '"Close"', '"Shut"'), free=[MODAL], code=0)
 
@@ -595,6 +630,16 @@ def row_reason():
     r.write(GLUE, "pub fn shell2() {}\n")
     head = finish(r, records=[fx_record(GLUE, "glue", r.sha(GLUE), reason=" x ")])
     expect_check(r, base, head, 0)
+    # a met record and reasonless records (one of a kind with no finding) on one changed path: REASON for each reasonless one
+    r = mk()
+    base = r.head()
+    r.write(GLUE, "pub fn shell2() {}\n")
+    h = r.sha(GLUE)
+    head = finish(r, records=[fx_record(GLUE, "glue", h), fx_record(GLUE, "glue", h, reason="  ", rid="o-2"),
+                              fx_record(GLUE, "route", h, reason="", rid="o-3")])
+    out = expect_check(r, base, head, 1, lines_has=["REASON o-2 (%s): the override has no reason" % GLUE,
+                                                    "REASON o-3 (%s): the override has no reason" % GLUE])
+    eq(lastline(out), "zone check: FAIL (2 problems)", "REASON lines counted")
 
 
 ROWS = [

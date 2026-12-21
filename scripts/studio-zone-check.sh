@@ -876,6 +876,9 @@ def manifest_extra(top, commit, d):
         have = deps_of[name]
         if have != sorted(set(want)):
             out.append("%s depends on [%s] but [deps] says [%s]" % (name, ", ".join(have), ", ".join(sorted(want))))
+    for name in sorted(deps):
+        if name not in deps_of:
+            out.append("%s is a key of [deps] but not a workspace crate" % name)
     funds = d.get("funds") if isinstance(d.get("funds"), dict) else {}
     ui = d.get("ui") if isinstance(d.get("ui"), dict) else {}
     if isinstance(ui.get("dir"), str) and type_ok(funds.get("files"), "strs"):
@@ -960,6 +963,7 @@ class Ctx:
     def __init__(self, top, commit, man):
         self.top, self.commit, self.man = top, commit, man
         self._blobs, self._scans, self._bridge = {}, {}, None
+        self.peer = None
 
     def blob(self, path):
         if path not in self._blobs:
@@ -1000,15 +1004,15 @@ def extract(ctx, path, kind):
         return [fold(clean[m.start():block_end(mask, m.end() - 1)])] if m else [""]
     if kind == "bridge":
         blocks = [fold(clean[m.start():block_end(mask, m.end() - 1)]) for m in GLOBAL_BRIDGE.finditer(mask)]
-        bt = ctx.bridge_text()
+        bt = ctx.bridge_text() if ctx.peer is None else ctx.bridge_text() + "\n" + ctx.peer.bridge_text()
         for m in STRUCT.finditer(mask):
             if re.search(r"(?<![\w-])" + re.escape(m.group(1)) + r"(?![\w-])", bt):
                 blocks.append(fold(clean[m.start():block_end(mask, m.end() - 1)]))
-        tokens = [m.group(0) for m in BRIDGE_TOKEN.finditer(mask) if m.group(0) != "ShellBridge.navigate"]
+        tokens = [m.group(0) for m in BRIDGE_TOKEN.finditer(clean) if m.group(0) != "ShellBridge.navigate"]
         return [sorted(blocks), sorted(tokens)]
     if kind == "router":
         out = []
-        for m in ROUTE_TOKEN.finditer(mask):
+        for m in ROUTE_TOKEN.finditer(clean):
             pre = mask[max(0, m.start() - 80):m.start()]
             if FIRST_ARG.search(pre) and re.match(r"\s*[,)]", mask[m.end():m.end() + 40]):
                 continue
@@ -1113,6 +1117,7 @@ def run_check(top, base, head):
         raise Cannot("overrides.json is not readable.")
     paths = [p for p in changed_paths(top, bcommit, hcommit) if not p.startswith(".studio/")]
     bctx, hctx = Ctx(top, bcommit, man), Ctx(top, hcommit, man)
+    bctx.peer, hctx.peer = hctx, bctx
     problems, warned_files = [], 0
     for path in paths:
         zone = man.zone_of(path)
@@ -1128,8 +1133,11 @@ def run_check(top, base, head):
                 return r["reason"].strip() if isinstance(r.get("reason"), str) else ""
             if any(reason(r) and r.get("after") == f.value for r in mine):
                 continue
-            problems += ["REASON %s (%s): the override has no reason" % (r.get("id", ""), f.path) for r in mine if not reason(r)]
             problems.append("WARNED %s (%s): changed without an override" % (f.path, f.kind))
+    changed = set(paths)
+    for r in records:
+        if r.get("path") in changed and not (isinstance(r.get("reason"), str) and r["reason"].strip()):
+            problems.append("REASON %s (%s): the override has no reason" % (r.get("id", ""), r["path"]))
     if problems:
         return 1, problems + ["zone check: FAIL (%d problems)" % len(problems)]
     n = len(paths)

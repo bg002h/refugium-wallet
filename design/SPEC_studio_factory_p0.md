@@ -208,8 +208,8 @@ A path is project-relative (`crates/mr-gui-ui/ui/round/send.slint`). Its zone is
 
 The manifest is refused (`manifest` stage, SP-8) when a `[[zone]]` entry that matches any path tracked at the manifest's revision under a directory
 whose `[crates]` zone is `core` gives a zone other than `core`, when a workspace member's directory is not a key of
-`[crates]`, when a key of `[crates]` is not a workspace member's directory, or when a crate's direct normal
-dependencies differ from its `[deps]` list (a crate with no `[deps]` entry is not checked).
+`[crates]`, when a key of `[crates]` is not a workspace member's directory, when a key of `[deps]` is not a workspace
+member's crate name, or when a crate's direct normal dependencies differ from its `[deps]` list (a crate with no `[deps]` entry is not checked).
 
 ### SP-3.2 Construct rules inside `.slint` files
 
@@ -728,6 +728,7 @@ not change is not a problem (a file put back keeps its records). Last line:
 `zone[<n>] (<glob>) makes <path> <zone>, but <dir> is core` (`<path>` the first such tracked path in code-point order),
 `<dir> is a workspace member but not a key of [crates]`, `<dir> is a key of [crates] but not a workspace member`,
 `<crate> depends on [<names>] but [deps] says [<names>]` (names sorted, separated by `, `),
+`<crate> is a key of [deps] but not a workspace crate`,
 `funds file <file> does not exist` (`<file>` as listed), `<id> is in both [funds] screens and not_screens`,
 `zone[<n>] (<glob>) matches no tracked path`.
 

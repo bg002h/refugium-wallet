@@ -54,6 +54,7 @@ SP-3.1	Anything the manifest does not name is Core.	zx_zone_stage_prints_the_tab
 SP-3.1	gives a zone other than `core`	zx_manifest_core_dir_gives_non_core
 SP-3.1	when a workspace member's directory is not a key of	zx_manifest_member_not_key
 SP-3.1	when a key of `[crates]` is not a workspace member's directory	zx_manifest_key_not_member
+SP-3.1	when a key of `[deps]` is not a workspace member's crate name	zx_manifest_deps_differ
 SP-3.1	when a crate's direct normal	zx_manifest_deps_differ
 SP-3.2	after removing `//` and `/* */` comments	zx_comments_removed_strings_kept
 SP-3.2	**C1 (kind `route`)**: the text of the `enum Route { ... }` block	zx_c1_route_enum, zone_engine_and_script_agree
@@ -232,6 +233,7 @@ SP-8	`zone[<n>] (<glob>) makes <path> <zone>, but <dir> is core`	zx_manifest_cor
 SP-8	`<dir> is a workspace member but not a key of [crates]`	zx_manifest_member_not_key
 SP-8	`<dir> is a key of [crates] but not a workspace member`	zx_manifest_key_not_member
 SP-8	`<crate> depends on [<names>] but [deps] says [<names>]`	zx_manifest_deps_differ
+SP-8	`<crate> is a key of [deps] but not a workspace crate`	zx_manifest_deps_differ
 SP-8	`funds file <file> does not exist`	zx_manifest_funds_file_missing
 SP-8	`<id> is in both [funds] screens and not_screens`	zx_manifest_lists_overlap
 SP-8	`zone[<n>] (<glob>) matches no tracked path`	zx_manifest_glob_matches_nothing
