@@ -260,6 +260,6 @@ plant broken-test tests "s.replace('::route_all_is_the_ui_route_enum@', '::route
 plant wrong-count counts "s.replace('99 \`struct\` declarations', '98 \`struct\` declarations', 1)"
 plant stop-gap stops "s.replace('- **STOP-2 ', '- **STOP-7 ', 1)"
 plant st-gap cases "s.replace('| ST-2 |', '| ST-20 |', 1)"
-plant trace-st cases "s.replace('\`ok ST-17\`', '\`ok ST-16\`', 1)"
+plant trace-st cases "s.replace('\`ok ST-20\`', '\`ok ST-19\`', 1)"
 plant screen-twice screens "s.replace('**Funds (37):** round-send,', '**Funds (37):** round-send, round-send,', 1)"
 [ $bad -eq 0 ] && echo "self-test: PASS" || { echo "self-test: FAIL"; exit 1; }
