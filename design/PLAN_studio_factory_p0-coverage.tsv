@@ -16,7 +16,7 @@ SP-2.1	becomes `let entry = "ui/app.slint";`	p0_skin_ui_lives_in_mr_gui_ui, step
 SP-2.1	so every relative path inside a `.slint` file (imports, `@image-url`) stays as it is	p0_goldens_untouched, step:W1
 SP-2.1	One new file is added,	yours_host_source_shape
 SP-2.2	The move rule (mechanical; the builder applies it item by item	words_files_follow_the_move_rule, words_names_survive
-SP-2.2	An item this rule would move still stays when it is, or holds, one of SP-2.7's kept kinds	owner:build-report-W2 (the list of kept items by reason is the builder's report; not machine-checkable)
+SP-2.2	An item this rule would move still stays when one of its literals fails SP-2.7's words test	words_moved_are_words, words_files_follow_the_move_rule
 SP-2.2	Moved items keep their names and values and become `pub`.	words_names_survive, p0_literals_unchanged, words_files_follow_the_move_rule
 SP-2.2	gains, as its first item after the module comment	words_reexport_is_first_item
 SP-2.2	`variants.rs:19` becomes `pub use refugium_words::variants::BUTTON_LABEL;`	variants_button_label_is_reexported
@@ -243,3 +243,14 @@ SP-4.5	In file order; with no record it prints	overrides_verb_output
 SP-4.4	one more than the highest `<NNN>` of a folder there named	core_order_numbering_and_text
 SP-4.4	`<crate>` is the name of the workspace crate	core_order_numbering_and_text, zone_move_needs_confirm
 SP-9	`Asked in Studio: edits made before this file moved into the core`	zone_move_needs_confirm
+SP-2.7	The words test (mechanical; `scripts/p0-invariants.sh words` applies it, never a judgement)	words_moved_are_words, core_words_are_moved_or_listed, literal_lexer_handles_rust_edge_cases
+SP-2.7	The PR of W2 and of W6 lists every literal moved into `shell.rs` or `wizard.rs`	owner:class-B-review-W2-W6
+SP-4.4	Undo and Redo refuse a step that would write a Core path	revert_path_puts_the_file_back, zone_move_needs_confirm
+SP-7	a part that is not a bare key (`A-Za-z0-9_-`) is written as a TOML basic string	manifest_bad_values_refuse_project, zx_manifest_engine_refusals
+SP-7	a value of the wrong type; a zone (a `[[zone]]` `zone`, a `[crates]` value) other than `free`, `warned` or `core`	manifest_bad_values_refuse_project, zx_manifest_engine_refusals
+SP-7	the first row below that applies, and in that row the first key in file order	manifest_bad_values_refuse_project
+SP-7.2	(`bridge.slint` imports and lookups)	engine_names_no_wallet_crate, promote_follows_the_manifest_paths
+SP-7.2	(texts naming `route.rs`, `shell.rs`)	engine_names_no_wallet_crate, promote_follows_the_manifest_paths
+SP-7.3	(the display trims a leading `crates/`, a Cargo layout word, not a wallet name)	engine_names_no_wallet_crate
+SP-8	on exit 2 or 3 the last line of stderr says why	zx_made_json_unreadable, zx_cannot_run_exits_3, zone_check_could_not_run
+SP-4.5	for a build, confirm PATH --override "WHY"	help_names_override

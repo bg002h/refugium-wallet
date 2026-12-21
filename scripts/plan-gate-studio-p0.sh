@@ -278,7 +278,7 @@ def sp5_lists():
     for part in re.findall(r"([a-z]+)/\{([^}]*)\}", norm(m.group(1))):
         files += [f"{part[0]}/{x.strip()}.slint" for x in part[1].split(",")]
     files += ["wallet.slint"] if "wallet.slint" in m.group(1) else []
-    files += ["round/create.slint", "round/restore.slint", "round/save_dialog.slint"]
+    files += re.findall(r"[a-z_]+/[a-z_]+\.slint", norm(spec[m.start(2):]).split("(", 1)[0])
     return funds, notf, sorted(set(files))
 
 def do_lists():
@@ -312,9 +312,9 @@ def do_readme():
         if v not in t:
             fail(f"readme: names no {v}")
     for code in ("exit 2", "exit 3"):
-        if not re.search(code.replace(" ", r"\s+"), t, re.I) and not re.search(r"\b" + code[-1] + r"\b.*\bexit|\bexit.*\b" + code[-1] + r"\b", t):
+        if not re.search(r"\bexit(s|\s+codes?:?)?\s+`?" + code[-1] + r"\b|\bexit\s+codes?:?[^.\n]*[\s,]`?" + code[-1] + r"`?\s|^\|\s*`?" + code[-1] + r"`?\s*\|", t, re.I | re.M):
             fail(f"readme: does not say {code}")
-    print("readme: checked")
+    print("readme: checked" if not fails else "readme: mismatch")
 
 ATOM = re.compile(r"^(package|binary|test)\((=|/)?(.*?)/?\)$")
 def matches(expr, suites):

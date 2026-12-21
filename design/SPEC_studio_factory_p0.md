@@ -92,9 +92,8 @@ Files (each `pub mod` in `src/lib.rs`, in this order):
 The move rule (mechanical; the builder applies it item by item and lists moved and kept items by name in the build
 report): an item of a `texts.rs` file moves, with its doc comment and attributes, if and only if it is a `const`,
 `static` or `fn` whose signature and body name no path beginning `crate::`, `super::` or `self::` and no item defined in the file or brought
-into it by `use` (other than an item that also moves) and no crate other than `std`/`core`/`alloc`. An item this rule would move still stays when it is, or holds, one of SP-2.7's kept kinds (the program
-compares or looks it up; a file or record key; a chain or network name; a derivation path; a descriptor or script
-template; a command the holder runs; a spec or test id); the build report lists it with that reason. Everything
+into it by `use` (other than an item that also moves) and no crate other than `std`/`core`/`alloc`. An item this rule would move still stays when one of its literals fails SP-2.7's words test; the build report lists
+it with the test's marker. Everything
 else stays where it is: in particular every
 `fn` that names a refugium-view type, `sbtc` or `fee_string` (rw:crates/refugium-view/src/send/texts.rs@bc15dcf5 uses
 both), and every `#[cfg(test)]` module. Moved items keep their names and values and become `pub`. Each of the 10
@@ -171,11 +170,25 @@ the path for each such word. P0 then moves the words out (B-18, its own PR after
 merges). Every literal the index finds in `crates/refugium-view/src` outside the fixtures either moves into the
 refugium-words file of its module (`create/**` to `create.rs` and so on; a file of no module to `shell.rs`), as a
 `pub const`, or, for a format string, as a `pub fn` whose arguments are `&str` or `impl std::fmt::Display` (so it obeys
-the move rule), the Core file calling it; or it stays, listed in the build report with one of these reasons: the
-program compares or looks it up; a file or record key; a chain or network name; a derivation path; a descriptor or
-script template; a command the holder runs; a spec or test id. A moved word takes the zone of its refugium-words file
+the move rule), the Core file calling it; or it stays, listed in the build report with the marker of the words test below that
+keeps it. A moved word takes the zone of its refugium-words file
 (SP-2.2), so a word on a funds screen becomes Warned. The fixtures stay Core (sample data the tests assert on). SP-1
 holds after B-18: the literal multiset of item 3 counts the three crates together, and no golden picture changes.
+
+The words test (mechanical; `scripts/p0-invariants.sh words` applies it, never a judgement). A literal moves (at W2 by
+the move rule, at B-18 as above) only when it is words: when none of these markers applies, tested in this order on
+its source text with every `{...}` format hole removed. `path`: a derivation path (`m/`, or digits then `h/` or `'/`).
+`script`: a descriptor or script fragment name directly followed by `(` (`wsh(`, `pk(`, `after(` ...). `chain`: the
+whole literal is a chain or network name. `command`: an option (`-x`, `--x`) at the start or after a space, a program
+of the toolkit or Core (`mnemonic`, `mr`, `md`, `mk`, `mr-gui`, `mr-studio`, `bitcoin-cli`, `bitcoind`) followed by an
+option, or a first word joined by `-` (`delta-blocks 52560`). `file`: a URL, a file extension, or HTML markup. `key`: a
+whole `<...>` placeholder, or words joined by `_`. `id`: the whole literal is an id of capitals, digits and `-`
+(`T-GR-01`) or a spec section (`§8 step 2`). `token`: no space and not one capitalized word. `list`: one of two or more literals in an array or tuple.
+`compared`: next to a comparison, a match arm, an attribute or a lookup call on its line, or the whole value of a
+`const` or `static` whose name appears so in `crates/*/src`. The exact patterns are the plan's; a kept literal costs
+a core work order, a moved command or key a wrong result, so the test errs towards keeping. The PR of W2 and of W6
+lists every literal moved into `shell.rs` or `wizard.rs` (Free); its class B reviewer reads each, and one the program
+reads is a STOP that adds a marker here.
 
 ## SP-3 The zone map
 
@@ -375,6 +388,9 @@ back.
 
 An edit with any Core path is not made (none of it, also where its other places are Free), except `revert-path`:
 it only puts a file back as it is at the base commit, so it may touch a Core path, and there it cannot be undone.
+Undo and Redo refuse a step that would write a Core path (zones at the project's base now), with
+`<path> is in the wallet's core, so “<label>” can't be undone. Nothing was changed.` (`redone` for Redo) and exit 1;
+the history is unchanged, so Undo stops at that step.
 Stdout, and the window's status line:
 
     Not made: “<label>” would change the wallet's core (<path>). Studio never changes the core.
@@ -455,7 +471,7 @@ Before the `An address looks like` line, followed by one empty line:
     kept and shown for review. Studio never changes the wallet's core: it writes a core work order
     for the wallet team instead.
     Exit codes: 0 done, 1 any other error, 2 it would change the core, 3 it needs a reason
-    (--override "WHY").
+    (--override "WHY"; for a build, confirm PATH --override "WHY").
 
 ## SP-5 Funds screens: the word list goes
 
@@ -557,7 +573,8 @@ At the wallet repository root, Core. Every key is required; an unknown key or a 
 engine refuse the project with `studio-base.toml: <reason>.` and exit 1. Paths are repository-relative unless noted.
 
 The reasons, one text per refusal. `<key>` is the dotted TOML key; an entry of `[[zone]]` is written `zone[<n>]`, `<n>`
-its number from 1 (e.g. `zone[12].kind`). `kind` is required on a `warned` entry and absent on the others. The keys of
+its number from 1 (e.g. `zone[12].kind`); a part that is not a bare key (`A-Za-z0-9_-`) is written as a TOML basic string
+(e.g. `crates."crates/refugium-view"`). `kind` is required on a `warned` entry and absent on the others. The keys of
 `[crates]` and `[deps]` are directories and crate names: the `manifest` stage checks them (SP-3.1), this list does not.
 The engine prints one line: the first row below that applies, and in that row the first key in file order (a missing
 key: in SP-7.1 order).
@@ -655,13 +672,18 @@ decide funds screens (SP-5).
 | rw:studio/engine/src/build.rs:94-97@3cae2d6f, :193, rw:studio/engine/src/export.rs:137@3cae2d6f (`mr-gui` binary name) | `commands.binary` |
 | rw:studio/engine/src/export.rs:37@3cae2d6f `FUNDS_WORDS` and `funds()` at :238 | `funds.screens`, `funds.not_screens` |
 | rw:studio/engine/src/copy.rs:53@3cae2d6f `GUARDS` | `funds.guard_callbacks` |
+| rw:studio/engine/src/ops.rs:2722@3cae2d6f, :2732, rw:studio/engine/src/yours.rs:746@3cae2d6f, :907, :1049 (`bridge.slint` imports and lookups) | `ui.route_enum`; the generated import at rw:studio/engine/src/yours.rs:671@3cae2d6f: the relative path from `ui.yours_dir` to `ui.route_enum` |
+| rw:studio/engine/src/screens.rs:235@3cae2d6f (`shell.slint`) | `ui.router` |
+| rw:studio/engine/src/yours.rs:283@3cae2d6f, :333, :1119, :1123 (texts naming `route.rs`, `shell.rs`) | the last path component of `screens.route_file`, `screens.router_file` (the same text at v0) |
 
 ### SP-7.3 Coupling points v0 leaves where they are (decided; each moves at P3, the repo split)
 
 `ops.rs:2775` (the words "one open Refugium"), `yours.rs:1317` ("The Refugium shield" piece), `flags.rs` warning
 words (English, not wallet-specific), `build.rs` home isolation (`OWN`, generic), `studio/app` path dependencies on
 mr-gui, mr-gui-ui, refugium-view, refugium-node (rw:studio/app/Cargo.toml:14-17@3cae2d6f) and its sample data, and
-the `[patch.crates-io]` copy (rw:studio/Cargo.toml:35-37@3cae2d6f). The engine crate still names no wallet crate.
+the `[patch.crates-io]` copy (rw:studio/Cargo.toml:35-37@3cae2d6f), and rw:studio/engine/src/ops.rs:1119@3cae2d6f, :1211
+(the display trims a leading `crates/`, a Cargo layout word, not a wallet name). The engine crate still names no
+wallet crate.
 
 ## SP-8 The zone check: `scripts/studio-zone-check.sh`
 
@@ -669,7 +691,7 @@ In the wallet repository (Core; the engine runs the copy at the base commit, `gi
 the project's own). Python 3 inside bash, like the repository's other gates; standard library only.
 
 Usage, exit codes (`0` pass, `1` problems found, `2` bad usage or an unknown stage, `3` cannot run: a commit, the
-manifest or `git` missing):
+manifest or `git` missing; on exit 2 or 3 the last line of stderr says why):
 
     scripts/studio-zone-check.sh check --base REV --head REV
     scripts/studio-zone-check.sh manifest [--rev REV]          (default REV: HEAD)
@@ -896,7 +918,7 @@ literal edited in a scratch copy) and pass on the base.
 | `record_approves_only_its_content` | Studio engine | SP-8 | a line of `crates/mr-gui/src/save_load.rs` changed by a plain file write and confirmed with a reason (PASS), then another line changed: `WARNED crates/mr-gui/src/save_load.rs (secret)` |
 | `zone_move_needs_confirm` | Studio engine | SP-9 E-1 | the Review line, build exit 3, `confirm` clears it |
 | `old_project_is_look_only` | Studio engine | SP-9 E-4 | the E-4 text, exit 1, nothing changed |
-| `manifest_from_base_not_tree` | Studio engine | SP-3.5 | editing the working tree's `studio-base.toml` changes no zone (`zone` output unchanged) and no saved version holds it; committed into the project branch by plain git, `check --base <base> --head HEAD` reports `CORE studio-base.toml` |
+| `manifest_from_base_not_tree` | Studio engine | SP-3.5 | editing the working tree's `studio-base.toml` changes no zone (`zone` output unchanged); committed into the project branch by plain git, `check --base <base> --head HEAD` reports `CORE studio-base.toml` |
 
 ## SP-13 Build impact (each item one FOLLOWUPS `owed-to-build` line, proposed in the report)
 
@@ -921,7 +943,7 @@ literal edited in a scratch copy) and pass on the base.
 - B-16 Studio README: the zones, the overrides, the new verbs and exit codes (its sections 3, 4, 10 and the agent
   section).
 - B-17 The SP-11 test changes on both sides.
-- B-18 Words out of Core files (SP-2.7): the moves, the kept list with reasons in the build report; its own PR, the last
+- B-18 Words out of Core files (SP-2.7): the moves, the kept list with the words test's markers in the build report; its own PR, the last
   of P0.
 
 ## SP-14 STOP items (decided by the architect, 2026-12-20)
