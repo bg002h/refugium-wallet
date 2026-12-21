@@ -519,6 +519,14 @@ def row_c3():
                      free=[SEND], code=0)
     # a Bridge token inside a string interpolation is code: (bridge)
     construct_change(lambda r: r.replace(MODAL, '"Close"', '"Close \\{SendBridge.balance}"'), free=[MODAL], kinds=[(MODAL, "bridge")])
+    # a Route token inside a string interpolation is code: (router)
+    construct_change(lambda r: r.replace(MODAL, '"Close"', '"Close \\{Route.send}"'), free=[MODAL], kinds=[(MODAL, "router")])
+
+
+    # a string nested in `\\{ }`, or a `*/` closing only an inner comment, hides no token: (bridge)
+    for hide in ('tip: "\\{"//"}";', 'tip: "\\{"/*"}";', '/* /* */ " */ tip: "//";'):
+        construct_change(lambda r, h=hide: r.replace(SEND, h, h + ' clicked => { SendBridge.broadcast(); }'),
+                         free=[SEND], kinds=[(SEND, "bridge")], before=lambda r, h=hide: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        %s' % h))
 
 
 def row_c4():
@@ -640,6 +648,12 @@ def row_reason():
     out = expect_check(r, base, head, 1, lines_has=["REASON o-2 (%s): the override has no reason" % GLUE,
                                                     "REASON o-3 (%s): the override has no reason" % GLUE])
     eq(lastline(out), "zone check: FAIL (2 problems)", "REASON lines counted")
+    # a hand-written record whose path is not a string matches no path; it is not a crash
+    r = mk()
+    base = r.head()
+    r.write(GLUE, "pub fn shell2() {}\n")
+    head = finish(r, records=[fx_record(GLUE, "glue", r.sha(GLUE)), {"path": [], "reason": ""}])
+    expect_check(r, base, head, 0)
 
 
 ROWS = [

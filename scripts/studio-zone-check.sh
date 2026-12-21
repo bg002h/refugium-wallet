@@ -895,6 +895,49 @@ def manifest_extra(top, commit, d):
 
 
 # ---- constructs C1-C5 (SP-3.2) ----
+def block_comment_end(src, i):
+    """The index after the `/* */` comment opening at i; Slint's block comments nest."""
+    depth, j, n = 0, i + 2, len(src)
+    while j < n:
+        if src.startswith("*/", j):
+            j += 2
+            if depth == 0:
+                return j
+            depth -= 1
+        elif src.startswith("/*", j):
+            depth, j = depth + 1, j + 2
+        else:
+            j += 1
+    return n
+
+
+def string_end(src, j, comments):
+    """The index of the quote closing the string whose body starts at j (len(src) if none). Code inside `\\{ }` may
+    hold strings and comments; the comments' spans are appended to `comments`."""
+    n = len(src)
+    while j < n and src[j] != '"':
+        if not src.startswith("\\{", j):
+            j += 2 if src[j] == "\\" else 1
+            continue
+        j, depth = j + 2, 0
+        while j < n and not (src[j] == "}" and depth == 0):
+            if src[j] == '"':
+                j = string_end(src, j + 1, comments) + 1
+            elif src.startswith("//", j) or src.startswith("/*", j):
+                if src[j + 1] == "/":
+                    k = src.find("\n", j)
+                    k = n if k < 0 else k
+                else:
+                    k = block_comment_end(src, j)
+                comments.append((j, k))
+                j = k
+            else:
+                depth += {"{": 1, "}": -1}.get(src[j], 0)
+                j += 1
+        j += 1
+    return min(j, n)
+
+
 def scan_slint(src):
     """(clean, mask, lits): the text without // and /* */ comments; the same text with the inside of every string
     literal blanked (same length); the (start, end) of each literal's inside in `clean`."""
@@ -904,11 +947,12 @@ def scan_slint(src):
     while i < n:
         c = src[i]
         if c == '"':
-            j = i + 1
-            while j < n and src[j] != '"':
-                j += 2 if src[j] == "\\" else 1
-            j = min(j, n)
-            body = src[i + 1:j]
+            comments = []
+            j = string_end(src, i + 1, comments)
+            body, k = "", i + 1
+            for a, b in sorted(comments):
+                body, k = body + src[k:a], b
+            body += src[k:j]
             closed = j < n
             q = '"' if closed else ""
             clean.append('"' + body + q)
@@ -920,8 +964,7 @@ def scan_slint(src):
             j = src.find("\n", i)
             i = n if j < 0 else j
         elif src.startswith("/*", i):
-            j = src.find("*/", i + 2)
-            i = n if j < 0 else j + 2
+            i = block_comment_end(src, i)
         else:
             clean.append(c)
             mask.append(c)
@@ -1136,7 +1179,7 @@ def run_check(top, base, head):
             problems.append("WARNED %s (%s): changed without an override" % (f.path, f.kind))
     changed = set(paths)
     for r in records:
-        if r.get("path") in changed and not (isinstance(r.get("reason"), str) and r["reason"].strip()):
+        if isinstance(r.get("path"), str) and r["path"] in changed and not (isinstance(r.get("reason"), str) and r["reason"].strip()):
             problems.append("REASON %s (%s): the override has no reason" % (r.get("id", ""), r["path"]))
     if problems:
         return 1, problems + ["zone check: FAIL (%d problems)" % len(problems)]
