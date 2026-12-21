@@ -29,6 +29,8 @@ mk-codec = "0.5.0"
 refugium-node = { workspace = true }
 # Studio P0 (SP-2.2): the words moved out of the ten `texts.rs` files and `variants.rs`, re-exported by them.
 refugium-words = { workspace = true }
+# Studio P0 (SP-2.3): `route.rs` moved here; refugium-view re-exports it as `route`.
+refugium-bridge = { workspace = true }
 # send-actual-fee-rate (Brian 2026-11-20): Review's paid fee rate comes from the miniscript
 # planner (each input's cheapest any-time path). The workspace's patched rev; already in
 # Cargo.lock through mr-codec, so no crate new to the graph.

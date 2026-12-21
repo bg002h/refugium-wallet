@@ -1,0 +1,12 @@
+[package]
+name = "refugium-bridge"
+description = "The bridge between Refugium Wallet's screens and their models: route.rs moved out of refugium-view (Studio P0, SP-2.3)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+refugium-words = { workspace = true }

@@ -4100,6 +4100,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "refugium-bridge"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "refugium-words",
+]
+
+[[package]]
 name = "refugium-node"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -4125,6 +4132,7 @@ dependencies = [
  "miniscript",
  "mk-codec",
  "mr-codec",
+ "refugium-bridge",
  "refugium-node",
  "refugium-view",
  "refugium-words",
