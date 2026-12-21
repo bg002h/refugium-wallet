@@ -1,1 +1,1 @@
-//! Skeleton: the words of `grid` move here (SP-2.2).
+//! Words moved out of `refugium-view`'s `dashboard/grid/texts.rs` (SP-2.2: the items that follow the move rule).

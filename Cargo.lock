@@ -4127,6 +4127,7 @@ dependencies = [
  "mr-codec",
  "refugium-node",
  "refugium-view",
+ "refugium-words",
  "serde_json",
  "sha2",
  "tempfile",

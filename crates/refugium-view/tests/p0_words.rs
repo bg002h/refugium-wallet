@@ -4,7 +4,8 @@
 use std::path::Path;
 
 fn src(rel: &str) -> String {
-    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(rel)).unwrap()
+    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join(rel))
+        .unwrap_or_else(|e| panic!("{rel}: {e}"))
 }
 
 /// The ten `texts.rs` files (path under `src`) and the `refugium-words` module each re-exports.
@@ -22,16 +23,18 @@ const TEXTS: [(&str, &str); 10] = [
 ];
 
 /// SP-2.2: each of the ten files has `pub use refugium_words::<file>::*;` as its first item after the
-/// module comment (the leading `//!` lines).
+/// module comment (the leading `//!` lines; a plain comment and an `#[allow(unused_imports)]` on the
+/// re-export of an empty module do not count as items).
 #[test]
 fn words_reexport_is_first_item() {
     let mut bad = Vec::new();
     for (rel, module) in TEXTS {
         let text = src(rel);
-        let first = text
-            .lines()
-            .skip_while(|l| l.starts_with("//!"))
-            .find(|l| !l.trim().is_empty());
+        let first = text.lines().skip_while(|l| l.starts_with("//!")).find(|l| {
+            !l.trim().is_empty()
+                && !l.starts_with("//")
+                && !l.starts_with("#[allow(unused_imports)]")
+        });
         let want = format!("pub use refugium_words::{module}::*;");
         if first != Some(want.as_str()) {
             bad.push(format!("{rel}: first item is not {want}"));

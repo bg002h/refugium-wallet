@@ -4,7 +4,7 @@
 #
 # usage: scripts/p0-invariants.sh STAGE | --self-test | words --list DIR
 #   STAGE: goldens | literals | rename | names | words | all
-#   exit 0 pass; 1 a check failed; 2 bad usage; 3 cannot run (git, python3 or P0_BASE missing).
+#   exit 0 pass; 1 a check failed; 2 bad usage (also words --list DIR when DIR is not a directory); 3 cannot run (git, python3 or P0_BASE missing).
 #
 # goldens   no file under crates/mr-gui/tests/goldens differs from P0_BASE        (row p0_goldens_untouched)
 # literals  the multiset of Rust string literal values under refugium-view/src, refugium-words/src and
@@ -685,6 +685,9 @@ def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     if len(argv) == 3 and argv[0] == "words" and argv[1] == "--list":
+        if not os.path.isdir(argv[2]):
+            sys.stderr.write("usage: scripts/p0-invariants.sh words --list DIR (DIR must be an existing directory)\n")
+            return 2
         return stage_words_list(argv[2])
     if len(argv) == 1 and argv[0] in STAGES:
         return STAGES[argv[0]]()
