@@ -276,6 +276,7 @@ fn moh_texts_name_root_1_and_seed_pages() {
     for c in [
         "refugium-view/src",
         "refugium-words/src",
+        "refugium-bridge/src",
         "mr-gui/src",
         "mr-gui-ui/ui",
     ] {
