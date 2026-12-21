@@ -45,7 +45,7 @@
         fileset = lib.fileset.unions [
           (craneLib.fileset.commonCargoSources ./.)
           ./.cargo/config.toml
-          ./crates/mr-gui/ui
+          ./crates/mr-gui-ui/ui
           # The .slint files load these with @image-url (widgets.slint,
           # dashboard/lock-symbol.slint); the slint build fails without them.
           ./design/assets/map-stations

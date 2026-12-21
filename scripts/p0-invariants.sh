@@ -120,7 +120,6 @@ def lex(src):
     """Every string literal of Rust source: a list of (start, end, value). start..end is the whole token (prefix and
     delimiters), value the text between the delimiters, escapes unprocessed. Comments, char literals, lifetimes and raw
     identifiers are not literals."""
-    return []  # RED stub: the lexer is written in the GREEN commit
     out = []
     n = len(src)
     i = 0
