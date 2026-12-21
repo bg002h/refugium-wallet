@@ -1,0 +1,38 @@
+//! `refugium-words`: the words of the screens, moved out of `refugium-view`'s ten `texts.rs` files
+//! and `variants::BUTTON_LABEL` by the move rule (Studio P0, SP-2.2). The crate has no dependency;
+//! `refugium-view` re-exports every module under its old path, so no caller changes.
+//!
+//! The modules stand in the order of SP-2.2, each set apart by a blank line so that rustfmt keeps it.
+
+/// From `refugium-view`'s `texts.rs`.
+pub mod shell;
+
+/// From `balance/texts.rs`.
+pub mod balance;
+
+/// From `create/texts.rs`.
+pub mod create;
+
+/// From `dashboard/texts.rs`.
+pub mod dashboard;
+
+/// From `dashboard/grid/texts.rs`.
+pub mod grid;
+
+/// From `restore/texts.rs`.
+pub mod restore;
+
+/// From `saveload/texts.rs`.
+pub mod saveload;
+
+/// From `send/texts.rs`.
+pub mod send;
+
+/// From `wallet/texts.rs`.
+pub mod wallet;
+
+/// From `wizard/texts.rs`.
+pub mod wizard;
+
+/// `BUTTON_LABEL` of `variants.rs`.
+pub mod variants;

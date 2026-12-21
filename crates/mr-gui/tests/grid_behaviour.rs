@@ -2859,7 +2859,13 @@ fn grid_cell_tags_by_first_coins() {
 #[test]
 fn grid_variant_explainer_cites_boards() {
     let comment = "Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled; canvas https://claude.ai/artifact/W2PA3Xy4LikEyE93VHZnPt";
-    let texts_src = include_str!("../../refugium-view/src/dashboard/grid/texts.rs");
+    // SP-2.2: the words file and the old `texts.rs` together hold what the old file held.
+    let texts_src = [
+        include_str!("../../refugium-words/src/grid.rs"),
+        include_str!("../../refugium-view/src/dashboard/grid/texts.rs"),
+    ]
+    .concat();
+    let texts_src = texts_src.as_str();
     let at = texts_src.find("T-GR-98").expect("T-GR-98's draw");
     let near = |src: &str, needle: &str| {
         src.match_indices(needle).any(|(i, _)| {

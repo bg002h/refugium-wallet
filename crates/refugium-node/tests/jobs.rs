@@ -644,6 +644,8 @@ fn no_timer_in_node_or_models() {
     let mut files = Vec::new();
     rust_files(&root.join("crates/refugium-node/src"), &mut files);
     rust_files(&root.join("crates/refugium-view/src"), &mut files);
+    // SP-2.2 (I-4): the words crate is scanned too.
+    rust_files(&root.join("crates/refugium-words/src"), &mut files);
     assert!(files.len() > 10, "the scan found the sources: {files:?}");
     // The row's four patterns, and the wider list of FOLLOWUPS
     // gui-plan-d24-r1 tests N-1 and gui-plan-d24-r2 tests M-4.
@@ -672,7 +674,7 @@ fn no_timer_in_node_or_models() {
     }
     assert!(
         hits.is_empty(),
-        "a timer in refugium-node or refugium-view: {hits:?}"
+        "a timer in refugium-node, refugium-view or refugium-words: {hits:?}"
     );
 }
 

@@ -1,0 +1,11 @@
+[package]
+name = "refugium-words"
+description = "The words of Refugium Wallet's screens: texts moved out of refugium-view by the move rule (Studio P0, SP-2.2); no dependency"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
