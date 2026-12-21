@@ -139,7 +139,7 @@ impl Route {
             Route::Wallet => "Wallet",
             Route::Refresh => "Refresh the wait",
             Route::MoveForward => "Move forward",
-            Route::MoveIn => crate::variants::BUTTON_LABEL,
+            Route::MoveIn => refugium_words::variants::BUTTON_LABEL,
         }
     }
 

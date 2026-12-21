@@ -27,7 +27,7 @@ pub mod network;
 pub mod node;
 pub mod profile;
 pub mod restore;
-pub mod route;
+pub use refugium_bridge::route;
 pub mod saveload;
 pub mod send;
 pub mod texts;

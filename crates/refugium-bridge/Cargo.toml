@@ -8,5 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# Plan A0 / addendum P-20: a GUI-free crate denies unwrap and expect itself (scripts/check-unwrap-deny.sh).
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+
 [dependencies]
 refugium-words = { workspace = true }
