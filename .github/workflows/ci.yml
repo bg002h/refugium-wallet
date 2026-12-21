@@ -491,6 +491,10 @@ jobs:
         run: bash ci/code-docs-check.sh
       - name: Enter the devShell once (realises it; fails early without Nix)
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo --version
+      - name: Studio zone check, manifest stage
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/studio-zone-check.sh manifest
+      - name: Studio zone check, self-test
+        run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash scripts/studio-zone-check.sh --self-test
       - run: nix --extra-experimental-features 'nix-command flakes' develop .# -c cargo clippy --locked -p refugium-node -p refugium-view --features refugium-node/test-regtest,refugium-view/test-regtest --all-targets -- -D warnings
       - name: No release graph enables test-regtest
         run: nix --extra-experimental-features 'nix-command flakes' develop .# -c bash -c 'test "$(cargo tree --locked -p mr-gui -e normal,build,features --target all | grep -c test-regtest)" = 0'

@@ -1,0 +1,283 @@
+# studio-base.toml: what Studio needs to know about this repository (contract 1).
+# Core: Studio never changes this file. Read at the project's base commit by
+# Studio and by scripts/studio-zone-check.sh, never from a working tree.
+contract = 1
+
+[base]
+id = "refugium"
+name = "Refugium Wallet"
+
+[ui]
+dir = "crates/mr-gui-ui/ui"
+entry = "app.slint"
+art_dir = "crates/mr-gui-ui/ui/studio-art"
+yours_dir = "yours"
+yours_host = "yours/host.slint"
+route_enum = "bridge.slint"
+router = "shell.slint"
+
+[words]
+dirs = [
+    "crates/refugium-words/src",
+    "crates/refugium-bridge/src",
+    "crates/mr-gui/src",
+    "crates/refugium-view/src",
+]
+prefer = "crates/mr-gui/src"
+skip_reach = ["test_hooks.rs", "screenshot.rs", "tests.rs"]
+
+[screens]
+route_file = "crates/refugium-bridge/src/route.rs"
+router_file = "crates/mr-gui/src/shell.rs"
+name_files = [
+    "crates/refugium-view/src/variants.rs",
+    "crates/refugium-words/src/variants.rs",
+    "crates/refugium-bridge/src/route.rs",
+    "crates/mr-gui/src/shell.rs",
+    "crates/refugium-words/src/create.rs",
+    "crates/refugium-view/src/create/texts.rs",
+    "crates/refugium-view/src/create/menu/mod.rs",
+    "crates/refugium-words/src/restore.rs",
+    "crates/refugium-view/src/restore/texts.rs",
+]
+
+[commands]
+check = ["cargo", "check", "-q", "--locked", "-p", "mr-gui", "--lib"]
+build = ["cargo", "build", "--release", "--locked", "-p", "mr-gui", "--bin", "mr-gui"]
+binary = "mr-gui"
+
+[funds]
+bridges = [
+    "ActionBridge",
+    "BalanceBridge",
+    "CreateBridge",
+    "DashboardBridge",
+    "GridBridge",
+    "NodeBridge",
+    "RestoreBridge",
+    "RoundBridge",
+    "SaveLoadBridge",
+    "SendBridge",
+]
+guard_callbacks = ["guard", "guard-public", "guard-secret"]
+screens = [
+    "round-send",
+    "round-send/save-dialog",
+    "round-refresh",
+    "round-refresh/save-dialog",
+    "round-move-forward",
+    "round-move-in",
+    "wallet",
+    "dashboard",
+    "node",
+    "dialog/receive-picker",
+    "dialog/sitting-guide",
+    "dialog/save-dialog",
+    "dialog/open-dialog",
+    "create-setup",
+    "create-setup/step-1",
+    "create-setup/step-2",
+    "create-setup/own-step-2",
+    "create-setup/step-3",
+    "create-setup/own-step-3",
+    "create-setup/step-4",
+    "create-setup/own-step-4",
+    "create-setup/step-5",
+    "create-setup/own-step-5",
+    "create-setup/own-step-5-b",
+    "create-setup/own-step-6",
+    "create-setup/own-step-6-b",
+    "create-setup/own-step-6-c",
+    "create-setup/overview-page",
+    "create-setup/save-dialog",
+    "restore",
+    "restore/public-kit-viewer",
+    "restore/step-1",
+    "restore/step-2",
+    "restore/step-3",
+    "restore/step-4",
+    "restore/step-5",
+    "restore/step-6",
+]
+not_screens = [
+    "start",
+    "overview",
+    "receive",
+    "epochs",
+    "setups",
+    "plates-kits",
+    "signers",
+    "recovery-manual",
+    "create-wizard",
+    "open-from-plates",
+    "report-compromise",
+    "rail-plates",
+    "rail-signers",
+    "rail-settings",
+    "tour",
+    "finding-your-way",
+    "manual-page",
+    "glossary-page",
+    "dialog/close-question",
+    "dialog/item-list",
+    "dialog/delete-question",
+    "dialog/mint-question",
+    "dialog/reopen-question",
+    "dialog/add-dialog",
+    "dialog/refuge-delete",
+    "dialog/open-question-saved",
+    "dialog/open-question-unsaved",
+    "dialog/explainer-modal",
+    "dialog/off-modal",
+]
+files = [
+    "dashboard/edge-bar.slint",
+    "dashboard/epoch-register.slint",
+    "dashboard/grid.slint",
+    "dashboard/lock-symbol.slint",
+    "dashboard/presentations.slint",
+    "dashboard/refuge-label.slint",
+    "dashboard/station-map.slint",
+    "dashboard/wallet-entry.slint",
+    "round/action.slint",
+    "round/balance.slint",
+    "round/node.slint",
+    "round/receive_picker.slint",
+    "round/send.slint",
+    "wallet.slint",
+    "round/create.slint",
+    "round/restore.slint",
+    "round/save_dialog.slint",
+]
+
+[check]
+zone_script = "scripts/studio-zone-check.sh"
+
+[crates]
+"crates/mr-gui-ui" = "free"
+"crates/refugium-words" = "free"
+"crates/refugium-bridge" = "warned"
+"crates/mr-gui" = "warned"
+"crates/refugium-view" = "core"
+"crates/refugium-node" = "core"
+
+[deps]
+"mr-gui-ui" = ["slint"]
+"refugium-words" = []
+"refugium-bridge" = ["refugium-words"]
+
+[[zone]]
+glob = "crates/*/Cargo.toml"
+zone = "core"
+
+[[zone]]
+glob = "crates/*/build.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/*/tests/**"
+zone = "core"
+
+[[zone]]
+glob = "crates/*/examples/**"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui-ui/src/**"
+zone = "core"
+
+[[zone]]
+glob = "crates/refugium-words/src/lib.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/refugium-bridge/src/lib.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui-ui/ui/app.slint"
+zone = "warned"
+kind = "bridge"
+
+[[zone]]
+glob = "crates/refugium-words/src/shell.rs"
+zone = "free"
+
+[[zone]]
+glob = "crates/refugium-words/src/wizard.rs"
+zone = "free"
+
+[[zone]]
+glob = "crates/refugium-words/src/**"
+zone = "warned"
+kind = "funds-words"
+
+[[zone]]
+glob = "crates/refugium-bridge/src/route.rs"
+zone = "warned"
+kind = "route"
+
+[[zone]]
+glob = "crates/mr-gui/src/main.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/zero_free.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/child.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/protocol.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/diagnostics.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/clipboard.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/launcher.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/args.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/test_hooks.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/kit_readback/model.rs"
+zone = "core"
+
+[[zone]]
+glob = "crates/mr-gui/src/save_load.rs"
+zone = "warned"
+kind = "secret"
+
+[[zone]]
+glob = "crates/mr-gui/src/create_round.rs"
+zone = "warned"
+kind = "secret"
+
+[[zone]]
+glob = "crates/mr-gui/src/round_fields.rs"
+zone = "warned"
+kind = "secret"
+
+[[zone]]
+glob = "crates/mr-gui/src/restore_round/public_scan.rs"
+zone = "warned"
+kind = "secret"
+
+[[zone]]
+glob = "crates/mr-gui/src/**"
+zone = "warned"
+kind = "glue"

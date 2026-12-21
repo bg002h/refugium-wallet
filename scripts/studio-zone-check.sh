@@ -581,27 +581,649 @@ def self_test(top):
         shutil.rmtree(work, ignore_errors=True)
     return 0 if all(results.get(n) for n in range(1, 22)) else 1
 
+# ---- git helpers ----
+def git_top():
+    p = run(["git", "rev-parse", "--show-toplevel"])
+    if p.returncode != 0:
+        raise Cannot("not inside a git worktree")
+    return p.stdout.decode().strip()
 
-# ---- RED stub: the stages are not built yet ----
-def run_check(top, base, head):
-    return 1, []
+
+def gitcmd(top, *args, input=None):
+    return run(["git", *args], cwd=top, input=input)
+
+
+def resolve(top, rev):
+    if rev.startswith("-"):
+        raise Usage("%s is not a revision" % rev)
+    p = gitcmd(top, "rev-parse", "--verify", "--quiet", rev + "^{commit}")
+    if p.returncode != 0:
+        raise Cannot("commit %s not found" % rev)
+    return p.stdout.decode().strip()
+
+
+def blob(top, commit, path):
+    p = gitcmd(top, "cat-file", "blob", "%s:%s" % (commit, path))
+    return p.stdout if p.returncode == 0 else None
+
+
+def tracked_paths(top, commit):
+    p = gitcmd(top, "ls-tree", "-r", "-z", "--name-only", commit)
+    if p.returncode != 0:
+        raise Cannot("git ls-tree failed at %s" % commit)
+    return sorted(set(x for x in p.stdout.decode("utf-8", "surrogateescape").split("\0") if x))
+
+
+# ---- the manifest: schema, refusals (SP-7) ----
+SECTIONS = [
+    ("base", [("id", "str"), ("name", "str")]),
+    ("ui", [("dir", "str"), ("entry", "str"), ("art_dir", "str"), ("yours_dir", "str"), ("yours_host", "str"),
+            ("route_enum", "str"), ("router", "str")]),
+    ("words", [("dirs", "strs"), ("prefer", "str"), ("skip_reach", "strs")]),
+    ("screens", [("route_file", "str"), ("router_file", "str"), ("name_files", "strs")]),
+    ("commands", [("check", "strs"), ("build", "strs"), ("binary", "str")]),
+    ("funds", [("bridges", "strs"), ("guard_callbacks", "strs"), ("screens", "strs"), ("not_screens", "strs"),
+               ("files", "strs")]),
+    ("check", [("zone_script", "str")]),
+]
+CANNOT_USE = " has a value this Studio cannot use"
+BARE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+def kn(k):
+    return k if BARE.match(k) else '"' + k.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def show(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return json.dumps(v, ensure_ascii=False)
+
+
+def type_ok(v, ty):
+    if ty == "str":
+        return isinstance(v, str)
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def refusals(d):
+    """Every refusal of SP-7 that applies, in the table's row order; within a row, missing keys in SP-7.1 order and
+    the others in file order."""
+    contract, miss, unk, bad = [], [], [], []
+    if "contract" in d:
+        v = d["contract"]
+        if not (type(v) is int and v == 1):
+            contract.append("contract is %s, and this Studio reads contract 1 only" % show(v))
+    else:
+        miss.append("contract is missing")
+    sections = dict(SECTIONS)
+    known = ["contract"] + [t for t, _ in SECTIONS] + ["crates", "deps", "zone"]
+    for top, val in d.items():
+        if top == "contract":
+            continue
+        if top not in known:
+            unk.append("%s is not a key of contract 1" % kn(top))
+        elif top in sections:
+            if not isinstance(val, dict):
+                bad.append(top + CANNOT_USE)
+                continue
+            types = dict(sections[top])
+            for k, v in val.items():
+                if k not in types:
+                    unk.append("%s.%s is not a key of contract 1" % (top, kn(k)))
+                elif not type_ok(v, types[k]):
+                    bad.append("%s.%s%s" % (top, kn(k), CANNOT_USE))
+        elif top == "crates":
+            if not isinstance(val, dict):
+                bad.append(top + CANNOT_USE)
+                continue
+            for k, v in val.items():
+                if not (isinstance(v, str) and v in ZONE_NAMES):
+                    bad.append("crates.%s%s" % (kn(k), CANNOT_USE))
+        elif top == "deps":
+            if not isinstance(val, dict):
+                bad.append(top + CANNOT_USE)
+                continue
+            for k, v in val.items():
+                if not type_ok(v, "strs"):
+                    bad.append("deps.%s%s" % (kn(k), CANNOT_USE))
+        elif top == "zone":
+            if not isinstance(val, list) or not all(isinstance(e, dict) for e in val):
+                bad.append("zone" + CANNOT_USE)
+                continue
+            for n, e in enumerate(val, 1):
+                for k, v in e.items():
+                    if k not in ("glob", "zone", "kind"):
+                        unk.append("zone[%d].%s is not a key of contract 1" % (n, kn(k)))
+                    elif k == "glob" and not isinstance(v, str):
+                        bad.append("zone[%d].glob%s" % (n, CANNOT_USE))
+                    elif k == "zone" and not (isinstance(v, str) and v in ZONE_NAMES):
+                        bad.append("zone[%d].zone%s" % (n, CANNOT_USE))
+                    elif k == "kind":
+                        zone_ok = isinstance(e.get("zone"), str) and e["zone"] in ZONE_NAMES
+                        if zone_ok and not (isinstance(v, str) and v in KINDS and e["zone"] == "warned"):
+                            bad.append("zone[%d].kind%s" % (n, CANNOT_USE))
+    for tab, keys in SECTIONS:
+        if tab not in d:
+            miss += ["%s.%s is missing" % (tab, k) for k, _ in keys]
+        elif isinstance(d[tab], dict):
+            miss += ["%s.%s is missing" % (tab, k) for k, _ in keys if k not in d[tab]]
+    for tab in ("crates", "deps", "zone"):
+        if tab not in d:
+            miss.append("%s is missing" % tab)
+    if isinstance(d.get("zone"), list):
+        for n, e in enumerate(d["zone"], 1):
+            if not isinstance(e, dict):
+                continue
+            for k in ("glob", "zone"):
+                if k not in e:
+                    miss.append("zone[%d].%s is missing" % (n, k))
+            if e.get("zone") == "warned" and "kind" not in e:
+                miss.append("zone[%d].kind is missing" % n)
+    return contract + miss + unk + bad
+
+
+def glob_re(g):
+    out = []
+    i = 0
+    while i < len(g):
+        if g.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif g[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        else:
+            out.append(re.escape(g[i]))
+            i += 1
+    return re.compile("".join(out) + r"\Z", re.S)
+
+
+class Man:
+    """A manifest that passed `refusals`."""
+
+    def __init__(self, d):
+        self.d = d
+        self.ui_dir = d["ui"]["dir"].rstrip("/")
+        self.yours_prefix = self.ui_dir + "/" + d["ui"]["yours_dir"].strip("/") + "/"
+        self.funds_files = set(self.ui_dir + "/" + f for f in d["funds"]["files"])
+        self.entries = [(glob_re(e["glob"]), e["zone"], e.get("kind")) for e in d["zone"]]
+        self.crates = d["crates"]
+
+    def zone_of(self, path):
+        for rx, z, k in self.entries:
+            if rx.match(path):
+                return (z, k)
+        best = None
+        for dname, z in self.crates.items():
+            if path.startswith(dname.rstrip("/") + "/") and (best is None or len(dname) > len(best[0])):
+                best = (dname, z)
+        if best:
+            return (best[1], "glue" if best[1] == "warned" else None)
+        return ("core", None)
+
+
+def parse_toml(b):
+    try:
+        return tomllib.loads(b.decode("utf-8")), None
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as e:
+        return None, (str(e).splitlines() or [""])[0]
+
+
+def read_man(top, commit, rev):
+    b = blob(top, commit, "studio-base.toml")
+    if b is None:
+        raise Cannot("studio-base.toml is missing at %s" % rev)
+    d, err = parse_toml(b)
+    if d is None:
+        raise Cannot("studio-base.toml at %s does not read as TOML (%s)" % (rev, err))
+    ref = refusals(d)
+    if ref:
+        raise Cannot("studio-base.toml at %s is refused: %s" % (rev, ref[0]))
+    return Man(d)
+
+
+# ---- the manifest stage ----
+def cargo_json(tree, *args):
+    try:
+        p = subprocess.run(["cargo", "metadata", "--format-version", "1", *args], cwd=tree, capture_output=True)
+    except FileNotFoundError:
+        raise Cannot("cargo not found")
+    if p.returncode != 0:
+        err = p.stderr.decode(errors="replace").strip().splitlines()
+        raise Cannot("cargo metadata failed: %s" % (err[-1] if err else "no message"))
+    return json.loads(p.stdout)
+
+
+def workspace_info(top, commit):
+    """({member dir: name}, {name: sorted direct normal dependency names}) of the tree at `commit`."""
+    work = tempfile.mkdtemp(prefix="mf-", dir=scratch_root(top))
+    try:
+        tree = os.path.join(work, "tree")
+        os.makedirs(tree)
+        pr = subprocess.Popen(["git", "archive", "--format=tar", commit], cwd=top, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        with tarfile.open(fileobj=pr.stdout, mode="r|") as tf:
+            tf.extractall(tree, filter="tar")
+        pr.stdout.close()
+        if pr.wait() != 0:
+            raise Cannot("git archive failed at %s" % commit)
+        nodeps = cargo_json(tree, "--locked", "--no-deps")
+        full = cargo_json(tree, "--locked")
+        root = nodeps["workspace_root"]
+        members = {}
+        for p in nodeps["packages"]:
+            if p["id"] in nodeps["workspace_members"]:
+                members[os.path.relpath(os.path.dirname(p["manifest_path"]), root)] = p["name"]
+        deps = {}
+        for p in full["packages"]:
+            if p["id"] in full["workspace_members"]:
+                deps[p["name"]] = sorted(set(x["name"] for x in p["dependencies"] if x.get("kind") is None))
+        return members, deps
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def stage_manifest(top, rev):
-    return 1, []
+    commit = resolve(top, rev)
+    b = blob(top, commit, "studio-base.toml")
+    if b is None:
+        raise Cannot("studio-base.toml is missing at %s" % rev)
+    d, err = parse_toml(b)
+    problems = []
+    if d is None:
+        problems.append("MANIFEST it does not read as TOML (%s)" % err)
+    else:
+        problems += ["MANIFEST " + r for r in refusals(d)]
+        problems += ["MANIFEST " + r for r in manifest_extra(top, commit, d)]
+    last = "manifest: PASS" if not problems else "manifest: FAIL (%d problems)" % len(problems)
+    return (0 if not problems else 1), problems + [last]
+
+
+def manifest_extra(top, commit, d):
+    tracked = tracked_paths(top, commit)
+    tracked_set = set(tracked)
+    members, deps_of = workspace_info(top, commit)
+    crates = d.get("crates") if isinstance(d.get("crates"), dict) else {}
+    crates = {k: v for k, v in crates.items() if isinstance(v, str)}
+    zones = d.get("zone") if isinstance(d.get("zone"), list) else []
+    out = []
+    core_dirs = sorted(k for k, v in crates.items() if v == "core")
+    live = []
+    for n, e in enumerate(zones, 1):
+        if isinstance(e, dict) and isinstance(e.get("glob"), str):
+            live.append((n, e, glob_re(e["glob"])))
+    for n, e, rx in live:
+        z = e.get("zone")
+        if not (isinstance(z, str) and z in ("free", "warned")):
+            continue
+        for cd in core_dirs:
+            hits = [p for p in tracked if p.startswith(cd.rstrip("/") + "/") and rx.match(p)]
+            if hits:
+                out.append("zone[%d] (%s) makes %s %s, but %s is core" % (n, e["glob"], min(hits), z, cd))
+    for dname in sorted(members):
+        if dname not in crates:
+            out.append("%s is a workspace member but not a key of [crates]" % dname)
+    for k in sorted(crates):
+        if k not in members:
+            out.append("%s is a key of [crates] but not a workspace member" % k)
+    deps = d.get("deps") if isinstance(d.get("deps"), dict) else {}
+    for name in sorted(deps):
+        want = deps[name]
+        if not type_ok(want, "strs") or name not in deps_of:
+            continue
+        have = deps_of[name]
+        if have != sorted(set(want)):
+            out.append("%s depends on [%s] but [deps] says [%s]" % (name, ", ".join(have), ", ".join(sorted(want))))
+    funds = d.get("funds") if isinstance(d.get("funds"), dict) else {}
+    ui = d.get("ui") if isinstance(d.get("ui"), dict) else {}
+    if isinstance(ui.get("dir"), str) and type_ok(funds.get("files"), "strs"):
+        for f in funds["files"]:
+            if ui["dir"].rstrip("/") + "/" + f not in tracked_set:
+                out.append("funds file %s does not exist" % f)
+    if type_ok(funds.get("screens"), "strs") and type_ok(funds.get("not_screens"), "strs"):
+        for i in sorted(set(funds["screens"]) & set(funds["not_screens"])):
+            out.append("%s is in both [funds] screens and not_screens" % i)
+    for n, e, rx in live:
+        if not any(rx.match(p) for p in tracked):
+            out.append("zone[%d] (%s) matches no tracked path" % (n, e["glob"]))
+    return out
+
+
+# ---- constructs C1-C5 (SP-3.2) ----
+def scan_slint(src):
+    """(clean, mask, lits): the text without // and /* */ comments; the same text with the inside of every string
+    literal blanked (same length); the (start, end) of each literal's inside in `clean`."""
+    clean, mask, lits = [], [], []
+    pos = 0
+    i, n = 0, len(src)
+    while i < n:
+        c = src[i]
+        if c == '"':
+            j = i + 1
+            while j < n and src[j] != '"':
+                j += 2 if src[j] == "\\" else 1
+            j = min(j, n)
+            body = src[i + 1:j]
+            closed = j < n
+            q = '"' if closed else ""
+            clean.append('"' + body + q)
+            mask.append('"' + "\x01" * len(body) + q)
+            lits.append((pos + 1, pos + 1 + len(body)))
+            pos += 1 + len(body) + len(q)
+            i = j + 1 if closed else n
+        elif src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        else:
+            clean.append(c)
+            mask.append(c)
+            pos += 1
+            i += 1
+    return "".join(clean), "".join(mask), lits
+
+
+def block_end(mask, i):
+    depth = 0
+    for j in range(i, len(mask)):
+        c = mask[j]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+    return len(mask)
+
+
+def fold(s):
+    return re.sub(r"\s+", " ", s)
+
+
+ENUM_ROUTE = re.compile(r"(?<![\w-])enum\s+Route\s*\{")
+GLOBAL_BRIDGE = re.compile(r"(?<![\w-])global\s+([A-Za-z_][\w-]*Bridge)\s*\{")
+STRUCT = re.compile(r"(?<![\w-])struct\s+([A-Za-z_][\w-]*)\s*\{")
+BRIDGE_TOKEN = re.compile(r"(?<![\w-])[\w-]*Bridge\.[a-z0-9-]+")
+ROUTE_TOKEN = re.compile(r"(?<![\w.-])Route\.[\w-]+")
+FIRST_ARG = re.compile(r"(?<![\w-])(?:navigate|leave|open)\s*\(\s*$")
+IMPORT_FROM = re.compile(r"\s*import\b[^;]*?\bfrom\s*\Z|\s*import\s*\Z")
+EMPTY = {"route": [""], "router": [], "bridge": [[], []], "funds-words": []}
+
+
+class Ctx:
+    """The files of one commit, read through git, with the extraction caches."""
+
+    def __init__(self, top, commit, man):
+        self.top, self.commit, self.man = top, commit, man
+        self._blobs, self._scans, self._bridge = {}, {}, None
+
+    def blob(self, path):
+        if path not in self._blobs:
+            self._blobs[path] = blob(self.top, self.commit, path)
+        return self._blobs[path]
+
+    def scan(self, path):
+        if path not in self._scans:
+            self._scans[path] = scan_slint(self.blob(path).decode("utf-8", "replace"))
+        return self._scans[path]
+
+    def bridge_text(self):
+        """The inside of every `global <Name>Bridge` block of every .slint file under ui.dir."""
+        if self._bridge is None:
+            parts = []
+            for p in tracked_paths_under(self.top, self.commit, self.man.ui_dir):
+                if p.endswith(".slint"):
+                    _, mask, _ = self.scan(p)
+                    for m in GLOBAL_BRIDGE.finditer(mask):
+                        parts.append(mask[m.end():block_end(mask, m.end() - 1) - 1])
+            self._bridge = "\n".join(parts)
+        return self._bridge
+
+
+def tracked_paths_under(top, commit, d):
+    p = gitcmd(top, "ls-tree", "-r", "-z", "--name-only", commit, "--", d)
+    if p.returncode != 0:
+        raise Cannot("git ls-tree failed at %s" % commit)
+    return sorted(x for x in p.stdout.decode("utf-8", "surrogateescape").split("\0") if x)
+
+
+def extract(ctx, path, kind):
+    if ctx.blob(path) is None:
+        return EMPTY[kind]
+    clean, mask, lits = ctx.scan(path)
+    if kind == "route":
+        m = ENUM_ROUTE.search(mask)
+        return [fold(clean[m.start():block_end(mask, m.end() - 1)])] if m else [""]
+    if kind == "bridge":
+        blocks = [fold(clean[m.start():block_end(mask, m.end() - 1)]) for m in GLOBAL_BRIDGE.finditer(mask)]
+        bt = ctx.bridge_text()
+        for m in STRUCT.finditer(mask):
+            if re.search(r"(?<![\w-])" + re.escape(m.group(1)) + r"(?![\w-])", bt):
+                blocks.append(fold(clean[m.start():block_end(mask, m.end() - 1)]))
+        tokens = [m.group(0) for m in BRIDGE_TOKEN.finditer(mask) if m.group(0) != "ShellBridge.navigate"]
+        return [sorted(blocks), sorted(tokens)]
+    if kind == "router":
+        out = []
+        for m in ROUTE_TOKEN.finditer(mask):
+            pre = mask[max(0, m.start() - 80):m.start()]
+            if FIRST_ARG.search(pre) and re.match(r"\s*[,)]", mask[m.end():m.end() + 40]):
+                continue
+            out.append(m.group(0))
+        return sorted(out)
+    if kind == "funds-words":
+        out = []
+        for a, b in lits:
+            pre40 = mask[max(0, a - 41):a - 1]
+            post = mask[b + 1:b + 41]
+            semi = mask.rfind(";", 0, a - 1)
+            if IMPORT_FROM.match(mask[semi + 1:a - 1]):
+                continue
+            if re.search(r"@image-url\(\s*\Z", pre40) and re.match(r"\s*[,)]", post):
+                continue
+            if re.search(r"(?<![\w-])YourScreens\.open\(\s*\Z", pre40) and re.match(r"\s*[,)]", post):
+                continue
+            out.append(clean[a:b])
+        return sorted(out)
+    raise ValueError(kind)
+
+
+def json_hash(obj):
+    return sha256_bytes(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+
+def file_value(b):
+    return "deleted" if b is None else sha256_bytes(b)
+
+
+Finding = collections.namedtuple("Finding", "path kind value")
+
+
+def path_findings(path, zone, man, bctx, hctx, made):
+    z, k = zone
+    out = []
+    hb = hctx.blob(path)
+    if z == "warned":
+        out.append(Finding(path, k, file_value(hb)))
+    elif z == "free":
+        if path.startswith(man.ui_dir + "/") and path.endswith(".slint"):
+            kinds = ["route", "router", "bridge"] + (["funds-words"] if path in man.funds_files else [])
+            for kind in kinds:
+                b, h = extract(bctx, path, kind), extract(hctx, path, kind)
+                if b != h:
+                    out.append(Finding(path, kind, json_hash(h)))
+        if path.endswith((".slint", ".rs")) and not path.startswith(man.yours_prefix):
+            val = file_value(hb)
+            if made.get(path) != val:
+                out.append(Finding(path, "hand", val))
+    return sorted(out, key=lambda f: KINDS.index(f.kind))
 
 
 def value_for(top, commit, path, kind):
-    return "0" * 64
+    """The value a record's `after` holds for (path, kind) at `commit`."""
+    commit = resolve(top, commit)
+    ctx = Ctx(top, commit, read_man(top, commit, commit))
+    if kind in EMPTY:
+        return json_hash(extract(ctx, path, kind))
+    return file_value(ctx.blob(path))
+
+
+def read_json_file(top, commit, path, what):
+    b = blob(top, commit, path)
+    if b is None:
+        return None
+    try:
+        return json.loads(b.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise Cannot("%s is not readable." % what)
+
+
+def changed_paths(top, base, head):
+    p = gitcmd(top, "diff", "--name-status", "-M", "-z", base, head)
+    if p.returncode != 0:
+        raise Cannot("git diff failed: %s" % (p.stderr.decode(errors="replace").strip().splitlines() or ["no message"])[-1])
+    toks = p.stdout.decode("utf-8", "surrogateescape").split("\0")
+    paths, i = [], 0
+    while i < len(toks) and toks[i]:
+        st = toks[i]
+        if st[0] in "RC":
+            paths += toks[i + 1:i + 3]
+            i += 3
+        else:
+            paths.append(toks[i + 1])
+            i += 2
+    return sorted(set(paths))
+
+
+def run_check(top, base, head):
+    bcommit, hcommit = resolve(top, base), resolve(top, head)
+    man = read_man(top, bcommit, base)
+    made = read_json_file(top, hcommit, ".studio/made.json", "made.json")
+    if made is None:
+        made = {}
+    if not isinstance(made, dict) or not all(isinstance(v, str) for v in made.values()):
+        raise Cannot("made.json is not readable.")
+    records = read_json_file(top, hcommit, ".studio/overrides.json", "overrides.json")
+    if records is None:
+        records = []
+    if not isinstance(records, list) or not all(isinstance(r, dict) for r in records):
+        raise Cannot("overrides.json is not readable.")
+    paths = [p for p in changed_paths(top, bcommit, hcommit) if not p.startswith(".studio/")]
+    bctx, hctx = Ctx(top, bcommit, man), Ctx(top, hcommit, man)
+    problems, warned_files = [], 0
+    for path in paths:
+        zone = man.zone_of(path)
+        if zone[0] == "core":
+            problems.append("CORE %s: changed, and Studio never changes the core" % path)
+            continue
+        found = path_findings(path, zone, man, bctx, hctx, made)
+        warned_files += 1 if found else 0
+        for f in found:
+            mine = [r for r in records if r.get("path") == f.path and r.get("kind") == f.kind]
+
+            def reason(r):
+                return r["reason"].strip() if isinstance(r.get("reason"), str) else ""
+            if any(reason(r) and r.get("after") == f.value for r in mine):
+                continue
+            problems += ["REASON %s (%s): the override has no reason" % (r.get("id", ""), f.path) for r in mine if not reason(r)]
+            problems.append("WARNED %s (%s): changed without an override" % (f.path, f.kind))
+    if problems:
+        return 1, problems + ["zone check: FAIL (%d problems)" % len(problems)]
+    n = len(paths)
+    return 0, ["zone check: PASS (%d files: %d free, %d warned with a reason)" % (n, n - warned_files, warned_files)]
+
+
+def stage_zone(top, rev, paths):
+    commit = resolve(top, rev)
+    man = read_man(top, commit, rev)
+    out = []
+    for p in paths:
+        if p.startswith(".studio/"):
+            out.append("%s: not code" % p)
+            continue
+        z, k = man.zone_of(p)
+        out.append("%s: %s" % (p, "warned (%s)" % k if z == "warned" else z))
+    return 0, out
+
+
+USAGE = [
+    "usage: studio-zone-check.sh check --base REV --head REV",
+    "       studio-zone-check.sh manifest [--rev REV]",
+    "       studio-zone-check.sh zone [--rev REV] PATH...",
+    "       studio-zone-check.sh --self-test",
+]
+
+
+def parse_args(argv):
+    if not argv:
+        raise Usage("no stage given")
+    st, rest = argv[0], argv[1:]
+    if st == "--self-test":
+        if rest:
+            raise Usage("--self-test takes no argument")
+        return ("selftest",)
+    if st not in ("check", "manifest", "zone"):
+        raise Usage("unknown stage %s" % st)
+    allowed = {"check": ["--base", "--head"], "manifest": ["--rev"], "zone": ["--rev"]}[st]
+    opts, pos, i = {}, [], 0
+    while i < len(rest):
+        a = rest[i]
+        if a in allowed:
+            if i + 1 >= len(rest):
+                raise Usage("%s needs a value" % a)
+            opts[a] = rest[i + 1]
+            i += 2
+        elif a.startswith("--") and a != "--":
+            raise Usage("unknown option %s" % a)
+        else:
+            pos.append(a)
+            i += 1
+    if st == "check":
+        if pos:
+            raise Usage("check takes no path")
+        for a in ("--base", "--head"):
+            if a not in opts:
+                raise Usage("check needs %s" % a)
+        return ("check", opts["--base"], opts["--head"])
+    if st == "manifest":
+        if pos:
+            raise Usage("manifest takes no path")
+        return ("manifest", opts.get("--rev", "HEAD"))
+    if not pos:
+        raise Usage("zone needs at least one path")
+    return ("zone", opts.get("--rev", "HEAD"), pos)
 
 
 def main(argv):
-    if argv == ["--self-test"]:
-        p = run(["git", "rev-parse", "--show-toplevel"])
-        top = p.stdout.decode().strip() if p.returncode == 0 else os.getcwd()
-        return self_test(top)
-    print("studio-zone-check: this stage is not built yet", file=sys.stderr)
-    return 1
+    try:
+        cmd = parse_args(argv)
+        if cmd[0] == "selftest":
+            try:
+                top = git_top()
+            except Cannot:
+                top = os.getcwd()
+            return self_test(top)
+        top = git_top()
+        if cmd[0] == "check":
+            code, lines = run_check(top, cmd[1], cmd[2])
+        elif cmd[0] == "manifest":
+            code, lines = stage_manifest(top, cmd[1])
+        else:
+            code, lines = stage_zone(top, cmd[1], cmd[2])
+    except Usage as e:
+        for l in USAGE:
+            print(l, file=sys.stderr)
+        print("studio-zone-check: %s" % e, file=sys.stderr)
+        return EXIT_USAGE
+    except Cannot as e:
+        print(str(e), file=sys.stderr)
+        return EXIT_CANNOT
+    for l in lines:
+        print(l)
+    return code
 
 
 sys.exit(main(sys.argv[1:]))
