@@ -67,3 +67,4 @@ mod wizard_contrast;
 mod wizard_keyboard;
 mod worker;
 mod xvfb;
+mod yours_host;
