@@ -23,6 +23,7 @@ import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
+import { YourScreens, YourScreensHost } from "yours/host.slint";
 
 component Sidebar inherits Rectangle {
     in property <ProfileItem> profile;
@@ -717,4 +718,5 @@ export component AppWindow inherits Window {
     if HelpBridge.off-open: OffModal { }
     // The Receive picker (SP-9), over the dashboard.
     if BalanceBridge.picker-open && ShellBridge.route == Route.dashboard: ReceivePicker { }
+    if YourScreens.current != "": YourScreensHost { }
 }
