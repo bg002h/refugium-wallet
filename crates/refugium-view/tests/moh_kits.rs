@@ -985,7 +985,12 @@ fn pqp_w9_a_second_refuge_leaves_the_owner_heir_route() {
             "{date:?}: no kits record"
         );
         let a = m.retained_offline_approval().expect("the approval");
-        assert_eq!(a.get("owner_heir"), None, "{date:?}: {}", a["policy"]);
+        let mark = if date.is_none() {
+            Some(&json!(false))
+        } else {
+            None
+        };
+        assert_eq!(a.get("owner_heir"), mark, "{date:?}: {}", a["policy"]);
         let inv: Value =
             serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
         assert!(
@@ -998,4 +1003,108 @@ fn pqp_w9_a_second_refuge_leaves_the_owner_heir_route() {
             inv[1]
         );
     }
+}
+
+/// The finalizer program refuses an approval that carries the `owner_heir` mark when the
+/// mr-sitting that asks does not say it knows the mark, before any seed is made. An approval
+/// without the mark runs with either.
+#[test]
+fn pqp_w10_an_older_mr_sitting_is_refused_before_any_seed() {
+    use std::io::Write as _;
+    for (v, mut m) in pqp_variants() {
+        let dir = Dir::new("pqp-w10");
+        m.choose_sitting_folder(dir.path().to_path_buf());
+        assert!(matches!(
+            m.export_plan(&idle_node(), &RealApi),
+            ExportOutcome::Written(_)
+        ));
+        let tip = Tip {
+            blocks: 324_700,
+            mediantime: NOW - 600,
+        };
+        let path = m
+            .approve_offline_chain(&ChainRef {
+                tip,
+                node: Some(tip),
+                typing_confirmed: false,
+            })
+            .unwrap();
+        let a: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for knows in [false, true] {
+            let mut request = json!({"approval": a, "handback": null});
+            if knows {
+                request["owner_heir"] = json!(true);
+            }
+            let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_mr-finalize-sitting"))
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(request.to_string().as_bytes())
+                .unwrap();
+            let out = child.wait_with_output().unwrap();
+            if v == "date" && !knows {
+                assert_eq!(out.status.code(), Some(2), "{v}");
+                assert!(
+                    String::from_utf8_lossy(&out.stderr).contains("No seed was made."),
+                    "{v}"
+                );
+                assert!(out.stdout.is_empty(), "{v}");
+            } else {
+                assert_eq!(out.stdout, b"\"ready\"", "{v} {knows}");
+            }
+        }
+    }
+}
+
+/// An approval from before the mark, `preset owner-heir` beside a second refuge, keeps the
+/// secret-only inventory it was approved with.
+#[test]
+fn pqp_w11_an_unmarked_second_refuge_approval_keeps_its_route() {
+    let mut m = owner_heir(NOW);
+    let second = m.add_refuge(Band::Everyday).unwrap();
+    m.open_picker(second);
+    m.picker_tick(m.people()[0], true);
+    m.picker_choose(PathKind::Multisig);
+    m.picker_add().expect("the path is added");
+    let (m, packet) = accept_every_seed(m);
+    let mut a = m.retained_offline_approval().expect("the approval").clone();
+    a.as_object_mut().unwrap().remove("owner_heir");
+    assert_eq!(
+        CreateModel::offline_request(&a, None).unwrap(),
+        json!("ready")
+    );
+    let h = packet["core"]["handback"].as_str().unwrap();
+    let core = CreateModel::offline_request(&a, Some(h)).unwrap();
+    let inv: Value = serde_json::from_str(core["core"]["inventory"].as_str().unwrap()).unwrap();
+    for t in inv[1].as_array().unwrap() {
+        let v = t[2].as_str().unwrap();
+        assert!(
+            !["mr1", "md1", "mk1"].iter().any(|p| v.starts_with(p)),
+            "{v}"
+        );
+    }
+}
+
+/// Leaving Start answers the far-date note with "keep"; a close or a New still asks nothing.
+#[test]
+fn pqp_w12_leaving_start_is_no_input() {
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.start_toggle_preset("owner-heir").unwrap();
+    assert!(!m.has_input());
+    m.open_step(2);
+    m.answer_start_date(
+        refugium_view::dashboard::format::Dating::Live(mr_codec::eval::Tip {
+            height: 324_700,
+            time: 1_790_985_400,
+        }),
+        false,
+    );
+    assert!(!m.has_input());
 }
