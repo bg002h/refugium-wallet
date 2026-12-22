@@ -22,6 +22,7 @@ pub mod dashboard;
 pub mod epoch;
 pub mod field_guard;
 pub mod fixtures;
+pub mod kits;
 pub mod mr_panel;
 pub mod network;
 pub mod node;

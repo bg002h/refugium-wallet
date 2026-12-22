@@ -9,8 +9,9 @@ use super::file::{
     CreateError, LockError, OpenError, OpenFile, SaveError, SaveServices, lock_path, tmp_path,
 };
 use super::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_MINT_REPLAY,
-    KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, KIND_STEP_RECORD, Password, Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_KITS,
+    KIND_MINT_REPLAY, KIND_NAME, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP, KIND_STEP_RECORD,
+    Password, Record,
 };
 use super::items::{self, Continuation, ItemRow};
 use super::items::{ITEM_KIND_CREATE, ITEM_KIND_RESTORE, ITEM_KIND_SETUP};
@@ -1366,7 +1367,7 @@ impl SaveSession {
             let item = match plan(&action, file, &draft, records) {
                 Write::Rewrite(item, kind, records) => file.preview_save(item, kind, &records)?,
                 Write::Inputs(item, records) => file.preview_inputs(item, &records)?,
-                Write::Add(..) | Write::Delete(_) => return None,
+                Write::Add(..) | Write::Delete(_) | Write::Kits(..) => return None,
             };
             return Some((item.kind, item.records, action.shape(self.shape), draft));
         }
@@ -1543,6 +1544,46 @@ impl SaveSession {
             draft,
             records,
         })
+    }
+
+    /// Start the write of `record` as the open item's kits record; `None` with no open item,
+    /// while a save runs, or when the file holds more than one Refugium.
+    pub fn begin_kits(&mut self, record: Vec<u8>) -> Option<SaveJob> {
+        let item = self.item?;
+        if self.running || self.several {
+            return None;
+        }
+        let record = Record {
+            kind: KIND_KITS,
+            tier: 2,
+            data: record,
+        };
+        self.start(Action::SaveKits(item), Zeroizing::default(), vec![record])
+    }
+
+    /// A kits save's result; `Err` holds the save's text, and the move it wrote did not happen.
+    /// It changes no other save state, so other work stays due. A file changed by another
+    /// window closes as at any save ([`SaveSession::finish_save`]).
+    pub fn finish_kits(&mut self, done: SaveDone) -> Result<(), String> {
+        let path = done.file.path().to_path_buf();
+        let failure = match done.result {
+            Ok(_) => {
+                self.running = false;
+                self.file = Some(done.file);
+                return Ok(());
+            }
+            Err(SaveError::Changed) => {
+                self.finish_save(done);
+                return Err(self.latch.clone().unwrap_or_default());
+            }
+            Err(SaveError::Full) => T21.to_owned(),
+            Err(SaveError::Read(ref e)) => with_error(T18, &path, e),
+            Err(SaveError::Write(ref e)) => with_error(T17, &path, e),
+            Err(SaveError::TmpInTheWay(_)) => in_the_way_as(T17B, &path),
+        };
+        self.running = false;
+        self.file = Some(done.file);
+        Err(failure)
     }
 
     /// A save's result (also a Delete's).
@@ -2452,6 +2493,8 @@ enum Action {
     SaveInputs([u8; 16]),
     /// Replace a finished setup's step record, nothing else (C9-20 item 6).
     SaveStepRecord([u8; 16]),
+    /// Replace a finished setup's kits record, nothing else (spec 5.4).
+    SaveKits([u8; 16]),
 }
 
 impl Action {
@@ -2465,7 +2508,7 @@ impl Action {
             Action::FinishCreate(..) | Action::AddSetup(_) | Action::SaveStepRecord(_) => {
                 Shape::SetupCreate
             }
-            Action::Delete(_) => current,
+            Action::Delete(_) | Action::SaveKits(_) => current,
         }
     }
 }
@@ -2477,6 +2520,8 @@ enum Write {
     Rewrite([u8; 16], Option<u8>, Vec<Record>),
     /// `set_inputs`.
     Inputs([u8; 16], Vec<Record>),
+    /// `set_kits`, once per record (a kits save holds one).
+    Kits([u8; 16], Vec<Record>),
     /// `add_item`.
     Add(u8, Vec<Record>),
     /// `delete_item`.
@@ -2514,6 +2559,7 @@ fn plan(action: &Action, file: &OpenFile, draft: &[u8], records: Vec<Record>) ->
             Write::Add(ITEM_KIND_SETUP, with_name(records, name))
         }
         Action::SaveInputs(item) | Action::SaveStepRecord(item) => Write::Inputs(*item, records),
+        Action::SaveKits(item) => Write::Kits(*item, records),
     }
 }
 
@@ -2543,6 +2589,10 @@ impl SaveJob {
             Write::Inputs(item, records) => file.set_inputs(item, &records).map(|()| item),
             Write::Add(kind, records) => file.add_item(kind, &records),
             Write::Delete(item) => file.delete_item(item).map(|()| item),
+            Write::Kits(item, records) => records
+                .into_iter()
+                .try_for_each(|r| file.set_kits(item, r))
+                .map(|()| item),
         };
         SaveDone {
             file,

@@ -86,6 +86,8 @@ pub const KIND_BACKUP_STATUS: u16 = 0x0011;
 /// Record kind: an owner-heir wallet's wallet state, its birth and per-seat dates (home tier 2,
 /// UTF-8 JSON), MOH A10 (spec RW-7).
 pub const KIND_WALLET_STATE: u16 = 0x0012;
+/// The Kits record of a finished setup (spec 5.4): tier 2, UTF-8 JSON.
+pub const KIND_KITS: u16 = 0x0013;
 /// The item record's bytes: id 16, item kind 1, saved at 8.
 pub const ITEM_RECORD_LEN: usize = 25;
 /// A record's header: kind u16, home tier u8, length u32.
