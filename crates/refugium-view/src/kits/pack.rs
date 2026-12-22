@@ -267,8 +267,7 @@ impl Giving {
     /// field guard's text.
     pub fn answer(&self, typed: &str) -> Result<Answered, String> {
         guard(typed)?;
-        let same =
-            |n: &str| super::people::same_form(typed) == super::people::same_form(n);
+        let same = |n: &str| super::people::same_form(typed) == super::people::same_form(n);
         let (right, word) = match &self.expected {
             Expected::Title { letter, .. } => (is_title(typed, *letter), GivenWord::Title),
             Expected::Whose(n) => (same(n), GivenWord::Title),

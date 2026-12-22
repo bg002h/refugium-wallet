@@ -665,7 +665,8 @@ fn records(h: &Held, notes: Option<String>) -> Vec<Record> {
     v
 }
 
-const NOT_THIS: &str = "That is not what is on this kit. Is this the right bag? Do not give it yet.";
+const NOT_THIS: &str =
+    "That is not what is on this kit. Is this the right bag? Do not give it yet.";
 
 /// The shared-letter card (seats 0 and 1 are SEED A, seat 2 SEED C), its seats named.
 fn shared_people(by_seat: [&str; 3], owner: u8) -> KitsModel {
@@ -752,11 +753,20 @@ fn kits_give_shared_letter() {
     let Ok(Answered::Question(next)) = m.giving(al).unwrap().answer("SEED A") else {
         panic!("no KP-64a");
     };
-    assert!(next.text().starts_with("bob's seed plate has the same title."));
+    assert!(
+        next.text()
+            .starts_with("bob's seed plate has the same title.")
+    );
     // A brought seed does not: SEED C is the plate asked.
     let mut m = shared_people(["al", "bob", "al"], 1);
     let al = who(&m, "al");
-    do_move(&mut m, Move::Brought { person: al, seat: 0 });
+    do_move(
+        &mut m,
+        Move::Brought {
+            person: al,
+            seat: 0,
+        },
+    );
     let al = ready(&mut m, "al", &[(2, 'C')]);
     pouch(&mut m, al);
     given(&m.giving(al).unwrap(), "SEED C");
