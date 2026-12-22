@@ -563,6 +563,9 @@ pub fn device_key_refusal_line(reason: impl std::fmt::Display) -> String {
 
 /// The key alone.
 pub const DEVICE_KEY_BARE: &str = "the fingerprint and path in front of the key are missing";
+/// Brackets with no key after them.
+pub const DEVICE_KEY_MISSING: &str =
+    "the key after `]` is missing: scan or paste the brackets and the key together";
 /// A key of Bitcoin's main network.
 pub const DEVICE_KEY_MAIN_NETWORK: &str = "it is a key for Bitcoin's main network, and this Refugium is on a test network: set the signing device to its test network and export the key again; it then begins with tpub";
 /// The path in front does not reach the key's depth and last step.
@@ -578,7 +581,7 @@ pub const DEVICE_KEY_PATH_BEGINS_WITH_M: &str =
 /// A key in another wallet's form, `prefix` its four letters.
 pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
     format!(
-        "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+        "it is in a wallet-specific form ({prefix}...); set your signer to its test network and export it as a plain `tpub` key record"
     )
 }
 

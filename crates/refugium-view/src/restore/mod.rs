@@ -362,6 +362,9 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     if !body.starts_with('[') {
         return Some(words::DEVICE_KEY_BARE.to_owned());
     }
+    if body.ends_with(']') && key.is_empty() {
+        return Some(words::DEVICE_KEY_MISSING.to_owned());
+    }
     // Every network of a session is a test network (`mr_network`):
     // `restore_session_networks_are_test`.
     if key.starts_with("xpub") {
