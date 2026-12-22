@@ -1385,6 +1385,8 @@ fn kits_check_file_read_is_bounded() {
     let too_big = says(&vec![b'x'; 65_537]);
     assert!(too_big.contains("more than 65,536 bytes"), "{too_big}");
     let unreadable = says(&[]);
+    // Only the unix case adds to it.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut cases = vec![
         (big, too_big.clone()),
         (larger, too_big),

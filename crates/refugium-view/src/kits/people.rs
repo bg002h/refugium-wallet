@@ -108,8 +108,19 @@ pub fn from_notes(
                 "heir" => Role::Heir,
                 _ => continue,
             };
-            kits.push((name.to_owned(), role, BTreeSet::new()));
-            open = Some(kits.len() - 1);
+            // Lines with one name are one person, under the first line's spelling.
+            let form = same_form(name);
+            if let Some(k) = kits.iter().position(|kit| same_form(&kit.0) == form) {
+                if let Some(kit) = kits.get_mut(k)
+                    && rank(role) < rank(kit.1)
+                {
+                    kit.1 = role;
+                }
+                open = Some(k);
+            } else {
+                kits.push((name.to_owned(), role, BTreeSet::new()));
+                open = Some(kits.len() - 1);
+            }
         } else if let (Some(k), Some(rest)) = (open, line.trim_start().strip_prefix("ms1 plates:"))
         {
             for part in rest.split(',') {
@@ -149,6 +160,15 @@ pub fn from_notes(
         })
         .collect();
     covers(&people, seeds).then_some(people)
+}
+
+/// Which role a person with several kit lines has: the lowest.
+fn rank(role: Role) -> u8 {
+    match role {
+        Role::Owner => 0,
+        Role::CoSigner => 1,
+        Role::Heir => 2,
+    }
 }
 
 /// Whether every seed is one person's, and every person has a seed.
