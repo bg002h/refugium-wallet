@@ -183,7 +183,7 @@ SP-8	so when there is a `WARNED` line the advice depends on whether the version	
 SP-9	**E-1 A file moves zones in a core bump.**	zone_move_needs_confirm, review_lines_for_zone_moves, owner:STOP-7
 SP-9	**E-2 An override with no reason.**	override_with_blank_reason_is_refused, zx_record_trimmed_reason
 SP-9	**E-3 An agent run headless.**	agent_run_headless_follows_the_cli_rules
-SP-9	**E-4 An old project made before the split.**	old_project_is_look_only, merge_in_of_an_old_project_makes_it_normal
+SP-9	**E-4 An old project made before the split.**	old_project_is_look_only, an_old_project_goes_in_only_untouched
 SP-9	**E-5 An edit with Free and Core places at once**	free_and_core_places_make_nothing
 SP-9	**E-6 An edit with several Warned findings**: one dialog (one reason), one record per finding.	several_findings_one_reason
 SP-9	**E-7 Undo of a Warned edit**: its records go	undo_takes_the_override_record_away, revert_path_puts_the_file_back
@@ -271,13 +271,13 @@ SP-4.2	The window sends back the findings the dialog showed	a_changed_finding_re
 SP-2.7	B-18 adds nothing to `shell.rs`	words_added_to_no_free_file
 SP-2.7	`record`: a text the program writes and reads back	words_moved_are_words
 SP-4.4	It loads the version with the project's base merged in	an_older_version_loads_into_the_newest_source
-SP-3.5	commit also moves each file the project added under the old folder	merge_in_of_an_old_project_makes_it_normal, added_files_move_with_the_folders
+SP-3.5	it goes in only by fast-forward, and only into an untouched project	moved_folders_go_into_an_untouched_project_only, an_old_project_goes_in_only_untouched
 SP-4.3	never `Nothing needs a decision.`	hand_change_review_line_and_refusal
 SP-6	an id that is neither a route nor in the registry changes nothing	registry_screens_are_listed_shown_and_reached
 SP-6	holds the global `YourScreens` below, so that a screen of	yours_nav_stands_apart_from_the_host
 SP-3.2	A file whose path zone is Free that differs between the base and the head	zx_hand_every_free_file
 SP-9	`save` still works	old_project_is_look_only
-SP-3.5	unless a file stands there already	added_file_gives_way_to_the_source
-SP-3.5	When the newest source does not go in, the message is	failed_bring_in_keeps_unsaved_edits, save_a_version_line_shows_only_then
+SP-3.5	Into any other project it does not go in: no file, record or ref changes	moved_folders_go_into_an_untouched_project_only
+SP-3.5	When the newest source does not go in for another reason, the message is	failed_bring_in_keeps_unsaved_edits, save_a_version_line_shows_only_then
 SP-3.5	`Added the project “<name>” again. Its earlier work is still there.`	project_added_again_says_so
 SP-4.5	alone, nothing for the other paths, and exits 1.	zone_refusal_prints_alone
