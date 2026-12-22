@@ -279,5 +279,5 @@ SP-3.2	A file whose path zone is Free that differs between the base and the head
 SP-9	`save` still works	old_project_is_look_only
 SP-3.5	Into any other project it does not go in: no file, record or ref changes	moved_folders_go_into_an_untouched_project_only
 SP-3.5	When the newest source does not go in for another reason, the message is	failed_bring_in_keeps_unsaved_edits, save_a_version_line_shows_only_then
-SP-3.5	`Added the project “<name>” again. Its earlier work is still there.`	project_added_again_says_so
+SP-3.5	`Added the project “<name>” again. Its saved versions are still there.`	project_added_again_says_so
 SP-4.5	alone, nothing for the other paths, and exits 1.	zone_refusal_prints_alone

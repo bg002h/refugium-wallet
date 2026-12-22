@@ -313,15 +313,15 @@ successful "bring the newest source in" (below), or on opening in the third case
 
 A project added again on a branch that already exists (its folder was deleted) is not made anew: its base ref and `Original` stay as they are, and
 the newest source is then brought in as for any open project. When there is nothing to bring in, it says
-`Added the project “<name>” again. Its earlier work is still there.` When a project is opened and its HEAD already contains the source repository's HEAD,
+`Added the project “<name>” again. Its saved versions are still there.` When a project is opened and its HEAD already contains the source repository's HEAD,
 the base ref is set to that source HEAD if there is no base ref or the base commit is an ancestor of it; otherwise it stays. A project is not made
 when another project's branch has the same `<slug>`: `The name “<name>” is too close to the project “<other>”. Choose another name. Nothing was
 made.` and exit 1; projects that exist already still open.
 
 When the newest source has another `ui.dir`, `ui.yours_dir` or `art_dir` than the project's base (for a base with no manifest: those of
 `old-base.toml`, SP-9 E-4), it goes in only by fast-forward, and only into an untouched project: no undo history, no version but `Original`, a HEAD
-that is an ancestor of the source's, and no file under the folders a version holds or `.studio` that differs from HEAD, files git does not know
-included. Into any other project it does not go in: no file, record or ref changes, and the message is `The project stays on the source it was made
+that is an ancestor of the source's, and no file under the folders a version holds or `.studio` that differs from HEAD, untracked files
+included (ignored ones do not count). Into any other project it does not go in: no file, record or ref changes, and the message is `The project stays on the source it was made
 from; newer source did not go in. It keeps the app's screens or pictures in another folder, and Studio does not move your work there. To work on the
 newest source, make a new project; this one and its versions stay as they are.` Studio never moves the holder's files from one folder to another. A
 project joined to such a source by plain git (its HEAD contains the source's) is judged by its files as they stand.
