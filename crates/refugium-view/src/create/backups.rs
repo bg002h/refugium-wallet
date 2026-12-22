@@ -24,7 +24,7 @@ pub(super) fn parse_receipt(v: serde_json::Value) -> Option<Receipt> {
 }
 
 impl CreateModel {
-    /// MOH item 8 (SPEC D5): the approval's policy has the line `preset owner-heir`, so the kit
+    /// MOH item 8 (SPEC D5): the approval's policy is owner-heir (`policy_has_owner_heir`), so the kit
     /// inventory lists seed rows only (the public items are the GUI's).
     fn secret_backups_only(&self) -> bool {
         self.approved_owner_heir

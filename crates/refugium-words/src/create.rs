@@ -2456,3 +2456,50 @@ pub const FINISH: &str = "Finish";
 pub fn only_named_preset_cards_have_signers() -> ! {
     unreachable!("only named preset cards have signers")
 }
+
+pub fn heir_date_far(when: impl std::fmt::Display) -> String {
+    format!(
+        "The heir's date is far away: {when}. Until then that heir cannot move the coins, even if Bitcoin by then needs a new kind of address."
+    )
+}
+pub fn heir_date_nearer(when: impl std::fmt::Display) -> String {
+    format!(
+        "A nearer date is {when}. Then open the wallet once a year and choose Move forward: it moves the coins and sets the heir's date about a year later, with the same keys and backups. Each move costs a network fee. If you stop, the heir can spend each coin from that coin's own date. Coins received later can have an earlier date than coins you moved: Receive shows it."
+    )
+}
+pub fn path_date_far(j: impl std::fmt::Display, phrase: impl std::fmt::Display) -> String {
+    format!(
+        "Spending path {j} opens far away: {phrase}. Until then nobody can use it to move the coins, even if Bitcoin by then needs a new kind of address."
+    )
+}
+pub fn path_date_nearer(phrase: impl std::fmt::Display) -> String {
+    format!(
+        "You can choose a nearer one: {phrase}. Then open the wallet once a year and choose Move forward: it moves the coins and sets this date about a year later, with the same keys and backups. Each move costs a network fee. If you stop, the path opens for each coin at that coin's own date. Coins received later can have an earlier date than coins you moved: Receive shows it."
+    )
+}
+pub fn nobody_can_move_its_coins(phrase: impl std::fmt::Display) -> String {
+    format!(
+        "Nobody can move the coins of this refuge for years: every spending path has a Not before, and the first opens {phrase}. That holds even if Bitcoin by then needs a new kind of address. To avoid it, add a spending path without Not before, or choose a nearer one."
+    )
+}
+pub fn heir_from(when: impl std::fmt::Display) -> String {
+    format!("Heir from {when}")
+}
+pub fn use_block(n: impl std::fmt::Display) -> String {
+    format!("Use block {n}")
+}
+pub fn keep_block(n: impl std::fmt::Display) -> String {
+    format!("Keep block {n}")
+}
+pub fn use_date(v: impl std::fmt::Display) -> String {
+    format!("Use {v}")
+}
+pub fn keep_date(v: impl std::fmt::Display) -> String {
+    format!("Keep {v}")
+}
+pub fn use_blocks(n: impl std::fmt::Display) -> String {
+    format!("Use {n} blocks")
+}
+pub fn keep_blocks(n: impl std::fmt::Display) -> String {
+    format!("Keep {n} blocks")
+}

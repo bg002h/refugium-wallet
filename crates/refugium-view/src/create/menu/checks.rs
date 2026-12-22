@@ -169,7 +169,28 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         let t = people.title(c);
         v.push(refugium_words::create::is_on_no_spending_path_of(&t));
     }
+    if let Some(first) = nobody_can_move(r, now) {
+        v.push(refugium_words::create::nobody_can_move_its_coins(first));
+    }
     v
+}
+
+/// Warning E: when every path has a Not before two years or more away, the first one's phrase.
+pub fn nobody_can_move(r: &Refuge, now: u64) -> Option<String> {
+    use crate::create::heir_date::{NEAR_BLOCKS, NEAR_SECONDS, distance};
+    let mut first: Option<(u64, &Path)> = None;
+    for p in &r.paths {
+        let d = distance(p, now)?;
+        let secs = match p.nb_mode {
+            NbMode::Blocks if d >= NEAR_BLOCKS => d * 540,
+            NbMode::Date if d >= NEAR_SECONDS => d,
+            _ => return None,
+        };
+        if first.is_none_or(|(s, _)| secs < s) {
+            first = Some((secs, p));
+        }
+    }
+    first?.1.nb_phrase_of(now)
 }
 
 /// One thing that stops step 3's Continue (S4-6 "Step 3's gate").

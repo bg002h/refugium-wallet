@@ -72,7 +72,12 @@ fn same_approval(made: &Value, a: &Value) -> bool {
     if let Some(o) = older.as_object_mut() {
         o.remove("receipt_states");
     }
-    made == a || older == *a
+    // An approval from before the `owner_heir` mark: it keeps the route it was approved with.
+    let mut unmarked = made.clone();
+    if let Some(o) = unmarked.as_object_mut() {
+        o.remove("owner_heir");
+    }
+    made == a || older == *a || unmarked == *a
 }
 
 /// Spec 4.4's import checks on a result's receipt, in the order of 3.3.1: RF-G5 first, then
@@ -274,11 +279,45 @@ fn utc(secs: u64) -> String {
         )
 }
 
-/// Whether an approval's policy has the line `preset owner-heir` (MOH item 8, SPEC D5).
+/// Whether an approval runs the owner-heir route (MOH item 8, SPEC D5). mr-sitting holds the same
+/// condition. An approval without the `owner_heir` mark keeps the route it was approved with: any
+/// line `preset owner-heir`. A marked one has it when the mark is true and the policy has exactly
+/// one `preset` or `template` line (a second refuge is another wallet), the owner-and-heir one.
 pub(in crate::create) fn policy_has_owner_heir(approval: &Value) -> bool {
     approval["policy"]
         .as_str()
-        .is_some_and(|p| p.lines().any(|l| l.trim() == "preset owner-heir"))
+        .is_some_and(|p| match approval.get("owner_heir") {
+            None => p.lines().any(|l| l.trim() == "preset owner-heir"),
+            Some(mark) => *mark == json!(true) && one_owner_heir_line(p),
+        })
+}
+
+/// Whether a policy has exactly one `preset` or `template` line, the owner-and-heir one.
+fn one_owner_heir_line(policy: &str) -> bool {
+    let mut declarations = policy.lines().map(str::trim).filter(|l| {
+        matches!(
+            l.split_whitespace().next(),
+            Some("preset") | Some("template")
+        )
+    });
+    let (Some(l), None) = (declarations.next(), declarations.next()) else {
+        return false;
+    };
+    is_owner_heir_line(l)
+}
+
+/// Whether a policy line is the owner-heir preset, by name or with another heir date.
+fn is_owner_heir_line(line: &str) -> bool {
+    line == "preset owner-heir"
+        || line
+            .strip_prefix("template wsh(or_d(pk(@0),and_v(v:pkh(@1),after(")
+            .and_then(|r| r.strip_suffix("))))"))
+            .is_some_and(|n| {
+                n.bytes().all(|b| b.is_ascii_digit())
+                    && !n.starts_with('0')
+                    && n.parse::<u64>()
+                        .is_ok_and(|n| (1..500_000_000).contains(&n))
+            })
 }
 
 /// The absolute locks (`after(N)`) of a policy text, in the order they appear. A `preset NAME`
@@ -407,6 +446,11 @@ impl CreateModel {
         });
         d["sitting"] = settings;
         d["step"] = json!(1);
+        // The far-date answers are the desktop's own and set nothing in the wallet.
+        if let Some(o) = d.as_object_mut() {
+            o.remove("heir_date");
+            o.remove("dates_answered");
+        }
         Ok(d)
     }
 
@@ -482,6 +526,14 @@ impl CreateModel {
             "configuration":self.approval_configuration()?,
             "plan":std::str::from_utf8(plan).map_err(|_| INVALID)?
         });
+        // The route is marked where an older program would read another one from the policy: true
+        // for the owner-heir wallet with another heir date, false for `preset owner-heir` beside
+        // another refuge. A finalizer that does not know the mark refuses the approval before any
+        // seed is made.
+        let route = self.moh_route() && v["policy"].as_str().is_some_and(one_owner_heir_line);
+        if route != policy_has_owner_heir(&v) {
+            v["owner_heir"] = json!(route);
+        }
         // Where the height and time came from (Brian 2026-12-06): the desktop's synced node, or
         // the creator's typing, with the node's own values beside a typed value that differs.
         match r.node {
@@ -1507,6 +1559,8 @@ impl CreateModel {
             next.sitting.kits_open = next.sitting.backup_status.is_some();
         }
         next.sibling = self.sibling;
+        next.heir_date = self.heir_date;
+        next.dates_answered.clone_from(&self.dates_answered);
         next.sitting.folder = self.sitting.folder.clone();
         next.sitting.exported = Some(Exported {
             accepted: Some(id),

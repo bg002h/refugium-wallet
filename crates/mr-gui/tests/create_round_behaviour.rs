@@ -2174,3 +2174,49 @@ fn rv_open_walk_resumes_after_close() {
         "not screen 1, and no skipped screen again"
     );
 }
+
+/// The buttons of the far-date note on screen (FIX_pq_protect_v0_1 W1).
+fn date_buttons(app: &AppWindow) -> Vec<String> {
+    labels_of(app, AccessibleRole::Button)
+        .into_iter()
+        .filter(|l| l.starts_with("Use block") || l.starts_with("Keep block"))
+        .collect()
+}
+
+#[test]
+fn pqp_w6_far_date_note_on_screen() {
+    let line = |app: &AppWindow| {
+        common::text_items(app.window())
+            .into_iter()
+            .map(|t| t.text)
+            .find(|t| t.starts_with("Heir from block 471,600, estimated between "))
+    };
+    let pick = |app: &AppWindow| {
+        by_role(app, AccessibleRole::RadioButton, "2-of-3 and heir")
+            .unwrap()
+            .invoke_accessible_default_action();
+        settle(app);
+    };
+    let both = ["Use block 471,600", "Keep block 1,260,000"];
+    // One press takes the nearer date and ends the question.
+    let app = open_create(&script());
+    pick(&app);
+    assert_eq!(date_buttons(&app), both);
+    assert_eq!(line(&app), None);
+    by_role(&app, AccessibleRole::Button, both[0])
+        .unwrap()
+        .invoke_accessible_default_action();
+    settle(&app);
+    assert_eq!(date_buttons(&app), Vec::<String>::new());
+    assert!(line(&app).is_some());
+    // Leaving Start answers "keep": no question there or on the Seeds step.
+    let app = open_create(&script());
+    pick(&app);
+    let b = app.global::<CreateBridge>();
+    b.invoke_open_step(2);
+    settle(&app);
+    b.invoke_open_step(1);
+    settle(&app);
+    assert_eq!(date_buttons(&app), Vec::<String>::new());
+    assert_eq!(line(&app), None);
+}

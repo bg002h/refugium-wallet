@@ -96,7 +96,9 @@ spec waits for a ruling; the build starts after the journey walk.
 This spec replaces today's journey for the preset `owner-heir` (mr-gui card "Owner and heir",
 mr:crates/mr-codec/src/app/create.rs:84-88@88a355c6b): CREATE (mr-gui, one mr-sitting, delivery), KITS (mr-gui,
 any later day), OWNER RESTORE and HEIR RESTORE. The sitting runs this journey when the approval's policy names
-`preset owner-heir`; every other preset and the legacy plan route keep today's behaviour, except for the global
+`preset owner-heir`, or the same wallet with another heir date (`template wsh(or_d(pk(@0),and_v(v:pkh(@1),after(<N>))))`;
+the exact rule is mr's SPEC_mr_sitting.md, E-SIT-73; "an approval with `preset owner-heir`" means both in every row of
+this spec, E17 and E18 included); every other preset and the legacy plan route keep today's behaviour, except for the global
 items of section 2. Sources: the brainstorm (binding) and today's recon
 (co:coordinator/agent-reports/recon-owner-heir-interactions-1213.md:21-81@a2c8994be).
 
@@ -180,6 +182,9 @@ rw:crates/mr-gui/src/help.rs:212-215@9397132f); `intro_seen` is still read and w
 **A2. Step 1, who can spend and when.**
 
 > Instruction: Owner and heir is picked. Press Continue, or pick another refuge first.
+
+While the heir's date is far, the note of SPEC_ui_refugium_wallet.md §8.3 "A far heir date" stands under the list;
+Continue answers it with "Keep".
 
 Acted on: the preset cards, texts unchanged, and "Build my own". "Owner and heir" is already picked when the page opens
 (W-2, Brian: "Click owner and heir but this should be selected by default continue therefore enabled"), so "Continue"
