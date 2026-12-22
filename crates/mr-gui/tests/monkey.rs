@@ -658,7 +658,45 @@ fn rss_kb() -> u64 {
         .unwrap_or(0)
 }
 
+/// The process's CPU time in ms (Windows: kernel plus user time of every thread).
+#[cfg(windows)]
+fn cpu_ms() -> u64 {
+    use std::ffi::c_void;
+    /// FILETIME: a count of 100 ns units in two halves.
+    #[repr(C)]
+    #[derive(Clone, Copy, Default)]
+    struct FileTime {
+        low: u32,
+        high: u32,
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcess() -> *mut c_void;
+        fn GetProcessTimes(
+            process: *mut c_void,
+            created: *mut FileTime,
+            exited: *mut FileTime,
+            kernel: *mut FileTime,
+            user: *mut FileTime,
+        ) -> i32;
+    }
+    let [mut created, mut exited, mut kernel, mut user] = [FileTime::default(); 4];
+    // SAFETY: the pseudo handle of this process and four valid out-values.
+    let ok = unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &mut created,
+            &mut exited,
+            &mut kernel,
+            &mut user,
+        )
+    };
+    let ms = |t: FileTime| ((u64::from(t.high) << 32) | u64::from(t.low)) / 10_000;
+    if ok == 0 { 0 } else { ms(kernel) + ms(user) }
+}
+
 /// The process's CPU time in ms (Linux; 0 elsewhere).
+#[cfg(not(windows))]
 fn cpu_ms() -> u64 {
     std::fs::read_to_string("/proc/self/stat")
         .ok()
@@ -669,6 +707,12 @@ fn cpu_ms() -> u64 {
             Some((f.get(11)?.parse::<u64>().ok()? + f.get(12)?.parse::<u64>().ok()?) * 10)
         })
         .unwrap_or(0)
+}
+
+/// Whether the action in flight has stalled, from the CPU time the process
+/// used in it (`None` where it is not read) and the wall time it has taken.
+fn stalled(cpu: Option<Duration>, wall: Duration, cap: Duration) -> bool {
+    wall > cap && cpu.is_none_or(|c| c >= cap || wall > cap * 6)
 }
 
 fn spawn_watchdog(ctx: &Shared) {
@@ -684,12 +728,15 @@ fn spawn_watchdog(ctx: &Shared) {
             // for six times `cap` of wall time with little (a block). Wall time
             // alone fails a walk the machine starved: one action of seed 10
             // needs about 4.5 s of CPU, and a loaded runner gives a walk a
-            // fraction of a core. Off Linux the CPU time is not read: wall only.
+            // fraction of a core. Elsewhere than Linux and Windows the CPU time
+            // is not read: wall only.
             if let Some(t) = started
-                && t.elapsed() > cap
-                && (!cfg!(target_os = "linux")
-                    || cpu_ms().saturating_sub(cpu0) >= cap.as_millis() as u64
-                    || t.elapsed() > cap * 6)
+                && stalled(
+                    cfg!(any(target_os = "linux", windows))
+                        .then(|| Duration::from_millis(cpu_ms().saturating_sub(cpu0))),
+                    t.elapsed(),
+                    cap,
+                )
             {
                 // The CPU the process used meanwhile tells a busy action from
                 // a starved machine (cpu far below wall).
@@ -1415,6 +1462,7 @@ impl Target for Fake {
         match self.mode.as_str() {
             "panic" => names.push("BOOM"),
             "hang" => names.push("HANG"),
+            "spin" => names.push("SPIN"),
             "mem" => names.push("HOG"),
             _ => {}
         }
@@ -1437,6 +1485,9 @@ impl Target for Fake {
             match p.name.as_str() {
                 "BOOM" => panic!("the marked control was pressed"),
                 "HANG" => std::thread::sleep(Duration::from_secs(3_600)),
+                "SPIN" => loop {
+                    std::hint::spin_loop();
+                },
                 "HOG" => {
                     self.held = vec![1; 64 * 1024 * 1024];
                     std::thread::sleep(Duration::from_millis(400));
@@ -1885,6 +1936,77 @@ fn cannot_fail_a_control_that_never_returns_trips_the_action_cap() {
     let rerr = r.stderr();
     assert_eq!(rcode, Some(101), "{rerr}");
     assert_eq!(named_action(&rerr), Some((9, n)), "{rerr}");
+}
+
+/// The watchdog's rule on given times, the same on every system.
+#[test]
+fn the_watchdog_decides_from_cpu_and_wall_time() {
+    let cap = Duration::from_secs(20);
+    let s = Duration::from_secs;
+    let ms = Duration::from_millis(1);
+    // (cpu, wall, stalled)
+    for (cpu, wall, want) in [
+        // Never within the cap of wall time, whatever the CPU time says.
+        (Some(s(100)), cap, false),
+        (None, cap, false),
+        // A loop: the cap of CPU time was used.
+        (Some(cap), cap + ms, true),
+        // Slow or starved: past the cap of wall time, under it of CPU time.
+        (Some(cap - ms), cap + ms, false),
+        (Some(s(7)), s(30), false),
+        (Some(s(0)), cap * 6, false),
+        // A block: six times the cap of wall time.
+        (Some(s(0)), cap * 6 + ms, true),
+        // CPU time not read: wall time alone.
+        (None, cap + ms, true),
+    ] {
+        assert_eq!(stalled(cpu, wall, cap), want, "cpu {cpu:?}, wall {wall:?}");
+    }
+}
+
+/// Run one walk over the fake target in `mode` with a 700 ms cap; its report,
+/// the CPU time the report names, and how long the walk took.
+#[cfg(any(target_os = "linux", windows))]
+fn stalled_walk(mode: &'static str, control: &str) -> (String, u64, Duration) {
+    let root = work_dir(&format!("cannot-fail-{mode}-reason"));
+    let mut j = Job::new(root.join("first"), 9, 400);
+    j.fake = Some(mode);
+    j.cap_ms = Some(700);
+    let t = Instant::now();
+    let code = run_all(std::slice::from_ref(&j))[0];
+    let took = t.elapsed();
+    let err = j.stderr();
+    assert_eq!(code, Some(101), "{err}");
+    assert!(
+        err.contains("one action did not return within 700ms"),
+        "{err}"
+    );
+    assert!(err.contains(&format!("press Button 0 {control}")), "{err}");
+    let cpu = err
+        .split_once("process cpu ")
+        .and_then(|(_, r)| r.split_once(" ms"))
+        .and_then(|(n, _)| n.parse().ok())
+        .expect(&err);
+    (err, cpu, took)
+}
+
+/// A loop is red for its CPU time: the report comes when about the cap of CPU
+/// was used, not after six times the cap of wall time.
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn cannot_fail_a_busy_loop_trips_the_cap_on_cpu_time() {
+    let (err, cpu, _) = stalled_walk("spin", "SPIN");
+    assert!((700..2_100).contains(&cpu), "cpu {cpu} ms:\n{err}");
+}
+
+/// A block is red for its wall time: it uses less than the cap of CPU, and is
+/// left six times the cap of wall time.
+#[cfg(any(target_os = "linux", windows))]
+#[test]
+fn cannot_fail_a_sleep_trips_the_cap_on_wall_time() {
+    let (err, cpu, took) = stalled_walk("hang", "HANG");
+    assert!(cpu < 700, "cpu {cpu} ms:\n{err}");
+    assert!(took > Duration::from_millis(700 * 6), "{took:?}:\n{err}");
 }
 
 #[test]
