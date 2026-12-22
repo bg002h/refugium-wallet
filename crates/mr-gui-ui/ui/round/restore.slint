@@ -791,6 +791,8 @@ export component RestoreScreen inherits Rectangle {
                     padding: root.narrow ? Theme.sp-20 : Theme.page-inset;
                     alignment: start;
                     @children
+                    // RS-05, above the step on every step until the item is closed.
+                    if !root.viewing-kit && RestoreBridge.saved-key-notice != "": restore-saved-key := SelectableNotice { text: RestoreBridge.saved-key-notice; }
                     if !root.viewing-kit && RestoreBridge.step == 1: VerticalLayout {
                         spacing: Theme.sp-32;
                         if RestoreBridge.r2-rows.length > 0: VerticalLayout {

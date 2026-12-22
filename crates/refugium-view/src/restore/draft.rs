@@ -7,44 +7,52 @@ use refugium_node::node::Node;
 
 use super::watch::Step6State;
 use super::{Entry, RestoreModel};
-use crate::field_guard::GuardedText;
+use crate::field_guard::{self, GuardedText, Refused};
 use crate::saveload::format::{
     KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_PLATE, KIND_SEAT_CHECK, KIND_STEP,
     KIND_WALLET_STATE, Record,
 };
 
-/// A text record's text, when it is UTF-8 and the seed rule keeps it.
-fn guarded(data: &[u8]) -> Option<GuardedText> {
+/// A text record's field, when it is UTF-8 and the seed rule keeps it. A
+/// private key (RS-04) leaves the field empty and sets `key_taken` (RS-05).
+fn guarded(data: &[u8], key_taken: &mut bool) -> Option<GuardedText> {
     let mut g = GuardedText::default();
     let text = std::str::from_utf8(data).ok()?;
-    (!g.edit(text)).then_some(g)
+    match field_guard::check(text) {
+        Err(Refused::Seed) => return None,
+        Err(Refused::PrivateKey) => *key_taken = true,
+        // The rules passed just above: the field keeps the text.
+        Ok(()) => _ = g.edit(text),
+    }
+    Some(g)
 }
+
+/// The inputs a draft holds: card, digest, plates, seat checks.
+type Inputs = (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>);
 
 /// The inputs `records` hold: card, digest, plates, seat checks; `None` when a
 /// text is not UTF-8 or the seed rule refuses it, or the card or digest record
-/// is missing.
-fn inputs_of(records: &[Record]) -> Option<(GuardedText, GuardedText, Vec<Entry>, Vec<Entry>)> {
+/// is missing. With them, whether a private key was taken out of a field.
+fn inputs_of(records: &[Record]) -> Option<(Inputs, bool)> {
     let first = |kind: u16| records.iter().find(|r| r.kind == kind);
     if crate::saveload::format::record_chain(records)?
         != refugium_node::node::Network::session().chain()
     {
         return None;
     }
-    let card = guarded(&first(KIND_CARD_TEXT)?.data)?;
-    let digest = guarded(&first(KIND_CARD_DIGEST)?.data)?;
-    let entries = |kind: u16| -> Option<Vec<Entry>> {
+    let mut key_taken = false;
+    let card = guarded(&first(KIND_CARD_TEXT)?.data, &mut key_taken)?;
+    let digest = guarded(&first(KIND_CARD_DIGEST)?.data, &mut key_taken)?;
+    let mut entries = |kind: u16| -> Option<Vec<Entry>> {
         records
             .iter()
             .filter(|r| r.kind == kind)
-            .map(|r| guarded(&r.data).map(|text| Entry { text }))
+            .map(|r| guarded(&r.data, &mut key_taken).map(|text| Entry { text }))
             .collect()
     };
-    Some((
-        card,
-        digest,
-        entries(KIND_PLATE)?,
-        entries(KIND_SEAT_CHECK)?,
-    ))
+    let plates = entries(KIND_PLATE)?;
+    let seat_checks = entries(KIND_SEAT_CHECK)?;
+    Some(((card, digest, plates, seat_checks), key_taken))
 }
 
 impl RestoreModel {
@@ -88,10 +96,9 @@ impl RestoreModel {
     }
 
     /// Replace the inputs; the results of steps 5 and 6 go (row E1).
-    fn set_inputs(
-        &mut self,
-        (card, digest, plates, seat_checks): (GuardedText, GuardedText, Vec<Entry>, Vec<Entry>),
-    ) {
+    fn set_inputs(&mut self, (card, digest, plates, seat_checks): Inputs) {
+        // RS-05 is about the item loaded last: a load sets it again.
+        self.saved_key_taken = false;
         // A new input replaces what Create's finish held (SP-4 item 3).
         self.saved_reference = None;
         self.parked = None;
@@ -135,10 +142,11 @@ impl RestoreModel {
             Some(&[n]) if (1..=6).contains(&n) => n,
             _ => return false,
         };
-        let Some(inputs) = inputs_of(records) else {
+        let Some((inputs, key_taken)) = inputs_of(records) else {
             return false;
         };
         self.set_inputs(inputs);
+        self.saved_key_taken = key_taken;
         self.current = step;
         // MOH: a reopened restored wallet keeps its state; code 1 is the state's birth.
         self.wallet_state = records
@@ -156,11 +164,12 @@ impl RestoreModel {
     /// decide the title line's refuge parts (D24-E38).
     #[must_use]
     pub fn from_setup(&mut self, records: &[Record]) -> bool {
-        let Some(inputs) = inputs_of(records) else {
+        let Some((inputs, key_taken)) = inputs_of(records) else {
             return false;
         };
         let step = if inputs.2.is_empty() { 3 } else { 5 };
         self.set_inputs(inputs);
+        self.saved_key_taken = key_taken;
         self.current = step;
         self.kit_notes = records
             .iter()

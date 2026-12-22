@@ -68,9 +68,10 @@ pub(super) fn install(app: &AppWindow, ctl: &Shared, clipboard: Rc<dyn Clipboard
         let Some(app) = w.upgrade() else { return };
         match clipboard.text().map(Zeroizing::new) {
             Some(text) => {
-                let seed = refugium_view::field_guard::check(&text).is_err();
+                // A seed or a private key: neither stays on the clipboard.
+                let refused = refugium_view::field_guard::check(&text).is_err();
                 ingest(&app, &c, &text);
-                if seed
+                if refused
                     && clipboard
                         .text()
                         .map(Zeroizing::new)

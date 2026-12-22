@@ -7,7 +7,7 @@
 
 use std::rc::Rc;
 
-use refugium_view::field_guard::{self, FieldClass};
+use refugium_view::field_guard::{self, FieldClass, Refused};
 use refugium_view::mr_panel::{self, LegendContext, Mark, Panel};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -53,8 +53,8 @@ fn class_of(n: i32) -> FieldClass {
     }
 }
 
-/// The seed rule, then the length rule, on one edit. A refused text is
-/// cleared; after the seed rule refused it, when the clipboard holds text the
+/// The seed rule, RS-04, then the length rule, on one edit. A refused text is
+/// cleared; after the seed rule or RS-04 refused it, when the clipboard holds text the
 /// edit put into the field (a paste), the clipboard is left empty.
 pub fn guard(text: &str, class: FieldClass, clipboard: &dyn Clipboard) -> FieldEdit {
     match field_guard::check(text) {
@@ -99,14 +99,19 @@ pub fn guard_public_record(
 ) -> FieldEdit {
     match field_guard::check_public_record(text, at_enter) {
         Ok(()) => guard(text, class, clipboard),
-        Err(_) => {
+        Err(r) => {
             if pasted_from(text, clipboard) {
                 clipboard.clear();
             }
+            // A seed keeps the public record's text; a private key shows RS-04 alone.
+            let message = match r {
+                Refused::Seed => field_guard::public_record_refusal_text().into(),
+                Refused::PrivateKey => r.text().into(),
+            };
             FieldEdit {
                 accepted: false,
                 text: SharedString::new(),
-                message: field_guard::public_record_refusal_text().into(),
+                message,
                 latch: true,
             }
         }

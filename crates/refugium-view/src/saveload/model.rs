@@ -2009,7 +2009,7 @@ impl SaveSession {
         self.question = None;
         self.item = Some(id);
         self.shape = Shape::SetupRestore;
-        self.last_written = Some(records_bytes(&restore.to_draft(), false));
+        self.last_written = Some(saved_state(restore, &item.records, false));
         self.last_error = None;
         self.reset_focus();
         true
@@ -2324,7 +2324,7 @@ fn load_item(
             let restore = restore?;
             restore
                 .from_draft(&item.records)
-                .then(|| Loaded::Item(Shape::Restore, records_bytes(&restore.to_draft(), true)))
+                .then(|| Loaded::Item(Shape::Restore, saved_state(restore, &item.records, true)))
         }
         ITEM_KIND_SETUP => {
             let restore = restore?;
@@ -2354,11 +2354,27 @@ fn load_item(
             restore.from_setup(&item.records).then(|| {
                 Loaded::Item(
                     Shape::SetupRestore,
-                    records_bytes(&restore.to_draft(), false),
+                    saved_state(restore, &item.records, false),
                 )
             })
         }
         _ => None,
+    }
+}
+
+/// What Restore's work is compared with after `restore` loaded an item: what
+/// it now holds. But the file's own records when a private key was taken out
+/// (RS-05), so that the item counts as changed and a save writes the file
+/// without the key.
+fn saved_state(
+    restore: &RestoreModel,
+    file_records: &[Record],
+    with_step: bool,
+) -> Zeroizing<Vec<u8>> {
+    if restore.saved_key_notice().is_some() {
+        records_bytes(file_records, with_step)
+    } else {
+        records_bytes(&restore.to_draft(), with_step)
     }
 }
 

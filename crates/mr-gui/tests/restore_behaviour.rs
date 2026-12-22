@@ -14,7 +14,9 @@ use common::{by_label, has_label};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 use mr_gui::clock::InstantClock;
 use mr_gui::shell;
-use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, ShellBridge};
+use mr_gui::ui::{
+    AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, SaveLoadBridge, ShellBridge,
+};
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
@@ -1503,7 +1505,7 @@ fn restore_seed_guard() {
         .expect("the password field")
         .set_accessible_value("test");
     common::press_id(&app, "SlOpenDialog::open-button");
-    settle(&app);
+    settle_until(&app, |a| !a.global::<SaveLoadBridge>().get_running());
     assert_eq!(route(&app), Route::Restore);
     let b = app.global::<RestoreBridge>();
     assert_eq!(b.get_step(), 2);
