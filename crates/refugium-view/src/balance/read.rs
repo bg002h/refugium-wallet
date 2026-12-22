@@ -127,10 +127,9 @@ pub struct ReadDone {
 
 /// Row R10's text for a result a job cannot use.
 pub(crate) fn unreadable_text(method: Method) -> String {
-    format!(
-        "Bitcoin Core answered {} with an error: {}.",
+    refugium_words::balance::bitcoin_core_answered_with_an_error(
         method.name(),
-        http_status_text(200)
+        http_status_text(200),
     )
 }
 
@@ -523,7 +522,7 @@ pub fn first_epoch(
     api: &dyn AddressApi,
 ) -> FirstEpoch {
     let (Ok(height), Ok(time)) = (u32::try_from(tip.blocks), u32::try_from(tip.mediantime)) else {
-        return FirstEpoch::Refused("the tip is out of range".to_owned());
+        return FirstEpoch::Refused(refugium_words::balance::THE_TIP_IS_OUT_OF_RANGE.to_owned());
     };
     let req = mr_codec::api::FirstReceivableEpochRequest {
         card: card.to_vec(),

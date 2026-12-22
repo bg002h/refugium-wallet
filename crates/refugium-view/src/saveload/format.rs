@@ -376,7 +376,7 @@ pub(crate) fn tag_network(records: &mut Vec<Record>, tier: u8) {
 
 impl core::fmt::Debug for Record {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        f.debug_struct("Record")
+        f.debug_struct(refugium_words::saveload::RECORD_2)
             .field("kind", &self.kind)
             .field("tier", &self.tier)
             .field("data_len", &self.data.len())

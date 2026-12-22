@@ -85,8 +85,10 @@ impl ProfileView {
             return None;
         }
         Some(match (self.network, self.testnet_chain) {
-            (Network::Testnet, Some(chain)) => format!("Testnet · {}", chain.label()),
-            (Network::Testnet, None) => "Testnet · chain not bound yet".to_owned(),
+            (Network::Testnet, Some(chain)) => refugium_words::variants::testnet_2(chain.label()),
+            (Network::Testnet, None) => {
+                refugium_words::variants::TESTNET_CHAIN_NOT_BOUND_YET.to_owned()
+            }
             (n, _) => n.name().to_owned(),
         })
     }
@@ -99,9 +101,8 @@ impl ProfileView {
         {
             return None;
         }
-        Some(format!(
-            "Your node is Core {version}: this profile uses testnet3, which Bitcoin Core 28.0 \
-             deprecated; testnet4 needs Core 28.0 or newer."
+        Some(refugium_words::variants::your_node_is_core_this_profile(
+            version,
         ))
     }
 }

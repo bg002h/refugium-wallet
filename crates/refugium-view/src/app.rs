@@ -210,7 +210,7 @@ impl AppView {
             Some(Route::Wallet | Route::Refresh | Route::MoveForward) if self.wallet.is_some() => {
                 let w = self.wallet.as_ref();
                 let label = w.map_or_else(String::new, |w| {
-                    format!("Continue to {}, {}", w.refuge, w.epoch())
+                    refugium_words::variants::continue_to_2(&w.refuge, w.epoch())
                 });
                 (Route::Wallet, label)
             }
@@ -220,7 +220,7 @@ impl AppView {
             // The pages the rail counts as its places (W-I1): back to the page itself.
             Some(
                 r @ (Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay | Route::Tour),
-            ) => (r, format!("Continue to {}", r.label())),
+            ) => (r, refugium_words::variants::continue_to_3(r.label())),
             _ => (Route::Start, texts::CONTINUE_START.to_owned()),
         }
     }

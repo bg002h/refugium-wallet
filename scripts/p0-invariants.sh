@@ -16,6 +16,8 @@
 # names     each public const/static/fn name of the ten texts.rs files and BUTTON_LABEL at P0_BASE is in exactly one of
 #           the old file and its refugium-words file                                (row words_names_survive)
 # words     SP-2.7's words test over crates/refugium-words/src                      (row words_moved_are_words)
+#           The last marker, `record`, keeps a text the program writes and reads back; the prefix of a `strip_prefix(` or
+#           `starts_with(` is trimmed as the literal is, so that `"wallet birth: {c} {h}"` is kept by `"wallet birth: "`.
 #           A "FAIL words: <path>:<line> <marker> <literal>" line prints the literal as it stands in the source, with
 #           its prefix and delimiters (the plan's example: path "m/86h/1h/0h"); a self-test line "FAIL words-self-test:
 #           <value>" prints the bare value. `words --list DIR` prints <path>\t<line>\t<marker or words>\t<literal>
@@ -268,7 +270,7 @@ def list_members(src, spans):
 
 class Lit:
     __slots__ = ("start", "end", "value", "line", "before", "after", "pos", "linetext", "prevline", "raw", "v",
-                 "inlist")
+                 "inlist", "src")
 
 
 def literals(src):
@@ -292,6 +294,7 @@ def literals(src):
         lit.prevline = lines[ln - 1] if ln else ""
         lit.raw = src[start:end]
         lit.v = re.sub(r"\{[^{}]*\}", "", value)
+        lit.src = src
         lit.inlist = start in members
         res.append(lit)
     return res
@@ -342,6 +345,12 @@ def compared_lit(lit):
     return wrapped or compared_at(lit.before, lit.after, lit.pos, lit.linetext)
 
 
+RECORD_FMT_RE = re.compile(
+    r"(?:==|!=|\b(?:%s)\()\s*&?\s*(?:format|concat)!\(\s*\Z" % "|".join(CMP_FUNCS))
+PREFIX_ARG_RE = re.compile(r'\b(?:strip_prefix|starts_with)\(\s*&?\s*(?:"((?:[^"\\]|\\.)*)"|(?:\w+::)*([A-Z_][A-Z0-9_]*)\b)')
+LETTER_RE = re.compile(r"[^\W\d_]")
+
+
 class Index:
     """What `compared` needs from every crates/*/src file: the values of the literals compared by direct context or
     by a constant's name, and the names of the constants compared somewhere."""
@@ -357,6 +366,16 @@ class Index:
                 if lit_const:
                     names.add(lit_const)
                 lits.append((lit, lit_const))
+        consts = {}
+        for lit, c in lits:
+            if c:
+                consts.setdefault(c, set()).add(lit.value)
+        taken = set()
+        for path, src in sources:
+            for text in src.split("\n"):
+                for m in PREFIX_ARG_RE.finditer(text):
+                    taken |= {m.group(1)} if m.group(1) is not None else consts.get(m.group(2), set())
+        self.prefixes = tuple(p for p in taken if len(p) >= 6 and re.search(r"[a-z]", p))
         used = set()
         for path, src in sources:
             for text in src.split("\n"):
@@ -369,6 +388,13 @@ class Index:
             if compared_lit(lit) or (c and c in used):
                 self.values.add(lit.v)
         self.used = used
+
+    def record(self, lit):
+        if self.prefixes and lit.v.strip().startswith(tuple(p.strip() for p in self.prefixes)):
+            return True
+        if RECORD_FMT_RE.search(lit.src, max(0, lit.start - 200), lit.start):
+            return True
+        return not LETTER_RE.search(lit.v)
 
     def compared(self, lit):
         if compared_lit(lit):
@@ -400,6 +426,7 @@ MARKERS = [
     ("token", _token),
     ("list", _list),
     ("compared", lambda lit, idx: idx.compared(lit)),
+    ("record", lambda lit, idx: idx.record(lit)),
 ]
 
 

@@ -69,7 +69,7 @@ pub struct Actions {
 /// The four buttons of wallet (k, e).
 pub fn actions(input: &ActionsInput<'_>) -> Actions {
     let e = epoch_title(input.e);
-    let gloss = |n: u64| format!("{} (epoch {n} in mr)", epoch_title(n));
+    let gloss = |n: u64| refugium_words::wallet::epoch_in_mr_2(epoch_title(n), n);
     let refused = matches!(input.d, FirstEpoch::Refused(_));
     let wait = input.reading.is_some_and(|r| r.is_wait);
     let dated = input
@@ -138,13 +138,13 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
 
     // Move forward.
     let move_forward = if let Some(t) = &panel_text {
-        off("Move forward", t.clone())
+        off(refugium_words::wallet::MOVE_FORWARD_2, t.clone())
     } else if refused {
-        off("Move forward", unknown.clone())
+        off(refugium_words::wallet::MOVE_FORWARD_3, unknown.clone())
     } else if d_epoch.is_none() {
-        off("Move forward", none_text.clone())
+        off(refugium_words::wallet::MOVE_FORWARD_4, none_text.clone())
     } else if let Some(r) = &send_off {
-        off("Move forward", r.clone())
+        off(refugium_words::wallet::MOVE_FORWARD_5, r.clone())
     } else if !input.target_listed {
         // No target: T-AC-43 when the label has a `from ` lock (an epoch axis), else T-AC-08.
         let from_lock = input.reading.is_some_and(|r| {
@@ -164,47 +164,32 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
             if input.target_pending {
                 // T-AC-44 (W-A2-3): mr hands the epoch out now; the kept watch list predates it.
                 off(
-                    "Move forward",
-                    format!(
-                        "{} is within an heir's default recovery scan now, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium, and Move forward turns on.",
-                        gloss(t)
-                    ),
+                    refugium_words::wallet::MOVE_FORWARD_6,
+                    refugium_words::wallet::is_within_an_heirs_default_recovery(gloss(t)),
                 )
             } else {
                 off(
-                    "Move forward",
-                    format!(
-                        "{} lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.",
-                        gloss(t)
-                    ),
+                    refugium_words::wallet::MOVE_FORWARD_7,
+                    refugium_words::wallet::lies_beyond_what_an_heirs_default(gloss(t)),
                 )
             }
         } else {
             off(
-                "Move forward",
-                format!(
-                    "{} has one epoch only, so there is no later date to move to.",
-                    input.refuge
-                ),
+                refugium_words::wallet::MOVE_FORWARD_8,
+                refugium_words::wallet::has_one_epoch_only_so_there(input.refuge),
             )
         }
     } else {
         let d = d_epoch.unwrap_or(0);
         if input.e < d {
             on(
-                "Move forward",
-                format!(
-                    "Your coins go to {}, the wallet that takes deposits now, with a later date.",
-                    gloss(d)
-                ),
+                refugium_words::wallet::MOVE_FORWARD_9,
+                refugium_words::wallet::your_coins_go_to_the_wallet(gloss(d)),
             )
         } else {
             on(
-                "Move forward",
-                format!(
-                    "Your coins go to {}, the next epoch, with a later date.",
-                    gloss(input.e + 1)
-                ),
+                refugium_words::wallet::MOVE_FORWARD_10,
+                refugium_words::wallet::your_coins_go_to_the_next(gloss(input.e + 1)),
             )
         }
     };
@@ -217,24 +202,19 @@ pub fn actions(input: &ActionsInput<'_>) -> Actions {
         off("Refresh the wait", r.clone())
     } else if !wait {
         let r = if dated {
-            let mut r = format!(
-                "{} opens by date, so there is no wait to start again.",
-                input.refuge
-            );
+            let mut r = refugium_words::wallet::opens_by_date_so_there_is(input.refuge);
             if move_forward.enabled {
-                r.push_str(" Move forward moves these coins to a later date.");
+                r.push_str(refugium_words::wallet::MOVE_FORWARD_MOVES_THESE_COINS_TO);
             }
             r
         } else {
-            format!("{} has no wait to start again.", input.refuge)
+            refugium_words::wallet::has_no_wait_to_start_again(input.refuge)
         };
         off("Refresh the wait", r)
     } else {
-        let mut line = format!(
-            "Your coins stay in {e}, and each coin's wait starts again when the refresh confirms."
-        );
+        let mut line = refugium_words::wallet::your_coins_stay_in_and_each(&e);
         if input.kind == Some(Kind::Open) && input.independent_path_open {
-            line.push_str(&format!(" {e} stays open to your heirs."));
+            line.push_str(&refugium_words::wallet::stays_open_to_your_heirs(&e));
         }
         on("Refresh the wait", line)
     };

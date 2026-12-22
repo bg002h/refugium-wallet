@@ -75,7 +75,7 @@ pub fn seat_name(people: &People, plane: &Plane, st: &Seats, seat: usize) -> Str
         return title;
     }
     let m = same.iter().position(|&i| i == seat).map_or(1, |p| p + 1);
-    format!("{title}, key {m}")
+    refugium_words::create::key_3(&title, m)
 }
 
 /// Each seat's Spends line (S4-7): "Signs: <refuge name> path <j>, ..." for

@@ -6,14 +6,14 @@ use std::io::Write;
 
 const FORMAT: &str = "refugium-offline-sitting-2";
 /// The import waits for the holder's comparison of the result check (Brian 2026-12-08: compare, never type).
-pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+pub const RESULT_CHECK_ASK: &str = refugium_words::create::RESULT_CHECK_ASK;
 const INVALID: &str =
     "The offline sitting approval is incomplete or differs from the wallet configuration.";
 
 /// RF-G1: no approval for this result.
-const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>, or copy it from the computer that approved it), then read the result there.";
+const RF_G1: &str = refugium_words::create::RF_G1;
 /// RF-G1 with no open file (ruling 2026-12-09).
-const RF_G1_NO_FILE: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
+const RF_G1_NO_FILE: &str = refugium_words::create::RF_G1_NO_FILE;
 /// The result format this Refugium Wallet reads (spec 4.3).
 const RESULT_FORMAT: &str = "refugium-offline-result-2";
 /// The older result format, a bare packet with no receipt (RF-G2).
@@ -22,36 +22,36 @@ const RESULT_FORMAT_V1: &str = "refugium-offline-result-1";
 /// mr-sitting's (RF-G4u).
 const RESULT_FORMAT_FAMILY: &str = "refugium-offline-result-";
 /// A file that is not a sitting result: not JSON, or JSON with no result `format`.
-pub(super) const NOT_A_RESULT: &str = "Expected the complete offline result JSON file.";
+pub(super) const NOT_A_RESULT: &str =
+    refugium_words::create::EXPECTED_THE_COMPLETE_OFFLINE_RESULT_JSON;
 /// RF-G2: a v1 file, or a v2 file with no receipt or core.
-const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G2: &str = refugium_words::create::RF_G2;
 /// RF-G3: a result for another approval.
-const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
+const RF_G3: &str = refugium_words::create::RF_G3;
 /// RF-G4: the receipt is incomplete or wrong.
-const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+const RF_G4: &str = refugium_words::create::RF_G4;
 /// RF-G4u: the result of a later mr-sitting (an item `state` not in spec 4.4's list, a later
 /// receipt format, or a later result format); it keeps the backups that sitting checked (rw-4
 /// RW-13). The last-screen sentence is Brian's of 2026-12-14: after an update that ends the
 /// session, the same result may ask for the result check again (RESULT_CHECK_ASK; not when the
 /// file was delivered here).
-const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Keep mr-sitting's last screen open, or the recovery sheet, to compare the result check. Update Refugium Wallet, then import the same result file.";
+const RF_G4U: &str = refugium_words::create::RF_G4U;
 /// RF-G5: backups skipped on main.
-const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
+const RF_G5: &str = refugium_words::create::RF_G5;
 /// RF-G6: another result is already accepted (the kept text, then the PARK-1 sentence).
-const RF_G6: &str = "A different result or wallet is already associated with this approval. Keep the plates of the sitting this Refugium shows; destroy every plate and paper of seeds made in any other sitting of this approval, and its recovery sheet if one was made.";
+const RF_G6: &str = refugium_words::create::RF_G6;
 /// RF-G7: the re-made core differs (kept text).
-const RF_G7: &str =
-    "The returned card, public keys or holder kits differ from the locally reproduced wallet.";
+const RF_G7: &str = refugium_words::create::RF_G7;
 /// RF-G8: the local settings changed (kept text).
-const RF_G8: &str = "The local wallet settings changed after approval.";
+const RF_G8: &str = refugium_words::create::RF_G8;
 /// OP-OK's closing sentence (spec 3.3.1), after the counts and the passphrase line.
-const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+const OP_KIT_NOTES: &str = refugium_words::create::OP_KIT_NOTES;
 /// Why "Print kit notes" is disabled (RW-2 E ruling 12-09: the wording is the builder's).
-pub const PRINT_KIT_NOTES_REASON: &str = "Import the sitting result first.";
+pub const PRINT_KIT_NOTES_REASON: &str = refugium_words::create::PRINT_KIT_NOTES_REASON;
 /// OP-SKIP (spec 3.3.1).
-const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
+const OP_SKIP: &str = refugium_words::create::OP_SKIP;
 /// OP-SKIP's line under each seat.
-const OP_SKIP_SEAT: &str = "Backup: skipped (test network)";
+const OP_SKIP_SEAT: &str = refugium_words::create::OP_SKIP_SEAT;
 /// The state of an item the sitting did not check (test network skip).
 const SKIPPED: &str = "skipped-test-network";
 /// The state of a public item printed in the sitting whose read-back the holder skipped (spec 4.4).
@@ -268,8 +268,8 @@ fn utc(secs: u64) -> String {
         .ok()
         .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
         .map_or_else(
-            || "an invalid date".to_owned(),
-            |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
+            || refugium_words::create::AN_INVALID_DATE_2.to_owned(),
+            |d| d.format(refugium_words::create::Y_M_D_H_M_UTC).to_string(),
         )
 }
 
@@ -340,9 +340,10 @@ fn chain_ref_of(a: &Value) -> Option<ChainRef> {
     })
 }
 
-pub(super) const HELD_EXPORT: &str = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
-pub(in crate::create) const CHANGED_AFTER: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
-const NOTHING_TO_SET_ASIDE: &str = "There is no pending approval to set aside.";
+pub(super) const HELD_EXPORT: &str = refugium_words::create::THIS_DRAFT_HOLDS_AN_OFFLINE_APPROVAL;
+pub(in crate::create) const CHANGED_AFTER: &str =
+    refugium_words::create::THE_WALLET_SETTINGS_CHANGED_AFTER_THE;
+const NOTHING_TO_SET_ASIDE: &str = refugium_words::create::NOTHING_TO_SET_ASIDE;
 
 // A transfer folder may already contain an interrupted copy. Reuse only identical regular files.
 pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String> {
@@ -372,14 +373,18 @@ pub(super) fn publish_identical(path: &Path, bytes: &[u8]) -> Result<(), String>
         let f = opts.open(path).map_err(|e| e.to_string())?;
         let md = f.metadata().map_err(|e| e.to_string())?;
         if !md.is_file() || md.len() != bytes.len() as u64 {
-            return Err(format!("A conflicting file exists at {}.", path.display()));
+            return Err(refugium_words::create::a_conflicting_file_exists_at(
+                path.display(),
+            ));
         }
         let mut existing = Vec::new();
         f.take(bytes.len() as u64 + 1)
             .read_to_end(&mut existing)
             .map_err(|e| e.to_string())?;
         if existing != bytes {
-            return Err(format!("A conflicting file exists at {}.", path.display()));
+            return Err(refugium_words::create::a_conflicting_file_exists_at_2(
+                path.display(),
+            ));
         }
     }
     #[cfg(unix)]
@@ -406,7 +411,7 @@ impl CreateModel {
 
     fn check_offline_choices(&self) -> Result<(), String> {
         if !self.any_make(|_| true) {
-            return Err("Choose the people, seats and seed sources first.".into());
+            return Err(refugium_words::create::CHOOSE_THE_PEOPLE_SEATS_AND_SEED.into());
         }
         if let Some(g) = self.step3_gate_off() {
             return Err(g.reason.unwrap_or_else(|| INVALID.into()));
@@ -420,7 +425,7 @@ impl CreateModel {
             if let Some(token) = menu::derive::token(&self.people, id) {
                 let name = self.person_title(id);
                 if !allowed_name(&name) {
-                    return Err("Use a participant name of up to 64 letters, numbers, spaces or ordinary name punctuation.".into());
+                    return Err(refugium_words::create::USE_A_PARTICIPANT_NAME_OF_UP.into());
                 }
                 names.insert(token, name);
             }
@@ -449,10 +454,7 @@ impl CreateModel {
             .ok_or(INVALID)?;
         let rebuilt = self.build_plan(line, &p.plan_id).map_err(|e| e.join(" "))?;
         if !called.is_path_refusal() || plan::write(&rebuilt) != plan_bytes {
-            return Err(
-                "The exported seats differ at the approved chain reference. Export the plan again."
-                    .into(),
-            );
+            return Err(refugium_words::create::THE_EXPORTED_SEATS_DIFFER_AT_THE.into());
         }
         self.sitting.anchor = Some(called);
         Ok(())
@@ -515,15 +517,14 @@ impl CreateModel {
             || r.tip.mediantime == 0
             || u32::try_from(r.tip.mediantime).is_err()
         {
-            return Err("Enter a valid block height and date for this network.".into());
+            return Err(refugium_words::create::ENTER_A_VALID_BLOCK_HEIGHT_AND.into());
         }
         let bytes = self.exported_plan().ok_or(INVALID)?;
         if let Some(existing) = self.retained_offline_approval() {
             let approved = chain_ref_of(existing).ok_or(INVALID)?;
             if approved.tip != r.tip {
-                return Err(format!(
-                    "This sitting is approved at {}. A different chain reference would change its locks, so the approval is kept as it is. To use another one, set the approval aside first; backups already made from it could then not be imported.",
-                    Self::describe_tip(approved.tip)
+                return Err(refugium_words::create::this_sitting_is_approved_at_a(
+                    Self::describe_tip(approved.tip),
                 ));
             }
             let mut retained = self.clone();
@@ -547,38 +548,37 @@ impl CreateModel {
         if !below && off <= 144.max(expected / 5) {
             return None;
         }
-        Some(format!(
-            "Is this a typing mistake? You typed {}. This computer's node, which is synced, says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
+        Some(refugium_words::create::is_this_a_typing_mistake_you(
             Self::describe_tip(typed),
-            Self::describe_tip(node)
+            Self::describe_tip(node),
         ))
     }
 
     /// A chain reference as the creator reads it: the height and the median time as a date.
     fn describe_tip(t: Tip) -> String {
-        format!("block {} at {}", t.blocks, utc(t.mediantime))
+        refugium_words::create::block_at(t.blocks, utc(t.mediantime))
     }
 
     /// The loud text of the chain reference an approval was made at.
     pub fn describe_chain_reference(a: &Value) -> String {
         let Some(r) = chain_ref_of(a) else {
-            return "This approval has no readable chain reference.".into();
+            return refugium_words::create::THIS_APPROVAL_HAS_NO_READABLE_CHAIN.into();
         };
         let at = Self::describe_tip(r.tip);
         match (a["tip_source"].as_str(), r.node) {
-            (Some("node"), _) => format!(
-                "Chain reference at approval: {at}, taken from this computer's synced node."
-            ),
-            (_, None) => format!(
-                "Chain reference at approval: {at}, typed by you. No synced node on this computer checked it."
-            ),
-            (_, Some(n)) if r.typing_confirmed => format!(
-                "Chain reference at approval: {at}, typed by you. This computer's node said {}; you confirmed that your values are no typing mistake.",
-                Self::describe_tip(n)
-            ),
-            (_, Some(n)) => format!(
-                "Chain reference at approval: {at}, typed by you. This computer's node said {}, and the two fit together.",
-                Self::describe_tip(n)
+            (Some("node"), _) => {
+                refugium_words::create::chain_reference_at_approval_taken_from(&at)
+            }
+            (_, None) => refugium_words::create::chain_reference_at_approval_typed_by(&at),
+            (_, Some(n)) if r.typing_confirmed => {
+                refugium_words::create::chain_reference_at_approval_typed_by_2(
+                    Self::describe_tip(n),
+                    &at,
+                )
+            }
+            (_, Some(n)) => refugium_words::create::chain_reference_at_approval_typed_by_3(
+                Self::describe_tip(n),
+                &at,
             ),
         }
     }
@@ -635,24 +635,18 @@ impl CreateModel {
             absolute_locks(preview["policy"].as_str().unwrap_or_default()),
         );
         let locks = if was == now {
-            "Its absolute locks stay the same.".to_owned()
+            refugium_words::create::ITS_ABSOLUTE_LOCKS_STAY_THE_SAME.to_owned()
         } else if was.len() == now.len() {
             was.iter()
                 .zip(&now)
                 .enumerate()
                 .map(|(i, (w, n))| {
-                    format!(
-                        "lock {}: {} becomes {}.",
-                        i + 1,
-                        lock_text(*w),
-                        lock_text(*n)
-                    )
+                    refugium_words::create::lock_becomes(i + 1, lock_text(*w), lock_text(*n))
                 })
                 .collect::<Vec<_>>()
                 .join(" ")
         } else {
-            format!(
-                "Its absolute locks were {} and become {}.",
+            refugium_words::create::its_absolute_locks_were_and_become(
                 was.iter()
                     .map(|w| lock_text(*w))
                     .collect::<Vec<_>>()
@@ -660,19 +654,19 @@ impl CreateModel {
                 now.iter()
                     .map(|n| lock_text(*n))
                     .collect::<Vec<_>>()
-                    .join(", ")
+                    .join(", "),
             )
         };
         let tip_of = |a: &Value| {
             chain_ref_of(a).map_or_else(
-                || "an unreadable reference".to_owned(),
+                || refugium_words::create::AN_UNREADABLE_REFERENCE.to_owned(),
                 |r| Self::describe_tip(r.tip),
             )
         };
-        Some(format!(
-            "This replaces the approval you made earlier. Its chain reference was {}; the new one is {}. {locks} Backups already made from the earlier approval cannot be imported into the new wallet.",
+        Some(refugium_words::create::this_replaces_the_approval_you_made(
             tip_of(old),
-            tip_of(preview)
+            tip_of(preview),
+            &locks,
         ))
     }
 
@@ -682,7 +676,7 @@ impl CreateModel {
         frozen.set_now(preview["clock"].as_u64().ok_or(INVALID)?);
         let r = chain_ref_of(preview).ok_or(INVALID)?;
         if frozen.preview_offline_chain(&r)? != *preview {
-            return Err("Wallet settings changed. Review the plan again.".into());
+            return Err(refugium_words::create::WALLET_SETTINGS_CHANGED_REVIEW_THE_PLAN.into());
         }
         let path = frozen.approve_offline_chain(&r)?;
         self.sitting.exported = frozen.sitting.exported;
@@ -705,7 +699,7 @@ impl CreateModel {
     /// As `approve_offline_sitting`, at this chain reference.
     pub fn approve_offline_chain(&mut self, r: &ChainRef) -> Result<PathBuf, String> {
         if self.sitting.read.is_some() || self.minted.is_some() {
-            return Err("This sitting has already returned keys.".into());
+            return Err(refugium_words::create::THIS_SITTING_HAS_ALREADY_RETURNED_KEYS.into());
         }
         let e = self.sitting.exported.clone().ok_or(INVALID)?;
         if let Some(existing) = &e.approval {
@@ -784,7 +778,7 @@ impl CreateModel {
             || h.network != p.network
             || h.plan_sha256 != format!("{:x}", Sha256::digest(&e.bytes))
         {
-            return Err("The public keys belong to a different sitting.".into());
+            return Err(refugium_words::create::THE_PUBLIC_KEYS_BELONG_TO_A.into());
         }
         if let Some(error) = answers(&p, &h) {
             return Err(error);
@@ -795,7 +789,9 @@ impl CreateModel {
                 if let plan::HotParent::Letter { words, .. } = plan.parent
                     && hot.words != words
                 {
-                    return Err("Phone seed length differs from approval.".into());
+                    return Err(
+                        refugium_words::create::PHONE_SEED_LENGTH_DIFFERS_FROM_APPROVAL.into(),
+                    );
                 }
                 if let Some(seat) = &plan.seat {
                     let path = seat.path.trim_start_matches("m/");
@@ -806,17 +802,19 @@ impl CreateModel {
                         .and_then(|(s, _)| s.split_once('/'))
                         .is_none_or(|(_, p)| p != path)
                     {
-                        return Err("The phone signing path differs from approval.".into());
+                        return Err(
+                            refugium_words::create::THE_PHONE_SIGNING_PATH_DIFFERS_FROM.into()
+                        );
                     }
                 }
             }
-            _ => return Err("The returned phone wallet or its seat differs from approval.".into()),
+            _ => return Err(refugium_words::create::THE_RETURNED_PHONE_WALLET_OR_ITS.into()),
         }
         m.keep_handback(&p, &h, hb.as_bytes().to_vec());
         m.fill_keys_from_read();
         m.check_offline_choices()?;
         if m.sitting.stale || m.sitting.read.is_none() || !m.all_records() {
-            return Err("The returned keys no longer fill the approved seats.".into());
+            return Err(refugium_words::create::THE_RETURNED_KEYS_NO_LONGER_FILL.into());
         }
         let mut keys = BTreeMap::new();
         for (seat, k) in m.keys.iter().enumerate() {
@@ -828,8 +826,8 @@ impl CreateModel {
                 .parse()
                 .map_err(|_| INVALID)?;
             if let Some(first) = keys.insert(mr_codec::render::seat_key(&xpub).1, seat) {
-                return Err(format!(
-                    "Seats @{first} and @{seat} have the same signing public key."
+                return Err(refugium_words::create::seats_and_have_the_same_signing(
+                    first, seat,
                 ));
             }
         }
@@ -847,11 +845,11 @@ impl CreateModel {
         m.take_result(result, inputs.consents, inputs.creator_letters, m.now);
         let view = m.minted().ok_or(INVALID)?;
         if m.sitting.closing.bytes.is_empty() {
-            return Err("The offline wallet has no closing record.".into());
+            return Err(refugium_words::create::THE_OFFLINE_WALLET_HAS_NO_CLOSING.into());
         }
         let packet = json!({"format":"refugium-offline-result-1","approval":digest(a),"handback":hb,
             "digest":view.digest,"card":view.strings,"closing":output_text(m.sitting.closing.bytes.clone())?,
-            "inventory":output_text(m.inventory_bytes().ok_or("Incomplete engraving inventory.")?)?,
+            "inventory":output_text(m.inventory_bytes().ok_or(refugium_words::create::INCOMPLETE_ENGRAVING_INVENTORY)?)?,
             "holders":output_text(m.holder_inventory_bytes().map_err(|e|e.to_string())?)?});
         Ok((m, packet, kits))
     }
@@ -1259,17 +1257,12 @@ impl CreateModel {
             })
             .collect();
         let mut text = if unread.is_empty() {
-            format!(
-                "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
-                items.len(),
-                kits.len()
-            )
+            refugium_words::create::every_backup_of_this_wallet_was(items.len(), kits.len())
         } else {
-            format!(
-                "{} backups in {} kits were made in the sitting. Every one was read back except these printed public items, whose read-back was skipped: {}.",
+            refugium_words::create::backups_in_kits_were_made_in(
                 items.len(),
                 kits.len(),
-                unread.join("; ")
+                unread.join("; "),
             )
         };
         let letters: Vec<&str> = receipt["seeds"]
@@ -1280,10 +1273,11 @@ impl CreateModel {
             .filter_map(|s| s["letter"].as_str())
             .collect();
         if !letters.is_empty() {
-            text.push_str(&format!(
-                " Seeds {} also need their passphrases, which no backup holds.",
-                letters.join(", ")
-            ));
+            text.push_str(
+                &refugium_words::create::seeds_also_need_their_passphrases_which(
+                    letters.join(", "),
+                ),
+            );
         }
         text.push_str(OP_KIT_NOTES);
         (text, false)
@@ -1334,7 +1328,8 @@ impl CreateModel {
             seeds.push(WalkSeed {
                 letter,
                 person: s["holder"].as_str()?.to_owned(),
-                label: label_of("seed", letter).unwrap_or_else(|| format!("Seed {letter}")),
+                label: label_of("seed", letter)
+                    .unwrap_or_else(|| refugium_words::create::seed_2(letter)),
                 fp,
                 root: origin
                     .strip_prefix("grown root ")

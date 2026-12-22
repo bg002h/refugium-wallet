@@ -80,11 +80,11 @@ pub enum ReceiveEntry {
 }
 
 /// T-RC-01.
-pub const TITLE: &str = "Receive into which refuge?";
+pub const TITLE: &str = refugium_words::wallet::RECEIVE_INTO_WHICH_REFUGE;
 /// T-RC-02.
-pub const LEAD: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
+pub const LEAD: &str = refugium_words::wallet::REFUGIUM_GIVES_YOU_THE_NEXT_ADDRESS;
 /// The picker's Cancel button.
-pub const CANCEL: &str = "Cancel";
+pub const CANCEL: &str = refugium_words::wallet::CANCEL_3;
 
 /// One row of the picker for refuge `input.k` (SP-9): the row's text by the wallet's kind.
 /// Decisions the spec leaves open: a refuge whose wallet (k, d(k)) the kept export lacks reads
@@ -133,19 +133,20 @@ pub fn picker_row(input: &PickerRowInput<'_>) -> PickerRow {
 
 /// The row's sentence, `Deposits go to <E>...`, with block heights written by `when`.
 fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) -> String {
-    let head = format!("Deposits go to {}", epoch_title(e));
+    let head = refugium_words::wallet::deposits_go_to(epoch_title(e));
     let Some(r) = input.label.and_then(read_label) else {
         return format!("{head}.");
     };
     let c = classes(&r);
     if !r.is_wait {
         match &c.dates {
-            Dates::Epoch(h) => format!("{head}, which opens to your heirs at {}.", when(*h)),
-            Dates::Calendar(d) => format!("{head}, which opens to your heirs on {d}."),
-            Dates::Both(h, d) => format!(
-                "{head}, which opens to your heirs at {} or on {d}, whichever comes first.",
-                when(*h)
-            ),
+            Dates::Epoch(h) => {
+                refugium_words::wallet::which_opens_to_your_heirs_at(when(*h), &head)
+            }
+            Dates::Calendar(d) => refugium_words::wallet::which_opens_to_your_heirs_on(&head, d),
+            Dates::Both(h, d) => {
+                refugium_words::wallet::which_opens_to_your_heirs_at_2(when(*h), &head, d)
+            }
             Dates::None => format!("{head}."),
         }
     } else if let Some(wait) = r.wait_words.as_deref() {
@@ -153,21 +154,22 @@ fn sentence(input: &PickerRowInput<'_>, e: u64, when: &dyn Fn(i64) -> String) ->
             .and_then(|h| i64::try_from(h).ok())
             .map(when);
         match (&r.floor, &c.dates) {
-            (Floor::Calendar(d), _) => format!(
-                "{head}. Each deposit opens to your heirs {wait} after it arrives or on {d}, whichever comes later."
-            ),
-            (_, Dates::Both(h, d)) => format!(
-                "{head}. Each deposit opens to your heirs {wait} after it arrives, at {} or on {d}, whichever comes first.",
-                when(*h)
-            ),
-            _ if r.ordered && new_when.is_some() => format!(
-                "{head}. A deposit confirmed in the next block opens to your heirs at {}.",
-                new_when.unwrap_or_default()
-            ),
-            (_, Dates::Calendar(d)) => format!(
-                "{head}. Each deposit opens to your heirs {wait} after it arrives, or on {d} if that comes first."
-            ),
-            _ => format!("{head}. Each deposit opens to your heirs {wait} after it arrives."),
+            (Floor::Calendar(d), _) => {
+                refugium_words::wallet::each_deposit_opens_to_your_heirs(&head, wait, d)
+            }
+            (_, Dates::Both(h, d)) => {
+                refugium_words::wallet::each_deposit_opens_to_your_heirs_2(when(*h), &head, wait, d)
+            }
+            _ if r.ordered && new_when.is_some() => {
+                refugium_words::wallet::a_deposit_confirmed_in_the_next(
+                    new_when.unwrap_or_default(),
+                    &head,
+                )
+            }
+            (_, Dates::Calendar(d)) => {
+                refugium_words::wallet::each_deposit_opens_to_your_heirs_3(&head, wait, d)
+            }
+            _ => refugium_words::wallet::each_deposit_opens_to_your_heirs_4(&head, wait),
         }
     } else {
         format!("{head}.")

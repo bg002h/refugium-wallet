@@ -184,18 +184,18 @@ impl People {
         let mut v = vec![
             HeirPill {
                 card: HeirCard::Sealed,
-                label: "Sealed".to_owned(),
+                label: refugium_words::create::SEALED_2.to_owned(),
             },
             HeirPill {
                 card: HeirCard::Open,
-                label: "Open".to_owned(),
+                label: refugium_words::create::OPEN_2.to_owned(),
             },
         ];
         for r in &self.rows {
             if r.id != id && r.ticks[index(Role::Helper)] {
                 v.push(HeirPill {
                     card: HeirCard::Executor(Some(r.id)),
-                    label: format!("Executor: {}", self.title(r.id)),
+                    label: refugium_words::create::executor_2(self.title(r.id)),
                 });
             }
         }

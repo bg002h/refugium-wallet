@@ -22,13 +22,13 @@ struct Parts {
 impl Parts {
     fn put(&mut self, count: u8, index: u8, text: String) -> Result<bool, &'static str> {
         if !self.rows.is_empty() && self.count != count {
-            return Err("Conflicting part counts. Check that these are the same plate.");
+            return Err(refugium_words::restore::CONFLICTING_PART_COUNTS_CHECK_THAT_THESE);
         }
         if let Some(old) = self.rows.get(&index) {
             return if old == &text {
                 Ok(false)
             } else {
-                Err("Two different records claim the same part. Check the plate and part number.")
+                Err(refugium_words::restore::TWO_DIFFERENT_RECORDS_CLAIM_THE_SAME)
             };
         }
         self.count = count;
@@ -70,15 +70,15 @@ impl Kit {
         let text = mr_codec::codex32::strip_separators(line);
         // Validate the original case and checksum before folding case for duplicate scans.
         mr_codec::codex32::unwrap(&text)
-            .map_err(|_| "Unreadable Refugium plate. Rescan the mr1 record.")?;
+            .map_err(|_| refugium_words::restore::UNREADABLE_REFUGIUM_PLATE_RESCAN_THE_MR1)?;
         let chunk = chunked::read_chunk(&text).ok().map(|c| c.header);
         let id = chunk.as_ref().map(|c| c.set_id);
         if !self.card.rows.is_empty() && self.card_id != id {
-            return Err("This Refugium plate belongs to a different group.");
+            return Err(refugium_words::restore::THIS_REFUGIUM_PLATE_BELONGS_TO_A);
         }
         let (count, index) = chunk.map_or((1, 0), |c| (c.count, c.index));
         self.card_id = id;
-        self.last_label = format!("Wallet card, part {} of {count}", index + 1);
+        self.last_label = refugium_words::restore::wallet_card_part_of_2(index + 1, count);
         self.card.put(count, index, text.to_ascii_lowercase())
     }
 
@@ -87,14 +87,14 @@ impl Kit {
             .chars()
             .filter(|c| !c.is_ascii_whitespace() && !matches!(c, '-' | ','))
             .collect();
-        let decoded =
-            decode_string(&clean).map_err(|_| "Unreadable key part. Rescan the mk1 record.")?;
+        let decoded = decode_string(&clean)
+            .map_err(|_| refugium_words::restore::UNREADABLE_KEY_PART_RESCAN_THE_MK1)?;
         if decoded.corrections_applied != 0 {
-            return Err("Key part has a transcription error. Rescan the original copy.");
+            return Err(refugium_words::restore::KEY_PART_HAS_A_TRANSCRIPTION_ERROR);
         }
         let text = clean.to_ascii_lowercase();
         let (key, count, index) = match StringLayerHeader::from_5bit_symbols(decoded.data())
-            .map_err(|_| "Unrecognized key part header.")?
+            .map_err(|_| refugium_words::restore::UNRECOGNIZED_KEY_PART_HEADER)?
             .0
         {
             StringLayerHeader::SingleString { .. } => (text.clone(), 1, 0),
@@ -104,16 +104,16 @@ impl Kit {
                 chunk_index,
                 ..
             } => (format!("{chunk_set_id:05x}"), total_chunks, chunk_index),
-            _ => return Err("Unsupported key part format."),
+            _ => return Err(refugium_words::restore::UNSUPPORTED_KEY_PART_FORMAT),
         };
         self.last_label = if count == 1 {
-            "Key plate".to_owned()
+            refugium_words::restore::KEY_PLATE.to_owned()
         } else {
-            format!("Key group {key} · part {} of {count}", index + 1)
+            refugium_words::restore::key_group_part_of(index + 1, &key, count)
         };
         let group = self.keys.entry(key).or_default();
         if binding.is_some() && group.seat.is_some() && binding != group.seat {
-            return Err("Conflicting seat labels on the same key plate.");
+            return Err(refugium_words::restore::CONFLICTING_SEAT_LABELS_ON_THE_SAME);
         }
         let bound = group.seat.is_none() && binding.is_some();
         group.seat = group.seat.or(binding);
@@ -132,15 +132,14 @@ impl Kit {
         match BirthCode::parse(line, chain) {
             Ok(_) => {}
             Err(BirthError::OtherChain(other)) => {
-                return Err(format!(
-                    "That code is for a {other} wallet, and this Refugium runs on {}.",
-                    self.chain
+                return Err(refugium_words::restore::that_code_is_for_a_wallet(
+                    self.chain, &other,
                 ));
             }
             // Not a code 1 the parser reads: the generic refusal of an unknown line.
             Err(BirthError::Unreadable) => return self.add_record(line).map_err(str::to_owned),
         }
-        self.last_label = "Wallet birth".into();
+        self.last_label = refugium_words::restore::WALLET_BIRTH_2.into();
         // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).
         if self.birth.as_deref() == Some(line) {
             return Ok(false);
@@ -163,15 +162,15 @@ impl Kit {
             .or_else(|| (line.len() == 16).then_some(line))
         {
             if d.len() != 16 || !d.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return Err("Unreadable card digest.");
+                return Err(refugium_words::restore::UNREADABLE_CARD_DIGEST);
             }
-            self.last_label = "Card digest".into();
+            self.last_label = refugium_words::restore::CARD_DIGEST.into();
             let d = d.to_ascii_lowercase();
             if let Some(old) = &self.digest {
                 return if old == &d {
                     Ok(false)
                 } else {
-                    Err("This digest conflicts with the card digest already entered.")
+                    Err(refugium_words::restore::THIS_DIGEST_CONFLICTS_WITH_THE_CARD)
                 };
             }
             self.digest = Some(d);
@@ -183,9 +182,10 @@ impl Kit {
                 .any(|w| w.eq_ignore_ascii_case(b"=sc:"))
                 .then_some(line)
         }) {
-            let arg = seatcheck::parse(raw).map_err(|_| "Unreadable mint-issued seat check.")?;
+            let arg = seatcheck::parse(raw)
+                .map_err(|_| refugium_words::restore::UNREADABLE_MINT_ISSUED_SEAT_CHECK)?;
             if arg.former {
-                return Err("Former-format seat check. Re-export the original mint notes.");
+                return Err(refugium_words::restore::FORMER_FORMAT_SEAT_CHECK_RE_EXPORT);
             }
             if let Some(id) = arg.set_id.as_deref()
                 && self
@@ -194,12 +194,12 @@ impl Kit {
                     .filter_map(|c| c.set_id.as_deref())
                     .any(|other| !compatible_ids(other, id))
             {
-                return Err("Seat checks name different Refugium sets.");
+                return Err(refugium_words::restore::SEAT_CHECKS_NAME_DIFFERENT_REFUGIUM_SETS);
             }
-            self.last_label = format!("Mint-issued check · seat @{}", arg.seat);
+            self.last_label = refugium_words::restore::mint_issued_check_seat(arg.seat);
             if let Some(old) = self.checks.get_mut(&arg.seat) {
                 if old.check != arg.check {
-                    return Err("Conflicting check for the same seat.");
+                    return Err(refugium_words::restore::CONFLICTING_CHECK_FOR_THE_SAME_SEAT);
                 }
                 if old.set_id.as_ref().map_or(0, String::len)
                     < arg.set_id.as_ref().map_or(0, String::len)
@@ -216,13 +216,13 @@ impl Kit {
             let seat = seatkey::parse(line)
                 .ok()
                 .and_then(|v| v.first().map(|v| v.seat))
-                .ok_or("Unreadable public seat-key line.")?;
-            self.last_label = format!("Public key · seat @{seat}");
+                .ok_or(refugium_words::restore::UNREADABLE_PUBLIC_SEAT_KEY_LINE)?;
+            self.last_label = refugium_words::restore::public_key_seat(seat);
             if let Some(old) = self.lines.get(&seat) {
                 return if old == line {
                     Ok(false)
                 } else {
-                    Err("Conflicting public key lines for the same seat.")
+                    Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE)
                 };
             }
             self.lines.insert(seat, line.to_owned());
@@ -234,7 +234,7 @@ impl Kit {
         let (binding, line) = if let Some(body) = after_seat_label(line) {
             let seat = line[1..line.len() - body.len() - 1]
                 .parse()
-                .map_err(|_| "Invalid key plate seat label.")?;
+                .map_err(|_| refugium_words::restore::INVALID_KEY_PLATE_SEAT_LABEL)?;
             (Some(seat), body)
         } else {
             (None, line)
@@ -249,14 +249,12 @@ impl Kit {
             }
             return Ok(changed);
         }
-        Err(
-            "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line or mint-issued seat check.",
-        )
+        Err(refugium_words::restore::UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1)
     }
 
     fn from_fields(m: &RestoreModel) -> Result<Self, String> {
         if m.first_refusal().is_some() {
-            return Err("Correct the refused manual input before adding scans.".into());
+            return Err(refugium_words::restore::CORRECT_THE_REFUSED_MANUAL_INPUT_BEFORE.into());
         }
         let mut kit = Self {
             birth: m.birth_line.clone(),
@@ -274,60 +272,62 @@ impl Kit {
             )
             .chain(m.seat_check_values().into_iter().map(|v| check_text(&v)));
         for line in raw {
-            kit.add(&line).map_err(|_| "An existing manual entry could not be grouped. Correct that field before scanning.")?;
+            kit.add(&line)
+                .map_err(|_| refugium_words::restore::AN_EXISTING_MANUAL_ENTRY_COULD_NOT)?;
         }
         Ok(kit)
     }
 
     fn verify_and_describe(&mut self, net: mr_codec::Network) -> Result<String, String> {
-        let card = if self.card.complete() {
-            let rows: Vec<_> = self.card.rows.values().collect();
-            Some(
-                chunked::decode_strings(&rows, net)
-                    .map_err(|_| "The completed Refugium plate is invalid for this network.")?,
-            )
-        } else {
-            None
-        };
+        let card =
+            if self.card.complete() {
+                let rows: Vec<_> = self.card.rows.values().collect();
+                Some(chunked::decode_strings(&rows, net).map_err(|_| {
+                    refugium_words::restore::THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID
+                })?)
+            } else {
+                None
+            };
         if let Some(c) = &card {
             if self
                 .digest
                 .as_ref()
                 .is_some_and(|d| d != &c.digest().to_hex())
             {
-                return Err("The card and supplied digest differ.".into());
+                return Err(refugium_words::restore::THE_CARD_AND_SUPPLIED_DIGEST_DIFFER.into());
             }
             let id = c.set_id().to_hex();
             if self.checks.values().any(|k| {
                 k.set_id.as_deref().is_some_and(|s| !id.starts_with(s))
                     || k.seat as usize >= c.card_seats().paths.len()
             }) {
-                return Err("A seat check belongs to another set or names an absent seat.".into());
+                return Err(refugium_words::restore::A_SEAT_CHECK_BELONGS_TO_ANOTHER.into());
             }
         }
         let stubs = card
             .as_ref()
             .map(plates::CardStubSet::of_card)
             .transpose()
-            .map_err(|_| "Could not read the wallet policy.")?;
+            .map_err(|_| refugium_words::restore::COULD_NOT_READ_THE_WALLET_POLICY)?;
         let mut covered = BTreeMap::new();
         let mut cover = |seat: u8, key: &Xpub| -> Result<(), String> {
             if let Some(previous) = covered.insert(seat, *key)
                 && mr_codec::render::seat_key(&previous) != mr_codec::render::seat_key(key)
             {
-                return Err(format!("Conflicting public keys for seat @{seat}."));
+                return Err(refugium_words::restore::conflicting_public_keys_for_seat(
+                    seat,
+                ));
             }
             Ok(())
         };
         for (seat, text) in &self.lines {
-            let lines = seatkey::parse(text).map_err(|_| "Unreadable seat key.")?;
+            let lines =
+                seatkey::parse(text).map_err(|_| refugium_words::restore::UNREADABLE_SEAT_KEY)?;
             let line = &lines[0];
             if let Some(c) = &card
                 && !seat_fits(c, *seat, &line.path, line.fingerprint, &line.xpub)
             {
-                return Err(format!(
-                    "The seat-key line does not fit this card's seat @{seat}."
-                ));
+                return Err(refugium_words::restore::the_seat_key_line_does_not(seat));
             }
             cover(*seat, &line.xpub)?;
         }
@@ -337,11 +337,11 @@ impl Kit {
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
             let key = plates::read_key(1, &rows)
-                .map_err(|_| "These parts do not form a valid public key plate.")?;
+                .map_err(|_| refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A)?;
             if let (Some(expected), plates::KeySource::Plate { stubs }) = (&stubs, &key.source)
                 && !expected.matched_by(stubs)
             {
-                return Err("This key plate belongs to a different wallet policy.".into());
+                return Err(refugium_words::restore::THIS_KEY_PLATE_BELONGS_TO_A.into());
             }
             if let Some(c) = &card {
                 let seats: Vec<_> = (0..c.card_seats().paths.len())
@@ -352,7 +352,7 @@ impl Kit {
                     })
                     .collect();
                 if seats.is_empty() {
-                    return Err("This key plate fits no seat on the current card.".into());
+                    return Err(refugium_words::restore::THIS_KEY_PLATE_FITS_NO_SEAT.into());
                 }
                 if let [seat] = seats.as_slice() {
                     cover(*seat, &key.xpub)?;
@@ -384,8 +384,8 @@ impl Kit {
             {
                 for (&seat, check) in &self.checks {
                     if !unused.contains(&(seat as u8)) && check.check != values[seat as usize] {
-                        return Err(format!(
-                            "The original mint check for seat @{seat} differs from the collected keys."
+                        return Err(refugium_words::restore::the_original_mint_check_for_seat(
+                            seat,
                         ));
                     }
                 }
@@ -473,13 +473,13 @@ impl RestoreModel {
         if !gate.enabled {
             return Err(gate
                 .reason
-                .unwrap_or_else(|| "Restore inputs are busy.".into()));
+                .unwrap_or_else(|| refugium_words::restore::RESTORE_INPUTS_ARE_BUSY.into()));
         }
         if text.len() > MAX_SCAN_BYTES {
-            return Err("Public kit is too large.".into());
+            return Err(refugium_words::restore::PUBLIC_KIT_IS_TOO_LARGE.into());
         }
         if field_guard::check(text).is_err() {
-            return Err("Private seed input refused. Use the offline sitting for seeds.".into());
+            return Err(refugium_words::restore::PRIVATE_SEED_INPUT_REFUSED_USE_THE.into());
         }
         let mut kit = Kit::from_fields(self)?;
         kit.chain = node.network().chain();
@@ -491,13 +491,13 @@ impl RestoreModel {
             .filter(|s| !s.is_empty())
         {
             if line.starts_with("# Refugium public kit v") && line != "# Refugium public kit v1" {
-                return Err("Unsupported public kit version.".into());
+                return Err(refugium_words::restore::UNSUPPORTED_PUBLIC_KIT_VERSION.into());
             }
             if line.starts_with("# ") {
                 continue;
             }
             if line.len() > 4096 || accepted + repeats >= MAX_RECORDS {
-                return Err("Too many records or an oversized record.".into());
+                return Err(refugium_words::restore::TOO_MANY_RECORDS_OR_AN_OVERSIZED.into());
             }
             if kit.add(line)? {
                 accepted += 1;
@@ -506,14 +506,14 @@ impl RestoreModel {
             }
         }
         if accepted + repeats == 0 {
-            return Err("No public records found.".into());
+            return Err(refugium_words::restore::NO_PUBLIC_RECORDS_FOUND.into());
         }
         let records = kit.card.rows.len()
             + kit.lines.len()
             + kit.checks.len()
             + kit.keys.values().map(|g| g.parts.rows.len()).sum::<usize>();
         if records > MAX_RECORDS {
-            return Err("Too many records in this Restore.".into());
+            return Err(refugium_words::restore::TOO_MANY_RECORDS_IN_THIS_RESTORE.into());
         }
         // The public card decoder needs mr's larger stack on all platforms.
         let network = session_network();
@@ -523,9 +523,9 @@ impl RestoreModel {
                 let result = kit.verify_and_describe(network);
                 (kit, result)
             })
-            .map_err(|_| "Cannot start the public record reader.")?
+            .map_err(|_| refugium_words::restore::CANNOT_START_THE_PUBLIC_RECORD_READER)?
             .join()
-            .map_err(|_| "The public record reader stopped.")?;
+            .map_err(|_| refugium_words::restore::THE_PUBLIC_RECORD_READER_STOPPED)?;
         let summary = summary?;
         let label = if accepted + repeats == 1 {
             format!("{}. ", kit.last_label)
@@ -535,8 +535,8 @@ impl RestoreModel {
         if accepted > 0 {
             kit.commit(self);
         }
-        Ok(format!(
-            "{label}{accepted} added · {repeats} already entered. {summary}"
+        Ok(refugium_words::restore::added_already_entered(
+            &label, accepted, repeats, &summary,
         ))
     }
 

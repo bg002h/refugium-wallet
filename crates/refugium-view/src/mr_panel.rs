@@ -11,23 +11,23 @@
 use mr_codec::api::{Outcome, ScriptedIo};
 
 /// §4.1.1: the panel's title.
-pub const TITLE: &str = "What mr printed";
+pub const TITLE: &str = refugium_words::variants::WHAT_MR_PRINTED;
 
 /// §4.1.1 "Calling convention": shown while a call runs (it has no Cancel).
-pub const WORKING: &str = "mr is working. This can take a minute.";
+pub const WORKING: &str = refugium_words::variants::MR_IS_WORKING_THIS_CAN_TAKE;
 
 /// §4.1.1 codes 1 to 63 (a refusal): why "Continue" stays disabled.
-pub const REFUSED_REASON: &str = "mr refused: correct what its text names, then try again.";
+pub const REFUSED_REASON: &str = refugium_words::variants::MR_REFUSED_CORRECT_WHAT_ITS_TEXT;
 
 /// §4.1.1 code 64 (usage): shown before the panel.
-pub const USAGE_TEXT: &str = "Refugium Wallet built a request that mr refuses as a usage error. This is a bug in Refugium Wallet; nothing was saved.";
+pub const USAGE_TEXT: &str = refugium_words::variants::REFUGIUM_WALLET_BUILT_A_REQUEST_THAT;
 
 /// §4.1.1 code 101 (internal), and any code outside 0 to 64 (ended
 /// abnormally, exit-code spec R12): shown before the panel.
-pub const INTERNAL_TEXT: &str = "mr stopped on an internal error. This is a bug in mr, not in what you gave it; nothing was saved.";
+pub const INTERNAL_TEXT: &str = refugium_words::variants::INTERNAL_TEXT;
 
 /// §4.1.1 "Copy all": the panel's button.
-pub const COPY_ALL: &str = "Copy all";
+pub const COPY_ALL: &str = refugium_words::variants::COPY_ALL_2;
 
 /// D24-E33 (19): mr's characters that IBM Plex Mono maps only under another
 /// code point, each with that code point: "Δ" (U+0394) is drawn as U+2206,
@@ -177,43 +177,36 @@ pub const LEGEND_FLAGS: [&str; 6] = [
 /// §4.1.1 (and §12.1 for Restore) legend line for `flag` on `context`.
 fn legend_line(flag: &str, context: LegendContext) -> Option<&'static str> {
     Some(match (flag, context) {
-        ("--keys", LegendContext::Restore) => "`--keys` is the field Key plate.",
-        ("--keys", LegendContext::Create) => {
-            "`--keys` is the Key record field of each seat at step 3."
+        ("--keys", LegendContext::Restore) => refugium_words::variants::KEYS_IS_THE_FIELD_KEY_PLATE,
+        ("--keys", LegendContext::Create) => refugium_words::variants::KEYS_IS_THE_KEY_RECORD_FIELD,
+        ("--keys", LegendContext::Minted) => refugium_words::variants::KEYS_IN_THE_KIT_NOTES_THE,
+        ("--keys", LegendContext::Default) => {
+            refugium_words::variants::KEYS_IS_THE_FIELD_PLATES_AND
         }
-        ("--keys", LegendContext::Minted) => {
-            "`--keys` (in the kit notes): the mk1 plates or key records each holder gives `mr` \
-             at their own kit."
+        ("--seat-check", LegendContext::Create) => {
+            refugium_words::variants::SEAT_CHECK_CREATE_DOES_NOT_ASK
         }
-        ("--keys", LegendContext::Default) => "`--keys` is the field Plates and key records.",
-        ("--seat-check", LegendContext::Create) => "`--seat-check`: Create does not ask for it.",
         ("--seat-check", LegendContext::Minted) => {
-            "`--seat-check` (in the kit notes): the seat-check values each holder's kit notes \
-             give."
+            refugium_words::variants::SEAT_CHECK_IN_THE_KIT_NOTES
         }
-        ("--seat-check", _) => "`--seat-check` is the field Seat checks.",
-        ("--digest", LegendContext::Create) => "`--digest`: Create does not ask for it.",
+        ("--seat-check", _) => refugium_words::variants::SEAT_CHECK_IS_THE_FIELD_SEAT,
+        ("--digest", LegendContext::Create) => {
+            refugium_words::variants::DIGEST_CREATE_DOES_NOT_ASK_FOR
+        }
         ("--digest", LegendContext::Minted) => {
-            "`--digest` (in the kit notes): this Refugium's digest, shown above as Refugium digest."
+            refugium_words::variants::DIGEST_IN_THE_KIT_NOTES_THIS
         }
-        ("--digest", _) => "`--digest` is the field Refugium digest.",
-        ("--set-id", LegendContext::Minted) => {
-            "`--set-id` (in the kit notes): this Refugium's set id, shown above as Set id."
-        }
-        ("--set-id", _) => "`--set-id`: this version does not ask for it.",
-        ("--seeds", LegendContext::Minted) => {
-            "`--seeds` (in the kit notes): a check each holder runs with `mr` on their own offline computer, typing their own seed at its seeds prompt (`--seeds -`), never on the command line. Refugium Wallet does not run it and cannot (D13). It must pass before the first deposit."
-        }
+        ("--digest", _) => refugium_words::variants::DIGEST_IS_THE_FIELD_REFUGIUM_DIGEST,
+        ("--set-id", LegendContext::Minted) => refugium_words::variants::SET_ID_IN_THE_KIT_NOTES,
+        ("--set-id", _) => refugium_words::variants::SET_ID_THIS_VERSION_DOES_NOT,
+        ("--seeds", LegendContext::Minted) => refugium_words::variants::SEEDS_IN_THE_KIT_NOTES_A,
         ("--seeds", LegendContext::Restore) => {
-            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead."
+            refugium_words::variants::SEEDS_REFUGIUM_WALLET_NEVER_TAKES_A
         }
         ("--seeds", LegendContext::Default | LegendContext::Create) => {
-            "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate or key record instead."
+            refugium_words::variants::SEEDS_REFUGIUM_WALLET_NEVER_TAKES_A_2
         }
-        ("mr repair", _) => {
-            "`mr repair`: not part of this version: re-read the string from the steel and type \
-             it again."
-        }
+        ("mr repair", _) => refugium_words::variants::MR_REPAIR_NOT_PART_OF_THIS,
         _ => return None,
     })
 }

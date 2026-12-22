@@ -35,9 +35,11 @@ impl NodeSummary {
     /// TODO(plan A1, U0): placeholder copy until A1 defines each state's text.
     pub fn footer_label(&self) -> String {
         match &self.state {
-            NodeState::NoNode => "No node set up".to_owned(),
-            NodeState::NotReachable => "Node not reachable".to_owned(),
-            NodeState::Synced { height } => format!("Synced · block {}", group_thousands(*height)),
+            NodeState::NoNode => refugium_words::variants::NO_NODE_SET_UP.to_owned(),
+            NodeState::NotReachable => refugium_words::variants::NODE_NOT_REACHABLE.to_owned(),
+            NodeState::Synced { height } => {
+                refugium_words::variants::synced_block(group_thousands(*height))
+            }
         }
     }
 }

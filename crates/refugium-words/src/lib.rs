@@ -2,6 +2,10 @@
 //! and `variants::BUTTON_LABEL` by the move rule (Studio P0, SP-2.2). The crate has no dependency;
 //! `refugium-view` re-exports every module under its old path, so no caller changes.
 //!
+//! The words of the other `refugium-view` files stand here too (SP-2.7): a `pub const` for a text, a
+//! `pub fn` for a format string, in the module of the file that calls it (`variants` for a file with
+//! no module here). They are at the end of each file, grouped by the file they came from.
+//!
 //! The modules stand in the order of SP-2.2, each set apart by a blank line so that rustfmt keeps it.
 
 /// From `refugium-view`'s `texts.rs`.
@@ -34,5 +38,5 @@ pub mod wallet;
 /// From `wizard/texts.rs`.
 pub mod wizard;
 
-/// `BUTTON_LABEL` of `variants.rs`.
+/// `BUTTON_LABEL` of `variants.rs`, and the words of the files with no words file of their own.
 pub mod variants;

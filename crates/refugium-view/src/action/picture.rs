@@ -14,15 +14,15 @@ use super::ActionKind;
 /// Blocks in a month as the ring counts them (52,560 blocks are 12 months).
 pub const MONTH_BLOCKS: u64 = 4380;
 /// The Details table's heading.
-pub const DETAILS_HEADING: &str = "Details";
+pub const DETAILS_HEADING: &str = refugium_words::variants::DETAILS;
 /// Refresh's middle-box kicker (board SynthConfirm): the coins stay in this wallet.
-pub const SAME_WALLET: &str = "Same wallet";
+pub const SAME_WALLET: &str = refugium_words::variants::SAME_WALLET;
 /// The Before caption of coins that are open to the heirs now.
 pub const OPEN_NOW: &str = "Open to your heirs now";
 /// The Before caption of a wait that is nearly over.
 pub const NEARLY_OVER: &str = "Wait nearly over";
 /// The fee rows' value while the estimate is not known (no valid rate typed yet).
-pub const FEE_LATER: &str = "Shown at the next step";
+pub const FEE_LATER: &str = refugium_words::variants::FEE_LATER;
 
 /// A tile of the picture.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,11 +156,13 @@ fn date_clause(r: &Reading, h: u64, e: &str) -> Option<String> {
         .filter(|d| u64::try_from(*d).ok() != Some(h))
         .map(format::block);
     match (block, &r.calendar_date) {
-        (Some(b), Some(c)) => Some(format!("or at {b} or on {c}, if either comes first")),
-        (Some(_), None) => Some(format!("or on {e}'s date if that comes first")),
+        (Some(b), Some(c)) => Some(refugium_words::variants::or_at_or_on_if_either(&b, c)),
+        (Some(_), None) => Some(refugium_words::variants::or_on_s_date_if_that(e)),
         // Both kinds, the block date is the opening shown: unchanged (ruling 2 "Both").
-        (None, Some(c)) if r.epoch_date.is_some() => Some(format!("or on {c} if that comes first")),
-        (None, Some(c)) => Some(format!("or on {e}'s date, {c}, if that comes first")),
+        (None, Some(c)) if r.epoch_date.is_some() => {
+            Some(refugium_words::variants::or_on_if_that_comes_first(c))
+        }
+        (None, Some(c)) => Some(refugium_words::variants::or_on_s_date_if_that_2(e, c)),
         (None, None) => None,
     }
 }
@@ -178,14 +180,14 @@ fn time_line(
 ) -> Option<TimeLine> {
     let src_open = r.independent_path_open(f.blocks, f.mediantime);
     let now_ends = match open {
-        Some(h) => format!("now ends {}", about(h, f)?),
+        Some(h) => refugium_words::variants::now_ends_2(&about(h, f)?),
         None if src_open => format!("ended {}", about(u64::try_from(r.epoch_date?).ok()?, f)?),
         None => format!("ended {}", about(open_now(r, f)?, f)?),
     };
     let will = new_open.or_else(|| src_open.then(|| f.blocks + 1 + wait))?;
     Some(TimeLine {
         now_ends,
-        will_end: format!("will end {}", about(will, f)?),
+        will_end: refugium_words::variants::will_end_2(&about(will, f)?),
     })
 }
 
@@ -195,7 +197,7 @@ pub fn ring_centre(left: u64, wait: u64) -> (String, String) {
     let of = months(wait);
     (
         left.div_ceil(MONTH_BLOCKS).clamp(1, of).to_string(),
-        format!("of {of} months left"),
+        refugium_words::variants::of_months_left(of),
     )
 }
 
@@ -215,7 +217,7 @@ fn ring(left: u64, of: u64, arc: Option<u32>, amber: bool) -> TileView {
         small: if open {
             String::new()
         } else {
-            format!("of {of} months left")
+            refugium_words::variants::of_months_left_2(of)
         },
         shield: false,
         dot: open,
@@ -292,11 +294,11 @@ fn after_line(r: &Reading, f: &Facts, e: u64) -> (String, Option<u64>) {
     let Some(wait) = wait_in(h.saturating_sub(f.blocks)) else {
         return (OPEN_NOW.to_owned(), None);
     };
-    let mut s = format!("Opens to your heirs at {}", format::block(h as i64));
+    let mut s = refugium_words::variants::opens_to_your_heirs_at(format::block(h as i64));
     if let Some(a) = about(h, f) {
         s.push_str(&format!(", {a}"));
     }
-    s.push_str(&format!(": in {wait}"));
+    s.push_str(&refugium_words::variants::in_2(&wait));
     if let Some(c) = date_clause(r, h, &epoch_title(e)) {
         s.push_str(&format!(", {c}"));
     }
@@ -347,7 +349,7 @@ fn amount_pair(existing: u64, moved: u64) -> String {
 /// Keep exact calendar readings distinct from the estimate for a block height.
 fn date_caption(r: &Reading, dating: Dating) -> String {
     let mut caption = r.epoch_date.map_or_else(String::new, |h| {
-        let mut value = format!("Opens to your heirs at {}", format::block(h));
+        let mut value = refugium_words::variants::opens_to_your_heirs_at_2(format::block(h));
         if let Some(a) = format::about_when(h, dating) {
             value.push_str(&format!(", {a}"));
         }
@@ -357,7 +359,7 @@ fn date_caption(r: &Reading, dating: Dating) -> String {
         if !caption.is_empty() {
             caption.push('\n');
         }
-        caption.push_str(&format!("Calendar date · {date}"));
+        caption.push_str(&refugium_words::variants::calendar_date_2(date));
     }
     caption
 }
@@ -394,7 +396,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             let (after, after_caption, new_open) = after_tile(&r, f, f.e, of, wait);
             let time_line = time_line(&r, f, wait, open, new_open);
             Some(PictureView {
-                before_head: "Before, oldest coins".to_owned(),
+                before_head: refugium_words::variants::BEFORE_OLDEST_COINS.to_owned(),
                 before,
                 before_caption,
                 into_head: SAME_WALLET,
@@ -402,7 +404,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
                 into_epoch: epoch_title(f.e),
                 into_amount: sbtc(f.confirmed),
                 transfer: None,
-                after_head: "After, every coin".to_owned(),
+                after_head: refugium_words::variants::AFTER_EVERY_COIN.to_owned(),
                 after,
                 after_caption,
                 time_line,
@@ -421,7 +423,7 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             };
             let (after, after_caption) = target_after(f, f.e);
             Some(PictureView {
-                before_head: format!("Before, in {}", crate::variants::vshort(slot)),
+                before_head: refugium_words::variants::before_in(crate::variants::vshort(slot)),
                 before,
                 before_caption,
                 into_head: crate::variants::INTO_HEAD,
@@ -444,15 +446,15 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
             };
             let (after, after_caption) = target_after(f, f.t);
             Some(PictureView {
-                before_head: format!("Before, in {}", epoch_title(f.e)),
+                before_head: refugium_words::variants::before_in_2(epoch_title(f.e)),
                 before,
                 before_caption,
-                into_head: "Into",
+                into_head: refugium_words::variants::INTO,
                 into_refuge: f.refuge.to_owned(),
                 into_epoch: epoch_title(f.t),
                 into_amount: amount_pair(f.target_existing, f.confirmed),
                 transfer: Some((sbtc(f.confirmed), amount_less_fee(f))),
-                after_head: format!("After, in {}", epoch_title(f.t)),
+                after_head: refugium_words::variants::after_in(epoch_title(f.t)),
                 after,
                 after_caption,
                 time_line: None,
@@ -463,8 +465,8 @@ pub fn picture(f: &Facts) -> Option<PictureView> {
 
 fn amount_less_fee(f: &Facts) -> String {
     f.fee.map_or_else(
-        || format!("{} minus the network fee", sbtc(f.confirmed)),
-        |v| format!("{} minus about {}", sbtc(f.confirmed), sbtc(v)),
+        || refugium_words::variants::minus_the_network_fee(sbtc(f.confirmed)),
+        |v| refugium_words::variants::minus_about(sbtc(f.confirmed), sbtc(v)),
     )
 }
 
@@ -474,7 +476,7 @@ fn fee_rows(f: &Facts, label: String) -> [DetailRow; 2] {
         .map_or_else(|| FEE_LATER.to_owned(), |v| format!("about {}", sbtc(v)));
     [
         DetailRow {
-            label: "Network fee, paid from these coins".to_owned(),
+            label: refugium_words::variants::NETWORK_FEE_PAID_FROM_THESE_COINS.to_owned(),
             value: fee,
         },
         DetailRow {
@@ -494,7 +496,7 @@ fn row(label: &str, value: String) -> DetailRow {
 /// The Details table.
 pub fn details(f: &Facts) -> Vec<DetailRow> {
     let deposits = if f.deposits == 1 {
-        "1 deposit".to_owned()
+        refugium_words::variants::W_1_DEPOSIT.to_owned()
     } else {
         format!("{} deposits", f.deposits)
     };
@@ -502,10 +504,11 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
     match f.kind {
         ActionKind::Refresh => {
             rows.push(row(
-                &format!("Coins refreshed, {deposits}"),
+                &refugium_words::variants::coins_refreshed(&deposits),
                 sbtc(f.confirmed),
             ));
-            let [fee, stays] = fee_rows(f, "Stays in this wallet".to_owned());
+            let [fee, stays] =
+                fee_rows(f, refugium_words::variants::STAYS_IN_THIS_WALLET.to_owned());
             rows.extend([fee, stays]);
             if let Some(r) = read_label(f.src_label) {
                 let (_, open) = after_line(&r, f, f.e);
@@ -526,15 +529,14 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                         rows.push(row(
                             "Your heirs can spend them",
                             match about(d, f) {
-                                Some(a) => format!(
-                                    "now: {} opened at {}, {a}",
+                                Some(a) => refugium_words::variants::now_opened_at(
                                     epoch_title(f.e),
-                                    format::block(d as i64)
+                                    format::block(d as i64),
+                                    &a,
                                 ),
-                                None => format!(
-                                    "now: {} opened at {}",
+                                None => refugium_words::variants::now_opened_at_2(
                                     epoch_title(f.e),
-                                    format::block(d as i64)
+                                    format::block(d as i64),
                                 ),
                             },
                         ));
@@ -545,9 +547,8 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                         Some(a) => format!("{a} · {}", format::block(h as i64)),
                         None => format::block(h as i64),
                     }];
-                    lines.push(format!(
-                        "{} from now,",
-                        wait_in(h.saturating_sub(f.blocks)).unwrap_or_default()
+                    lines.push(refugium_words::variants::from_now(
+                        wait_in(h.saturating_sub(f.blocks)).unwrap_or_default(),
                     ));
                     if let Some(c) = date_clause(&r, h, &epoch_title(f.e)) {
                         lines.push(c);
@@ -560,7 +561,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
             if f.deposits >= 2 {
                 rows.push(row(
                     "Deposits",
-                    format!("Your {} deposits become 1, with one wait", f.deposits),
+                    refugium_words::variants::your_deposits_become_1_with_one(f.deposits),
                 ));
             }
         }
@@ -600,10 +601,11 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
         }
         ActionKind::Move => {
             rows.push(row(
-                &format!("Coins moved, from {}", epoch_title(f.e)),
+                &refugium_words::variants::coins_moved_from(epoch_title(f.e)),
                 sbtc(f.confirmed),
             ));
-            let [fee, arrives] = fee_rows(f, format!("Arrives in {}", epoch_title(f.t)));
+            let [fee, arrives] =
+                fee_rows(f, refugium_words::variants::arrives_in(epoch_title(f.t)));
             rows.extend([fee, arrives]);
             if let Some(rt) = f.tgt_label.and_then(read_label) {
                 let (_, open) = after_line(&rt, f, f.t);
@@ -625,7 +627,7 @@ pub fn details(f: &Facts) -> Vec<DetailRow> {
                     if f.src_kind == Some(Kind::Open) {
                         "Empty; the arrival banner clears"
                     } else {
-                        "Empty"
+                        refugium_words::variants::EMPTY_2
                     }
                     .to_owned(),
                 ));

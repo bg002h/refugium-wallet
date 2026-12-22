@@ -12,28 +12,25 @@ use super::RestoreModel;
 use super::state::WalletState;
 
 /// The wallet page's button.
-pub const SETUP_BUTTON: &str = "Set up a signing device";
+pub const SETUP_BUTTON: &str = refugium_words::restore::SETUP_BUTTON;
 /// The wallet page's line while no seat is counted.
-pub const NO_SIGNER_LINE: &str = "No signing device is set up for this wallet on this computer.";
+pub const NO_SIGNER_LINE: &str = refugium_words::restore::NO_SIGNER_LINE;
 /// W1r's question.
-pub const W1R_QUESTION: &str = "What do you have for this signing device?";
+pub const W1R_QUESTION: &str = refugium_words::restore::W1R_QUESTION;
 /// W1r's second answer.
-pub const W1R_HOLDS: &str = "A device that already holds my seed";
+pub const W1R_HOLDS: &str = refugium_words::restore::W1R_HOLDS;
 /// W1r's third answer.
-pub const W1R_ROOT: &str = "Only a page titled ROOT 1";
+pub const W1R_ROOT: &str = refugium_words::restore::W1R_ROOT;
 /// W1s's instruction.
-pub const W1S_LINE: &str =
-    "Type the 24 words from your SEED page into the device, or scan its words QR.";
+pub const W1S_LINE: &str = refugium_words::restore::W1S_LINE;
 /// W1s's More.
-pub const W1S_MORE: &str =
-    "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now.";
+pub const W1S_MORE: &str = refugium_words::restore::W1S_MORE;
 /// The button of W1s and W1g (RW-16).
 pub const HOLDS_SEED: &str = "My device now holds my seed";
 /// W1g's instruction.
-pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.";
+pub const W1G_LINE: &str = refugium_words::restore::W1G_LINE;
 /// The line under W1g's instruction.
-pub const NO_OFFLINE_LINE: &str =
-    "No offline computer? You can make one from a spare computer and two USB sticks.";
+pub const NO_OFFLINE_LINE: &str = refugium_words::restore::NO_OFFLINE_LINE;
 /// The offline-computer guide's six steps (RW-12).
 pub const GUIDE: [&str; 6] = [
     "1. On another computer, write a live Linux image, such as Ubuntu, to a USB stick.",
@@ -44,13 +41,11 @@ pub const GUIDE: [&str; 6] = [
     "6. When done, shut the computer down: the live system keeps nothing.",
 ];
 /// W2r's instruction.
-pub const W2R_LINE: &str =
-    "On the device, show its master key fingerprint, and type its 8 characters here.";
+pub const W2R_LINE: &str = refugium_words::restore::W2R_LINE;
 /// W2r's format line.
-pub const W2R_FORMAT: &str = "Type the 8 characters, 0 to 9 and A to F, that the device shows.";
+pub const W2R_FORMAT: &str = refugium_words::restore::W2R_FORMAT;
 /// W2r's second no-match line.
-pub const W2R_NO_MATCH_2: &str =
-    "Type the seed's passphrase on the device if it has one; else wipe it and load again.";
+pub const W2R_NO_MATCH_2: &str = refugium_words::restore::W2R_NO_MATCH_2;
 /// W2r's buttons: the field's check (default) and Back. No seat buttons, no catch-all.
 pub const W2R_BUTTONS: [&str; 2] = ["Check", "Back"];
 
@@ -194,13 +189,12 @@ impl DeviceSetup {
     /// W1r's question and its three answers (the card's letters from its seat map).
     #[must_use]
     pub fn w1r(&self) -> (String, Vec<String>) {
-        let first = format!(
-            "A page titled {}",
+        let first = refugium_words::restore::a_page_titled(
             self.seats
                 .iter()
                 .map(|s| format!("SEED {}", s.letter))
                 .collect::<Vec<_>>()
-                .join(" or ")
+                .join(" or "),
         );
         (
             W1R_QUESTION.to_owned(),
@@ -215,8 +209,10 @@ impl DeviceSetup {
             .iter()
             .map(|s| W1gRow {
                 spends: match &s.spends {
-                    Spends::Any => "Spends any time".to_owned(),
-                    Spends::After(h) => format!("Spends after block {}", group_digits(*h)),
+                    Spends::Any => refugium_words::restore::SPENDS_ANY_TIME.to_owned(),
+                    Spends::After(h) => {
+                        refugium_words::restore::spends_after_block(group_digits(*h))
+                    }
                 },
                 letter: s.letter,
                 command: format!(
@@ -254,10 +250,7 @@ impl DeviceSetup {
         match self.seats.iter().position(|d| d.fp == s) {
             Some(i) => Fp::Seat(i, self.spends_line(i)),
             None => Fp::NoMatch([
-                format!(
-                    "No seat of this wallet has fingerprint {}.",
-                    s.to_ascii_uppercase()
-                ),
+                refugium_words::restore::no_seat_of_this_wallet_has(s.to_ascii_uppercase()),
                 W2R_NO_MATCH_2.to_owned(),
             ]),
         }
@@ -268,53 +261,47 @@ impl DeviceSetup {
     pub fn spends_line(&self, i: usize) -> String {
         match self.seats.get(i).map(|s| &s.spends) {
             Some(Spends::After(h)) => {
-                format!("This device spends after block {}.", group_digits(*h))
+                refugium_words::restore::this_device_spends_after_block(group_digits(*h))
             }
-            _ => "This device spends any time.".to_owned(),
+            _ => refugium_words::restore::THIS_DEVICE_SPENDS_ANY_TIME.to_owned(),
         }
     }
 
     /// W3's instruction (today's Reg text).
     fn reg_text(name: &str) -> String {
-        format!(
-            "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
-        )
+        refugium_words::restore::register_on_the_device_save_the_2(name)
     }
 
     /// W4's question (today's Addr text).
     fn addr_text(name: &str, address: &str) -> String {
-        format!(
-            "On the device, show the first address of {name} (index 0). Does it show this one? {address}"
-        )
+        refugium_words::restore::on_the_device_show_the_first_2(name, address)
     }
 
     /// W3's refusal line (today's text, the fingerprint having matched).
     fn refused_text(name: &str) -> String {
-        format!(
-            "{} This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
-            crate::create::texts::REGISTER_REFUSED
+        refugium_words::restore::this_devices_fingerprint_matched_so_its_2(
+            crate::create::texts::REGISTER_REFUSED,
+            name,
         )
     }
 
     /// W4's mismatch line (today's text).
     fn differs_text(&self, name: &str) -> String {
         let net = &self.network;
-        format!(
-            "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
-        )
+        refugium_words::restore::this_devices_address_for_differs_so_2(name, net)
     }
 
     /// The counted line of the seat at `i` (today's text).
     fn counted_text(&self, i: usize, name: &str) -> String {
         let s = &self.seats[i];
-        let head = format!("Seed {}'s device is registered for {name}.", s.letter);
+        let head = refugium_words::restore::seed_s_device_is_registered_for_2(s.letter, name);
         match s.spends {
-            Spends::Any => format!(
-                "{head} The registered devices can now spend from {name}: Receive shows new addresses."
-            ),
-            Spends::After(_) => format!(
-                "{head} The registered devices can spend from {name} only after its time lock: Receive shows new addresses."
-            ),
+            Spends::Any => {
+                refugium_words::restore::the_registered_devices_can_now_spend_2(&head, name)
+            }
+            Spends::After(_) => {
+                refugium_words::restore::the_registered_devices_can_spend_from_2(&head, name)
+            }
         }
     }
 }
@@ -581,7 +568,7 @@ impl RestoreModel {
     /// The name W3 and W4 call the wallet by: code 1's, else the Core wallet's name.
     fn device_name(&self, node: &refugium_node::node::Node) -> String {
         self.save_name(node)
-            .unwrap_or_else(|| "this wallet".to_owned())
+            .unwrap_or_else(|| refugium_words::restore::THIS_WALLET.to_owned())
     }
 
     /// The panel's view.
@@ -592,7 +579,7 @@ impl RestoreModel {
         let name = self.device_name(node);
         let connected = node.state() == &refugium_node::node::NodeState::Synced;
         let mut v = DeviceView {
-            title: "Signing devices".to_owned(),
+            title: refugium_words::restore::SIGNING_DEVICES_3.to_owned(),
             lines: d.lines.clone(),
             ..DeviceView::default()
         };
@@ -619,7 +606,7 @@ impl RestoreModel {
                 v.buttons = strs(&[HOLDS_SEED, "How", "Back"]);
             }
             DScreen::Guide => {
-                v.title = "An offline computer".to_owned();
+                v.title = refugium_words::restore::AN_OFFLINE_COMPUTER.to_owned();
                 v.text = GUIDE.iter().map(|s| (*s).to_owned()).collect();
                 v.buttons = strs(&["Close"]);
             }
@@ -778,9 +765,10 @@ impl RestoreModel {
         let inputs = self.inputs().ok_or_else(String::new)?;
         let epoch = self.device_setup().ok_or_else(String::new)?.epoch();
         let name = self.device_name(node);
-        let height = u32::try_from(tip.blocks).map_err(|_| "the tip is out of range".to_owned())?;
-        let time =
-            u32::try_from(tip.mediantime).map_err(|_| "the tip is out of range".to_owned())?;
+        let height = u32::try_from(tip.blocks)
+            .map_err(|_| refugium_words::restore::THE_TIP_IS_OUT_OF_RANGE_4.to_owned())?;
+        let time = u32::try_from(tip.mediantime)
+            .map_err(|_| refugium_words::restore::THE_TIP_IS_OUT_OF_RANGE_5.to_owned())?;
         let build = move || {
             let req = MemberRequest {
                 card: inputs.card.clone(),
@@ -812,7 +800,7 @@ impl RestoreModel {
                 _ => {
                     let text = o.stderr();
                     Err(if text.trim().is_empty() {
-                        "mr refused".to_owned()
+                        refugium_words::restore::MR_REFUSED_2.to_owned()
                     } else {
                         text.trim_end().to_owned()
                     })
@@ -824,7 +812,7 @@ impl RestoreModel {
             .spawn(build)
             .map_err(|e| e.to_string())?
             .join()
-            .map_err(|_| "mr did not finish".to_owned())??;
+            .map_err(|_| refugium_words::restore::MR_DID_NOT_FINISH_2.to_owned())??;
         let json = serde_json::json!({
             "name": name, "desc_template": desc_template, "keys_info": keys_info,
         });
@@ -870,7 +858,7 @@ impl RestoreModel {
         let ticket = node
             .begin_job_as(
                 refugium_node::job::JobKind::ReceiveRead,
-                "Show the first address",
+                refugium_words::restore::SHOW_THE_FIRST_ADDRESS_2,
             )
             .ok()?;
         Some(crate::create::walk_address::WalkAddressCall::for_wallet(

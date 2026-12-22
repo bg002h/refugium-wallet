@@ -175,3 +175,102 @@ pub const SPENDING_SEND_BUTTON: &str = "Send from the spending wallet";
 /// Pending U0: the spending wallet after step (0) of the compromise flow.
 pub const SPENDING_RECEIVE_STOPPED: &str =
     "Receiving stopped: this computer was reported lost or compromised.";
+
+// Words of refugium-view `dashboard/format.rs` (Studio P0, B-18).
+pub const ESTIMATED_NO_NODE: &str = "estimated, no node";
+pub const ORIGIN: &str = "Origin";
+pub fn epoch_2(p1: impl std::fmt::Display) -> String {
+    format!("Epoch {}", p1)
+}
+pub const ORIGIN_EPOCH: &str = "Origin epoch";
+pub fn epoch_3(n: impl std::fmt::Display) -> String {
+    format!("Epoch {n}")
+}
+pub fn mr_epoch(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{} (mr epoch {n})", p1)
+}
+
+// Words of refugium-view `dashboard/mod.rs` (Studio P0, B-18).
+pub const EMPTY_3: &str = "Empty";
+pub const FUNDED: &str = "Funded";
+pub const REFRESH_SOON: &str = "Refresh soon";
+pub const MOVE_SOON: &str = "Move soon";
+pub const OPEN_3: &str = "Open";
+pub const CONSENT_NOW_ADVANCED: &str = "Consent now (Advanced)";
+pub const USE_THE_LONGEST_LEAD: &str = "Use the longest lead";
+pub const ENTER_THE_CONSENT_LINES_AGAIN: &str = "Enter the consent lines again";
+pub fn can_spend_in_from_refresh_these(
+    p1: impl std::fmt::Display,
+    who: impl std::fmt::Display,
+    amt: impl std::fmt::Display,
+    title: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{who} can spend {amt} in {title} from {}: refresh these coins before then.",
+        p1
+    )
+}
+pub fn can_spend_in_from_move_these(
+    p1: impl std::fmt::Display,
+    who: impl std::fmt::Display,
+    amt: impl std::fmt::Display,
+    title: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{who} can spend {amt} in {title} from {}: move these coins before then.",
+        p1
+    )
+}
+pub fn can_spend_in_now_move_these(
+    who: impl std::fmt::Display,
+    amt: impl std::fmt::Display,
+    title: impl std::fmt::Display,
+) -> String {
+    format!("{who} can spend {amt} in {title} now: move these coins.")
+}
+pub fn any_time_2(p1: impl std::fmt::Display) -> String {
+    format!("{}: any time", p1)
+}
+pub fn from_2(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("{}: from {}", p1, p2)
+}
+pub fn after_each_deposit_earliest(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+) -> String {
+    format!("{}: {wait} after each deposit, earliest {}", p1, p2)
+}
+pub fn after_each_deposit_5(p1: impl std::fmt::Display, wait: impl std::fmt::Display) -> String {
+    format!("{}: {wait} after each deposit", p1)
+}
+pub const NO_COINS_2: &str = "no coins";
+pub const OPENS_2: &str = ", opens ";
+
+// Words of refugium-view `dashboard/texts.rs` (Studio P0, B-18).
+pub fn can_spend_in(p1: impl std::fmt::Display, who: impl std::fmt::Display) -> String {
+    format!("{who} can spend in {}", p1)
+}
+pub fn can_spend_now(who: impl std::fmt::Display) -> String {
+    format!("{who} can spend now")
+}
+pub fn and_more(n: impl std::fmt::Display) -> String {
+    format!(" (and {n} more)")
+}
+pub fn left_arrow_title_line(
+    title: impl std::fmt::Display,
+    warn: impl std::fmt::Display,
+    tail: impl std::fmt::Display,
+) -> String {
+    format!("\u{2190} {title}: {warn}{tail}")
+}
+pub const W_1_FUNDED_MEMBER: &str = "1 funded member";
+pub fn funded_members_2(funded_members: impl std::fmt::Display) -> String {
+    format!("{funded_members} funded members")
+}
+pub fn across_and_the_spending_wallet(
+    setups: impl std::fmt::Display,
+    s: impl std::fmt::Display,
+) -> String {
+    format!("Across {setups} {s} and the spending wallet")
+}

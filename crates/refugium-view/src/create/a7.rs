@@ -15,16 +15,13 @@ pub struct A7 {
 }
 
 /// W2-SI-02, the sitting opened in a terminal on this computer.
-pub const A7_TERMINAL: &str =
-    "The sitting opened in a terminal. Finish it there; this page moves on by itself.";
+pub const A7_TERMINAL: &str = refugium_words::create::A7_TERMINAL;
 /// W2-SI-03 and W2-SI-04, a command to run in a terminal on this computer.
-pub const A7_COMMAND: &str =
-    "Run this command in a terminal on this computer. This page moves on by itself.";
+pub const A7_COMMAND: &str = refugium_words::create::A7_COMMAND;
 /// W2-SI-05 and W2-SI-08, no terminal here.
-pub const A7_COPY: &str = "Copy the approval file to the offline computer, run this command there, and bring its result file back.";
+pub const A7_COPY: &str = refugium_words::create::A7_COPY;
 /// The line under A7's copy route.
-pub const A7_COPY_SHOWS: &str =
-    "No offline computer? You can make one from a spare computer and two USB sticks.";
+pub const A7_COPY_SHOWS: &str = refugium_words::create::A7_COPY_SHOWS;
 
 /// The instruction for the page whose first line today is `first`, or `None` for a line that is
 /// none of the sitting's start lines.

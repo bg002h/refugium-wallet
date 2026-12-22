@@ -116,7 +116,7 @@ pub fn first_of_month(year: u16, month: u8) -> Option<u64> {
 }
 
 /// The one general passphrase warning of a restored wallet's page (spec K1).
-pub const RESTORED_WARNING: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
+pub const RESTORED_WARNING: &str = refugium_words::restore::IF_A_SEED_HERE_HAS_A;
 
 /// One code of the restored wallet restore page.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -167,18 +167,14 @@ impl RestoreModel {
     pub fn month_prompt(&self) -> Option<&'static str> {
         use super::birth::{Birth, BirthCode};
         match &self.birth_line {
-            None => Some(
-                "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.",
-            ),
+            None => Some(refugium_words::restore::CODE_1_WAS_NOT_READ_IN),
             Some(line) => {
                 let chain = refugium_node::node::Network::session().chain();
                 match BirthCode::parse(line, chain) {
                     Ok(BirthCode {
                         birth: Birth::Unknown,
                         ..
-                    }) => Some(
-                        "Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.",
-                    ),
+                    }) => Some(refugium_words::restore::CODE_1_HAS_NO_BIRTH_DATE),
                     _ => None,
                 }
             }
@@ -323,11 +319,9 @@ impl RestoreModel {
         }
         let floor = crate::create::approve::group_digits(self.scan_floor(node));
         Some(MissingLine {
-            text: format!(
-                "Does a payment seem to be missing? Scan again from block {floor} to look further back."
-            ),
-            scan_again: format!("Scan again from block {floor}"),
-            nothing: "Nothing is missing",
+            text: refugium_words::restore::does_a_payment_seem_to_be(&floor),
+            scan_again: refugium_words::restore::scan_again_from_block(&floor),
+            nothing: refugium_words::restore::NOTHING_IS_MISSING,
         })
     }
 

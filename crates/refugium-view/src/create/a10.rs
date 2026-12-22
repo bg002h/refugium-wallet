@@ -34,8 +34,8 @@ impl Mark {
     #[must_use]
     pub fn line(self, date: &str) -> String {
         match self {
-            Mark::Destroyed => format!("Marked securely destroyed on {date}."),
-            Mark::Stolen => format!("Marked stolen or lost on {date}."),
+            Mark::Destroyed => refugium_words::create::marked_securely_destroyed_on(date),
+            Mark::Stolen => refugium_words::create::marked_stolen_or_lost_on(date),
         }
     }
 
@@ -90,11 +90,11 @@ pub struct KitsStatus(Value);
 
 fn form_words(form: &str) -> &'static str {
     match form {
-        "page" => "backup page",
-        "hand-words" => "hand copy of the words",
-        "hand-ms1" => "hand copy of the ms1 string",
-        "steel" => "steel plate",
-        _ => "recovery sheet",
+        "page" => refugium_words::create::BACKUP_PAGE,
+        "hand-words" => refugium_words::create::HAND_COPY_OF_THE_WORDS,
+        "hand-ms1" => refugium_words::create::HAND_COPY_OF_THE_MS1_STRING,
+        "steel" => refugium_words::create::STEEL_PLATE,
+        _ => refugium_words::create::RECOVERY_SHEET,
     }
 }
 
@@ -171,32 +171,33 @@ impl KitsStatus {
                     .filter_map(|id| self.copy(id))
                     .map(|(b, c)| CopyRow {
                         id: c["id"].as_str().unwrap_or_default().to_owned(),
-                        text: format!(
-                            "{}'s {} ({})",
+                        text: refugium_words::create::s_2(
                             lower_first(b["what"].as_str().unwrap_or_default()),
                             form_words(c["form"].as_str().unwrap_or_default()),
-                            c["status"].as_str().unwrap_or_default()
+                            c["status"].as_str().unwrap_or_default(),
                         ),
                         mark: mark_of(c),
                     })
                     .collect();
                 let title = k["title"].as_str().unwrap_or_default();
                 let text = if copies.is_empty() {
-                    format!("{title}: its wallet restore page only.")
+                    refugium_words::create::its_wallet_restore_page_only(title)
                 } else {
                     let list: Vec<&str> = copies.iter().map(|c| c.text.as_str()).collect();
                     format!("{title}: {}, and its wallet restore page.", list.join(", "))
                 };
                 let public = k["public"].as_str().unwrap_or(PUBLIC_NOT_MADE).to_owned();
                 let shown = match public.as_str() {
-                    PUBLIC_MADE | PUBLIC_NOT_READ_BACK => "made, not read back",
+                    PUBLIC_MADE | PUBLIC_NOT_READ_BACK => {
+                        refugium_words::create::MADE_NOT_READ_BACK
+                    }
                     other => other,
                 };
                 KitRow {
                     id: k["id"].as_str().unwrap_or_default().to_owned(),
                     text,
                     copies,
-                    public_line: format!("Wallet restore page: {shown}."),
+                    public_line: refugium_words::create::wallet_restore_page(shown),
                     packable: public != PUBLIC_NOT_MADE,
                     public,
                     packed: k["packed"] == true,
@@ -450,7 +451,7 @@ impl super::CreateModel {
 }
 
 /// The text above A10's rows (spec "Instruction").
-pub const A10_INSTRUCTION: &str = "Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.";
+pub const A10_INSTRUCTION: &str = refugium_words::create::SHOW_OR_PRINT_THE_FIRST_KITS;
 
 impl super::CreateModel {
     /// Whether the Kits page is shown (A10 opens first after A8).
@@ -552,9 +553,7 @@ impl super::CreateModel {
     #[must_use]
     pub fn kits_reminder(&self) -> &'static str {
         match self.kits_status() {
-            Some(k) if !k.all_packed() => {
-                "Kits not made yet. Make each kit's wallet restore page from Kits."
-            }
+            Some(k) if !k.all_packed() => refugium_words::create::KITS_NOT_MADE_YET_MAKE_EACH,
             _ => "",
         }
     }

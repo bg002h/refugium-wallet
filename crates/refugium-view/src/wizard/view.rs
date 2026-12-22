@@ -119,7 +119,7 @@ impl Source {
     pub fn label(self) -> &'static str {
         match self {
             Source::Mr => "mr",
-            Source::Device => "Signer",
+            Source::Device => refugium_words::wizard::SIGNER_2,
             Source::App => "Refugium",
         }
     }

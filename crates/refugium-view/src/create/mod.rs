@@ -137,10 +137,10 @@ impl Role {
     /// As step 2 shows it (§8).
     pub fn label(self) -> &'static str {
         match self {
-            Role::Creator => "Creator",
+            Role::Creator => refugium_words::create::CREATOR_2,
             Role::Cosigner => "Co-signer",
             Role::Heir => "Heir",
-            Role::Helper => "Executor",
+            Role::Helper => refugium_words::create::EXECUTOR_2,
         }
     }
 
@@ -372,9 +372,9 @@ pub enum RailStatus {
 }
 
 /// H-14: the label of Mint's button once a card is Minted and nothing since needs a new Mint.
-pub const MINTED_BUTTON: &str = "Minted";
+pub const MINTED_BUTTON: &str = refugium_words::create::MINTED_BUTTON;
 /// H-14: why that button is off (its accessible description and the bar's reason).
-pub const MINTED_BUTTON_WHY: &str = "Minted. Change the setup to mint again.";
+pub const MINTED_BUTTON_WHY: &str = refugium_words::create::MINTED_BUTTON_WHY;
 
 /// One button of the action bar.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1238,7 +1238,7 @@ impl CreateModel {
             .ordered()
             .into_iter()
             .find(|r| r.catalog.is_some() && r.paths.iter().any(|p| p.people().contains(&id)))
-            .map(|r| format!("Remove the refuge {} before removing this signer.", r.name))
+            .map(|r| refugium_words::create::remove_the_refuge_before_removing_this(&r.name))
     }
 
     /// Remove a person (S4-3).
@@ -1393,11 +1393,9 @@ impl CreateModel {
         let paths = if n == 1 { "path" } else { "paths" };
         let text = if only_executor {
             let was = if n == 1 { "was" } else { "were" };
-            format!(
-                "{title} is now only an executor, so {n} spending {paths} {was} removed, from {where_}."
-            )
+            refugium_words::create::is_now_only_an_executor_so(title, n, paths, was, &where_)
         } else {
-            format!("Removing {title} removed {n} spending {paths}, from {where_}.")
+            refugium_words::create::removing_removed_spending_from(title, n, paths, &where_)
         };
         self.plane_notices.push(text);
     }
@@ -1488,7 +1486,7 @@ impl CreateModel {
         match kind {
             K::PrimaryHeir | K::SecondaryHeir => {
                 if n != 1 {
-                    return Some("Tick one person, an heir.".to_owned());
+                    return Some(refugium_words::create::TICK_ONE_PERSON_AN_HEIR.to_owned());
                 }
                 let one = pk.ticked[0];
                 if self.people.has(one, Role::Heir) {
@@ -1496,18 +1494,20 @@ impl CreateModel {
                 }
                 let t = self.people.title(one);
                 Some(if self.people.has(one, Role::Creator) {
-                    format!(
-                        "{t} is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2."
-                    )
+                    refugium_words::create::is_the_creator_who_cannot_also(&t)
                 } else {
-                    format!("{t} is not an heir: tick Heir for them at step 2.")
+                    refugium_words::create::is_not_an_heir_tick_heir(&t)
                 })
             }
-            K::Multisig => (n < 1).then(|| "Tick at least one person.".to_owned()),
-            K::Decaying => (n < 2).then(|| "Tick at least two people.".to_owned()),
+            K::Multisig => {
+                (n < 1).then(|| refugium_words::create::TICK_AT_LEAST_ONE_PERSON.to_owned())
+            }
+            K::Decaying => {
+                (n < 2).then(|| refugium_words::create::TICK_AT_LEAST_TWO_PEOPLE.to_owned())
+            }
             K::Emergency => {
                 let ok = n == 1 && self.people.has(pk.ticked[0], Role::Creator);
-                (!ok).then(|| format!("For you alone: tick only {creator_title}."))
+                (!ok).then(|| refugium_words::create::for_you_alone_tick_only(&creator_title))
             }
         }
     }
@@ -1624,7 +1624,7 @@ impl CreateModel {
     /// The path's row: "Spending path <j>: <summary>".
     pub fn path_row(&self, p: menu::path::PathId) -> String {
         let j = self.plane.path_number(p).unwrap_or(0);
-        let summary = format!("Spending path {j}: {}", self.path_summary(p));
+        let summary = refugium_words::create::spending_path(self.path_summary(p), j);
         match self.root_custody(p) {
             Some(custody) => format!("{summary}. {custody}"),
             None => summary,
@@ -1658,22 +1658,21 @@ impl CreateModel {
             .into_iter()
             .find(|p| self.people.has(*p, Role::Creator))
             .map(|p| self.people.title(p))
-            .unwrap_or_else(|| "the creator".to_owned());
+            .unwrap_or_else(|| refugium_words::create::THE_CREATOR.to_owned());
         let extra = |threshold: u32| match threshold.saturating_sub(count) {
-            0 => "the root alone meets the threshold".to_owned(),
-            1 => "one additional signature is needed".to_owned(),
-            n => format!("{n} additional signatures are needed"),
+            0 => refugium_words::create::THE_ROOT_ALONE_MEETS_THE_THRESHOLD.to_owned(),
+            1 => refugium_words::create::ONE_ADDITIONAL_SIGNATURE_IS_NEEDED.to_owned(),
+            n => refugium_words::create::additional_signatures_are_needed(n),
         };
-        let mut note = format!(
-            "With the applicable root and child passphrases, root 1 ({holder}) can sign for {}. Once this path opens, {}.",
+        let mut note = refugium_words::create::with_the_applicable_root_and_child(
             grown.join(", "),
-            extra(path.keys())
+            extra(path.keys()),
+            &holder,
         );
         if path.kind() == menu::path::PathKind::Decaying {
-            note.push_str(&format!(
-                " After the decay wait, {}.",
-                extra(path.keys_after())
-            ));
+            note.push_str(&refugium_words::create::after_the_decay_wait(extra(
+                path.keys_after(),
+            )));
         }
         Some(note)
     }
@@ -1710,7 +1709,7 @@ impl CreateModel {
         text: &str,
     ) -> Result<(), &'static str> {
         if self.editor != Some(p) {
-            return Err("Reopen the path editor.");
+            return Err(refugium_words::create::REOPEN_THE_PATH_EDITOR);
         }
         let path = self
             .plane
@@ -1719,11 +1718,11 @@ impl CreateModel {
             .filter(|r| r.catalog.is_some())
             .flat_map(|r| &mut r.paths)
             .find(|path| path.id == p)
-            .ok_or("Unknown catalog path.")?;
+            .ok_or(refugium_words::create::UNKNOWN_CATALOG_PATH)?;
         let value = text
             .trim()
             .parse::<u32>()
-            .map_err(|_| "Enter a whole number.")?;
+            .map_err(|_| refugium_words::create::ENTER_A_WHOLE_NUMBER)?;
         if path.catalog_field().1 != value {
             path.apply_catalog_value(value)?;
             self.plane_changed();
@@ -1753,7 +1752,7 @@ impl CreateModel {
             .into_iter()
             .map(|i| self.people.title(i))
             .collect();
-        format!("People: {}", menu::path::join_names(&names))
+        refugium_words::create::people_2(menu::path::join_names(&names))
     }
 
     /// Keys needed (at first): its stepper range, when it has one.
@@ -1920,10 +1919,14 @@ impl CreateModel {
     /// row is the Creator (step 3 cannot be reached then).
     pub fn offer_label(&self, offer: menu::Offer) -> Option<String> {
         Some(match offer {
-            menu::Offer::Everyday => format!("Add: {} alone, any time", self.creator_title()?),
-            menu::Offer::M1 => format!("Add: {} alone after a wait", self.creator_title()?),
-            menu::Offer::M2 => format!("Add: {} in a multisig", self.creator_title()?),
-            menu::Offer::M3 => "Add: a multisig with a wait".to_owned(),
+            menu::Offer::Everyday => {
+                refugium_words::create::add_alone_any_time(&self.creator_title()?)
+            }
+            menu::Offer::M1 => {
+                refugium_words::create::add_alone_after_a_wait(&self.creator_title()?)
+            }
+            menu::Offer::M2 => refugium_words::create::add_in_a_multisig(&self.creator_title()?),
+            menu::Offer::M3 => refugium_words::create::ADD_A_MULTISIG_WITH_A_WAIT.to_owned(),
         })
     }
 
@@ -2048,7 +2051,7 @@ impl CreateModel {
 
     /// What "Remove refuge" is spoken as.
     pub fn remove_refuge_spoken(&self, id: menu::RefugeId) -> String {
-        format!("Remove {}", self.plane.name(id))
+        refugium_words::create::remove_2(self.plane.name(id))
     }
     // G3C-END
 
@@ -2088,9 +2091,9 @@ impl CreateModel {
             return Some(W2_S_05.to_owned());
         }
         let other = self.letters.other_with(s, l)?;
-        Some(format!(
-            "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a Refugium never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
-            menu::seeds::title(&self.people, &self.plane, other)
+        Some(refugium_words::create::is_already_s_letter_the_letter(
+            menu::seeds::title(&self.people, &self.plane, other),
+            l,
         ))
     }
 
@@ -2364,7 +2367,7 @@ impl CreateModel {
             items.extend(
                 unknown
                     .iter()
-                    .map(|t| format!("the block of {t}'s first word")),
+                    .map(refugium_words::create::the_block_of_s_first_word),
             );
             if !items.is_empty() {
                 warning = Some(w2_s_12(&join(items)));
@@ -2503,20 +2506,20 @@ impl CreateModel {
         }
         let mut parts: Vec<String> = Vec::new();
         if root > 0 {
-            parts.push("1 root plate".to_owned());
+            parts.push(refugium_words::create::W_1_ROOT_PLATE.to_owned());
         }
         if seeds > 0 {
-            parts.push(format!(
-                "{seeds} seed plate{}",
-                if seeds == 1 { "" } else { "s" }
+            parts.push(refugium_words::create::seed_plate(
+                if seeds == 1 { "" } else { "s" },
+                seeds,
             ));
         }
         if brought > 0 {
-            parts.push(format!("up to {brought} for brought seeds"));
+            parts.push(refugium_words::create::up_to_for_brought_seeds(brought));
         }
         let phone = usize::from(self.phone_plate_counts());
         if phone > 0 {
-            parts.push("1 phone wallet plate".to_owned());
+            parts.push(refugium_words::create::W_1_PHONE_WALLET_PLATE.to_owned());
         }
         let n = root + seeds + brought + phone;
         Some(PlatesSection {
@@ -2532,7 +2535,7 @@ impl CreateModel {
         }
         let l = self.letters.get(s)?;
         Some(menu::seedpage::SeedWords {
-            title: format!("{}’s backup label: Seed {l}", self.person_title(s.person)),
+            title: refugium_words::create::s_backup_label_seed(self.person_title(s.person), l),
             flip: "",
             lines: menu::seedpage::words_lines(l),
         })
@@ -3591,12 +3594,12 @@ impl CreateModel {
             enabled: self.step_open(before),
         });
         let next = |k: u8| BarButton {
-            label: format!("Continue to {}", title(k)),
+            label: refugium_words::create::continue_to_5(title(k)),
             opens: Some(k),
             enabled: self.step_open(k),
         };
         let mint = |gate: &Gate| BarButton {
-            label: "Mint".to_owned(),
+            label: refugium_words::create::MINT.to_owned(),
             opens: None,
             enabled: gate.enabled,
         };
@@ -3942,7 +3945,7 @@ impl CreateModel {
                     record: record.clone(),
                     record_spoken: record
                         .as_ref()
-                        .map(|_| format!("Copy the key record command for {name}")),
+                        .map(|_| refugium_words::create::copy_the_key_record_command_for(&name)),
                     record_lead: record.as_ref().map(|_| menu::seedpage::RLEAD),
                     record_remedy: record
                         .as_ref()
@@ -4115,9 +4118,9 @@ impl CreateModel {
         let seats = menu::derive::seats(&self.people, &self.plane);
         for (i, sd) in seats.seats.iter().enumerate() {
             if sd.is_emergency() {
-                s.push_str(&format!(
-                    "; @{i} is {}'s emergency key",
-                    self.people.title(sd.person)
+                s.push_str(&refugium_words::create::is_s_emergency_key(
+                    self.people.title(sd.person),
+                    i,
                 ));
             }
         }
@@ -4474,9 +4477,11 @@ impl CreateModel {
             copy.extend(card_lines.iter().map(|l| l.text.clone()));
         }
         copy.extend(rows.iter().map(|r| {
-            format!(
-                "{}: seed {}; held by {}; key record {}",
-                r.seat, r.seed, r.held_by, r.key_record
+            refugium_words::create::seed_held_by_key_record(
+                &r.seat,
+                &r.seed,
+                &r.held_by,
+                &r.key_record,
             )
         }));
         copy.extend(heirs.iter().cloned());
@@ -4856,10 +4861,10 @@ impl CreateModel {
                     && seats.contains(&arg.seat)
                     && !arg.former
                 {
-                    card.notes.push(format!(
-                        "Wallet recovery, seat @{}: `--seat-check {check}`",
-                        arg.seat
-                    ));
+                    card.notes
+                        .push(refugium_words::create::wallet_recovery_seat_seat_check(
+                            arg.seat, check,
+                        ));
                 }
             }
         }

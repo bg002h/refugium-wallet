@@ -215,3 +215,19 @@ pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
         .iter()
         .fold(text.to_owned(), |t, (k, v)| t.replace(k, v))
 }
+
+// Words of refugium-view `wizard/step.rs` (Studio P0, B-18).
+pub const SETUP_2: &str = "Setup";
+pub const PEOPLE_AND_ROLES: &str = "People and roles";
+pub const SEEDS_AND_KEYS: &str = "Seeds and keys";
+pub const CHECK_AND_MINT: &str = "Check and mint";
+pub const PLATE_PLAN: &str = "Plate plan";
+pub const ENGRAVE: &str = "Engrave";
+pub const CLOSING_SITTING: &str = "Closing sitting";
+pub const REGISTER_SIGNERS: &str = "Register signers";
+pub const FIRST_ADDRESS: &str = "First address";
+pub const ADVANCED: &str = "Advanced";
+pub const MANUAL: &str = "Manual";
+
+// Words of refugium-view `wizard/view.rs` (Studio P0, B-18).
+pub const SIGNER_2: &str = "Signer";

@@ -13,14 +13,14 @@ pub const TITLE_SEP: &str = " · ";
 /// A lone key on the lead path.
 pub const LEAD_ONE: &str = "Owner";
 /// A lead path with no key.
-pub const NO_KEY: &str = "No key";
+pub const NO_KEY: &str = refugium_words::balance::NO_KEY_2;
 /// A later one-key path whose holder is known to be an heir (roles known).
 pub const HEIR: &str = "heir";
 /// A later one-key path whose holder is not known: an heir or the creator's
 /// emergency key.
-pub const ONE_KEY: &str = "heir or emergency key";
+pub const ONE_KEY: &str = refugium_words::balance::HEIR_OR_EMERGENCY_KEY;
 /// A later path with no key.
-pub const NO_KEY_PATH: &str = "a path with no key";
+pub const NO_KEY_PATH: &str = refugium_words::balance::NO_KEY_PATH;
 /// The counts spelled in words, by number (a count above nine is digits).
 pub const COUNT_WORDS: [&str; 10] = [
     "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
@@ -81,7 +81,7 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
                     LockKind::Blocks => mr_codec::hot::blocks_wait_text(i128::from(l.value)),
                     _ => mr_codec::hot::days_text(wait_seconds(l.kind, l.value)),
                 };
-                lead.push_str(&format!(", wait {wait}"));
+                lead.push_str(&refugium_words::balance::wait_2(&wait));
             }
         } else if n == 1 {
             one_key += 1;
@@ -102,7 +102,7 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
             if roles_known {
                 ""
             } else {
-                " or emergency keys"
+                refugium_words::balance::OR_EMERGENCY_KEYS
             }
         ));
     }

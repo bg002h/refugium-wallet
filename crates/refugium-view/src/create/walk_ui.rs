@@ -82,7 +82,7 @@ impl WalkUi {
         };
         if let Some(s) = self.seed_screen(w) {
             return WalkView {
-                title: "Signing devices".to_owned(),
+                title: refugium_words::create::SIGNING_DEVICES.to_owned(),
                 text: with_notice(w.seed_instruction(s)),
                 rows: Vec::new(),
                 buttons: w.seed_buttons(s),
@@ -103,7 +103,7 @@ impl WalkUi {
                 }
             }
             Screen::Devices => WalkView {
-                title: "Signing devices".to_owned(),
+                title: refugium_words::create::SIGNING_DEVICES_2.to_owned(),
                 text: with_notice(w.devices_intro()),
                 rows: w
                     .device_rows()
@@ -133,7 +133,7 @@ impl WalkUi {
                         .collect();
                     rows.push(WalkRowView {
                         text: p.none_label,
-                        buttons: vec!["None of these".to_owned()],
+                        buttons: vec![refugium_words::create::NONE_OF_THESE.to_owned()],
                     });
                     WalkView {
                         more: String::new(),
@@ -169,7 +169,7 @@ impl WalkUi {
                 WalkView {
                     more: String::new(),
                     command: String::new(),
-                    title: "Finish".to_owned(),
+                    title: refugium_words::create::FINISH.to_owned(),
                     text: with_notice(f.ready_note),
                     rows: Vec::new(),
                     buttons: vec![f.button],

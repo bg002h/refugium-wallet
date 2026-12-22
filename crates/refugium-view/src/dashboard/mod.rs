@@ -61,11 +61,11 @@ impl EpochStatus {
     /// The tag's text, verbatim from UI §7.
     pub fn label(self) -> &'static str {
         match self {
-            EpochStatus::Empty => "Empty",
-            EpochStatus::Funded => "Funded",
-            EpochStatus::RefreshSoon => "Refresh soon",
-            EpochStatus::MoveSoon => "Move soon",
-            EpochStatus::Open => "Open",
+            EpochStatus::Empty => refugium_words::dashboard::EMPTY_3,
+            EpochStatus::Funded => refugium_words::dashboard::FUNDED,
+            EpochStatus::RefreshSoon => refugium_words::dashboard::REFRESH_SOON,
+            EpochStatus::MoveSoon => refugium_words::dashboard::MOVE_SOON,
+            EpochStatus::Open => refugium_words::dashboard::OPEN_3,
         }
     }
 
@@ -261,13 +261,13 @@ impl WayOut {
     pub fn label(self) -> &'static str {
         match self {
             // Pending U0 ("consent now" is the spec's; "(Advanced)" says where).
-            WayOut::ConsentNow => "Consent now (Advanced)",
+            WayOut::ConsentNow => refugium_words::dashboard::CONSENT_NOW_ADVANCED,
             // Pending U0.
-            WayOut::LongestLead => "Use the longest lead",
+            WayOut::LongestLead => refugium_words::dashboard::USE_THE_LONGEST_LEAD,
             // Verbatim (§8.2).
             WayOut::MoveToNewSetup => texts::MOVE_TO_NEW_SETUP,
             // Pending U0.
-            WayOut::ReenterConsentLines => "Enter the consent lines again",
+            WayOut::ReenterConsentLines => refugium_words::dashboard::ENTER_THE_CONSENT_LINES_AGAIN,
         }
     }
 }
@@ -545,16 +545,22 @@ pub fn banner_text(a: &NextAction, unit: &str, dating: Dating) -> String {
             let amt = format::amount_with_unit(*sats, unit);
             let title = format::epoch_title(*epoch);
             match kind {
-                EpochActionKind::Refresh => format!(
-                    "{who} can spend {amt} in {title} from {}: refresh these coins before then.",
-                    format::when(*height, dating)
-                ),
-                EpochActionKind::Move => format!(
-                    "{who} can spend {amt} in {title} from {}: move these coins before then.",
-                    format::when(*height, dating)
+                EpochActionKind::Refresh => {
+                    refugium_words::dashboard::can_spend_in_from_refresh_these(
+                        format::when(*height, dating),
+                        who,
+                        &amt,
+                        &title,
+                    )
+                }
+                EpochActionKind::Move => refugium_words::dashboard::can_spend_in_from_move_these(
+                    format::when(*height, dating),
+                    who,
+                    &amt,
+                    &title,
                 ),
                 EpochActionKind::OpenNow => {
-                    format!("{who} can spend {amt} in {title} now: move these coins.")
+                    refugium_words::dashboard::can_spend_in_now_move_these(who, &amt, &title)
                 }
             }
         }
@@ -578,20 +584,20 @@ pub fn banner_text(a: &NextAction, unit: &str, dating: Dating) -> String {
 pub fn path_line(p: &PathData, dating: Dating) -> String {
     match &p.opening {
         // Pending U0: the quorum path's opening.
-        Opening::AnyTime => format!("{}: any time", p.who),
+        Opening::AnyTime => refugium_words::dashboard::any_time_2(&p.who),
         Opening::OpenRow => format!("{}: {}", p.who, format::open_row()),
         Opening::Absolute { height } => {
-            format!("{}: from {}", p.who, format::when(*height, dating))
+            refugium_words::dashboard::from_2(&p.who, format::when(*height, dating))
         }
         Opening::Relative { blocks, earliest } => {
             let wait = format::wait_text(*blocks);
             match earliest {
-                Some(h) => format!(
-                    "{}: {wait} after each deposit, earliest {}",
-                    p.who,
-                    format::when(*h, dating)
+                Some(h) => refugium_words::dashboard::after_each_deposit_earliest(
+                    &p.who,
+                    format::when(*h, dating),
+                    &wait,
                 ),
-                None => format!("{}: {wait} after each deposit", p.who),
+                None => refugium_words::dashboard::after_each_deposit_5(&p.who, &wait),
             }
         }
     }
@@ -1191,12 +1197,12 @@ fn epoch_view(e: &EpochData, largest: Sats, d: &DashboardData) -> EpochView {
     }
     a11y.push_str(", ");
     a11y.push_str(if e.sats == Some(0) {
-        "no coins"
+        refugium_words::dashboard::NO_COINS_2
     } else {
         &amount
     });
     if !height.is_empty() {
-        a11y.push_str(", opens ");
+        a11y.push_str(refugium_words::dashboard::OPENS_2);
         a11y.push_str(&height);
         if !date.is_empty() {
             a11y.push_str(", ");

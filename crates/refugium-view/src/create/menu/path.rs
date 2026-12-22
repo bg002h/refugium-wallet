@@ -15,34 +15,30 @@ pub const LAST_DATE_DAYS: i64 = 24_855;
 pub const NB_MAX_BLOCKS: u64 = 525_600;
 
 /// The picker's title (S4-5).
-pub const PICKER_TITLE: &str = "Who can sign this path?";
+pub const PICKER_TITLE: &str = refugium_words::create::WHO_CAN_SIGN_THIS_PATH;
 
 /// The picker's hint while a row holds only the Executor role (S4-5).
-pub const PICKER_EXECUTOR_HINT: &str =
-    "A person who is only an executor keeps no seed, so they are not listed.";
+pub const PICKER_EXECUTOR_HINT: &str = refugium_words::create::A_PERSON_WHO_IS_ONLY_AN;
 
 /// Why "Add this path" is disabled (S4-5).
-pub const PICKER_ADD_REASON: &str = "Tick who signs, then pick a kind of path.";
+pub const PICKER_ADD_REASON: &str = refugium_words::create::TICK_WHO_SIGNS_THEN_PICK_A;
 
 /// The editor's note under "People:" (S4-5).
-pub const EDITOR_PEOPLE_HINT: &str = "To change who signs, remove this path and add it again.";
+pub const EDITOR_PEOPLE_HINT: &str = refugium_words::create::TO_CHANGE_WHO_SIGNS_REMOVE_THIS;
 
 /// The hint under a Secondary heir's always-ticked Not before (S4-5).
-pub const NB_LOCKED_HINT: &str = "A secondary heir's path always has a Not before.";
+pub const NB_LOCKED_HINT: &str = refugium_words::create::A_SECONDARY_HEIRS_PATH_ALWAYS_HAS;
 
-const WAIT_HINT_DAYS: &str =
-    "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days.";
-const NB_DATE_HINT: &str =
-    "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit.";
-const WAIT_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 65,535.";
-const WAIT_DAYS_REFUSAL: &str = "Enter a whole number of days from 1 to 388.";
-const NB_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 525,600.";
-const NB_BLOCKS_REFUSAL_SECONDARY: &str = "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint.";
-const NB_DATE_REFUSAL: &str =
-    "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+const WAIT_HINT_DAYS: &str = refugium_words::create::WAIT_HINT_DAYS;
+const NB_DATE_HINT: &str = refugium_words::create::NB_DATE_HINT;
+const WAIT_BLOCKS_REFUSAL: &str = refugium_words::create::WAIT_BLOCKS_REFUSAL;
+const WAIT_DAYS_REFUSAL: &str = refugium_words::create::WAIT_DAYS_REFUSAL;
+const NB_BLOCKS_REFUSAL: &str = refugium_words::create::NB_BLOCKS_REFUSAL;
+const NB_BLOCKS_REFUSAL_SECONDARY: &str = refugium_words::create::NB_BLOCKS_REFUSAL_SECONDARY;
+const NB_DATE_REFUSAL: &str = refugium_words::create::NB_DATE_REFUSAL;
 /// The sentence the Blocks after Mint hint adds under 4,800 blocks (§PM-13 A4).
-const NB_LOW_BLOCKS_HINT: &str = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
-const NB_DATE_REFUSAL_SECONDARY: &str = "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint.";
+const NB_LOW_BLOCKS_HINT: &str = refugium_words::create::NB_LOW_BLOCKS_HINT;
+const NB_DATE_REFUSAL_SECONDARY: &str = refugium_words::create::NB_DATE_REFUSAL_SECONDARY;
 
 /// A path's id (stable while it exists, unique on the card).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -76,32 +72,22 @@ impl PathKind {
     /// The pill's label, also the summary's `<type>`.
     pub fn label(self) -> &'static str {
         match self {
-            PathKind::PrimaryHeir => "Primary heir",
-            PathKind::SecondaryHeir => "Secondary heir",
-            PathKind::Multisig => "Multisig",
-            PathKind::Decaying => "Decaying multisig",
-            PathKind::Emergency => "Emergency key",
+            PathKind::PrimaryHeir => refugium_words::create::PRIMARY_HEIR,
+            PathKind::SecondaryHeir => refugium_words::create::SECONDARY_HEIR,
+            PathKind::Multisig => refugium_words::create::MULTISIG,
+            PathKind::Decaying => refugium_words::create::DECAYING_MULTISIG,
+            PathKind::Emergency => refugium_words::create::EMERGENCY_KEY,
         }
     }
 
     /// The type's info text (S4-5, body role).
     pub fn info(self) -> &'static str {
         match self {
-            PathKind::PrimaryHeir => {
-                "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again."
-            }
-            PathKind::SecondaryHeir => {
-                "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this Refugium, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later."
-            }
-            PathKind::Multisig => {
-                "These people sign together: the path needs as many of their keys as you choose. With one person, it is that person alone."
-            }
-            PathKind::Decaying => {
-                "These people sign together, and once a coin has waited, fewer of their keys are needed."
-            }
-            PathKind::Emergency => {
-                "A second key of yours, made from its own seed and kept apart from your main seed (some call it zenHodl). By default it can spend alone once each coin has waited 61,215 blocks (about 382 days), 4,320 blocks (about 27 days) less than a secondary heir's wait, so you can still move your coins if your main seed is lost."
-            }
+            PathKind::PrimaryHeir => refugium_words::create::A_PRIMARY_HEIR_OFTEN_A_SPOUSE,
+            PathKind::SecondaryHeir => refugium_words::create::A_SECONDARY_HEIR_CAN_SPEND_ALONE,
+            PathKind::Multisig => refugium_words::create::THESE_PEOPLE_SIGN_TOGETHER_THE_PATH,
+            PathKind::Decaying => refugium_words::create::THESE_PEOPLE_SIGN_TOGETHER_AND_ONCE,
+            PathKind::Emergency => refugium_words::create::A_SECOND_KEY_OF_YOURS_MADE,
         }
     }
 }
@@ -347,14 +333,14 @@ impl Path {
     pub(crate) fn catalog_field(&self) -> (&'static str, u32) {
         if self.catalog_deadline {
             (
-                "Earliest spending block at Origin",
+                refugium_words::create::EARLIEST_SPENDING_BLOCK_AT_ORIGIN,
                 self.nb.parse().unwrap_or_default(),
             )
         } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
-            ("Required signatures", self.keys)
+            (refugium_words::create::REQUIRED_SIGNATURES, self.keys)
         } else {
             (
-                "Wait after each deposit (blocks)",
+                refugium_words::create::WAIT_AFTER_EACH_DEPOSIT_BLOCKS,
                 self.wait.parse().unwrap_or_default(),
             )
         }
@@ -363,19 +349,17 @@ impl Path {
     pub(crate) fn apply_catalog_value(&mut self, value: u32) -> Result<(), &'static str> {
         if self.catalog_deadline {
             if !(1..500_000_000).contains(&value) {
-                return Err("Enter an absolute block height from 1 to 499999999.");
+                return Err(refugium_words::create::ENTER_AN_ABSOLUTE_BLOCK_HEIGHT_FROM);
             }
             self.nb = value.to_string();
         } else if self.kind == PathKind::Multisig && self.people.len() > 1 {
             if value == 0 || value as usize > self.people.len() {
-                return Err("Choose a threshold between one and the number of signers.");
+                return Err(refugium_words::create::CHOOSE_A_THRESHOLD_BETWEEN_ONE_AND);
             }
             self.keys = value;
         } else {
             if value > 65_535 || (value == 0 && self.kind != PathKind::Multisig) {
-                return Err(
-                    "Enter a deposit wait of 1 to 65535 blocks (0 is allowed for the owner).",
-                );
+                return Err(refugium_words::create::ENTER_A_DEPOSIT_WAIT_OF_1);
             }
             self.wait_on = value != 0;
             self.wait = if self.wait_on {
@@ -582,20 +566,18 @@ impl Path {
             Field::DecayWait | Field::Wait => match self.unit {
                 Unit::Blocks => {
                     let b = parse_whole(self.field_text(f)).unwrap_or(0);
-                    format!(
-                        "About {} after each deposit or refresh.",
-                        wait_text(u32::try_from(b).unwrap_or(u32::MAX))
-                    )
+                    refugium_words::create::about_after_each_deposit_or_refresh(wait_text(
+                        u32::try_from(b).unwrap_or(u32::MAX),
+                    ))
                 }
                 Unit::Days => WAIT_HINT_DAYS.to_owned(),
             },
             Field::NotBefore => match self.nb_mode {
                 NbMode::Blocks => {
                     let o = parse_whole(&self.nb).unwrap_or(0);
-                    let about = format!(
-                        "About {} after Mint.",
-                        wait_text(u32::try_from(o).unwrap_or(u32::MAX))
-                    );
+                    let about = refugium_words::create::about_after_mint(wait_text(
+                        u32::try_from(o).unwrap_or(u32::MAX),
+                    ));
                     if o < 4_800 {
                         format!("{about} {NB_LOW_BLOCKS_HINT}")
                     } else {
@@ -707,7 +689,9 @@ impl Path {
 
     fn nb_phrase(&self, now: u64) -> Option<String> {
         if self.catalog_deadline {
-            return Some(format!("block {} at Origin", commas(self.nb.parse().ok()?)));
+            return Some(refugium_words::create::block_at_origin(commas(
+                self.nb.parse().ok()?,
+            )));
         }
         if !self.nb_on || self.nb_refusal(now).is_some() {
             return None;
@@ -715,10 +699,9 @@ impl Path {
         Some(match self.nb_mode {
             NbMode::Blocks => {
                 let o = parse_whole(&self.nb).unwrap_or(0);
-                format!(
-                    "{} {} after Mint",
+                refugium_words::create::after_mint_2(
                     commas(o),
-                    if o == 1 { "block" } else { "blocks" }
+                    if o == 1 { "block" } else { "blocks" },
                 )
             }
             NbMode::Date => format!("{} (UTC)", self.nb),
@@ -731,13 +714,13 @@ impl Path {
         let names: Vec<String> = self.people.iter().map(|p| title(*p)).collect();
         let wait = self
             .wait_value(Field::Wait, now)
-            .map(|v| format!("{} after each deposit", self.wait_phrase(v)));
+            .map(|v| refugium_words::create::after_each_deposit_4(self.wait_phrase(v)));
         let nb = self.nb_phrase(now).map(|nb| format!("from {nb}"));
         let when = match (nb, wait) {
             (None, None) => "any time".to_owned(),
             (None, Some(w)) => w,
             (Some(n), None) => n,
-            (Some(n), Some(w)) => format!("{n}, and {w}"),
+            (Some(n), Some(w)) => refugium_words::create::and_2(&n, &w),
         };
         let label = self.kind.label();
         if self.kind == PathKind::Decaying {
@@ -746,19 +729,21 @@ impl Path {
             let tail = match d {
                 Some(d) => {
                     let w1 = w0.map_or(d, |a| a.max(d));
-                    format!("once a coin has waited {}", self.wait_phrase(w1))
+                    refugium_words::create::once_a_coin_has_waited(self.wait_phrase(w1))
                 }
-                None => "after the wait".to_owned(),
+                None => refugium_words::create::AFTER_THE_WAIT.to_owned(),
             };
-            return format!(
-                "{label}: {} of {} {when}, then {} of them {tail}",
+            return refugium_words::create::of_then_of_them(
                 self.keys,
                 join_names(&names),
-                self.keys_after
+                self.keys_after,
+                label,
+                &when,
+                &tail,
             );
         }
         let who = match (self.kind, names.as_slice()) {
-            (PathKind::Emergency, [one]) => format!("{one}'s emergency key alone"),
+            (PathKind::Emergency, [one]) => refugium_words::create::s_emergency_key_alone(one),
             (_, [one]) => format!("{one} alone"),
             _ if self.keys as usize >= names.len() => format!("{} together", join_names(&names)),
             _ => format!("{} of {}", self.keys, join_names(&names)),

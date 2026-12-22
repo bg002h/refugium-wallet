@@ -430,9 +430,9 @@ impl Reading {
             .map(|p| p.text.as_str())
             .collect::<Vec<_>>();
         if paths.is_empty() {
-            return "Opening time unavailable".to_owned();
+            return refugium_words::wallet::OPENING_TIME_UNAVAILABLE.to_owned();
         }
-        format!("Heir spending conditions: {}", paths.join(" or "))
+        refugium_words::wallet::heir_spending_conditions(paths.join(" or "))
     }
 
     /// The open height of a coin first confirmed at height `h` (SP-2 A coin's opening): each heir

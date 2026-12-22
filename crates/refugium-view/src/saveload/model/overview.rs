@@ -247,7 +247,10 @@ impl SaveSession {
                 delete_reason: None,
             };
             return Some(OverviewView {
-                title: fill(t::FH_02, &[("file name", &self.file_name)]),
+                title: fill(
+                    t::FH_02,
+                    &[(refugium_words::saveload::FILE_NAME_11, &self.file_name)],
+                ),
                 minted: true,
                 refugium_title: t::FH_03,
                 refugium_line: q.refugium_line.clone(),
@@ -283,7 +286,10 @@ impl SaveSession {
             .collect();
         let add_reason = create.add_gate().map(str::to_owned);
         Some(OverviewView {
-            title: fill(t::FH_01, &[("file name", &self.file_name)]),
+            title: fill(
+                t::FH_01,
+                &[(refugium_words::saveload::FILE_NAME_12, &self.file_name)],
+            ),
             minted: false,
             refugium_title: t::FH_03,
             refugium_line: create.refugium_line(),
@@ -359,7 +365,7 @@ impl SaveSession {
         }
         let target = match self.focus {
             Focus::Refuge(id) => create.refuge_name(id),
-            Focus::Refugium => "the Refugium itself".to_owned(),
+            Focus::Refugium => refugium_words::saveload::THE_REFUGIUM_ITSELF.to_owned(),
             _ => return None,
         };
         Some(if self.target_saved {
@@ -389,7 +395,7 @@ impl SaveSession {
         let target = match self.focus {
             Focus::Refuge(r) if r == id => return None,
             Focus::Refuge(r) => create.refuge_name(r),
-            Focus::Refugium => "the Refugium itself".to_owned(),
+            Focus::Refugium => refugium_words::saveload::THE_REFUGIUM_ITSELF_2.to_owned(),
             _ => return None,
         };
         Some(fill(
@@ -535,7 +541,13 @@ impl SaveSession {
             return None;
         }
         let name = create.refuge_name(id);
-        let mut question = fill(t::FH_17, &[("name", &name), ("file name", &self.file_name)]);
+        let mut question = fill(
+            t::FH_17,
+            &[
+                ("name", &name),
+                (refugium_words::saveload::FILE_NAME_13, &self.file_name),
+            ],
+        );
         // A Delete that clears another refuge's key record says so before it runs.
         if let Some(names) = create.delete_clears_seats(id) {
             question.push(' ');

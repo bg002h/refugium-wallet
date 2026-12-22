@@ -43,7 +43,9 @@ impl CreateModel {
             let kit = groups
                 .iter()
                 .find(|g| g.kit == r.owner)
-                .map_or("Separate backup", |g| g.title.as_str());
+                .map_or(refugium_words::create::SEPARATE_BACKUP, |g| {
+                    g.title.as_str()
+                });
             items.push((kit.to_owned(), r.title, r.name));
         }
         if self.secret_backups_only() {
@@ -58,7 +60,7 @@ impl CreateModel {
                 for (i, s) in row.strings.into_iter().enumerate() {
                     items.push((
                         g.title.clone(),
-                        format!("{} · part {} of {count}", row.title, i + 1),
+                        refugium_words::create::part_of_2(&row.title, i + 1, count),
                         s,
                     ));
                 }
@@ -81,9 +83,9 @@ impl CreateModel {
     }
 
     pub(super) fn write_inventory(&self, closing: &Path) -> io::Result<()> {
-        let bytes = self
-            .inventory_bytes()
-            .ok_or_else(|| io::Error::other("Could not build the kit inventory"))?;
+        let bytes = self.inventory_bytes().ok_or_else(|| {
+            io::Error::other(refugium_words::create::COULD_NOT_BUILD_THE_KIT_INVENTORY)
+        })?;
         let mut tmp = tempfile::NamedTempFile::new_in(closing.parent().unwrap_or(Path::new(".")))?;
         use io::Write;
         tmp.write_all(&bytes)?;
@@ -106,10 +108,10 @@ impl CreateModel {
             .hot
             .backup_binding
             .as_ref()
-            .ok_or_else(|| io::Error::other("Missing mint binding"))?;
+            .ok_or_else(|| io::Error::other(refugium_words::create::MISSING_MINT_BINDING))?;
         let cards = self
             .kit_step(false)
-            .ok_or_else(|| io::Error::other("Missing minted kits"))?
+            .ok_or_else(|| io::Error::other(refugium_words::create::MISSING_MINTED_KITS))?
             .cards;
         let seeds = self.seed_rows();
         let mut kits = Vec::new();
@@ -119,9 +121,9 @@ impl CreateModel {
                 "helper" => "executor",
                 r => r,
             };
-            let public = self
-                .public_kit(i)
-                .ok_or_else(|| io::Error::other("Missing holder's public kit"))?;
+            let public = self.public_kit(i).ok_or_else(|| {
+                io::Error::other(refugium_words::create::MISSING_HOLDERS_PUBLIC_KIT)
+            })?;
             let values: Vec<_> = public
                 .records
                 .into_iter()
@@ -263,7 +265,7 @@ impl CreateModel {
         let Some((_, mode, checks, clear, attested)) = self.current_backup_report() else {
             return Vec::new();
         };
-        let mut lines = vec![format!("Selected backups · {mode}")];
+        let mut lines = vec![refugium_words::create::selected_backups(mode)];
         for (((kit, label, _), (paper, steel)), word) in self
             .backup_inventory()
             .unwrap_or_default()
@@ -273,23 +275,24 @@ impl CreateModel {
         {
             let status = |medium: &str, done: bool| {
                 if mode != medium && mode != "both" {
-                    "not requested"
+                    refugium_words::create::NOT_REQUESTED
                 } else if done {
                     "verified"
                 } else if *word {
-                    "confirmed by its holder, not checked"
+                    refugium_words::create::CONFIRMED_BY_ITS_HOLDER_NOT_CHECKED
                 } else {
                     "pending"
                 }
             };
-            lines.push(format!(
-                "{kit} · {label} — Paper {} · Steel {}",
+            lines.push(refugium_words::create::paper_steel(
                 status("paper", *paper),
-                status("steel", *steel)
+                status("steel", *steel),
+                &kit,
+                &label,
             ));
         }
         if !clear {
-            lines.push("SeedHammer payload still needs attention.".into());
+            lines.push(refugium_words::create::SEEDHAMMER_PAYLOAD_STILL_NEEDS_ATTENTION.into());
         }
         lines
     }

@@ -327,3 +327,71 @@ pub const FH_29: &str = "All checks pass. This Refugium is minted; its cards are
 
 /// The save line after a save inside a target (D6, "Saved"): decided by the builder.
 pub const FH_SAVED: &str = "Saved";
+
+// Words of refugium-view `saveload/file.rs` (Studio P0, B-18).
+pub const KEY_LENGTH: &str = "key length";
+
+// Words of refugium-view `saveload/format.rs` (Studio P0, B-18).
+pub const RECORD_2: &str = "Record";
+
+// Words of refugium-view `saveload/items.rs` (Studio P0, B-18).
+pub const Y_M_D_H_M: &str = "%Y-%m-%d %H:%M";
+pub fn last_saved_2(p1: impl std::fmt::Display) -> String {
+    format!("Last saved {}", p1)
+}
+pub const CREATE_DRAFT: &str = "Create draft";
+pub fn step_2(n: impl std::fmt::Display, title: impl std::fmt::Display) -> String {
+    format!("Step {n}: {title}")
+}
+pub const RESTORE_DRAFT: &str = "Restore draft";
+pub fn step_3(n: impl std::fmt::Display, title: impl std::fmt::Display) -> String {
+    format!("Step {n}: {title}")
+}
+pub const FINISHED_REFUGIUM: &str = "Finished Refugium";
+pub fn step_4(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("Step {}: {}", p1, p2)
+}
+pub const FINISHED_REFUGIUM_2: &str = "Finished Refugium";
+pub fn restore_started(started: impl std::fmt::Display) -> String {
+    format!("Restore, started {started}")
+}
+pub fn refugium_2(p1: impl std::fmt::Display) -> String {
+    format!("Refugium {}", p1)
+}
+pub const CREATE_DRAFT_2: &str = "Create draft";
+
+// Words of refugium-view `saveload/model.rs` (Studio P0, B-18).
+pub fn this_file_contains_work_open_a(network: impl std::fmt::Display) -> String {
+    format!(
+        "This file contains {network} work. Open a {network} window from Start, then open this file there."
+    )
+}
+pub const FILE_NAME_2: &str = "file name";
+pub const FILE_NAME_3: &str = "file name";
+pub const FILE_NAME_4: &str = "file name";
+pub const FILE_NAME_5: &str = "file name";
+pub const FILE_NAME_6: &str = "file name";
+pub const FILE_NAME_7: &str = "file name";
+pub const FILE_NAME_8: &str = "file name";
+pub fn continue_at(p1: impl std::fmt::Display) -> String {
+    format!("Continue at {}", p1)
+}
+pub const FILE_NAME_9: &str = "file name";
+pub const DASHBOARD_2: &str = "Dashboard";
+pub fn dashboard_2(stem: impl std::fmt::Display) -> String {
+    format!("Dashboard \u{b7} {stem}")
+}
+pub const FILE_NAME_10: &str = "file name";
+
+// Words of refugium-view `saveload/model/overview.rs` (Studio P0, B-18).
+pub const FILE_NAME_11: &str = "file name";
+pub const FILE_NAME_12: &str = "file name";
+pub const THE_REFUGIUM_ITSELF: &str = "the Refugium itself";
+pub const THE_REFUGIUM_ITSELF_2: &str = "the Refugium itself";
+pub const FILE_NAME_13: &str = "file name";
+
+// The message of a `panic!` of refugium-view `saveload/file.rs` (B-18).
+#[track_caller]
+pub fn the_os_random_source_failed(e: impl std::fmt::Display) -> ! {
+    panic!("the OS random source failed: {e}");
+}

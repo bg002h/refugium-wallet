@@ -152,7 +152,7 @@ fn write_temp(prefix: &str, bytes: &[u8]) -> Option<std::path::PathBuf> {
 
 /// Build my own: the shapes file could not be written, so `api::create` is not
 /// called (a request without it would be refused by mr for another reason).
-pub(crate) const SHAPES_FILE_TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
+pub(crate) const SHAPES_FILE_TEXT: &str = refugium_words::create::SHAPES_FILE_TEXT;
 
 /// The least seconds a Secondary heir path's Date may lie past the tip's time
 /// (455 days, plus the 65,535-unit older() granularity; U9, S4-9).
@@ -174,9 +174,7 @@ impl Inputs {
                 }
                 let date = p.after_value(tip.blocks, s.now)?;
                 if date < tip.mediantime.saturating_add(SECONDARY_DATE_GAP) {
-                    return Some(format!(
-                        "Spending path {} of {}: its date must be at least 456 days after the \
-                         current block's time. Pick a later date at step 3.",
+                    return Some(refugium_words::create::spending_path_of_its_date_must(
                         s.plane.path_number(id)?,
                         s.plane.name(r.id),
                     ));
@@ -227,11 +225,12 @@ impl Inputs {
                 let how = if least == 1 {
                     "after".to_owned()
                 } else {
-                    format!("at least {} blocks after", crate::create::menu::path::commas(least))
+                    refugium_words::create::at_least_blocks_after(
+                        crate::create::menu::path::commas(least),
+                    )
                 };
-                format!(
-                    "Spending path {number} of {name}: its earliest spending block {deadline} must be {how} the current block {}. Pick a later block.",
-                    tip.blocks
+                refugium_words::create::spending_path_of_its_earliest_spending(
+                    tip.blocks, number, &name, deadline, &how,
                 )
             })
     }
@@ -249,7 +248,7 @@ impl Inputs {
                 let gap = deadline - tip.blocks;
                 format!(
                     "warning: Spending path {number} of {name}: its earliest spending block {deadline} is only {gap} {} the current block {}, less than about a day (144 blocks). The heir could spend almost as soon as the wallet exists. Pick a later block unless that is what you mean.",
-                    if gap == 1 { "block after" } else { "blocks after" },
+                    if gap == 1 { refugium_words::create::BLOCK_AFTER } else { refugium_words::create::BLOCKS_AFTER },
                     tip.blocks
                 )
             })

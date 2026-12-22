@@ -783,14 +783,10 @@ impl OpenDialog {
                                 T14.to_owned()
                             }
                         },
-                        |network| {
-                            format!("This file contains {network} work. Open a {network} window from Start, then open this file there.")
-                        },
+                        refugium_words::saveload::this_file_contains_work_open_a,
                     ),
                     // An old finished setup is not continued: RF-G9b, and Open in Restore (DS-23).
-                    [row]
-                        if !forced && items::old_setup(file.body(), row.id) =>
-                    {
+                    [row] if !forced && items::old_setup(file.body(), row.id) => {
                         super::texts::RF_G9B.to_owned()
                     }
                     // One item opens directly (SL-9).
@@ -1165,7 +1161,10 @@ impl SaveSession {
             }
             return match &self.last_error {
                 Some(t) => SaveLine::Failed(t.clone()),
-                None => SaveLine::On(fill(T2, &[("file name", &self.file_name)])),
+                None => SaveLine::On(fill(
+                    T2,
+                    &[(refugium_words::saveload::FILE_NAME_2, &self.file_name)],
+                )),
             };
         }
         if let Some(t) = &self.latch {
@@ -1191,7 +1190,10 @@ impl SaveSession {
             return SaveLine::Failed(text);
         }
         if self.several && self.is_open() && self.last_error.is_none() && !self.close_failed {
-            return SaveLine::Failed(fill(T46, &[("file name", &self.file_name)]));
+            return SaveLine::Failed(fill(
+                T46,
+                &[(refugium_words::saveload::FILE_NAME_3, &self.file_name)],
+            ));
         }
         if let Some(line) = self.target_line(create) {
             return line;
@@ -1383,7 +1385,10 @@ impl SaveSession {
                 _ => return None,
             }
         };
-        Some(fill(text, &[("file name", &self.file_name)]))
+        Some(fill(
+            text,
+            &[(refugium_words::saveload::FILE_NAME_4, &self.file_name)],
+        ))
     }
 
     /// [`SaveSession::pending`] without the work the file cannot take.
@@ -1577,7 +1582,10 @@ impl SaveSession {
                 drop(file);
                 // SL-E28: a Delete's text asks for a Delete, not a save.
                 let changed = if deleting { T20B } else { T20 };
-                let text = fill(changed, &[("file name", &file_name_of(&path))]);
+                let text = fill(
+                    changed,
+                    &[(refugium_words::saveload::FILE_NAME_5, &file_name_of(&path))],
+                );
                 self.item = None;
                 self.last_error = None;
                 self.last_written = None;
@@ -1685,7 +1693,7 @@ impl SaveSession {
             None => (
                 fill(
                     if new { T42 } else { T32 },
-                    &[("file name", &self.file_name)],
+                    &[(refugium_words::saveload::FILE_NAME_6, &self.file_name)],
                 ),
                 true,
             ),
@@ -1781,7 +1789,12 @@ impl SaveSession {
 
     /// T41 above the list of a file that holds several items (FIX D8), while the list shows.
     pub fn list_intro(&self) -> Option<String> {
-        (self.several && self.list.is_some()).then(|| fill(T41, &[("file name", &self.file_name)]))
+        (self.several && self.list.is_some()).then(|| {
+            fill(
+                T41,
+                &[(refugium_words::saveload::FILE_NAME_7, &self.file_name)],
+            )
+        })
     }
 
     /// Whether the open file holds several items and is read only in this window (FIX D8).
@@ -1791,7 +1804,10 @@ impl SaveSession {
 
     /// T38, the Save as dialog's first line, filled with the open file's name.
     pub fn save_as_intro(&self) -> String {
-        fill(T38, &[("file name", &self.file_name)])
+        fill(
+            T38,
+            &[(refugium_words::saveload::FILE_NAME_8, &self.file_name)],
+        )
     }
 
     /// Leaving the start screen clears a closed list's T20.
@@ -1878,7 +1894,7 @@ impl SaveSession {
     /// for a preset, "Backup kits" for Build my own), while the question shows.
     pub fn reopen_continue_label(&self) -> Option<String> {
         let q = self.question.as_ref()?;
-        Some(format!("Continue at {}", q.cont.title))
+        Some(refugium_words::saveload::continue_at(q.cont.title))
     }
 
     /// The question's message line: T12 while Continue runs, T31 after it failed.
@@ -2556,7 +2572,10 @@ pub fn window_title(create: &CreateModel, restore: &RestoreModel, session: &Save
     if close_question_with(create, restore, session).is_some() {
         T47B.to_owned()
     } else if session.is_open() {
-        fill(T47A, &[("file name", &session.file_name)])
+        fill(
+            T47A,
+            &[(refugium_words::saveload::FILE_NAME_9, &session.file_name)],
+        )
     } else {
         T47C.to_owned()
     }
@@ -2566,13 +2585,13 @@ pub fn window_title(create: &CreateModel, restore: &RestoreModel, session: &Save
 /// without its extension; "Dashboard" alone with no file open.
 pub fn dashboard_eyebrow(session: &SaveSession) -> String {
     if !session.is_open() || session.file_name.is_empty() {
-        return "Dashboard".to_owned();
+        return refugium_words::saveload::DASHBOARD_2.to_owned();
     }
     let stem = Path::new(&session.file_name).file_stem().map_or_else(
         || session.file_name.clone(),
         |s| s.to_string_lossy().into_owned(),
     );
-    format!("Dashboard \u{b7} {stem}")
+    refugium_words::saveload::dashboard_2(&stem)
 }
 
 /// The file line (FIX D11): which file is open (T48a, T48b), then, when the close question
@@ -2581,7 +2600,10 @@ pub fn file_line(create: &CreateModel, restore: &RestoreModel, session: &SaveSes
     let mut parts: Vec<String> = Vec::new();
     if session.is_open() {
         let text = if session.several { T48B } else { T48A };
-        parts.push(fill(text, &[("file name", &session.file_name)]));
+        parts.push(fill(
+            text,
+            &[(refugium_words::saveload::FILE_NAME_10, &session.file_name)],
+        ));
     }
     if let Some(lost) = close_question_with(create, restore, session) {
         let text = match lost {

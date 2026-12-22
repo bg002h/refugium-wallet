@@ -80,17 +80,17 @@ fn closing_args(
 }
 
 /// The two radios of W2-H-01.
-pub const PHONE_NO: &str = "No";
+pub const PHONE_NO: &str = refugium_words::create::NO;
 /// The two radios of W2-H-01.
-pub const PHONE_YES: &str = "Yes";
+pub const PHONE_YES: &str = refugium_words::create::YES;
 /// The "Whose" select's label (§W2-12).
-pub const PHONE_WHOSE: &str = "Whose";
+pub const PHONE_WHOSE: &str = refugium_words::create::WHOSE;
 /// The "From which seed" select's label (§W2-12).
-pub const PHONE_FROM: &str = "From which seed";
+pub const PHONE_FROM: &str = refugium_words::create::FROM_WHICH_SEED;
 /// The "Words" select's label (§W2-12).
-pub const PHONE_WORDS: &str = "Words";
+pub const PHONE_WORDS: &str = refugium_words::create::WORDS;
 /// The one action of W2-H-03 and W2-H-07 (§W2-12, STOP-9).
-pub const HOT_DECLINE: &str = "Make the card without a phone wallet";
+pub const HOT_DECLINE: &str = refugium_words::create::HOT_DECLINE;
 
 /// The closing result's action (§W2-12).
 pub const CLOSING_READ: &str = "Read the closing result";
@@ -474,7 +474,7 @@ impl CreateModel {
             .take(2)
             .map(|w| w.chars().take(12).collect())
             .collect();
-        let device = format!("{}'s phone", words.join(" "))
+        let device = refugium_words::create::s_phone(words.join(" "))
             .trim_start_matches("'s ")
             .to_owned();
         Some(super::run::HotRequest {
@@ -517,7 +517,7 @@ impl CreateModel {
                 .into_iter()
                 .map(|(account, address)| AccountPick {
                     account,
-                    label: format!("BIP {account}: {address}"),
+                    label: refugium_words::create::bip_2(account, &address),
                     chosen: h.account == Some(account),
                 })
                 .collect()
@@ -526,10 +526,10 @@ impl CreateModel {
         };
         Some(SpendWatch {
             body: W2_W_01,
-            spend_label: "Spend from this computer",
+            spend_label: refugium_words::create::SPEND_FROM_THIS_COMPUTER,
             spend_enabled: false,
             spend_reason: W2_W_02,
-            watch_label: "Watch only; my phone spends",
+            watch_label: refugium_words::create::WATCH_ONLY_MY_PHONE_SPENDS,
             watch: h.watch,
             account_question: h.watch.then_some(W2_W_03),
             accounts,
@@ -576,7 +576,7 @@ impl CreateModel {
         }
         self.phone_addresses()
             .into_iter()
-            .map(|(account, address)| format!("BIP {account}: {address}"))
+            .map(|(account, address)| refugium_words::create::bip_3(account, &address))
             .collect()
     }
 
@@ -857,9 +857,8 @@ impl CreateModel {
         if self.backup_inventory().is_some()
             && let Err(e) = self.write_inventory(&path)
         {
-            self.sitting.closing.note = Some(format!(
-                "Physical kit inventory unavailable ({e}). Use the manual backup checks."
-            ));
+            self.sitting.closing.note =
+                Some(refugium_words::create::physical_kit_inventory_unavailable_use_the(&e));
         }
         let made = crate::saveload::file::private(
             std::fs::OpenOptions::new()

@@ -84,17 +84,17 @@ impl CreateModel {
             let (label, binding) = match row.kind_word {
                 "mr1" => {
                     records.push(PublicKitRecord {
-                        label: "Refugium card digest".into(),
+                        label: refugium_words::create::REFUGIUM_CARD_DIGEST.into(),
                         seat: None,
                         value: format!("card digest: {}", mint.digest),
                     });
-                    ("Refugium card".to_owned(), None)
+                    (refugium_words::create::REFUGIUM_CARD.to_owned(), None)
                 }
                 "mk1" => {
                     let seat = *key_seats.next()?;
                     seats.insert(seat);
                     (
-                        format!("Key {} · seat @{seat}", row.mark),
+                        refugium_words::create::key_seat(&row.mark, seat),
                         Some(seat.try_into().ok()?),
                     )
                 }
@@ -106,7 +106,7 @@ impl CreateModel {
             }
             for (i, value) in row.strings.into_iter().enumerate() {
                 records.push(PublicKitRecord {
-                    label: format!("{label} · part {} of {parts}", i + 1),
+                    label: refugium_words::create::part_of_3(i + 1, &label, parts),
                     seat: binding,
                     value,
                 });
@@ -139,7 +139,7 @@ fn append_seat_records(
             seats.insert(usize::from(binding.seat));
             own.insert(u32::from(binding.seat));
             records.push(PublicKitRecord {
-                label: format!("Public seat key @{}", binding.seat),
+                label: refugium_words::create::public_seat_key(binding.seat),
                 seat: None,
                 value: line.to_owned(),
             });
@@ -157,7 +157,7 @@ fn append_seat_records(
         let arg = mr_codec::seatcheck::parse(&value).ok()?;
         if !arg.former && seats.contains(&(arg.seat as usize)) {
             records.push(PublicKitRecord {
-                label: format!("Mint-issued seat check @{}", arg.seat),
+                label: refugium_words::create::mint_issued_seat_check(arg.seat),
                 seat: None,
                 value: format!("--seat-check {value}"),
             });

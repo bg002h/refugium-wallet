@@ -12,21 +12,21 @@ pub const INTRO: &str = crate::create::texts::W2_P_01;
 /// "Make each seed" and "Each seat's key", and W2's three new ones).
 pub mod heading {
     /// Section 1.
-    pub const LETTERS: &str = "Letters and key order";
+    pub const LETTERS: &str = refugium_words::create::LETTERS_AND_KEY_ORDER;
     /// Section 2.
-    pub const SEEDS: &str = "Your seeds";
+    pub const SEEDS: &str = refugium_words::create::YOUR_SEEDS;
     /// S5-6's section, shown only with a record seed.
-    pub const MAKE: &str = "Make each seed";
+    pub const MAKE: &str = refugium_words::create::MAKE_EACH_SEED;
     /// Section 3, shown when a seed is grown.
-    pub const ROOT: &str = "The root";
+    pub const ROOT: &str = refugium_words::create::THE_ROOT;
     /// Section 4, shown when a person can have a phone wallet (§W2-12).
-    pub const PHONE: &str = "Phone wallet";
+    pub const PHONE: &str = refugium_words::create::PHONE_WALLET;
     /// Section 5, shown with a sitting seed.
-    pub const PLATES: &str = "Plates";
+    pub const PLATES: &str = refugium_words::create::PLATES_2;
     /// Section 6, shown with a sitting seed.
-    pub const SITTING: &str = "The sitting";
+    pub const SITTING: &str = refugium_words::create::THE_SITTING;
     /// The last section.
-    pub const KEYS: &str = "Each seat's key";
+    pub const KEYS: &str = refugium_words::create::EACH_SEATS_KEY;
 }
 
 /// The explanation's three paragraphs (S5-2).
@@ -75,18 +75,15 @@ pub fn refuge_lines(people: &People, plane: &Plane, st: &Seats, now: u64) -> Vec
             let sorted =
                 matches!(r.paths.as_slice(), [p] if is_sorted(p, st.paths[first].len(), 0, now));
             out.push(if used.len() == 1 {
-                format!("{name}: one key, so there is no key order.")
+                refugium_words::create::one_key_so_there_is_no(&name)
             } else if sorted {
-                format!("{name}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate.")
+                refugium_words::create::its_keys_are_sorted_so_their(&name)
             } else {
                 let list: Vec<String> = used
                     .iter()
                     .map(|&i| format!("@{i} {}", seat_name(people, plane, st, i)))
                     .collect();
-                format!(
-                    "{name}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: {}",
-                    list.join(", ")
-                )
+                refugium_words::create::key_order_matters_swapping_the_seeds(list.join(", "), &name)
             });
         }
         first += n;
@@ -147,40 +144,40 @@ pub struct SeedWords {
 pub const LEAD: &str = "Run these commands in a terminal on this computer, in a folder kept for this Refugium's seeds. Each seed's words go into its own file, named by its letter (seed-B.txt for letter B), typed into the terminal, never on a command line.";
 
 /// S5 text `PROGRAM`.
-pub const PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";
+pub const PROGRAM: &str = refugium_words::create::PROGRAM;
 
 /// S5 text `NOT_FOUND`.
 pub const NOT_FOUND: &str = "If the terminal says `mnemonic` is not found, or the version is older, install it from mnemonic-toolkit (github.com/bg002h/mnemonic-toolkit, the Install section of its README; `--only mnemonic` installs this program alone), then check again. A command that says `mnemonic` is not found has not read your seed's file: your words are not wrong.";
 
 /// S5 text `FLIP`.
-pub const FLIP: &str = "Flip a coin 7 times. Heads is 1, tails is 0, and the first flip is the leftmost digit. The 7 digits are the number of your first word in this list.";
+pub const FLIP: &str = refugium_words::create::FLIP;
 
 /// S5 text `S1`.
-pub const S1: &str = "Choose word 1 with 7 coin flips from letter <L>'s 128 words (Your seeds, above). Make words 2 to 23 at random: 22 Entropia pill draws (toss each pill and take the word facing up), or dice or coins as the manual's \"Making a lettered seed\" page shows. Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file: run this command, type the 23 words, press Enter, then Ctrl-D:";
+pub const S1: &str = refugium_words::create::CHOOSE_WORD_1_WITH_7_COIN;
 
 /// S5 text `S2A`.
-pub const S2A: &str = "List the 8 words that can end it:";
+pub const S2A: &str = refugium_words::create::S2A;
 
 /// S5 text `S2B`.
-pub const S2B: &str = "It prints two warnings first; the 8 words follow. If it prints an error and no words, a word in the file is misspelled or missing (mnemonic counts positions from 0: position 0 is word 1): run the first command again and type the 23 words again. If it lists more than 8 words, the file holds fewer than 23: run the first command again and type all 23 words.";
+pub const S2B: &str = refugium_words::create::S2B;
 
 /// S5 text `S2C`.
-pub const S2C: &str = "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7, picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run this command, type that one word, press Enter, then Ctrl-D:";
+pub const S2C: &str = refugium_words::create::S2C;
 
 /// S5 text `S3A`.
-pub const S3A: &str = "Check that the file holds 24 words; this prints 24:";
+pub const S3A: &str = refugium_words::create::S3A;
 
 /// S5 text `S3B`.
-pub const S3B: &str = "If it prints any other number, the file is wrong: go back to the first command, type the 23 words again, and repeat the steps after it.";
+pub const S3B: &str = refugium_words::create::S3B;
 
 /// S5 text `S4`.
-pub const S4: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
+pub const S4: &str = refugium_words::create::WRITE_THE_24_WORDS_ON_PAPER;
 
 /// S5 text `SIGNER`.
-pub const SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
+pub const SIGNER: &str = refugium_words::create::SIGNER;
 
 /// S5 text `RLEAD`.
-pub const RLEAD: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
+pub const RLEAD: &str = refugium_words::create::MAKE_THIS_SEATS_KEY_RECORD_FROM;
 
 /// S5 text `RREM`.
 pub const RREM: &str = "If it prints nothing, or an error and no record, the file does not hold 24 words or its words are wrong: check them against your paper; to type them again, run `umask 077; cat > seed-<L>.txt`, type the 24 words, press Enter, then Ctrl-D.";
@@ -211,7 +208,7 @@ pub fn program() -> Vec<Piece> {
         Piece::Text(PROGRAM.to_owned()),
         Piece::Command(Command {
             text: "mnemonic --version".to_owned(),
-            spoken: "Copy the command that checks mnemonic's version".to_owned(),
+            spoken: refugium_words::create::COPY_THE_COMMAND_THAT_CHECKS_MNEMONICS.to_owned(),
         }),
         Piece::Text(NOT_FOUND.to_owned()),
     ]

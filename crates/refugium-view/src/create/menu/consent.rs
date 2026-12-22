@@ -8,7 +8,7 @@ use super::plane::Plane;
 use super::seeds::{SeedId, join_titles};
 
 /// One seed: the label for one seed.
-const ONE: &str = "I accept: <seed title> can spend alone at once or within about 15 days, and is also one key of a multisig.";
+const ONE: &str = refugium_words::create::I_ACCEPT_SEED_TITLE_CAN_SPEND;
 
 /// A Not before must be this far after the tip at the first receivable epoch.
 const LEAD_BLOCKS: u64 = 4_320;
@@ -127,8 +127,6 @@ pub fn hot_cold_label(people: &People, plane: &Plane, seeds: &[SeedId]) -> Strin
     if seeds.len() == 1 {
         ONE.replace("<seed title>", &titles)
     } else {
-        format!(
-            "I accept: {titles} can each spend alone at once or within about 15 days, and each is also one key of a multisig."
-        )
+        refugium_words::create::i_accept_can_each_spend_alone(&titles)
     }
 }

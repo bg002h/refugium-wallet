@@ -75,88 +75,199 @@ pub const TAPROOT_SUFFIX: &str = " (taproot)";
 /// Every walk-2 PR 2 text: (its § and name, its text), which
 /// `create_texts_are_the_specs` finds in the spec.
 pub const WALK2_SPEC: &[(&str, &str)] = &[
-    ("§8.3 PAGE_TITLES[0]", PAGE_TITLES[0]),
-    ("§8.3 PAGE_TITLES[1]", PAGE_TITLES[1]),
-    ("§8.3 PAGE_TITLES[2]", PAGE_TITLES[2]),
-    ("§8.3 PAGE_TITLES[3]", PAGE_TITLES[3]),
-    ("§8.3 PAGE_TITLES[4]", PAGE_TITLES[4]),
-    ("§8.3 PAGE_INTROS[0]", PAGE_INTROS[0]),
-    ("§8.3 PAGE_INTROS[1]", PAGE_INTROS[1]),
-    ("§8.3 PAGE_INTROS[2]", PAGE_INTROS[2]),
-    ("§8.3 PAGE_INTROS[3]", PAGE_INTROS[3]),
-    ("§8.3 PAGE_INTROS[4]", PAGE_INTROS[4]),
-    ("§8.3 KICKER", KICKER),
-    ("§8.3 KICKER_SPOKEN", KICKER_SPOKEN),
-    ("§8.3 PICK_SHAPE_FIRST", PICK_SHAPE_FIRST),
-    ("§8.3 CARD_TITLES[0]", CARD_TITLES[0]),
-    ("§8.3 CARD_TITLES[1]", CARD_TITLES[1]),
-    ("§8.3 CARD_TITLES[2]", CARD_TITLES[2]),
-    ("§8.3 CARD_BLURBS[0]", CARD_BLURBS[0]),
-    ("§8.3 CARD_BLURBS[1]", CARD_BLURBS[1]),
-    ("§8.3 CARD_BLURBS[2]", CARD_BLURBS[2]),
-    ("§8.3 CARD_LINES[0][0]", CARD_LINES[0][0]),
-    ("§8.3 CARD_LINES[0][1]", CARD_LINES[0][1]),
-    ("§8.3 CARD_LINES[1][0]", CARD_LINES[1][0]),
-    ("§8.3 CARD_LINES[1][1]", CARD_LINES[1][1]),
-    ("§8.3 CARD_LINES[2][0]", CARD_LINES[2][0]),
-    ("§8.3 CARD_LINES[2][1]", CARD_LINES[2][1]),
-    ("§8.3 CARD_LINES[2][2]", CARD_LINES[2][2]),
-    ("§8.3 TAPROOT_SUFFIX", TAPROOT_SUFFIX),
-    ("§8.3 HEIR1_NOTE", HEIR1_NOTE),
-    ("§8.3 GLANCE_TITLE", GLANCE_TITLE),
-    ("§8.3 GLANCE_HEADERS[0]", GLANCE_HEADERS[0]),
-    ("§8.3 GLANCE_HEADERS[1]", GLANCE_HEADERS[1]),
-    ("§8.3 GLANCE_HEADERS[2]", GLANCE_HEADERS[2]),
-    ("§8.3 GLANCE_HEADERS[3]", GLANCE_HEADERS[3]),
-    ("§8.3 NOT_CHOSEN", NOT_CHOSEN),
-    ("§8.3 NOBODY_YET", NOBODY_YET),
-    ("§8.3 GLANCE_GUIDED", GLANCE_GUIDED),
-    ("§8.3 GLANCE_ADVANCED", GLANCE_ADVANCED),
-    ("§8.3 COPY_LABEL", COPY_LABEL),
-    ("§8.3 COPY_SPOKEN", COPY_SPOKEN),
-    ("§8.3 PEOPLE_INSTRUCTION", PEOPLE_INSTRUCTION),
-    ("§8.3 ROW_COSIGNER_DISABLED", ROW_COSIGNER_DISABLED),
-    ("§8.3 LETTER_IN_OTHER_SET", LETTER_IN_OTHER_SET),
-    ("§8.3 SET_LABEL_ROLE", SET_LABEL_ROLE),
-    ("§8.3 SEEDS_ITEM_ROLE", SEEDS_ITEM_ROLE),
-    ("§8.3 LETTER_ITEM_ROLE", LETTER_ITEM_ROLE),
-    ("§8.3 LETTER_HELP", LETTER_HELP),
-    ("§8.3 SHOW_LETTER_TABLE", SHOW_LETTER_TABLE),
-    ("§8.3 HIDE_LETTER_TABLE", HIDE_LETTER_TABLE),
-    ("§8.3 ROLE_LABEL", ROLE_LABEL),
-    ("§8.3 NAME_LABEL", NAME_LABEL),
-    ("§8.3 SEEDS_LABEL", SEEDS_LABEL),
-    ("§8.3 HEIR_MODE_LABEL", HEIR_MODE_LABEL),
-    ("§8.3 SEALED_LINE", SEALED_LINE),
-    ("§8.3 OPEN_LINE", OPEN_LINE),
-    ("§8.3 EXECUTOR_LINE", EXECUTOR_LINE),
-    ("§8.3 REMOVE_SPOKEN", REMOVE_SPOKEN),
-    ("§8.3 ADD_PARTICIPANT", ADD_PARTICIPANT),
-    ("§8.3 NEW_PARTICIPANT", NEW_PARTICIPANT),
-    ("§8.3 SEATS_INSTRUCTION", SEATS_INSTRUCTION),
-    ("§8.3 NO_TICKED_LETTER", NO_TICKED_LETTER),
-    ("§8.3 SEED_PILL", SEED_PILL),
-    ("§8.3 SEED_PILL_SPOKEN", SEED_PILL_SPOKEN),
-    ("§8.3 GUIDED_LETTER_REASON", GUIDED_LETTER_REASON),
-    ("§8.3 ADD_PARTICIPANT_FIRST", ADD_PARTICIPANT_FIRST),
-    ("§8.3 PICK_ROLE", PICK_ROLE),
-    ("§8.3 MAKE_CREATOR", MAKE_CREATOR),
-    ("§8.3 ONLY_ONE_CREATOR", ONLY_ONE_CREATOR),
-    ("§8.3 TICK_SEEDS", TICK_SEEDS),
-    ("§8.3 CHOOSE_SEED", CHOOSE_SEED),
-    ("§8.3 LETTER_FILLS_NO_SEAT", LETTER_FILLS_NO_SEAT),
-    ("§8.3 HEIR_ANY_TIME", HEIR_ANY_TIME),
-    ("§8.3 CLEARED_STEP1", CLEARED_STEP1),
-    ("§8.3 CLEARED_SEATS", CLEARED_SEATS),
-    ("§8.3 KEY_RECORD_TEXT", KEY_RECORD_TEXT),
-    ("§8.3 KEY_RECORD_LABEL", KEY_RECORD_LABEL),
-    ("§8.3 KEY_RECORD_SPOKEN", KEY_RECORD_SPOKEN),
-    ("§8.3 PATH_LABEL", PATH_LABEL),
-    ("§8.3 SEAT_BLOCK_LINE", SEAT_BLOCK_LINE),
-    ("§8.3 OTHER_CARDS_TITLE", OTHER_CARDS_TITLE),
-    ("§8.3 OTHER_CARDS_TEXT", OTHER_CARDS_TEXT),
-    ("§8.3 SIBLING_TICK", SIBLING_TICK),
-    ("§8.3 RF_S4_OTHER_CARDS", RF_S4_OTHER_CARDS),
+    (refugium_words::create::W_8_3_PAGE_TITLES_0, PAGE_TITLES[0]),
+    (refugium_words::create::W_8_3_PAGE_TITLES_1, PAGE_TITLES[1]),
+    (refugium_words::create::W_8_3_PAGE_TITLES_2, PAGE_TITLES[2]),
+    (refugium_words::create::W_8_3_PAGE_TITLES_3, PAGE_TITLES[3]),
+    (refugium_words::create::W_8_3_PAGE_TITLES_4, PAGE_TITLES[4]),
+    (refugium_words::create::W_8_3_PAGE_INTROS_0, PAGE_INTROS[0]),
+    (refugium_words::create::W_8_3_PAGE_INTROS_1, PAGE_INTROS[1]),
+    (refugium_words::create::W_8_3_PAGE_INTROS_2, PAGE_INTROS[2]),
+    (refugium_words::create::W_8_3_PAGE_INTROS_3, PAGE_INTROS[3]),
+    (refugium_words::create::W_8_3_PAGE_INTROS_4, PAGE_INTROS[4]),
+    (refugium_words::create::W_8_3_KICKER, KICKER),
+    (refugium_words::create::W_8_3_KICKER_SPOKEN, KICKER_SPOKEN),
+    (
+        refugium_words::create::W_8_3_PICK_SHAPE_FIRST,
+        PICK_SHAPE_FIRST,
+    ),
+    (refugium_words::create::W_8_3_CARD_TITLES_0, CARD_TITLES[0]),
+    (refugium_words::create::W_8_3_CARD_TITLES_1, CARD_TITLES[1]),
+    (refugium_words::create::W_8_3_CARD_TITLES_2, CARD_TITLES[2]),
+    (refugium_words::create::W_8_3_CARD_BLURBS_0, CARD_BLURBS[0]),
+    (refugium_words::create::W_8_3_CARD_BLURBS_1, CARD_BLURBS[1]),
+    (refugium_words::create::W_8_3_CARD_BLURBS_2, CARD_BLURBS[2]),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_0_0,
+        CARD_LINES[0][0],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_0_1,
+        CARD_LINES[0][1],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_1_0,
+        CARD_LINES[1][0],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_1_1,
+        CARD_LINES[1][1],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_2_0,
+        CARD_LINES[2][0],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_2_1,
+        CARD_LINES[2][1],
+    ),
+    (
+        refugium_words::create::W_8_3_CARD_LINES_2_2,
+        CARD_LINES[2][2],
+    ),
+    (refugium_words::create::W_8_3_TAPROOT_SUFFIX, TAPROOT_SUFFIX),
+    (refugium_words::create::W_8_3_HEIR1_NOTE, HEIR1_NOTE),
+    (refugium_words::create::W_8_3_GLANCE_TITLE, GLANCE_TITLE),
+    (
+        refugium_words::create::W_8_3_GLANCE_HEADERS_0,
+        GLANCE_HEADERS[0],
+    ),
+    (
+        refugium_words::create::W_8_3_GLANCE_HEADERS_1,
+        GLANCE_HEADERS[1],
+    ),
+    (
+        refugium_words::create::W_8_3_GLANCE_HEADERS_2,
+        GLANCE_HEADERS[2],
+    ),
+    (
+        refugium_words::create::W_8_3_GLANCE_HEADERS_3,
+        GLANCE_HEADERS[3],
+    ),
+    (refugium_words::create::W_8_3_NOT_CHOSEN, NOT_CHOSEN),
+    (refugium_words::create::W_8_3_NOBODY_YET, NOBODY_YET),
+    (refugium_words::create::W_8_3_GLANCE_GUIDED, GLANCE_GUIDED),
+    (
+        refugium_words::create::W_8_3_GLANCE_ADVANCED,
+        GLANCE_ADVANCED,
+    ),
+    (refugium_words::create::W_8_3_COPY_LABEL, COPY_LABEL),
+    (refugium_words::create::W_8_3_COPY_SPOKEN, COPY_SPOKEN),
+    (
+        refugium_words::create::W_8_3_PEOPLE_INSTRUCTION,
+        PEOPLE_INSTRUCTION,
+    ),
+    (
+        refugium_words::create::W_8_3_ROW_COSIGNER_DISABLED,
+        ROW_COSIGNER_DISABLED,
+    ),
+    (
+        refugium_words::create::W_8_3_LETTER_IN_OTHER_SET,
+        LETTER_IN_OTHER_SET,
+    ),
+    (refugium_words::create::W_8_3_SET_LABEL_ROLE, SET_LABEL_ROLE),
+    (
+        refugium_words::create::W_8_3_SEEDS_ITEM_ROLE,
+        SEEDS_ITEM_ROLE,
+    ),
+    (
+        refugium_words::create::W_8_3_LETTER_ITEM_ROLE,
+        LETTER_ITEM_ROLE,
+    ),
+    (refugium_words::create::W_8_3_LETTER_HELP, LETTER_HELP),
+    (
+        refugium_words::create::W_8_3_SHOW_LETTER_TABLE,
+        SHOW_LETTER_TABLE,
+    ),
+    (
+        refugium_words::create::W_8_3_HIDE_LETTER_TABLE,
+        HIDE_LETTER_TABLE,
+    ),
+    (refugium_words::create::W_8_3_ROLE_LABEL, ROLE_LABEL),
+    (refugium_words::create::W_8_3_NAME_LABEL, NAME_LABEL),
+    (refugium_words::create::W_8_3_SEEDS_LABEL, SEEDS_LABEL),
+    (
+        refugium_words::create::W_8_3_HEIR_MODE_LABEL,
+        HEIR_MODE_LABEL,
+    ),
+    (refugium_words::create::W_8_3_SEALED_LINE, SEALED_LINE),
+    (refugium_words::create::W_8_3_OPEN_LINE, OPEN_LINE),
+    (refugium_words::create::W_8_3_EXECUTOR_LINE, EXECUTOR_LINE),
+    (refugium_words::create::W_8_3_REMOVE_SPOKEN, REMOVE_SPOKEN),
+    (
+        refugium_words::create::W_8_3_ADD_PARTICIPANT,
+        ADD_PARTICIPANT,
+    ),
+    (
+        refugium_words::create::W_8_3_NEW_PARTICIPANT,
+        NEW_PARTICIPANT,
+    ),
+    (
+        refugium_words::create::W_8_3_SEATS_INSTRUCTION,
+        SEATS_INSTRUCTION,
+    ),
+    (
+        refugium_words::create::W_8_3_NO_TICKED_LETTER,
+        NO_TICKED_LETTER,
+    ),
+    (refugium_words::create::W_8_3_SEED_PILL, SEED_PILL),
+    (
+        refugium_words::create::W_8_3_SEED_PILL_SPOKEN,
+        SEED_PILL_SPOKEN,
+    ),
+    (
+        refugium_words::create::W_8_3_GUIDED_LETTER_REASON,
+        GUIDED_LETTER_REASON,
+    ),
+    (
+        refugium_words::create::W_8_3_ADD_PARTICIPANT_FIRST,
+        ADD_PARTICIPANT_FIRST,
+    ),
+    (refugium_words::create::W_8_3_PICK_ROLE, PICK_ROLE),
+    (refugium_words::create::W_8_3_MAKE_CREATOR, MAKE_CREATOR),
+    (
+        refugium_words::create::W_8_3_ONLY_ONE_CREATOR,
+        ONLY_ONE_CREATOR,
+    ),
+    (refugium_words::create::W_8_3_TICK_SEEDS, TICK_SEEDS),
+    (refugium_words::create::W_8_3_CHOOSE_SEED, CHOOSE_SEED),
+    (
+        refugium_words::create::W_8_3_LETTER_FILLS_NO_SEAT,
+        LETTER_FILLS_NO_SEAT,
+    ),
+    (refugium_words::create::W_8_3_HEIR_ANY_TIME, HEIR_ANY_TIME),
+    (refugium_words::create::W_8_3_CLEARED_STEP1, CLEARED_STEP1),
+    (refugium_words::create::W_8_3_CLEARED_SEATS, CLEARED_SEATS),
+    (
+        refugium_words::create::W_8_3_KEY_RECORD_TEXT,
+        KEY_RECORD_TEXT,
+    ),
+    (
+        refugium_words::create::W_8_3_KEY_RECORD_LABEL,
+        KEY_RECORD_LABEL,
+    ),
+    (
+        refugium_words::create::W_8_3_KEY_RECORD_SPOKEN,
+        KEY_RECORD_SPOKEN,
+    ),
+    (refugium_words::create::W_8_3_PATH_LABEL, PATH_LABEL),
+    (
+        refugium_words::create::W_8_3_SEAT_BLOCK_LINE,
+        SEAT_BLOCK_LINE,
+    ),
+    (
+        refugium_words::create::W_8_3_OTHER_CARDS_TITLE,
+        OTHER_CARDS_TITLE,
+    ),
+    (
+        refugium_words::create::W_8_3_OTHER_CARDS_TEXT,
+        OTHER_CARDS_TEXT,
+    ),
+    (refugium_words::create::W_8_3_SIBLING_TICK, SIBLING_TICK),
+    (
+        refugium_words::create::W_8_3_RF_S4_OTHER_CARDS,
+        RF_S4_OTHER_CARDS,
+    ),
 ];
 
 /// The kicker of Create's step `n`: "STEP 2 OF 9".
@@ -198,11 +309,11 @@ pub const SUMMARY_HEADERS: [&str; 4] = ["Seat", "Seed", "Held by", "Key record"]
 pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
     (
         &["MR1_CARD"],
-        "MR1_CARD: this Refugium plate's strings, as Refugium plate shows them (a plate of several strings in one pair of quotes).",
+        refugium_words::create::MR1_CARD_THIS_REFUGIUM_PLATES_STRINGS,
     ),
     (
         &["NEW_CARD"],
-        "NEW_CARD: a newer Refugium plate of this Refugium, once one reaches a holder.",
+        refugium_words::create::NEW_CARD_A_NEWER_REFUGIUM_PLATE,
     ),
     (
         &[
@@ -212,54 +323,41 @@ pub const PLACEHOLDER_LINES: [(&[&str], &str); 12] = [
             "THEIR_OWN_SEED",
             "THEIR_SEEDS",
         ],
-        "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1 \
-         plates) of whoever runs the command, typed only on their own offline computer, never on \
-         this one.",
+        refugium_words::create::SEEDS_SEEDS_YOU_HOLD_THEIR_SEED,
     ),
     (
         &["THEIR_KIT_PLATES", "THEIR_KIT_MK1_PLATES"],
-        "THEIR_KIT_PLATES, THEIR_KIT_MK1_PLATES: the mk1 plates in their kit (its notes list \
-         them), or, before those plates are made, the key records of those seats, one quoted \
-         value each.",
+        refugium_words::create::THEIR_KIT_PLATES_THEIR_KIT_MK1,
     ),
     (
         &["EXECUTOR_KIT_PLATES", "EXECUTOR_KIT_SEAT_CHECKS"],
-        "EXECUTOR_KIT_PLATES, EXECUTOR_KIT_SEAT_CHECKS: the same, from the executor's kit, which \
-         keeps them for the heir.",
+        refugium_words::create::EXECUTOR_KIT_PLATES_EXECUTOR_KIT_SEAT,
     ),
     (
         &["KEY_1", "KEY_2"],
-        "KEY_1, KEY_2 …: each seat's key record or mk1 plate, in seat order, one quoted value \
-         each.",
+        refugium_words::create::KEY_1_KEY_2_EACH_SEATS,
     ),
     (
         &["THEIR_KIT_SEAT_CHECKS"],
-        "THEIR_KIT_SEAT_CHECKS: the `--seat-check` values their kit notes give, each with its \
-         flag.",
+        refugium_words::create::THEIR_KIT_SEAT_CHECKS_THE_SEAT,
     ),
     (
         &["THEIR_KIT_SEAT_LINES"],
-        "THEIR_KIT_SEAT_LINES: the lines of their kit notes that begin `seat key:`, or a file \
-         that holds just those lines.",
+        refugium_words::create::THEIR_KIT_SEAT_LINES_THE_LINES,
     ),
     (
         &["XPUB", "FP", "PATH"],
-        "XPUB, FP, PATH: the extended public key, master fingerprint and path of a seat's key \
-         record, as mr's line around them says.",
+        refugium_words::create::XPUB_FP_PATH_THE_EXTENDED_PUBLIC,
     ),
     (
         &["LANGUAGE"],
-        "LANGUAGE: the word list a kit's notes give for that plate's letter.",
+        refugium_words::create::LANGUAGE_THE_WORD_LIST_A_KITS,
     ),
     (
         &["HEIGHT", "TIME"],
-        "HEIGHT, TIME: the chain tip's height and time when the command is run.",
+        refugium_words::create::HEIGHT_TIME_THE_CHAIN_TIPS_HEIGHT,
     ),
-    (
-        &["LEAD"],
-        "LEAD: how far from the tip every lock must be when you receive, as `mr current` takes \
-         it (for example 2y or 30d).",
-    ),
+    (&["LEAD"], refugium_words::create::LEAD_HOW_FAR_FROM_THE_TIP),
 ];
 
 /// The bag's tag.
@@ -272,73 +370,178 @@ pub const CARD_MARK: &str = "\u{25CA}";
 /// Every walk-2 PR 3 text: (its § and name, its text), which
 /// `create_pr3_texts_are_the_specs` finds in the spec.
 pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
-    ("§4.1.1 SHOW_DETAILS", SHOW_DETAILS),
-    ("§4.1.1 HIDE_DETAILS", HIDE_DETAILS),
-    ("§8.3 STEP1_DETAILS_LINE", STEP1_DETAILS_LINE),
-    ("§8.3 HEIR1_WAIT_SENTENCE", HEIR1_WAIT_SENTENCE),
-    ("§8.3 PATH_SEE_DETAILS", PATH_SEE_DETAILS),
-    ("§8.3 SUMMARY_TITLE", SUMMARY_TITLE),
-    ("§8.3 SUMMARY_HEADERS[0]", SUMMARY_HEADERS[0]),
-    ("§8.3 SUMMARY_HEADERS[1]", SUMMARY_HEADERS[1]),
-    ("§8.3 SUMMARY_HEADERS[2]", SUMMARY_HEADERS[2]),
-    ("§8.3 SUMMARY_HEADERS[3]", SUMMARY_HEADERS[3]),
-    ("§8.3 KEY_NOT_YET", KEY_NOT_YET),
-    ("§8.3 KEY_MK1", KEY_MK1),
-    ("§8.3 KEY_ENTERED", KEY_ENTERED),
-    ("§8.3 HEIR_SEALED", HEIR_SEALED),
-    ("§8.3 HEIR_OPEN", HEIR_OPEN),
-    ("§8.3 HEIR_EXECUTOR", HEIR_EXECUTOR),
-    ("§8.3 HEIR_NO_MODE", HEIR_NO_MODE),
-    ("§8.3 SUMMARY_COPY_SPOKEN", SUMMARY_COPY_SPOKEN),
-    ("§8.3 MINT_REFUSED", MINT_REFUSED),
-    ("§8.3 LEAD_WRONG_PATH", LEAD_WRONG_PATH),
-    ("§8.3 LEAD_ONE_SEED_TWO_LETTERS", LEAD_ONE_SEED_TWO_LETTERS),
-    ("§8.3 LEAD_TWO_SEEDS_ONE_LETTER", LEAD_TWO_SEEDS_ONE_LETTER),
-    ("§8.3 LEAD_SAME_SEED", LEAD_SAME_SEED),
-    ("§8.3 LEAD_UNUSED_LETTER", LEAD_UNUSED_LETTER),
-    ("§8.3 CORRECT_AT_STEP", CORRECT_AT_STEP),
-    ("§8.3 MINTED_HEADLINE", MINTED_HEADLINE),
-    ("§8.3 SET_LINE", SET_LINE),
-    ("§8.3 WHO_CAN_SPEND", WHO_CAN_SPEND),
-    ("§8.3 TODO_TITLE", TODO_TITLE),
-    ("§8.3 TODO_SAVE", TODO_SAVE),
-    ("§8.3 TODO_SEAT", TODO_SEAT),
-    ("§8.3 TODO_SPOKEN", TODO_SPOKEN),
-    ("§8.3 KEEP_COPY_TITLE", KEEP_COPY_TITLE),
-    ("§8.3 KEEP_COPY_TEXT", KEEP_COPY_TEXT),
-    ("§8.3 SAVED_TO", SAVED_TO),
-    ("§8.3 SAVE_DEFAULT_NAME", SAVE_DEFAULT_NAME),
-    ("§8.3 PLACEHOLDER_INTRO", PLACEHOLDER_INTRO),
-    ("§8.3 PLACEHOLDER_LINES[0]", PLACEHOLDER_LINES[0].1),
-    ("§8.3 PLACEHOLDER_LINES[1]", PLACEHOLDER_LINES[1].1),
-    ("§8.3 PLACEHOLDER_LINES[2]", PLACEHOLDER_LINES[2].1),
-    ("§8.3 PLACEHOLDER_LINES[3]", PLACEHOLDER_LINES[3].1),
-    ("§8.3 PLACEHOLDER_LINES[4]", PLACEHOLDER_LINES[4].1),
-    ("§8.3 PLACEHOLDER_LINES[5]", PLACEHOLDER_LINES[5].1),
-    ("§8.3 PLACEHOLDER_LINES[6]", PLACEHOLDER_LINES[6].1),
-    ("§8.3 PLACEHOLDER_LINES[7]", PLACEHOLDER_LINES[7].1),
-    ("§8.3 PLACEHOLDER_LINES[8]", PLACEHOLDER_LINES[8].1),
-    ("§8.3 PLACEHOLDER_LINES[9]", PLACEHOLDER_LINES[9].1),
-    ("§8.3 PLACEHOLDER_LINES[10]", PLACEHOLDER_LINES[10].1),
-    ("§8.3 PLACEHOLDER_LINES[11]", PLACEHOLDER_LINES[11].1),
-    ("§8.3 PLATES_TO_ENGRAVE", PLATES_TO_ENGRAVE),
-    ("§8.3 KIT_TITLE", KIT_TITLE),
-    ("§8.3 KIT_PLAIN_TITLE", KIT_PLAIN_TITLE),
-    ("§8.3 KIT_ROLE_LINE", KIT_ROLE_LINE),
-    ("§8.3 SEALED_TAG", SEALED_TAG),
-    ("§8.3 NO_CARD_LINE", NO_CARD_LINE),
-    ("§8.3 NO_CARD_LINE_EXECUTOR_KIT", NO_CARD_LINE_EXECUTOR_KIT),
-    ("§8.3 SHOW_KIT_NOTES", SHOW_KIT_NOTES),
-    ("§8.3 HIDE_KIT_NOTES", HIDE_KIT_NOTES),
-    ("§8.3 CHECKLIST_SENTENCE", CHECKLIST_SENTENCE),
-    ("§8.3 SHOW_CHECKLIST", SHOW_CHECKLIST),
-    ("§8.3 HIDE_CHECKLIST", HIDE_CHECKLIST),
-    ("§8.3 SHOW_OTHER_LINES", SHOW_OTHER_LINES),
-    ("§8.3 HIDE_OTHER_LINES", HIDE_OTHER_LINES),
-    ("§8.3 TILE_KINDS[0]", TILE_KINDS[0]),
-    ("§8.3 TILE_KINDS[1]", TILE_KINDS[1]),
-    ("§8.3 TILE_KINDS[2]", TILE_KINDS[2]),
-    ("§8.3 CARD_MARK", CARD_MARK),
+    (refugium_words::create::W_4_1_1_SHOW_DETAILS, SHOW_DETAILS),
+    (refugium_words::create::W_4_1_1_HIDE_DETAILS, HIDE_DETAILS),
+    (
+        refugium_words::create::W_8_3_STEP1_DETAILS_LINE,
+        STEP1_DETAILS_LINE,
+    ),
+    (
+        refugium_words::create::W_8_3_HEIR1_WAIT_SENTENCE,
+        HEIR1_WAIT_SENTENCE,
+    ),
+    (
+        refugium_words::create::W_8_3_PATH_SEE_DETAILS,
+        PATH_SEE_DETAILS,
+    ),
+    (refugium_words::create::W_8_3_SUMMARY_TITLE, SUMMARY_TITLE),
+    (
+        refugium_words::create::W_8_3_SUMMARY_HEADERS_0,
+        SUMMARY_HEADERS[0],
+    ),
+    (
+        refugium_words::create::W_8_3_SUMMARY_HEADERS_1,
+        SUMMARY_HEADERS[1],
+    ),
+    (
+        refugium_words::create::W_8_3_SUMMARY_HEADERS_2,
+        SUMMARY_HEADERS[2],
+    ),
+    (
+        refugium_words::create::W_8_3_SUMMARY_HEADERS_3,
+        SUMMARY_HEADERS[3],
+    ),
+    (refugium_words::create::W_8_3_KEY_NOT_YET, KEY_NOT_YET),
+    (refugium_words::create::W_8_3_KEY_MK1, KEY_MK1),
+    (refugium_words::create::W_8_3_KEY_ENTERED, KEY_ENTERED),
+    (refugium_words::create::W_8_3_HEIR_SEALED, HEIR_SEALED),
+    (refugium_words::create::W_8_3_HEIR_OPEN, HEIR_OPEN),
+    (refugium_words::create::W_8_3_HEIR_EXECUTOR, HEIR_EXECUTOR),
+    (refugium_words::create::W_8_3_HEIR_NO_MODE, HEIR_NO_MODE),
+    (
+        refugium_words::create::W_8_3_SUMMARY_COPY_SPOKEN,
+        SUMMARY_COPY_SPOKEN,
+    ),
+    (refugium_words::create::W_8_3_MINT_REFUSED, MINT_REFUSED),
+    (
+        refugium_words::create::W_8_3_LEAD_WRONG_PATH,
+        LEAD_WRONG_PATH,
+    ),
+    (
+        refugium_words::create::W_8_3_LEAD_ONE_SEED_TWO,
+        LEAD_ONE_SEED_TWO_LETTERS,
+    ),
+    (
+        refugium_words::create::W_8_3_LEAD_TWO_SEEDS_ONE,
+        LEAD_TWO_SEEDS_ONE_LETTER,
+    ),
+    (refugium_words::create::W_8_3_LEAD_SAME_SEED, LEAD_SAME_SEED),
+    (
+        refugium_words::create::W_8_3_LEAD_UNUSED_LETTER,
+        LEAD_UNUSED_LETTER,
+    ),
+    (
+        refugium_words::create::W_8_3_CORRECT_AT_STEP,
+        CORRECT_AT_STEP,
+    ),
+    (
+        refugium_words::create::W_8_3_MINTED_HEADLINE,
+        MINTED_HEADLINE,
+    ),
+    (refugium_words::create::W_8_3_SET_LINE, SET_LINE),
+    (refugium_words::create::W_8_3_WHO_CAN_SPEND, WHO_CAN_SPEND),
+    (refugium_words::create::W_8_3_TODO_TITLE, TODO_TITLE),
+    (refugium_words::create::W_8_3_TODO_SAVE, TODO_SAVE),
+    (refugium_words::create::W_8_3_TODO_SEAT, TODO_SEAT),
+    (refugium_words::create::W_8_3_TODO_SPOKEN, TODO_SPOKEN),
+    (
+        refugium_words::create::W_8_3_KEEP_COPY_TITLE,
+        KEEP_COPY_TITLE,
+    ),
+    (refugium_words::create::W_8_3_KEEP_COPY_TEXT, KEEP_COPY_TEXT),
+    (refugium_words::create::W_8_3_SAVED_TO, SAVED_TO),
+    (
+        refugium_words::create::W_8_3_SAVE_DEFAULT_NAME,
+        SAVE_DEFAULT_NAME,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_INTRO,
+        PLACEHOLDER_INTRO,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_0,
+        PLACEHOLDER_LINES[0].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_1,
+        PLACEHOLDER_LINES[1].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_2,
+        PLACEHOLDER_LINES[2].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_3,
+        PLACEHOLDER_LINES[3].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_4,
+        PLACEHOLDER_LINES[4].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_5,
+        PLACEHOLDER_LINES[5].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_6,
+        PLACEHOLDER_LINES[6].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_7,
+        PLACEHOLDER_LINES[7].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_8,
+        PLACEHOLDER_LINES[8].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_9,
+        PLACEHOLDER_LINES[9].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_10,
+        PLACEHOLDER_LINES[10].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLACEHOLDER_LINES_11,
+        PLACEHOLDER_LINES[11].1,
+    ),
+    (
+        refugium_words::create::W_8_3_PLATES_TO_ENGRAVE,
+        PLATES_TO_ENGRAVE,
+    ),
+    (refugium_words::create::W_8_3_KIT_TITLE, KIT_TITLE),
+    (
+        refugium_words::create::W_8_3_KIT_PLAIN_TITLE,
+        KIT_PLAIN_TITLE,
+    ),
+    (refugium_words::create::W_8_3_KIT_ROLE_LINE, KIT_ROLE_LINE),
+    (refugium_words::create::W_8_3_SEALED_TAG, SEALED_TAG),
+    (refugium_words::create::W_8_3_NO_CARD_LINE, NO_CARD_LINE),
+    (
+        refugium_words::create::W_8_3_NO_CARD_LINE_EXECUTOR,
+        NO_CARD_LINE_EXECUTOR_KIT,
+    ),
+    (refugium_words::create::W_8_3_SHOW_KIT_NOTES, SHOW_KIT_NOTES),
+    (refugium_words::create::W_8_3_HIDE_KIT_NOTES, HIDE_KIT_NOTES),
+    (
+        refugium_words::create::W_8_3_CHECKLIST_SENTENCE,
+        CHECKLIST_SENTENCE,
+    ),
+    (refugium_words::create::W_8_3_SHOW_CHECKLIST, SHOW_CHECKLIST),
+    (refugium_words::create::W_8_3_HIDE_CHECKLIST, HIDE_CHECKLIST),
+    (
+        refugium_words::create::W_8_3_SHOW_OTHER_LINES,
+        SHOW_OTHER_LINES,
+    ),
+    (
+        refugium_words::create::W_8_3_HIDE_OTHER_LINES,
+        HIDE_OTHER_LINES,
+    ),
+    (refugium_words::create::W_8_3_TILE_KINDS_0, TILE_KINDS[0]),
+    (refugium_words::create::W_8_3_TILE_KINDS_1, TILE_KINDS[1]),
+    (refugium_words::create::W_8_3_TILE_KINDS_2, TILE_KINDS[2]),
+    (refugium_words::create::W_8_3_CARD_MARK, CARD_MARK),
 ];
 
 // ---- W2 (design/SPEC_w2_mr_gui_sitting.md §W2-17): step 4's sitting page. Each
@@ -347,39 +550,41 @@ pub const WALK2_PR3_SPEC: &[(&str, &str)] = &[
 
 /// W2-S-04 (warning): a Co-signer seed grown from root 1; `row_title` is `<row title>`.
 pub fn w2_s_04(row_title: &str) -> String {
-    "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.".replace("<row title>", row_title)
+    refugium_words::create::GROWN_FROM_ROOT_1_THE_CREATORS.replace("<row title>", row_title)
 }
 /// W2-S-10 (radio): one block of the BIP-39 English list.
 pub fn w2_s_10(l: char, first: &str, last: &str) -> String {
-    "<L>: <first word> to <last word>"
+    refugium_words::create::L_FIRST_WORD_TO_LAST_WORD
         .replace("<L>", &l.to_string())
         .replace("<first word>", first)
         .replace("<last word>", last)
 }
 /// W2-S-12 (warning): a brought seed not known yet; `list` is `<list>`.
 pub fn w2_s_12(list: &str) -> String {
-    "Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.".replace("<list>", list)
+    refugium_words::create::NOT_KNOWN_YET_IF_THIS_SEEDS.replace("<list>", list)
 }
 /// W2-S-14 (hint): a seed's letter moved for a brought seed's answer.
 pub fn w2_s_14(from: char, to: char, brought: &str) -> String {
-    "Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word."
+    refugium_words::create::LETTER_MOVED_FROM_L_TO_M
         .replace("<L>", &from.to_string())
         .replace("<M>", &to.to_string())
         .replace("<brought seed title>", brought)
 }
 /// W2-S-15 (description): a letter another brought seed's answer holds.
 pub fn w2_s_15(l: char, other: &str) -> String {
-    "<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.".replace("<L>", &l.to_string()).replace("<other seed title>", other)
+    refugium_words::create::L_IS_ALREADY_OTHER_SEED_TITLE
+        .replace("<L>", &l.to_string())
+        .replace("<other seed title>", other)
 }
 /// W2-R-01 (body): the root's line; `creator_title` is `<Creator's row title>`, `letters` is `<letters>`.
 pub fn w2_r_01(creator_title: &str, letters: &str) -> String {
-    "Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>."
+    refugium_words::create::ROOT_1_CREATORS_ROW_TITLE_CREATOR
         .replace("<Creator's row title>", creator_title)
         .replace("<letters>", letters)
 }
 /// W2-PC-01 (body): the plate count; `n` is `<n>`, `parts` is `<parts>`.
 pub fn w2_pc_01(n: &str, parts: &str) -> String {
-    "Blank plates for the sitting: <n> (<parts>)."
+    refugium_words::create::BLANK_PLATES_FOR_THE_SITTING_N
         .replace("<n>", n)
         .replace("<parts>", parts)
 }
@@ -413,7 +618,7 @@ pub fn w2_h_02(parent_title: &str, l: char, len: u8) -> String {
 }
 /// W2-H-08 (hint).
 pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
-    "<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own."
+    refugium_words::create::HOLDER_BRINGS_THIS_PHONE_WALLETS_SEED
         .replace("<holder>", holder)
         .replace("<parent title>", parent_title)
 }
@@ -421,7 +626,7 @@ pub fn w2_h_08(holder: &str, parent_title: &str) -> String {
 // ---- W2 phase B, step B4: spend or watch (§W2-13, §W2-17).
 /// W2-W-04 (body); `account` is `<account>`, `BIP <n>`.
 pub fn w2_w_04(account: &str) -> String {
-    "Watching the phone wallet: its first address matches <account>.".replace("<account>", account)
+    refugium_words::create::WATCHING_THE_PHONE_WALLET_ITS_FIRST.replace("<account>", account)
 }
 
 // ---- W2 phase B, step B3: the closing check (§W2-12, W1T §T19.3 items 4 and 8).
@@ -429,13 +634,11 @@ pub fn w2_w_04(account: &str) -> String {
 // ---- W2 phase B, step B2: no phone wallet from the sitting (§W2-12, §W2-17).
 /// W2-H-03 (warning); `l` is `<L>`.
 pub fn w2_h_03(l: char) -> String {
-    "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card."
-        .replace("<L>", &l.to_string())
+    refugium_words::create::THE_SITTING_MADE_NO_PHONE_WALLET.replace("<L>", &l.to_string())
 }
 /// W2-H-07 (warning); `l` is `<L>`.
 pub fn w2_h_07(l: char) -> String {
-    "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card."
-        .replace("<L>", &l.to_string())
+    refugium_words::create::THE_SITTING_MADE_NO_PHONE_WALLET_2.replace("<L>", &l.to_string())
 }
 
 // ---- step 8 Register signers (the Create 6-9 spec C9-6; T-CE-17 to T-CE-25, T-CE-45 to T-CE-51) ----
@@ -473,3 +676,7 @@ pub fn job_line_on_create(node: &refugium_node::node::Node, buttons_below: bool)
         }
     })
 }
+
+/// W2-V-04 (body).
+pub const W2_V_04: &str =
+    "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";

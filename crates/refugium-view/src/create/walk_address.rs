@@ -19,10 +19,10 @@ use crate::restore::check::{Inputs, RestoreApi};
 use crate::wizard::texts::fill;
 
 /// OP-ADDR without a node: the address cannot be shown, so it cannot be compared.
-pub const OP_ADDR_NO_NODE: &str = "Connect to your node to see this address.";
+pub const OP_ADDR_NO_NODE: &str = refugium_words::create::CONNECT_TO_YOUR_NODE_TO_SEE;
 
 /// OP-ADDR while the node is connected but the address is not read yet.
-pub const OP_ADDR_WAITING: &str = "Reading this address from your node.";
+pub const OP_ADDR_WAITING: &str = refugium_words::create::READING_THIS_ADDRESS_FROM_YOUR_NODE;
 
 /// Why a step stopped the job.
 enum Halt {
@@ -256,7 +256,10 @@ impl CreateModel {
                 .collect(),
         };
         let ticket = node
-            .begin_job_as(JobKind::ReceiveRead, "Show the first address")
+            .begin_job_as(
+                JobKind::ReceiveRead,
+                refugium_words::create::SHOW_THE_FIRST_ADDRESS,
+            )
             .ok()?;
         Some(WalkAddressCall {
             ticket,

@@ -129,10 +129,10 @@ pub fn kit_blocks(lines: &[String]) -> Vec<Vec<String>> {
 /// The role line's role: mr's `helper` is Executor.
 fn role_label(role: &str) -> &'static str {
     match role {
-        "creator" => "Creator",
+        "creator" => refugium_words::create::CREATOR,
         "co-signer" => "Co-signer",
         "heir" => "Heir",
-        _ => "Executor",
+        _ => refugium_words::create::EXECUTOR,
     }
 }
 
@@ -246,7 +246,7 @@ fn extra_plates(line: &str) -> Option<u64> {
 /// "<n> plates", or "1 plate".
 fn plates(n: usize) -> String {
     if n == 1 {
-        "1 plate".to_owned()
+        refugium_words::create::W_1_PLATE.to_owned()
     } else {
         format!("{n} plates")
     }
@@ -475,7 +475,7 @@ fn card(token: &str, role: &str, lines: &[String], notes: Vec<String>, env: &Env
     let n = tiles.len();
     let mut parts = Vec::new();
     if executor.is_none() {
-        parts.push("the Refugium plate".to_owned());
+        parts.push(refugium_words::create::THE_REFUGIUM_PLATE.to_owned());
     }
     parts.extend(kind_part("seed plate", "seed plates", &seeds));
     parts.extend(kind_part("key plate for", "key plates for", &key_names));
