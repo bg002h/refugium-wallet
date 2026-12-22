@@ -67,8 +67,8 @@ OFL-IBMPlex.txt) and `img/` (logo.png, refugium-before-sitting-plates.png and .s
 `crates/mr-gui-ui/build.rs` line 30 (rw:crates/mr-gui-ui/build.rs:30@bc15dcf5) becomes `let entry = "ui/app.slint";`
 and its module comment says the sources are in `crates/mr-gui-ui/ui`; the comment of
 rw:crates/mr-gui-ui/src/lib.rs:1-2@bc15dcf5 the same. `crates/mr-gui/ui` and `crates/mr-gui-ui/ui` are at the same
-depth, so every relative path inside a `.slint` file (imports, `@image-url`) stays as it is. One new file is added,
-`ui/yours/host.slint` (SP-6).
+depth, so every relative path inside a `.slint` file (imports, `@image-url`) stays as it is. Two new files are added,
+`ui/yours/host.slint` and `ui/yours/nav.slint` (SP-6).
 
 ### SP-2.2 The words: `crates/refugium-words`
 
@@ -314,14 +314,21 @@ and for `revert-path`; no `studio-base.toml` is there, so E-4 applies. The base 
 successful "bring the newest source in" (below), or on opening in the third case here.
 
 A project added again on a branch that already exists (its folder was deleted) is not made anew: its base ref and `Original` stay as they are, and
-the newest source is then brought in as for any open project. When a project is opened and its HEAD already contains the source repository's HEAD,
+the newest source is then brought in as for any open project. When there is nothing to bring in, it says
+`Added the project “<name>” again. Its saved versions are still there.` When a project is opened and its HEAD already contains the source repository's HEAD,
 the base ref is set to that source HEAD if there is no base ref or the base commit is an ancestor of it; otherwise it stays. A project is not made
 when another project's branch has the same `<slug>`: `The name “<name>” is too close to the project “<other>”. Choose another name. Nothing was
 made.` and exit 1; projects that exist already still open.
 
-When the new base has another `ui.dir` or `art_dir` than the old one (for a base with no manifest: those of `old-base.toml`, SP-9 E-4), the merge
-commit also moves each file the project added under the old folder to the same place under the new one, unless a file stands there already; git alone
-leaves added pictures in the old folder, where no screen finds them. When the newest source does not go in, the message is
+When the newest source has another `ui.dir`, `ui.yours_dir` or `art_dir` than the project's base (for a base with no manifest: those of
+`old-base.toml`, SP-9 E-4), it goes in only by fast-forward, and only into an untouched project: no undo history, no version but `Original`, a HEAD
+that is an ancestor of the source's, and no file under the folders a version holds or `.studio` that differs from HEAD, untracked files
+included (ignored ones do not count). Into any other project it does not go in: no file, record or ref changes, and the message is `The project stays on the source it was made
+from; newer source did not go in. It keeps the app's screens or pictures in another folder, and Studio does not move your work there. To work on the
+newest source, make a new project; this one and its versions stay as they are.` Studio never moves the holder's files from one folder to another. A
+project joined to such a source by plain git (its HEAD contains the source's) is judged by its files as they stand.
+
+When the newest source does not go in for another reason, the message is
 `The project stays on the source it was made from; newer source did not go in.` and, when the project has edits not saved as a version, also
 `Save a version, then open the project again to try once more.`
 
@@ -447,7 +454,7 @@ Undo and Redo refuse a step that would write a Core path (zones at the project's
 the history is unchanged, so Undo stops at that step.
 `load` never writes a Core path. It loads the version with the project's base merged in: the files of `git merge-tree --write-tree <base> <version
 commit>`, which moves no ref and writes no file; when the base is an ancestor of the version commit that is the version itself. So a version saved
-before the newest source came in is loaded into the newest source, and stays as it was saved. The folder move of SP-3.5 applies to it. A Core file
+before the newest source came in is loaded into the newest source, and stays as it was saved. A Core file
 stays as the project has it; when the version holds there other bytes than the merge's base side, the output ends with
 `  Note: version “<NAME>” holds a change to the wallet's core (<path>); that file was left as it was.` (`<path>` the first such path in code-point
 order, followed by ` and <n> more` when there are more), and the exit is 0. When the merge has a conflict, nothing is written: `Version “<NAME>” and
@@ -499,7 +506,8 @@ error (meaning unchanged); `2` refused because it would change the core (an orde
 a Core finding; `3` a Warned edit not made (no or bad reason) or a build refused by a Warned finding. New verbs:
 
 - `zone PATH...`: one line per path, `<path>: free`, `<path>: warned (<kind>)` or `<path>: core`, and `<path>: not code` for a path under `.studio/`
-  (Studio's records, SP-3.4); exit 0.
+  (Studio's records, SP-3.4); exit 0. When `mr-studio zone` refuses a path (SP-3.1), it prints that refusal line
+  alone, nothing for the other paths, and exits 1.
 - `overrides [--json]`: the records, one line each as in Review; exit 0. In file order; with no record it prints
   `None.` (with `--json`, `[]`).
 - `confirm PATH --override "WHY"`: for a change already made (SP-9 E-1, E-8), records one override per Warned finding of
@@ -896,10 +904,9 @@ every push (a `.github/` edit inside the P0 PR, said in its description).
   only: every verb that writes the project or its versions (those of SP-4.2, `revert-path`, `note`, `undo`, `redo`, `load`; not `save`), `zone`,
   `build` and the exports refuse with
   `This project was made from wallet source older than the zone map. Studio can show it but not change or build it. Make a new project to carry on; this one and its versions stay as they are.`
-  and exit 1. When "bring the newest source in" succeeds (only possible when git can carry the old edits across the
-  moves), the base moves, the project is a normal one, and E-1 applies to it. A project whose old Your screens edited
-  `crates/refugium-view/src/route.rs` cannot merge (that file is gone upstream) and stays look-only. `save` still works: git does not bring the newest
-  source in over an unsaved edit, so a refused `save` would leave such a project look-only for good.
+  and exit 1. The newest source goes into it only while it is untouched (SP-3.5); the base then moves and the project is a
+  normal one. With any work in it, it stays look-only: Studio kept no `made.json` before the split, so after a join every edit Studio itself
+  made in a Free file would read `Changed outside Studio`. `save` still works, so that edits not saved yet can be kept as a version.
   To look, the engine reads `studio/engine/old-base.toml`, built in with `include_str!`: a contract 1 manifest with the paths of bc15dcf5. It gives
   paths to the read verbs only, never a zone. `screens --json` gives `funds` as `null`, and the refusal of SP-5 does not apply.
 - **E-5 An edit with Free and Core places at once** (a text "everywhere" where one place is Core): SP-4.4, nothing made.
