@@ -110,6 +110,12 @@ impl CreateModel {
             let participants = local.iter().map(|i| who[*i as usize]).collect();
             let p = self.plane.add_path(r, kind, participants, None)?;
             self.plane.path_mut(p)?.set_catalog_terms(preset, keys);
+            if let super::heir_date::DateAnswer::Take(h) = self.heir_date {
+                let path = self.plane.path_mut(p)?;
+                if path.catalog_deadline {
+                    let _ = path.apply_catalog_value(h);
+                }
+            }
         }
         self.plane.refuges.last_mut()?.catalog = Some(preset);
         self.plane.set_classic(r, self.slot == SlotTable::Classic);

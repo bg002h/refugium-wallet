@@ -285,7 +285,21 @@ impl CreateModel {
         }
         let id = match from {
             StartFrom::BuildMyOwn => self.plane.add_named(band, name),
-            StartFrom::Copy(src) => self.plane.copy_refuge(src, name),
+            StartFrom::Copy(src) => {
+                let id = self.plane.copy_refuge(src, name);
+                // The copy's paths have the answers of the paths they copy.
+                if let Some(id) = id {
+                    let answered: Vec<_> = self
+                        .paths(src)
+                        .into_iter()
+                        .zip(self.paths(id))
+                        .filter(|(a, _)| self.dates_answered.contains(a))
+                        .map(|(_, b)| b)
+                        .collect();
+                    self.dates_answered.extend(answered);
+                }
+                id
+            }
             StartFrom::Preset(p) => self.add_preset_refuge(p, band, name),
         };
         let id = id.ok_or_else(|| menu::CAP_REASON.to_owned())?;

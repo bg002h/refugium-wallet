@@ -4575,6 +4575,18 @@ shown (§8 step 1). Under the cards, in Advanced, the slot table's pills (14 px,
 step 2's role pills, below). No text of step 1 is a selectable block (§5.5: the cards'
 texts are a control's label and description, the rest titles, notes and hints).
 
+**A far heir date** (FIX_pq_protect_v0_1, 2026-12-21). With a live tip, no Minted card and no offline approval
+written, Start shows a note under its list while a preset's heir date is 239,073 blocks or more above the tip and
+nobody has answered. The note holds the text PN-1, the text PN-2 and two buttons of equal weight, "Use block <n>" and
+"Keep block <h>". <n> is 1,260,000 less the largest whole number of 52,560 blocks that leaves <n> at least 105,120
+blocks above the tip; without such an <n> there is no note. "Use" writes <n> to every preset's heir date in the round
+and to each preset added later; "Keep" changes nothing. The answer is for the round and is saved in the draft. The answers to the far-date notes ("heir_date",
+"dates_answered") are saved in the draft only. They are never in an offline approval, and an import keeps the desktop's own answers. Each of
+these is also the answer "Keep": Continue, or leaving Start by the rail, while the note shows; editing a preset's date.
+If Start had no live tip, the same note stands at the top of the Seeds step, with the same rules. The note never
+blocks Continue. Once a preset's date is not 1,260,000, its row in Start's list has the line "Heir from <D>".
+The cards' own "from <D>" lines keep the preset's date.
+
 **Step 1's details** [D24-E20] (signet walk 2, W-6; PROVISIONAL owed-to-brian, P-7b). Last
 on step 1, under the cards (and, in Advanced, the slot table's pills), "Show details"
 (§4.1.1). Open, it shows, per offered preset in the cards' order, the line "<mr's name>:
@@ -5496,6 +5508,11 @@ the hot seed (§4.6). The rules below apply to both, except where a rule names t
   letter on a cold seat, a repeated placeholder, among others.
 - Amounts and dates are never invented: without a usable node the app shows §4.2's
   states instead.
+- Far dates (§8.3 "A far heir date"; SPEC_w14s2_s4_create S4-5, S4-6 Warning E): the app suggests and warns, it never
+  refuses. No text says that a new kind of address will come, or when.
+- Keys and addresses (FIX_pq_protect_v0_1): the `-tr` presets stay in Advanced only and no text recommends one; a
+  Receive page never offers an address that already received; a key record is asked for only at the seat's own path.
+  A kit and a public key are private: no text asks the holder to show or send one to anybody outside the wallet.
 
 ### 10.3 Local state [B-C3, B-I12, B2-I8, B2-M11]
 

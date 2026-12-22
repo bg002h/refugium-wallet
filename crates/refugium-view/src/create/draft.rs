@@ -327,6 +327,8 @@ impl CreateModel {
             letter_moved: _,
             sitting: _,
             approved_owner_heir: _,
+            heir_date,
+            dates_answered,
         } = self;
         let mut v = json!({
             "schema": SCHEMA,
@@ -344,6 +346,14 @@ impl CreateModel {
             "letters": letters_value(letters),
             "sitting": self.sitting_value(),
         });
+        match heir_date {
+            super::heir_date::DateAnswer::Unasked => {}
+            super::heir_date::DateAnswer::Keep => v["heir_date"] = json!("keep"),
+            super::heir_date::DateAnswer::Take(h) => v["heir_date"] = json!(h),
+        }
+        if !dates_answered.is_empty() {
+            v["dates_answered"] = json!(dates_answered.iter().map(|p| p.0).collect::<Vec<_>>());
+        }
         // Schema 5 has no key records of its own (4.7). Interim, until the Mint page goes in RW-2:
         // a key field the sitting's hand-back filled is still kept (public keys only), so a
         // reloaded card can still be minted. Pinned by `sl_draft_schema5_keeps_handback_keys_interim`:
@@ -550,6 +560,24 @@ impl CreateModel {
                 .flat_map(|r| r.paths.iter().map(|p| p.id.0))
                 .max(),
         ));
+        if let Some(x) = top.get("heir_date") {
+            m.heir_date = if x.as_str() == Some("keep") {
+                super::heir_date::DateAnswer::Keep
+            } else {
+                super::heir_date::DateAnswer::Take(
+                    u32::try_from(x.as_u64()?)
+                        .ok()
+                        .filter(|h| (1..500_000_000).contains(h))?,
+                )
+            };
+        }
+        if let Some(x) = top.get("dates_answered") {
+            m.dates_answered = x
+                .as_array()?
+                .iter()
+                .map(|p| Some(PathId(u32::try_from(p.as_u64()?).ok()?)))
+                .collect::<Option<_>>()?;
+        }
         if let Some(x) = top.get("step") {
             let n = u8::try_from(x.as_u64()?)
                 .ok()

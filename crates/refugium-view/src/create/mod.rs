@@ -31,6 +31,7 @@ mod backups;
 pub mod cards;
 mod draft;
 pub mod finish;
+pub mod heir_date;
 pub mod k1;
 pub mod k2;
 mod keys;
@@ -701,6 +702,10 @@ pub struct CreateModel {
     /// MOH item 8: the finalizer's approval policy has the line `preset owner-heir` (the GUI's
     /// model reads it from its retained approval instead).
     approved_owner_heir: bool,
+    /// The answer to Start's far-date note.
+    heir_date: heir_date::DateAnswer,
+    /// The own paths whose far-date note was answered.
+    dates_answered: Vec<menu::path::PathId>,
     cleared: Option<ClearedNotice>,
     /// Test seam, never saved: the key fields take typed records, as the sitting's hand-back
     /// fills them (steps 6 to 10 of this interim build; RW-2 removes both).
@@ -824,6 +829,8 @@ impl CreateModel {
             seats: Vec::new(),
             sibling: false,
             approved_owner_heir: false,
+            heir_date: heir_date::DateAnswer::default(),
+            dates_answered: Vec::new(),
             cleared: None,
             key_ids: Vec::new(),
             keys_by_hand: false,
@@ -1588,7 +1595,9 @@ impl CreateModel {
     /// Whether this Refugium runs the owner-heir journey (SPEC section 1: only an approval whose
     /// policy is `preset owner-heir`; every other preset keeps today's steps 4 and 5).
     pub fn moh_route(&self) -> bool {
-        self.plane.refuges.len() == 1 && self.owner_heir_picked()
+        self.plane.refuges.len() == 1
+            && self.owner_heir_picked()
+            && self.plane.refuges[0].paths.iter().all(|p| p.catalog_deadline || !p.wait_on)
     }
 
     /// Whether the Owner and heir card is picked (MOH A2).
@@ -1725,6 +1734,9 @@ impl CreateModel {
             .map_err(|_| refugium_words::create::ENTER_A_WHOLE_NUMBER)?;
         if path.catalog_field().1 != value {
             path.apply_catalog_value(value)?;
+            if path.catalog_deadline && self.heir_date == heir_date::DateAnswer::Unasked {
+                self.heir_date = heir_date::DateAnswer::Keep;
+            }
             self.plane_changed();
         }
         Ok(())

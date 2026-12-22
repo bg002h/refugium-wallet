@@ -370,6 +370,14 @@ Notes on the table:
 - 457 days keeps the date 39,321,000 s (U9's seconds) past any Mint on the same UTC day.
   Mint checks it again against the tip (S4-9).
 
+**A far Not before** (FIX_pq_protect_v0_1, 2026-12-21). Under the row of a path of Build my own whose accepted Not
+before is 239,073 blocks or more, or a date 157,788,000 s or more after now, stands a note: PN-3, PN-4 and two buttons
+of equal weight. For Blocks they are "Use 105,120 blocks" and "Keep <n> blocks"; for Date "Use <today + 730 days>" and
+"Keep <date>". "Use" writes the value into the field; either button answers for this path for good, in the draft too, whatever
+its Not before is later. Until then the note stays, and no other act answers it.
+A copy of a refuge copies the answers. The note does not show while the path's editor is open, for a preset's path,
+while Warning E applies to the refuge, or with a Minted card or a written offline approval. It never blocks Continue.
+
 **What a lock becomes in the template** (S4-8):
 - A wait of b blocks is `older(b)`.
 - A wait of d days is `older(4194304 + ceil(d × 86400 / 512))`. This is BIP 68's type
@@ -489,6 +497,13 @@ refuge with at least one spending path, none of which has the Creator among its 
 once it is funded, <creator> can never spend it or take it back." The holder ticks
 nothing. Mint prints mr's own warning for it (row S4-M16), with mr's other warnings
 (S4-9).
+
+**Warning E. A refuge nobody can move for years** (FIX_pq_protect_v0_1, 2026-12-21). It fires for a refuge of Build my
+own with at least one spending path when every path has a Not before that is accepted and is 105,120 blocks or more, or
+a date 63,072,000 s or more after now. Text: PN-5, naming the first path to open (blocks counted at 540 s each to
+compare them with a date; on a tie, the upper row). A wait after each deposit does not count. The holder ticks nothing
+and Continue is not blocked. Mint prints mr's own warning for it too. While it shows, no path of that refuge shows the
+note of S4-5 "A far Not before". Warnings D and E can both show, D first.
 
 ### Step 3's gate
 
