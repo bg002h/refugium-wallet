@@ -345,10 +345,7 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     use refugium_words::restore as words;
     // Another wallet's form, with or without brackets in front.
     let key = body.split_once(']').map_or(body, |(_, key)| key);
-    if let Some(prefix) = crate::create::SLIP132
-        .iter()
-        .find(|p| key.starts_with(**p))
-    {
+    if let Some(prefix) = crate::create::SLIP132.iter().find(|p| key.starts_with(**p)) {
         return Some(words::device_key_wallet_form(prefix));
     }
     if !body.starts_with('[') {
@@ -363,7 +360,10 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     // not words: how four of mr's reasons begin. Each ends with advice for a
     // shell or for another person's path, so it has its own words.
     let own = [
-        ("the record's xpub is at depth", words::DEVICE_KEY_OTHER_PATH),
+        (
+            "the record's xpub is at depth",
+            words::DEVICE_KEY_OTHER_PATH,
+        ),
         (
             "the record's path has no hardened step",
             words::DEVICE_KEY_NO_HARDENED_STEP,

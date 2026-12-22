@@ -91,9 +91,7 @@ impl Inputs {
     fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
         // A key record, with or without its seat label, and a `seat key:` line.
         if !self.keys.iter().any(|key| {
-            key.starts_with(mr_codec::seatkey::PREFIX)
-                || key.contains("=[")
-                || key.starts_with('[')
+            key.starts_with(mr_codec::seatkey::PREFIX) || key.contains("=[") || key.starts_with('[')
         }) {
             return Ok(());
         }

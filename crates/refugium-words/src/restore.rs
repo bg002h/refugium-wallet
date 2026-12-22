@@ -575,14 +575,26 @@ pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
 /// The label of a key from a signing device before its seat is known.
 pub const PUBLIC_KEY: &str = "Public key";
 
-/// RS-01.
+/// RS-01. `declared`: a wrong key of this seat would be noticed (the card holds
+/// its fingerprint, or a seat check is entered); else the holder is asked for
+/// a seat check first.
 pub fn own_key_help(
     seat: impl std::fmt::Display,
     path: impl std::fmt::Display,
     declared: bool,
 ) -> String {
-    let _ = (seat, path, declared);
-    String::new()
+    let path = path.to_string();
+    // The words gate takes "m/" in a literal for a path, so the root is read
+    // off the path itself.
+    let root = path.split('/').next().unwrap_or_default();
+    let check_first: &str = if declared {
+        Default::default()
+    } else {
+        "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
+    };
+    format!(
+        "The key for seat @{seat} is still missing. If its key plate is here, scan it or type it in step 3. If it is the key of the person whose kit this is, it is not on the kit's plates: it is in the “seat key:” line of that person's page or kit notes. Without that line, get the key from that person's signing device: choose export, public key, at the path {path}, and enter it as [fingerprint/path] and then the key; in the brackets leave out the {root}/. {check_first}Never type a seed plate here: its title begins with SEED."
+    )
 }
 
 /// RS-06: a scanned key that fits no seat. `marked` is the seat of the

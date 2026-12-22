@@ -27,7 +27,9 @@ use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::saveload::file::{
     Clock as SavedWorkClock, OpenFile, OsRandom, SaveServices, StdOps,
 };
-use refugium_view::saveload::format::{KIND_PLATE, KIND_STEP, KdfParams, Password, Record};
+use refugium_view::saveload::format::{
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_PLATE, KIND_STEP, KdfParams, Password, Record,
+};
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
@@ -1559,7 +1561,11 @@ fn gui_restore_device_key_texts() {
     assert!(!has_label(&app, rs_02));
     for step in 2..=4 {
         assert!(b.invoke_open_step(step));
-        assert_eq!(times_shown(&app, RS_01_SEAT_2), 0, "the eighth key, step {step}");
+        assert_eq!(
+            times_shown(&app, RS_01_SEAT_2),
+            0,
+            "the eighth key, step {step}"
+        );
     }
 }
 
@@ -1576,37 +1582,76 @@ fn restore_kit_texts() {
     assert_eq!(w::own_key_help(7, "m/270028'/1'/7'", true), rs_01(""));
     assert_eq!(
         w::own_key_help(7, "m/270028'/1'/7'", false),
-        rs_01("This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. ")
+        rs_01(
+            "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
+        )
     );
     for (entry, who) in [(Some(3), "Entry 3"), (None, "One line")] {
         assert_eq!(
             w::device_key_refusal(entry, "why"),
-            format!("{who} is a key from a signing device, but it does not read: why. Enter it as [fingerprint/path] and then the key, with nothing after it.")
+            format!(
+                "{who} is a key from a signing device, but it does not read: why. Enter it as [fingerprint/path] and then the key, with nothing after it."
+            )
         );
     }
     let table = [
-        (w::DEVICE_KEY_BARE.to_owned(), "the fingerprint and path in front of the key are missing"),
-        (w::device_key_wallet_form("Vpub"), "it is in a wallet-specific form (Vpub...); export it from your signer as a plain `xpub` or `tpub` key record"),
-        (w::DEVICE_KEY_OTHER_PATH.to_owned(), "the path in front of the key is missing or is not this key's path: compare it with the signing device"),
-        (w::DEVICE_KEY_NO_HARDENED_STEP.to_owned(), "the `'` signs in the path in front of the key are missing: write them as the signing device shows them"),
-        (w::DEVICE_KEY_NO_FINGERPRINT.to_owned(), "the fingerprint in front of the path is missing: write the 8 characters the signing device shows, then `/`, then the path"),
-        (w::DEVICE_KEY_PATH_BEGINS_WITH_M.to_owned(), "the path begins with `m`: leave out the `m` and the `/` after it"),
-        (w::plate_refusal(3), "Entry 3 is not a key: a key plate begins with mk1, the line from the kit notes with seat key:, and a key from a signing device with [."),
-        (w::UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1.to_owned(), "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line, mint-issued seat check or a key from a signing device."),
+        (
+            w::DEVICE_KEY_BARE.to_owned(),
+            "the fingerprint and path in front of the key are missing",
+        ),
+        (
+            w::device_key_wallet_form("Vpub"),
+            "it is in a wallet-specific form (Vpub...); export it from your signer as a plain `xpub` or `tpub` key record",
+        ),
+        (
+            w::DEVICE_KEY_OTHER_PATH.to_owned(),
+            "the path in front of the key is missing or is not this key's path: compare it with the signing device",
+        ),
+        (
+            w::DEVICE_KEY_NO_HARDENED_STEP.to_owned(),
+            "the `'` signs in the path in front of the key are missing: write them as the signing device shows them",
+        ),
+        (
+            w::DEVICE_KEY_NO_FINGERPRINT.to_owned(),
+            "the fingerprint in front of the path is missing: write the 8 characters the signing device shows, then `/`, then the path",
+        ),
+        (
+            w::DEVICE_KEY_PATH_BEGINS_WITH_M.to_owned(),
+            "the path begins with `m`: leave out the `m` and the `/` after it",
+        ),
+        (
+            w::plate_refusal(3),
+            "Entry 3 is not a key: a key plate begins with mk1, the line from the kit notes with seat key:, and a key from a signing device with [.",
+        ),
+        (
+            w::UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1.to_owned(),
+            "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line, mint-issued seat check or a key from a signing device.",
+        ),
         (Refused::PrivateKey.text().to_owned(), RS_04),
-        (w::device_key_fits_no_seat(None), "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again."),
-        (w::device_key_fits_no_seat(Some(3)), "A key from a signing device does not fit seat @3, the seat marked in front of it: enter it without @3=. Nothing was added. If step 3 already holds it, empty that field before you scan again."),
+        (
+            w::device_key_fits_no_seat(None),
+            "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again.",
+        ),
+        (
+            w::device_key_fits_no_seat(Some(3)),
+            "A key from a signing device does not fit seat @3, the seat marked in front of it: enter it without @3=. Nothing was added. If step 3 already holds it, empty that field before you scan again.",
+        ),
     ];
     for (got, want) in table {
         assert_eq!(got, want);
     }
     assert!(w::NOT_TIED_TEXT.ends_with(" Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again."));
     // RS-05, as a saved item with a private key in a plate field opens.
-    let saved = [Record {
-        kind: KIND_PLATE,
+    let record = |kind: u16, data: Vec<u8>| Record {
+        kind,
         tier: 0,
-        data: common::keys::tprv().into_bytes(),
-    }];
+        data,
+    };
+    let saved = [
+        record(KIND_CARD_TEXT, Vec::new()),
+        record(KIND_CARD_DIGEST, Vec::new()),
+        record(KIND_PLATE, common::keys::tprv().into_bytes()),
+    ];
     let mut m = RestoreModel::new();
     assert!(m.from_setup(&saved), "the item opens");
     assert_eq!(m.saved_key_notice(), Some(RS_05));

@@ -220,6 +220,41 @@ impl Kit {
         })
     }
 
+    /// RS-01's words, when the card is read and exactly one needed seat has
+    /// no key: no plate (one read in part counts), no `seat key:` line and no
+    /// key from a signing device.
+    pub(super) fn own_key_help(mut self, net: mr_codec::Network) -> Option<String> {
+        self.verify_and_describe(net).ok()?;
+        if !self.card.complete() {
+            return None;
+        }
+        let rows: Vec<_> = self.card.rows.values().collect();
+        let c = chunked::decode_strings(&rows, net).ok()?;
+        let required = needed(&c);
+        let keys = self.assign(&c, &required);
+        let mut missing = required.iter().copied().filter(|s| {
+            !keys.contains_key(s) && !self.lines.contains_key(s) && self.record_of(&c, *s).is_none()
+        });
+        let seat = missing.next()?;
+        if missing.next().is_some() {
+            return None;
+        }
+        let n = usize::from(seat);
+        let seats = c.card_seats();
+        let path = card::path_text(seats.paths.get(n)?);
+        let declared = seats
+            .fingerprints
+            .get(n)
+            .copied()
+            .flatten()
+            .is_some_and(|f| f.as_bytes() != &[0; 4]);
+        Some(refugium_words::restore::own_key_help(
+            seat,
+            path,
+            declared || !self.checks.is_empty(),
+        ))
+    }
+
     /// Which key group is each required seat's: by the seat label typed with
     /// it, by the one seat a complete group fits, and last by elimination (one
     /// group left over and one seat left over).

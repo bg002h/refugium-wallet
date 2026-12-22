@@ -156,8 +156,7 @@ impl Kit {
 
     /// A key from a signing device: `body` is `line` without its seat label.
     fn add_device(&mut self, line: &str, body: &str) -> Result<bool, String> {
-        let refused =
-            |why: String| refugium_words::restore::device_key_refusal(None, why);
+        let refused = |why: String| refugium_words::restore::device_key_refusal(None, why);
         if let Some(why) = device_reason(body) {
             return Err(refused(why));
         }
@@ -488,9 +487,10 @@ impl Kit {
         }
         // The card names the seat of a key entered without one.
         if let Some(xpub) = self.unnamed
-            && let Some(seat) = self.records.iter().find_map(|(seat, t)| {
-                seat.filter(|_| record(t).is_some_and(|r| r.xpub == xpub))
-            })
+            && let Some(seat) = self
+                .records
+                .iter()
+                .find_map(|(seat, t)| seat.filter(|_| record(t).is_some_and(|r| r.xpub == xpub)))
         {
             self.last_label = refugium_words::restore::public_key_seat(seat);
         }
@@ -655,9 +655,20 @@ impl RestoreModel {
         ))
     }
 
-    /// RS-01.
+    /// RS-01, for the scan panel: `None` while an entry of steps 2 to 4 is
+    /// refused, else what [`Kit::own_key_help`] says.
     pub fn own_key_help(&self) -> Option<String> {
-        None
+        if self.first_refusal().is_some() {
+            return None;
+        }
+        let kit = Kit::from_fields(self).ok()?;
+        let network = session_network();
+        std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(move || kit.own_key_help(network))
+            .ok()?
+            .join()
+            .ok()?
     }
 
     /// MOH K1 for a restored wallet: the "Wallet restore page" of exactly the codes read at R3,

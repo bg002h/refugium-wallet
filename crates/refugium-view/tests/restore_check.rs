@@ -1998,10 +1998,7 @@ fn restore_device_key() {
     }
     three_wallets_are_watched(&family_plates(&[b.to_owned()]));
 
-    let nine = format!(
-        "[0d9dbf98/270028'/1'/9']{}",
-        vector_key("m/270028'/1'/9'")
-    );
+    let nine = format!("[0d9dbf98/270028'/1'/9']{}", vector_key("m/270028'/1'/9'"));
     for (own, want) in [
         (vec![nine], "it is at no seat path of this card"),
         (
@@ -2034,10 +2031,7 @@ fn restore_device_key() {
     };
     let (state, text) = checked(&card, &with(b.to_owned()), &family::NOFP_CHECKS);
     assert_eq!(state, Step5State::Checked, "{text}");
-    let wrong = format!(
-        "[00000000/270028'/1'/2']{}",
-        vector_key("m/270028'/1'/2'")
-    );
+    let wrong = format!("[00000000/270028'/1'/2']{}", vector_key("m/270028'/1'/2'"));
     let (state, text) = checked(&card, &with(wrong), &family::NOFP_CHECKS[..1]);
     assert!(
         matches!(state, Step5State::VerifyRefused(_)) && text.contains("seat @0"),
@@ -2088,7 +2082,12 @@ fn three_wallets_are_watched(plates: &[String]) {
         );
     }
     let step6 = m.step6(&node, Duration::ZERO);
-    assert_eq!(step6.state, restore::Step6State::Watching, "{:?}", step6.lines);
+    assert_eq!(
+        step6.state,
+        restore::Step6State::Watching,
+        "{:?}",
+        step6.lines
+    );
 }
 
 /// The seat-9 and plain cut forms of P-C01's table: each value, and the reason
@@ -2186,10 +2185,16 @@ fn restore_device_key_unreadable() {
     let (node, _sc) = connected(TIP.blocks);
     let scan = |value: &str| RestoreModel::new().scan_public_records(&node, value);
     for (value, why) in unreadable_keys() {
-        assert_eq!(scan(&value), Err(device_refusal("One line", &why)), "{value}");
+        assert_eq!(
+            scan(&value),
+            Err(device_refusal("One line", &why)),
+            "{value}"
+        );
     }
     for value in parser_worded_keys() {
-        let field = model("", &[&value], &[]).plate_refusal(0).unwrap_or_default();
+        let field = model("", &[&value], &[])
+            .plate_refusal(0)
+            .unwrap_or_default();
         assert_eq!(
             scan(&value),
             Err(field.replacen("Entry 1", "One line", 1)),
@@ -2320,10 +2325,7 @@ fn restore_device_key_scan() {
     accepted(m.scan_public_records(&node, family_checks()[0]));
 
     // RS-06, for both beginnings, in three orders.
-    let nine = format!(
-        "[0d9dbf98/270028'/1'/9']{}",
-        vector_key("m/270028'/1'/9'")
-    );
+    let nine = format!("[0d9dbf98/270028'/1'/9']{}", vector_key("m/270028'/1'/9'"));
     for (key, want) in [(nine, NO_SEAT), (format!("@3={b}"), NOT_SEAT_3)] {
         // Card, then key.
         let mut m = scanned(&node, &[family_card()]);
@@ -2350,10 +2352,7 @@ fn restore_device_key_scan() {
 
     // A card without fingerprints and another key for Bob's seat.
     let mut m = scanned(&node, &[family::NOFP_CARD.join("\n"), b.to_owned()]);
-    let other = format!(
-        "[00000000/270028'/1'/2']{}",
-        vector_key("m/270028'/1'/2'")
-    );
+    let other = format!("[00000000/270028'/1'/2']{}", vector_key("m/270028'/1'/2'"));
     assert_eq!(
         m.scan_public_records(&node, &other),
         Err(restore::conflicting_public_keys_for_seat(2))
