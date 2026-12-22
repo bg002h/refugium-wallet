@@ -488,7 +488,8 @@ are the old and new words in quotes and one more line follows the last:
 project: with `STUDIO_CLI` set (`scripts/studio.sh` sets it, for the window too, to `STUDIO_PROJECTS='<projects folder>'
 '<checkout>/scripts/studio.sh' cli`, on one line, so that it reaches the project from any terminal) `$STUDIO_CLI --project '<project name>'`, else
 `'<folder of the running program>/mr-studio' --project '<project folder>'`; a bare `mr-studio` is on nobody's PATH. A placeholder in double quotes
-(`"<NAME>"`) loses them and is quoted by the next sentence; `"WHY"` is printed as it is. A single quote in a value is written `'\''`; a path, a version
+that the program has a value for (`"<NAME>"`) loses them and the value is quoted by the next sentence; one it has no value for (`"WHY"`, and
+`"<NAME>"` in the message for an unreadable record file) is printed as it is, quotes and all. A single quote in a value is written `'\''`; a path, a version
 name or a screen with any character outside `A-Za-z0-9_./-` is put in single quotes the same way.
 
 Exit codes of `mr-studio` (today 0 and 1, rw:studio/engine/src/main.rs:558-566@3cae2d6f): `0` done; `1` any other
