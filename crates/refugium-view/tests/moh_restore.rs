@@ -1576,3 +1576,55 @@ fn moh_r5_count_follows_the_deposit_epoch() {
     assert_eq!(m.device_epoch(), None);
     assert!(m.device_offer().is_none());
 }
+
+/// A device key, scanned or in a `seat key:` line, registers its device and
+/// shows the first address as the seat's `mk1` plate does.
+#[test]
+fn moh_restore_device_key_registers() {
+    let marked = ws::REC1;
+    let record = ws::REC1.strip_prefix("@1=").unwrap();
+    let (origin, key) = record.split_once(']').unwrap();
+    let (fp, path) = origin[1..].split_once('/').unwrap();
+    let line = format!(
+        "seat key: seat @1 (letter P): origin path m/{}, xpub {key}, fingerprint {fp}",
+        path.replace('h', "'")
+    );
+    let run = |own: &str| {
+        let (mut node, sc) = node_at(TIP);
+        let mut m = ws::model(CARD, &[&format!("@0={PLATE0}")], &[SC0, SC1]);
+        m.scan_public_records(&node, own).unwrap();
+        m.device_epoch_refresh(&node);
+        let (name, file) = m
+            .device_registration_file(&node)
+            .unwrap_or_else(|e| panic!("{own}: {e}"));
+        m.device_open();
+        let press = |m: &mut RestoreModel, node: &Node, label: &str| {
+            let v = m.device_view(node).unwrap();
+            let i = v.buttons.iter().position(|b| b == label).unwrap();
+            m.device_press(node, i, ws::NOW);
+        };
+        m.device_press(&node, 1, ws::NOW);
+        m.device_edit("5d388376");
+        press(&mut m, &node, "Check");
+        press(&mut m, &node, "Done");
+        let call = m.begin_device_address(&mut node).expect("an address job");
+        sc.reply(Method::GetBlockchainInfo, ws::tip_reply(TIP, mt(TIP)));
+        sc.reply(Method::DeriveAddresses, json!(["tb1qcore"]));
+        let mut core = sc.clone();
+        let done = ws::big(|| {
+            refugium_view::create::walk_address::run_walk_address(
+                call,
+                &mut core,
+                &ws::CLOCK,
+                &refugium_view::balance::RealAddressApi,
+                &refugium_view::restore::RealApi,
+            )
+        });
+        m.finish_device_address(&mut node, done);
+        (name, file, format!("{:?}", m.device_view(&node)))
+    };
+    let want = run(&format!("@1={PLATE1}"));
+    for own in [record, marked, line.as_str()] {
+        assert_eq!(run(own), want, "{own}");
+    }
+}

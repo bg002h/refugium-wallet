@@ -181,20 +181,20 @@ impl Kit {
         let is_record = self
             .records
             .iter()
-            .any(|(_, t)| record(t).is_some_and(|r| r.xpub == key.xpub));
+            .any(|(_, t)| record(t).is_some_and(|r| same_key(&r.xpub, &key.xpub)));
         let is_line = self
             .lines
             .values()
             .filter_map(|l| seatkey::parse(l).ok())
-            .any(|l| l[0].xpub == key.xpub);
+            .any(|l| same_key(&l[0].xpub, &key.xpub));
         let is_plate = self.keys.values().filter(|g| g.parts.complete()).any(|g| {
             let rows: Vec<_> = g.parts.rows.values().map(String::as_str).collect();
-            plates::read_key(1, &rows).is_ok_and(|plate| plate.xpub == key.xpub)
+            plates::read_key(1, &rows).is_ok_and(|plate| same_key(&plate.xpub, &key.xpub))
         });
         if is_record || is_line || is_plate {
             return Ok(false);
         }
-        self.records.push((seat, line.to_owned()));
+        self.records.push((seat, joined_record(line)));
         Ok(true)
     }
 
@@ -202,7 +202,7 @@ impl Kit {
     /// its key.
     fn drop_record(&mut self, xpub: &Xpub) {
         self.records
-            .retain(|(_, t)| record(t).is_none_or(|r| r.xpub != *xpub));
+            .retain(|(_, t)| record(t).is_none_or(|r| !same_key(&r.xpub, xpub)));
     }
 
     fn add(&mut self, line: &str) -> Result<bool, String> {
@@ -537,6 +537,37 @@ impl Kit {
     }
 }
 
+/// The lines the scan reads, trimmed, the empty ones left out. A key record
+/// cut after its `]` by a line break is one line: brackets alone, then a key
+/// alone.
+fn scan_lines(text: &str) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for line in text
+        .split(['\r', '\n'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let key_alone = device_shape(line) && !line.starts_with('[');
+        match lines.last_mut() {
+            Some(last) if key_alone && origin_alone(last) => last.push_str(line),
+            _ => lines.push(line.to_owned()),
+        }
+    }
+    lines
+}
+
+/// Whether `line` is a key record's brackets with no key after them.
+fn origin_alone(line: &str) -> bool {
+    let body = after_seat_label(line).unwrap_or(line);
+    body.starts_with('[') && body.find(']') == Some(body.len() - 1)
+}
+
+/// Whether two public keys are one key: a device can write another parent
+/// fingerprint beside it than a plate holds.
+fn same_key(a: &Xpub, b: &Xpub) -> bool {
+    mr_codec::render::seat_key(a) == mr_codec::render::seat_key(b)
+}
+
 /// A kept record's key, its seat label left out.
 fn record(text: &str) -> Option<plates::KeyInput> {
     plates::parse_record(1, after_seat_label(text).unwrap_or(text)).ok()
@@ -602,11 +633,7 @@ impl RestoreModel {
         kit.chain = node.network().chain();
         let mut accepted = 0;
         let mut repeats = 0;
-        for line in text
-            .split(['\r', '\n'])
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
+        for line in &scan_lines(text) {
             if line.starts_with("# Refugium public kit v") && line != "# Refugium public kit v1" {
                 return Err(refugium_words::restore::UNSUPPORTED_PUBLIC_KIT_VERSION.into());
             }

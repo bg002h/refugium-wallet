@@ -319,7 +319,7 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
         }
     } else if device_shape(body) {
         match device_reason(body) {
-            None => PlateCheck::Plate(v),
+            None => PlateCheck::Plate(joined_record(&v)),
             Some(why) => {
                 PlateCheck::Refused(refugium_words::restore::device_key_refusal_entry(n, why))
             }
@@ -327,6 +327,15 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
     } else {
         PlateCheck::Refused(plate_refusal(n))
     }
+}
+
+/// A key record with the space after its `]` taken out: mr's parser reads the
+/// record with it, `record_plates` does not.
+pub(crate) fn joined_record(line: &str) -> String {
+    line.split_once(']').map_or_else(
+        || line.to_owned(),
+        |(origin, key)| format!("{origin}]{}", key.trim_start()),
+    )
 }
 
 /// Whether `body`, a value without its seat label, is meant as a key from a
@@ -344,12 +353,19 @@ pub(crate) fn device_shape(body: &str) -> bool {
 pub(crate) fn device_reason(body: &str) -> Option<String> {
     use refugium_words::restore as words;
     // Another wallet's form, with or without brackets in front.
-    let key = body.split_once(']').map_or(body, |(_, key)| key);
+    let key = body
+        .split_once(']')
+        .map_or(body, |(_, key)| key.trim_start());
     if let Some(prefix) = crate::create::SLIP132.iter().find(|p| key.starts_with(**p)) {
         return Some(words::device_key_wallet_form(prefix));
     }
     if !body.starts_with('[') {
         return Some(words::DEVICE_KEY_BARE.to_owned());
+    }
+    // Every network of a session is a test network (`mr_network`):
+    // `restore_session_networks_are_test`.
+    if key.starts_with("xpub") {
+        return Some(words::DEVICE_KEY_MAIN_NETWORK.to_owned());
     }
     // The seat number only goes into the two beginnings cut off here.
     let refused = mr_codec::plates::parse_record(1, body).err()?.to_string();
@@ -741,7 +757,8 @@ impl RestoreModel {
         }
     }
 
-    /// `keys.keys`: one value per accepted entry, as typed.
+    /// `keys.keys`: one value per accepted entry, as typed; a key record without
+    /// the space after its `]`.
     pub fn plate_values(&self) -> Vec<String> {
         self.plates
             .iter()

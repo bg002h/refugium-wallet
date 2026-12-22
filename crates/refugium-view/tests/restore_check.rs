@@ -2362,6 +2362,24 @@ fn restore_device_key_scan() {
         Err(restore::conflicting_public_keys_for_seat(2))
     );
 
+    // A marked record's label names its seat; a label past a seat number is
+    // refused; a `seat key:` line counts as a code read.
+    let mut m = scanned(&node, &[family_card()]);
+    let got = accepted(m.scan_public_records(&node, &marked));
+    assert!(got.starts_with("Public key · seat @2. 1 added"), "{got}");
+    assert_eq!(
+        RestoreModel::new().scan_public_records(&node, &format!("@300={b}")),
+        Err("Invalid key plate seat label.".to_owned())
+    );
+    let line = seat_key_line(b, 2, 'F');
+    let got = accepted(RestoreModel::new().scan_public_records(&node, &line));
+    assert!(got.contains("Read 1 code so far"), "{got}");
+    // The next line scanned keeps its own label, not the key's held before it.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, b));
+    let got = accepted(m.scan_public_records(&node, family_checks()[2]));
+    assert!(!got.starts_with("Public key"), "{got}");
+
     // A batch with a cut record: nothing of it is kept.
     let mut m = family_scanned(&node, &[]);
     let before = m.plate_values();
@@ -2455,6 +2473,8 @@ fn restore_own_key_help() {
     let plate = format!("@2={}", family::LINES[2]);
     assert_eq!(help(&card, &with(&plate), &[]), None, "all eight");
     assert_eq!(help(&card, &with(bob()), &[]), None, "the record typed");
+    let line = seat_key_line(bob(), 2, 'F');
+    assert_eq!(help(&card, &with(&line), &[]), None, "seat key line");
     let first = plate.split(' ').next().unwrap();
     assert_eq!(help(&card, &with(first), &[]), None, "a plate read in part");
     let mut m = model(&card, &[], &[]);
@@ -2464,4 +2484,149 @@ fn restore_own_key_help() {
     }
     assert!(m.first_refusal().is_some());
     assert_eq!(m.own_key_help(), None, "a refused entry");
+}
+
+/// `record` with its key under the version bytes `version`.
+fn reversioned(record: &str, version: [u8; 4]) -> String {
+    use miniscript::bitcoin::base58;
+    let (origin, key) = record.split_once(']').unwrap();
+    let mut data = base58::decode_check(key).unwrap();
+    data[..4].copy_from_slice(&version);
+    format!("{origin}]{}", base58::encode_check(&data))
+}
+
+/// RS-02's reason for a key of the main network.
+const MAIN_NETWORK: &str = "it is a key for Bitcoin's main network, and this Refugium is on a test network: set the signing device to its test network and export the key again; it then begins with tpub";
+
+/// A key of Bitcoin's main network is refused where it is entered, in a key
+/// plate field and in the scan window, Paste or Import.
+#[test]
+fn restore_device_key_main_network() {
+    let (node, _sc) = connected(TIP.blocks);
+    let xpub = reversioned(bob(), [0x04, 0x88, 0xB2, 0x1E]);
+    assert!(xpub.contains("]xpub"), "{xpub}");
+    for own in [
+        xpub.clone(),
+        format!("@2={xpub}"),
+        xpub.replace(']', "] "),
+        xpub.replace(']', "]\n"),
+    ] {
+        let m = model(&family_card(), &[&own], &[]);
+        assert_eq!(
+            m.plate_refusal(0),
+            Some(device_refusal("Entry 1", MAIN_NETWORK)),
+            "{own}"
+        );
+        assert!(m.plate_values().is_empty(), "{own}");
+        let mut m = family_scanned(&node, family_checks());
+        assert_eq!(
+            m.scan_public_records(&node, &own),
+            Err(device_refusal("One line", MAIN_NETWORK)),
+            "{own}"
+        );
+        assert!(record_values(&m).is_empty(), "{own}");
+        assert!(!m.auto_check_due(), "{own}");
+    }
+    // The wallet-specific forms of the main network keep their own reason.
+    for (prefix, version) in [
+        ("ypub", [0x04, 0x9D, 0x7C, 0xB2]),
+        ("zpub", [0x04, 0xB2, 0x47, 0x46]),
+        ("Ypub", [0x02, 0x95, 0xB4, 0x3F]),
+        ("Zpub", [0x02, 0xAA, 0x7E, 0xD3]),
+    ] {
+        let why = format!(
+            "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+        );
+        let plain = reversioned(bob(), version);
+        assert!(plain.contains(&format!("]{prefix}")), "{plain}");
+        for own in [plain.clone(), plain.replace(']', "] ")] {
+            let m = model("", &[&own], &[]);
+            assert_eq!(
+                m.plate_refusal(0),
+                Some(device_refusal("Entry 1", &why)),
+                "{own}"
+            );
+        }
+    }
+}
+
+/// A space or a line break between `]` and the key is no fault: the key is
+/// taken, typed and scanned, and passes Check.
+#[test]
+fn restore_device_key_space() {
+    let (node, _sc) = connected(TIP.blocks);
+    let b = bob();
+    for gap in [" ", "\n", " \r\n "] {
+        for own in [
+            b.replace(']', &format!("]{gap}")),
+            format!("@2={b}").replace(']', &format!("]{gap}")),
+        ] {
+            let plates = family_plates(std::slice::from_ref(&own));
+            let (state, text) = checked(&family_card(), &plates, family_checks());
+            assert_eq!(state, Step5State::Checked, "{own:?}: {text}");
+
+            let mut m = family_scanned(&node, family_checks());
+            let got = accepted(m.scan_public_records(&node, &own));
+            assert!(got.contains("1 added"), "{own:?}: {got}");
+            assert!(m.auto_check_due(), "{own:?}: {got}");
+            // The field it fills holds the key with nothing after `]`.
+            let held = format!("]{}", b.split_once(']').unwrap().1);
+            assert!(
+                m.plates().iter().any(|p| p.text().ends_with(&held)),
+                "{own:?}"
+            );
+            let (mut node, sc) = connected(TIP.blocks);
+            check(&mut m, &mut node, &sc, &Recorder::default());
+            assert_eq!(m.step5(&node).state, Step5State::Checked, "{own:?}");
+        }
+    }
+    // Brackets with no key after them are still refused.
+    let origin = format!("{}]", b.split_once(']').unwrap().0);
+    let mut m = family_scanned(&node, &[]);
+    let batch = format!("{origin}\n{}", family_checks()[2]);
+    assert!(m.scan_public_records(&node, &batch).is_err());
+}
+
+/// One key is one entry, whatever parent fingerprint is written beside it.
+#[test]
+fn restore_device_key_same_key() {
+    use miniscript::bitcoin::base58;
+    let (node, _sc) = connected(TIP.blocks);
+    let (origin, key) = bob().split_once(']').unwrap();
+    let mut data = base58::decode_check(key).unwrap();
+    data[5..9].copy_from_slice(&[0; 4]);
+    let other = format!("{origin}]{}", base58::encode_check(&data));
+    assert_ne!(other, bob());
+
+    // After its plate, and after its `seat key:` line.
+    for first in [family_scan_plate(2), seat_key_line(bob(), 2, 'F')] {
+        let mut m = family_scanned(&node, &[]);
+        accepted(m.scan_public_records(&node, &first));
+        let got = accepted(m.scan_public_records(&node, &other));
+        assert!(got.contains("0 added · 1 already entered"), "{got}");
+        assert_eq!(m.plate_values().len(), 8);
+    }
+    // Before them: the plate takes its place.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, &other));
+    let got = accepted(m.scan_public_records(&node, bob()));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+}
+
+/// Every chain a session can have is a test network: a key of the main network
+/// is refused on that ground. A main network session turns this red.
+#[test]
+fn restore_session_networks_are_test() {
+    let source = include_str!("../../refugium-node/src/node.rs");
+    let chains: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("chain: \"")?.strip_suffix("\","))
+        .collect();
+    assert_eq!(chains, ["testnet4", "signet", "regtest"]);
+    for network in [Network::signet(), Network::testnet4()] {
+        assert_ne!(restore::mr_network(network), MrNetwork::Main);
+    }
 }

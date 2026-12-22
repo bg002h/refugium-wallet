@@ -78,6 +78,20 @@ pub(crate) struct Inputs {
     pub(crate) seat_checks: Vec<SeatCheckArg>,
 }
 
+/// The inputs with every key as its seat's `mk1` codes, or mr's refusal.
+pub(crate) fn prepared(mut inputs: Inputs, network: Network) -> Result<Inputs, String> {
+    match inputs.prepare_plates(network) {
+        Ok(()) => Ok(inputs),
+        Err(failure) => {
+            let o: Outcome<()> = Outcome {
+                report: Default::default(),
+                result: Err(failure),
+            };
+            Err(o.stderr().trim_end().to_owned())
+        }
+    }
+}
+
 impl Inputs {
     pub(crate) fn keys(&self) -> KeyRequest {
         KeyRequest {
@@ -88,7 +102,7 @@ impl Inputs {
 
     /// Resolve the public lines from the kit once on the Check worker. Verify,
     /// the watch export and subsequent address reads must use the same plates.
-    fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
+    pub(crate) fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
         // A key record, with or without its seat label, and a `seat key:` line.
         if !self.keys.iter().any(|key| {
             key.starts_with(mr_codec::seatkey::PREFIX) || key.contains("=[") || key.starts_with('[')

@@ -563,6 +563,8 @@ pub fn device_key_refusal_line(reason: impl std::fmt::Display) -> String {
 
 /// The key alone.
 pub const DEVICE_KEY_BARE: &str = "the fingerprint and path in front of the key are missing";
+/// A key of Bitcoin's main network.
+pub const DEVICE_KEY_MAIN_NETWORK: &str = "it is a key for Bitcoin's main network, and this Refugium is on a test network: set the signing device to its test network and export the key again; it then begins with tpub";
 /// The path in front does not reach the key's depth and last step.
 pub const DEVICE_KEY_OTHER_PATH: &str = "the path in front of the key is missing or is not this key's path: compare it with the signing device";
 /// No step of the path is hardened.
