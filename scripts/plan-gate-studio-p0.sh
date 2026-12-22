@@ -201,7 +201,7 @@ def do_phases():
     if not firsts or "W5" not in split_list(firsts[0]["needs"]):
         fail("phases: the first Studio step does not need W5")
     w = [x for x in order if x.startswith("W")]
-    if w != ["W1", "W2", "W3", "W4", "W5", "W6"]:
+    if w != ["W1", "W2", "W3", "W4", "W5", "W4b", "W6"]:
         fail(f"phases: wallet steps are {w}")
     if order.index("W6") < order.index("W5") or order.index("S0") < order.index("W5"):
         fail("phases: order of W5, S0, W6 is wrong")
@@ -309,7 +309,8 @@ def do_readme():
         return
     t = open(p, encoding="utf-8").read()
     for v in verbs:
-        if v not in t:
+        named = v in t if v == "--override" else re.search(r"(mr-studio\s+|`)" + re.escape(v) + r"(?=[\s`])", t)
+        if not named:
             fail(f"readme: names no {v}")
     for code in ("exit 2", "exit 3"):
         if not re.search(r"\bexit(s|\s+codes?:?)?\s+`?" + code[-1] + r"\b|\bexit\s+codes?:?[^.\n]*[\s,]`?" + code[-1] + r"`?\s|^\|\s*`?" + code[-1] + r"`?\s*\|", t, re.I | re.M):
