@@ -783,10 +783,6 @@ pub const W2_V_02: &str = "Plate <TITLE>: checked (verify code).";
 /// W2-V-03 (warning).
 pub const W2_V_03: &str = "That is not plate <TITLE>'s verify code. The code is printed by mr-sitting verify when the plate matches.";
 
-/// W2-V-04 (body).
-pub const W2_V_04: &str =
-    "Type exactly: <holder> checked plate <TITLE> at their kit and it matched";
-
 /// W2-V-04's hint.
 pub const W2_V_04_HINT: &str =
     "Only for a check that passed: a plate that failed its check stays unchecked.";
@@ -954,3 +950,1509 @@ pub const REGISTRATION_QR_NONE: &str = "There is no registration file to show ye
 /// OP-REG's QR when the registration file is longer than one QR code holds.
 pub const REGISTRATION_QR_TOO_LONG: &str =
     "The registration file is too long for one QR code. Save the file to its card instead.";
+
+// Words of refugium-view `create/a10.rs` (Studio P0, B-18).
+pub fn marked_securely_destroyed_on(date: impl std::fmt::Display) -> String {
+    format!("Marked securely destroyed on {date}.")
+}
+pub fn marked_stolen_or_lost_on(date: impl std::fmt::Display) -> String {
+    format!("Marked stolen or lost on {date}.")
+}
+pub const BACKUP_PAGE: &str = "backup page";
+pub const HAND_COPY_OF_THE_WORDS: &str = "hand copy of the words";
+pub const HAND_COPY_OF_THE_MS1_STRING: &str = "hand copy of the ms1 string";
+pub const STEEL_PLATE: &str = "steel plate";
+pub const RECOVERY_SHEET: &str = "recovery sheet";
+pub fn s_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!("{}'s {} ({})", p1, p2, p3)
+}
+pub fn its_wallet_restore_page_only(title: impl std::fmt::Display) -> String {
+    format!("{title}: its wallet restore page only.")
+}
+pub const MADE_NOT_READ_BACK: &str = "made, not read back";
+pub fn wallet_restore_page(shown: impl std::fmt::Display) -> String {
+    format!("Wallet restore page: {shown}.")
+}
+pub const SHOW_OR_PRINT_THE_FIRST_KITS: &str = "Show or print the first kit's wallet restore page, then check it. The other kits can wait for a later day.";
+pub const KITS_NOT_MADE_YET_MAKE_EACH: &str =
+    "Kits not made yet. Make each kit's wallet restore page from Kits.";
+
+// Words of refugium-view `create/a7.rs` (Studio P0, B-18).
+pub const A7_TERMINAL: &str =
+    "The sitting opened in a terminal. Finish it there; this page moves on by itself.";
+pub const A7_COMMAND: &str =
+    "Run this command in a terminal on this computer. This page moves on by itself.";
+pub const A7_COPY: &str = "Copy the approval file to the offline computer, run this command there, and bring its result file back.";
+pub const A7_COPY_SHOWS: &str =
+    "No offline computer? You can make one from a spare computer and two USB sticks.";
+
+// Words of refugium-view `create/a8.rs` (Studio P0, B-18).
+pub const BACKED_UP: &str = "backed up";
+
+// Words of refugium-view `create/approve.rs` (Studio P0, B-18).
+pub const TYPE_THE_HEIGHT_IN_DIGITS_AS: &str =
+    "Type the height in digits, as your node or block explorer shows it.";
+pub const H2: &str =
+    "That height is too low for this network. Type today's block height from a source you trust.";
+pub const TYPE_THE_DATE_AS_2026_12: &str = "Type the date as 2026-12-13, or as 13 December 2026.";
+pub const TODAY_BLOCK_HEIGHT_DATE_FROM_YOUR: &str =
+    "Today: block <height>, <date>. From your Bitcoin node.";
+pub const APPROVE_TO_START_THE_SITTING_THE: &str =
+    "Approve to start the sitting. The heir's lock is checked against this block height.";
+pub const TYPE_TODAYS_BLOCK_HEIGHT_FROM_A: &str =
+    "Type today's block height from a source you trust. The heir's lock is checked against it.";
+pub const THE_SITTING_SHOWS_THIS_HEIGHT_AND: &str =
+    "The sitting shows this height and date again; press Enter there if they are still right.";
+pub const THE_DATE_COMES_FROM_THIS_COMPUTERS: &str =
+    "The date comes from this computer's clock. If the clock is wrong, type the right date.";
+pub const HEIGHT_LABEL: &str = "Today's block height";
+pub const DATE_LABEL: &str = "Today's date";
+pub const APPROVE: &str = "Approve and start the sitting";
+pub const BACK: &str = "Back to seeds";
+pub const CONFIRM: &str = "These values are right";
+pub const AN_INVALID_DATE: &str = "an invalid date";
+
+// Words of refugium-view `create/backups.rs` (Studio P0, B-18).
+pub const SEPARATE_BACKUP: &str = "Separate backup";
+pub fn part_of_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    count: impl std::fmt::Display,
+) -> String {
+    format!("{} · part {} of {count}", p1, p2)
+}
+pub const COULD_NOT_BUILD_THE_KIT_INVENTORY: &str = "Could not build the kit inventory";
+pub const MISSING_MINT_BINDING: &str = "Missing mint binding";
+pub const MISSING_MINTED_KITS: &str = "Missing minted kits";
+pub const MISSING_HOLDERS_PUBLIC_KIT: &str = "Missing holder's public kit";
+pub fn selected_backups(mode: impl std::fmt::Display) -> String {
+    format!("Selected backups · {mode}")
+}
+pub const NOT_REQUESTED: &str = "not requested";
+pub const CONFIRMED_BY_ITS_HOLDER_NOT_CHECKED: &str = "confirmed by its holder, not checked";
+pub fn paper_steel(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    kit: impl std::fmt::Display,
+    label: impl std::fmt::Display,
+) -> String {
+    format!("{kit} · {label} — Paper {} · Steel {}", p1, p2)
+}
+pub const SEEDHAMMER_PAYLOAD_STILL_NEEDS_ATTENTION: &str =
+    "SeedHammer payload still needs attention.";
+
+// Words of refugium-view `create/k1.rs` (Studio P0, B-18).
+pub const WALLET_RESTORE_PAGE_SCAN_THIS_PAGE: &str = "WALLET RESTORE PAGE. Scan this page to restore the wallet. It holds no secret and cannot spend.";
+pub const PHOTOGRAPH_THIS_PAGE_IT_HOLDS_NO: &str =
+    "Photograph this page; it holds no secret. Then close it and check your photo.";
+pub const GENERAL_WARNING: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
+pub fn choose_where_to_save_s_wallet(kit: impl std::fmt::Display) -> String {
+    format!("Choose where to save {kit}'s wallet restore page, then print it from your browser.")
+}
+pub fn seed_has_a_passphrase_anyone_holding(letter: impl std::fmt::Display) -> String {
+    format!(
+        "Seed {letter} has a passphrase. Anyone holding this page and a backup that regrows seed {letter} can test passphrase guesses offline. Use a long passphrase and never store it with the kit."
+    )
+}
+pub fn code_of(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!("Code {} of {}: {}", p1, p2, p3)
+}
+pub fn wallet_restore_page_2(p1: impl std::fmt::Display) -> String {
+    format!("{} wallet restore page", p1)
+}
+pub const THE_WALLET_RESTORE_PAGE_CANNOT_BE: &str =
+    "The wallet restore page cannot be made: no accepted result is held.";
+pub const WALLET_BIRTH: &str = "Wallet birth";
+pub fn wallet_card_part_of(p1: impl std::fmt::Display, k: impl std::fmt::Display) -> String {
+    format!("Wallet card, part {} of {k}", p1)
+}
+pub fn seat_check_2(p1: impl std::fmt::Display) -> String {
+    format!("Seat check {}", p1)
+}
+pub fn key_plate_part_of(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!("Key plate {}, part {} of {n}", p1, p2)
+}
+pub fn wallet_restore_page_html(p1: impl std::fmt::Display) -> String {
+    format!("{} wallet restore page.html", p1)
+}
+
+// Words of refugium-view `create/k2.rs` (Studio P0, B-18).
+pub const NO_KIT_PAGE_IS_MADE_AND: &str =
+    "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
+pub const RECEIVE_TURNS_ON_WHEN_ONE_KITS: &str = "Receive turns on when one kit's wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits.";
+pub const K2_RECEIVE_OFF: &str =
+    "Receive stays off until one kit's wallet restore page is made and checked.";
+pub const KITS_NOT_MADE_YET_MAKE_EACH_2: &str =
+    "Kits not made yet. Make each kit's wallet restore page from Kits.";
+pub const K2_NOT_MADE: &str = "Show or print the wallet restore page first, then check it.";
+pub fn scan_each_qr_code_from_your(kit: impl std::fmt::Display) -> String {
+    format!("Scan each QR code from your photo or print of {kit}'s page, not from this screen.")
+}
+pub fn that_string_is_not_on_s(kit: impl std::fmt::Display) -> String {
+    format!("That string is not on {kit}'s page. Scan the next QR, or print the page again.")
+}
+pub fn wallet_restore_page_made_and_checked(title: impl std::fmt::Display) -> String {
+    format!("{title}: wallet restore page made and checked.")
+}
+pub fn wallet_restore_page_made_not_read(title: impl std::fmt::Display) -> String {
+    format!("{title}: wallet restore page made, not read back.")
+}
+pub fn s_backup(p1: impl std::fmt::Display) -> String {
+    format!("{}'s backup", p1)
+}
+pub const SEAL_THIS_PAGE_IN_THE_TAMPER: &str = "Seal this page in the tamper-evident bag.";
+pub fn seal_this_page_in_the_tamper(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Seal this page in the tamper-evident bag, and {} in its own envelope.",
+        p1
+    )
+}
+pub const KEEP_THIS_PAGE_WHERE_ITS_HOLDER: &str = "Keep this page where its holder can find it.";
+pub fn put_the_backups_listed_on_its(title: impl std::fmt::Display) -> String {
+    format!("Put the backups listed on its row and this page in {title}, and keep it safe.")
+}
+pub const THIS_PAGE: &str = "this page";
+pub fn put_in_and_keep_it_safe(
+    p1: impl std::fmt::Display,
+    title: impl std::fmt::Display,
+) -> String {
+    format!("Put {} in {title}, and keep it safe.", p1)
+}
+pub fn seed_has_a_passphrase_and_this(l: impl std::fmt::Display) -> String {
+    format!(
+        "Seed {l} has a passphrase, and this kit holds its key plate and a backup of it. Use a long passphrase; never store it here."
+    )
+}
+
+// Words of refugium-view `create/kits.rs` (Studio P0, B-18).
+pub const CREATOR: &str = "Creator";
+pub const EXECUTOR: &str = "Executor";
+pub const W_1_PLATE: &str = "1 plate";
+pub const THE_REFUGIUM_PLATE: &str = "the Refugium plate";
+
+// Words of refugium-view `create/late.rs` (Studio P0, B-18).
+pub fn the_card(p1: impl std::fmt::Display) -> String {
+    format!("{}, the card", p1)
+}
+pub fn card_string_of(
+    p1: impl std::fmt::Display,
+    i: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!("{}, card string {i} of {n}", p1)
+}
+pub fn key_2(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("{}, key {}", p1, p2)
+}
+pub fn key_string_of(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    j: impl std::fmt::Display,
+    m: impl std::fmt::Display,
+) -> String {
+    format!("{}, key {}, string {j} of {m}", p1, p2)
+}
+pub fn root_s_label_plate(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{}, root {n}'s label plate", p1)
+}
+pub const CHECK_THE_CARD_FROM_YOUR_PAPER: &str =
+    "Check the card from your paper kit. Confirm that ";
+pub fn could_not_update_the_kit_inventory(e: impl std::fmt::Display) -> String {
+    format!("Could not update the kit inventory ({e}).")
+}
+
+// Words of refugium-view `create/menu/checks.rs` (Studio P0, B-18).
+pub fn spending_path_never_opens_first_spending(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} never opens first: spending path {} lets the same people spend as soon or sooner. Move it to a refuge of its own, or remove it.",
+        p1, p2
+    )
+}
+pub fn can_spend_alone_after_each_deposit(
+    p1: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+    w: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{name} can spend alone {w} {} after each deposit or refresh, under the suggested 91 days (about 3 months).",
+        p1
+    )
+}
+pub fn can_spend_alone_after_each_deposit_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{name} can spend alone {} after each deposit or refresh ({} blocks), under the suggested 13,140 blocks (about 3 months).",
+        p1, p2
+    )
+}
+pub fn is_on_no_spending_path_of(t: impl std::fmt::Display) -> String {
+    format!(
+        "{t} is on no spending path of this refuge: once it is funded, {t} can never spend it or take it back."
+    )
+}
+pub const ADD_A_REFUGE_FIRST: &str = "Add a refuge first.";
+pub fn needs_a_signing_role_for_edit(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{} needs a signing role for {}. Edit their role at step 2, or remove this refuge.",
+        p1, p2
+    )
+}
+pub fn has_no_spending_path_add_one(p1: impl std::fmt::Display) -> String {
+    format!(
+        "{} has no spending path: add one, or remove the refuge.",
+        p1
+    )
+}
+pub fn spending_path_of(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    t: impl std::fmt::Display,
+) -> String {
+    format!("Spending path {} of {}: {t}", p1, p2)
+}
+pub fn spending_path_of_is_now_the(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    t: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: {t} is now the Creator, who cannot also be an heir. Remove this path.",
+        p1, p2
+    )
+}
+pub fn spending_path_of_is_no_longer(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    t: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: {t} is no longer an heir. Remove this path, or make them an heir again at step 2.",
+        p1, p2
+    )
+}
+pub fn spending_path_of_emergency_keys_are(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: emergency keys are yours alone. Remove this path, or make {} the Creator again at step 2.",
+        p1, p2, p3
+    )
+}
+pub fn spending_path_of_is_an_heir(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: {} is an heir, and this path lets them spend alone any time. Give it a wait or a Not before.",
+        p1, p2, p3
+    )
+}
+pub fn spending_path_of_an_emergency_key(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: an emergency key needs a wait or a Not before; without one it is a second key that spends any time.",
+        p1, p2
+    )
+}
+pub fn is_on_no_spending_path_add(t: impl std::fmt::Display) -> String {
+    format!("{t} is on no spending path: add them to one.")
+}
+pub fn is_on_no_spending_path_add_2(t: impl std::fmt::Display) -> String {
+    format!("{t} is on no spending path: add them to one, or remove them at step 2.")
+}
+pub fn this_refugium_needs_seeds_and_one(
+    p1: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(
+        "This Refugium needs {n} seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
+        p1
+    )
+}
+pub const OR_REMOVE_EVERY_EMERGENCY_KEY_PATH: &str = ", or remove every emergency key path";
+pub fn is_the_same_as_a_refugium(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!(
+        "{} is the same as {}: a Refugium cannot hold two refuges with the same spending paths. Change one of them, or remove one.",
+        p1, p2
+    )
+}
+pub fn has_more_ways_to_sign_than(p1: impl std::fmt::Display) -> String {
+    format!(
+        "{} has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead.",
+        p1
+    )
+}
+pub fn this_refugium_needs_seats_and_one(seats_n: impl std::fmt::Display) -> String {
+    format!(
+        "This Refugium needs {seats_n} seats, and one Refugium holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
+    )
+}
+pub fn has_spending_paths_and_a_refuge(
+    p1: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{} has {n} spending paths, and a refuge holds at most 16: remove a spending path, or move some to a new refuge.",
+        p1
+    )
+}
+
+// Words of refugium-view `create/menu/consent.rs` (Studio P0, B-18).
+pub const I_ACCEPT_SEED_TITLE_CAN_SPEND: &str = "I accept: <seed title> can spend alone at once or within about 15 days, and is also one key of a multisig.";
+pub fn i_accept_can_each_spend_alone(titles: impl std::fmt::Display) -> String {
+    format!(
+        "I accept: {titles} can each spend alone at once or within about 15 days, and each is also one key of a multisig."
+    )
+}
+
+// Words of refugium-view `create/menu/derive.rs` (Studio P0, B-18).
+pub fn key_3(title: impl std::fmt::Display, m: impl std::fmt::Display) -> String {
+    format!("{title}, key {m}")
+}
+
+// Words of refugium-view `create/menu/mint.rs` (Studio P0, B-18).
+pub const IN_TIME_MRS_EPOCH_MOVE_LINE: &str = "in time: mr's epoch move line above says when.";
+pub const BEFORE_THAT_PATH_OPENS: &str = "before that path opens.";
+pub fn can_spend_from_alone_once_their(
+    name: impl std::fmt::Display,
+    refuge: impl std::fmt::Display,
+    tail: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{name} can spend from {refuge} alone once their spending path opens, even while you \
+         live. To keep that from happening, move this refuge's coins to its next epoch {tail}"
+    )
+}
+pub const THE_SEATS_OF_EVERY_CLAUSE_THAT: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \
+order, joined by ', '>: the key record is not at the seat's path. Export each again from its \
+seed's hardware wallet, at the path step 4 shows for its seat, and paste it there.";
+pub const THE_KEY_RECORDS_FOR_SEAT_A: &str = "The key records for <seat a> and <seat b> come from \
+one seed (they have the same master fingerprint), but they are seats of two different seeds, \
+<L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own \
+seed. If one seed is meant to serve both, make a second seed and pick its letter at step 4.";
+pub const SEAT_A_AND_SEAT_B_ARE: &str = "<seat a> and <seat b> are both seed <L>, but their \
+key records come from two different seeds. Paste each seat's key record from the hardware wallet \
+that holds seed <L>.";
+pub const MINT_MAKES_ONE_REFUGIUM_MR1_AND: &str = "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.";
+
+// Words of refugium-view `create/menu/mod.rs` (Studio P0, B-18).
+pub const BUILD_MY_OWN: &str = "Build my own";
+pub const ADD_EACH_PERSON_WHO_WILL_HOLD: &str = "Add each person who will hold a key, starting with yourself. Tick their roles and type their name.";
+pub const ROLES: &str = "Roles";
+pub const ADD_A_PERSON: &str = "Add a person";
+pub const ADD_EVERYONE_WHO_WILL_HOLD_A: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a plate.";
+pub const A_REFUGE_IS_ONE_WALLET_WITH: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
+pub const MINT_READS_THE_CURRENT_BLOCK_FROM: &str = "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
+pub const A_CHANGE_AT_STEP_1_CLEARED: &str =
+    "A change at step 1 cleared every key record at step 4: paste each again there.";
+pub const A_CHANGE_CLEARED_THE_KEY_RECORD: &str = "A change cleared the key record of <the seat names, by the \
+current preset's names, in seat order, joined by ', '> at step 4: paste each again there.";
+pub const KEEP_SEED_PLATE_E_IN_A: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
+pub const SAVED_SAVE_AGAIN: &str = "Saved. Save again…";
+pub const SAVE_THIS_KITS_NOTES: &str = "Save this kit's notes";
+pub const SAVED_SAVE_AGAIN_2: &str = "Saved. Save again";
+pub const NEXT_VERIFY_EACH_SELECTED_BACKUP_CHECK: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+pub const CREATE_A_REFUGIUM_STEP_N_OF: &str = "CREATE A REFUGIUM · STEP <n> OF 6";
+pub const STEP_N_OF_6: &str = "Step <n> of 6";
+pub fn continue_to_4(p1: impl std::fmt::Display) -> String {
+    format!("Continue to {}", p1)
+}
+pub const ROW_TITLE_IS_THE_CREATOR_WHO: &str =
+    "<row title> is the Creator, who holds no other role: untick their other roles.";
+pub const TWO_PEOPLE_ARE_CALLED_ROW_TITLE: &str =
+    "Two people are called \"<row title>\": give each their own name.";
+pub const TWO_PEOPLE_ARE_CALLED_EARLIER_ROW: &str = "Two people are called \"<earlier row title>\" and \"<later row title>\": names that differ only in capitals count as one. Give each their own name.";
+pub const SMALL_AMOUNTS_YOU_SPEND_OFTEN_ONE: &str =
+    "Small amounts you spend often: one key, no wait, the cheapest to spend.";
+pub const SAVINGS_A_WAIT_A_MULTISIG_OR: &str = "Savings: a wait, a multisig, or both.";
+pub const MOST_OF_YOUR_COINS_HEIRS_AN: &str =
+    "Most of your coins: heirs, an emergency key and long waits. The costliest to spend.";
+pub const EVERYDAY: &str = "Everyday";
+pub const MIDDLE: &str = "Middle";
+pub const VAULT: &str = "Vault";
+pub const TYPE_A_NAME_FOR_THIS_REFUGE: &str = "Type a name for this refuge.";
+pub const A_REFUGE_NAME_HAS_AT_MOST: &str = "A refuge name has at most 40 characters.";
+pub const A_REFUGE_NAME_CANNOT_START_OR: &str = "A refuge name cannot start or end with a space.";
+pub const A_REFUGE_NAME_CANNOT_HOLD_A: &str =
+    "A refuge name cannot hold a tab, a line break or another control character.";
+pub const ANOTHER_REFUGE_IS_NAMED_NAME_GIVE: &str =
+    "Another refuge is named \"<name>\": give each its own name.";
+pub const SMALLER_POOL_CHEAPER_TO_SPEND: &str = "Smaller pool, cheaper to spend";
+pub const LARGER_POOL_COSTLIER_TO_SPEND: &str = "Larger pool, costlier to spend";
+pub const DATES_ARE_ESTIMATES_A_BLOCK_HEIGHT: &str =
+    "Dates are estimates: a block height can be reached earlier or later than the date shown.";
+pub const A_REFUGIUM_HOLDS_AT_MOST_8: &str = "A Refugium holds at most 8 refuges.";
+pub const CLASSIC_NEEDS_A_LOCK_GIVE_ONE: &str =
+    "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+pub const ADD_REFUGE_HERE: &str = "Add a refuge here";
+pub const REFUGE_NAME_LABEL: &str = "Refuge name";
+pub const ADD_THE_FIRST_SPENDING_PATH: &str = "Add the first spending path";
+pub const ADD_A_SPENDING_PATH: &str = "Add a spending path";
+pub const REMOVE_REFUGE: &str = "Remove refuge";
+
+// Words of refugium-view `create/menu/path.rs` (Studio P0, B-18).
+pub const WHO_CAN_SIGN_THIS_PATH: &str = "Who can sign this path?";
+pub const A_PERSON_WHO_IS_ONLY_AN: &str =
+    "A person who is only an executor keeps no seed, so they are not listed.";
+pub const TICK_WHO_SIGNS_THEN_PICK_A: &str = "Tick who signs, then pick a kind of path.";
+pub const TO_CHANGE_WHO_SIGNS_REMOVE_THIS: &str =
+    "To change who signs, remove this path and add it again.";
+pub const A_SECONDARY_HEIRS_PATH_ALWAYS_HAS: &str =
+    "A secondary heir's path always has a Not before.";
+pub const WAIT_HINT_DAYS: &str =
+    "Bitcoin counts a wait in days in steps of 512 seconds, so up to 388 days.";
+pub const NB_DATE_HINT: &str =
+    "Bitcoin's date locks end at 2038-01-19. Block heights have no such limit.";
+pub const WAIT_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 65,535.";
+pub const WAIT_DAYS_REFUSAL: &str = "Enter a whole number of days from 1 to 388.";
+pub const NB_BLOCKS_REFUSAL: &str = "Enter a whole number of blocks from 1 to 525,600.";
+pub const NB_BLOCKS_REFUSAL_SECONDARY: &str = "Enter a whole number of blocks from 65,535 to 525,600: a secondary heir's date is at least 65,535 blocks after Mint.";
+pub const NB_DATE_REFUSAL: &str =
+    "Enter a date as YYYY-MM-DD, after today and no later than 2038-01-19.";
+pub const NB_LOW_BLOCKS_HINT: &str = "Under 4,800 blocks, the Refugium may start this refuge at its next epoch, so this path may open 52,560 blocks later.";
+pub const NB_DATE_REFUSAL_SECONDARY: &str = "Enter a date as YYYY-MM-DD, from <today + 457 days> to 2038-01-19: a secondary heir's date is at least 455 days after Mint.";
+pub const PRIMARY_HEIR: &str = "Primary heir";
+pub const SECONDARY_HEIR: &str = "Secondary heir";
+pub const MULTISIG: &str = "Multisig";
+pub const DECAYING_MULTISIG: &str = "Decaying multisig";
+pub const EMERGENCY_KEY: &str = "Emergency key";
+pub const A_PRIMARY_HEIR_OFTEN_A_SPOUSE: &str = "A primary heir, often a spouse, can spend alone once each coin has waited: by default 26,280 blocks (about 164 days) after it was deposited or last refreshed. Refreshing your coins (sending them to a new address of this refuge) starts the wait again.";
+pub const A_SECONDARY_HEIR_CAN_SPEND_ALONE: &str = "A secondary heir can spend alone only from a set block, by default 105,120 blocks (about 657 days) after you mint this Refugium, and once each coin has waited 65,535 blocks (about 409 days), the longest wait Bitcoin allows. Before that block, move the refuge's coins to its next epoch: each epoch opens 52,560 blocks (about 328 days) later.";
+pub const THESE_PEOPLE_SIGN_TOGETHER_THE_PATH: &str = "These people sign together: the path needs as many of their keys as you choose. With one person, it is that person alone.";
+pub const THESE_PEOPLE_SIGN_TOGETHER_AND_ONCE: &str =
+    "These people sign together, and once a coin has waited, fewer of their keys are needed.";
+pub const A_SECOND_KEY_OF_YOURS_MADE: &str = "A second key of yours, made from its own seed and kept apart from your main seed (some call it zenHodl). By default it can spend alone once each coin has waited 61,215 blocks (about 382 days), 4,320 blocks (about 27 days) less than a secondary heir's wait, so you can still move your coins if your main seed is lost.";
+pub const EARLIEST_SPENDING_BLOCK_AT_ORIGIN: &str = "Earliest spending block at Origin";
+pub const REQUIRED_SIGNATURES: &str = "Required signatures";
+pub const WAIT_AFTER_EACH_DEPOSIT_BLOCKS: &str = "Wait after each deposit (blocks)";
+pub const ENTER_AN_ABSOLUTE_BLOCK_HEIGHT_FROM: &str =
+    "Enter an absolute block height from 1 to 499999999.";
+pub const CHOOSE_A_THRESHOLD_BETWEEN_ONE_AND: &str =
+    "Choose a threshold between one and the number of signers.";
+pub const ENTER_A_DEPOSIT_WAIT_OF_1: &str =
+    "Enter a deposit wait of 1 to 65535 blocks (0 is allowed for the owner).";
+pub fn about_after_each_deposit_or_refresh(p1: impl std::fmt::Display) -> String {
+    format!("About {} after each deposit or refresh.", p1)
+}
+pub fn about_after_mint(p1: impl std::fmt::Display) -> String {
+    format!("About {} after Mint.", p1)
+}
+pub fn block_at_origin(p1: impl std::fmt::Display) -> String {
+    format!("block {} at Origin", p1)
+}
+pub fn after_mint_2(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("{} {} after Mint", p1, p2)
+}
+pub fn after_each_deposit_4(p1: impl std::fmt::Display) -> String {
+    format!("{} after each deposit", p1)
+}
+pub fn and_2(n: impl std::fmt::Display, w: impl std::fmt::Display) -> String {
+    format!("{n}, and {w}")
+}
+pub fn once_a_coin_has_waited(p1: impl std::fmt::Display) -> String {
+    format!("once a coin has waited {}", p1)
+}
+pub const AFTER_THE_WAIT: &str = "after the wait";
+pub fn of_then_of_them(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+    label: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+    tail: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{label}: {} of {} {when}, then {} of them {tail}",
+        p1, p2, p3
+    )
+}
+pub fn s_emergency_key_alone(one: impl std::fmt::Display) -> String {
+    format!("{one}'s emergency key alone")
+}
+
+// Words of refugium-view `create/menu/people.rs` (Studio P0, B-18).
+pub const SEALED_2: &str = "Sealed";
+pub const OPEN_2: &str = "Open";
+pub fn executor_2(p1: impl std::fmt::Display) -> String {
+    format!("Executor: {}", p1)
+}
+
+// Words of refugium-view `create/menu/seedpage.rs` (Studio P0, B-18).
+pub const LETTERS_AND_KEY_ORDER: &str = "Letters and key order";
+pub const YOUR_SEEDS: &str = "Your seeds";
+pub const MAKE_EACH_SEED: &str = "Make each seed";
+pub const THE_ROOT: &str = "The root";
+pub const PHONE_WALLET: &str = "Phone wallet";
+pub const PLATES_2: &str = "Plates";
+pub const THE_SITTING: &str = "The sitting";
+pub const EACH_SEATS_KEY: &str = "Each seat's key";
+pub fn one_key_so_there_is_no(name: impl std::fmt::Display) -> String {
+    format!("{name}: one key, so there is no key order.")
+}
+pub fn its_keys_are_sorted_so_their(name: impl std::fmt::Display) -> String {
+    format!(
+        "{name}: its keys are sorted, so their order does not change its addresses. Rebuilding it still needs every one of its keys and the Refugium plate."
+    )
+}
+pub fn key_order_matters_swapping_the_seeds(
+    p1: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{name}: key order matters. Swapping the seeds of two of its seats would give other addresses. Its order: {}",
+        p1
+    )
+}
+pub const PROGRAM: &str = "These commands use the `mnemonic` program, version 0.106.0 or later. Check it first; this prints `mnemonic` and its version:";
+pub const FLIP: &str = "Flip a coin 7 times. Heads is 1, tails is 0, and the first flip is the leftmost digit. The 7 digits are the number of your first word in this list.";
+pub const CHOOSE_WORD_1_WITH_7_COIN: &str = "Choose word 1 with 7 coin flips from letter <L>'s 128 words (Your seeds, above). Make words 2 to 23 at random: 22 Entropia pill draws (toss each pill and take the word facing up), or dice or coins as the manual's \"Making a lettered seed\" page shows. Never choose them yourself. Then type word 1 and words 2 to 23 into the seed's file: run this command, type the 23 words, press Enter, then Ctrl-D:";
+pub const S2A: &str = "List the 8 words that can end it:";
+pub const S2B: &str = "It prints two warnings first; the 8 words follow. If it prints an error and no words, a word in the file is misspelled or missing (mnemonic counts positions from 0: position 0 is word 1): run the first command again and type the 23 words again. If it lists more than 8 words, the file holds fewer than 23: run the first command again and type all 23 words.";
+pub const S2C: &str = "Flip a coin 3 times (heads 1, tails 0, first flip leftmost). The number, 0 to 7, picks your last word: 0 is the first word listed, 7 the last. Add it to the file: run this command, type that one word, press Enter, then Ctrl-D:";
+pub const S3A: &str = "Check that the file holds 24 words; this prints 24:";
+pub const S3B: &str = "If it prints any other number, the file is wrong: go back to the first command, type the 23 words again, and repeat the steps after it.";
+pub const WRITE_THE_24_WORDS_ON_PAPER: &str = "Write the 24 words on paper for the plate, in order. The key for each of this seed's seats is made in Each seat's key, below.";
+pub const SIGNER: &str = "Use a signer that can load this wallet's descriptor. For a Coldcard, that means EDGE firmware (6.6.1X or later on a Mk4 or Mk5, 6.6.1QX or later on a Q).";
+pub const MAKE_THIS_SEATS_KEY_RECORD_FROM: &str = "Make this seat's key record from its seed's file, then paste the line it prints into the field above:";
+pub const COPY_THE_COMMAND_THAT_CHECKS_MNEMONICS: &str =
+    "Copy the command that checks mnemonic's version";
+
+// Words of refugium-view `create/menu/seeds.rs` (Studio P0, B-18).
+pub const THE_FIRST_WORD_OF_A_SEED: &str = "The first word of a seed identifies its backup label. Each label from A to P covers 128 words in the English seed word list. The sitting handles this when it creates a seed. When choosing a label, use one this person hasn’t used for another seed. The words below are possible first words for this label.";
+pub fn s_emergency_key(t: impl std::fmt::Display) -> String {
+    format!("{t}'s emergency key")
+}
+pub fn s_co_signer_seed(t: impl std::fmt::Display) -> String {
+    format!("{t}'s Co-signer seed")
+}
+pub fn s_heir_seed(t: impl std::fmt::Display) -> String {
+    format!("{t}'s Heir seed")
+}
+pub fn s_seed(t: impl std::fmt::Display) -> String {
+    format!("{t}'s seed")
+}
+
+// Words of refugium-view `create/mod.rs` (Studio P0, B-18).
+pub const CREATOR_2: &str = "Creator";
+pub const EXECUTOR_2: &str = "Executor";
+pub const MINTED_BUTTON: &str = "Minted";
+pub const MINTED_BUTTON_WHY: &str = "Minted. Change the setup to mint again.";
+pub fn remove_the_refuge_before_removing_this(p1: impl std::fmt::Display) -> String {
+    format!("Remove the refuge {} before removing this signer.", p1)
+}
+pub fn is_now_only_an_executor_so(
+    title: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+    paths: impl std::fmt::Display,
+    was: impl std::fmt::Display,
+    where_: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{title} is now only an executor, so {n} spending {paths} {was} removed, from {where_}."
+    )
+}
+pub fn removing_removed_spending_from(
+    title: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+    paths: impl std::fmt::Display,
+    where_: impl std::fmt::Display,
+) -> String {
+    format!("Removing {title} removed {n} spending {paths}, from {where_}.")
+}
+pub const TICK_ONE_PERSON_AN_HEIR: &str = "Tick one person, an heir.";
+pub fn is_the_creator_who_cannot_also(t: impl std::fmt::Display) -> String {
+    format!(
+        "{t} is the Creator, who cannot also be an heir: tick an heir instead, or add one at step 2."
+    )
+}
+pub fn is_not_an_heir_tick_heir(t: impl std::fmt::Display) -> String {
+    format!("{t} is not an heir: tick Heir for them at step 2.")
+}
+pub const TICK_AT_LEAST_ONE_PERSON: &str = "Tick at least one person.";
+pub const TICK_AT_LEAST_TWO_PEOPLE: &str = "Tick at least two people.";
+pub fn for_you_alone_tick_only(creator_title: impl std::fmt::Display) -> String {
+    format!("For you alone: tick only {creator_title}.")
+}
+pub fn spending_path(p1: impl std::fmt::Display, j: impl std::fmt::Display) -> String {
+    format!("Spending path {j}: {}", p1)
+}
+pub const THE_CREATOR: &str = "the creator";
+pub const THE_ROOT_ALONE_MEETS_THE_THRESHOLD: &str = "the root alone meets the threshold";
+pub const ONE_ADDITIONAL_SIGNATURE_IS_NEEDED: &str = "one additional signature is needed";
+pub fn additional_signatures_are_needed(n: impl std::fmt::Display) -> String {
+    format!("{n} additional signatures are needed")
+}
+pub fn with_the_applicable_root_and_child(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    holder: impl std::fmt::Display,
+) -> String {
+    format!(
+        "With the applicable root and child passphrases, root 1 ({holder}) can sign for {}. Once this path opens, {}.",
+        p1, p2
+    )
+}
+pub fn after_the_decay_wait(p1: impl std::fmt::Display) -> String {
+    format!(" After the decay wait, {}.", p1)
+}
+pub const REOPEN_THE_PATH_EDITOR: &str = "Reopen the path editor.";
+pub const UNKNOWN_CATALOG_PATH: &str = "Unknown catalog path.";
+pub const ENTER_A_WHOLE_NUMBER: &str = "Enter a whole number.";
+pub fn people_2(p1: impl std::fmt::Display) -> String {
+    format!("People: {}", p1)
+}
+pub fn add_alone_any_time(p1: impl std::fmt::Display) -> String {
+    format!("Add: {} alone, any time", p1)
+}
+pub fn add_alone_after_a_wait(p1: impl std::fmt::Display) -> String {
+    format!("Add: {} alone after a wait", p1)
+}
+pub fn add_in_a_multisig(p1: impl std::fmt::Display) -> String {
+    format!("Add: {} in a multisig", p1)
+}
+pub const ADD_A_MULTISIG_WITH_A_WAIT: &str = "Add: a multisig with a wait";
+pub fn remove_2(p1: impl std::fmt::Display) -> String {
+    format!("Remove {}", p1)
+}
+pub fn is_already_s_letter_the_letter(
+    p1: impl std::fmt::Display,
+    l: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{l} is already {}'s letter. The letter is engraved on each plate so people can tell plates apart; two seeds with one letter could be mixed up, the wrong plate picked up and the wrong seed restored, so a Refugium never holds two seeds with the same letter. Choose a free letter, and make this seed to fit it.",
+        p1
+    )
+}
+pub fn the_block_of_s_first_word(t: impl std::fmt::Display) -> String {
+    format!("the block of {t}'s first word")
+}
+pub const W_1_ROOT_PLATE: &str = "1 root plate";
+pub fn seed_plate(p1: impl std::fmt::Display, seeds: impl std::fmt::Display) -> String {
+    format!("{seeds} seed plate{}", p1)
+}
+pub fn up_to_for_brought_seeds(brought: impl std::fmt::Display) -> String {
+    format!("up to {brought} for brought seeds")
+}
+pub const W_1_PHONE_WALLET_PLATE: &str = "1 phone wallet plate";
+pub fn s_backup_label_seed(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
+    format!("{}’s backup label: Seed {l}", p1)
+}
+pub fn continue_to_5(p1: impl std::fmt::Display) -> String {
+    format!("Continue to {}", p1)
+}
+pub const MINT: &str = "Mint";
+pub fn copy_the_key_record_command_for(name: impl std::fmt::Display) -> String {
+    format!("Copy the key record command for {name}")
+}
+pub fn is_s_emergency_key(p1: impl std::fmt::Display, i: impl std::fmt::Display) -> String {
+    format!("; @{i} is {}'s emergency key", p1)
+}
+pub fn seed_held_by_key_record(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+    p4: impl std::fmt::Display,
+) -> String {
+    format!("{}: seed {}; held by {}; key record {}", p1, p2, p3, p4)
+}
+
+// Words of refugium-view `create/overview.rs` (Studio P0, B-18).
+pub fn no_paths_yet(p1: impl std::fmt::Display) -> String {
+    format!("{} . no paths yet", p1)
+}
+pub const W_1_KEY: &str = "1 key";
+pub fn wait_3(
+    p1: impl std::fmt::Display,
+    keys: impl std::fmt::Display,
+    w: impl std::fmt::Display,
+) -> String {
+    format!("{} . {keys} . {w} wait", p1)
+}
+pub fn not_before_2(
+    p1: impl std::fmt::Display,
+    keys: impl std::fmt::Display,
+    nb: impl std::fmt::Display,
+) -> String {
+    format!("{} . {keys} . not before {nb}", p1)
+}
+pub fn no_wait_2(p1: impl std::fmt::Display, keys: impl std::fmt::Display) -> String {
+    format!("{} . {keys} . no wait", p1)
+}
+pub const W_1_PERSON: &str = "1 person";
+pub fn epoch_length_blocks_seconds(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    who: impl std::fmt::Display,
+) -> String {
+    format!("{who} . epoch length {} blocks ({} seconds)", p1, p2)
+}
+pub fn refuge_2(n: impl std::fmt::Display) -> String {
+    format!("Refuge {n}")
+}
+
+// Words of refugium-view `create/phone.rs` (Studio P0, B-18).
+pub const NO: &str = "No";
+pub const YES: &str = "Yes";
+pub const WHOSE: &str = "Whose";
+pub const FROM_WHICH_SEED: &str = "From which seed";
+pub const WORDS: &str = "Words";
+pub const HOT_DECLINE: &str = "Make the card without a phone wallet";
+pub fn s_phone(p1: impl std::fmt::Display) -> String {
+    format!("{}'s phone", p1)
+}
+pub fn bip_2(account: impl std::fmt::Display, address: impl std::fmt::Display) -> String {
+    format!("BIP {account}: {address}")
+}
+pub const SPEND_FROM_THIS_COMPUTER: &str = "Spend from this computer";
+pub const WATCH_ONLY_MY_PHONE_SPENDS: &str = "Watch only; my phone spends";
+pub fn physical_kit_inventory_unavailable_use_the(e: impl std::fmt::Display) -> String {
+    format!("Physical kit inventory unavailable ({e}). Use the manual backup checks.")
+}
+
+// Words of refugium-view `create/public_kit.rs` (Studio P0, B-18).
+pub const REFUGIUM_CARD_DIGEST: &str = "Refugium card digest";
+pub const REFUGIUM_CARD: &str = "Refugium card";
+pub fn key_seat(p1: impl std::fmt::Display, seat: impl std::fmt::Display) -> String {
+    format!("Key {} · seat @{seat}", p1)
+}
+pub fn part_of_3(
+    p1: impl std::fmt::Display,
+    label: impl std::fmt::Display,
+    parts: impl std::fmt::Display,
+) -> String {
+    format!("{label} · part {} of {parts}", p1)
+}
+pub fn public_seat_key(p1: impl std::fmt::Display) -> String {
+    format!("Public seat key @{}", p1)
+}
+pub fn mint_issued_seat_check(p1: impl std::fmt::Display) -> String {
+    format!("Mint-issued seat check @{}", p1)
+}
+
+// Words of refugium-view `create/public_kit/saved.rs` (Studio P0, B-18).
+pub const REFUGIUM_CARD_DIGEST_2: &str = "Refugium card digest";
+pub const REFUGIUM_CARD_2: &str = "Refugium card";
+pub fn key_seat_2(seat: impl std::fmt::Display) -> String {
+    format!("Key · seat @{seat}")
+}
+pub fn part_of_4(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    label: impl std::fmt::Display,
+) -> String {
+    format!("{label} · part {} of {}", p1, p2)
+}
+
+// Words of refugium-view `create/refusal.rs` (Studio P0, B-18).
+pub const THIS_PRESET_FIXES_THE_HEIRS_LOCK: &str = "This preset fixes the heir’s lock at block 1,260,000. Choose Build my own to set an earlier lock, or reconnect to a synced node with a suitable height.";
+
+// Words of refugium-view `create/run.rs` (Studio P0, B-18).
+pub const SHAPES_FILE_TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
+pub fn spending_path_of_its_date_must(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {} of {}: its date must be at least 456 days after the \
+                         current block's time. Pick a later date at step 3.",
+        p1, p2
+    )
+}
+pub fn at_least_blocks_after(p1: impl std::fmt::Display) -> String {
+    format!("at least {} blocks after", p1)
+}
+pub fn spending_path_of_its_earliest_spending(
+    p1: impl std::fmt::Display,
+    number: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+    deadline: impl std::fmt::Display,
+    how: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Spending path {number} of {name}: its earliest spending block {deadline} must be {how} the current block {}. Pick a later block.",
+        p1
+    )
+}
+pub const BLOCK_AFTER: &str = "block after";
+pub const BLOCKS_AFTER: &str = "blocks after";
+
+// Words of refugium-view `create/seats.rs` (Studio P0, B-18).
+pub fn alone_from(p1: impl std::fmt::Display) -> String {
+    format!("Alone, from {}", p1)
+}
+pub const ALONE_ANY_TIME: &str = "Alone, any time";
+pub const WITH_ANY_1_OTHER_KEY_ANY: &str = "With any 1 other key, any time";
+pub const WITH_ANY_2_OTHER_KEYS_ANY: &str = "With any 2 other keys, any time";
+pub fn alone_after_each_deposit(p1: impl std::fmt::Display) -> String {
+    format!("Alone, {} after each deposit", p1)
+}
+
+// Words of refugium-view `create/sitting.rs` (Studio P0, B-18).
+pub const CHOOSE_THE_SITTING_FOLDER: &str = "Choose the sitting folder…";
+pub const IT_HAS_NO_ROOT_1: &str = "it has no root 1";
+pub const IT_HAS_A_ROOT_1_AND: &str = "it has a root 1, and the plan has none";
+pub const ROOT_1S_LETTERS_DIFFER: &str = "root 1's letters differ";
+pub fn its_number_of_keys_is_and(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("its number of keys is {}, and the plan's is {}", p1, p2)
+}
+pub fn key_s_person_differs(l: impl std::fmt::Display) -> String {
+    format!("key {l}'s person differs")
+}
+pub fn key_s_role_differs(l: impl std::fmt::Display) -> String {
+    format!("key {l}'s role differs")
+}
+pub fn key_s_letter_differs(l: impl std::fmt::Display) -> String {
+    format!("key {l}'s letter differs")
+}
+pub fn two_keys_have_letter(l: impl std::fmt::Display) -> String {
+    format!("two keys have letter {l}")
+}
+pub fn key_s_seats_or_their_paths(p1: impl std::fmt::Display) -> String {
+    format!("key {}'s seats or their paths differ", p1)
+}
+pub const ITS_NUMBER_OF_ROOTS_DIFFERS_FROM: &str = "its number of roots differs from the plan";
+pub fn root_s_child_records_differ_from(p1: impl std::fmt::Display) -> String {
+    format!("root {}'s child records differ from its planned keys", p1)
+}
+pub const IT_HAS_A_PHONE_WALLET_AND: &str = "it has a phone wallet, and the plan has none";
+pub const THE_PHONE_WALLETS_PARENT_DIFFERS: &str = "the phone wallet's parent differs";
+pub const ROOT_1_OFFLINE_COMPUTER_ONLY: &str = "ROOT 1: OFFLINE COMPUTER ONLY";
+pub fn hot_seed(p1: impl std::fmt::Display) -> String {
+    format!("HOT SEED {}", p1)
+}
+pub const THE_PHONE_WALLET_SEED: &str = "the phone wallet seed";
+pub const YOUR_CREATOR_RECOVERY_PHOTO_IS_VERIFIED: &str = "Your creator recovery photo is verified, so one backup of this wallet is known to work. Do you also want to verify another backup, such as the engraved plate set?";
+pub fn holds_another_file(name: impl std::fmt::Display) -> String {
+    format!("{name} holds another file")
+}
+pub const LABEL_OFFER_ACTION: &str = "Add root 1's label plate";
+pub const LABEL_ADD_ACTION: &str = "Add the label plate";
+pub const LABEL_CANCEL_ACTION: &str = "Cancel";
+pub const THE_SET_ID_DIFFERS: &str = "the set id differs";
+pub fn card_string_differs(p1: impl std::fmt::Display) -> String {
+    format!("card string {} differs", p1)
+}
+pub const NOT_A_REGULAR_FILE: &str = "not a regular file";
+pub const FILE_IS_LARGER_THAN_1_048: &str = "file is larger than 1,048,576 bytes";
+pub fn file_is_larger_than_bytes(limit: impl std::fmt::Display) -> String {
+    format!("file is larger than {limit} bytes")
+}
+
+// Words of refugium-view `create/sitting/offline.rs` (Studio P0, B-18).
+pub const RESULT_CHECK_ASK: &str = "The wallet from the offline sitting is here and matches this approval. Compare its result check with the one on the offline sitting's last screen.";
+pub const RF_G1: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (<file name>, or copy it from the computer that approved it), then read the result there.";
+pub const RF_G1_NO_FILE: &str = "This Refugium has no approval for this result. Open the file you saved when you approved it (a .refugium file, or copy it from the computer that approved it), then read the result there.";
+pub const EXPECTED_THE_COMPLETE_OFFLINE_RESULT_JSON: &str =
+    "Expected the complete offline result JSON file.";
+pub const RF_G2: &str = "This result comes from an older mr-sitting and carries no backup receipt, so it is not taken. Run the sitting again from the same approval with this version. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+pub const RF_G3: &str = "This result is for another approval, not the one this Refugium exported.";
+pub const RF_G4: &str = "This result does not show every backup checked in the sitting, so it is not taken. Run the sitting again from the same approval. Destroy every plate and paper of the seeds made in that sitting. A plate or paper made there for a seed you brought is still a backup of that seed: keep it unless you still hold that seed's own backup. Destroy that sitting's recovery sheet if one was made, and delete every photo of it.";
+pub const RF_G4U: &str = "This result was written by a newer mr-sitting than this Refugium Wallet reads, so it is not taken. Keep every plate and paper of that sitting, and the result file. Keep mr-sitting's last screen open, or the recovery sheet, to compare the result check. Update Refugium Wallet, then import the same result file.";
+pub const RF_G5: &str = "The sitting skipped backups on mainnet, which mr-sitting never allows: this result is not taken.";
+pub const RF_G6: &str = "A different result or wallet is already associated with this approval. Keep the plates of the sitting this Refugium shows; destroy every plate and paper of seeds made in any other sitting of this approval, and its recovery sheet if one was made.";
+pub const RF_G7: &str =
+    "The returned card, public keys or holder kits differ from the locally reproduced wallet.";
+pub const RF_G8: &str = "The local wallet settings changed after approval.";
+pub const OP_KIT_NOTES: &str = " Each kit also needs its kit notes: press Print kit notes and put each kit's page in that kit (beside a sealed bag, never inside it) before you hand it over.";
+pub const PRINT_KIT_NOTES_REASON: &str = "Import the sitting result first.";
+pub const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
+pub const OP_SKIP_SEAT: &str = "Backup: skipped (test network)";
+pub const AN_INVALID_DATE_2: &str = "an invalid date";
+pub const THIS_DRAFT_HOLDS_AN_OFFLINE_APPROVAL: &str = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
+pub const THE_WALLET_SETTINGS_CHANGED_AFTER_THE: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
+pub const NOTHING_TO_SET_ASIDE: &str = "There is no pending approval to set aside.";
+pub fn a_conflicting_file_exists_at(p1: impl std::fmt::Display) -> String {
+    format!("A conflicting file exists at {}.", p1)
+}
+pub fn a_conflicting_file_exists_at_2(p1: impl std::fmt::Display) -> String {
+    format!("A conflicting file exists at {}.", p1)
+}
+pub const CHOOSE_THE_PEOPLE_SEATS_AND_SEED: &str =
+    "Choose the people, seats and seed sources first.";
+pub const USE_A_PARTICIPANT_NAME_OF_UP: &str =
+    "Use a participant name of up to 64 letters, numbers, spaces or ordinary name punctuation.";
+pub const THE_EXPORTED_SEATS_DIFFER_AT_THE: &str =
+    "The exported seats differ at the approved chain reference. Export the plan again.";
+pub const ENTER_A_VALID_BLOCK_HEIGHT_AND: &str =
+    "Enter a valid block height and date for this network.";
+pub fn this_sitting_is_approved_at_a(p1: impl std::fmt::Display) -> String {
+    format!(
+        "This sitting is approved at {}. A different chain reference would change its locks, so the approval is kept as it is. To use another one, set the approval aside first; backups already made from it could then not be imported.",
+        p1
+    )
+}
+pub fn is_this_a_typing_mistake_you(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Is this a typing mistake? You typed {}. This computer's node, which is synced, says {}. Blocks come about every 10 minutes, so these two do not fit together. Correct the values, or say they are right and approve them as typed.",
+        p1, p2
+    )
+}
+pub fn block_at(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("block {} at {}", p1, p2)
+}
+pub const THIS_APPROVAL_HAS_NO_READABLE_CHAIN: &str =
+    "This approval has no readable chain reference.";
+pub fn chain_reference_at_approval_taken_from(at: impl std::fmt::Display) -> String {
+    format!("Chain reference at approval: {at}, taken from this computer's synced node.")
+}
+pub fn chain_reference_at_approval_typed_by(at: impl std::fmt::Display) -> String {
+    format!(
+        "Chain reference at approval: {at}, typed by you. No synced node on this computer checked it."
+    )
+}
+pub fn chain_reference_at_approval_typed_by_2(
+    p1: impl std::fmt::Display,
+    at: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Chain reference at approval: {at}, typed by you. This computer's node said {}; you confirmed that your values are no typing mistake.",
+        p1
+    )
+}
+pub fn chain_reference_at_approval_typed_by_3(
+    p1: impl std::fmt::Display,
+    at: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Chain reference at approval: {at}, typed by you. This computer's node said {}, and the two fit together.",
+        p1
+    )
+}
+pub const ITS_ABSOLUTE_LOCKS_STAY_THE_SAME: &str = "Its absolute locks stay the same.";
+pub fn lock_becomes(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!("lock {}: {} becomes {}.", p1, p2, p3)
+}
+pub fn its_absolute_locks_were_and_become(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!("Its absolute locks were {} and become {}.", p1, p2)
+}
+pub const AN_UNREADABLE_REFERENCE: &str = "an unreadable reference";
+pub fn this_replaces_the_approval_you_made(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    locks: impl std::fmt::Display,
+) -> String {
+    format!(
+        "This replaces the approval you made earlier. Its chain reference was {}; the new one is {}. {locks} Backups already made from the earlier approval cannot be imported into the new wallet.",
+        p1, p2
+    )
+}
+pub const WALLET_SETTINGS_CHANGED_REVIEW_THE_PLAN: &str =
+    "Wallet settings changed. Review the plan again.";
+pub const THIS_SITTING_HAS_ALREADY_RETURNED_KEYS: &str = "This sitting has already returned keys.";
+pub const THE_PUBLIC_KEYS_BELONG_TO_A: &str = "The public keys belong to a different sitting.";
+pub const PHONE_SEED_LENGTH_DIFFERS_FROM_APPROVAL: &str =
+    "Phone seed length differs from approval.";
+pub const THE_PHONE_SIGNING_PATH_DIFFERS_FROM: &str =
+    "The phone signing path differs from approval.";
+pub const THE_RETURNED_PHONE_WALLET_OR_ITS: &str =
+    "The returned phone wallet or its seat differs from approval.";
+pub const THE_RETURNED_KEYS_NO_LONGER_FILL: &str =
+    "The returned keys no longer fill the approved seats.";
+pub fn seats_and_have_the_same_signing(
+    first: impl std::fmt::Display,
+    seat: impl std::fmt::Display,
+) -> String {
+    format!("Seats @{first} and @{seat} have the same signing public key.")
+}
+pub const THE_OFFLINE_WALLET_HAS_NO_CLOSING: &str = "The offline wallet has no closing record.";
+pub const INCOMPLETE_ENGRAVING_INVENTORY: &str = "Incomplete engraving inventory.";
+pub fn every_backup_of_this_wallet_was(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Every backup of this wallet was read back in the sitting: {} backups in {} kits.",
+        p1, p2
+    )
+}
+pub fn backups_in_kits_were_made_in(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{} backups in {} kits were made in the sitting. Every one was read back except these printed public items, whose read-back was skipped: {}.",
+        p1, p2, p3
+    )
+}
+pub fn seeds_also_need_their_passphrases_which(p1: impl std::fmt::Display) -> String {
+    format!(
+        " Seeds {} also need their passphrases, which no backup holds.",
+        p1
+    )
+}
+pub fn seed_2(letter: impl std::fmt::Display) -> String {
+    format!("Seed {letter}")
+}
+
+// Words of refugium-view `create/start.rs` (Studio P0, B-18).
+pub fn no_refuge_is_called(name: impl std::fmt::Display) -> String {
+    format!("No refuge is called {name}.")
+}
+pub const REFUGES_IN_THIS_REFUGIUM: &str = "Refuges in this Refugium";
+
+// Words of refugium-view `create/summary.rs` (Studio P0, B-18).
+pub const W_1_KIT: &str = "1 kit";
+
+// Words of refugium-view `create/texts.rs` (Studio P0, B-18).
+pub const W_8_3_PAGE_TITLES_0: &str = "§8.3 PAGE_TITLES[0]";
+pub const W_8_3_PAGE_TITLES_1: &str = "§8.3 PAGE_TITLES[1]";
+pub const W_8_3_PAGE_TITLES_2: &str = "§8.3 PAGE_TITLES[2]";
+pub const W_8_3_PAGE_TITLES_3: &str = "§8.3 PAGE_TITLES[3]";
+pub const W_8_3_PAGE_TITLES_4: &str = "§8.3 PAGE_TITLES[4]";
+pub const W_8_3_PAGE_INTROS_0: &str = "§8.3 PAGE_INTROS[0]";
+pub const W_8_3_PAGE_INTROS_1: &str = "§8.3 PAGE_INTROS[1]";
+pub const W_8_3_PAGE_INTROS_2: &str = "§8.3 PAGE_INTROS[2]";
+pub const W_8_3_PAGE_INTROS_3: &str = "§8.3 PAGE_INTROS[3]";
+pub const W_8_3_PAGE_INTROS_4: &str = "§8.3 PAGE_INTROS[4]";
+pub const W_8_3_KICKER: &str = "§8.3 KICKER";
+pub const W_8_3_KICKER_SPOKEN: &str = "§8.3 KICKER_SPOKEN";
+pub const W_8_3_PICK_SHAPE_FIRST: &str = "§8.3 PICK_SHAPE_FIRST";
+pub const W_8_3_CARD_TITLES_0: &str = "§8.3 CARD_TITLES[0]";
+pub const W_8_3_CARD_TITLES_1: &str = "§8.3 CARD_TITLES[1]";
+pub const W_8_3_CARD_TITLES_2: &str = "§8.3 CARD_TITLES[2]";
+pub const W_8_3_CARD_BLURBS_0: &str = "§8.3 CARD_BLURBS[0]";
+pub const W_8_3_CARD_BLURBS_1: &str = "§8.3 CARD_BLURBS[1]";
+pub const W_8_3_CARD_BLURBS_2: &str = "§8.3 CARD_BLURBS[2]";
+pub const W_8_3_CARD_LINES_0_0: &str = "§8.3 CARD_LINES[0][0]";
+pub const W_8_3_CARD_LINES_0_1: &str = "§8.3 CARD_LINES[0][1]";
+pub const W_8_3_CARD_LINES_1_0: &str = "§8.3 CARD_LINES[1][0]";
+pub const W_8_3_CARD_LINES_1_1: &str = "§8.3 CARD_LINES[1][1]";
+pub const W_8_3_CARD_LINES_2_0: &str = "§8.3 CARD_LINES[2][0]";
+pub const W_8_3_CARD_LINES_2_1: &str = "§8.3 CARD_LINES[2][1]";
+pub const W_8_3_CARD_LINES_2_2: &str = "§8.3 CARD_LINES[2][2]";
+pub const W_8_3_TAPROOT_SUFFIX: &str = "§8.3 TAPROOT_SUFFIX";
+pub const W_8_3_HEIR1_NOTE: &str = "§8.3 HEIR1_NOTE";
+pub const W_8_3_GLANCE_TITLE: &str = "§8.3 GLANCE_TITLE";
+pub const W_8_3_GLANCE_HEADERS_0: &str = "§8.3 GLANCE_HEADERS[0]";
+pub const W_8_3_GLANCE_HEADERS_1: &str = "§8.3 GLANCE_HEADERS[1]";
+pub const W_8_3_GLANCE_HEADERS_2: &str = "§8.3 GLANCE_HEADERS[2]";
+pub const W_8_3_GLANCE_HEADERS_3: &str = "§8.3 GLANCE_HEADERS[3]";
+pub const W_8_3_NOT_CHOSEN: &str = "§8.3 NOT_CHOSEN";
+pub const W_8_3_NOBODY_YET: &str = "§8.3 NOBODY_YET";
+pub const W_8_3_GLANCE_GUIDED: &str = "§8.3 GLANCE_GUIDED";
+pub const W_8_3_GLANCE_ADVANCED: &str = "§8.3 GLANCE_ADVANCED";
+pub const W_8_3_COPY_LABEL: &str = "§8.3 COPY_LABEL";
+pub const W_8_3_COPY_SPOKEN: &str = "§8.3 COPY_SPOKEN";
+pub const W_8_3_PEOPLE_INSTRUCTION: &str = "§8.3 PEOPLE_INSTRUCTION";
+pub const W_8_3_ROW_COSIGNER_DISABLED: &str = "§8.3 ROW_COSIGNER_DISABLED";
+pub const W_8_3_LETTER_IN_OTHER_SET: &str = "§8.3 LETTER_IN_OTHER_SET";
+pub const W_8_3_SET_LABEL_ROLE: &str = "§8.3 SET_LABEL_ROLE";
+pub const W_8_3_SEEDS_ITEM_ROLE: &str = "§8.3 SEEDS_ITEM_ROLE";
+pub const W_8_3_LETTER_ITEM_ROLE: &str = "§8.3 LETTER_ITEM_ROLE";
+pub const W_8_3_LETTER_HELP: &str = "§8.3 LETTER_HELP";
+pub const W_8_3_SHOW_LETTER_TABLE: &str = "§8.3 SHOW_LETTER_TABLE";
+pub const W_8_3_HIDE_LETTER_TABLE: &str = "§8.3 HIDE_LETTER_TABLE";
+pub const W_8_3_ROLE_LABEL: &str = "§8.3 ROLE_LABEL";
+pub const W_8_3_NAME_LABEL: &str = "§8.3 NAME_LABEL";
+pub const W_8_3_SEEDS_LABEL: &str = "§8.3 SEEDS_LABEL";
+pub const W_8_3_HEIR_MODE_LABEL: &str = "§8.3 HEIR_MODE_LABEL";
+pub const W_8_3_SEALED_LINE: &str = "§8.3 SEALED_LINE";
+pub const W_8_3_OPEN_LINE: &str = "§8.3 OPEN_LINE";
+pub const W_8_3_EXECUTOR_LINE: &str = "§8.3 EXECUTOR_LINE";
+pub const W_8_3_REMOVE_SPOKEN: &str = "§8.3 REMOVE_SPOKEN";
+pub const W_8_3_ADD_PARTICIPANT: &str = "§8.3 ADD_PARTICIPANT";
+pub const W_8_3_NEW_PARTICIPANT: &str = "§8.3 NEW_PARTICIPANT";
+pub const W_8_3_SEATS_INSTRUCTION: &str = "§8.3 SEATS_INSTRUCTION";
+pub const W_8_3_NO_TICKED_LETTER: &str = "§8.3 NO_TICKED_LETTER";
+pub const W_8_3_SEED_PILL: &str = "§8.3 SEED_PILL";
+pub const W_8_3_SEED_PILL_SPOKEN: &str = "§8.3 SEED_PILL_SPOKEN";
+pub const W_8_3_GUIDED_LETTER_REASON: &str = "§8.3 GUIDED_LETTER_REASON";
+pub const W_8_3_ADD_PARTICIPANT_FIRST: &str = "§8.3 ADD_PARTICIPANT_FIRST";
+pub const W_8_3_PICK_ROLE: &str = "§8.3 PICK_ROLE";
+pub const W_8_3_MAKE_CREATOR: &str = "§8.3 MAKE_CREATOR";
+pub const W_8_3_ONLY_ONE_CREATOR: &str = "§8.3 ONLY_ONE_CREATOR";
+pub const W_8_3_TICK_SEEDS: &str = "§8.3 TICK_SEEDS";
+pub const W_8_3_CHOOSE_SEED: &str = "§8.3 CHOOSE_SEED";
+pub const W_8_3_LETTER_FILLS_NO_SEAT: &str = "§8.3 LETTER_FILLS_NO_SEAT";
+pub const W_8_3_HEIR_ANY_TIME: &str = "§8.3 HEIR_ANY_TIME";
+pub const W_8_3_CLEARED_STEP1: &str = "§8.3 CLEARED_STEP1";
+pub const W_8_3_CLEARED_SEATS: &str = "§8.3 CLEARED_SEATS";
+pub const W_8_3_KEY_RECORD_TEXT: &str = "§8.3 KEY_RECORD_TEXT";
+pub const W_8_3_KEY_RECORD_LABEL: &str = "§8.3 KEY_RECORD_LABEL";
+pub const W_8_3_KEY_RECORD_SPOKEN: &str = "§8.3 KEY_RECORD_SPOKEN";
+pub const W_8_3_PATH_LABEL: &str = "§8.3 PATH_LABEL";
+pub const W_8_3_SEAT_BLOCK_LINE: &str = "§8.3 SEAT_BLOCK_LINE";
+pub const W_8_3_OTHER_CARDS_TITLE: &str = "§8.3 OTHER_CARDS_TITLE";
+pub const W_8_3_OTHER_CARDS_TEXT: &str = "§8.3 OTHER_CARDS_TEXT";
+pub const W_8_3_SIBLING_TICK: &str = "§8.3 SIBLING_TICK";
+pub const W_8_3_RF_S4_OTHER_CARDS: &str = "§8.3 RF_S4_OTHER_CARDS";
+pub const MR1_CARD_THIS_REFUGIUM_PLATES_STRINGS: &str = "MR1_CARD: this Refugium plate's strings, as Refugium plate shows them (a plate of several strings in one pair of quotes).";
+pub const NEW_CARD_A_NEWER_REFUGIUM_PLATE: &str =
+    "NEW_CARD: a newer Refugium plate of this Refugium, once one reaches a holder.";
+pub const SEEDS_SEEDS_YOU_HOLD_THEIR_SEED: &str = "SEEDS, SEEDS_YOU_HOLD, THEIR_SEED, THEIR_OWN_SEED, THEIR_SEEDS: the seed words (or ms1 \
+         plates) of whoever runs the command, typed only on their own offline computer, never on \
+         this one.";
+pub const THEIR_KIT_PLATES_THEIR_KIT_MK1: &str = "THEIR_KIT_PLATES, THEIR_KIT_MK1_PLATES: the mk1 plates in their kit (its notes list \
+         them), or, before those plates are made, the key records of those seats, one quoted \
+         value each.";
+pub const EXECUTOR_KIT_PLATES_EXECUTOR_KIT_SEAT: &str = "EXECUTOR_KIT_PLATES, EXECUTOR_KIT_SEAT_CHECKS: the same, from the executor's kit, which \
+         keeps them for the heir.";
+pub const KEY_1_KEY_2_EACH_SEATS: &str = "KEY_1, KEY_2 …: each seat's key record or mk1 plate, in seat order, one quoted value \
+         each.";
+pub const THEIR_KIT_SEAT_CHECKS_THE_SEAT: &str = "THEIR_KIT_SEAT_CHECKS: the `--seat-check` values their kit notes give, each with its \
+         flag.";
+pub const THEIR_KIT_SEAT_LINES_THE_LINES: &str = "THEIR_KIT_SEAT_LINES: the lines of their kit notes that begin `seat key:`, or a file \
+         that holds just those lines.";
+pub const XPUB_FP_PATH_THE_EXTENDED_PUBLIC: &str = "XPUB, FP, PATH: the extended public key, master fingerprint and path of a seat's key \
+         record, as mr's line around them says.";
+pub const LANGUAGE_THE_WORD_LIST_A_KITS: &str =
+    "LANGUAGE: the word list a kit's notes give for that plate's letter.";
+pub const HEIGHT_TIME_THE_CHAIN_TIPS_HEIGHT: &str =
+    "HEIGHT, TIME: the chain tip's height and time when the command is run.";
+pub const LEAD_HOW_FAR_FROM_THE_TIP: &str = "LEAD: how far from the tip every lock must be when you receive, as `mr current` takes \
+         it (for example 2y or 30d).";
+pub const W_4_1_1_SHOW_DETAILS: &str = "§4.1.1 SHOW_DETAILS";
+pub const W_4_1_1_HIDE_DETAILS: &str = "§4.1.1 HIDE_DETAILS";
+pub const W_8_3_STEP1_DETAILS_LINE: &str = "§8.3 STEP1_DETAILS_LINE";
+pub const W_8_3_HEIR1_WAIT_SENTENCE: &str = "§8.3 HEIR1_WAIT_SENTENCE";
+pub const W_8_3_PATH_SEE_DETAILS: &str = "§8.3 PATH_SEE_DETAILS";
+pub const W_8_3_SUMMARY_TITLE: &str = "§8.3 SUMMARY_TITLE";
+pub const W_8_3_SUMMARY_HEADERS_0: &str = "§8.3 SUMMARY_HEADERS[0]";
+pub const W_8_3_SUMMARY_HEADERS_1: &str = "§8.3 SUMMARY_HEADERS[1]";
+pub const W_8_3_SUMMARY_HEADERS_2: &str = "§8.3 SUMMARY_HEADERS[2]";
+pub const W_8_3_SUMMARY_HEADERS_3: &str = "§8.3 SUMMARY_HEADERS[3]";
+pub const W_8_3_KEY_NOT_YET: &str = "§8.3 KEY_NOT_YET";
+pub const W_8_3_KEY_MK1: &str = "§8.3 KEY_MK1";
+pub const W_8_3_KEY_ENTERED: &str = "§8.3 KEY_ENTERED";
+pub const W_8_3_HEIR_SEALED: &str = "§8.3 HEIR_SEALED";
+pub const W_8_3_HEIR_OPEN: &str = "§8.3 HEIR_OPEN";
+pub const W_8_3_HEIR_EXECUTOR: &str = "§8.3 HEIR_EXECUTOR";
+pub const W_8_3_HEIR_NO_MODE: &str = "§8.3 HEIR_NO_MODE";
+pub const W_8_3_SUMMARY_COPY_SPOKEN: &str = "§8.3 SUMMARY_COPY_SPOKEN";
+pub const W_8_3_MINT_REFUSED: &str = "§8.3 MINT_REFUSED";
+pub const W_8_3_LEAD_WRONG_PATH: &str = "§8.3 LEAD_WRONG_PATH";
+pub const W_8_3_LEAD_ONE_SEED_TWO: &str = "§8.3 LEAD_ONE_SEED_TWO_LETTERS";
+pub const W_8_3_LEAD_TWO_SEEDS_ONE: &str = "§8.3 LEAD_TWO_SEEDS_ONE_LETTER";
+pub const W_8_3_LEAD_SAME_SEED: &str = "§8.3 LEAD_SAME_SEED";
+pub const W_8_3_LEAD_UNUSED_LETTER: &str = "§8.3 LEAD_UNUSED_LETTER";
+pub const W_8_3_CORRECT_AT_STEP: &str = "§8.3 CORRECT_AT_STEP";
+pub const W_8_3_MINTED_HEADLINE: &str = "§8.3 MINTED_HEADLINE";
+pub const W_8_3_SET_LINE: &str = "§8.3 SET_LINE";
+pub const W_8_3_WHO_CAN_SPEND: &str = "§8.3 WHO_CAN_SPEND";
+pub const W_8_3_TODO_TITLE: &str = "§8.3 TODO_TITLE";
+pub const W_8_3_TODO_SAVE: &str = "§8.3 TODO_SAVE";
+pub const W_8_3_TODO_SEAT: &str = "§8.3 TODO_SEAT";
+pub const W_8_3_TODO_SPOKEN: &str = "§8.3 TODO_SPOKEN";
+pub const W_8_3_KEEP_COPY_TITLE: &str = "§8.3 KEEP_COPY_TITLE";
+pub const W_8_3_KEEP_COPY_TEXT: &str = "§8.3 KEEP_COPY_TEXT";
+pub const W_8_3_SAVED_TO: &str = "§8.3 SAVED_TO";
+pub const W_8_3_SAVE_DEFAULT_NAME: &str = "§8.3 SAVE_DEFAULT_NAME";
+pub const W_8_3_PLACEHOLDER_INTRO: &str = "§8.3 PLACEHOLDER_INTRO";
+pub const W_8_3_PLACEHOLDER_LINES_0: &str = "§8.3 PLACEHOLDER_LINES[0]";
+pub const W_8_3_PLACEHOLDER_LINES_1: &str = "§8.3 PLACEHOLDER_LINES[1]";
+pub const W_8_3_PLACEHOLDER_LINES_2: &str = "§8.3 PLACEHOLDER_LINES[2]";
+pub const W_8_3_PLACEHOLDER_LINES_3: &str = "§8.3 PLACEHOLDER_LINES[3]";
+pub const W_8_3_PLACEHOLDER_LINES_4: &str = "§8.3 PLACEHOLDER_LINES[4]";
+pub const W_8_3_PLACEHOLDER_LINES_5: &str = "§8.3 PLACEHOLDER_LINES[5]";
+pub const W_8_3_PLACEHOLDER_LINES_6: &str = "§8.3 PLACEHOLDER_LINES[6]";
+pub const W_8_3_PLACEHOLDER_LINES_7: &str = "§8.3 PLACEHOLDER_LINES[7]";
+pub const W_8_3_PLACEHOLDER_LINES_8: &str = "§8.3 PLACEHOLDER_LINES[8]";
+pub const W_8_3_PLACEHOLDER_LINES_9: &str = "§8.3 PLACEHOLDER_LINES[9]";
+pub const W_8_3_PLACEHOLDER_LINES_10: &str = "§8.3 PLACEHOLDER_LINES[10]";
+pub const W_8_3_PLACEHOLDER_LINES_11: &str = "§8.3 PLACEHOLDER_LINES[11]";
+pub const W_8_3_PLATES_TO_ENGRAVE: &str = "§8.3 PLATES_TO_ENGRAVE";
+pub const W_8_3_KIT_TITLE: &str = "§8.3 KIT_TITLE";
+pub const W_8_3_KIT_PLAIN_TITLE: &str = "§8.3 KIT_PLAIN_TITLE";
+pub const W_8_3_KIT_ROLE_LINE: &str = "§8.3 KIT_ROLE_LINE";
+pub const W_8_3_SEALED_TAG: &str = "§8.3 SEALED_TAG";
+pub const W_8_3_NO_CARD_LINE: &str = "§8.3 NO_CARD_LINE";
+pub const W_8_3_NO_CARD_LINE_EXECUTOR: &str = "§8.3 NO_CARD_LINE_EXECUTOR_KIT";
+pub const W_8_3_SHOW_KIT_NOTES: &str = "§8.3 SHOW_KIT_NOTES";
+pub const W_8_3_HIDE_KIT_NOTES: &str = "§8.3 HIDE_KIT_NOTES";
+pub const W_8_3_CHECKLIST_SENTENCE: &str = "§8.3 CHECKLIST_SENTENCE";
+pub const W_8_3_SHOW_CHECKLIST: &str = "§8.3 SHOW_CHECKLIST";
+pub const W_8_3_HIDE_CHECKLIST: &str = "§8.3 HIDE_CHECKLIST";
+pub const W_8_3_SHOW_OTHER_LINES: &str = "§8.3 SHOW_OTHER_LINES";
+pub const W_8_3_HIDE_OTHER_LINES: &str = "§8.3 HIDE_OTHER_LINES";
+pub const W_8_3_TILE_KINDS_0: &str = "§8.3 TILE_KINDS[0]";
+pub const W_8_3_TILE_KINDS_1: &str = "§8.3 TILE_KINDS[1]";
+pub const W_8_3_TILE_KINDS_2: &str = "§8.3 TILE_KINDS[2]";
+pub const W_8_3_CARD_MARK: &str = "§8.3 CARD_MARK";
+pub const GROWN_FROM_ROOT_1_THE_CREATORS: &str = "Grown from root 1, the Creator's root: whoever holds root 1's plate can make this seed again and sign as <row title>. A co-signer's seed is usually drawn.";
+pub const L_FIRST_WORD_TO_LAST_WORD: &str = "<L>: <first word> to <last word>";
+pub const NOT_KNOWN_YET_IF_THIS_SEEDS: &str = "Not known yet: if this seed's first word is in <list>, the sitting stops before any draw and this plan is made again with that letter.";
+pub const LETTER_MOVED_FROM_L_TO_M: &str =
+    "Letter moved from <L> to <M>: <L> is <brought seed title>'s letter, from its first word.";
+pub const L_IS_ALREADY_OTHER_SEED_TITLE: &str = "<L> is already <other seed title>'s letter, from its first word, and two seeds of one Refugium cannot share a letter: the sitting would stop before any draw. If this seed's first word is in block <L> too, make one of the two seeds another way.";
+pub const ROOT_1_CREATORS_ROW_TITLE_CREATOR: &str =
+    "Root 1 (<Creator's row title>, Creator) grows the seeds with letters <letters>.";
+pub const BLANK_PLATES_FOR_THE_SITTING_N: &str = "Blank plates for the sitting: <n> (<parts>).";
+pub const HOLDER_BRINGS_THIS_PHONE_WALLETS_SEED: &str = "<holder> brings this phone wallet's seed to the sitting: the 12 or 24 words of a BIP-85 child of <parent title>, index 0 to 15. The sitting finds its index and records it on the card, with no passphrase of its own.";
+pub const WATCHING_THE_PHONE_WALLET_ITS_FIRST: &str =
+    "Watching the phone wallet: its first address matches <account>.";
+pub const THE_SITTING_MADE_NO_PHONE_WALLET: &str = "The sitting made no phone wallet: every BIP-85 child of seed <L> that this card could use is taken. Make the card without one; a phone wallet can be added later, on a new card.";
+pub const THE_SITTING_MADE_NO_PHONE_WALLET_2: &str = "The sitting made no phone wallet: seed <L> had made one for another card before, or the words typed there were not a BIP-85 child of seed <L> at index 0 to 15 with a letter free on this card, or none were typed. Make the card without one; a phone wallet can be added later, on a new card.";
+
+// Words of refugium-view `create/walk.rs` (Studio P0, B-18).
+pub fn only_the_first_address_is_shown(name: impl std::fmt::Display) -> String {
+    format!(
+        "Only the first address is shown: no signing device is registered for {name} yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
+    )
+}
+pub const THIS_REFUGE: &str = "this refuge";
+pub const CONNECT_YOUR_NODE: &str = "Connect your node";
+pub const PRESS_CREATE_THE_WALLET_TO_WATCH: &str = "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.";
+pub const TO_SPEND_LOAD_EACH_SEED_INTO: &str = "To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
+pub fn backups_were_skipped_in_the_sitting(rest: impl std::fmt::Display) -> String {
+    format!(
+        "Backups were skipped in the sitting (test network): load each seed from the words written down there. {rest}"
+    )
+}
+pub fn your_seeds_are_on_the_backups(rest: impl std::fmt::Display) -> String {
+    format!("Your seeds are on the backups made in the sitting. {rest}")
+}
+pub fn seed_on_a_device_registered_for(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    l: impl std::fmt::Display,
+) -> String {
+    format!("Seed {l}, {}: on a device, registered for {}", p1, p2)
+}
+pub const REGISTER_ANOTHER_REFUGE: &str = "Register another refuge";
+pub fn seed_loaded_in_the_sitting(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
+    format!("Seed {l}, {}: loaded in the sitting", p1)
+}
+pub fn seed_loads_from_seed_s_backup(
+    p1: impl std::fmt::Display,
+    l: impl std::fmt::Display,
+) -> String {
+    format!("Seed {l}, {}: loads from seed {l}'s backup page", p1)
+}
+pub fn seed_typed_in_at_the_sitting(
+    p1: impl std::fmt::Display,
+    l: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Seed {l}, {}: typed in at the sitting. If its own device still holds it, choose Register.",
+        p1
+    )
+}
+pub fn seed_not_on_a_device_yet(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
+    format!("Seed {l}, {}: not on a device yet", p1)
+}
+pub fn load_seed_into_s_signing_device(
+    l: impl std::fmt::Display,
+    person: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
+    )
+}
+pub fn load_seed_into_s_signing_device_2(
+    l: impl std::fmt::Display,
+    person: impl std::fmt::Display,
+    label: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Load seed {l} into {person}'s signing device from its backup {label}. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
+    )
+}
+pub fn on_the_device_show_its_master(fp: impl std::fmt::Display) -> String {
+    format!("On the device, show its master key fingerprint. Does it show {fp}?")
+}
+pub fn register_on_the_device_save_the(name: impl std::fmt::Display) -> String {
+    format!(
+        "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
+    )
+}
+pub fn on_the_device_show_the_first(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "On the device, show the first address of {} (index 0). Does it show this one? {}",
+        p1, p2
+    )
+}
+pub fn scan_the_compactseedqr_on_seed_s(l: impl std::fmt::Display) -> String {
+    format!(
+        "Scan the CompactSeedQR on seed {l}'s backup page with the signing device, or type its 24 words."
+    )
+}
+pub fn type_the_24_words_from_seed(l: impl std::fmt::Display) -> String {
+    format!("Type the 24 words from seed {l}'s backup page into the signing device.")
+}
+pub fn on_the_offline_computer_regrow_seed(
+    l: impl std::fmt::Display,
+    n: impl std::fmt::Display,
+) -> String {
+    format!("On the offline computer, regrow seed {l} from root {n}'s backup with this command.")
+}
+pub fn register_on_the_device_open_its(name: impl std::fmt::Display) -> String {
+    format!("Register {name} on the device: open its registration file or QR code, and accept it.")
+}
+pub const DO_NOT_SEND_COINS_HERE_UNTIL: &str =
+    "Do not send coins here until a kit page is made and checked.";
+pub const NO_SIGNING_DEVICE_HAS_CONFIRMED_THIS: &str =
+    "No signing device has confirmed this address yet. Check it on one before sending much.";
+pub fn the_device_holds_another_seed_or(letter: impl std::fmt::Display) -> String {
+    format!(
+        "The device holds another seed or passphrase. Type seed {letter}'s passphrase on it, or wipe it and load again."
+    )
+}
+pub fn the_device_holds_another_seed_or_2(letter: impl std::fmt::Display) -> String {
+    format!("The device holds another seed or passphrase. Wipe it and load seed {letter} again.")
+}
+pub fn this_devices_address_for_differs_so(
+    name: impl std::fmt::Display,
+    net: impl std::fmt::Display,
+) -> String {
+    format!(
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+    )
+}
+pub const IF_THIS_DEVICE_HELD_THIS_SEED: &str = " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup.";
+pub fn seed_3(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
+    format!("seed {l} ({})", p1)
+}
+pub fn seed_s_device_is_registered_for(
+    letter: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!("Seed {letter}'s device is registered for {name}.")
+}
+pub fn the_registered_devices_can_now_spend(
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!("{head} The registered devices can now spend from {name}: Receive shows new addresses.")
+}
+pub fn the_registered_devices_can_spend_from(
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head} The registered devices can spend from {name} only after its time lock: Receive shows new addresses."
+    )
+}
+pub fn to_spend_sooner_also_register(p1: impl std::fmt::Display) -> String {
+    format!(" To spend sooner, also register {}.", p1)
+}
+pub fn every_way_to_spend_from_also(
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head} Every way to spend from {name} also needs the phone wallet's key, which Refugium Wallet cannot check as a signing device: send only to the first address Receive shows."
+    )
+}
+pub fn not_enough_to_spend_from_yet(
+    p1: impl std::fmt::Display,
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head} Not enough to spend from {name} yet: also register {}.",
+        p1
+    )
+}
+pub fn moved_to_new_addresses_a_new(name: impl std::fmt::Display) -> String {
+    format!(
+        "{name} moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
+    )
+}
+pub fn only_the_first_address_is_shown_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Only the first address is shown: the devices registered for {name} so far ({}) cannot spend from it on their own. Also register {}.",
+        p1, p2
+    )
+}
+pub const BACKUPS_WERE_SKIPPED_IN_THE_SITTING: &str =
+    "Backups were skipped in the sitting (test network).";
+pub fn only_the_first_address_is_shown_3(name: impl std::fmt::Display) -> String {
+    format!(
+        "Only the first address is shown: every way to spend from {name} needs the phone wallet's key, and Refugium Wallet cannot check a phone wallet as a signing device for {name}. Send only to this first address."
+    )
+}
+pub const TYPE_THE_PHONE_WALLETS_WORDS_WRITTEN: &str = "Type the phone wallet's words written down at the sitting into your phone wallet app, as a restored wallet.";
+pub fn type_the_words_from_the_backup(label: impl std::fmt::Display) -> String {
+    format!(
+        "Type the words from the backup titled {label} into your phone wallet app, as a restored wallet."
+    )
+}
+pub const PHONE_WALLET_2: &str = "Phone wallet";
+pub fn which_of_these_does_the_app(first: impl std::fmt::Display) -> String {
+    format!("{first} Which of these does the app show as its first receive address?")
+}
+pub fn this_devices_fingerprint_matched_so_its(name: impl std::fmt::Display) -> String {
+    format!(
+        " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
+    )
+}
+pub const TEST_RECEIVE_AND_SPEND: &str = "Test receive and spend";
+pub const AVAILABLE_ONCE_THE_REGISTERED_DEVICES_CAN: &str =
+    "Available once the registered devices can spend from a refuge. Register them first.";
+pub const CONNECT_A_NODE_FIRST: &str = "Connect a node first.";
+pub fn send_a_small_amount_to_s(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Send a small amount to {}'s first address from another wallet, then spend it back with your signing devices: that checks the whole way before a real deposit.",
+        p1
+    )
+}
+pub fn on_get_test_coins_from_a(p1: impl std::fmt::Display) -> String {
+    format!(" On {}, get test coins from a faucet.", p1)
+}
+
+// Words of refugium-view `create/walk_address.rs` (Studio P0, B-18).
+pub const CONNECT_TO_YOUR_NODE_TO_SEE: &str = "Connect to your node to see this address.";
+pub const READING_THIS_ADDRESS_FROM_YOUR_NODE: &str = "Reading this address from your node.";
+pub const SHOW_THE_FIRST_ADDRESS: &str = "Show the first address";
+
+// Words of refugium-view `create/walk_registration.rs` (Studio P0, B-18).
+pub const THE_TIP_IS_OUT_OF_RANGE_2: &str = "the tip is out of range";
+pub const THE_TIP_IS_OUT_OF_RANGE_3: &str = "the tip is out of range";
+pub const MR_REFUSED: &str = "mr refused";
+pub const MR_DID_NOT_FINISH: &str = "mr did not finish";
+
+// Words of refugium-view `create/walk_ui.rs` (Studio P0, B-18).
+pub const SIGNING_DEVICES: &str = "Signing devices";
+pub const SIGNING_DEVICES_2: &str = "Signing devices";
+pub const NONE_OF_THESE: &str = "None of these";
+pub const FINISH: &str = "Finish";
+
+// The message of an `unreachable!` of refugium-view `create/preset_set.rs` (B-18).
+#[track_caller]
+pub fn only_named_preset_cards_have_signers() -> ! {
+    unreachable!("only named preset cards have signers")
+}

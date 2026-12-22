@@ -56,7 +56,7 @@ pub fn block(height: i64) -> String {
 
 /// The label of every date estimated from a stored tip (UI §4.2 "No node at
 /// all": "labelled 'estimated, no node'").
-pub const ESTIMATED_NO_NODE: &str = "estimated, no node";
+pub const ESTIMATED_NO_NODE: &str = refugium_words::dashboard::ESTIMATED_NO_NODE;
 
 /// Where the dashboard's dates come from (UI §4.2, §5.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,23 +182,23 @@ pub fn epoch_numeral(n: u64) -> String {
 /// The epoch as on-screen text writes it: "Origin", "Epoch III", "Epoch 40".
 pub fn epoch_title(n: u64) -> String {
     if n == 0 {
-        "Origin".to_owned()
+        refugium_words::dashboard::ORIGIN.to_owned()
     } else {
-        format!("Epoch {}", epoch_numeral(n))
+        refugium_words::dashboard::epoch_2(epoch_numeral(n))
     }
 }
 
 /// The epoch's accessible name (UI §5.4): "Origin epoch", "Epoch 3".
 pub fn epoch_a11y(n: u64) -> String {
     if n == 0 {
-        "Origin epoch".to_owned()
+        refugium_words::dashboard::ORIGIN_EPOCH.to_owned()
     } else {
-        format!("Epoch {n}")
+        refugium_words::dashboard::epoch_3(n)
     }
 }
 
 /// The epoch where a command or kit note is shown: "Epoch III (mr epoch 3)"
 /// (UI §5.4).
 pub fn epoch_command(n: u64) -> String {
-    format!("{} (mr epoch {n})", epoch_title(n))
+    refugium_words::dashboard::mr_epoch(epoch_title(n), n)
 }

@@ -35,12 +35,11 @@ use mr_codec::seeds::SeedLanguage;
 use crate::create::menu::path::commas;
 
 /// §4.6.1: the seed rule's text, verbatim.
-pub const SEED_RULE_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+pub const SEED_RULE_TEXT: &str = refugium_words::variants::SEED_RULE_TEXT;
 
 /// The line a public-record scan field shows, before [`SEED_RULE_TEXT`], when
 /// it refuses a seed backup (architect-moh-spec-r1-1213 point 5).
-pub const SEED_BACKUP_LINE: &str =
-    "That is a seed backup. Treat that seed as exposed, and never scan it here.";
+pub const SEED_BACKUP_LINE: &str = refugium_words::variants::SEED_BACKUP_LINE;
 
 /// The fewest consecutive list words the rule refuses.
 pub const SEED_RUN: usize = 6;
@@ -86,11 +85,7 @@ impl FieldClass {
 
 /// The length rule's text, for a field of at most `max` characters.
 pub fn too_long_text(max: usize) -> String {
-    format!(
-        "This is longer than this field takes: at most {} characters. \
-The field was cleared; nothing of it was kept.",
-        commas(max as u64)
-    )
+    refugium_words::variants::this_is_longer_than_this_field(commas(max as u64))
 }
 
 /// Why a text was refused by the length rule: its class.

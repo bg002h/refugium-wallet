@@ -51,13 +51,17 @@ pub(crate) fn heir1_wait_text() -> String {
 
 /// Seat `seat`'s Spends text on `preset`.
 pub fn seat_spends(preset: &str, seat: usize, dating: Dating) -> Option<String> {
-    let from = || format!("Alone, from {}", deadline_text(dating));
+    let from = || refugium_words::create::alone_from(deadline_text(dating));
     match (base(preset), seat) {
-        ("owner-heir", 0) => Some("Alone, any time".to_owned()),
+        ("owner-heir", 0) => Some(refugium_words::create::ALONE_ANY_TIME.to_owned()),
         ("owner-heir", 1) | ("2of3-heir", 3) | ("3of5-2heirs", 6) => Some(from()),
-        ("2of3-heir", 0..=2) => Some("With any 1 other key, any time".to_owned()),
-        ("3of5-2heirs", 0..=4) => Some("With any 2 other keys, any time".to_owned()),
-        ("3of5-2heirs", 5) => Some(format!("Alone, {} after each deposit", heir1_wait_text())),
+        ("2of3-heir", 0..=2) => Some(refugium_words::create::WITH_ANY_1_OTHER_KEY_ANY.to_owned()),
+        ("3of5-2heirs", 0..=4) => {
+            Some(refugium_words::create::WITH_ANY_2_OTHER_KEYS_ANY.to_owned())
+        }
+        ("3of5-2heirs", 5) => Some(refugium_words::create::alone_after_each_deposit(
+            heir1_wait_text(),
+        )),
         _ => None,
     }
 }
@@ -89,6 +93,7 @@ pub fn heir_any_time_seats(preset: &str, filled: &[usize]) -> Vec<usize> {
 /// Seat `seat`'s path in mr's path line: the text after "typed @<j> at " up
 /// to, not including, the next ", " or ";" (§8.3 "The path for each seat").
 pub fn seat_path(line: &str, seat: usize) -> Option<String> {
+    // not words: mr's path line, looked up below.
     let key = format!("typed @{seat} at ");
     let start = line.find(&key)? + key.len();
     let rest = &line[start..];

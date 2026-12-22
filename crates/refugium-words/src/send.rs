@@ -72,3 +72,178 @@ pub const SAVED_FOOTER: &str = "The PSBT is saved. Nothing moves until it is sig
 pub fn saved_to(path: &str) -> String {
     format!("Saved to {path}.")
 }
+
+// Words of refugium-view `send/fallback.rs` (Studio P0, B-18).
+pub const TO_BUILD_WITH_THIS_CHANGE_TYPE: &str = "To build with this change, type this sentence:";
+pub const I_KNOW_MY_HEIR_CAN_SPEND: &str = "I know my heir can spend this immediately";
+pub const TYPE_THE_SENTENCE_ABOVE_LETTER_CASE: &str =
+    "Type the sentence above. Letter case and extra spaces do not matter.";
+pub const THE_SENTENCE_MATCHES: &str = "The sentence matches.";
+pub const BUILD_TURNS_ON_WHEN_THE_SENTENCE: &str = "Build turns on when the sentence matches.";
+pub const BUILD_TURNS_ON_WHEN_THE_BOX: &str = "Build turns on when the box is ticked.";
+pub fn no_epoch_of_takes_deposits_now(
+    refuge: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+) -> String {
+    format!("No epoch of {refuge} takes deposits now, so the change goes back to {e_title}")
+}
+pub fn holds_this_payments_change_it_opens(
+    e_title: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} holds this payment's change: it opens to your heirs {wait} after it confirms or on {date}, whichever comes later."
+    )
+}
+pub fn holds_this_payments_change_confirmed_in(
+    p1: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} holds this payment's change: confirmed in the next block, it opens to your heirs at {}.",
+        p1
+    )
+}
+pub fn opened_to_your_heirs_at_your(
+    p1: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opened to your heirs at {}: your heirs can spend this payment's change at once.",
+        p1
+    )
+}
+pub fn opened_to_your_heirs_on_your(
+    e_title: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opened to your heirs on {d}: your heirs can spend this payment's change at once."
+    )
+}
+pub fn opened_to_your_heirs_at_or_2(
+    p1: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opened to your heirs at {} or on {d}, whichever came first: your heirs can spend this payment's change at once.",
+        p1
+    )
+}
+pub fn opened_to_your_heirs_on_your_2(
+    e_title: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opened to your heirs on {d}: your heirs can spend this payment's change at once."
+    )
+}
+pub fn opens_to_your_heirs_at_from_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+    days: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opens to your heirs at {}, {days} from now: from {} your heirs can spend this payment's change.",
+        p1, p2
+    )
+}
+pub fn i_know_my_heir_can_spend_4(
+    p1: impl std::fmt::Display,
+    days: impl std::fmt::Display,
+) -> String {
+    format!(
+        "I know my heir can spend this from {}, {days} from now.",
+        p1
+    )
+}
+pub fn opens_to_your_heirs_on_from(
+    e_title: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opens to your heirs on {d}: from that date your heirs can spend this payment's change."
+    )
+}
+pub fn i_know_my_heir_can_spend_5(d: impl std::fmt::Display) -> String {
+    format!("I know my heir can spend this from {d}.")
+}
+pub fn opens_to_your_heirs_at_or_3(
+    p1: impl std::fmt::Display,
+    e_title: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e_title} opens to your heirs at {} or on {d}, whichever comes first: from then your heirs can spend this payment's change.",
+        p1
+    )
+}
+pub fn i_know_my_heir_can_spend_6(p1: impl std::fmt::Display, d: impl std::fmt::Display) -> String {
+    format!(
+        "I know my heir can spend this from {} or {d}, whichever comes first.",
+        p1
+    )
+}
+
+// Words of refugium-view `send/mod.rs` (Studio P0, B-18).
+pub fn bitcoin_core_does_not_accept_this(p1: impl std::fmt::Display) -> String {
+    format!("Bitcoin Core does not accept this as a {} address.", p1)
+}
+
+// Words of refugium-view `send/texts.rs` (Studio P0, B-18).
+pub fn main_wallet(p1: impl std::fmt::Display, wallet: impl std::fmt::Display) -> String {
+    format!("{wallet}, Main wallet: {}", p1)
+}
+pub fn variant_s_in_this_epoch_stays(
+    p1: impl std::fmt::Display,
+    variant: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Variant {variant}'s {} in this epoch stays where it is.",
+        p1
+    )
+}
+pub fn amount_digits_with_as_the_decimal(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Amount: digits with \".\" as the decimal point, more than 0, at most {}, with at most 8 \
+         decimals.",
+        p1
+    )
+}
+pub fn not_signed_this_psbt_can_be(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Not signed. This PSBT can be signed only by a path that spends at any time: {}. Refugium Wallet cannot sign or broadcast in this version.",
+        p1
+    )
+}
+pub fn not_signed_this_psbt_can_be_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Not signed. This PSBT can be signed by a path that spends at any time: {}, or by the heir's path, whose lock at {} is reached. Refugium Wallet cannot sign or broadcast in this version.",
+        p1, p2
+    )
+}
+pub fn fee_2(p1: impl std::fmt::Display) -> String {
+    format!("Fee: {}", p1)
+}
+pub fn fee_sat_vb(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("Fee: {} ({} sat/vB)", p1, p2)
+}
+pub fn fee_to_sat_vb_by_the(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    p3: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Fee: {} ({} to {} sat/vB, by the path that signs)",
+        p1, p2, p3
+    )
+}
+pub fn inputs_2(p1: impl std::fmt::Display, count: impl std::fmt::Display) -> String {
+    format!("Inputs: {count}, {}", p1)
+}

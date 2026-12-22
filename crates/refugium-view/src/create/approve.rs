@@ -6,12 +6,11 @@
 use refugium_node::node::Tip;
 
 /// H1: the height is not digits.
-pub const H1: &str = "Type the height in digits, as your node or block explorer shows it.";
+pub const H1: &str = refugium_words::create::TYPE_THE_HEIGHT_IN_DIGITS_AS;
 /// H2: the height is 0 or below the network's anchor.
-pub const H2: &str =
-    "That height is too low for this network. Type today's block height from a source you trust.";
+pub const H2: &str = refugium_words::create::H2;
 /// H3: the date cannot be read.
-pub const H3: &str = "Type the date as 2026-12-13, or as 13 December 2026.";
+pub const H3: &str = refugium_words::create::TYPE_THE_DATE_AS_2026_12;
 /// C1: the height and the date do not fit (`<height>` and `<date>` are filled).
 pub const C1: &str = "Block <height> does not fit <date>. Retype the height or the date, or press These values are right.";
 
@@ -44,29 +43,25 @@ pub struct A6Verdict {
 }
 
 /// The first line of the page with a synced node (`<height>` and `<date>` are filled).
-pub const FIRST_LINE: &str = "Today: block <height>, <date>. From your Bitcoin node.";
+pub const FIRST_LINE: &str = refugium_words::create::TODAY_BLOCK_HEIGHT_DATE_FROM_YOUR;
 /// The page's instruction with a synced node.
-pub const INSTRUCTION_NODE: &str =
-    "Approve to start the sitting. The heir's lock is checked against this block height.";
+pub const INSTRUCTION_NODE: &str = refugium_words::create::APPROVE_TO_START_THE_SITTING_THE;
 /// The page's instruction when the creator types the height.
-pub const INSTRUCTION_TYPED: &str =
-    "Type today's block height from a source you trust. The heir's lock is checked against it.";
+pub const INSTRUCTION_TYPED: &str = refugium_words::create::TYPE_TODAYS_BLOCK_HEIGHT_FROM_A;
 /// The page's More.
-pub const MORE: &str =
-    "The sitting shows this height and date again; press Enter there if they are still right.";
+pub const MORE: &str = refugium_words::create::THE_SITTING_SHOWS_THIS_HEIGHT_AND;
 /// C1's More.
-pub const C1_MORE: &str =
-    "The date comes from this computer's clock. If the clock is wrong, type the right date.";
+pub const C1_MORE: &str = refugium_words::create::THE_DATE_COMES_FROM_THIS_COMPUTERS;
 /// The label of the height field.
-pub const HEIGHT_LABEL: &str = "Today's block height";
+pub const HEIGHT_LABEL: &str = refugium_words::create::HEIGHT_LABEL;
 /// The label of the date field.
-pub const DATE_LABEL: &str = "Today's date";
+pub const DATE_LABEL: &str = refugium_words::create::DATE_LABEL;
 /// The default button.
-pub const APPROVE: &str = "Approve and start the sitting";
+pub const APPROVE: &str = refugium_words::create::APPROVE;
 /// The other button.
-pub const BACK: &str = "Back to seeds";
+pub const BACK: &str = refugium_words::create::BACK;
 /// The button that answers C1 and the doubt question.
-pub const CONFIRM: &str = "These values are right";
+pub const CONFIRM: &str = refugium_words::create::CONFIRM;
 
 /// A release checkpoint: a block height and its median block time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,7 +96,8 @@ pub fn human_date(secs: u64) -> String {
         .ok()
         .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
         .map_or_else(
-            || "an invalid date".to_owned(),
+            || refugium_words::create::AN_INVALID_DATE.to_owned(),
+            // not words: a chrono format.
             |d| d.format("%-d %B %Y").to_string(),
         )
 }
@@ -150,6 +146,7 @@ fn read_height(text: &str) -> Result<u64, ()> {
 fn read_date(text: &str) -> Option<u64> {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let day = chrono::NaiveDate::parse_from_str(&text, "%Y-%m-%d")
+        // not words: a chrono format that reads the typed date.
         .or_else(|_| chrono::NaiveDate::parse_from_str(&text, "%d %B %Y"))
         .ok()?;
     let secs = day.and_hms_opt(12, 0, 0)?.and_utc().timestamp();

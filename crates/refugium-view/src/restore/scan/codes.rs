@@ -90,7 +90,10 @@ impl Kit {
             entries: Vec::new(),
             next: Some(1),
         };
-        list.push("Wallet birth".into(), self.birth.clone());
+        list.push(
+            refugium_words::restore::WALLET_BIRTH_3.into(),
+            self.birth.clone(),
+        );
         let card = if self.card.complete() {
             let rows: Vec<_> = self.card.rows.values().collect();
             chunked::decode_strings(&rows, net).ok()
@@ -100,12 +103,12 @@ impl Kit {
         if self.card.count > 0 {
             for i in 0..self.card.count {
                 list.push(
-                    format!("Wallet card, part {} of {}", i + 1, self.card.count),
+                    refugium_words::restore::wallet_card_part_of_3(i + 1, self.card.count),
                     self.card.rows.get(&i).cloned(),
                 );
             }
         } else {
-            list.push_group("Wallet card".into());
+            list.push_group(refugium_words::restore::WALLET_CARD.into());
         }
         let mut ready = false;
         if let Some(c) = &card {
@@ -116,7 +119,7 @@ impl Kit {
             let required: Vec<u8> = c.card_seats().untied.intersection(&used).copied().collect();
             for &seat in &required {
                 list.push(
-                    format!("Seat check {}", letter(c, seat)),
+                    refugium_words::restore::seat_check_3(letter(c, seat)),
                     self.checks.get(&u32::from(seat)).map(|a| match &a.set_id {
                         Some(id) => format!("{id}:@{}={}", a.seat, a.check),
                         None => format!("@{}={}", a.seat, a.check),
@@ -134,14 +137,18 @@ impl Kit {
                     Some(g) => {
                         for i in 0..g.parts.count {
                             list.push(
-                                format!("Key plate {l}, part {} of {}", i + 1, g.parts.count),
+                                refugium_words::restore::key_plate_part_of_2(
+                                    i + 1,
+                                    g.parts.count,
+                                    l,
+                                ),
                                 g.parts.rows.get(&i).cloned(),
                             );
                         }
                         plates_read &= g.parts.complete();
                     }
                     None => {
-                        list.push_group(format!("Key plate {l}"));
+                        list.push_group(refugium_words::restore::key_plate(l));
                         plates_read = false;
                     }
                 }
@@ -156,13 +163,13 @@ impl Kit {
             .iter()
             .filter(|e| !e.read)
             .map(|e| match e.number {
-                Some(n) => format!("code {n} ({})", e.label),
+                Some(n) => refugium_words::restore::code_2(&e.label, n),
                 None => e.label.clone(),
             })
             .collect();
         let head = if list.next.is_some() {
             let read = list.entries.iter().filter(|e| e.read).count();
-            format!("Read {read} of {} codes.", list.entries.len())
+            refugium_words::restore::read_of_codes(list.entries.len(), read)
         } else {
             let read = usize::from(self.birth.is_some())
                 + self.card.rows.len()
@@ -173,9 +180,9 @@ impl Kit {
                     .map(|g| g.parts.rows.len())
                     .sum::<usize>();
             if read == 1 {
-                "Read 1 code so far.".to_owned()
+                refugium_words::restore::READ_1_CODE_SO_FAR.to_owned()
             } else {
-                format!("Read {read} codes so far.")
+                refugium_words::restore::read_codes_so_far(read)
             }
         };
         let text = if missing.is_empty() {

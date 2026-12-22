@@ -96,3 +96,68 @@ pub const RECEIVE_NEEDS_TEXT: &str =
 
 /// T-EN-02: the dashboard panel's button with no kept results.
 pub const ENTER_RESTORE_LABEL: &str = "Check and open wallet";
+
+// Words of refugium-view `balance/plain.rs` (Studio P0, B-18).
+pub fn after_each_deposit_2(p1: impl std::fmt::Display) -> String {
+    format!("{} after each deposit", p1)
+}
+pub fn about_after_each_deposit(p1: impl std::fmt::Display) -> String {
+    format!("about {} after each deposit", p1)
+}
+pub fn after_each_deposit_3(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    unit: impl std::fmt::Display,
+) -> String {
+    format!("{} {unit}{} after each deposit", p1, p2)
+}
+pub fn from_block(h: impl std::fmt::Display) -> String {
+    format!("from block {h}")
+}
+
+// Words of refugium-view `balance/read.rs` (Studio P0, B-18).
+pub fn bitcoin_core_answered_with_an_error(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!("Bitcoin Core answered {} with an error: {}.", p1, p2)
+}
+pub const THE_TIP_IS_OUT_OF_RANGE: &str = "the tip is out of range";
+
+// Words of refugium-view `balance/texts.rs` (Studio P0, B-18).
+pub fn read_from_bitcoin_core_at_press(
+    at: impl std::fmt::Display,
+    block: impl std::fmt::Display,
+) -> String {
+    format!("Read from Bitcoin Core at {at}, {block}. Press Recheck balance to read again.")
+}
+pub fn bitcoin_core_counts_in_this_wallet(
+    p1: impl std::fmt::Display,
+    difference: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Bitcoin Core counts {difference} {} in this wallet outside the wallets shown above.",
+        p1
+    )
+}
+pub fn total_in_this_refugium_of_which(
+    p1: impl std::fmt::Display,
+    total: impl std::fmt::Display,
+) -> String {
+    format!(
+        "Total in this Refugium: {total}, of which {} unconfirmed",
+        p1
+    )
+}
+pub fn total_in_this_refugium(total: impl std::fmt::Display) -> String {
+    format!("Total in this Refugium: {total}")
+}
+
+// Words of refugium-view `balance/title.rs` (Studio P0, B-18).
+pub const NO_KEY_2: &str = "No key";
+pub const HEIR_OR_EMERGENCY_KEY: &str = "heir or emergency key";
+pub const NO_KEY_PATH: &str = "a path with no key";
+pub fn wait_2(wait: impl std::fmt::Display) -> String {
+    format!(", wait {wait}")
+}
+pub const OR_EMERGENCY_KEYS: &str = " or emergency keys";

@@ -53,42 +53,32 @@ pub fn block_text(
     let dates = classes(&r).dates;
     if !r.independent_path_open(blocks, mediantime) && (open || dates == Dates::None) {
         return Some(BlockText {
-            heading: Some(format!("Review the spending conditions for {e_title}")),
+            heading: Some(refugium_words::variants::review_the_spending_conditions_for(&e_title)),
             body: Some(r.spending_conditions()),
             move_hint: None,
             move_button: None,
-            ack: Ack::Tick(
-                "I have reviewed when my heirs can spend the refreshed coins.".to_owned(),
-            ),
+            ack: Ack::Tick(refugium_words::variants::I_HAVE_REVIEWED_WHEN_MY_HEIRS.to_owned()),
         });
     }
     let wait = r.wait_words.clone().unwrap_or_default();
     let (heading, body, ack) = if open {
         let body = match &dates {
-            Dates::Epoch(h) => Some(format!(
-                "{e_title} opened to your heirs at {}. A refresh keeps the coins in {e_title}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms.",
-                block(*h)
+            Dates::Epoch(h) => Some(refugium_words::variants::opened_to_your_heirs_at_a(
+                block(*h),
+                &e_title,
             )),
-            Dates::Calendar(date) => Some(format!(
-                "{e_title} opened to your heirs on {date}. A refresh keeps the coins in {e_title}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
+            Dates::Calendar(date) => Some(refugium_words::variants::opened_to_your_heirs_on_a(
+                &e_title, date,
             )),
             Dates::Both(h, date) => Some(if u64::try_from(*h).is_ok_and(|h| h <= blocks) {
-                format!(
-                    "{e_title} opened to your heirs at {} or on {date}, whichever came first. A refresh keeps the coins in {e_title}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms.",
-                    block(*h)
-                )
+                refugium_words::variants::opened_to_your_heirs_at_or(block(*h), &e_title, date)
             } else {
-                format!(
-                    "{e_title} opened to your heirs on {date}. A refresh keeps the coins in {e_title}: it starts each coin's wait again, but your heirs can still spend them at once, before and after the refresh confirms."
-                )
+                refugium_words::variants::opened_to_your_heirs_on_a_2(&e_title, date)
             }),
             Dates::None => None,
         };
         (
-            Some(
-                "Your heirs can spend these coins now, and this refresh does not change that"
-                    .to_owned(),
-            ),
+            Some(refugium_words::variants::YOUR_HEIRS_CAN_SPEND_THESE_COINS.to_owned()),
             body,
             Ack::Sentence,
         )
@@ -96,43 +86,48 @@ pub fn block_text(
         match &dates {
             Dates::Epoch(h) => match days_to_date(*h, blocks) {
                 Some(days) => (
-                    Some(format!(
-                        "{e_title} opens to your heirs at {}, before this new wait ends",
-                        when(*h)
-                    )),
-                    Some(format!(
-                        "{e_title} opens to your heirs at {}, {days} from now, whatever the wait. A refresh starts each coin's wait of {wait} again, but from {} your heirs can spend these coins, before that wait ends.",
+                    Some(refugium_words::variants::opens_to_your_heirs_at_before(
                         when(*h),
-                        block(*h)
+                        &e_title,
                     )),
-                    Ack::Tick(format!(
-                        "I know my heir can spend this from {}, {days} from now.",
-                        block(*h)
+                    Some(refugium_words::variants::opens_to_your_heirs_at_from(
+                        when(*h),
+                        block(*h),
+                        &e_title,
+                        &days,
+                        &wait,
+                    )),
+                    Ack::Tick(refugium_words::variants::i_know_my_heir_can_spend(
+                        block(*h),
+                        &days,
                     )),
                 ),
                 None => (None, None, Ack::Sentence),
             },
             Dates::Calendar(date) => (
-                Some(format!(
-                    "{e_title} opens to your heirs on {date}, before this new wait ends"
+                Some(refugium_words::variants::opens_to_your_heirs_on_before(
+                    &e_title, date,
                 )),
-                Some(format!(
-                    "{e_title} opens to your heirs on {date}, whatever the wait. A refresh starts each coin's wait of {wait} again, but from that date your heirs can spend these coins, before that wait ends."
+                Some(refugium_words::variants::opens_to_your_heirs_on_whatever(
+                    &e_title, date, &wait,
                 )),
-                Ack::Tick(format!("I know my heir can spend this from {date}.")),
+                Ack::Tick(refugium_words::variants::i_know_my_heir_can_spend_2(date)),
             ),
             Dates::Both(h, date) => (
-                Some(format!(
-                    "{e_title} opens to your heirs at {} or on {date}, whichever comes first, before this new wait ends",
-                    when(*h)
+                Some(refugium_words::variants::opens_to_your_heirs_at_or(
+                    when(*h),
+                    &e_title,
+                    date,
                 )),
-                Some(format!(
-                    "{e_title} opens to your heirs at {} or on {date}, whichever comes first, whatever the wait. A refresh starts each coin's wait of {wait} again, but from then your heirs can spend these coins, before that wait ends.",
-                    when(*h)
+                Some(refugium_words::variants::opens_to_your_heirs_at_or_2(
+                    when(*h),
+                    &e_title,
+                    date,
+                    &wait,
                 )),
-                Ack::Tick(format!(
-                    "I know my heir can spend this from {} or {date}, whichever comes first.",
-                    block(*h)
+                Ack::Tick(refugium_words::variants::i_know_my_heir_can_spend_3(
+                    block(*h),
+                    date,
                 )),
             ),
             Dates::None => (None, None, Ack::Sentence),
@@ -142,10 +137,10 @@ pub fn block_text(
         FirstEpoch::Epoch(x) => {
             let d_title = epoch_title(*x);
             (
-                Some(format!(
-                    "To keep these coins closed to your heirs for a full wait, move them forward to {d_title}, the epoch that takes deposits now."
+                Some(refugium_words::variants::to_keep_these_coins_closed_to(
+                    &d_title,
                 )),
-                Some(format!("Move forward to {d_title} instead")),
+                Some(refugium_words::variants::move_forward_to_instead(&d_title)),
             )
         }
         _ => (None, None),

@@ -24,7 +24,7 @@ pub enum Entry {
 pub const BMO_CARD: &str = "build-my-own";
 
 /// The Build my own card's title (S4-1).
-pub const BMO_CARD_TITLE: &str = "Build my own";
+pub const BMO_CARD_TITLE: &str = refugium_words::create::BUILD_MY_OWN;
 
 /// The Build my own card's lines (S4-1), one per line.
 pub const BMO_CARD_LINES: [&str; 2] = [
@@ -53,52 +53,49 @@ pub const BMO_PAGE_TITLES: [&str; 6] = [
 ];
 
 /// Step 2's instruction (S4-3), in place of today's.
-pub const BMO_PEOPLE_INSTRUCTION: &str = "Add each person who will hold a key, starting with yourself. Tick their roles and type their name.";
+pub const BMO_PEOPLE_INSTRUCTION: &str = refugium_words::create::ADD_EACH_PERSON_WHO_WILL_HOLD;
 /// The label over a person's role boxes (S4-3).
-pub const ROLES_LABEL: &str = "Roles";
+pub const ROLES_LABEL: &str = refugium_words::create::ROLES;
 /// Step 2's "Add a person" button (S4-3).
-pub const ADD_PERSON: &str = "Add a person";
+pub const ADD_PERSON: &str = refugium_words::create::ADD_A_PERSON;
 /// Step 2's intro (S4-2).
-pub const BMO_INTRO_2: &str = "Add everyone who will hold a key or be an executor, starting with yourself, and tick each one's roles. Names stay on this computer and never go on a plate.";
+pub const BMO_INTRO_2: &str = refugium_words::create::ADD_EVERYONE_WHO_WILL_HOLD_A;
 
 /// Step 3's intro (S4-2).
-pub const BMO_INTRO_3: &str = "A refuge is one wallet with its own coins. Put each refuge where it fits: small and cheap to spend at the top, large and costlier to spend at the bottom. Then say who can spend from it, and when.";
+pub const BMO_INTRO_3: &str = refugium_words::create::A_REFUGE_IS_ONE_WALLET_WITH;
 
 /// Step 5's intro (S4-2): today's step 4 intro with "steps 1 to 4".
-pub const BMO_INTRO_5: &str = "Mint reads the current block from your node, then makes the Refugium (mr1) and every kit's notes on this computer from what you entered at steps 1 to 4. Nothing is engraved, and nothing is sent to anyone.";
+pub const BMO_INTRO_5: &str = refugium_words::create::MINT_READS_THE_CURRENT_BLOCK_FROM;
 
 /// The cleared-keys notice after a step 1 change (S4-7 "Inherited texts").
-pub const BMO_CLEARED_STEP1: &str =
-    "A change at step 1 cleared every key record at step 4: paste each again there.";
+pub const BMO_CLEARED_STEP1: &str = refugium_words::create::A_CHANGE_AT_STEP_1_CLEARED;
 /// The cleared-keys notice after a change to some seats (S4-7 "Inherited texts").
-pub const BMO_CLEARED_SEATS: &str = "A change cleared the key record of <the seat names, by the \
-current preset's names, in seat order, joined by ', '> at step 4: paste each again there.";
+pub const BMO_CLEARED_SEATS: &str = refugium_words::create::A_CHANGE_CLEARED_THE_KEY_RECORD;
 
 /// The Creator's kit card's emergency plate line (S6-4), with `<E>` and `<M>` put in.
-pub const KIT_EMERGENCY_LINE: &str = "Keep seed plate <E> in a different place from seed plate <M>; an emergency key kept with your main seed adds no safety.";
+pub const KIT_EMERGENCY_LINE: &str = refugium_words::create::KEEP_SEED_PLATE_E_IN_A;
 /// The whole-file Save's label once the kept card is saved (S6-T5).
-pub const SAVED_AGAIN_WHOLE: &str = "Saved. Save again…";
+pub const SAVED_AGAIN_WHOLE: &str = refugium_words::create::SAVED_SAVE_AGAIN;
 /// A kit card's save button (S6-T6).
-pub const SAVE_KIT_NOTES: &str = "Save this kit's notes";
+pub const SAVE_KIT_NOTES: &str = refugium_words::create::SAVE_THIS_KITS_NOTES;
 /// A kit card's save button once its notes are saved (S6-T7).
-pub const SAVED_AGAIN_KIT: &str = "Saved. Save again";
+pub const SAVED_AGAIN_KIT: &str = refugium_words::create::SAVED_SAVE_AGAIN_2;
 /// Build my own step 6's closing line (T-CE-42, in place of S6-T8).
-pub const KITS_CLOSING_LINE: &str = "Next, verify each selected backup, check each kit, register your signers and show the first address. Each is a step of its own, in the rail.";
+pub const KITS_CLOSING_LINE: &str = refugium_words::create::NEXT_VERIFY_EACH_SELECTED_BACKUP_CHECK;
 
 /// The kicker (S4-2): "STEP <n> OF 6".
-pub const BMO_KICKER: &str = "CREATE A REFUGIUM · STEP <n> OF 6";
+pub const BMO_KICKER: &str = refugium_words::create::CREATE_A_REFUGIUM_STEP_N_OF;
 
 /// The kicker, spoken (S4-2).
-pub const BMO_KICKER_SPOKEN: &str = "Step <n> of 6";
+pub const BMO_KICKER_SPOKEN: &str = refugium_words::create::STEP_N_OF_6;
 
 /// Build my own's Continue texts for steps 1 to 4 (S4-2).
 pub fn continue_label(to: u8) -> String {
-    format!(
-        "Continue to {}",
+    refugium_words::create::continue_to_4(
         BMO_STEP_TITLES
             .get(usize::from(to - 1))
             .copied()
-            .unwrap_or_default()
+            .unwrap_or_default(),
     )
 }
 
@@ -123,15 +120,13 @@ pub struct HeirPill {
 }
 
 /// Gate item 5 (S4-3): a Creator row with another role ticked.
-pub const GATE_CREATOR_ONLY: &str =
-    "<row title> is the Creator, who holds no other role: untick their other roles.";
+pub const GATE_CREATOR_ONLY: &str = refugium_words::create::ROW_TITLE_IS_THE_CREATOR_WHO;
 
 /// Gate item 6 (S4-3), titles equal.
-pub const GATE_DUPLICATE_EQUAL: &str =
-    "Two people are called \"<row title>\": give each their own name.";
+pub const GATE_DUPLICATE_EQUAL: &str = refugium_words::create::TWO_PEOPLE_ARE_CALLED_ROW_TITLE;
 
 /// Gate item 6 (S4-3), titles that differ only in letter case.
-pub const GATE_DUPLICATE_CASE: &str = "Two people are called \"<earlier row title>\" and \"<later row title>\": names that differ only in capitals count as one. Give each their own name.";
+pub const GATE_DUPLICATE_CASE: &str = refugium_words::create::TWO_PEOPLE_ARE_CALLED_EARLIER_ROW;
 
 /// A band of the plane (S4-4), top to bottom.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -151,13 +146,9 @@ impl Band {
     /// The band's caption (S4-4 table, PROVISIONAL, Q11).
     pub fn caption(self) -> &'static str {
         match self {
-            Band::Everyday => {
-                "Small amounts you spend often: one key, no wait, the cheapest to spend."
-            }
-            Band::Middle => "Savings: a wait, a multisig, or both.",
-            Band::Vault => {
-                "Most of your coins: heirs, an emergency key and long waits. The costliest to spend."
-            }
+            Band::Everyday => refugium_words::create::SMALL_AMOUNTS_YOU_SPEND_OFTEN_ONE,
+            Band::Middle => refugium_words::create::SAVINGS_A_WAIT_A_MULTISIG_OR,
+            Band::Vault => refugium_words::create::MOST_OF_YOUR_COINS_HEIRS_AN,
         }
     }
 
@@ -173,9 +164,9 @@ impl Band {
     /// The band's title, also the first default refuge name.
     pub fn title(self) -> &'static str {
         match self {
-            Band::Everyday => "Everyday",
-            Band::Middle => "Middle",
-            Band::Vault => "Vault",
+            Band::Everyday => refugium_words::create::EVERYDAY,
+            Band::Middle => refugium_words::create::MIDDLE,
+            Band::Vault => refugium_words::create::VAULT,
         }
     }
 }
@@ -185,41 +176,38 @@ impl Band {
 pub struct RefugeId(pub u32);
 
 /// Refuge name refusal 1 (S4-4).
-pub const NAME_EMPTY: &str = "Type a name for this refuge.";
+pub const NAME_EMPTY: &str = refugium_words::create::TYPE_A_NAME_FOR_THIS_REFUGE;
 /// Refuge name refusal 2.
-pub const NAME_LONG: &str = "A refuge name has at most 40 characters.";
+pub const NAME_LONG: &str = refugium_words::create::A_REFUGE_NAME_HAS_AT_MOST;
 /// Refuge name refusal 3.
-pub const NAME_OUTER_SPACE: &str = "A refuge name cannot start or end with a space.";
+pub const NAME_OUTER_SPACE: &str = refugium_words::create::A_REFUGE_NAME_CANNOT_START_OR;
 /// Refuge name refusal 4.
-pub const NAME_CONTROL: &str =
-    "A refuge name cannot hold a tab, a line break or another control character.";
+pub const NAME_CONTROL: &str = refugium_words::create::A_REFUGE_NAME_CANNOT_HOLD_A;
 /// Refuge name refusal 5.
-pub const NAME_DUPLICATE: &str = "Another refuge is named \"<name>\": give each its own name.";
+pub const NAME_DUPLICATE: &str = refugium_words::create::ANOTHER_REFUGE_IS_NAMED_NAME_GIVE;
 
 /// The axis line above the Everyday band (S4-4).
-pub const AXIS_ABOVE: &str = "Smaller pool, cheaper to spend";
+pub const AXIS_ABOVE: &str = refugium_words::create::SMALLER_POOL_CHEAPER_TO_SPEND;
 /// The axis line below the Vault band (S4-4).
-pub const AXIS_BELOW: &str = "Larger pool, costlier to spend";
+pub const AXIS_BELOW: &str = refugium_words::create::LARGER_POOL_COSTLIER_TO_SPEND;
 /// W22's warning (S4-4), shown once on the page.
-pub const W22_WARNING: &str =
-    "Dates are estimates: a block height can be reached earlier or later than the date shown.";
+pub const W22_WARNING: &str = refugium_words::create::DATES_ARE_ESTIMATES_A_BLOCK_HEIGHT;
 /// The reason the offers and "Add a refuge here" are disabled at 8 refuges (S4-4).
-pub const CAP_REASON: &str = "A Refugium holds at most 8 refuges.";
+pub const CAP_REASON: &str = refugium_words::create::A_REFUGIUM_HOLDS_AT_MOST_8;
 /// S4-8 (§PM-13 A2): why a refuge's classic Slot table pill is disabled.
-pub const CLASSIC_NEEDS_LOCK: &str =
-    "Classic needs a lock: give one of this refuge's spending paths a wait or a Not before.";
+pub const CLASSIC_NEEDS_LOCK: &str = refugium_words::create::CLASSIC_NEEDS_A_LOCK_GIVE_ONE;
 /// The wait, in blocks, that M1 and M3 give (U12).
 pub const OFFER_WAIT: u32 = 13_140;
 /// "Add a refuge here" (S4-4).
-pub const ADD_REFUGE_HERE: &str = "Add a refuge here";
+pub const ADD_REFUGE_HERE: &str = refugium_words::create::ADD_REFUGE_HERE;
 /// The refuge name field's label (S4-4).
-pub const REFUGE_NAME_LABEL: &str = "Refuge name";
+pub const REFUGE_NAME_LABEL: &str = refugium_words::create::REFUGE_NAME_LABEL;
 /// A refuge with no path: its add button (W72).
-pub const ADD_FIRST_PATH: &str = "Add the first spending path";
+pub const ADD_FIRST_PATH: &str = refugium_words::create::ADD_THE_FIRST_SPENDING_PATH;
 /// A refuge with a path: its add button.
-pub const ADD_PATH: &str = "Add a spending path";
+pub const ADD_PATH: &str = refugium_words::create::ADD_A_SPENDING_PATH;
 /// A refuge's remove button.
-pub const REMOVE_REFUGE: &str = "Remove refuge";
+pub const REMOVE_REFUGE: &str = refugium_words::create::REMOVE_REFUGE;
 
 /// One offer of a band (S4-4): a button that adds a refuge with its first path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -266,7 +266,7 @@ pub fn fs_kind_from_macos_name(name: &str) -> FsKind {
 pub fn fs_kind_from_drive_type(drive_type: u32) -> FsKind {
     match drive_type {
         0 | 1 => FsKind::Unknown,
-        4 => FsKind::Network("Windows network drive".to_owned()),
+        4 => FsKind::Network(refugium_words::restore::WINDOWS_NETWORK_DRIVE.to_owned()),
         _ => FsKind::Local,
     }
 }

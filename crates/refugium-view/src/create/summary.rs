@@ -88,9 +88,13 @@ pub fn key_record_cell(record: Option<&str>) -> (String, KeyKind) {
 /// Item 4's sentence (AT-ITEM4) for `k` kits ("1 kit" when `k` is 1).
 pub fn kits_sentence(k: usize) -> String {
     let n = if k == 1 {
-        "1 kit".to_owned()
+        refugium_words::create::W_1_KIT.to_owned()
     } else {
         format!("{k} kits")
     };
-    fill(crate::create::menu::mint::SUMMARY_KITS, &[("<k> kits", &n)])
+    fill(
+        crate::create::menu::mint::SUMMARY_KITS,
+        // not words: the piece of SUMMARY_KITS that `fill` replaces.
+        &[("<k> kits", &n)],
+    )
 }

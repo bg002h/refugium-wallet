@@ -63,15 +63,15 @@ impl Step {
     /// The step's name, verbatim from UI §8's table ("Screen" column).
     pub fn title(self) -> &'static str {
         match self {
-            Step::Setup => "Setup",
-            Step::PeopleRoles => "People and roles",
-            Step::SeedsKeys => "Seeds and keys",
-            Step::CheckMint => "Check and mint",
-            Step::PlatePlan => "Plate plan",
-            Step::Engrave => "Engrave",
-            Step::ClosingSitting => "Closing sitting",
-            Step::RegisterSigners => "Register signers",
-            Step::FirstAddress => "First address",
+            Step::Setup => refugium_words::wizard::SETUP_2,
+            Step::PeopleRoles => refugium_words::wizard::PEOPLE_AND_ROLES,
+            Step::SeedsKeys => refugium_words::wizard::SEEDS_AND_KEYS,
+            Step::CheckMint => refugium_words::wizard::CHECK_AND_MINT,
+            Step::PlatePlan => refugium_words::wizard::PLATE_PLAN,
+            Step::Engrave => refugium_words::wizard::ENGRAVE,
+            Step::ClosingSitting => refugium_words::wizard::CLOSING_SITTING,
+            Step::RegisterSigners => refugium_words::wizard::REGISTER_SIGNERS,
+            Step::FirstAddress => refugium_words::wizard::FIRST_ADDRESS,
         }
     }
 
@@ -110,8 +110,8 @@ impl DetailLevel {
     pub fn label(self) -> &'static str {
         match self {
             DetailLevel::Guided => "Guided",
-            DetailLevel::Advanced => "Advanced",
-            DetailLevel::Manual => "Manual",
+            DetailLevel::Advanced => refugium_words::wizard::ADVANCED,
+            DetailLevel::Manual => refugium_words::wizard::MANUAL,
         }
     }
 

@@ -129,11 +129,7 @@ fn tested_wait(p: &Path, now: u64) -> Option<u32> {
 pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
     let mut v = Vec::new();
     for (j, i) in dominated(r, now) {
-        v.push(format!(
-            "Spending path {} never opens first: spending path {} lets the same people spend as soon or sooner. Move it to a refuge of its own, or remove it.",
-            j + 1,
-            i + 1
-        ));
+        v.push(refugium_words::create::spending_path_never_opens_first_spending(j + 1, i + 1));
     }
     for p in &r.paths {
         if p.nb_counts(now).is_some() {
@@ -149,15 +145,16 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         for h in heirs_alone(p, people) {
             let name = people.title(h);
             v.push(if days {
-                format!(
-                    "{name} can spend alone {w} {} after each deposit or refresh, under the suggested 91 days (about 3 months).",
-                    if w == 1 { "day" } else { "days" }
+                refugium_words::create::can_spend_alone_after_each_deposit(
+                    if w == 1 { "day" } else { "days" },
+                    &name,
+                    w,
                 )
             } else {
-                format!(
-                    "{name} can spend alone {} after each deposit or refresh ({} blocks), under the suggested 13,140 blocks (about 3 months).",
+                refugium_words::create::can_spend_alone_after_each_deposit_2(
                     wait_text(w),
-                    commas(u64::from(w))
+                    commas(u64::from(w)),
+                    &name,
                 )
             });
         }
@@ -170,9 +167,7 @@ pub fn warnings(r: &Refuge, people: &People, now: u64) -> Vec<String> {
         && !r.paths.iter().any(|p| p.people().contains(&c))
     {
         let t = people.title(c);
-        v.push(format!(
-            "{t} is on no spending path of this refuge: once it is funded, {t} can never spend it or take it back."
-        ));
+        v.push(refugium_words::create::is_on_no_spending_path_of(&t));
     }
     v
 }
@@ -220,7 +215,12 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
     let mut v = Vec::new();
     let refuges = plane.ordered();
     if refuges.is_empty() {
-        v.push(item(1, "Add a refuge first.".to_owned(), None, None));
+        v.push(item(
+            1,
+            refugium_words::create::ADD_A_REFUGE_FIRST.to_owned(),
+            None,
+            None,
+        ));
     }
     for r in &refuges {
         if r.catalog.is_some() {
@@ -229,7 +229,15 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
                     let roles = people.roles(**id);
                     roles.is_empty() || roles == [Role::Helper]
                 }) {
-                    v.push(item(5, format!("{} needs a signing role for {}. Edit their role at step 2, or remove this refuge.", r.name, people.title(*who)), Some(r.id), Some(p.id)));
+                    v.push(item(
+                        5,
+                        refugium_words::create::needs_a_signing_role_for_edit(
+                            &r.name,
+                            people.title(*who),
+                        ),
+                        Some(r.id),
+                        Some(p.id),
+                    ));
                 }
             }
         }
@@ -241,10 +249,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         if r.paths.is_empty() {
             v.push(item(
                 3,
-                format!(
-                    "{} has no spending path: add one, or remove the refuge.",
-                    r.name
-                ),
+                refugium_words::create::has_no_spending_path_add_one(&r.name),
                 Some(r.id),
                 None,
             ));
@@ -256,7 +261,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             if let Some(t) = fields.into_iter().find_map(|f| p.field_refusal(f, now)) {
                 v.push(item(
                     4,
-                    format!("Spending path {} of {}: {t}", j + 1, r.name),
+                    refugium_words::create::spending_path_of(j + 1, &r.name, &t),
                     Some(r.id),
                     Some(p.id),
                 ));
@@ -277,17 +282,9 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             }
             let t = people.title(who);
             let text = if people.has(who, Role::Creator) {
-                format!(
-                    "Spending path {} of {}: {t} is now the Creator, who cannot also be an heir. Remove this path.",
-                    j + 1,
-                    r.name
-                )
+                refugium_words::create::spending_path_of_is_now_the(j + 1, &r.name, &t)
             } else {
-                format!(
-                    "Spending path {} of {}: {t} is no longer an heir. Remove this path, or make them an heir again at step 2.",
-                    j + 1,
-                    r.name
-                )
+                refugium_words::create::spending_path_of_is_no_longer(j + 1, &r.name, &t)
             };
             v.push(item(5, text, Some(r.id), Some(p.id)));
         }
@@ -300,11 +297,10 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             if let Some(&who) = p.people().iter().find(|&&x| !people.has(x, Role::Creator)) {
                 v.push(item(
                     6,
-                    format!(
-                        "Spending path {} of {}: emergency keys are yours alone. Remove this path, or make {} the Creator again at step 2.",
+                    refugium_words::create::spending_path_of_emergency_keys_are(
                         j + 1,
-                        r.name,
-                        people.title(who)
+                        &r.name,
+                        people.title(who),
                     ),
                     Some(r.id),
                     Some(p.id),
@@ -319,11 +315,10 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             {
                 v.push(item(
                     7,
-                    format!(
-                        "Spending path {} of {}: {} is an heir, and this path lets them spend alone any time. Give it a wait or a Not before.",
+                    refugium_words::create::spending_path_of_is_an_heir(
                         j + 1,
-                        r.name,
-                        people.title(*h)
+                        &r.name,
+                        people.title(*h),
                     ),
                     Some(r.id),
                     Some(p.id),
@@ -336,11 +331,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             if p.kind() == PathKind::Emergency && no_lock(p, now) {
                 v.push(item(
                     8,
-                    format!(
-                        "Spending path {} of {}: an emergency key needs a wait or a Not before; without one it is a second key that spends any time.",
-                        j + 1,
-                        r.name
-                    ),
+                    refugium_words::create::spending_path_of_an_emergency_key(j + 1, &r.name),
                     Some(r.id),
                     Some(p.id),
                 ));
@@ -355,9 +346,9 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
     }) {
         let t = people.title(x);
         let text = if people.has(x, Role::Creator) {
-            format!("{t} is on no spending path: add them to one.")
+            refugium_words::create::is_on_no_spending_path_add(&t)
         } else {
-            format!("{t} is on no spending path: add them to one, or remove them at step 2.")
+            refugium_words::create::is_on_no_spending_path_add_2(&t)
         };
         v.push(item(9, text, None, None));
     }
@@ -368,13 +359,13 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
             .any(|r| r.paths.iter().any(|p| p.kind() == PathKind::Emergency));
         v.push(item(
             10,
-            format!(
-                "This Refugium needs {n} seeds, and one Refugium tells at most 16 seeds apart by letter: remove people who hold a key at step 2 until it needs 16 or fewer{}.",
+            refugium_words::create::this_refugium_needs_seeds_and_one(
                 if emergency && n == 17 {
-                    ", or remove every emergency key path"
+                    refugium_words::create::OR_REMOVE_EVERY_EMERGENCY_KEY_PATH
                 } else {
                     ""
-                }
+                },
+                n,
             ),
             None,
             None,
@@ -386,10 +377,9 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         if let Some(&earlier) = seen.get(lines) {
             v.push(item(
                 11,
-                format!(
-                    "{} is the same as {}: a Refugium cannot hold two refuges with the same spending paths. Change one of them, or remove one.",
+                refugium_words::create::is_the_same_as_a_refugium(
                     plane.name(*id),
-                    plane.name(earlier)
+                    plane.name(earlier),
                 ),
                 Some(*id),
                 None,
@@ -404,10 +394,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         if !r.paths.is_empty() && too_many_paths(r, &st, first, now) {
             v.push(item(
                 12,
-                format!(
-                    "{} has more ways to sign than mr can check (over 4,096 spending paths). Give its Decaying multisig fewer people or fewer keys at first, or use a Multisig instead.",
-                    r.name
-                ),
+                refugium_words::create::has_more_ways_to_sign_than(&r.name),
                 Some(r.id),
                 None,
             ));
@@ -419,9 +406,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
     if seats_n > MAX_SEATS {
         v.push(item(
             13,
-            format!(
-                "This Refugium needs {seats_n} seats, and one Refugium holds at most 32: put fewer people on one refuge's spending paths, or remove a person who holds a key at step 2."
-            ),
+            refugium_words::create::this_refugium_needs_seats_and_one(seats_n),
             None,
             None,
         ));
@@ -433,10 +418,7 @@ pub fn items(people: &People, plane: &Plane, advanced: bool, now: u64) -> Vec<It
         if n > MAX_PATHS {
             v.push(item(
                 14,
-                format!(
-                    "{} has {n} spending paths, and a refuge holds at most 16: remove a spending path, or move some to a new refuge.",
-                    r.name
-                ),
+                refugium_words::create::has_spending_paths_and_a_refuge(&r.name, n),
                 Some(r.id),
                 None,
             ));

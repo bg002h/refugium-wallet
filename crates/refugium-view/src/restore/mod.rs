@@ -304,7 +304,7 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
             // Only the card can distinguish an intentionally omitted fingerprint
             // from a cut line. Resolve it alongside the card on the mr worker.
             Err(mr_codec::seatkey::FAULT_CUT) => PlateCheck::Plate(v),
-            Err(reason) => PlateCheck::Refused(format!("Key entry {n}: {reason}")),
+            Err(reason) => PlateCheck::Refused(refugium_words::restore::key_entry(n, reason)),
         }
     } else if body.starts_with('[') {
         PlateCheck::Refused(record_refusal(n))

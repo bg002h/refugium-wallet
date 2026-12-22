@@ -5,41 +5,32 @@ pub use refugium_words::wallet::*;
 
 /// T-WS-05 (`last` keeps the last sentence).
 pub fn open_epoch(e: &str, height: &str, last: bool) -> String {
-    let base = format!(
-        "{e} opened to your heirs at {height}, and it stays open: coins sent here later are open to your heirs at once."
-    );
+    let base = refugium_words::wallet::opened_to_your_heirs_at_and(e, height);
     with_last(base, MOVE_THEM_FORWARD, last)
 }
 /// T-WS-21.
 pub fn open_calendar(e: &str, date: &str, last: bool) -> String {
-    let base = format!(
-        "{e} opened to your heirs on {date}, and it stays open: coins sent here later are open to your heirs at once."
-    );
+    let base = refugium_words::wallet::opened_to_your_heirs_on_and(e, date);
     with_last(base, MOVE_THEM_FORWARD, last)
 }
 /// T-WS-28.
 pub fn open_both(e: &str, height: &str, date: &str, last: bool) -> String {
-    let base = format!(
-        "{e} opened to your heirs at {height} or on {date}, whichever came first, and it stays open: coins sent here later are open to your heirs at once."
-    );
+    let base = refugium_words::wallet::opened_to_your_heirs_at_or_3(e, height, date);
     with_last(base, MOVE_THEM_FORWARD, last)
 }
 /// T-WS-06.
 pub fn lead_epoch(e: &str, when: &str, days: &str, last: bool) -> String {
-    let base =
-        format!("{e} opens to your heirs at {when}, {days} from now, inside your lead time.");
+    let base = refugium_words::wallet::opens_to_your_heirs_at_from_4(e, when, days);
     with_last(base, MOVE_BEFORE_THEN, last)
 }
 /// T-WS-22.
 pub fn lead_calendar(e: &str, date: &str, last: bool) -> String {
-    let base = format!("{e} opens to your heirs on {date}, inside your lead time.");
+    let base = refugium_words::wallet::opens_to_your_heirs_on_inside(e, date);
     with_last(base, MOVE_BEFORE_THEN, last)
 }
 /// T-WS-29.
 pub fn lead_both(e: &str, when: &str, date: &str, last: bool) -> String {
-    let base = format!(
-        "{e} opens to your heirs at {when} or on {date}, whichever comes first, inside your lead time."
-    );
+    let base = refugium_words::wallet::opens_to_your_heirs_at_or_5(e, when, date);
     with_last(base, MOVE_BEFORE_THEN, last)
 }
 fn with_last(base: String, last: &str, keep: bool) -> String {
@@ -48,7 +39,7 @@ fn with_last(base: String, last: &str, keep: bool) -> String {
 /// The Activity list's WHEN column: a coin's confirmations.
 pub fn confirmations(n: u64) -> String {
     if n == 1 {
-        "1 confirmation".to_owned()
+        refugium_words::wallet::W_1_CONFIRMATION.to_owned()
     } else {
         format!("{n} confirmations")
     }

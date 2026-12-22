@@ -291,3 +291,196 @@ pub fn caption_both(about: &str, date: &str) -> String {
 
 /// The deposit lanes' caption (board D3; the first lane is the oldest coins, which the ring follows).
 pub const LANES_CAPTION: &str = "The ring follows the oldest coins here.";
+
+// Words of refugium-view `wallet/actions.rs` (Studio P0, B-18).
+pub fn epoch_in_mr_2(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("{} (epoch {n} in mr)", p1)
+}
+pub const MOVE_FORWARD_2: &str = "Move forward";
+pub const MOVE_FORWARD_3: &str = "Move forward";
+pub const MOVE_FORWARD_4: &str = "Move forward";
+pub const MOVE_FORWARD_5: &str = "Move forward";
+pub const MOVE_FORWARD_6: &str = "Move forward";
+pub fn is_within_an_heirs_default_recovery(p1: impl std::fmt::Display) -> String {
+    format!(
+        "{} is within an heir's default recovery scan now, but the watch list kept so far does not hold it. Run Check again, then Watch this Refugium, and Move forward turns on.",
+        p1
+    )
+}
+pub const MOVE_FORWARD_7: &str = "Move forward";
+pub fn lies_beyond_what_an_heirs_default(p1: impl std::fmt::Display) -> String {
+    format!(
+        "{} lies beyond what an heir's default recovery scan finds today, so these coins cannot move there yet.",
+        p1
+    )
+}
+pub const MOVE_FORWARD_8: &str = "Move forward";
+pub fn has_one_epoch_only_so_there(p1: impl std::fmt::Display) -> String {
+    format!(
+        "{} has one epoch only, so there is no later date to move to.",
+        p1
+    )
+}
+pub const MOVE_FORWARD_9: &str = "Move forward";
+pub fn your_coins_go_to_the_wallet(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Your coins go to {}, the wallet that takes deposits now, with a later date.",
+        p1
+    )
+}
+pub const MOVE_FORWARD_10: &str = "Move forward";
+pub fn your_coins_go_to_the_next(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Your coins go to {}, the next epoch, with a later date.",
+        p1
+    )
+}
+pub fn opens_by_date_so_there_is(p1: impl std::fmt::Display) -> String {
+    format!("{} opens by date, so there is no wait to start again.", p1)
+}
+pub const MOVE_FORWARD_MOVES_THESE_COINS_TO: &str =
+    " Move forward moves these coins to a later date.";
+pub fn has_no_wait_to_start_again(p1: impl std::fmt::Display) -> String {
+    format!("{} has no wait to start again.", p1)
+}
+pub fn your_coins_stay_in_and_each(e: impl std::fmt::Display) -> String {
+    format!("Your coins stay in {e}, and each coin's wait starts again when the refresh confirms.")
+}
+pub fn stays_open_to_your_heirs(e: impl std::fmt::Display) -> String {
+    format!(" {e} stays open to your heirs.")
+}
+
+// Words of refugium-view `wallet/label.rs` (Studio P0, B-18).
+pub const OPENING_TIME_UNAVAILABLE: &str = "Opening time unavailable";
+pub fn heir_spending_conditions(p1: impl std::fmt::Display) -> String {
+    format!("Heir spending conditions: {}", p1)
+}
+
+// Words of refugium-view `wallet/picker.rs` (Studio P0, B-18).
+pub const RECEIVE_INTO_WHICH_REFUGE: &str = "Receive into which refuge?";
+pub const REFUGIUM_GIVES_YOU_THE_NEXT_ADDRESS: &str = "Refugium gives you the next address of the epoch that takes deposits now, on that epoch's screen.";
+pub const CANCEL_3: &str = "Cancel";
+pub fn deposits_go_to(p1: impl std::fmt::Display) -> String {
+    format!("Deposits go to {}", p1)
+}
+pub fn which_opens_to_your_heirs_at(
+    p1: impl std::fmt::Display,
+    head: impl std::fmt::Display,
+) -> String {
+    format!("{head}, which opens to your heirs at {}.", p1)
+}
+pub fn which_opens_to_your_heirs_on(
+    head: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!("{head}, which opens to your heirs on {d}.")
+}
+pub fn which_opens_to_your_heirs_at_2(
+    p1: impl std::fmt::Display,
+    head: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head}, which opens to your heirs at {} or on {d}, whichever comes first.",
+        p1
+    )
+}
+pub fn each_deposit_opens_to_your_heirs(
+    head: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head}. Each deposit opens to your heirs {wait} after it arrives or on {d}, whichever comes later."
+    )
+}
+pub fn each_deposit_opens_to_your_heirs_2(
+    p1: impl std::fmt::Display,
+    head: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head}. Each deposit opens to your heirs {wait} after it arrives, at {} or on {d}, whichever comes first.",
+        p1
+    )
+}
+pub fn a_deposit_confirmed_in_the_next(
+    p1: impl std::fmt::Display,
+    head: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head}. A deposit confirmed in the next block opens to your heirs at {}.",
+        p1
+    )
+}
+pub fn each_deposit_opens_to_your_heirs_3(
+    head: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+    d: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head}. Each deposit opens to your heirs {wait} after it arrives, or on {d} if that comes first."
+    )
+}
+pub fn each_deposit_opens_to_your_heirs_4(
+    head: impl std::fmt::Display,
+    wait: impl std::fmt::Display,
+) -> String {
+    format!("{head}. Each deposit opens to your heirs {wait} after it arrives.")
+}
+
+// Words of refugium-view `wallet/screen.rs` (Studio P0, B-18).
+pub fn epoch_in_mr_3(p1: impl std::fmt::Display, e: impl std::fmt::Display) -> String {
+    format!("{e} (epoch {} in mr)", p1)
+}
+
+// Words of refugium-view `wallet/texts.rs` (Studio P0, B-18).
+pub fn opened_to_your_heirs_at_and(
+    e: impl std::fmt::Display,
+    height: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e} opened to your heirs at {height}, and it stays open: coins sent here later are open to your heirs at once."
+    )
+}
+pub fn opened_to_your_heirs_on_and(
+    e: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e} opened to your heirs on {date}, and it stays open: coins sent here later are open to your heirs at once."
+    )
+}
+pub fn opened_to_your_heirs_at_or_3(
+    e: impl std::fmt::Display,
+    height: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e} opened to your heirs at {height} or on {date}, whichever came first, and it stays open: coins sent here later are open to your heirs at once."
+    )
+}
+pub fn opens_to_your_heirs_at_from_4(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+    days: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs at {when}, {days} from now, inside your lead time.")
+}
+pub fn opens_to_your_heirs_on_inside(
+    e: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!("{e} opens to your heirs on {date}, inside your lead time.")
+}
+pub fn opens_to_your_heirs_at_or_5(
+    e: impl std::fmt::Display,
+    when: impl std::fmt::Display,
+    date: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{e} opens to your heirs at {when} or on {date}, whichever comes first, inside your lead time."
+    )
+}
+pub const W_1_CONFIRMATION: &str = "1 confirmation";

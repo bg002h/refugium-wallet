@@ -60,18 +60,11 @@ fn whole(t: &str) -> Option<i128> {
 /// deposit", or under a day "<n> seconds after each deposit".
 fn after_deposit(n: i128, unit: &str, seconds: i128) -> String {
     if unit == "block" {
-        format!("{} after each deposit", mr_codec::hot::blocks_wait_text(n))
+        refugium_words::balance::after_each_deposit_2(mr_codec::hot::blocks_wait_text(n))
     } else if seconds >= 86_400 {
-        format!(
-            "about {} after each deposit",
-            mr_codec::hot::days_text(seconds)
-        )
+        refugium_words::balance::about_after_each_deposit(mr_codec::hot::days_text(seconds))
     } else {
-        format!(
-            "{} {unit}{} after each deposit",
-            n,
-            if n == 1 { "" } else { "s" }
-        )
+        refugium_words::balance::after_each_deposit_3(n, if n == 1 { "" } else { "s" }, unit)
     }
 }
 
@@ -109,7 +102,7 @@ fn lock_words(w: &str) -> Option<String> {
         };
         whole(h)?;
         return match note {
-            None => Some(format!("from block {h}")),
+            None => Some(refugium_words::balance::from_block(h)),
             Some("reached") | Some("any time, an open row") => Some(ANY_TIME.to_owned()),
             Some("estimated after the year 9999") => Some("after the year 9999".to_owned()),
             Some(n) => {

@@ -27,31 +27,31 @@ use block::{BlockText, block_text};
 /// T-AC-01.
 pub const REFRESH_TITLE: &str = "Refresh the wait";
 /// T-AC-02.
-pub const MOVE_TITLE: &str = "Move forward";
+pub const MOVE_TITLE: &str = refugium_words::variants::MOVE_FORWARD;
 /// T-AC-10: the stepper, spoken, on step 1.
-pub const STEPPER: &str = "Step 1 of 2: What changes";
+pub const STEPPER: &str = refugium_words::variants::STEP_1_OF_2_WHAT_CHANGES;
 /// T-AC-45: the stepper, spoken, on step 2.
-pub const STEPPER_2: &str = "Step 2 of 2: Save for signing";
+pub const STEPPER_2: &str = refugium_words::variants::STEP_2_OF_2_SAVE_FOR;
 /// T-AC-13: the box heading.
-pub const BOX_HEADING: &str = "Signing and sending";
+pub const BOX_HEADING: &str = refugium_words::variants::BOX_HEADING;
 /// T-AC-14.
-pub const BOX_LINE_1: &str = "When you continue, Refugium saves this transaction as an unsigned PSBT file. Sign it on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version.";
+pub const BOX_LINE_1: &str = refugium_words::variants::BOX_LINE_1;
 /// T-AC-16.
-pub const BOX_LINE_3: &str = "Nothing changes until the transaction is signed and sent.";
+pub const BOX_LINE_3: &str = refugium_words::variants::BOX_LINE_3;
 /// Canvas Q11 (board D5): the line before T-AC-16.
-pub const BOX_LINE_MOVES: &str = "Nothing moves until the signed transaction is sent and confirms.";
+pub const BOX_LINE_MOVES: &str = refugium_words::variants::BOX_LINE_MOVES;
 /// Canvas Q11 (board D6): step 2's lead.
-pub const STEP2_LEAD: &str = "Save this transaction as an unsigned PSBT file, then sign it on your signer and send it with your own tools.";
+pub const STEP2_LEAD: &str = refugium_words::variants::STEP2_LEAD;
 /// T-AC-21: the field label.
-pub const SENTENCE_LABEL: &str = "To refresh anyway, type this sentence:";
+pub const SENTENCE_LABEL: &str = refugium_words::variants::TO_REFRESH_ANYWAY_TYPE_THIS_SENTENCE;
 /// T-AC-25: beside Continue while off, open.
-pub const REASON_SENTENCE: &str = "Continue turns on when the sentence matches.";
+pub const REASON_SENTENCE: &str = refugium_words::variants::CONTINUE_TURNS_ON_WHEN_THE_SENTENCE;
 /// T-AC-29: beside Continue while off, inside the lead.
-pub const REASON_TICK: &str = "Continue turns on when the box is ticked.";
+pub const REASON_TICK: &str = refugium_words::variants::CONTINUE_TURNS_ON_WHEN_THE_BOX;
 /// The step's buttons.
-pub const CANCEL_LABEL: &str = "Cancel";
+pub const CANCEL_LABEL: &str = refugium_words::variants::CANCEL_2;
 /// Continue.
-pub const CONTINUE_LABEL: &str = "Continue";
+pub const CONTINUE_LABEL: &str = refugium_words::variants::CONTINUE;
 
 /// Which action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,8 +151,7 @@ pub struct FoldView {
 }
 
 /// T-AC-33.
-pub const CHANGED_TEXT: &str =
-    "The chain moved since you opened this screen. Check what changes and confirm again.";
+pub const CHANGED_TEXT: &str = refugium_words::variants::CHANGED_TEXT;
 
 /// What a wallet's step 1 is drawn from, taken from the latest read.
 struct Facts {
@@ -236,9 +235,9 @@ pub enum Back {
 }
 
 /// T-AC-31's lead; the epoch title follows.
-pub const BACK_AFTER_SAVE: &str = "Back to ";
+pub const BACK_AFTER_SAVE: &str = refugium_words::variants::BACK_TO;
 /// T-AC-32.
-pub const BACK_TO_STEP1: &str = "Back to What changes";
+pub const BACK_TO_STEP1: &str = refugium_words::variants::BACK_TO_STEP1;
 /// T-AC-30: the mark on the one output; the target wallet's name goes in the brackets.
 pub fn output_mark(name: &str) -> String {
     format!("({name})")
@@ -734,7 +733,7 @@ impl ActionModel {
         };
         let epoch = crate::dashboard::format::epoch_title(self.wallet.1);
         let source = match self.kind {
-            ActionKind::MoveIn { slot } => format!("{epoch} · variant {slot}"),
+            ActionKind::MoveIn { slot } => refugium_words::variants::variant_2(&epoch, slot),
             _ => epoch,
         };
         Step2View {
@@ -785,10 +784,7 @@ impl ActionModel {
             .sum();
         let target = target_epoch(self.kind, e, &f.d);
         let gloss = |n: u64| {
-            format!(
-                "{} (epoch {n} in mr)",
-                crate::dashboard::format::epoch_title(n)
-            )
+            refugium_words::variants::epoch_in_mr(crate::dashboard::format::epoch_title(n), n)
         };
         let lead = match (self.kind, target) {
             (ActionKind::Refresh, _) => {
@@ -809,35 +805,35 @@ impl ActionModel {
                             ) && !matches!(r.floor, crate::wallet::label::Floor::Calendar(_))
                         });
                         let tail = if earlier {
-                            format!(", or until {title}'s date if that comes first")
+                            refugium_words::variants::or_until_s_date_if_that(&title)
                         } else {
                             String::new()
                         };
-                        format!(
-                            "All {} of confirmed coins in this wallet go to a new address of {title}, so every coin starts its wait again: {wait}{tail}.",
-                            sbtc(confirmed)
+                        refugium_words::variants::all_of_confirmed_coins_in_this(
+                            sbtc(confirmed),
+                            &title,
+                            wait,
+                            &tail,
                         )
                     }
-                    None => format!(
-                        "All {} of confirmed coins in this wallet go to a new address of {title}, so each coin's wait starts again.",
-                        sbtc(confirmed)
+                    None => refugium_words::variants::all_of_confirmed_coins_in_this_2(
+                        sbtc(confirmed),
+                        &title,
                     ),
                 };
                 // H3 (boards win): a variant's coins are not part of the refresh.
                 for slot in crate::variants::variant_slots_with_coins(balance, restore, node, k, e)
                 {
-                    l.push_str(&format!(
-                        " {}'s coins are not part of this.",
-                        crate::variants::vshort(slot)
+                    l.push_str(&refugium_words::variants::s_coins_are_not_part_of(
+                        crate::variants::vshort(slot),
                     ));
                 }
                 l
             }
             (ActionKind::Move, Some(t)) => {
-                let mut l = format!(
-                    "All {} of confirmed coins in this wallet go to a new address of {}.",
+                let mut l = refugium_words::variants::all_of_confirmed_coins_in_this_3(
                     sbtc(confirmed),
-                    gloss(t)
+                    gloss(t),
                 );
                 if let Some(r) = crate::wallet::read_label(&f.label) {
                     let open_path = r.independent_path_open(f.blocks, f.mediantime);
@@ -854,11 +850,10 @@ impl ActionModel {
                         .map(|c| c.sats)
                         .sum();
                     if confirmed > 0 && spendable == confirmed {
-                        l.push_str(" Your heirs can spend these coins now.");
+                        l.push_str(refugium_words::variants::YOUR_HEIRS_CAN_SPEND_THESE_COINS_2);
                     } else if spendable > 0 {
-                        l.push_str(&format!(
-                            " Your heirs can already spend {} of these coins.",
-                            sbtc(spendable)
+                        l.push_str(&refugium_words::variants::your_heirs_can_already_spend_of(
+                            sbtc(spendable),
                         ));
                     }
                 }
@@ -913,10 +908,7 @@ impl ActionModel {
             stepper: STEPPER,
             lead,
             unconfirmed: (unconfirmed > 0).then(|| {
-                format!(
-                    "{} not confirmed yet stays here. Once it confirms, do this again for it.",
-                    sbtc(unconfirmed)
-                )
+                refugium_words::variants::not_confirmed_yet_stays_here_once(sbtc(unconfirmed))
             }),
             picture,
             details,
@@ -929,7 +921,7 @@ impl ActionModel {
             box_heading: BOX_HEADING,
             box_lines: vec![
                 BOX_LINE_1.to_owned(),
-                format!("It can be signed only by a path that spends at any time: {paths}."),
+                refugium_words::variants::it_can_be_signed_only_by(&paths),
                 BOX_LINE_MOVES.to_owned(),
                 BOX_LINE_3.to_owned(),
             ],
@@ -1067,19 +1059,15 @@ impl ActionModel {
                         "After this, the {} cell",
                         crate::dashboard::format::epoch_title(e)
                     ),
-                    value: format!(
-                        "follows the Main wallet: {} left, no stack marks",
-                        vm::wait_words(first - f.blocks)
+                    value: refugium_words::variants::follows_the_main_wallet_left_no(
+                        vm::wait_words(first - f.blocks),
                     ),
                 });
             }
         }
-        let fee_note = fee.filter(|v| *v >= all.confirmed).map(|v| {
-            format!(
-                "The network fee at this rate, about {}, is as much as these coins hold. Lower the fee rate, or leave them where they are.",
-                sbtc(v)
-            )
-        });
+        let fee_note = fee
+            .filter(|v| *v >= all.confirmed)
+            .map(|v| refugium_words::variants::the_network_fee_at_this_rate(sbtc(v)));
         let fee_refusal = match self.fee.refusal() {
             Some(r) => Some(r.to_owned()),
             None => (!self.fee.text().is_empty() && self.fee_value().is_none())
@@ -1111,10 +1099,13 @@ impl ActionModel {
             open: self.fold_open,
             rows: vec![
                 (
-                    format!("Receive descriptor of {short}"),
+                    refugium_words::variants::receive_descriptor_of(&short),
                     f.v_descriptor.clone(),
                 ),
-                (format!("Label of {short}"), f.v_label.clone()),
+                (
+                    refugium_words::variants::label_of_2(&short),
+                    f.v_label.clone(),
+                ),
             ],
         };
         Some(ActionView {
@@ -1134,7 +1125,7 @@ impl ActionModel {
             box_lines: vec![
                 vm::box_line_1(&short),
                 vm::box_line_2(&short),
-                format!("It can be signed only by a path that spends at any time: {paths}."),
+                refugium_words::variants::it_can_be_signed_only_by_2(&paths),
                 vm::BOX_LINE_NOTHING_MOVES.to_owned(),
                 BOX_LINE_3.to_owned(),
             ],

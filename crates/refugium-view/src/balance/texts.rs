@@ -11,15 +11,12 @@ pub const RECEIVE_LABEL: &str = "Receive";
 pub fn read_line(at: ClockTime, blocks: u64) -> String {
     // Canvas C3d ruling 3 (G1-N12): the height is grouped like every other height on the screen.
     let block = crate::dashboard::format::block(i64::try_from(blocks).unwrap_or(i64::MAX));
-    format!("Read from Bitcoin Core at {at}, {block}. Press Recheck balance to read again.")
+    refugium_words::balance::read_from_bitcoin_core_at_press(at, &block)
 }
 
 /// The `getbalances` check line, `difference` with 8 decimals.
 pub fn core_line(difference: &str) -> String {
-    format!(
-        "Bitcoin Core counts {difference} {} in this wallet outside the wallets shown above.",
-        super::amount::unit()
-    )
+    refugium_words::balance::bitcoin_core_counts_in_this_wallet(super::amount::unit(), difference)
 }
 
 /// T-RH-02: the button that starts the hand-out read, now the Receive button (G2-W5, boards win:
@@ -33,11 +30,11 @@ pub const ENTER_LABEL: &str = "Open your Refugium";
 pub fn total_line(confirmed: u64, unconfirmed: u64) -> String {
     let total = super::amount::sbtc(confirmed.saturating_add(unconfirmed));
     if unconfirmed > 0 {
-        format!(
-            "Total in this Refugium: {total}, of which {} unconfirmed",
-            super::amount::sbtc(unconfirmed)
+        refugium_words::balance::total_in_this_refugium_of_which(
+            super::amount::sbtc(unconfirmed),
+            &total,
         )
     } else {
-        format!("Total in this Refugium: {total}")
+        refugium_words::balance::total_in_this_refugium(&total)
     }
 }

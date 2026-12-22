@@ -5,8 +5,7 @@ use super::CreateModel;
 use super::a10::{PUBLIC_CHECKED, PUBLIC_MADE, PUBLIC_NOT_MADE, PUBLIC_NOT_READ_BACK};
 
 /// E18's line on A9 and beside "Receive" while no kit page is made and checked.
-pub const E18_LINE: &str =
-    "No kit page is made and checked yet: until one is, this wallet lives only on this computer.";
+pub const E18_LINE: &str = refugium_words::create::NO_KIT_PAGE_IS_MADE_AND;
 
 /// Rewalk 1 (W-RCV-1): the line beside "Receive" while E18 holds it off, and the button's tip.
 pub const E18_RECEIVE_LINE: &str =
@@ -15,7 +14,7 @@ pub const E18_RECEIVE_LINE: &str =
 /// Rewalk 1 fold (review walkfix1 s1 I2): the same line beside "Receive" on a wallet opened from
 /// its saved file, where this window's Create does not hold the card and "Kits" would start a
 /// new Create. It names the way to a Kits page instead.
-pub const E18_SAVED_RECEIVE_LINE: &str = "Receive turns on when one kit's wallet restore page is made and checked. To make one: Open saved work, press Continue, then Kits.";
+pub const E18_SAVED_RECEIVE_LINE: &str = refugium_words::create::RECEIVE_TURNS_ON_WHEN_ONE_KITS;
 
 /// Whether the line beside "Receive" is the one that names the "Kits" button (only a wallet this
 /// window's Create holds gets the button).
@@ -25,25 +24,24 @@ pub fn line_offers_kits(line: &str) -> bool {
 }
 
 /// K2's reminder while E18 holds (W-27).
-pub const K2_RECEIVE_OFF: &str =
-    "Receive stays off until one kit's wallet restore page is made and checked.";
+pub const K2_RECEIVE_OFF: &str = refugium_words::create::K2_RECEIVE_OFF;
 
 /// E17's line: once a page is checked, until every box is ticked.
-pub const E17_LINE: &str = "Kits not made yet. Make each kit's wallet restore page from Kits.";
+pub const E17_LINE: &str = refugium_words::create::KITS_NOT_MADE_YET_MAKE_EACH_2;
 
 /// A page not made yet cannot be checked (logged choice).
-pub const K2_NOT_MADE: &str = "Show or print the wallet restore page first, then check it.";
+pub const K2_NOT_MADE: &str = refugium_words::create::K2_NOT_MADE;
 
 /// K2's instruction.
 #[must_use]
 pub fn k2_instruction(kit: &str) -> String {
-    format!("Scan each QR code from your photo or print of {kit}'s page, not from this screen.")
+    refugium_words::create::scan_each_qr_code_from_your(kit)
 }
 
 /// K2's line for a string that is on no item.
 #[must_use]
 pub fn k2_no_match(kit: &str) -> String {
-    format!("That string is not on {kit}'s page. Scan the next QR, or print the page again.")
+    refugium_words::create::that_string_is_not_on_s(kit)
 }
 
 /// One item of the checklist.
@@ -187,8 +185,10 @@ impl CreateModel {
             .map(|r| r.public)
             .unwrap_or_default();
         let status = match public.as_str() {
-            PUBLIC_CHECKED => format!("{title}: wallet restore page made and checked."),
-            PUBLIC_NOT_READ_BACK => format!("{title}: wallet restore page made, not read back."),
+            PUBLIC_CHECKED => refugium_words::create::wallet_restore_page_made_and_checked(&title),
+            PUBLIC_NOT_READ_BACK => {
+                refugium_words::create::wallet_restore_page_made_not_read(&title)
+            }
             _ => String::new(),
         };
         Some(K2View {
@@ -261,32 +261,27 @@ impl CreateModel {
         let backups = status.kit_backups(kit);
         let names: Vec<String> = backups
             .iter()
-            .map(|(id, _)| format!("{}'s backup", backup_what(&status, id)))
+            .map(|(id, _)| refugium_words::create::s_backup(backup_what(&status, id)))
             .collect();
         let title = self.kit_title(kit).unwrap_or_default();
         let mut out: Vec<String> = Vec::new();
         if row.sealed {
             out.push(match names.as_slice() {
-                [] => "Seal this page in the tamper-evident bag.".to_owned(),
-                _ => format!(
-                    "Seal this page in the tamper-evident bag, and {} in its own envelope.",
-                    join_and(&names)
-                ),
+                [] => refugium_words::create::SEAL_THIS_PAGE_IN_THE_TAMPER.to_owned(),
+                _ => refugium_words::create::seal_this_page_in_the_tamper(join_and(&names)),
             });
         } else if row.added {
             out.push(if names.is_empty() {
-                "Keep this page where its holder can find it.".to_owned()
+                refugium_words::create::KEEP_THIS_PAGE_WHERE_ITS_HOLDER.to_owned()
             } else {
-                format!(
-                    "Put the backups listed on its row and this page in {title}, and keep it safe."
-                )
+                refugium_words::create::put_the_backups_listed_on_its(&title)
             });
         } else {
             let mut parts = names.clone();
-            parts.push("this page".to_owned());
-            out.push(format!(
-                "Put {} in {title}, and keep it safe.",
-                join_and(&parts)
+            parts.push(refugium_words::create::THIS_PAGE.to_owned());
+            out.push(refugium_words::create::put_in_and_keep_it_safe(
+                join_and(&parts),
+                &title,
             ));
         }
         // A seat with a passphrase, whose plate is on this page, with a backup here that regrows it.
@@ -300,9 +295,7 @@ impl CreateModel {
                     .any(|(_, seed)| seed.as_deref() == Some(l.to_string().as_str()))
             };
             if regrows {
-                out.push(format!(
-                    "Seed {l} has a passphrase, and this kit holds its key plate and a backup of it. Use a long passphrase; never store it here."
-                ));
+                out.push(refugium_words::create::seed_has_a_passphrase_and_this(l));
             }
         }
         out

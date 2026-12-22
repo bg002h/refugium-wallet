@@ -134,7 +134,7 @@ pub fn engrave_groups(
                     rows.push(EngraveRow {
                         kit,
                         string: src.card.first().cloned().unwrap_or_default(),
-                        title: format!("{}, the card", card.title),
+                        title: refugium_words::create::the_card(&card.title),
                         kind: TileKind::Card,
                         mark: tile.mark.clone(),
                         label: false,
@@ -145,7 +145,7 @@ pub fn engrave_groups(
                         handshake: String::new(),
                         strings: src.card.clone(),
                         string_titles: (1..=n)
-                            .map(|i| format!("{}, card string {i} of {n}", card.title))
+                            .map(|i| refugium_words::create::card_string_of(&card.title, i, n))
                             .collect(),
                         card_no: 0,
                         of: 0,
@@ -158,7 +158,7 @@ pub fn engrave_groups(
                     rows.push(EngraveRow {
                         kit,
                         string: strings.first().cloned().unwrap_or_default(),
-                        title: format!("{}, key {}", card.title, tile.mark),
+                        title: refugium_words::create::key_2(&card.title, &tile.mark),
                         kind: TileKind::Key,
                         mark: tile.mark.clone(),
                         label: false,
@@ -169,7 +169,7 @@ pub fn engrave_groups(
                         handshake: String::new(),
                         string_titles: (1..=m)
                             .map(|j| {
-                                format!("{}, key {}, string {j} of {m}", card.title, tile.mark)
+                                refugium_words::create::key_string_of(&card.title, &tile.mark, j, m)
                             })
                             .collect(),
                         strings,
@@ -181,7 +181,7 @@ pub fn engrave_groups(
         }
         if creator == Some(kit) {
             for n in label_roots {
-                let title = format!("{}, root {n}'s label plate", card.title);
+                let title = refugium_words::create::root_s_label_plate(&card.title, n);
                 rows.push(EngraveRow {
                     kit,
                     string: LABEL_STRING.to_owned(),
@@ -454,7 +454,7 @@ pub fn label_roots(stdout: &[String]) -> Vec<u32> {
 pub(super) fn paper_checklist_line(line: &str) -> String {
     line.replace(
         "this set is unrecoverable until this card is engraved and ",
-        "Check the card from your paper kit. Confirm that ",
+        refugium_words::create::CHECK_THE_CARD_FROM_YOUR_PAPER,
     )
     .replace("before engraving:", "before distributing the kits:")
     .replace("engrave nothing, record nothing", "stop preparing the kits")
@@ -657,6 +657,7 @@ pub fn plan_text(
     let mut lines = vec![
         "refugium-kit-payload 1".to_owned(),
         format!("set {}", set_id.to_ascii_lowercase()),
+        // not words: a line of the `refugium-kit-payload 1` format.
         format!("payload {x} of {y}"),
         format!("digest {}", payload_digest(&records)),
         format!("records {}", records.len()),
@@ -842,8 +843,9 @@ impl CreateModel {
         {
             self.sitting.hot.backups = None;
             if let Err(e) = self.write_inventory(&path) {
-                self.sitting.closing.note =
-                    Some(format!("Could not update the kit inventory ({e})."));
+                self.sitting.closing.note = Some(
+                    refugium_words::create::could_not_update_the_kit_inventory(&e),
+                );
             }
         }
     }

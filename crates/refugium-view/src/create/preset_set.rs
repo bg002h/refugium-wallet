@@ -24,7 +24,7 @@ fn signers(preset: &str) -> &'static [Signer] {
             RelativeHeir,
             DeadlineHeir,
         ],
-        _ => unreachable!("only named preset cards have signers"),
+        _ => refugium_words::create::only_named_preset_cards_have_signers(),
     }
 }
 

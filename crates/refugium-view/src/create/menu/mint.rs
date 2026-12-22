@@ -62,29 +62,19 @@ pub fn mr_blocks(panel: &Panel) -> Vec<MrBlock> {
 /// move line for the refuge.
 pub fn w84(name: &str, refuge: &str, epoch: bool) -> String {
     let tail = if epoch {
-        "in time: mr's epoch move line above says when."
+        refugium_words::create::IN_TIME_MRS_EPOCH_MOVE_LINE
     } else {
-        "before that path opens."
+        refugium_words::create::BEFORE_THAT_PATH_OPENS
     };
-    format!(
-        "{name} can spend from {refuge} alone once their spending path opens, even while you \
-         live. To keep that from happening, move this refuge's coins to its next epoch {tail}"
-    )
+    refugium_words::create::can_spend_from_alone_once_their(name, refuge, tail)
 }
 
 /// Row 1's lead (S4-9): a record at another seat's path; step 4 shows the path.
-pub const LEAD_WRONG_PATH: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's \
-order, joined by ', '>: the key record is not at the seat's path. Export each again from its \
-seed's hardware wallet, at the path step 4 shows for its seat, and paste it there.";
+pub const LEAD_WRONG_PATH: &str = refugium_words::create::THE_SEATS_OF_EVERY_CLAUSE_THAT;
 /// Row 2's lead (S4-9): one seed's records under two letters.
-pub const LEAD_ONE_SEED_TWO_LETTERS: &str = "The key records for <seat a> and <seat b> come from \
-one seed (they have the same master fingerprint), but they are seats of two different seeds, \
-<L1> and <L2>. Paste each seat's key record from the hardware wallet that holds that seat's own \
-seed. If one seed is meant to serve both, make a second seed and pick its letter at step 4.";
+pub const LEAD_ONE_SEED_TWO_LETTERS: &str = refugium_words::create::THE_KEY_RECORDS_FOR_SEAT_A;
 /// Row 3's lead (S4-9): two seeds under one letter.
-pub const LEAD_TWO_SEEDS_ONE_LETTER: &str = "<seat a> and <seat b> are both seed <L>, but their \
-key records come from two different seeds. Paste each seat's key record from the hardware wallet \
-that holds seed <L>.";
+pub const LEAD_TWO_SEEDS_ONE_LETTER: &str = refugium_words::create::SEAT_A_AND_SEAT_B_ARE;
 
 /// Item 4 of "What Mint makes" (S4-9).
-pub const SUMMARY_KITS: &str = "Mint makes one Refugium (mr1) and the kit notes of each person at step 2, one kit per role: <k> kits.";
+pub const SUMMARY_KITS: &str = refugium_words::create::MINT_MAKES_ONE_REFUGIUM_MR1_AND;

@@ -43,6 +43,7 @@ fn local_time(clock: &dyn Clock, at: u64) -> String {
         .saturating_add(i64::from(clock.utc_offset_secs(at)));
     chrono::DateTime::from_timestamp(shifted, 0)
         .unwrap_or_default()
+        // not words: a chrono format; `local_date` cuts its first 10 bytes.
         .format("%Y-%m-%d %H:%M")
         .to_string()
 }
@@ -149,7 +150,7 @@ fn row_of(
         name,
         kind,
         step,
-        last_saved: format!("Last saved {}", local_time(clock, item.saved_at)),
+        last_saved: refugium_words::saveload::last_saved_2(local_time(clock, item.saved_at)),
         deletable: item.kind != ITEM_KIND_SETUP,
     }
 }
@@ -163,8 +164,8 @@ fn create_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     Some(row_of(
         item,
         shown_name(item, &draft, clock),
-        "Create draft",
-        Some(format!("Step {n}: {title}")),
+        refugium_words::saveload::CREATE_DRAFT,
+        Some(refugium_words::saveload::step_2(n, title)),
         clock,
     ))
 }
@@ -181,8 +182,8 @@ fn restore_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
     Some(row_of(
         item,
         name,
-        "Restore draft",
-        Some(format!("Step {n}: {title}")),
+        refugium_words::saveload::RESTORE_DRAFT,
+        Some(refugium_words::saveload::step_3(n, title)),
         clock,
     ))
 }
@@ -260,7 +261,7 @@ pub(super) fn continuation(item: &Item) -> Option<Continuation> {
 
 /// A finished setup's name as the list shows it.
 pub(super) fn setup_display_name(item: &Item) -> String {
-    name_record(item).unwrap_or_else(|| "Finished Refugium".to_owned())
+    name_record(item).unwrap_or_else(|| refugium_words::saveload::FINISHED_REFUGIUM.to_owned())
 }
 
 /// A finished setup's row, when it loads: Open only; a setup that can continue shows
@@ -271,7 +272,7 @@ fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
         .then_some(())?;
     let name = setup_display_name(item);
     if let Some(c) = continuation(item) {
-        let step = format!("Step {}: {}", c.step, c.title);
+        let step = refugium_words::saveload::step_4(c.step, c.title);
         return Some(row_of(
             item,
             name,
@@ -280,7 +281,13 @@ fn setup_row(item: &Item, clock: &dyn Clock) -> Option<ItemRow> {
             clock,
         ));
     }
-    Some(row_of(item, name, "Finished Refugium", None, clock))
+    Some(row_of(
+        item,
+        name,
+        refugium_words::saveload::FINISHED_REFUGIUM_2,
+        None,
+        clock,
+    ))
 }
 
 /// The other supported chain, if the decrypted file contains identifiable work for it.
@@ -351,12 +358,13 @@ pub fn create_name(entry: &str, started: &str) -> String {
 
 /// A Restore draft's name.
 pub fn restore_name(started: &str) -> String {
+    // not words: `started_of` reads it back from a saved file.
     format!("Restore, started {started}")
 }
 
 /// A finished setup's name: the first 8 characters of its set id.
 pub fn setup_name(set_id: &str) -> String {
-    format!("Refugium {}", set_id.chars().take(8).collect::<String>())
+    refugium_words::saveload::refugium_2(set_id.chars().take(8).collect::<String>())
 }
 
 /// The records a Minted card makes of Create's work (SL-11), without the name:
@@ -433,5 +441,8 @@ pub fn create_entry(draft: &[u8]) -> String {
         .and_then(|p| {
             crate::create::cards::preset_card(p, crate::dashboard::format::Dating::Unknown)
         })
-        .map_or_else(|| "Create draft".to_owned(), |c| c.title)
+        .map_or_else(
+            || refugium_words::saveload::CREATE_DRAFT_2.to_owned(),
+            |c| c.title,
+        )
 }

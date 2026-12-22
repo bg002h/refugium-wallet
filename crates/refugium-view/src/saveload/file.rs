@@ -547,6 +547,7 @@ impl Random for OsRandom {
     fn fill(&self, buf: &mut [u8]) {
         // No key or nonce may come from a failed generator: stop the thread.
         if let Err(e) = getrandom::fill(buf) {
+            // not words: this panic is the guard itself.
             panic!("the OS random source failed: {e}");
         }
     }
@@ -914,7 +915,9 @@ impl OpenFile {
         svc.random.fill(&mut k1_bytes);
         let k1 = SecretBytes::new(k1_bytes);
         let (Some(p), Some(k1_key)) = (derived.p.as_key(), k1.as_key()) else {
-            return Err(CreateError::Write(io::Error::other("key length")));
+            return Err(CreateError::Write(io::Error::other(
+                refugium_words::saveload::KEY_LENGTH,
+            )));
         };
         let wrap = format::seal(
             p,

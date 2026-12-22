@@ -555,9 +555,8 @@ impl SendModel {
         let pay_refusal = match self.pay_to.refusal() {
             Some(r) => Some(r.to_owned()),
             None => self.pay_to_invalid.then(|| {
-                format!(
-                    "Bitcoin Core does not accept this as a {} address.",
-                    refugium_node::node::Network::session().chain()
+                refugium_words::send::bitcoin_core_does_not_accept_this(
+                    refugium_node::node::Network::session().chain(),
                 )
             }),
         };

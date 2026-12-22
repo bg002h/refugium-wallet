@@ -49,7 +49,7 @@ fn sitting_anchor() -> Option<Tip> {
 }
 
 /// The folder button's label (§W2-6).
-pub const CHOOSE_FOLDER: &str = "Choose the sitting folder…";
+pub const CHOOSE_FOLDER: &str = refugium_words::create::CHOOSE_THE_SITTING_FOLDER;
 /// The Export button's label (§W2-6).
 pub const EXPORT_BUTTON: &str = "Export the plan and start the sitting";
 
@@ -247,38 +247,39 @@ pub(super) struct ReadBack {
 /// What of a hand-back differs from the plan, in §W2-7 item 4's order (W2-HB-04's `<what differs>`).
 fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
     match (plan.roots.first(), hb.roots.first()) {
-        (Some(_), None) => return Some("it has no root 1".to_owned()),
-        (None, Some(_)) => return Some("it has a root 1, and the plan has none".to_owned()),
+        (Some(_), None) => return Some(refugium_words::create::IT_HAS_NO_ROOT_1.to_owned()),
+        (None, Some(_)) => return Some(refugium_words::create::IT_HAS_A_ROOT_1_AND.to_owned()),
         (Some(p), Some(h)) if p.letters != h.letters => {
-            return Some("root 1's letters differ".to_owned());
+            return Some(refugium_words::create::ROOT_1S_LETTERS_DIFFER.to_owned());
         }
         _ => {}
     }
     if plan.keys.len() != hb.keys.len() {
-        return Some(format!(
-            "its number of keys is {}, and the plan's is {}",
+        return Some(refugium_words::create::its_number_of_keys_is_and(
             hb.keys.len(),
-            plan.keys.len()
+            plan.keys.len(),
         ));
     }
     let name = |pk: &plan::Key, hk: &handback::Key| pk.letter.unwrap_or(hk.letter);
     for (i, (pk, hk)) in plan.keys.iter().zip(&hb.keys).enumerate() {
         let l = name(pk, hk);
         if pk.person != hk.person {
-            return Some(format!("key {l}'s person differs"));
+            return Some(refugium_words::create::key_s_person_differs(l));
         }
         if pk.role != hk.role {
-            return Some(format!("key {l}'s role differs"));
+            return Some(refugium_words::create::key_s_role_differs(l));
         }
         match pk.letter {
-            Some(pl) if pl != hk.letter => return Some(format!("key {l}'s letter differs")),
+            Some(pl) if pl != hk.letter => {
+                return Some(refugium_words::create::key_s_letter_differs(l));
+            }
             None if hb
                 .keys
                 .iter()
                 .enumerate()
                 .any(|(n, o)| n != i && o.letter == hk.letter) =>
             {
-                return Some(format!("two keys have letter {l}"));
+                return Some(refugium_words::create::two_keys_have_letter(l));
             }
             _ => {}
         }
@@ -288,14 +289,13 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
         let want: Vec<(u32, String)> = pk.seats.iter().map(|s| (s.seat, path(&s.path))).collect();
         let got: Vec<(u32, String)> = hk.records.iter().map(|r| (r.seat, path(&r.path))).collect();
         if want != got {
-            return Some(format!(
-                "key {}'s seats or their paths differ",
-                name(pk, hk)
-            ));
+            return Some(refugium_words::create::key_s_seats_or_their_paths(name(
+                pk, hk,
+            )));
         }
     }
     if plan.roots.len() != hb.roots.len() {
-        return Some("its number of roots differs from the plan".to_owned());
+        return Some(refugium_words::create::ITS_NUMBER_OF_ROOTS_DIFFERS_FROM.to_owned());
     }
     for (expected, returned) in plan.roots.iter().zip(&hb.roots) {
         let letters: Vec<_> = plan
@@ -327,14 +327,13 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
                     })
             })
         {
-            return Some(format!(
-                "root {}'s child records differ from its planned keys",
-                expected.number
+            return Some(refugium_words::create::root_s_child_records_differ_from(
+                expected.number,
             ));
         }
     }
     if hb.hot.is_some() && plan.hot.is_none() {
-        return Some("it has a phone wallet, and the plan has none".to_owned());
+        return Some(refugium_words::create::IT_HAS_A_PHONE_WALLET_AND.to_owned());
     }
     // s1 I-2: the `hot` block's parent is the plan's (its length may differ, ST-HOT-02).
     if let (Some(ph), Some(hh)) = (&plan.hot, &hb.hot) {
@@ -350,7 +349,7 @@ fn answers(plan: &plan::Plan, hb: &handback::HandBack) -> Option<String> {
             }
         };
         if !parent {
-            return Some("the phone wallet's parent differs".to_owned());
+            return Some(refugium_words::create::THE_PHONE_WALLETS_PARENT_DIFFERS.to_owned());
         }
     }
     // A second label, fingerprint or derivation path cannot turn one signer into two.
@@ -615,7 +614,7 @@ impl CreateModel {
             out.push(PlateInfo {
                 plate: Plate::Root,
                 block: "root 1".to_owned(),
-                title: "ROOT 1: OFFLINE COMPUTER ONLY".to_owned(),
+                title: refugium_words::create::ROOT_1_OFFLINE_COMPUTER_ONLY.to_owned(),
                 covers: covers.join(", "),
                 holder,
                 fp: r
@@ -670,8 +669,8 @@ impl CreateModel {
             out.push(PlateInfo {
                 plate: Plate::Hot,
                 block: "hot".to_owned(),
-                title: format!("HOT SEED {}", h.word1),
-                covers: "the phone wallet seed".to_owned(),
+                title: refugium_words::create::hot_seed(&h.word1),
+                covers: refugium_words::create::THE_PHONE_WALLET_SEED.to_owned(),
                 holder,
                 fp: h
                     .keys
@@ -877,9 +876,8 @@ impl CreateModel {
     /// The one question after a verified photo: whether to verify another backup too. `None`
     /// before a photo is verified and once it was answered, a no included.
     pub fn more_backup_check_offer(&self) -> Option<String> {
-        (self.creator_photo_verified() && self.sitting.photo_offer.is_none()).then(|| {
-            "Your creator recovery photo is verified, so one backup of this wallet is known to work. Do you also want to verify another backup, such as the engraved plate set?".to_owned()
-        })
+        (self.creator_photo_verified() && self.sitting.photo_offer.is_none())
+            .then(|| refugium_words::create::YOUR_CREATOR_RECOVERY_PHOTO_IS_VERIFIED.to_owned())
     }
 
     /// Whether the creator said yes to the question; a no is remembered and not asked again.
@@ -1099,7 +1097,7 @@ impl CreateModel {
                         .file_name()
                         .map(|n| n.to_string_lossy().into_owned())
                         .unwrap_or_default();
-                    return Err(refuse(format!("{name} holds another file")));
+                    return Err(refuse(refugium_words::create::holds_another_file(&name)));
                 }
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                     let made = std::fs::OpenOptions::new()
@@ -1931,11 +1929,11 @@ impl CreateModel {
 // ---- A9: Receive's plate warnings and the root label plate (§W2-10, §W2-11) --------
 
 /// The action that opens the label plate offer (§W2-11).
-pub const LABEL_OFFER_ACTION: &str = "Add root 1's label plate";
+pub const LABEL_OFFER_ACTION: &str = refugium_words::create::LABEL_OFFER_ACTION;
 /// T24's confirm action (§W2-11 item 1).
-pub const LABEL_ADD_ACTION: &str = "Add the label plate";
+pub const LABEL_ADD_ACTION: &str = refugium_words::create::LABEL_ADD_ACTION;
 /// T24's cancel action (§W2-11 item 1).
-pub const LABEL_CANCEL_ACTION: &str = "Cancel";
+pub const LABEL_CANCEL_ACTION: &str = refugium_words::create::LABEL_CANCEL_ACTION;
 
 /// The label plate offer on steps 5 and 6: W2-L-01 and its action.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2028,12 +2026,12 @@ impl CreateModel {
             return LabelOutcome::NotOffered;
         };
         let differs = if card.set_id != first.set_id {
-            Some("the set id differs".to_owned())
+            Some(refugium_words::create::THE_SET_ID_DIFFERS.to_owned())
         } else {
             let n = first.strings.len().max(card.strings.len());
             (0..n)
                 .find(|i| first.strings.get(*i) != card.strings.get(*i))
-                .map(|i| format!("card string {} differs", i + 1))
+                .map(|i| refugium_words::create::card_string_differs(i + 1))
         };
         if let Some(what) = differs {
             let text = fill(W2_L_02, &[("<what differs>", &what)]);
@@ -2138,15 +2136,17 @@ pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<V
     }
     let f = options.open(path)?;
     if !f.metadata()?.is_file() {
-        return Err(std::io::Error::other("not a regular file"));
+        return Err(std::io::Error::other(
+            refugium_words::create::NOT_A_REGULAR_FILE,
+        ));
     }
     let mut v = Vec::new();
     f.take(limit + 1).read_to_end(&mut v)?;
     if v.len() as u64 > limit {
         return Err(std::io::Error::other(if limit == HANDBACK_MAX_BYTES {
-            "file is larger than 1,048,576 bytes".to_owned()
+            refugium_words::create::FILE_IS_LARGER_THAN_1_048.to_owned()
         } else {
-            format!("file is larger than {limit} bytes")
+            refugium_words::create::file_is_larger_than_bytes(limit)
         }));
     }
     Ok(v)

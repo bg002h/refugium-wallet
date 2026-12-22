@@ -161,17 +161,22 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
             let mut seats = BTreeSet::new();
             if kit.tiles.iter().any(|t| t.kind == kits::TileKind::Card) {
                 records.push(PublicKitRecord {
-                    label: "Refugium card digest".into(),
+                    label: refugium_words::create::REFUGIUM_CARD_DIGEST_2.into(),
                     seat: None,
                     value: format!("card digest: {digest}"),
                 });
-                parts(&mut records, "Refugium card", &inputs.card, None);
+                parts(
+                    &mut records,
+                    refugium_words::create::REFUGIUM_CARD_2,
+                    &inputs.card,
+                    None,
+                );
             }
             for seat in kit.key_seats {
                 seats.insert(seat);
                 parts(
                     &mut records,
-                    &format!("Key · seat @{seat}"),
+                    &refugium_words::create::key_seat_2(seat),
                     plates.get(&seat)?,
                     Some(seat.try_into().ok()?),
                 );
@@ -189,7 +194,7 @@ fn read_saved(notes: &str, inputs: &HeldInputs) -> Option<Vec<PublicKit>> {
 fn parts(records: &mut Vec<PublicKitRecord>, label: &str, parts: &[String], seat: Option<u8>) {
     for (i, value) in parts.iter().enumerate() {
         records.push(PublicKitRecord {
-            label: format!("{label} · part {} of {}", i + 1, parts.len()),
+            label: refugium_words::create::part_of_4(i + 1, parts.len(), label),
             seat,
             value: value.clone(),
         });

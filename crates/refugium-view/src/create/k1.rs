@@ -8,25 +8,22 @@ use super::CreateModel;
 use super::finish::{held_inputs, seat_checks};
 
 /// The page's headline (RW-4a).
-pub const HEADLINE: &str = "WALLET RESTORE PAGE. Scan this page to restore the wallet. It holds no secret and cannot spend.";
+pub const HEADLINE: &str = refugium_words::create::WALLET_RESTORE_PAGE_SCAN_THIS_PAGE;
 /// K1's instruction under Show.
-pub const SHOW_INSTRUCTION: &str =
-    "Photograph this page; it holds no secret. Then close it and check your photo.";
+pub const SHOW_INSTRUCTION: &str = refugium_words::create::PHOTOGRAPH_THIS_PAGE_IT_HOLDS_NO;
 /// K1's general warning line, for a wallet whose seeds' passphrase state is not known.
-pub const GENERAL_WARNING: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
+pub const GENERAL_WARNING: &str = refugium_words::create::GENERAL_WARNING;
 
 /// K1's instruction under Print, `kit` the kit's title.
 #[must_use]
 pub fn print_instruction(kit: &str) -> String {
-    format!("Choose where to save {kit}'s wallet restore page, then print it from your browser.")
+    refugium_words::create::choose_where_to_save_s_wallet(kit)
 }
 
 /// The warning line for a seat whose passphrase switch is on (STOP-4).
 #[must_use]
 pub fn seat_warning(letter: char) -> String {
-    format!(
-        "Seed {letter} has a passphrase. Anyone holding this page and a backup that regrows seed {letter} can test passphrase guesses offline. Use a long passphrase and never store it with the kit."
-    )
+    refugium_words::create::seed_has_a_passphrase_anyone_holding(letter)
 }
 
 /// One QR code of the page.
@@ -46,7 +43,7 @@ impl PageCode {
     /// `Code <n> of <N>: <label>`.
     #[must_use]
     pub fn heading(&self) -> String {
-        format!("Code {} of {}: {}", self.n, self.total, self.label)
+        refugium_words::create::code_of(self.n, self.total, &self.label)
     }
 }
 
@@ -81,7 +78,9 @@ impl Page {
     pub fn html(&self, qr: &dyn Fn(&str) -> Option<String>) -> String {
         let mut h = String::new();
         h.push_str("<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>");
-        h.push_str(&escape(&format!("{} wallet restore page", self.kit_title)));
+        h.push_str(&escape(&refugium_words::create::wallet_restore_page_2(
+            &self.kit_title,
+        )));
         h.push_str("</title></head><body>\n");
         h.push_str(&format!("<h1>{}</h1>\n", escape(HEADLINE)));
         h.push_str(&format!(
@@ -115,6 +114,7 @@ fn kit_notes(stdout: &[String], token: &str) -> Vec<String> {
         PASSPHRASE_TEST_NOTE, SEALED_PASSPHRASE_NOTE, SEALED_PRIVACY_NOTE,
         SEAT_CHECK_PASSPHRASE_NOTE, SEAT_KEY_PASSPHRASE_NOTE, STORAGE_APART,
     };
+    // not words: mr's kit heading, matched below.
     let head = format!("kit {token} (");
     let mut out: Vec<String> = Vec::new();
     let mut inside = false;
@@ -270,7 +270,7 @@ impl CreateModel {
     /// The wallet restore page of kit `kit` (A10's id), made from the accepted result; `Err` is
     /// the reason it cannot be made now.
     pub fn k1_page(&self, kit: &str) -> Result<Page, String> {
-        const NONE: &str = "The wallet restore page cannot be made: no accepted result is held.";
+        const NONE: &str = refugium_words::create::THE_WALLET_RESTORE_PAGE_CANNOT_BE;
         let title = self.kit_title(kit).ok_or(NONE)?;
         let src = self.finish_source().ok_or(NONE)?;
         let held = held_inputs(&src)?;
@@ -282,10 +282,14 @@ impl CreateModel {
                 .map_or_else(|| format!("@{seat}"), |c| c.to_string())
         };
         // (label, string) in the page's order, code 1 first.
-        let mut items: Vec<(String, String)> = vec![("Wallet birth".to_owned(), birth)];
+        let mut items: Vec<(String, String)> =
+            vec![(refugium_words::create::WALLET_BIRTH.to_owned(), birth)];
         let k = held.card.len();
         for (i, s) in held.card.iter().enumerate() {
-            items.push((format!("Wallet card, part {} of {k}", i + 1), s.clone()));
+            items.push((
+                refugium_words::create::wallet_card_part_of(i + 1, k),
+                s.clone(),
+            ));
         }
         let mut checks: Vec<(u32, String)> = seat_checks(&src.stdout, &src.set_id)
             .into_iter()
@@ -297,7 +301,7 @@ impl CreateModel {
             .collect();
         checks.sort_by_key(|c| c.0);
         for (seat, v) in checks {
-            items.push((format!("Seat check {}", letter(seat)), v));
+            items.push((refugium_words::create::seat_check_2(letter(seat)), v));
         }
         let mut plates: Vec<(u32, Vec<String>)> = held
             .plates
@@ -316,7 +320,7 @@ impl CreateModel {
             let n = parts.len();
             for (i, part) in parts.into_iter().enumerate() {
                 items.push((
-                    format!("Key plate {}, part {} of {n}", letter(seat), i + 1),
+                    refugium_words::create::key_plate_part_of(letter(seat), i + 1, n),
                     part,
                 ));
             }
@@ -339,6 +343,7 @@ impl CreateModel {
         let notes = self
             .kit_titles()
             .into_iter()
+            // not words: matched with the kit's stored title.
             .find(|(_, t)| format!("{t}'s kit") == title)
             .map(|(token, _)| kit_notes(&src.stdout, &token))
             .unwrap_or_default();
@@ -355,7 +360,9 @@ impl CreateModel {
     /// The save dialog's file name for kit `kit`'s page: `<kit title> wallet restore page.html`.
     #[must_use]
     pub fn k1_file_name(&self, kit: &str) -> Option<String> {
-        Some(format!("{} wallet restore page.html", self.kit_title(kit)?))
+        Some(refugium_words::create::wallet_restore_page_html(
+            &self.kit_title(kit)?,
+        ))
     }
 
     /// "Show wallet restore page": the view of kit `kit`'s page. Opening it sets the page "made,

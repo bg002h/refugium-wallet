@@ -32,20 +32,20 @@ impl RefugeRow {
     /// FH-05: "<name> . <k> keys . <wait> wait" ("1 key"; "no wait"; "no paths yet").
     pub fn text(&self) -> String {
         if !self.has_paths {
-            return format!("{} . no paths yet", self.name);
+            return refugium_words::create::no_paths_yet(&self.name);
         }
         let keys = if self.keys == 1 {
-            "1 key".to_owned()
+            refugium_words::create::W_1_KEY.to_owned()
         } else {
             format!("{} keys", self.keys)
         };
         match &self.wait {
-            Some(w) => format!("{} . {keys} . {w} wait", self.name),
+            Some(w) => refugium_words::create::wait_3(&self.name, &keys, w),
             // A preset's one row cannot say when its heirs spend: it states no wait either way.
             None if self.id.is_none() => format!("{} . {keys}", self.name),
             None => match &self.not_before {
-                Some(nb) => format!("{} . {keys} . not before {nb}", self.name),
-                None => format!("{} . {keys} . no wait", self.name),
+                Some(nb) => refugium_words::create::not_before_2(&self.name, &keys, nb),
+                None => refugium_words::create::no_wait_2(&self.name, &keys),
             },
         }
     }
@@ -162,16 +162,16 @@ impl CreateModel {
     pub fn refugium_line(&self) -> String {
         let n = self.people.ids().len();
         let who = if n == 1 {
-            "1 person".to_owned()
+            refugium_words::create::W_1_PERSON.to_owned()
         } else {
             format!("{n} people")
         };
         let blocks = menu::derive::DELTA_BLOCKS_LINE.trim_start_matches("delta-blocks ");
         let secs = menu::derive::DELTA_SECONDS_LINE.trim_start_matches("delta-seconds ");
-        format!(
-            "{who} . epoch length {} blocks ({} seconds)",
+        refugium_words::create::epoch_length_blocks_seconds(
             menu::path::commas(blocks.parse().unwrap_or(0)),
             menu::path::commas(secs.parse().unwrap_or(0)),
+            &who,
         )
     }
 
@@ -261,7 +261,7 @@ impl CreateModel {
     pub fn default_new_name(&self) -> String {
         let mut n = self.plane.ids().len() + 1;
         loop {
-            let name = format!("Refuge {n}");
+            let name = refugium_words::create::refuge_2(n);
             if self.plane.name_check(&name, None).is_none() {
                 return name;
             }

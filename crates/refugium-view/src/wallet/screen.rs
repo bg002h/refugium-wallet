@@ -227,7 +227,7 @@ pub fn wallet_screen(input: &WalletInput<'_>) -> WalletScreen {
     };
     s.total = sbtc(s.confirmed.saturating_add(s.unconfirmed));
     let mut subtitle = vec![
-        format!("{e} (epoch {} in mr)", input.e),
+        refugium_words::wallet::epoch_in_mr_3(input.e, &e),
         texts::MAIN_WALLET.to_owned(),
     ];
     let Some(r) = reading else {

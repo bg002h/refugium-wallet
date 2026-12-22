@@ -15,8 +15,8 @@ pub use refugium_words::dashboard::*;
 /// left in mr's own wait words (no conversion of ours), or "now" once it is open.
 pub fn warned_deadline(who: &str, left: i64) -> String {
     match u32::try_from(left) {
-        Ok(n) if n > 0 => format!("{who} can spend in {}", super::format::wait_text(n)),
-        _ => format!("{who} can spend now"),
+        Ok(n) if n > 0 => refugium_words::dashboard::can_spend_in(super::format::wait_text(n), who),
+        _ => refugium_words::dashboard::can_spend_now(who),
     }
 }
 
@@ -27,11 +27,13 @@ pub fn warned_deadline(who: &str, left: i64) -> String {
 pub fn edge_text(side: super::edge::Side, title: &str, warn: &str, more: usize) -> String {
     let tail = match more {
         0 => String::new(),
-        n => format!(" (and {n} more)"),
+        n => refugium_words::dashboard::and_more(n),
     };
     match side {
         super::edge::Side::Right => format!("{title} \u{2192} {warn}{tail}"),
-        super::edge::Side::Left => format!("\u{2190} {title}: {warn}{tail}"),
+        super::edge::Side::Left => {
+            refugium_words::dashboard::left_arrow_title_line(title, warn, &tail)
+        }
     }
 }
 
@@ -50,9 +52,9 @@ pub const SPENDING_WALLET: &str = "Spending wallet";
 /// members.
 pub fn setup_note(shape: &str, funded_members: u32) -> String {
     let members = if funded_members == 1 {
-        "1 funded member".to_owned()
+        refugium_words::dashboard::W_1_FUNDED_MEMBER.to_owned()
     } else {
-        format!("{funded_members} funded members")
+        refugium_words::dashboard::funded_members_2(funded_members)
     };
     format!("{shape} · {members}")
 }
@@ -60,7 +62,7 @@ pub fn setup_note(shape: &str, funded_members: u32) -> String {
 /// Pending U0: the total card's note.
 pub fn total_note(setups: usize) -> String {
     let s = if setups == 1 { "setup" } else { "setups" };
-    format!("Across {setups} {s} and the spending wallet")
+    refugium_words::dashboard::across_and_the_spending_wallet(setups, s)
 }
 
 /// Pending U0: an mr1 card or mk1 plate re-check, typed here (UI §7 D-4).

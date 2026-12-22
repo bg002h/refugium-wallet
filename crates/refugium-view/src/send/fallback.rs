@@ -6,18 +6,17 @@ use crate::wallet::label::{Dates, Floor, Lock, classes, days_to_date, read_label
 use crate::wallet::{texts as wallet_texts, wallet_open_height};
 
 /// T-SD-13: the field label.
-pub const SENTENCE_LABEL: &str = "To build with this change, type this sentence:";
+pub const SENTENCE_LABEL: &str = refugium_words::send::TO_BUILD_WITH_THIS_CHANGE_TYPE;
 /// T-AC-22: the sentence.
-pub const SENTENCE: &str = "I know my heir can spend this immediately";
+pub const SENTENCE: &str = refugium_words::send::I_KNOW_MY_HEIR_CAN_SPEND;
 /// T-AC-23: under the field until it matches.
-pub const HINT_NO_MATCH: &str =
-    "Type the sentence above. Letter case and extra spaces do not matter.";
+pub const HINT_NO_MATCH: &str = refugium_words::send::TYPE_THE_SENTENCE_ABOVE_LETTER_CASE;
 /// T-AC-24: under the field once it matches.
-pub const HINT_MATCH: &str = "The sentence matches.";
+pub const HINT_MATCH: &str = refugium_words::send::THE_SENTENCE_MATCHES;
 /// T-SD-14: beside Build while off, open.
-pub const REASON_SENTENCE: &str = "Build turns on when the sentence matches.";
+pub const REASON_SENTENCE: &str = refugium_words::send::BUILD_TURNS_ON_WHEN_THE_SENTENCE;
 /// T-SD-15: beside Build while off, inside the lead.
-pub const REASON_TICK: &str = "Build turns on when the box is ticked.";
+pub const REASON_TICK: &str = refugium_words::send::BUILD_TURNS_ON_WHEN_THE_BOX;
 
 /// Whether `text` matches the sentence T-AC-22: leading and trailing white space removed, every
 /// run of white space inside made one space, equal ignoring letter case (Unicode lower case of
@@ -78,8 +77,7 @@ pub fn fallback_text(
     mediantime: u64,
 ) -> FallbackText {
     let e_title = epoch_title(e);
-    let heading =
-        format!("No epoch of {refuge} takes deposits now, so the change goes back to {e_title}");
+    let heading = refugium_words::send::no_epoch_of_takes_deposits_now(refuge, &e_title);
     let mut lines = vec![wallet_texts::none_receivable(refuge)];
     let sentence = |lines: Vec<String>| FallbackText {
         heading: heading.clone(),
@@ -109,8 +107,8 @@ pub fn fallback_text(
     match &r.floor {
         Floor::Calendar(date) if floor_ahead => {
             let wait = r.wait_words.clone().unwrap_or_default();
-            lines.push(format!(
-                "{e_title} holds this payment's change: it opens to your heirs {wait} after it confirms or on {date}, whichever comes later."
+            lines.push(refugium_words::send::holds_this_payments_change_it_opens(
+                &e_title, &wait, date,
             ));
             return FallbackText {
                 heading,
@@ -121,10 +119,12 @@ pub fn fallback_text(
         Floor::Height(_) if r.ordered => {
             if let Some(h) = wallet_open_height(&r, blocks, None) {
                 let h = i64::try_from(h).unwrap_or(i64::MAX);
-                lines.push(format!(
-                    "{e_title} holds this payment's change: confirmed in the next block, it opens to your heirs at {}.",
-                    when(h)
-                ));
+                lines.push(
+                    refugium_words::send::holds_this_payments_change_confirmed_in(
+                        when(h),
+                        &e_title,
+                    ),
+                );
                 return FallbackText {
                     heading,
                     lines,
@@ -137,24 +137,19 @@ pub fn fallback_text(
     let dates = classes(&r).dates;
     if open {
         match &dates {
-            Dates::Epoch(h) => lines.push(format!(
-                "{e_title} opened to your heirs at {}: your heirs can spend this payment's change at once.",
-                block(*h)
+            Dates::Epoch(h) => lines.push(refugium_words::send::opened_to_your_heirs_at_your(
+                block(*h),
+                &e_title,
             )),
-            Dates::Calendar(d) => lines.push(format!(
-                "{e_title} opened to your heirs on {d}: your heirs can spend this payment's change at once."
+            Dates::Calendar(d) => lines.push(refugium_words::send::opened_to_your_heirs_on_your(
+                &e_title, d,
             )),
             Dates::Both(h, d) => {
                 let height_reached = u64::try_from(*h).is_ok_and(|h| h <= blocks);
                 lines.push(if height_reached {
-                    format!(
-                        "{e_title} opened to your heirs at {} or on {d}, whichever came first: your heirs can spend this payment's change at once.",
-                        block(*h)
-                    )
+                    refugium_words::send::opened_to_your_heirs_at_or_2(block(*h), &e_title, d)
                 } else {
-                    format!(
-                        "{e_title} opened to your heirs on {d}: your heirs can spend this payment's change at once."
-                    )
+                    refugium_words::send::opened_to_your_heirs_on_your_2(&e_title, d)
                 });
             }
             Dates::None => {}
@@ -164,43 +159,45 @@ pub fn fallback_text(
     match &dates {
         Dates::Epoch(h) => match days_to_date(*h, blocks) {
             Some(days) => {
-                lines.push(format!(
-                    "{e_title} opens to your heirs at {}, {days} from now: from {} your heirs can spend this payment's change.",
+                lines.push(refugium_words::send::opens_to_your_heirs_at_from_2(
                     when(*h),
-                    block(*h)
+                    block(*h),
+                    &e_title,
+                    &days,
                 ));
                 FallbackText {
                     heading,
                     lines,
-                    ack: Ack::Tick(format!(
-                        "I know my heir can spend this from {}, {days} from now.",
-                        block(*h)
+                    ack: Ack::Tick(refugium_words::send::i_know_my_heir_can_spend_4(
+                        block(*h),
+                        &days,
                     )),
                 }
             }
             None => sentence(lines),
         },
         Dates::Calendar(d) => {
-            lines.push(format!(
-                "{e_title} opens to your heirs on {d}: from that date your heirs can spend this payment's change."
+            lines.push(refugium_words::send::opens_to_your_heirs_on_from(
+                &e_title, d,
             ));
             FallbackText {
                 heading,
                 lines,
-                ack: Ack::Tick(format!("I know my heir can spend this from {d}.")),
+                ack: Ack::Tick(refugium_words::send::i_know_my_heir_can_spend_5(d)),
             }
         }
         Dates::Both(h, d) => {
-            lines.push(format!(
-                "{e_title} opens to your heirs at {} or on {d}, whichever comes first: from then your heirs can spend this payment's change.",
-                when(*h)
+            lines.push(refugium_words::send::opens_to_your_heirs_at_or_3(
+                when(*h),
+                &e_title,
+                d,
             ));
             FallbackText {
                 heading,
                 lines,
-                ack: Ack::Tick(format!(
-                    "I know my heir can spend this from {} or {d}, whichever comes first.",
-                    block(*h)
+                ack: Ack::Tick(refugium_words::send::i_know_my_heir_can_spend_6(
+                    block(*h),
+                    d,
                 )),
             }
         }

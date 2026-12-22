@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 fn status_of(state: &str) -> Option<&'static str> {
     match state {
         "verified" => Some("checked"),
-        "skipped-test-network" => Some("backed up"),
+        "skipped-test-network" => Some(refugium_words::create::BACKED_UP),
         _ => None,
     }
 }

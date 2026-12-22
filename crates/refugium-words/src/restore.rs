@@ -43,9 +43,6 @@ pub const SET_ID_LABEL: &str = "Set id";
 /// §12.1 step 5.
 pub const CARD_DIGEST_LABEL: &str = "Refugium digest";
 
-/// The verify stdout line that gives "Card digest" (`crates/mr-cli/src/verify.rs:631`).
-pub const CARD_DIGEST_PREFIX: &str = "card digest: ";
-
 /// §12.1 "What each field accepts": a card line that does not begin `mr1`.
 pub fn card_line_refusal(n: usize) -> String {
     format!("Line {n} is not a Refugium plate string: a Refugium plate string begins with mr1.")
@@ -215,3 +212,338 @@ pub const R3_SCAN_INSTRUCTION: &str =
 /// MOH R3 and H3: the never-scan line, shown from the first frame.
 pub const R3_NEVER_SCAN_LINE: &str =
     "Never scan a page titled ROOT or SEED here: this computer is online.";
+
+// Words of refugium-view `restore/device.rs` (Studio P0, B-18).
+pub const SETUP_BUTTON: &str = "Set up a signing device";
+pub const NO_SIGNER_LINE: &str = "No signing device is set up for this wallet on this computer.";
+pub const W1R_QUESTION: &str = "What do you have for this signing device?";
+pub const W1R_HOLDS: &str = "A device that already holds my seed";
+pub const W1R_ROOT: &str = "Only a page titled ROOT 1";
+pub const W1S_LINE: &str =
+    "Type the 24 words from your SEED page into the device, or scan its words QR.";
+pub const W1S_MORE: &str =
+    "A page titled ROOT 1 never goes on a signing device. If you loaded it, wipe the device now.";
+pub const W1G_LINE: &str = "On the offline computer, regrow your seed from the page titled ROOT 1, with your seat's command below.";
+pub const NO_OFFLINE_LINE: &str =
+    "No offline computer? You can make one from a spare computer and two USB sticks.";
+pub const W2R_LINE: &str =
+    "On the device, show its master key fingerprint, and type its 8 characters here.";
+pub const W2R_FORMAT: &str = "Type the 8 characters, 0 to 9 and A to F, that the device shows.";
+pub const W2R_NO_MATCH_2: &str =
+    "Type the seed's passphrase on the device if it has one; else wipe it and load again.";
+pub fn a_page_titled(p1: impl std::fmt::Display) -> String {
+    format!("A page titled {}", p1)
+}
+pub const SPENDS_ANY_TIME: &str = "Spends any time";
+pub fn spends_after_block(p1: impl std::fmt::Display) -> String {
+    format!("Spends after block {}", p1)
+}
+pub fn no_seat_of_this_wallet_has(p1: impl std::fmt::Display) -> String {
+    format!("No seat of this wallet has fingerprint {}.", p1)
+}
+pub fn this_device_spends_after_block(p1: impl std::fmt::Display) -> String {
+    format!("This device spends after block {}.", p1)
+}
+pub const THIS_DEVICE_SPENDS_ANY_TIME: &str = "This device spends any time.";
+pub fn register_on_the_device_save_the_2(name: impl std::fmt::Display) -> String {
+    format!(
+        "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
+    )
+}
+pub fn on_the_device_show_the_first_2(
+    name: impl std::fmt::Display,
+    address: impl std::fmt::Display,
+) -> String {
+    format!(
+        "On the device, show the first address of {name} (index 0). Does it show this one? {address}"
+    )
+}
+pub fn this_devices_fingerprint_matched_so_its_2(
+    p1: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{} This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device.",
+        p1
+    )
+}
+pub fn this_devices_address_for_differs_so_2(
+    name: impl std::fmt::Display,
+    net: impl std::fmt::Display,
+) -> String {
+    format!(
+        "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
+    )
+}
+pub fn seed_s_device_is_registered_for_2(
+    p1: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!("Seed {}'s device is registered for {name}.", p1)
+}
+pub fn the_registered_devices_can_now_spend_2(
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!("{head} The registered devices can now spend from {name}: Receive shows new addresses.")
+}
+pub fn the_registered_devices_can_spend_from_2(
+    head: impl std::fmt::Display,
+    name: impl std::fmt::Display,
+) -> String {
+    format!(
+        "{head} The registered devices can spend from {name} only after its time lock: Receive shows new addresses."
+    )
+}
+pub const THIS_WALLET: &str = "this wallet";
+pub const SIGNING_DEVICES_3: &str = "Signing devices";
+pub const AN_OFFLINE_COMPUTER: &str = "An offline computer";
+pub const THE_TIP_IS_OUT_OF_RANGE_4: &str = "the tip is out of range";
+pub const THE_TIP_IS_OUT_OF_RANGE_5: &str = "the tip is out of range";
+pub const MR_REFUSED_2: &str = "mr refused";
+pub const MR_DID_NOT_FINISH_2: &str = "mr did not finish";
+pub const SHOW_THE_FIRST_ADDRESS_2: &str = "Show the first address";
+
+// Words of refugium-view `restore/lock_diag.rs` (Studio P0, B-18).
+pub const WINDOWS_NETWORK_DRIVE: &str = "Windows network drive";
+
+// Words of refugium-view `restore/mod.rs` (Studio P0, B-18).
+pub fn key_entry(n: impl std::fmt::Display, reason: impl std::fmt::Display) -> String {
+    format!("Key entry {n}: {reason}")
+}
+
+// Words of refugium-view `restore/scan.rs` (Studio P0, B-18).
+pub const CONFLICTING_PART_COUNTS_CHECK_THAT_THESE: &str =
+    "Conflicting part counts. Check that these are the same plate.";
+pub const TWO_DIFFERENT_RECORDS_CLAIM_THE_SAME: &str =
+    "Two different records claim the same part. Check the plate and part number.";
+pub const UNREADABLE_REFUGIUM_PLATE_RESCAN_THE_MR1: &str =
+    "Unreadable Refugium plate. Rescan the mr1 record.";
+pub const THIS_REFUGIUM_PLATE_BELONGS_TO_A: &str =
+    "This Refugium plate belongs to a different group.";
+pub fn wallet_card_part_of_2(p1: impl std::fmt::Display, count: impl std::fmt::Display) -> String {
+    format!("Wallet card, part {} of {count}", p1)
+}
+pub const UNREADABLE_KEY_PART_RESCAN_THE_MK1: &str = "Unreadable key part. Rescan the mk1 record.";
+pub const KEY_PART_HAS_A_TRANSCRIPTION_ERROR: &str =
+    "Key part has a transcription error. Rescan the original copy.";
+pub const UNRECOGNIZED_KEY_PART_HEADER: &str = "Unrecognized key part header.";
+pub const UNSUPPORTED_KEY_PART_FORMAT: &str = "Unsupported key part format.";
+pub const KEY_PLATE: &str = "Key plate";
+pub fn key_group_part_of(
+    p1: impl std::fmt::Display,
+    key: impl std::fmt::Display,
+    count: impl std::fmt::Display,
+) -> String {
+    format!("Key group {key} · part {} of {count}", p1)
+}
+pub const CONFLICTING_SEAT_LABELS_ON_THE_SAME: &str =
+    "Conflicting seat labels on the same key plate.";
+pub fn that_code_is_for_a_wallet(
+    p1: impl std::fmt::Display,
+    other: impl std::fmt::Display,
+) -> String {
+    format!(
+        "That code is for a {other} wallet, and this Refugium runs on {}.",
+        p1
+    )
+}
+pub const WALLET_BIRTH_2: &str = "Wallet birth";
+pub const UNREADABLE_CARD_DIGEST: &str = "Unreadable card digest.";
+pub const CARD_DIGEST: &str = "Card digest";
+pub const THIS_DIGEST_CONFLICTS_WITH_THE_CARD: &str =
+    "This digest conflicts with the card digest already entered.";
+pub const UNREADABLE_MINT_ISSUED_SEAT_CHECK: &str = "Unreadable mint-issued seat check.";
+pub const FORMER_FORMAT_SEAT_CHECK_RE_EXPORT: &str =
+    "Former-format seat check. Re-export the original mint notes.";
+pub const SEAT_CHECKS_NAME_DIFFERENT_REFUGIUM_SETS: &str =
+    "Seat checks name different Refugium sets.";
+pub fn mint_issued_check_seat(p1: impl std::fmt::Display) -> String {
+    format!("Mint-issued check · seat @{}", p1)
+}
+pub const CONFLICTING_CHECK_FOR_THE_SAME_SEAT: &str = "Conflicting check for the same seat.";
+pub const UNREADABLE_PUBLIC_SEAT_KEY_LINE: &str = "Unreadable public seat-key line.";
+pub fn public_key_seat(seat: impl std::fmt::Display) -> String {
+    format!("Public key · seat @{seat}")
+}
+pub const CONFLICTING_PUBLIC_KEY_LINES_FOR_THE: &str =
+    "Conflicting public key lines for the same seat.";
+pub const INVALID_KEY_PLATE_SEAT_LABEL: &str = "Invalid key plate seat label.";
+pub const UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1: &str = "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line or mint-issued seat check.";
+pub const CORRECT_THE_REFUSED_MANUAL_INPUT_BEFORE: &str =
+    "Correct the refused manual input before adding scans.";
+pub const AN_EXISTING_MANUAL_ENTRY_COULD_NOT: &str =
+    "An existing manual entry could not be grouped. Correct that field before scanning.";
+pub const THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID: &str =
+    "The completed Refugium plate is invalid for this network.";
+pub const THE_CARD_AND_SUPPLIED_DIGEST_DIFFER: &str = "The card and supplied digest differ.";
+pub const A_SEAT_CHECK_BELONGS_TO_ANOTHER: &str =
+    "A seat check belongs to another set or names an absent seat.";
+pub const COULD_NOT_READ_THE_WALLET_POLICY: &str = "Could not read the wallet policy.";
+pub fn conflicting_public_keys_for_seat(seat: impl std::fmt::Display) -> String {
+    format!("Conflicting public keys for seat @{seat}.")
+}
+pub const UNREADABLE_SEAT_KEY: &str = "Unreadable seat key.";
+pub fn the_seat_key_line_does_not(seat: impl std::fmt::Display) -> String {
+    format!("The seat-key line does not fit this card's seat @{seat}.")
+}
+pub const THESE_PARTS_DO_NOT_FORM_A: &str = "These parts do not form a valid public key plate.";
+pub const THIS_KEY_PLATE_BELONGS_TO_A: &str =
+    "This key plate belongs to a different wallet policy.";
+pub const THIS_KEY_PLATE_FITS_NO_SEAT: &str = "This key plate fits no seat on the current card.";
+pub fn the_original_mint_check_for_seat(seat: impl std::fmt::Display) -> String {
+    format!("The original mint check for seat @{seat} differs from the collected keys.")
+}
+pub const RESTORE_INPUTS_ARE_BUSY: &str = "Restore inputs are busy.";
+pub const PUBLIC_KIT_IS_TOO_LARGE: &str = "Public kit is too large.";
+pub const PRIVATE_SEED_INPUT_REFUSED_USE_THE: &str =
+    "Private seed input refused. Use the offline sitting for seeds.";
+pub const UNSUPPORTED_PUBLIC_KIT_VERSION: &str = "Unsupported public kit version.";
+pub const TOO_MANY_RECORDS_OR_AN_OVERSIZED: &str = "Too many records or an oversized record.";
+pub const NO_PUBLIC_RECORDS_FOUND: &str = "No public records found.";
+pub const TOO_MANY_RECORDS_IN_THIS_RESTORE: &str = "Too many records in this Restore.";
+pub const CANNOT_START_THE_PUBLIC_RECORD_READER: &str = "Cannot start the public record reader.";
+pub const THE_PUBLIC_RECORD_READER_STOPPED: &str = "The public record reader stopped.";
+pub fn added_already_entered(
+    label: impl std::fmt::Display,
+    accepted: impl std::fmt::Display,
+    repeats: impl std::fmt::Display,
+    summary: impl std::fmt::Display,
+) -> String {
+    format!("{label}{accepted} added · {repeats} already entered. {summary}")
+}
+
+// Words of refugium-view `restore/scan/codes.rs` (Studio P0, B-18).
+pub const WALLET_BIRTH_3: &str = "Wallet birth";
+pub fn wallet_card_part_of_3(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String {
+    format!("Wallet card, part {} of {}", p1, p2)
+}
+pub const WALLET_CARD: &str = "Wallet card";
+pub fn seat_check_3(p1: impl std::fmt::Display) -> String {
+    format!("Seat check {}", p1)
+}
+pub fn key_plate_part_of_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    l: impl std::fmt::Display,
+) -> String {
+    format!("Key plate {l}, part {} of {}", p1, p2)
+}
+pub fn key_plate(l: impl std::fmt::Display) -> String {
+    format!("Key plate {l}")
+}
+pub fn code_2(p1: impl std::fmt::Display, n: impl std::fmt::Display) -> String {
+    format!("code {n} ({})", p1)
+}
+pub fn read_of_codes(p1: impl std::fmt::Display, read: impl std::fmt::Display) -> String {
+    format!("Read {read} of {} codes.", p1)
+}
+pub const READ_1_CODE_SO_FAR: &str = "Read 1 code so far.";
+pub fn read_codes_so_far(read: impl std::fmt::Display) -> String {
+    format!("Read {read} codes so far.")
+}
+
+// Words of refugium-view `restore/scan_record.rs` (Studio P0, B-18).
+pub const READ_BACK_REASON: &str = "reading it back did not show the new pending line";
+pub const CANCELLED_REASON: &str = "the wait for its lock file was cancelled";
+pub const IT_HAS_NO_FOLDER: &str = "it has no folder";
+pub fn its_lock_file_could_not_be(
+    lock_file: impl std::fmt::Display,
+    e: impl std::fmt::Display,
+) -> String {
+    format!(
+        "its lock file {LOCK_FILE} could not be opened: {e}",
+        LOCK_FILE = lock_file
+    )
+}
+pub fn its_lock_file_could_not_be_2(
+    lock_file: impl std::fmt::Display,
+    e: impl std::fmt::Display,
+) -> String {
+    format!(
+        "its lock file {LOCK_FILE} could not be locked: {e}",
+        LOCK_FILE = lock_file
+    )
+}
+
+// Words of refugium-view `restore/state.rs` (Studio P0, B-18).
+pub const IF_A_SEED_HERE_HAS_A: &str = "If a seed here has a passphrase, anyone holding this page and a backup that regrows that seed can test passphrase guesses offline. Use a long passphrase and never store it with the kit.";
+pub const CODE_1_WAS_NOT_READ_IN: &str =
+    "Code 1 was not read. In which month did you make this wallet? Leave empty if unsure.";
+pub const CODE_1_HAS_NO_BIRTH_DATE: &str =
+    "Code 1 has no birth date yet. In which month did you make this wallet? Leave empty if unsure.";
+pub fn does_a_payment_seem_to_be(floor: impl std::fmt::Display) -> String {
+    format!(
+        "Does a payment seem to be missing? Scan again from block {floor} to look further back."
+    )
+}
+pub fn scan_again_from_block(floor: impl std::fmt::Display) -> String {
+    format!("Scan again from block {floor}")
+}
+pub const NOTHING_IS_MISSING: &str = "Nothing is missing";
+
+// Words of refugium-view `restore/texts.rs` (Studio P0, B-18).
+pub const WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS: &str =
+    "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions.";
+pub const WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS_2: &str =
+    "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1 transaction.";
+pub fn when_this_run_ended_this_refugiums(p1: impl std::fmt::Display) -> String {
+    format!(
+        "When this run ended, this Refugium's watch wallet in Bitcoin Core held {} transactions.",
+        p1
+    )
+}
+pub const THE_LOCK_FILE_DOES_NOT_SAY: &str =
+    "The lock file does not say which process holds it (unknown holder).";
+pub fn the_lock_is_held_by_refugium(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
+        p1, p2
+    )
+}
+pub fn the_lock_file_names_refugium_wallet(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
+        p1, p2
+    )
+}
+pub fn the_lock_is_held_by_refugium_2(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "The lock is held by Refugium Wallet process {} on this computer ({}); Refugium Wallet cannot tell whether it is still running.",
+        p1, p2
+    )
+}
+pub fn the_lock_is_held_by_refugium_3(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+) -> String {
+    format!(
+        "The lock is held by Refugium Wallet process {} on another computer, {}; Refugium Wallet cannot check from here whether it is still running.",
+        p1, p2
+    )
+}
+pub fn another_refugium_wallet_is_writing_its(p1: impl std::fmt::Display) -> String {
+    format!(
+        "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
+        p1
+    )
+}
+pub const CANCEL_STOPS_WAITING_AND_LEAVES_THE: &str =
+    "Cancel stops waiting and leaves the scan record as it is.";
+pub fn note_that_folder_is_on_a(fs: impl std::fmt::Display) -> String {
+    format!(
+        "Note: that folder is on a network file system ({fs}), and network-mounted folders \
+             often do not support file locks."
+    )
+}
+pub const NOTE_THE_FILE_SYSTEM_THAT_FOLDER: &str = "Note: the file system that folder is on could not provide a file \
+                              lock, which is common for network-mounted folders.";

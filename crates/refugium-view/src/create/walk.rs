@@ -222,9 +222,7 @@ pub struct ReceiveNote {
 
 /// OP-RCV-NONE's text for the refuge `name` (spec 3.3.8).
 fn none_text(name: &str) -> String {
-    format!(
-        "Only the first address is shown: no signing device is registered for {name} yet, and spending from it needs registered devices that can complete one of its spending paths. Register them under Signing devices."
-    )
+    refugium_words::create::only_the_first_address_is_shown(name)
 }
 
 impl ReceiveNote {
@@ -234,7 +232,7 @@ impl ReceiveNote {
     pub fn closed() -> ReceiveNote {
         ReceiveNote {
             condition: RcvCondition::None,
-            text: none_text("this refuge"),
+            text: none_text(refugium_words::create::THIS_REFUGE),
             skip_note: None,
             unchecked_note: None,
         }
@@ -673,7 +671,7 @@ impl Walk {
     pub fn node_screen(&self) -> Option<(String, Vec<String>)> {
         (!self.input.connected).then(|| {
             (
-                "Connect your node".to_owned(),
+                refugium_words::create::CONNECT_YOUR_NODE.to_owned(),
                 strings(&["Connect", "Skip"]),
             )
         })
@@ -687,20 +685,18 @@ impl Walk {
     /// A9's instruction (spec 3.3) for an owner-heir wallet, else OP-2's intro.
     pub fn devices_intro(&self) -> String {
         if self.is_moh() {
-            return "Press Create the wallet to watch this Refugium in Bitcoin Core. The devices are set up after that.".to_owned();
+            return refugium_words::create::PRESS_CREATE_THE_WALLET_TO_WATCH.to_owned();
         }
         self.devices_more()
     }
 
     /// OP-2's intro: A9's More on an owner-heir wallet.
     pub fn devices_more(&self) -> String {
-        let rest = "To spend, load each seed into a signing device and register this Refugium on it. Do it now or at your leisure: until the registered devices can spend from a refuge, Receive shows only that refuge's first address.";
+        let rest = refugium_words::create::TO_SPEND_LOAD_EACH_SEED_INTO;
         if self.input.skip {
-            format!(
-                "Backups were skipped in the sitting (test network): load each seed from the words written down there. {rest}"
-            )
+            refugium_words::create::backups_were_skipped_in_the_sitting(rest)
         } else {
-            format!("Your seeds are on the backups made in the sitting. {rest}")
+            refugium_words::create::your_seeds_are_on_the_backups(rest)
         }
     }
 
@@ -754,37 +750,35 @@ impl Walk {
                 .collect();
             let (text, buttons) = if !names.is_empty() {
                 (
-                    format!(
-                        "Seed {l}, {}: on a device, registered for {}",
-                        s.person,
-                        join_and(&names)
+                    refugium_words::create::seed_on_a_device_registered_for(
+                        &s.person,
+                        join_and(&names),
+                        l,
                     ),
                     vec![
-                        "Register another refuge".to_owned(),
+                        refugium_words::create::REGISTER_ANOTHER_REFUGE.to_owned(),
                         format!("This device no longer holds seed {l}"),
                     ],
                 )
             } else if s.device == "sitting" {
                 (
-                    format!("Seed {l}, {}: loaded in the sitting", s.person),
+                    refugium_words::create::seed_loaded_in_the_sitting(&s.person, l),
                     strings(&["Register", "Load and register"]),
                 )
             } else if s.device == "later" {
                 (
-                    format!("Seed {l}, {}: loads from seed {l}'s backup page", s.person),
+                    refugium_words::create::seed_loads_from_seed_s_backup(&s.person, l),
                     strings(&["Load and register", "Later"]),
                 )
             } else if s.brought {
                 (
-                    format!(
-                        "Seed {l}, {}: typed in at the sitting. If its own device still holds it, choose Register.",
-                        s.person
-                    ),
+                    refugium_words::create::seed_typed_in_at_the_sitting(&s.person, l),
                     strings(&["Register", "Load and register"]),
                 )
             } else {
                 (
-                    format!("Seed {l}, {}: not on a device yet", s.person),
+                    refugium_words::create::seed_not_on_a_device_yet(&s.person, l),
+                    // not words: `press_device` reads it.
                     strings(&["Load and register"]),
                 )
             };
@@ -821,39 +815,30 @@ impl Walk {
                 let person = self.person(l);
                 let label = self.label(l);
                 if self.input.skip {
-                    format!(
-                        "Load seed {l} into {person}'s signing device from the words written down at the sitting (shown once there, never checked). If seed {l} has a passphrase, set it on the device too. Type the words only on the device."
-                    )
+                    refugium_words::create::load_seed_into_s_signing_device(l, &person)
                 } else if let Some(n) = self.seed(l).and_then(|s| s.root) {
                     let net = &self.input.network;
                     format!(
                         "Seed {l} grows from root {n}, and root {n}'s plate is never loaded on a device. On the offline computer, run: mr-sitting child --network {net} --letters {l}. Type root {n}'s plate when it asks, and root {n}'s passphrase if it has one, and type the words it prints for seed {l} into the device, with seed {l}'s passphrase if it has one."
                     )
                 } else {
-                    format!(
-                        "Load seed {l} into {person}'s signing device from its backup {label}. Restoring replaces the seed the device holds now: use a new device, or one whose own seed is backed up and holds no funds you need it for. On the device, choose to restore an existing seed and type the words from the backup, in order, never its ms1 string; if the backup holds only its ms1 string, decode it to words on the offline computer first, as its kit note says. If seed {l} has a passphrase, set it on the device too. Type the words only on the device, never on this computer or a phone. This also tests the backup."
-                    )
+                    refugium_words::create::load_seed_into_s_signing_device_2(l, &person, &label)
                 }
             }
             SeedScreen::Fp(l) => {
                 let fp = self.seed(l).map_or("", |s| s.fp.as_str());
-                format!("On the device, show its master key fingerprint. Does it show {fp}?")
+                refugium_words::create::on_the_device_show_its_master(fp)
             }
             SeedScreen::Reg(_, k) => {
                 let name = &self.input.refuges[k].name;
-                format!(
-                    "Register {name} on the device: save the registration file to its card, or show it as a QR code, and accept it on the device."
-                )
+                refugium_words::create::register_on_the_device_save_the(name)
             }
             SeedScreen::Addr(_, k) => {
                 let r = &self.input.refuges[k];
                 if r.first_address.is_empty() {
                     return self.address_missing_text(k);
                 }
-                format!(
-                    "On the device, show the first address of {} (index 0). Does it show this one? {}",
-                    r.name, r.first_address
-                )
+                refugium_words::create::on_the_device_show_the_first(&r.name, &r.first_address)
             }
             SeedScreen::Counted(l, k) => self.counted_text(l, k),
         }
@@ -878,19 +863,13 @@ impl Walk {
                 }
                 if self.own_page(l) {
                     if self.input.words_qr {
-                        format!(
-                            "Scan the CompactSeedQR on seed {l}'s backup page with the signing device, or type its 24 words."
-                        )
+                        refugium_words::create::scan_the_compactseedqr_on_seed_s(l)
                     } else {
-                        format!(
-                            "Type the 24 words from seed {l}'s backup page into the signing device."
-                        )
+                        refugium_words::create::type_the_24_words_from_seed(l)
                     }
                 } else {
                     let n = self.seed(l).and_then(|s| s.root).unwrap_or(1);
-                    format!(
-                        "On the offline computer, regrow seed {l} from root {n}'s backup with this command."
-                    )
+                    refugium_words::create::on_the_offline_computer_regrow_seed(l, n)
                 }
             }
             SeedScreen::Fp(_) | SeedScreen::Addr(..) | SeedScreen::Counted(..) => {
@@ -898,9 +877,7 @@ impl Walk {
             }
             SeedScreen::Reg(_, k) => {
                 let name = &self.input.refuges[k].name;
-                format!(
-                    "Register {name} on the device: open its registration file or QR code, and accept it."
-                )
+                refugium_words::create::register_on_the_device_open_its(name)
             }
         }
     }
@@ -928,7 +905,7 @@ impl Walk {
             SeedScreen::Load(_) => Some(self.seed_text(screen)),
             SeedScreen::Addr(..) => self
                 .receive_gated
-                .then(|| "Do not send coins here until a kit page is made and checked.".to_owned()),
+                .then(|| refugium_words::create::DO_NOT_SEND_COINS_HERE_UNTIL.to_owned()),
             SeedScreen::Fp(_) | SeedScreen::Reg(..) | SeedScreen::Counted(..) => None,
         }
     }
@@ -946,9 +923,7 @@ impl Walk {
             .seeds
             .iter()
             .any(|s| (0..self.input.refuges.len()).any(|k| self.is_counted(s.letter, k)));
-        (!counted).then_some(
-            "No signing device has confirmed this address yet. Check it on one before sending much.",
-        )
+        (!counted).then_some(refugium_words::create::NO_SIGNING_DEVICE_HAS_CONFIRMED_THIS)
     }
 
     /// The buttons of a seed screen.
@@ -990,13 +965,9 @@ impl Walk {
         d.counts.clear();
         let passphrase = self.seed(letter).is_some_and(|s| s.passphrase);
         Some(if passphrase {
-            format!(
-                "The device holds another seed or passphrase. Type seed {letter}'s passphrase on it, or wipe it and load again."
-            )
+            refugium_words::create::the_device_holds_another_seed_or(letter)
         } else {
-            format!(
-                "The device holds another seed or passphrase. Wipe it and load seed {letter} again."
-            )
+            refugium_words::create::the_device_holds_another_seed_or_2(letter)
         })
     }
 
@@ -1018,13 +989,9 @@ impl Walk {
         }
         let name = &self.input.refuges[refuge].name;
         let net = &self.input.network;
-        let mut t = format!(
-            "This device's address for {name} differs, so it does not count toward spending. Its fingerprint matched, so its seed is right: on the device, pick the registration of {name} made just now (not an older one, and on {net}), show its first address again and compare; if it still differs, register again. Until the registered devices can spend, send only to the first address Receive shows."
-        );
+        let mut t = refugium_words::create::this_devices_address_for_differs_so(name, net);
         if self.seed(letter).is_some_and(|s| s.brought) {
-            t.push_str(
-                " If this device held this seed before the sitting, the words typed in the sitting may differ from it: load the device from the sitting's backup.",
-            );
+            t.push_str(refugium_words::create::IF_THIS_DEVICE_HELD_THIS_SEED);
         }
         Some(t)
     }
@@ -1173,7 +1140,7 @@ impl Walk {
     pub fn needed_text(&self, letters: &[char]) -> String {
         let items: Vec<String> = letters
             .iter()
-            .map(|l| format!("seed {l} ({})", self.person(*l)))
+            .map(|l| refugium_words::create::seed_3(self.person(*l), l))
             .collect();
         join_and(&items)
     }
@@ -1182,36 +1149,26 @@ impl Walk {
     fn counted_text(&self, letter: char, refuge: usize) -> String {
         let r = &self.input.refuges[refuge];
         let name = &r.name;
-        let head = format!("Seed {letter}'s device is registered for {name}.");
+        let head = refugium_words::create::seed_s_device_is_registered_for(letter, name);
         let covered: Vec<&WalkPath> = r.paths.iter().filter(|p| self.covered(refuge, p)).collect();
         if !covered.is_empty() {
             if covered.iter().any(|p| !p.locked) {
-                return format!(
-                    "{head} The registered devices can now spend from {name}: Receive shows new addresses."
-                );
+                return refugium_words::create::the_registered_devices_can_now_spend(&head, name);
             }
-            let mut t = format!(
-                "{head} The registered devices can spend from {name} only after its time lock: Receive shows new addresses."
-            );
+            let mut t = refugium_words::create::the_registered_devices_can_spend_from(&head, name);
             let n = self.needed(refuge, true);
             if !n.is_empty() {
-                t.push_str(&format!(
-                    " To spend sooner, also register {}.",
-                    self.needed_text(&n)
+                t.push_str(&refugium_words::create::to_spend_sooner_also_register(
+                    self.needed_text(&n),
                 ));
             }
             return t;
         }
         if self.every_path_needs_hot(refuge) {
-            return format!(
-                "{head} Every way to spend from {name} also needs the phone wallet's key, which Refugium Wallet cannot check as a signing device: send only to the first address Receive shows."
-            );
+            return refugium_words::create::every_way_to_spend_from_also(&head, name);
         }
         let n = self.needed(refuge, false);
-        format!(
-            "{head} Not enough to spend from {name} yet: also register {}.",
-            self.needed_text(&n)
-        )
+        refugium_words::create::not_enough_to_spend_from_yet(self.needed_text(&n), &head, name)
     }
 
     fn every_path_needs_hot(&self, refuge: usize) -> bool {
@@ -1284,9 +1241,7 @@ impl Walk {
         } else if earlier {
             (
                 RcvCondition::Epoch,
-                format!(
-                    "{name} moved to new addresses (a new lock period). Register its new spending rules on your devices and match its new first address; until then only its new first address is shown."
-                ),
+                refugium_words::create::moved_to_new_addresses_a_new(name),
             )
         } else if counted.is_empty() {
             (RcvCondition::None, none_text(name))
@@ -1294,10 +1249,10 @@ impl Walk {
             let needed = self.needed(refuge, false);
             (
                 RcvCondition::Part,
-                format!(
-                    "Only the first address is shown: the devices registered for {name} so far ({}) cannot spend from it on their own. Also register {}.",
+                refugium_words::create::only_the_first_address_is_shown_2(
                     self.needed_text(&counted),
-                    self.needed_text(&needed)
+                    self.needed_text(&needed),
+                    name,
                 ),
             )
         };
@@ -1307,7 +1262,7 @@ impl Walk {
             skip_note: self
                 .input
                 .skip
-                .then(|| "Backups were skipped in the sitting (test network).".to_owned()),
+                .then(|| refugium_words::create::BACKUPS_WERE_SKIPPED_IN_THE_SITTING.to_owned()),
             unchecked_note: if self.input.unchecked_warn {
                 self.unchecked_line().map(str::to_owned)
             } else {
@@ -1322,8 +1277,8 @@ impl Walk {
             return None;
         }
         let name = &self.input.refuges[refuge].name;
-        Some(format!(
-            "Only the first address is shown: every way to spend from {name} needs the phone wallet's key, and Refugium Wallet cannot check a phone wallet as a signing device for {name}. Send only to this first address."
+        Some(refugium_words::create::only_the_first_address_is_shown_3(
+            name,
         ))
     }
 
@@ -1333,15 +1288,13 @@ impl Walk {
         self.input.hot?;
         let label = self.input.phone_label.as_ref()?;
         let first = if self.input.skip {
-            "Type the phone wallet's words written down at the sitting into your phone wallet app, as a restored wallet.".to_owned()
+            refugium_words::create::TYPE_THE_PHONE_WALLETS_WORDS_WRITTEN.to_owned()
         } else {
-            format!(
-                "Type the words from the backup titled {label} into your phone wallet app, as a restored wallet."
-            )
+            refugium_words::create::type_the_words_from_the_backup(label)
         };
         Some(PhoneScreen {
-            title: "Phone wallet".to_owned(),
-            text: format!("{first} Which of these does the app show as its first receive address?"),
+            title: refugium_words::create::PHONE_WALLET_2.to_owned(),
+            text: refugium_words::create::which_of_these_does_the_app(&first),
             rows: accounts.to_vec(),
             none_label: super::texts::W2_W_06.to_owned(),
             buttons: strings(&["Skip"]),
@@ -1354,9 +1307,7 @@ impl Walk {
         let mut t = super::texts::REGISTER_REFUSED.to_owned();
         if self.device(letter).is_some_and(|d| d.fp_matched) {
             let name = &self.input.refuges[refuge].name;
-            t.push_str(&format!(
-                " This device's fingerprint matched, so its seed is right. If it says the policy is too large or not supported, this device type cannot hold {name}: register {name} on another type of device."
-            ));
+            t.push_str(&refugium_words::create::this_devices_fingerprint_matched_so_its(name));
         }
         t
     }
@@ -1376,30 +1327,27 @@ impl Walk {
 
     /// The Test receive and spend screen.
     pub fn test_screen(&self) -> TestScreen {
-        let title = "Test receive and spend".to_owned();
+        let title = refugium_words::create::TEST_RECEIVE_AND_SPEND.to_owned();
         let lifted = (0..self.input.refuges.len()).find(|k| self.limit_lifted(*k));
         let Some(k) = lifted else {
             return TestScreen {
                 title,
-                text: "Available once the registered devices can spend from a refuge. Register them first.".to_owned(),
+                text: refugium_words::create::AVAILABLE_ONCE_THE_REGISTERED_DEVICES_CAN.to_owned(),
                 buttons: strings(&["Skip"]),
             };
         };
         if !(self.input.connected || self.record.node == "done") {
             return TestScreen {
                 title,
-                text: "Connect a node first.".to_owned(),
+                text: refugium_words::create::CONNECT_A_NODE_FIRST.to_owned(),
                 buttons: strings(&["Connect your node", "Skip"]),
             };
         }
-        let mut text = format!(
-            "Send a small amount to {}'s first address from another wallet, then spend it back with your signing devices: that checks the whole way before a real deposit.",
-            self.input.refuges[k].name
-        );
+        let mut text =
+            refugium_words::create::send_a_small_amount_to_s(&self.input.refuges[k].name);
         if self.input.network != "main" {
-            text.push_str(&format!(
-                " On {}, get test coins from a faucet.",
-                self.input.network
+            text.push_str(&refugium_words::create::on_get_test_coins_from_a(
+                &self.input.network,
             ));
         }
         TestScreen {

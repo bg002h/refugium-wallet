@@ -328,13 +328,16 @@ impl Grid {
             return None;
         }
         let tip = i64::try_from(self.blocks).ok()?;
-        let who = "your heirs";
+        let who = refugium_words::grid::YOUR_HEIRS;
         let (h, text) = match (&c.first, &c.calendar) {
             (Some(f), _) => {
                 let h = i64::try_from(f.f).ok()?;
                 (h, None)
             }
-            (None, Some(cal)) => (cal.hp, Some(format!("{who} can spend from {}", cal.date))),
+            (None, Some(cal)) => (
+                cal.hp,
+                Some(refugium_words::grid::can_spend_from(&cal.date, who)),
+            ),
             (None, None) => return None,
         };
         let left = h - tip;
@@ -380,7 +383,7 @@ impl Grid {
             }
             Axis::Blocks => match row.delta.and_then(|d| u32::try_from(d).ok()) {
                 Some(d) => fill("T-GR-11", &[("<DELTA>", &wait_text(d))]),
-                None => "Opens on a date".to_owned(),
+                None => refugium_words::grid::OPENS_ON_A_DATE.to_owned(),
             },
         }
     }

@@ -11,24 +11,25 @@ fn run() -> Result<(), String> {
         .read_to_end(&mut input)
         .map_err(|e| e.to_string())?;
     if input.len() > 2_097_152 {
-        return Err("Public request is too large.".into());
+        return Err(refugium_words::variants::PUBLIC_REQUEST_IS_TOO_LARGE.into());
     }
-    let request: Value = serde_json::from_slice(&input).map_err(|_| "Invalid public request.")?;
+    let request: Value = serde_json::from_slice(&input)
+        .map_err(|_| refugium_words::variants::INVALID_PUBLIC_REQUEST)?;
     let a = &request["approval"];
     let network = match a["network"].as_str() {
         Some("signet") => Network::signet(),
         Some("testnet4") => Network::testnet4(),
         #[cfg(feature = "test-regtest")]
         Some("regtest") => Network::regtest(),
-        _ => return Err("Unsupported offline wallet network.".into()),
+        _ => return Err(refugium_words::variants::UNSUPPORTED_OFFLINE_WALLET_NETWORK.into()),
     };
     if !network.bind_session() {
-        return Err("Wallet network mismatch.".into());
+        return Err(refugium_words::variants::WALLET_NETWORK_MISMATCH.into());
     }
     let handback = match request.get("handback") {
         Some(Value::Null) => None,
         Some(Value::String(records)) => Some(records.as_str()),
-        _ => return Err("Invalid public handback field.".into()),
+        _ => return Err(refugium_words::variants::INVALID_PUBLIC_HANDBACK_FIELD.into()),
     };
     let result = CreateModel::offline_request(a, handback)?;
     std::io::stdout()
@@ -50,7 +51,7 @@ fn main() {
             std::process::exit(2);
         }
         None => {
-            eprintln!("Finalizer worker failed.");
+            refugium_words::variants::finalizer_worker_failed();
             std::process::exit(2);
         }
     }

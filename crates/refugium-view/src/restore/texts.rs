@@ -34,12 +34,11 @@ pub const VERIFY_PASSED_BUT: &str = "verify: passed, but ";
 /// `getwalletinfo` `txcount`.
 pub fn holds_text(n: u64) -> String {
     match n {
-        0 => "When this run ended, this Refugium's watch wallet in Bitcoin Core held no transactions.".to_owned(),
-        1 => "When this run ended, this Refugium's watch wallet in Bitcoin Core held 1 transaction.".to_owned(),
-        _ => format!(
-            "When this run ended, this Refugium's watch wallet in Bitcoin Core held {} transactions.",
-            mr_codec::tip::fmt_int(i128::from(n))
-        ),
+        0 => refugium_words::restore::WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS.to_owned(),
+        1 => refugium_words::restore::WHEN_THIS_RUN_ENDED_THIS_REFUGIUMS_2.to_owned(),
+        _ => refugium_words::restore::when_this_run_ended_this_refugiums(mr_codec::tip::fmt_int(
+            i128::from(n),
+        )),
     }
 }
 /// §12.1 item 3 (row E8).
@@ -60,40 +59,31 @@ pub const RESCAN_TEXT: &str = "Bitcoin Core is scanning the whole chain for this
 /// what Cancel does.
 pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
     let held = match &w.holder {
-        HolderView::Unknown => {
-            "The lock file does not say which process holds it (unknown holder).".to_owned()
-        }
+        HolderView::Unknown => refugium_words::restore::THE_LOCK_FILE_DOES_NOT_SAY.to_owned(),
         HolderView::Known {
             holder: h,
             liveness,
         } => match liveness {
-            Liveness::Running => format!(
-                "The lock is held by Refugium Wallet process {} on this computer ({}), which is still running.",
-                h.pid, h.host
-            ),
+            Liveness::Running => {
+                refugium_words::restore::the_lock_is_held_by_refugium(h.pid, &h.host)
+            }
             // Ratification batch item 15 (D24-E10 amended): the lock IS
             // held while the wait goes on; the process the file names is gone.
-            Liveness::NotRunning => format!(
-                "The lock file names Refugium Wallet process {} on this computer ({}), which is no longer running, so another process holds the lock now.",
-                h.pid, h.host
-            ),
-            Liveness::CannotTell => format!(
-                "The lock is held by Refugium Wallet process {} on this computer ({}); Refugium Wallet cannot tell whether it is still running.",
-                h.pid, h.host
-            ),
-            Liveness::OtherHost => format!(
-                "The lock is held by Refugium Wallet process {} on another computer, {}; Refugium Wallet cannot check from here whether it is still running.",
-                h.pid, h.host
-            ),
+            Liveness::NotRunning => {
+                refugium_words::restore::the_lock_file_names_refugium_wallet(h.pid, &h.host)
+            }
+            Liveness::CannotTell => {
+                refugium_words::restore::the_lock_is_held_by_refugium_2(h.pid, &h.host)
+            }
+            Liveness::OtherHost => {
+                refugium_words::restore::the_lock_is_held_by_refugium_3(h.pid, &h.host)
+            }
         },
     };
     vec![
-        format!(
-            "Another Refugium Wallet is writing its scan record, so this one is waiting for its lock file, {}.",
-            w.lock_file.display()
-        ),
+        refugium_words::restore::another_refugium_wallet_is_writing_its(w.lock_file.display()),
         held,
-        "Cancel stops waiting and leaves the scan record as it is.".to_owned(),
+        refugium_words::restore::CANCEL_STOPS_WAITING_AND_LEAVES_THE.to_owned(),
     ]
 }
 
@@ -102,13 +92,8 @@ pub fn lock_wait_lines(w: &LockWaiting) -> Vec<String> {
 /// when Refugium can tell it is true.
 pub fn lock_note_text(n: &LockNote) -> String {
     match n {
-        LockNote::Network(fs) => format!(
-            "Note: that folder is on a network file system ({fs}), and network-mounted folders \
-             often do not support file locks."
-        ),
-        LockNote::NoLocks => "Note: the file system that folder is on could not provide a file \
-                              lock, which is common for network-mounted folders."
-            .to_owned(),
+        LockNote::Network(fs) => refugium_words::restore::note_that_folder_is_on_a(fs),
+        LockNote::NoLocks => refugium_words::restore::NOTE_THE_FILE_SYSTEM_THAT_FOLDER.to_owned(),
     }
 }
 
@@ -136,3 +121,6 @@ pub fn kicker(n: u8) -> String {
 pub fn kicker_spoken(n: u8) -> String {
     crate::wizard::texts::fill(KICKER_SPOKEN, &[("<n>", &n.to_string())])
 }
+
+/// The verify stdout line that gives "Card digest" (`crates/mr-cli/src/verify.rs:631`).
+pub const CARD_DIGEST_PREFIX: &str = "card digest: ";

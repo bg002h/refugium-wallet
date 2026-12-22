@@ -36,6 +36,7 @@ pub const RECENT_SECS: u64 = 86_400;
 pub const RECORD_FILE: &str = "scan-records";
 
 /// The record file's first line.
+// not words: the file format `parse_all` reads back.
 pub const RECORD_HEADER: &str = "refugium scan records 1";
 
 /// The lock file beside the record (whole-diff r2 I1, ratified, Brian
@@ -106,11 +107,11 @@ pub struct LockFault {
 }
 
 /// The reason when the file read back does not hold N's pending line alone.
-pub const READ_BACK_REASON: &str = "reading it back did not show the new pending line";
+pub const READ_BACK_REASON: &str = refugium_words::restore::READ_BACK_REASON;
 
 /// The reason when the holder pressed Cancel while the write waited for the
 /// lock (erratum D24-E10; step 6 shows its own text for it).
-pub const CANCELLED_REASON: &str = "the wait for its lock file was cancelled";
+pub const CANCELLED_REASON: &str = refugium_words::restore::CANCELLED_REASON;
 
 /// Which wallet on which node a record is for: the Connect's port and cookie
 /// file (STOP 2) and the watch wallet's name.
@@ -413,14 +414,14 @@ impl FileRecords {
         let dir = self
             .path
             .parent()
-            .ok_or_else(|| "it has no folder".to_owned())?;
+            .ok_or_else(|| refugium_words::restore::IT_HAS_NO_FOLDER.to_owned())?;
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let lock = OpenOptions::new()
             .create(true)
             .write(true)
             .truncate(false)
             .open(dir.join(LOCK_FILE))
-            .map_err(|e| format!("its lock file {LOCK_FILE} could not be opened: {e}"))?;
+            .map_err(|e| refugium_words::restore::its_lock_file_could_not_be(LOCK_FILE, &e))?;
         self.take_lock(&lock, dir, wait)?;
         // Erratum D24-E10: who holds the lock, for a write that waits for it.
         lock_diag::write_holder(&lock);
@@ -468,7 +469,9 @@ impl FileRecords {
                         None => lock_diag::fs_kind(dir),
                     };
                     return Err(Refused::Lock {
-                        reason: format!("its lock file {LOCK_FILE} could not be locked: {e}"),
+                        reason: refugium_words::restore::its_lock_file_could_not_be_2(
+                            LOCK_FILE, &e,
+                        ),
                         note: lock_diag::lock_note(lock_diag::lock_unsupported(&e), &fs),
                     });
                 }

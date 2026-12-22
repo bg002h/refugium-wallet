@@ -80,7 +80,7 @@ pub const LETTERS: [char; 16] = [
 ];
 
 /// The help under each seed block's letter pills (S5-4).
-pub const LETTER_HELP: &str = "The first word of a seed identifies its backup label. Each label from A to P covers 128 words in the English seed word list. The sitting handles this when it creates a seed. When choosing a label, use one this person hasn’t used for another seed. The words below are possible first words for this label.";
+pub const LETTER_HELP: &str = refugium_words::create::THE_FIRST_WORD_OF_A_SEED;
 
 /// The seeds in order (S5-3): for each person in row order the Creator's or
 /// Co-signer seed, then the Heir seed; then each emergency key, in row order.
@@ -126,10 +126,10 @@ pub fn title(people: &People, plane: &Plane, s: SeedId) -> String {
         .count()
         > 1;
     match s.kind {
-        SeedKind::Emergency => format!("{t}'s emergency key"),
-        SeedKind::Cosigner if two => format!("{t}'s Co-signer seed"),
-        SeedKind::Heir if two => format!("{t}'s Heir seed"),
-        _ => format!("{t}'s seed"),
+        SeedKind::Emergency => refugium_words::create::s_emergency_key(&t),
+        SeedKind::Cosigner if two => refugium_words::create::s_co_signer_seed(&t),
+        SeedKind::Heir if two => refugium_words::create::s_heir_seed(&t),
+        _ => refugium_words::create::s_seed(&t),
     }
 }
 

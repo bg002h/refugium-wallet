@@ -89,7 +89,10 @@ fn two_seats<'a>(model: &CreateModel, s: &'a str, and: &str) -> Option<(String, 
 fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
     let bmo = model.entry() == Entry::BuildMyOwn;
     if !bmo && l.starts_with(mr_codec::guard::LATE_UNLOCK_HEAD) {
-        return Some(("This preset fixes the heir’s lock at block 1,260,000. Choose Build my own to set an earlier lock, or reconnect to a synced node with a suitable height.".to_owned(), 1));
+        return Some((
+            refugium_words::create::THIS_PRESET_FIXES_THE_HEIRS_LOCK.to_owned(),
+            1,
+        ));
     }
     const ONE_SEED: &str = ": equal master fingerprints need one letter, not ";
     if l.starts_with("seat @") && l.contains(", not at this seat's path ") {
@@ -116,6 +119,7 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
                 LEAD_WRONG_PATH
             },
             &[(
+                // not words: the piece of LEAD_WRONG_PATH that `fill` replaces.
                 "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by \
                  ', '>",
                 &names.join(", "),
@@ -124,6 +128,7 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
         return Some((text, if bmo { 4 } else { 3 }));
     }
     if let Some(rest) = l.strip_prefix("seats @") {
+        // not words: mr's refusal line.
         let (a, b, rest) = two_seats(model, rest, " and @")?;
         if let Some(letters) = rest.strip_prefix(ONE_SEED) {
             let (l1, l2) = letters.split_once(" and ")?;
@@ -154,6 +159,7 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
         return None;
     }
     if let Some(rest) = l.strip_prefix("seat @") {
+        // not words: mr's refusal line.
         let (a, b, rest) = two_seats(model, rest, " and seat @")?;
         let letter = word(rest.strip_prefix(" are two different seeds with letter ")?)?;
         let text = fill(

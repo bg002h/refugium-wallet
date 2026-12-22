@@ -49,10 +49,10 @@ impl CreateModel {
             .ok_or_else(String::new)?;
         let src = self.finish_source().ok_or_else(String::new)?;
         let held = finish::held_inputs(&src)?;
-        let height =
-            u32::try_from(m.view.tip.blocks).map_err(|_| "the tip is out of range".to_owned())?;
+        let height = u32::try_from(m.view.tip.blocks)
+            .map_err(|_| refugium_words::create::THE_TIP_IS_OUT_OF_RANGE_2.to_owned())?;
         let time = u32::try_from(m.view.tip.mediantime)
-            .map_err(|_| "the tip is out of range".to_owned())?;
+            .map_err(|_| refugium_words::create::THE_TIP_IS_OUT_OF_RANGE_3.to_owned())?;
         let build = move || {
             let seat_check = held
                 .seat_checks
@@ -87,7 +87,7 @@ impl CreateModel {
                 _ => {
                     let text = o.stderr();
                     Err(if text.trim().is_empty() {
-                        "mr refused".to_owned()
+                        refugium_words::create::MR_REFUSED.to_owned()
                     } else {
                         text.trim_end().to_owned()
                     })
@@ -99,7 +99,7 @@ impl CreateModel {
             .spawn(build)
             .map_err(|e| e.to_string())?
             .join()
-            .map_err(|_| "mr did not finish".to_owned())??;
+            .map_err(|_| refugium_words::create::MR_DID_NOT_FINISH.to_owned())??;
         let json = serde_json::json!({
             "name": name,
             "desc_template": desc_template,

@@ -18,59 +18,54 @@ use crate::wallet::{
 /// T-VM-06: the button, the crumb part and step 1's title.
 pub use refugium_words::variants::BUTTON_LABEL;
 /// T-VM-19d: the lead's ending, later.
-pub const END_LATER: &str = ": they open to your heirs later than they do now.";
+pub const END_LATER: &str = refugium_words::variants::END_LATER;
 /// T-VM-19e: the lead's ending, every coin sooner.
-pub const END_SOONER: &str = ": they open to your heirs sooner than they do now.";
+pub const END_SOONER: &str = refugium_words::variants::END_SOONER;
 /// T-VM-22: box line 4.
 pub const BOX_LINE_NOTHING_MOVES: &str =
-    "Nothing moves until the signed transaction is sent and confirms.";
+    refugium_words::variants::NOTHING_MOVES_UNTIL_THE_SIGNED_TRANSACTION;
 /// T-VM-24: the Into head.
-pub const INTO_HEAD: &str = "Into";
+pub const INTO_HEAD: &str = refugium_words::variants::INTO_2;
 /// T-VM-25: the Into refuge line.
-pub const INTO_REFUGE: &str = "Main wallet";
+pub const INTO_REFUGE: &str = refugium_words::variants::MAIN_WALLET_2;
 /// T-VM-26: the After head.
-pub const AFTER_HEAD: &str = "After, in the Main wallet";
+pub const AFTER_HEAD: &str = refugium_words::variants::AFTER_IN_THE_MAIN_WALLET;
 /// T-VM-28: Details row 3's label.
-pub const ARRIVES_LABEL: &str = "Arrives in the Main wallet";
+pub const ARRIVES_LABEL: &str = refugium_words::variants::ARRIVES_IN_THE_MAIN_WALLET;
 /// T-VM-20: box line 1.
 pub(crate) fn box_line_1(vshort: &str) -> String {
-    format!(
-        "When you continue, Refugium saves this transaction as an unsigned PSBT file. This computer's wallet needs {vshort}'s descriptor to spend these coins: Refugium added it from your seed phrases and Refugium plate when it set up this wallet. Sign the PSBT on your signer and send it with your own tools: Refugium Wallet cannot sign or broadcast in this version."
-    )
+    refugium_words::variants::when_you_continue_refugium_saves_this(vshort)
 }
 
 /// T-VM-21: box line 2.
 pub(crate) fn box_line_2(vshort: &str) -> String {
-    format!("Your signer needs {vshort}'s policy registered before it signs this.")
+    refugium_words::variants::your_signer_needs_s_policy_registered(vshort)
 }
 
 /// T-VM-53: cannot-tell block heading.
-pub const CANNOT_TELL_HEAD: &str = "Review when your heirs could spend coins moved into <E>";
+pub const CANNOT_TELL_HEAD: &str = refugium_words::variants::CANNOT_TELL_HEAD;
 /// T-VM-27's lead: "Coins moved, from " and `<VNAME>` follow.
-pub const MOVED_LABEL: &str = "Coins moved, from ";
+pub const MOVED_LABEL: &str = refugium_words::variants::COINS_MOVED_FROM;
 /// T-VM-29: Details row 4's label.
 pub const NEW_WAIT_LABEL: &str = "Their new wait ends";
 /// T-VM-33: beside Continue, fee too high.
-pub(crate) const REASON_FEE: &str = "Continue turns on when the fee is below the amount.";
+pub(crate) const REASON_FEE: &str = refugium_words::variants::CONTINUE_TURNS_ON_WHEN_THE_FEE;
 /// T-VM-35: under the buttons, the PSBT check failed.
-pub const PSBT_CHECK_FAILED: &str = "Bitcoin Core built a transaction that does not match what this screen shows, so Refugium did not keep it. Nothing was saved.";
+pub const PSBT_CHECK_FAILED: &str = refugium_words::variants::BITCOIN_CORE_BUILT_A_TRANSACTION_THAT;
 /// T-VM-34: under the buttons, nothing to move at Continue.
 pub(crate) fn empty_set_text(slot: u64) -> String {
-    format!(
-        "{} holds no confirmed coins to move now. Press Recheck balance on the wallet screen to read again.",
-        vshort(slot)
-    )
+    refugium_words::variants::holds_no_confirmed_coins_to_move(vshort(slot))
 }
 /// T-VM-40: the field label of the open, sooner, unknown-opening and cannot-tell blocks.
-pub const SENTENCE_LABEL: &str = "To move them anyway, type this sentence:";
+pub const SENTENCE_LABEL: &str = refugium_words::variants::TO_MOVE_THEM_ANYWAY_TYPE_THIS;
 /// Confirmation for a move that might bring heir access forward.
-pub const TIMING_SENTENCE: &str = "I have reviewed when my heirs could spend the moved coins";
+pub const TIMING_SENTENCE: &str = refugium_words::variants::I_HAVE_REVIEWED_WHEN_MY_HEIRS_2;
 /// T-VM-54: the cannot-tell block's body.
-pub const CANNOT_TELL_BODY: &str = "Refugium cannot determine the exact opening from these locks. Moving the coins could give your heirs access sooner.";
+pub const CANNOT_TELL_BODY: &str = refugium_words::variants::CANNOT_TELL_BODY;
 /// T-VM-55: the cannot-tell block's tick box.
-pub const CANNOT_TELL_TICK: &str = "I understand this move could give my heirs access sooner.";
+pub const CANNOT_TELL_TICK: &str = refugium_words::variants::CANNOT_TELL_TICK;
 /// T-VM-56: the After caption when the moved coins' opening cannot be told.
-pub const CANNOT_TELL_AFTER: &str = "Refugium cannot tell when these coins open to your heirs.";
+pub const CANNOT_TELL_AFTER: &str = refugium_words::variants::REFUGIUM_CANNOT_TELL_WHEN_THESE_COINS;
 
 /// The button of one notice (VM-5).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,10 +126,7 @@ pub fn button(input: &ButtonInput<'_>) -> VariantButton {
     }
     if !input.confirmed_coins {
         return off(
-            Some(format!(
-                "{} holds no confirmed coins to move yet.",
-                vshort(input.slot)
-            )),
+            Some(refugium_words::variants::holds_no_confirmed_coins_to_move_2(vshort(input.slot))),
             false,
         );
     }
@@ -233,7 +225,7 @@ pub(crate) fn no_wait(r: &Reading) -> bool {
 
 /// `<VSHORT>`.
 pub(crate) fn vshort(slot: u64) -> String {
-    format!("Variant {slot}")
+    refugium_words::variants::variant_3(slot)
 }
 
 /// A wait of `n` blocks as T-VM-01 writes it: "26,280-block wait (164 to 201 days)".
@@ -251,11 +243,10 @@ pub(crate) fn wait_words(n: u64) -> String {
 /// `<VNAME>`: T-VM-01 when the wait is a block count, T-VM-02 for a no-wait variant, else T-VM-03.
 pub(crate) fn vname(slot: u64, r: Option<&Reading>) -> String {
     match r {
-        Some(r) if r.wait_blocks.is_some() => format!(
-            "Variant {slot}, {}",
-            block_wait(r.wait_blocks.unwrap_or_default())
-        ),
-        Some(r) if no_wait(r) => format!("Variant {slot}, no wait"),
+        Some(r) if r.wait_blocks.is_some() => {
+            refugium_words::variants::variant_4(block_wait(r.wait_blocks.unwrap_or_default()), slot)
+        }
+        Some(r) if no_wait(r) => refugium_words::variants::variant_no_wait(slot),
         _ => vshort(slot),
     }
 }
@@ -284,20 +275,16 @@ pub(crate) fn open_of(r: Option<&Reading>, blocks: u64, c: Option<u64>) -> Optio
     wallet_open_height(r, blocks, c)
 }
 
-const PRE_WAIT: &str = "A variant is a copy of this wallet with a different wait. ";
-const POST: &str = "A future version shows each variant as its own wallet.";
+const PRE_WAIT: &str = refugium_words::variants::PRE_WAIT;
+const POST: &str = refugium_words::variants::A_FUTURE_VERSION_SHOWS_EACH_VARIANT;
 
 fn counts(e: &str, sum: &str) -> String {
-    format!("The dashboard counts them in {e}'s {sum}. {POST}")
+    refugium_words::variants::the_dashboard_counts_them_in_s(e, sum, POST)
 }
 
 /// T-VM-15.
 pub(crate) fn unconfirmed_line(unconfirmed: u64, slot: u64) -> String {
-    format!(
-        "{} in {} is not confirmed yet and stays there. Once it confirms, move it too.",
-        sbtc(unconfirmed),
-        vshort(slot)
-    )
+    refugium_words::variants::in_is_not_confirmed_yet_and(sbtc(unconfirmed), vshort(slot))
 }
 
 /// The members of wallet (k, e) in the latest read: each as its index in the read and its slot.
@@ -365,28 +352,26 @@ impl BalanceModel {
             let v_reading = read_label(&label);
             let hv = open_of(v_reading.as_ref(), blocks, t.oldest);
             let name = vname(slot, v_reading.as_ref());
-            let heading = format!(
-                "This epoch also holds {} in {name}, which this version does not show",
-                sbtc(t.all)
-            );
+            let heading =
+                refugium_words::variants::this_epoch_also_holds_in_which(sbtc(t.all), &name);
             let nv = v_reading.as_ref().and_then(|r| r.wait_blocks);
             let nm = m_reading.as_ref().and_then(|r| r.wait_blocks);
             let open_now = v_reading.as_ref().is_some_and(no_wait);
             let mut details = None;
             let body = if open_now {
-                format!(
-                    "{PRE_WAIT}This one has no wait: your heirs can spend its coins now. {}",
-                    counts(&e_title, &sum)
+                refugium_words::variants::this_one_has_no_wait_your(
+                    counts(&e_title, &sum),
+                    PRE_WAIT,
                 )
             } else if hv.is_some_and(|h| h <= blocks) {
-                format!(
-                    "{PRE_WAIT}This one's wait has ended: your heirs can spend its coins now. {}",
-                    counts(&e_title, &sum)
+                refugium_words::variants::this_ones_wait_has_ended_your(
+                    counts(&e_title, &sum),
+                    PRE_WAIT,
                 )
             } else if t.confirmed == 0 {
-                format!(
-                    "{PRE_WAIT}Its coins are not confirmed yet. {}",
-                    counts(&e_title, &sum)
+                refugium_words::variants::its_coins_are_not_confirmed_yet(
+                    counts(&e_title, &sum),
+                    PRE_WAIT,
                 )
             } else if let (Some(nv), Some(nm), Some(hv)) = (nv, nm, hv)
                 && nv != nm
@@ -398,24 +383,22 @@ impl BalanceModel {
                     && hm.is_none_or(|h| h > hv)
                     && !m_reading.as_ref().is_some_and(has_from_date);
                 let clause = if before_here {
-                    ", before any coins here"
+                    refugium_words::variants::BEFORE_ANY_COINS_HERE
                 } else {
                     ""
                 };
-                format!(
-                    "{PRE_WAIT}This one waits {}, not {}: its coins have {} left and open to your heirs at {}{clause}. {}",
+                refugium_words::variants::this_one_waits_not_its_coins(
                     wait_words(nv),
                     wait_words(nm),
                     wait_words(hv - blocks),
                     when_h(hv, blocks, mediantime),
-                    counts(&e_title, &sum)
+                    counts(&e_title, &sum),
+                    PRE_WAIT,
+                    clause,
                 )
             } else {
                 details = Some(label.clone());
-                format!(
-                    "A variant is a copy of this wallet with other locks, so its coins may open to your heirs at another time than the coins here. {}",
-                    counts(&e_title, &sum)
-                )
+                refugium_words::variants::a_variant_is_a_copy_of(counts(&e_title, &sum))
             };
             notices.push(VariantNotice {
                 slot,
@@ -444,8 +427,8 @@ impl BalanceModel {
         }
         let header_line = match notices.len() {
             0 => None,
-            1 => Some(format!("{sum} in {e_title} with a variant")),
-            _ => Some(format!("{sum} in {e_title} with variants")),
+            1 => Some(refugium_words::variants::in_with_a_variant(&sum, &e_title)),
+            _ => Some(refugium_words::variants::in_with_variants(&sum, &e_title)),
         };
         Some(VariantNotices {
             header_line,
@@ -611,15 +594,15 @@ pub(crate) fn after_when(o: &Opening, blocks: u64) -> Option<String> {
     let h_text = |h: u64| {
         let base = format::block(i64::try_from(h).unwrap_or(i64::MAX));
         match days_to_date(i64::try_from(h).unwrap_or(i64::MAX), blocks) {
-            Some(d) => format!("at {base}, {d} from now"),
+            Some(d) => refugium_words::variants::at_from_now(&base, &d),
             None => format!("at {base}"),
         }
     };
     match o {
         Opening::K1 { h } => Some(h_text(*h)),
-        Opening::K2 { h, date } => Some(format!(
-            "{}, or on {date}, whichever comes first",
-            h_text(*h)
+        Opening::K2 { h, date } => Some(refugium_words::variants::or_on_whichever_comes_first(
+            h_text(*h),
+            date,
         )),
         Opening::K3 { date } => Some(format!("on {date}")),
         Opening::K4 => None,
@@ -643,10 +626,9 @@ pub(crate) struct LeadIn<'a> {
 /// Step 1's lead (T-VM-19 and its endings).
 pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
     let e_title = epoch_title(i.e);
-    let head = format!(
-        "The {} in {} moves into this Main wallet.",
+    let head = refugium_words::variants::the_in_moves_into_this_main(
         sbtc(i.vconf),
-        vname(i.slot, i.v_reading)
+        vname(i.slot, i.v_reading),
     );
     if *i.ack == AckKind::ReviewLocks {
         let conditions = i
@@ -655,43 +637,41 @@ pub(crate) fn lead_text(i: &LeadIn<'_>) -> String {
         return format!("{head} {conditions}");
     }
     if *i.ack == AckKind::Open {
-        return format!(
-            "{head} {e_title} has opened to your heirs, so they can spend these coins as soon as the move confirms."
-        );
+        return refugium_words::variants::has_opened_to_your_heirs_so(&head, &e_title);
     }
     let first = match i.m_reading.and_then(|r| r.wait_blocks.map(|n| (r, n))) {
-        Some((r, n)) if r.epoch_date.is_some() || r.calendar_date.is_some() => format!(
-            "{head} After it, those coins wait this wallet's {}, or until {e_title}'s date if that comes first",
-            wait_words(n)
-        ),
-        Some((_, n)) => format!(
-            "{head} After it, those coins wait this wallet's {}",
-            wait_words(n)
-        ),
-        None => format!("{head} After it, those coins open to your heirs with this wallet's coins"),
+        Some((r, n)) if r.epoch_date.is_some() || r.calendar_date.is_some() => {
+            refugium_words::variants::after_it_those_coins_wait_this(wait_words(n), &head, &e_title)
+        }
+        Some((_, n)) => {
+            refugium_words::variants::after_it_those_coins_wait_this_2(wait_words(n), &head)
+        }
+        None => refugium_words::variants::after_it_those_coins_open_to(&head),
     };
     let ending = match i.kind {
         None => ".".to_owned(),
         Some(Kind::Open) => ".".to_owned(),
         Some(Kind::InsideLead) => match after_when(&i.heights.opening, i.blocks) {
-            Some(a) => format!(": they open to your heirs {a}."),
+            Some(a) => refugium_words::variants::they_open_to_your_heirs(&a),
             None => ".".to_owned(),
         },
         Some(Kind::TakesDeposits | Kind::Later) => match i.ack {
             AckKind::None => END_LATER.to_owned(),
             AckKind::Same => match i.heights.h {
-                Some(h) => format!(
-                    ": they open to your heirs no sooner than they do now, at {}.",
-                    when_h(h, i.blocks, i.mediantime)
-                ),
+                Some(h) => refugium_words::variants::they_open_to_your_heirs_no(when_h(
+                    h,
+                    i.blocks,
+                    i.mediantime,
+                )),
                 None => ".".to_owned(),
             },
             AckKind::Sooner { all: true } => END_SOONER.to_owned(),
             AckKind::Sooner { all: false } => match i.heights.h {
-                Some(h) => format!(
-                    ": some of them open to your heirs sooner than they do now, at {}.",
-                    when_h(h, i.blocks, i.mediantime)
-                ),
+                Some(h) => refugium_words::variants::some_of_them_open_to_your(when_h(
+                    h,
+                    i.blocks,
+                    i.mediantime,
+                )),
                 None => ".".to_owned(),
             },
             _ => ".".to_owned(),
@@ -811,17 +791,13 @@ fn tick_label(o: &Opening, blocks: u64) -> String {
     let block = |h: u64| format::block(i64::try_from(h).unwrap_or(i64::MAX));
     match o {
         Opening::K1 { h } => match days_to_date(i64::try_from(*h).unwrap_or(i64::MAX), blocks) {
-            Some(d) => format!(
-                "I know my heir can spend this from {}, {d} from now.",
-                block(*h)
-            ),
-            None => format!("I know my heir can spend this from {}.", block(*h)),
+            Some(d) => refugium_words::variants::i_know_my_heir_can_spend_7(block(*h), &d),
+            None => refugium_words::variants::i_know_my_heir_can_spend_8(block(*h)),
         },
-        Opening::K2 { h, date } => format!(
-            "I know my heir can spend this from {} or {date}, whichever comes first.",
-            block(*h)
-        ),
-        Opening::K3 { date } => format!("I know my heir can spend this from {date}."),
+        Opening::K2 { h, date } => {
+            refugium_words::variants::i_know_my_heir_can_spend_9(block(*h), date)
+        }
+        Opening::K3 { date } => refugium_words::variants::i_know_my_heir_can_spend_10(date),
         Opening::K4 => CANNOT_TELL_TICK.to_owned(),
     }
 }
@@ -831,13 +807,9 @@ fn opens_text(i: &BlockIn<'_>) -> Option<String> {
     let (hv, hy) = (i.heights.hv?, i.heights.hy?);
     let w = |h| when_h(h, i.blocks, i.mediantime);
     Some(if hv == hy {
-        format!("these coins open to your heirs at {}", w(hv))
+        refugium_words::variants::these_coins_open_to_your_heirs(w(hv))
     } else {
-        format!(
-            "your oldest coin opens to your heirs at {} and your newest at {}",
-            w(hv),
-            w(hy)
-        )
+        refugium_words::variants::your_oldest_coin_opens_to_your(w(hv), w(hy))
     })
 }
 
@@ -865,27 +837,27 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
     match i.ack {
         AckKind::None | AckKind::Same => None,
         AckKind::ReviewLocks => Some(MoveBlock {
-            heading: format!("Review the spending conditions for {e_title}"),
+            heading: refugium_words::variants::review_the_spending_conditions_for_2(&e_title),
             body: vec![after.map_or_else(
                 || {
                     i.m_reading
                         .map_or_else(|| CANNOT_TELL_AFTER.to_owned(), |r| r.spending_conditions())
                 },
-                |when| format!("The moved coins open to your heirs {when}."),
+                |when| refugium_words::variants::the_moved_coins_open_to_your(&when),
             )],
             sentence: false,
-            tick: Some("I have reviewed when my heirs can spend the moved coins.".to_owned()),
+            tick: Some(refugium_words::variants::I_HAVE_REVIEWED_WHEN_MY_HEIRS_3.to_owned()),
         }),
         AckKind::Open => {
             let bracket = hv_above(i.blocks)
-                .map(|hv| format!(", while in {vs} they open at {}", w(hv)))
+                .map(|hv| refugium_words::variants::while_in_they_open_at(w(hv), &vs))
                 .unwrap_or_default();
             let when = match &dates {
                 Some(crate::wallet::label::Dates::Epoch(h)) => Some(format!("at {}", block(*h))),
                 Some(crate::wallet::label::Dates::Calendar(d)) => Some(format!("on {d}")),
                 Some(crate::wallet::label::Dates::Both(h, d)) => {
                     Some(if u64::try_from(*h).is_ok_and(|h| h <= i.blocks) {
-                        format!("at {} or on {d}, whichever came first", block(*h))
+                        refugium_words::variants::at_or_on_whichever_came_first(block(*h), d)
                     } else {
                         format!("on {d}")
                     })
@@ -893,17 +865,13 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
                 _ => None,
             };
             let body = match when {
-                Some(wh) => format!(
-                    "{e_title} opened to your heirs {wh}. Moved into this wallet, these coins are under that date: your heirs can spend them as soon as the move confirms{bracket}."
+                Some(wh) => refugium_words::variants::opened_to_your_heirs_moved_into(
+                    &e_title, &wh, &bracket,
                 ),
-                None => format!(
-                    "Moved into this wallet, your heirs can spend these coins as soon as the move confirms{bracket}."
-                ),
+                None => refugium_words::variants::moved_into_this_wallet_your_heirs(&bracket),
             };
             Some(MoveBlock {
-                heading: format!(
-                    "{e_title} has opened to your heirs: they can spend these coins as soon as this move confirms"
-                ),
+                heading: refugium_words::variants::has_opened_to_your_heirs_they(&e_title),
                 body: vec![body],
                 sentence: true,
                 tick: None,
@@ -914,32 +882,36 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
             let es = match &dates {
                 Some(crate::wallet::label::Dates::Epoch(h)) => {
                     days_to_date(*h, i.blocks).map(|d| {
-                        format!(
-                            "{e_title} opens to your heirs at {}, {d} from now, whatever the wait.",
-                            when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime)
+                        refugium_words::variants::opens_to_your_heirs_at_from_3(
+                            when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime),
+                            &e_title,
+                            &d,
                         )
                     })
                 }
-                Some(crate::wallet::label::Dates::Calendar(d)) => Some(format!(
-                    "{e_title} opens to your heirs on {d}, whatever the wait."
-                )),
-                Some(crate::wallet::label::Dates::Both(h, d)) => Some(format!(
-                    "{e_title} opens to your heirs at {} or on {d}, whichever comes first, whatever the wait.",
-                    when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime)
-                )),
+                Some(crate::wallet::label::Dates::Calendar(d)) => Some(
+                    refugium_words::variants::opens_to_your_heirs_on_whatever_2(&e_title, d),
+                ),
+                Some(crate::wallet::label::Dates::Both(h, d)) => {
+                    Some(refugium_words::variants::opens_to_your_heirs_at_or_4(
+                        when_h(u64::try_from(*h).unwrap_or(0), i.blocks, i.mediantime),
+                        &e_title,
+                        d,
+                    ))
+                }
                 _ => None,
             };
             let bracket = match (hs.hv, hs.h) {
                 (Some(hv), Some(h)) if hv > h => {
-                    format!(", sooner than in {vs}, at {}", w(hv))
+                    refugium_words::variants::sooner_than_in_at(w(hv), &vs)
                 }
                 _ => String::new(),
             };
             let tail =
-                format!("Moved into this wallet, these coins open to your heirs {after}{bracket}.");
+                refugium_words::variants::moved_into_this_wallet_these_coins(&after, &bracket);
             Some(MoveBlock {
-                heading: format!(
-                    "These coins open to your heirs {after}, once moved into {e_title}"
+                heading: refugium_words::variants::these_coins_open_to_your_heirs_2(
+                    &after, &e_title,
                 ),
                 body: vec![match es {
                     Some(es) => format!("{es} {tail}"),
@@ -953,16 +925,16 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
             let h = hs.h?;
             let hd = block(i64::try_from(h).unwrap_or(i64::MAX));
             let days = days_to_date(i64::try_from(h).unwrap_or(i64::MAX), i.blocks)
-                .map(|d| format!(", {d} from now"))
+                .map(|d| refugium_words::variants::from_now_2(&d))
                 .unwrap_or_default();
             Some(MoveBlock {
-                heading: format!(
-                    "These coins open to your heirs sooner once moved into {e_title}: from {hd}{days}"
+                heading: refugium_words::variants::these_coins_open_to_your_heirs_3(
+                    &e_title, &hd, &days,
                 ),
-                body: vec![format!(
-                    "In {vs} {}. Moved into this wallet, they all open to your heirs at {}, so some or all of them open sooner than they do now.",
-                    opens_text(i)?,
-                    w(h)
+                body: vec![refugium_words::variants::in_moved_into_this_wallet_they(
+                    &opens_text(i)?,
+                    w(h),
+                    &vs,
                 )],
                 sentence: true,
                 tick: Some(tick),
@@ -971,19 +943,17 @@ pub(crate) fn move_block(i: &BlockIn<'_>) -> Option<MoveBlock> {
         AckKind::Unknown => {
             let after = after?;
             let body = if hs.hv.is_none() || hs.hy.is_none() {
-                format!(
-                    "Refugium cannot tell when the coins in {vs} open to your heirs, so it cannot tell whether this move opens them sooner. Moved into this wallet, these coins open to your heirs {after}."
-                )
+                refugium_words::variants::refugium_cannot_tell_when_the_coins(&vs, &after)
             } else {
-                format!(
-                    "Refugium cannot turn {e_title}'s date into a block height, so it cannot tell whether this move opens these coins sooner. In {vs} {}. Moved into this wallet, these coins open to your heirs {after}.",
-                    opens_text(i)?
+                refugium_words::variants::refugium_cannot_turn_s_date_into(
+                    &opens_text(i)?,
+                    &e_title,
+                    &vs,
+                    &after,
                 )
             };
             Some(MoveBlock {
-                heading: format!(
-                    "Moved into {e_title}, these coins open to your heirs {after}, which may be sooner than they do now"
-                ),
+                heading: refugium_words::variants::moved_into_these_coins_open_to(&e_title, &after),
                 body: vec![body],
                 sentence: true,
                 tick: Some(tick),

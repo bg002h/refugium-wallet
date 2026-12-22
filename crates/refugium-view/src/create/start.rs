@@ -13,7 +13,7 @@ impl CreateModel {
             .offered_presets()
             .into_iter()
             .find(|p| *p == name)
-            .ok_or_else(|| format!("No refuge is called {name}."))?;
+            .ok_or_else(|| refugium_words::create::no_refuge_is_called(name))?;
         if let Some(r) = self
             .plane
             .refuges
@@ -57,6 +57,6 @@ impl CreateModel {
 
     /// The title of the list of the refuges added so far.
     pub fn start_list_title(&self) -> &'static str {
-        "Refuges in this Refugium"
+        refugium_words::create::REFUGES_IN_THIS_REFUGIUM
     }
 }
