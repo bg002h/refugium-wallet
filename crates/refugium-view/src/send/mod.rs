@@ -355,6 +355,10 @@ fn review_of(built: &build::Built, any_time: &[String]) -> Review {
     if let Some(w) = fee_warning {
         lines.push(w.to_owned());
     }
+    if let Some(block) = &built.relock {
+        let change = built.outputs.iter().filter(|o| o.change).map(|o| o.sats);
+        lines.push(heir_change_line(built.lock_height, change.sum(), block));
+    }
     lines.push(not_signed.clone());
     Review {
         outputs: built.outputs.clone(),

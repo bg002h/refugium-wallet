@@ -228,6 +228,16 @@ pub fn not_signed_this_psbt_can_be_2(
         p1, p2
     )
 }
+pub fn if_you_are_the_heir_whose_lock(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    block: impl std::fmt::Display,
+) -> String {
+    format!(
+        "If you are the heir whose lock at {} is reached: you cannot spend the change, {}, alone before {block}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"{EVERYTHING_LABEL}\" and build again.",
+        p1, p2
+    )
+}
 pub fn fee_2(p1: impl std::fmt::Display) -> String {
     format!("Fee: {}", p1)
 }

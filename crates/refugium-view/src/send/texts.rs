@@ -51,6 +51,17 @@ pub fn not_signed_at(parts: &[String], h: u32) -> String {
     )
 }
 
+/// Review: a payment the heir can sign whose change she cannot spend alone yet; `h` is the reached
+/// lock height it is signed at (it says which heir, where a wallet has two), `block` the height ahead
+/// with its dates. Send cannot tell who will sign, so the line says "if".
+pub fn heir_change_line(h: u32, change: u64, block: &str) -> String {
+    refugium_words::send::if_you_are_the_heir_whose_lock(
+        crate::dashboard::format::block(i64::from(h)),
+        sbtc(change),
+        block,
+    )
+}
+
 /// Review: one output (D23-7 STOP 2, ratified, Brian 2026-10-21 ratification
 /// batch): its address and amount,
 /// the change marked.
