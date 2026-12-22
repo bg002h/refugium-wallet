@@ -1,14 +1,24 @@
 //! The states and the closed table of moves (plan PR1; spec 5.5 and 5.6).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use std::collections::BTreeSet;
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+    pub mod kits;
+}
 
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::{Move, PersonKit, Refusal, apply};
 use refugium_view::kits::record::{
     Form, Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, Pack, Packed, PersonState, Request,
     Role, Seal, SeedEntry, Where,
 };
 use refugium_view::kits::states::{KitShape, State, state};
+use refugium_view::saveload::file::Clock;
+use support::kits::{KIT_NOTES, KITS, do_move, family_model, family_setup, record, seams};
 
 fn entry(seat: u8, passphrase: bool) -> SeedEntry {
     SeedEntry {
@@ -374,6 +384,17 @@ fn kits_moves_closed() {
             }
         }
     }
+
+    // The pack leg: no packing screen before S5, no give before S4, no yearly look before S3.
+    let mut m = family_model();
+    let fay = m.person("fay").unwrap();
+    for code in 0..m.person_state(fay).unwrap().ticks.len() {
+        do_move(&mut m, Move::Tick { person: fay, code });
+    }
+    assert_eq!(m.state(fay), Some(State::WaitingForSeedPlate));
+    assert!(m.start_pack(fay).is_err(), "pack allowed from S6");
+    assert!(m.giving(fay).is_none());
+    assert_eq!(m.yearly_look(&family_setup(), fay), None);
 }
 
 #[test]
@@ -416,4 +437,83 @@ fn kits_new_kit_refusals_and_seal_values() {
             "{m:?}"
         );
     }
+}
+
+struct Later(u64);
+
+impl Clock for Later {
+    fn now_secs(&self) -> u64 {
+        self.0
+    }
+}
+
+/// The family's setup with the wallets' names in its kit notes.
+fn named_setup() -> Vec<refugium_view::saveload::format::Record> {
+    let mut records = family_setup();
+    records.push(record(
+        KIT_NOTES,
+        "refuge 0 \"Solo with heir\" (shape 0, id f95b24cf): 2 spending paths\n\
+         refuge 1 \"Family 2of3\" (shape 1, id f448ee29): 2 spending paths\n\
+         refuge 2 \"Estate 3of5\" (shape 2, id 9e49a6d9): 3 spending paths",
+    ));
+    records
+}
+
+/// The family's page again, `days` days later, with `m`'s record saved.
+fn days_later(m: &KitsModel, days: u64) -> KitsModel {
+    let mut records = family_setup();
+    records.push(record(KITS, m.record().to_bytes()));
+    let mut s = seams();
+    s.clock = Arc::new(Later(1_797_805_524 + days * 86_400));
+    KitsModel::open(&records, s, None, false).expect("the page opens")
+}
+
+fn given_to(m: &mut KitsModel, name: &str, seat: u8) -> usize {
+    let person = m.person(name).unwrap();
+    do_move(m, Move::Brought { person, seat });
+    person
+}
+
+const LOOK_FAY: &str = "Look at fay's seal. [It is closed] [It is open or gone] Family 2of3 needs more than one person to sign: ask each of cara, bob and dan whether they still can. Estate 3of5 needs more than one person to sign: ask each of gus, cara, bob, dan and eve whether they still can.";
+
+#[test]
+fn kits_yearly_people_sentence() {
+    let records = named_setup();
+    let mut m = family_model();
+    let fay = m.person("fay").unwrap();
+    assert_eq!(m.yearly_look(&records, fay), None, "not given");
+    let fay = given_to(&mut m, "fay", 1);
+    assert_eq!(m.yearly_look(&records, fay).as_deref(), Some(LOOK_FAY));
+
+    // Only an heir's kit.
+    let bob = given_to(&mut m, "bob", 2);
+    assert_eq!(m.yearly_look(&records, bob), None);
+
+    // A look of the last 365 days: nothing to ask; one older: asked again.
+    do_move(&mut m, Move::SealClosed { person: fay });
+    assert_eq!(m.yearly_look(&records, fay), None);
+    assert_eq!(days_later(&m, 364).yearly_look(&records, fay), None);
+    assert_eq!(
+        days_later(&m, 365).yearly_look(&records, fay).as_deref(),
+        Some(LOOK_FAY)
+    );
+
+    // After the coins moved the kit is old (KP-83): no look.
+    let mut old = days_later(&m, 365);
+    do_move(&mut old, Move::Moved);
+    assert_eq!(old.yearly_look(&records, fay), None);
+}
+
+/// The sentence for a person who can spend alone after a waiting time: Hal, Estate 3of5.
+#[test]
+fn kits_yearly_rest_sentence() {
+    let mut m = family_model();
+    let hal = given_to(&mut m, "hal", 7);
+    let text = m.yearly_look(&named_setup(), hal).unwrap();
+    assert!(
+        text.starts_with(
+            "Look at hal's seal. [It is closed] [It is open or gone] hal can spend from Estate 3of5 alone when money has rested there for 409 days. If you do not want that yet, open Estate 3of5 and choose Refresh the wait before then. Family 2of3 needs"
+        ),
+        "{text}"
+    );
 }
