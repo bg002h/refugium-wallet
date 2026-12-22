@@ -1416,7 +1416,7 @@ fn restore_seed_guard() {
     by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
     let b = app.global::<RestoreBridge>();
     assert!(b.invoke_open_step(3));
-    b.invoke_add_plate();
+    let plate = b.invoke_add_plate();
     let field = || by_role(&app, AccessibleRole::TextInput, "Key plate").expect("the plate field");
     let value = || field().accessible_value().unwrap_or_default().to_string();
 
@@ -1442,6 +1442,8 @@ fn restore_seed_guard() {
         field().set_accessible_value(text.clone());
         assert!(value().is_empty(), "{label}: the field holds it");
         assert!(has_label(&app, message), "{label}: the text shown");
+        // The model too, on an edit that did not pass the field's own guard.
+        b.invoke_edit_plate(plate, text.as_str().into());
         installed.restore.with_model(|m| {
             let part = &text[..text.len().min(20)];
             assert!(

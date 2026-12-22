@@ -1323,12 +1323,17 @@ impl SaveSession {
                     .as_deref()
                     .is_some_and(|held| card_part(held) == card_part(&plain));
                 if same_card {
+                    // RS-05: a private key may have been in the card or digest record too,
+                    // so those are written again with the rest.
+                    let key_taken = restore.saved_key_notice().is_some();
                     let inputs = records
                         .into_iter()
                         .filter(|r| {
                             r.kind == KIND_PLATE
                                 || r.kind == KIND_SEAT_CHECK
                                 || r.kind == super::format::KIND_WALLET_STATE
+                                || (key_taken
+                                    && (r.kind == KIND_CARD_TEXT || r.kind == KIND_CARD_DIGEST))
                         })
                         .collect();
                     Some((Action::SaveInputs(id), plain, inputs))
@@ -2009,7 +2014,7 @@ impl SaveSession {
         self.question = None;
         self.item = Some(id);
         self.shape = Shape::SetupRestore;
-        self.last_written = Some(saved_state(restore, &item.records, false));
+        self.last_written = Some(saved_state(restore, false));
         self.last_error = None;
         self.reset_focus();
         true
@@ -2324,7 +2329,7 @@ fn load_item(
             let restore = restore?;
             restore
                 .from_draft(&item.records)
-                .then(|| Loaded::Item(Shape::Restore, saved_state(restore, &item.records, true)))
+                .then(|| Loaded::Item(Shape::Restore, saved_state(restore, true)))
         }
         ITEM_KIND_SETUP => {
             let restore = restore?;
@@ -2351,31 +2356,29 @@ fn load_item(
                     cont,
                 })));
             }
-            restore.from_setup(&item.records).then(|| {
-                Loaded::Item(
-                    Shape::SetupRestore,
-                    saved_state(restore, &item.records, false),
-                )
-            })
+            restore
+                .from_setup(&item.records)
+                .then(|| Loaded::Item(Shape::SetupRestore, saved_state(restore, false)))
         }
         _ => None,
     }
 }
 
 /// What Restore's work is compared with after `restore` loaded an item: what
-/// it now holds. But the file's own records when a private key was taken out
-/// (RS-05), so that the item counts as changed and a save writes the file
-/// without the key.
-fn saved_state(
-    restore: &RestoreModel,
-    file_records: &[Record],
-    with_step: bool,
-) -> Zeroizing<Vec<u8>> {
-    if restore.saved_key_notice().is_some() {
-        records_bytes(file_records, with_step)
-    } else {
-        records_bytes(&restore.to_draft(), with_step)
+/// it now holds. When a private key was taken out (RS-05) the file does not
+/// hold that yet, so one byte more marks it: the item counts as changed, and a
+/// save writes the file without the key. [`card_part`] passes over the byte, so
+/// the item stays the same Refugium.
+fn saved_state(restore: &RestoreModel, with_step: bool) -> Zeroizing<Vec<u8>> {
+    let state = records_bytes(&restore.to_draft(), with_step);
+    if restore.saved_key_notice().is_none() {
+        return state;
     }
+    // Sized first, as `records_bytes` is: it never grows and frees a copy.
+    let mut marked = Zeroizing::new(Vec::with_capacity(state.len() + 1));
+    marked.extend_from_slice(&state);
+    marked.push(0);
+    marked
 }
 
 /// `records` as bytes, to compare what Restore holds with what the file does;
