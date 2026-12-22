@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use refugium_view::kits::moves::{Move, PersonKit, apply};
+use refugium_view::kits::moves::{Move, PersonKit, Refusal, apply};
 use refugium_view::kits::record::{
     Form, Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, Pack, Packed, PersonState, Request,
     Role, Seal, SeedEntry, Where,
@@ -373,5 +373,47 @@ fn kits_moves_closed() {
                 assert!(after.people[0].seals.iter().any(|s| !s.ok), "{m:?}");
             }
         }
+    }
+}
+
+#[test]
+fn kits_new_kit_refusals_and_seal_values() {
+    let record = |p: PersonState, moved: bool| {
+        let mut r = KitsRecord::new("s", "c");
+        r.moved = moved.then(|| DAY.into());
+        r.people.push(p);
+        r
+    };
+    let new_kit = Move::NewKit { person: 0 };
+    let refused = |p: PersonState, moved: bool| {
+        apply(&record(p, moved), &[kit()], &new_kit, DAY).unwrap_err()
+    };
+    // S1 of the table is `destroyed`, nothing brought.
+    let destroyed = one_of_each().remove(0).1;
+    let mut lost = destroyed.clone();
+    lost.gone = Some(Gone {
+        day: DAY.into(),
+        how: GoneHow::Lost,
+    });
+    assert_eq!(refused(lost.clone(), false), Refusal::CoinsNotMoved);
+    assert_eq!(refused(lost, true), Refusal::NoMove);
+    let mut brought = destroyed;
+    brought.wheres.insert(2, Where::Person);
+    assert_eq!(refused(brought, false), Refusal::EverySeedBrought);
+    for (m, ok) in [
+        (Move::SealClosed { person: 0 }, true),
+        (Move::SealOpen { person: 0 }, false),
+        (Move::SomebodyElse { person: 0 }, false),
+    ] {
+        let given = record(one_of_each().remove(2).1, false);
+        let after = apply(&given, &[kit()], &m, DAY).unwrap();
+        assert_eq!(
+            after.people[0].seals,
+            [Seal {
+                day: DAY.into(),
+                ok
+            }],
+            "{m:?}"
+        );
     }
 }

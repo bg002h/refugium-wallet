@@ -129,3 +129,29 @@ fn kits_check_code_needed() {
     assert_eq!(m.person_state(bob).unwrap().seeds[0].code, code);
     assert_eq!(found.done("bob").len(), 1);
 }
+
+#[test]
+fn kits_check_file_seed_and_order() {
+    let (mut m, request, good) = asked("kits_check_file_seed_and_order");
+    // Bob's file with another seed's letter, or another seed's seat.
+    for (letter, seat) in [('C', 2), ('F', 3)] {
+        let f = CheckFile {
+            letter,
+            seat,
+            ..good.clone()
+        };
+        assert_eq!(
+            refusal(&m, &f),
+            CheckRefusal::NotThisRefugium,
+            "{letter}{seat}"
+        );
+    }
+    // A used seat (KP-29) is said before a changed hash (KP-28).
+    check_seed(&mut m, &request, 'F', 2);
+    let f = CheckFile {
+        request_sha256: "0".repeat(64),
+        ..good
+    };
+    let got = refusal(&m, &f);
+    assert!(matches!(got, CheckRefusal::Used { .. }), "{got:?}");
+}

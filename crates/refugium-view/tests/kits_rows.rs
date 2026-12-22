@@ -621,3 +621,24 @@ fn kits_restore_forms_hold_the_same_codes() {
     assert_eq!(missing(&records), []);
     assert_eq!(model_of(&records).cards(bob), cards);
 }
+
+#[test]
+fn kits_key_of_another_path_or_label_is_not_a_seats_key() {
+    let card = |seat: usize| {
+        let strings = plates()[seat].clone();
+        let parts: Vec<&str> = strings.split_whitespace().collect();
+        mk_codec::decode(&parts).unwrap()
+    };
+    // Seat 0's key and fingerprint at seat 1's path, labelled for seat 0.
+    let mut forged = card(0);
+    forged.origin_path = card(1).origin_path;
+    forged.xpub.child_number = *forged.origin_path.into_iter().last().unwrap();
+    let forged = format!("@0={}", mk_codec::encode(&forged).unwrap().join(" "));
+    assert_eq!(missing(&with_seat_0_plates(&[forged])), [(0, true, false)]);
+    // Seat 0's own plate under another seat's label.
+    let labelled = format!("@1={}", plates()[0]);
+    assert_eq!(
+        missing(&with_seat_0_plates(&[labelled])),
+        [(0, true, false)]
+    );
+}

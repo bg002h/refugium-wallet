@@ -47,3 +47,20 @@ fn kits_nothing_secret() {
     assert!(matches!(write(&out, &plans), Err(WriteError::Secret)));
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
 }
+
+#[test]
+fn kits_secret_guard_covers_every_file() {
+    let planted = format!("ms1{}", "q".repeat(45));
+    let m = family_model();
+    // The second file holds it: the first is not written either.
+    let mut plans = m.plans(who(&m, "bob"), 12, MAX_BYTES).unwrap();
+    plans[1].text.push_str(&planted);
+    let out = scratch("kits_secret_guard_plans");
+    assert!(matches!(write(&out, &plans), Err(WriteError::Secret)));
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
+    // The request's writer.
+    let out = scratch("kits_secret_guard_request");
+    let got = refugium_view::kits::request::write(&out, "13c4b468c0602615", &planted);
+    assert!(matches!(got, Err(WriteError::Secret)), "{got:?}");
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
+}

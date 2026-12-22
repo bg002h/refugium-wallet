@@ -398,3 +398,14 @@ fn kits_record_spec_example() {
     let json = |b: &[u8]| serde_json::from_slice::<serde_json::Value>(b).unwrap();
     assert_eq!(json(&read.to_bytes()), json(example.as_bytes()));
 }
+
+#[test]
+fn kits_same_set_other_card_record() {
+    let mut r = KitsRecord::new(&family_model().record().set, "1111111111111111");
+    r.keep = Some(Keep::Later);
+    let mut records = family_setup();
+    records.push(record(KITS, r.to_bytes()));
+    let m = model_of(&records);
+    assert!(m.other_card());
+    assert_eq!(m.record().keep, None, "the page starts empty");
+}
