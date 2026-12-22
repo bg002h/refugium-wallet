@@ -2182,7 +2182,220 @@ fn restore_device_key_unreadable() {
     }
     let m = model("", &[&good, "nonsense"], &[]);
     assert_eq!(m.plate_refusal(1), Some(format!("Entry 2 is {NOT_A_KEY}")));
+    // The scan window, Paste and Import: the same reasons, "One line".
+    let (node, _sc) = connected(TIP.blocks);
+    let scan = |value: &str| RestoreModel::new().scan_public_records(&node, value);
+    for (value, why) in unreadable_keys() {
+        assert_eq!(scan(&value), Err(device_refusal("One line", &why)), "{value}");
+    }
+    for value in parser_worded_keys() {
+        let field = model("", &[&value], &[]).plate_refusal(0).unwrap_or_default();
+        assert_eq!(
+            scan(&value),
+            Err(field.replacen("Entry 1", "One line", 1)),
+            "{value}"
+        );
+    }
+    assert_eq!(
+        scan("nonsense"),
+        Err("Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line, mint-issued seat check or a key from a signing device.".to_owned())
+    );
     let typed = bob().replace("270028'/1'/2'", "270028h/1h/2h");
     let m = model("", &[&good, &typed], &[]);
     assert_eq!(m.plate_values(), [good, typed]);
+}
+
+/// RS-06 for an unmarked key.
+const NO_SEAT: &str = "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again.";
+/// RS-06 for a key marked `@3=`.
+const NOT_SEAT_3: &str = "A key from a signing device does not fit seat @3, the seat marked in front of it: enter it without @3=. Nothing was added. If step 3 already holds it, empty that field before you scan again.";
+
+/// Seat `i`'s `mk1` plate as the scan window takes it, one string a line.
+fn family_scan_plate(i: usize) -> String {
+    family::LINES[i].replace(' ', "\n")
+}
+
+/// A record as the `seat key:` line of the kit notes.
+fn seat_key_line(record: &str, seat: u8, letter: char) -> String {
+    let (origin, key) = record.split_once(']').unwrap();
+    let origin = origin.split_once('[').unwrap().1;
+    let (fp, path) = origin.split_once('/').unwrap();
+    let path = path.replace('h', "'");
+    format!(
+        "seat key: seat @{seat} (letter {letter}): origin path m/{path}, xpub {key}, fingerprint {fp}"
+    )
+}
+
+/// An empty Restore with `lines` scanned, each accepted.
+fn scanned<S: AsRef<str>>(node: &Node, lines: &[S]) -> RestoreModel {
+    let mut m = RestoreModel::new();
+    for line in lines {
+        let line = line.as_ref();
+        let got = m.scan_public_records(node, line);
+        assert!(got.is_ok(), "{line}: {got:?}");
+    }
+    m
+}
+
+/// The family's card and every plate but Bob's, then `checks`.
+fn family_scanned(node: &Node, checks: &[&str]) -> RestoreModel {
+    let mut lines = vec![family_card()];
+    lines.extend((0..8).filter(|&i| i != 2).map(family_scan_plate));
+    lines.extend(checks.iter().map(|c| (*c).to_owned()));
+    scanned(node, &lines)
+}
+
+/// The plate values that hold a key record or a `seat key:` line.
+fn record_values(m: &RestoreModel) -> Vec<String> {
+    m.plate_values()
+        .into_iter()
+        .filter(|v| v.contains("tpub"))
+        .collect()
+}
+
+/// What a scan answered, which must be an acceptance.
+fn accepted(got: Result<String, String>) -> String {
+    match got {
+        Ok(text) => text,
+        Err(e) => panic!("refused: {e}"),
+    }
+}
+
+/// P-C02: a key from a signing device in the scan window, Paste or Import.
+#[test]
+fn restore_device_key_scan() {
+    let (node, _sc) = connected(TIP.blocks);
+    let b = bob();
+    let marked = format!("@2={b}");
+
+    // The last key of the set: the label names the seat and Check is due.
+    let mut m = family_scanned(&node, family_checks());
+    assert!(!m.auto_check_due());
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.starts_with("Public key · seat @2. 1 added"), "{got}");
+    assert!(!got.contains("Key plate"), "{got}");
+    assert!(m.auto_check_due(), "{got}");
+    for again in [b, &marked] {
+        let got = accepted(m.scan_public_records(&node, again));
+        assert!(got.contains("0 added · 1 already entered"), "{got}");
+    }
+    // Its `seat key:` line: the wrong seat is refused and the record stays.
+    assert_eq!(
+        m.scan_public_records(&node, &seat_key_line(b, 3, 'C')),
+        Err(restore::the_seat_key_line_does_not(3))
+    );
+    assert_eq!(record_values(&m), [b]);
+    let got = accepted(m.scan_public_records(&node, &seat_key_line(b, 2, 'F')));
+    assert!(got.contains("1 added"), "{got}");
+    let kept = record_values(&m);
+    assert!(kept.len() == 1 && kept[0].starts_with("@2="), "{kept:?}");
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    // The plate takes the line's place.
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty());
+
+    // The plate takes a record's place too.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, b));
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+    // A record after its own plate is already entered.
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+
+    // Before the card: kept without a seat, and fitted when the card comes.
+    let mut m = RestoreModel::new();
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.starts_with("Public key. 1 added"), "{got}");
+    assert!(got.contains("Read 1 code so far"), "{got}");
+    let got = accepted(m.scan_public_records(&node, &family_card()));
+    assert!(got.contains("Read 5 codes so far"), "{got}");
+    assert!(!got.contains("Key plate F"), "{got}");
+    accepted(m.scan_public_records(&node, family_checks()[0]));
+
+    // RS-06, for both beginnings, in three orders.
+    let nine = format!(
+        "[0d9dbf98/270028'/1'/9']{}",
+        vector_key("m/270028'/1'/9'")
+    );
+    for (key, want) in [(nine, NO_SEAT), (format!("@3={b}"), NOT_SEAT_3)] {
+        // Card, then key.
+        let mut m = scanned(&node, &[family_card()]);
+        assert_eq!(m.scan_public_records(&node, &key), Err(want.to_owned()));
+        assert!(m.plate_values().is_empty());
+        // Key typed, then a seat check.
+        let i = m.add_plate();
+        assert!(!m.edit_plate(i, &key));
+        assert_eq!(
+            m.scan_public_records(&node, family_checks()[0]),
+            Err(want.to_owned())
+        );
+        assert!(m.seat_check_values().is_empty());
+        assert!(!m.edit_plate(i, ""));
+        accepted(m.scan_public_records(&node, family_checks()[0]));
+        // Key, then card.
+        let mut m = scanned(&node, &[&key]);
+        assert_eq!(
+            m.scan_public_records(&node, &family_card()),
+            Err(want.to_owned())
+        );
+        assert!(m.card_values().is_empty());
+    }
+
+    // A card without fingerprints and another key for Bob's seat.
+    let mut m = scanned(&node, &[family::NOFP_CARD.join("\n"), b.to_owned()]);
+    let other = format!(
+        "[00000000/270028'/1'/2']{}",
+        vector_key("m/270028'/1'/2'")
+    );
+    assert_eq!(
+        m.scan_public_records(&node, &other),
+        Err(restore::conflicting_public_keys_for_seat(2))
+    );
+
+    // A batch with a cut record: nothing of it is kept.
+    let mut m = family_scanned(&node, &[]);
+    let before = m.plate_values();
+    let batch = format!("{}\n{}", family_checks()[2], &b[..b.len() - 4]);
+    assert_eq!(
+        m.scan_public_records(&node, &batch),
+        Err(device_refusal("One line", CUT_REASON))
+    );
+    assert_eq!(m.plate_values(), before);
+    assert!(m.seat_check_values().is_empty());
+}
+
+/// P-C10: the wallet restore page holds a record, or a `seat key:` line, as
+/// its seat's one code.
+#[test]
+fn restore_device_key_page() {
+    let bare = watch_support::REC1.strip_prefix("@1=").unwrap();
+    let line = seat_key_line(bare, 1, 'P');
+    for (own, held) in [(bare, watch_support::REC1), (&line, &line)] {
+        let (mut node, sc) = connected(TIP.blocks);
+        let api = Recorder::default();
+        let plate0 = PLATE0.replace(' ', "\n");
+        let mut m = scanned(&node, &[CARD, &plate0, own, SC0, SC1]);
+        check(&mut m, &mut node, &sc, &api);
+        assert_eq!(m.step5(&node).state, Step5State::Checked);
+        let codes = m.restored_page(&node).unwrap().codes;
+        assert_eq!(codes.len(), 7, "{held}");
+        assert_eq!(codes[6].label, "Key plate P");
+        assert_eq!(codes[6].string, held);
+
+        let strings: Vec<&str> = codes.iter().map(|c| c.string.as_str()).collect();
+        let mut m = RestoreModel::new();
+        let mut last = String::new();
+        for s in &strings {
+            last = accepted(m.scan_public_records(&node, s));
+        }
+        assert!(last.contains("Read 7 of 7 codes."), "{last}");
+        assert!(m.auto_check_due());
+        check(&mut m, &mut node, &sc, &api);
+        assert_eq!(m.step5(&node).state, Step5State::Checked);
+    }
 }
