@@ -655,6 +655,11 @@ impl RestoreModel {
         ))
     }
 
+    /// RS-01.
+    pub fn own_key_help(&self) -> Option<String> {
+        None
+    }
+
     /// MOH K1 for a restored wallet: the "Wallet restore page" of exactly the codes read at R3,
     /// numbered as a created wallet's page is, code 1 from the wallet's state, else the read
     /// code 1, else its `unknown yet` form with the Core wallet's name; `None` until every

@@ -29,6 +29,9 @@ mod launcher;
 mod launcher_windows;
 #[path = "../../refugium-view/tests/support/menu_records.rs"]
 mod menu_records;
+#[allow(dead_code)]
+#[path = "../../refugium-view/tests/support/family.rs"]
+mod family;
 mod message_keys;
 mod message_pdeathsig;
 mod modifiers;

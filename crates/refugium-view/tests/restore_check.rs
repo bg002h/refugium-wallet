@@ -2401,3 +2401,64 @@ fn restore_device_key_page() {
         assert_eq!(m.step5(&node).state, Step5State::Checked);
     }
 }
+
+/// RS-01's two forms; "; in the brackets leave out the m/" follows "and then
+/// the key" (review r2 of the plan, M-2).
+fn own_key_text(seat: u8, fingerprint_sentence: bool) -> String {
+    let sentence = if fingerprint_sentence {
+        "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
+    } else {
+        ""
+    };
+    format!(
+        "The key for seat @{seat} is still missing. If its key plate is here, scan it or type it in step 3. If it is the key of the person whose kit this is, it is not on the kit's plates: it is in the “seat key:” line of that person's page or kit notes. Without that line, get the key from that person's signing device: choose export, public key, at the path m/270028'/1'/{seat}', and enter it as [fingerprint/path] and then the key; in the brackets leave out the m/. {sentence}Never type a seed plate here: its title begins with SEED."
+    )
+}
+
+/// P-C03: RS-01 shows when exactly one needed seat has no key.
+#[test]
+fn restore_own_key_help() {
+    let card = family_card();
+    let help = |card: &str, plates: &[String], checks: &[&str]| {
+        let plates: Vec<&str> = plates.iter().map(String::as_str).collect();
+        model(card, &plates, checks).own_key_help()
+    };
+    let seven = family_plates(&[]);
+    assert_eq!(help(&card, &seven, &[]), Some(own_key_text(2, false)));
+    assert_eq!(
+        help(&card, &seven, family_checks()),
+        Some(own_key_text(2, false))
+    );
+    // A card without fingerprints asks for a seat check until one is entered.
+    let nofp = family::NOFP_CARD.join("\n");
+    let records: Vec<String> = (0..8)
+        .filter(|&i| i != 2)
+        .map(|i| family_record(i).to_owned())
+        .collect();
+    assert_eq!(help(&nofp, &records, &[]), Some(own_key_text(2, true)));
+    assert_eq!(
+        help(&nofp, &records, &family::NOFP_CHECKS[..1]),
+        Some(own_key_text(2, false))
+    );
+
+    assert_eq!(help("", &seven, &[]), None, "no card");
+    assert_eq!(help(&card, &[], &[]), None, "no key");
+    assert_eq!(help(&card, &seven[1..], &[]), None, "six keys");
+    let with = |own: &str| {
+        let mut v = seven.clone();
+        v.push(own.to_owned());
+        v
+    };
+    let plate = format!("@2={}", family::LINES[2]);
+    assert_eq!(help(&card, &with(&plate), &[]), None, "all eight");
+    assert_eq!(help(&card, &with(bob()), &[]), None, "the record typed");
+    let first = plate.split(' ').next().unwrap();
+    assert_eq!(help(&card, &with(first), &[]), None, "a plate read in part");
+    let mut m = model(&card, &[], &[]);
+    for entry in with("nonsense") {
+        let i = m.add_plate();
+        let _ = m.edit_plate(i, &entry);
+    }
+    assert!(m.first_refusal().is_some());
+    assert_eq!(m.own_key_help(), None, "a refused entry");
+}

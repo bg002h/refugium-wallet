@@ -575,6 +575,16 @@ pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
 /// The label of a key from a signing device before its seat is known.
 pub const PUBLIC_KEY: &str = "Public key";
 
+/// RS-01.
+pub fn own_key_help(
+    seat: impl std::fmt::Display,
+    path: impl std::fmt::Display,
+    declared: bool,
+) -> String {
+    let _ = (seat, path, declared);
+    String::new()
+}
+
 /// RS-06: a scanned key that fits no seat. `marked` is the seat of the
 /// `@<j>=` in front of it.
 pub fn device_key_fits_no_seat(marked: Option<u8>) -> String {
