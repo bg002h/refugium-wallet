@@ -1248,7 +1248,7 @@ fn pqp_w17_an_unmarked_template_is_not_owner_heir_on_the_desktop() {
         .unwrap();
     let mut a: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
     a.as_object_mut().unwrap().remove("owner_heir");
-    let h = handback_for(&m.exported_plan().unwrap().to_vec(), &[], false);
+    let h = handback_for(m.exported_plan().unwrap(), &[], false);
     let packet = result(&a, &h, json!([]), &[], "none", "verified");
     let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
     assert!(
