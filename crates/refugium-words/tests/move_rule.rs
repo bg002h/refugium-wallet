@@ -4,12 +4,15 @@
 use std::path::Path;
 
 /// The words files in the order of `src/lib.rs` (SP-2.2).
-const FILES: [&str; 11] = [
+const FILES: [&str; 14] = [
     "shell",
     "balance",
     "create",
     "dashboard",
     "grid",
+    "kits_page",
+    "kits_care",
+    "kits",
     "restore",
     "saveload",
     "send",
