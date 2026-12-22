@@ -23,6 +23,15 @@ pub mod dashboard;
 /// From `dashboard/grid/texts.rs`.
 pub mod grid;
 
+/// The Kits page's covers and pages.
+pub mod kits_page;
+
+/// The Kits page: packing, giving and care.
+pub mod kits_care;
+
+/// The Kits page, spec sections 5 to 7.
+pub mod kits;
+
 /// From `restore/texts.rs`.
 pub mod restore;
 

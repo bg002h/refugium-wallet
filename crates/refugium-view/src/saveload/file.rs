@@ -1102,6 +1102,12 @@ impl OpenFile {
         self.commit(|body, svc| edit_rewrite(body, svc, item, kind, records))
     }
 
+    /// Replace `item`'s kits record (kind 0x0013) by `record`, in its place, or append it when
+    /// the item has none; every other record stays byte for byte. With `save`'s checks and write.
+    pub fn set_kits(&mut self, item: [u8; 16], record: Record) -> Result<(), SaveError> {
+        self.commit(|body, svc| edit_kits(body, svc, item, record))
+    }
+
     /// Replace `item`'s Restore plates and seat checks (kinds 0x0006 and 0x0007) by `records`,
     /// appended after the item's other records; every other record stays byte for byte and
     /// the kind is kept (FIX file workflow D7). With `save`'s checks and write.
@@ -1260,8 +1266,10 @@ fn edit_rewrite(
     }
     let mut fresh = records.iter();
     let mut merged: Vec<Record> = Vec::new();
+    // A kits record stays unless the new records hold one: no other save carries it.
+    let kits = records.iter().any(|r| r.kind == super::format::KIND_KITS);
     for old in &target.records {
-        if KNOWN_KINDS.contains(&old.kind) {
+        if KNOWN_KINDS.contains(&old.kind) && (kits || old.kind != super::format::KIND_KITS) {
             merged.extend(fresh.next().cloned());
         } else {
             merged.push(old.clone());
@@ -1269,6 +1277,21 @@ fn edit_rewrite(
     }
     merged.extend(fresh.cloned());
     target.records = merged;
+    Some(())
+}
+
+/// The body change `set_kits` makes.
+fn edit_kits(body: &mut Body, svc: &SaveServices, item: [u8; 16], record: Record) -> Option<()> {
+    let target = body.items.iter_mut().find(|i| i.id == item)?;
+    target.saved_at = svc.clock.now_secs();
+    match target
+        .records
+        .iter_mut()
+        .find(|r| r.kind == super::format::KIND_KITS)
+    {
+        Some(old) => *old = record,
+        None => target.records.push(record),
+    }
     Some(())
 }
 
@@ -1326,6 +1349,7 @@ pub const KNOWN_KINDS: &[u16] = &[
     super::format::KIND_WALK_INPUT,
     super::format::KIND_BACKUP_STATUS,
     super::format::KIND_WALLET_STATE,
+    super::format::KIND_KITS,
 ];
 
 #[cfg(test)]

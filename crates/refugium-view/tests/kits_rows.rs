@@ -1,0 +1,476 @@
+//! Who is on the page, the kinds of path and the file names (plan PR1; spec 5.2, 5.3, 6.2, 8.2).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+    pub mod kits;
+}
+
+use std::collections::BTreeSet;
+
+use mr_codec::paths::LockKind;
+use refugium_view::kits::files::page_file_name;
+use refugium_view::kits::moves::Move;
+use refugium_view::kits::paths::{Kind, Spend, kinds};
+use refugium_view::kits::people::{Names, NamesNeed, Person, same_form};
+use refugium_view::kits::record::Role;
+use refugium_view::kits::states::State;
+use refugium_view::kits::{HasIt, KitsModel, OpenKits};
+use support::kits::*;
+
+fn names_of(m: &KitsModel) -> Vec<&str> {
+    m.people().iter().map(|p| p.name.as_str()).collect()
+}
+
+fn typed(by_seat: &[&str]) -> Names {
+    Names {
+        by_seat: by_seat
+            .iter()
+            .enumerate()
+            .map(|(s, n)| (u8::try_from(s).unwrap(), (*n).to_owned()))
+            .collect(),
+        owner: 0,
+        one_person: BTreeSet::new(),
+    }
+}
+
+const PLAIN: [&str; 8] = ["alice", "fay", "bob", "cara", "dan", "eve", "gus", "hal"];
+
+fn open_named(names: &Names) -> Result<KitsModel, OpenKits> {
+    KitsModel::open(&setup(), seams(), Some(names), false)
+}
+
+fn need(names: &Names) -> NamesNeed {
+    match open_named(names) {
+        Err(OpenKits::Names { need, .. }) => need,
+        Err(e) => panic!("{e:?}"),
+        Ok(m) => panic!("opened with {:?}", names_of(&m)),
+    }
+}
+
+#[test]
+fn kits_people_rows() {
+    let order = ["fay", "hal", "gus", "cara", "bob", "dan", "eve", "alice"];
+    let m = family_model();
+    assert_eq!(
+        names_of(&m),
+        order,
+        "from the kit notes; no row for a helper"
+    );
+    let roles = |m: &KitsModel| -> Vec<Role> { m.people().iter().map(|p| p.role).collect() };
+    use Role::{CoSigner as C, Heir as H, Owner as O};
+    assert_eq!(roles(&m), [H, H, C, C, C, C, C, O]);
+    // From plates only: the names are asked first, one row per seed.
+    match KitsModel::open(&setup(), seams(), None, false) {
+        Err(OpenKits::Names {
+            need: NamesNeed::Missing,
+            seeds,
+        }) => assert_eq!(seeds.len(), 8),
+        Err(e) => panic!("{e:?}"),
+        Ok(_) => panic!("opened without names"),
+    }
+    let m = open_named(&typed(&PLAIN)).unwrap();
+    assert_eq!(names_of(&m), order);
+    assert_eq!(roles(&m), [H, H, C, C, C, C, C, O], "KP-04 and KP-05 roles");
+
+    // One person with two seeds: one row, ready only with both checks.
+    let dir = scratch("kits_people_rows");
+    let mut kits: Vec<(&str, &str, &[char])> = vec![("bob", "co-signer", &['F', 'C'])];
+    let others: Vec<(&str, &str, [char; 1])> = FAMILY
+        .iter()
+        .filter(|(n, _, _)| *n != "bob" && *n != "cara")
+        .map(|(n, l, r)| (*n, *r, [*l]))
+        .collect();
+    kits.extend(others.iter().map(|(n, r, l)| (*n, *r, &l[..])));
+    let mut records = setup();
+    records.push(record(KIT_NOTES, notes(&kits)));
+    let mut m = model_of(&records);
+    assert_eq!(m.people().len(), 7);
+    let bob = who(&m, "bob");
+    let request = save_request(&mut m, &dir);
+    check_seed(&mut m, &request, 'F', 2);
+    do_move(
+        &mut m,
+        Move::InBox {
+            person: bob,
+            seat: 2,
+        },
+    );
+    do_move(
+        &mut m,
+        Move::InBox {
+            person: bob,
+            seat: 3,
+        },
+    );
+    tick_all(&mut m, bob);
+    do_move(&mut m, Move::PageMade { person: bob });
+    assert_eq!(
+        m.state(bob),
+        Some(State::WaitingForSeedPlate),
+        "one of two seeds"
+    );
+    check_seed(&mut m, &request, 'C', 3);
+    assert_eq!(m.state(bob), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_paths_kinds() {
+    let m = family_model();
+    let kinds_of = |name: &str| m.kinds(who(&m, name));
+    use Kind::{Date, Open, Rest};
+    // Wallet by wallet: (path, kind). alice owns the first wallet; fay has a date in each; hal's
+    // path opens after a waiting time; bob's open quorum leaves him no line for a locked path.
+    assert_eq!(kinds_of("alice"), [vec![(0, Open)], vec![], vec![]]);
+    assert_eq!(
+        kinds_of("fay"),
+        [vec![(1, Date)], vec![(1, Date)], vec![(2, Date)]]
+    );
+    assert_eq!(kinds_of("hal"), [vec![], vec![], vec![(1, Rest)]]);
+    assert_eq!(kinds_of("bob"), [vec![], vec![(0, Open)], vec![(0, Open)]]);
+
+    // Odd paths, as shapes of their own (seats 1 and 2 the person's).
+    let seats = |s: &[u8]| s.iter().copied().collect::<BTreeSet<u8>>();
+    let spend = |keys: &[u8], locks: &[(LockKind, i64)], sets: &[&[u8]]| Spend {
+        seats: seats(keys),
+        locks: locks.to_vec(),
+        sets: sets.iter().map(|s| seats(s)).collect(),
+        groups: None,
+    };
+    let own = seats(&[1]);
+    let open = spend(&[0], &[], &[&[0]]);
+    let height = (LockKind::Height, 1_260_000);
+    // The heir's key alone on the wallet's one height: a date, whatever the tip.
+    let wallet = [open.clone(), spend(&[1], &[height], &[&[1]])];
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Date)]);
+    // A block lock and a waiting time together: no steps.
+    let wallet = [
+        open.clone(),
+        spend(&[1], &[height, (LockKind::Blocks, 100)], &[&[1]]),
+    ];
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)]);
+    // A waiting time in days, and a calendar date.
+    for lock in [
+        (LockKind::Seconds, 5_184_000),
+        (LockKind::Time, 1_900_000_000),
+    ] {
+        let wallet = [open.clone(), spend(&[1], &[lock], &[&[1]])];
+        assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)], "{lock:?}");
+    }
+    // A waiting time in blocks alone: rest.
+    let wallet = [
+        open.clone(),
+        spend(&[1], &[(LockKind::Blocks, 65_535)], &[&[1]]),
+    ];
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Rest)]);
+    // A group of two heirs: neither alone, so no steps.
+    let wallet = [open, spend(&[1, 2], &[height], &[&[1, 2]])];
+    assert_eq!(kinds(&wallet, &own), [(1, Kind::Unwritten)]);
+}
+
+/// Every plan and page file name of the Refugium.
+fn file_names(m: &KitsModel) -> Vec<String> {
+    let set = m.record().set.clone();
+    (0..m.people().len())
+        .flat_map(|i| {
+            let name = m.people()[i].file_name();
+            let mut out: Vec<String> = m
+                .plans(i, 255, 32_734)
+                .unwrap()
+                .into_iter()
+                .map(|p| p.name)
+                .collect();
+            out.push(page_file_name(&set, &name));
+            out
+        })
+        .collect()
+}
+
+#[test]
+fn kits_equal_names() {
+    let shared = |m: &KitsModel| {
+        let names = file_names(m);
+        let mut unique = names.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "{names:?}");
+        for p in m.people() {
+            let tail = format!("-{}", p.lowest_seat());
+            assert!(p.file_name().ends_with(&tail), "{}", p.file_name());
+            let own = format!("-{}-", p.file_name());
+            assert!(
+                names
+                    .iter()
+                    .any(|n| n.contains(&own) && n.ends_with("-1.txt")),
+                "{own} in {names:?}"
+            );
+        }
+    };
+    let m = open_named(&typed(&[
+        "alice", "fay", "Bo B", "Bob", "Анна", "Bob 3", "Олег", "Bo-B",
+    ]))
+    .unwrap();
+    shared(&m);
+    assert_eq!(m.people()[who(&m, "Bob")].lowest_seat(), 3);
+    assert_eq!(m.people()[who(&m, "Bob 3")].lowest_seat(), 5);
+}
+
+#[test]
+fn kits_same_name_yes() {
+    // bob (@2, co-signer) and fay (@1, heir) under one name.
+    let mut names = typed(&["alice", "Bob", "Bob", "cara", "dan", "eve", "gus", "hal"]);
+    let NamesNeed::Same(same) = need(&names) else {
+        panic!("no question")
+    };
+    assert_eq!(same.seats, [1, 2]);
+    assert!(same.text().contains("Bob to two seeds"), "{}", same.text());
+    names.one_person.insert(same.form());
+    let m = open_named(&names).unwrap();
+    let bob = &m.people()[who(&m, "Bob")];
+    assert_eq!(m.people().len(), 7, "one row");
+    assert_eq!(bob.seats(), BTreeSet::from([1, 2]));
+    assert_eq!(bob.role, Role::CoSigner);
+
+    let yes = |by_seat: &[&str]| -> (String, Person) {
+        let mut names = typed(by_seat);
+        let NamesNeed::Same(same) = need(&names) else {
+            panic!("no question")
+        };
+        names.one_person.insert(same.form());
+        let m = open_named(&names).unwrap();
+        (same.text(), m.people()[who(&m, "Bob")].clone())
+    };
+    // The owner's seed among three: owner.
+    let (text, bob) = yes(&["Bob", "Bob", "Bob", "cara", "dan", "eve", "gus", "hal"]);
+    assert!(text.contains("3 seeds"), "{text}");
+    assert_eq!(bob.role, Role::Owner);
+    // Two heirs' seeds: heir.
+    let (_, bob) = yes(&["alice", "Bob", "bob2", "cara", "dan", "eve", "gus", "Bob"]);
+    assert_eq!(bob.seats(), BTreeSet::from([1, 7]));
+    assert_eq!(bob.role, Role::Heir);
+}
+
+#[test]
+fn kits_same_name_other_case() {
+    let mut names = typed(&[
+        "alice",
+        "fay",
+        "Bob Ray",
+        " bob  ray ",
+        "dan",
+        "eve",
+        "gus",
+        "hal",
+    ]);
+    let NamesNeed::Same(same) = need(&names) else {
+        panic!("no question")
+    };
+    assert_eq!(same.name, "Bob Ray");
+    names.one_person.insert(same.form());
+    let m = open_named(&names).unwrap();
+    assert_eq!(m.people()[who(&m, "bob ray")].name, "Bob Ray");
+    assert_eq!(m.people().len(), 7);
+    assert_eq!(same_form(" bob  ray "), "bob ray");
+}
+
+// ----- one person with two seeds: who has a seed -----
+
+/// Bob holds SEED F (seat 2) and SEED C (seat 3); from plates only.
+fn bob_two() -> (KitsModel, usize) {
+    let mut names = typed(&["alice", "fay", "Bob", "Bob", "dan", "eve", "gus", "hal"]);
+    names.one_person.insert("bob".to_owned());
+    let m = open_named(&names).unwrap();
+    let bob = who(&m, "Bob");
+    (m, bob)
+}
+
+fn wheres(m: &KitsModel, i: usize) -> String {
+    let w = &m.person_state(i).unwrap().wheres;
+    w.iter()
+        .map(|(s, w)| format!("{s}:{}", w.word()))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn requested(m: &KitsModel) -> Vec<char> {
+    let r = m.request().unwrap();
+    r.seeds
+        .iter()
+        .filter(|s| s.name == "Bob")
+        .map(|s| s.letter)
+        .collect()
+}
+
+fn brought(m: &mut KitsModel, person: usize, seat: u8) {
+    do_move(m, Move::Brought { person, seat });
+}
+
+fn in_box(m: &mut KitsModel, person: usize, seat: u8) {
+    do_move(m, Move::InBox { person, seat });
+}
+
+fn has_kp95(m: &KitsModel, i: usize, seat: u8, seed: &str, other: &str) {
+    match m.has_it(i, seat) {
+        Some(HasIt::Kp95(text)) => {
+            assert!(text.contains(seed), "{text}");
+            assert!(text.contains(other), "{text}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Everything but the seed checks, then the state with the checks of `seats`.
+fn ready_after(mut m: KitsModel, bob: usize, dir: &str, checks: &[(char, u8)]) -> State {
+    let dir = scratch(dir);
+    let request = save_request(&mut m, &dir);
+    if m.asks_oldbag(bob) {
+        do_move(
+            &mut m,
+            Move::OldBag {
+                person: bob,
+                sealed: false,
+            },
+        );
+    }
+    tick_all(&mut m, bob);
+    do_move(&mut m, Move::PageMade { person: bob });
+    for &(letter, seat) in checks {
+        check_seed(&mut m, &request, letter, seat);
+    }
+    m.state(bob).unwrap()
+}
+
+fn kit_seats(m: &KitsModel, i: usize) -> Vec<Option<u8>> {
+    m.cards(i).iter().map(|c| c.seat).collect()
+}
+
+#[test]
+fn kits_brought_first_seat() {
+    let (mut m, bob) = bob_two();
+    let before = m.record().to_bytes();
+    has_kp95(&m, bob, 2, "SEED F", "plate of SEED C");
+    assert_eq!(
+        m.record().to_bytes(),
+        before,
+        "nothing stored before the answer"
+    );
+    brought(&mut m, bob, 2);
+    assert_eq!(wheres(&m, bob), "2:person");
+    assert!(m.person_state(bob).unwrap().given.is_none(), "not given");
+    in_box(&mut m, bob, 3);
+    assert_eq!(requested(&m), ['C']);
+    assert_eq!(
+        kit_seats(&m, bob),
+        [None, Some(0), Some(1), Some(4), Some(5), Some(6), Some(7)],
+        "the cards still leave out both seats"
+    );
+    assert_eq!(
+        ready_after(m, bob, "kits_brought_first_seat", &[('C', 3)]),
+        State::ReadyToPack
+    );
+}
+
+#[test]
+fn kits_brought_second_seat() {
+    let (mut m, bob) = bob_two();
+    in_box(&mut m, bob, 2);
+    has_kp95(&m, bob, 3, "SEED C", "plate of SEED F");
+    brought(&mut m, bob, 3);
+    assert_eq!(wheres(&m, bob), "2:box 3:person");
+    assert_eq!(requested(&m), ['F']);
+    assert_eq!(
+        ready_after(m, bob, "kits_brought_second_seat", &[('F', 2)]),
+        State::ReadyToPack
+    );
+}
+
+#[test]
+fn kits_brought_all() {
+    let (mut m, bob) = bob_two();
+    has_kp95(&m, bob, 2, "SEED F", "plate of SEED C");
+    brought(&mut m, bob, 2);
+    match m.has_it(bob, 3) {
+        Some(HasIt::Kp12(text)) => assert!(text.contains("SEED F and SEED C"), "{text}"),
+        other => panic!("{other:?}"),
+    }
+    brought(&mut m, bob, 3);
+    let state = m.person_state(bob).unwrap();
+    let given = state.given.as_ref().expect("given in the same write");
+    assert_eq!(given.word.word(), "holder");
+    assert_eq!(requested(&m), [] as [char; 0]);
+}
+
+#[test]
+fn kits_brought_cancel() {
+    // Cancel is no move: the question is asked without storing anything.
+    let (mut m, bob) = bob_two();
+    let before = m.record().to_bytes();
+    let (seat, question) = m.next_question(bob).unwrap();
+    assert_eq!((seat, question.contains("SEED F")), (2, true), "{question}");
+    let _ = m.has_it(bob, 2);
+    assert_eq!(m.record().to_bytes(), before, "Cancel at KP-95");
+    assert_eq!(m.next_question(bob).unwrap(), (2, question));
+    brought(&mut m, bob, 2);
+    let before = m.record().to_bytes();
+    let (seat, question) = m.next_question(bob).unwrap();
+    assert_eq!(seat, 3);
+    assert!(matches!(m.has_it(bob, 3), Some(HasIt::Kp12(_))));
+    assert_eq!(m.record().to_bytes(), before, "Cancel at KP-12");
+    assert_eq!(m.next_question(bob).unwrap(), (3, question));
+    assert_eq!(wheres(&m, bob), "2:person", "the earlier answer stays");
+}
+
+#[test]
+fn kits_brought_after_check() {
+    let dir = scratch("kits_brought_after_check");
+    let (mut m, bob) = bob_two();
+    in_box(&mut m, bob, 2);
+    in_box(&mut m, bob, 3);
+    let request = save_request(&mut m, &dir);
+    check_seed(&mut m, &request, 'F', 2);
+    tick_all(&mut m, bob);
+    do_move(&mut m, Move::PageMade { person: bob });
+    let ticks = m.person_state(bob).unwrap().ticks.clone();
+    has_kp95(&m, bob, 2, "SEED F", "plate of SEED C");
+    brought(&mut m, bob, 2);
+    let state = m.person_state(bob).unwrap();
+    assert!(state.seeds.iter().any(|s| s.seat == 2), "F's entry stays");
+    assert_eq!(state.ticks, ticks);
+    assert!(state.page.is_none(), "the page is made again");
+    assert_eq!(requested(&m), ['C']);
+    do_move(&mut m, Move::PageMade { person: bob });
+    assert!(
+        !matches!(m.state(bob), Some(State::ReadyToPack)),
+        "C is unchecked"
+    );
+    in_box(&mut m, bob, 2);
+    do_move(&mut m, Move::PageMade { person: bob });
+    let request = save_request(&mut m, &dir);
+    check_seed(&mut m, &request, 'C', 3);
+    assert_eq!(
+        m.state(bob),
+        Some(State::ReadyToPack),
+        "F counts with no new run"
+    );
+    do_move(
+        &mut m,
+        Move::Packed {
+            person: bob,
+            how: refugium_view::kits::record::Pack::Bag,
+            bag: "A1".into(),
+        },
+    );
+    for mv in [
+        Move::InBox {
+            person: bob,
+            seat: 2,
+        },
+        Move::Brought {
+            person: bob,
+            seat: 2,
+        },
+    ] {
+        assert!(try_move(&mut m, &mv).is_err(), "{mv:?} after S4");
+    }
+}
