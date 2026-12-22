@@ -3108,6 +3108,30 @@ display and an NFC reader [A5-I1].
   any deposit, make a new seed for its seat; if the setup holds coins, plan a move
   (Recovery manual)." In "Kept at" the first line is gentler ("Use a code, not a list of
   ordinary words") [B3-I5, B4-N2].
+- **No field takes a private key.** Every field of the rule above (every field except the
+  hot-seed field and the two passphrase fields) also refuses and empties itself on a private
+  key, after the seed rule (which wins on a text both refuse). A text holds a private key when
+  one of these is true. (1) A longest run of ASCII letters and digits has 20 characters or more
+  and begins, in upper or lower case, with `xprv`, `tprv`, `yprv`, `zprv`, `uprv` or `vprv` (a
+  shorter piece holds nothing of the key, so a name such as "xprv notes" stays). (2) With
+  everything but ASCII letters and digits taken out of the text, some characters in a row check
+  as base58check and are a private key: 51 or 52 characters that are a WIF key (first byte 0x80
+  or 0xEF; 33 bytes, or 34 bytes that end in 1), or 111 characters that are an extended key
+  whose 46th byte is 0, whatever its first four bytes. The text (RS-04): "This is a private key.
+  Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds,
+  treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium
+  holds coins, plan a move (Recovery manual)." The field then drops further typing and a pasted
+  clipboard is emptied, as after the seed rule. Fields for public records, the scan window,
+  Paste and Import show RS-04 alone; for a seed they keep their texts.
+- **A saved file with a private key.** Refugium Wallet of before this rule keeps a private key
+  typed in Restore or in a key field of Create, and saves it. Such an item still opens: only
+  that field opens empty, and the text RS-05 shows (in Restore above the step on every step
+  until the item is closed; in Create as that field's refusal). Check is not blocked by it, and
+  the item counts as changed, so that saving writes the file without the key. RS-05: "This saved
+  item held a private key in one of its fields. Refugium Wallet never takes one: that field is
+  now empty. The file still holds the key until you save it again, and so does every copy made
+  before. If it comes from one of your seeds, treat that seed as exposed: before any deposit,
+  make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual)."
 - **No field takes an over-long value.** Every field the seed rule guards also refuses and
   clears a text longer than its class takes, after the seed rule (which wins on a text both
   refuse), and leaves the clipboard alone. The classes: a participant's or a refuge's name,
