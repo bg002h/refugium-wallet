@@ -699,7 +699,7 @@ pub struct CreateModel {
     next_id: u32,
     seats: Vec<Option<char>>,
     sibling: bool,
-    /// MOH item 8: the finalizer's approval policy has the line `preset owner-heir` (the GUI's
+    /// MOH item 8: the finalizer's approval policy is owner-heir (the GUI's
     /// model reads it from its retained approval instead).
     approved_owner_heir: bool,
     /// The answer to Start's far-date note.
@@ -1597,7 +1597,10 @@ impl CreateModel {
     pub fn moh_route(&self) -> bool {
         self.plane.refuges.len() == 1
             && self.owner_heir_picked()
-            && self.plane.refuges[0].paths.iter().all(|p| p.catalog_deadline || !p.wait_on)
+            && self.plane.refuges[0]
+                .paths
+                .iter()
+                .all(|p| p.catalog_deadline || !p.wait_on)
     }
 
     /// Whether the Owner and heir card is picked (MOH A2).

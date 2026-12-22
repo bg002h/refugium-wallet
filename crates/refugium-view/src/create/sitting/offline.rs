@@ -279,17 +279,22 @@ fn utc(secs: u64) -> String {
         )
 }
 
-/// Whether an approval's policy has the line `preset owner-heir` (MOH item 8, SPEC D5).
+/// Whether an approval's policy is owner-heir (MOH item 8, SPEC D5): it has exactly one
+/// `preset` or `template` line (a second refuge is another wallet), and that line is the
+/// owner-and-heir one. mr-sitting holds the same condition.
 pub(in crate::create) fn policy_has_owner_heir(approval: &Value) -> bool {
-    approval["policy"]
-        .as_str()
-        .is_some_and(|p| {
-            p.lines().any(|l| {
-                let l = l.trim();
-                l == "preset owner-heir"
-                    || (approval["owner_heir"] == json!(true) && is_owner_heir_line(l))
-            })
-        })
+    approval["policy"].as_str().is_some_and(|p| {
+        let mut declarations = p.lines().map(str::trim).filter(|l| {
+            matches!(
+                l.split_whitespace().next(),
+                Some("preset") | Some("template")
+            )
+        });
+        let (Some(l), None) = (declarations.next(), declarations.next()) else {
+            return false;
+        };
+        l == "preset owner-heir" || (approval["owner_heir"] == json!(true) && is_owner_heir_line(l))
+    })
 }
 
 /// Whether a policy line is the owner-heir preset, by name or with another heir date.
@@ -514,10 +519,11 @@ impl CreateModel {
         });
         // The owner-heir wallet with another heir date is marked: a finalizer that does not know the
         // mark refuses the approval before any seed is made.
-        let marked = v["policy"].as_str().is_some_and(|p| {
-            !p.lines().any(|l| l.trim() == "preset owner-heir")
-                && p.lines().any(|l| is_owner_heir_line(l.trim()))
-        });
+        let marked = self.moh_route()
+            && v["policy"].as_str().is_some_and(|p| {
+                !p.lines().any(|l| l.trim() == "preset owner-heir")
+                    && p.lines().any(|l| is_owner_heir_line(l.trim()))
+            });
         if marked {
             v["owner_heir"] = json!(true);
         }

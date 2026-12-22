@@ -980,7 +980,10 @@ fn pqp_w9_a_second_refuge_leaves_the_owner_heir_route() {
         m.picker_add().expect("the path is added");
         let (m, packet) = accept_every_seed(m);
         assert!(!m.moh_route(), "{date:?}");
-        assert!(m.backup_status_record().is_none(), "{date:?}: no kits record");
+        assert!(
+            m.backup_status_record().is_none(),
+            "{date:?}: no kits record"
+        );
         let a = m.retained_offline_approval().expect("the approval");
         assert_eq!(a.get("owner_heir"), None, "{date:?}: {}", a["policy"]);
         let inv: Value =
