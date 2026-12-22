@@ -58,6 +58,15 @@ fn letter(c: &card::Card, seat: u8) -> char {
         .map_or('?', |&l| mr_codec::header::letter_char(l))
 }
 
+/// The seats a wallet of the card uses and whose key is not on the card.
+fn needed(c: &card::Card) -> Vec<u8> {
+    let used: BTreeSet<u8> = (0..c.shape_count())
+        .filter_map(|i| c.shape(i).ok())
+        .flat_map(|s| s.seats())
+        .collect();
+    c.card_seats().untied.intersection(&used).copied().collect()
+}
+
 impl Kit {
     pub(super) fn progress(&self, net: mr_codec::Network) -> Progress {
         self.listed(net).0
@@ -112,11 +121,7 @@ impl Kit {
         }
         let mut ready = false;
         if let Some(c) = &card {
-            let used: BTreeSet<u8> = (0..c.shape_count())
-                .filter_map(|i| c.shape(i).ok())
-                .flat_map(|s| s.seats())
-                .collect();
-            let required: Vec<u8> = c.card_seats().untied.intersection(&used).copied().collect();
+            let required = needed(c);
             for &seat in &required {
                 list.push(
                     refugium_words::restore::seat_check_3(letter(c, seat)),
@@ -129,10 +134,14 @@ impl Kit {
             let assigned = self.assign(c, &required);
             let mut plates_read = true;
             for &seat in &required {
-                if self.lines.contains_key(&seat) {
+                let l = letter(c, seat);
+                // A `seat key:` line or a key from a signing device is the
+                // seat's one code.
+                let single = self.lines.get(&seat).cloned();
+                if let Some(text) = single.or_else(|| self.record_of(c, seat)) {
+                    list.push(refugium_words::restore::key_plate(l), Some(text));
                     continue;
                 }
-                let l = letter(c, seat);
                 match assigned.get(&seat) {
                     Some(g) => {
                         for i in 0..g.parts.count {
@@ -174,6 +183,8 @@ impl Kit {
             let read = usize::from(self.birth.is_some())
                 + self.card.rows.len()
                 + self.checks.len()
+                + self.lines.len()
+                + self.records.len()
                 + self
                     .keys
                     .values()
@@ -191,6 +202,22 @@ impl Kit {
             format!("{head} Still needed: {}.", missing.join(", "))
         };
         (Progress { text, ready }, list.entries)
+    }
+
+    /// The seat's key from a signing device, written with its seat label: the
+    /// record of that seat, or one without a seat that fits this seat alone.
+    fn record_of(&self, c: &card::Card, seat: u8) -> Option<String> {
+        self.records.iter().find_map(|(marked, text)| {
+            let at = marked.or_else(|| {
+                let key = super::record(text)?;
+                let mut fits = (0..c.card_seats().paths.len())
+                    .filter_map(|i| u8::try_from(i).ok())
+                    .filter(|&i| seat_fits(c, i, &key.path, key.fingerprint, &key.xpub));
+                fits.next().filter(|_| fits.next().is_none())
+            })?;
+            let body = super::after_seat_label(text).unwrap_or(text);
+            (at == seat).then(|| format!("@{seat}={body}"))
+        })
     }
 
     /// Which key group is each required seat's: by the seat label typed with
@@ -226,7 +253,11 @@ impl Kit {
         let free: Vec<u8> = required
             .iter()
             .copied()
-            .filter(|s| !out.contains_key(s) && !self.lines.contains_key(s))
+            .filter(|s| {
+                !out.contains_key(s)
+                    && !self.lines.contains_key(s)
+                    && self.record_of(c, *s).is_none()
+            })
             .collect();
         if let ([g], [seat]) = (loose.as_slice(), free.as_slice()) {
             out.insert(*seat, g);

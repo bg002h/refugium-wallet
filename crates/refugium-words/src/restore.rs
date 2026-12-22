@@ -361,7 +361,7 @@ pub fn public_key_seat(seat: impl std::fmt::Display) -> String {
 pub const CONFLICTING_PUBLIC_KEY_LINES_FOR_THE: &str =
     "Conflicting public key lines for the same seat.";
 pub const INVALID_KEY_PLATE_SEAT_LABEL: &str = "Invalid key plate seat label.";
-pub const UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1: &str = "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line or mint-issued seat check.";
+pub const UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1: &str = "Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line, mint-issued seat check or a key from a signing device.";
 pub const CORRECT_THE_REFUSED_MANUAL_INPUT_BEFORE: &str =
     "Correct the refused manual input before adding scans.";
 pub const AN_EXISTING_MANUAL_ENTRY_COULD_NOT: &str =
@@ -569,5 +569,22 @@ pub const DEVICE_KEY_PATH_BEGINS_WITH_M: &str =
 pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
     format!(
         "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+    )
+}
+
+/// The label of a key from a signing device before its seat is known.
+pub const PUBLIC_KEY: &str = "Public key";
+
+/// RS-06: a scanned key that fits no seat. `marked` is the seat of the
+/// `@<j>=` in front of it.
+pub fn device_key_fits_no_seat(marked: Option<u8>) -> String {
+    let why = match marked {
+        None => "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium.".to_owned(),
+        Some(j) => format!(
+            "A key from a signing device does not fit seat @{j}, the seat marked in front of it: enter it without @{j}=."
+        ),
+    };
+    format!(
+        "{why} Nothing was added. If step 3 already holds it, empty that field before you scan again."
     )
 }

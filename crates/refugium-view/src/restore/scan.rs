@@ -49,6 +49,12 @@ struct Kit {
     digest: Option<String>,
     keys: BTreeMap<String, KeyParts>,
     lines: BTreeMap<u8, String>,
+    /// Keys from a signing device, in the order entered: the seat (the
+    /// `@<i>=` in front, else the one the card names) and the line as entered.
+    records: Vec<(Option<u8>, String)>,
+    /// The key of the last line added, when that line is a key from a signing
+    /// device without a seat label: its label gets the seat the card names.
+    unnamed: Option<Xpub>,
     checks: BTreeMap<u32, seatcheck::SeatCheckArg>,
     /// MOH code 1 as scanned, kept whole (the session's chain is `chain`).
     birth: Option<String>,
@@ -148,7 +154,64 @@ impl Kit {
         Ok(true)
     }
 
+    /// A key from a signing device: `body` is `line` without its seat label.
+    fn add_device(&mut self, line: &str, body: &str) -> Result<bool, String> {
+        let refused =
+            |why: String| refugium_words::restore::device_key_refusal(None, why);
+        if let Some(why) = device_reason(body) {
+            return Err(refused(why));
+        }
+        let key = plates::parse_record(1, body).map_err(|e| refused(e.to_string()))?;
+        let seat = if body == line {
+            None
+        } else {
+            let seat = line[1..line.len() - body.len() - 1]
+                .parse()
+                .map_err(|_| refugium_words::restore::INVALID_KEY_PLATE_SEAT_LABEL)?;
+            Some(seat)
+        };
+        self.last_label = seat.map_or_else(
+            || refugium_words::restore::PUBLIC_KEY.to_owned(),
+            refugium_words::restore::public_key_seat,
+        );
+        if seat.is_none() {
+            self.unnamed = Some(key.xpub);
+        }
+        // One key, one entry: already there as a record, a `seat key:` line or
+        // a whole `mk1` plate.
+        let is_record = self
+            .records
+            .iter()
+            .any(|(_, t)| record(t).is_some_and(|r| r.xpub == key.xpub));
+        let is_line = self
+            .lines
+            .values()
+            .filter_map(|l| seatkey::parse(l).ok())
+            .any(|l| l[0].xpub == key.xpub);
+        let is_plate = self.keys.values().filter(|g| g.parts.complete()).any(|g| {
+            let rows: Vec<_> = g.parts.rows.values().map(String::as_str).collect();
+            plates::read_key(1, &rows).is_ok_and(|plate| plate.xpub == key.xpub)
+        });
+        if is_record || is_line || is_plate {
+            return Ok(false);
+        }
+        self.records.push((seat, line.to_owned()));
+        Ok(true)
+    }
+
+    /// A `seat key:` line or an `mk1` plate takes the place of the record of
+    /// its key.
+    fn drop_record(&mut self, xpub: &Xpub) {
+        self.records
+            .retain(|(_, t)| record(t).is_none_or(|r| r.xpub != *xpub));
+    }
+
     fn add(&mut self, line: &str) -> Result<bool, String> {
+        self.unnamed = None;
+        let body = after_seat_label(line).unwrap_or(line);
+        if device_shape(body) {
+            return self.add_device(line, body);
+        }
         if line.starts_with("wallet birth:") {
             return self.add_birth(line);
         }
@@ -224,6 +287,9 @@ impl Kit {
                 } else {
                     Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE)
                 };
+            }
+            if let Ok(parsed) = seatkey::parse(line) {
+                self.drop_record(&parsed[0].xpub);
             }
             self.lines.insert(seat, line.to_owned());
             return Ok(true);
@@ -331,6 +397,31 @@ impl Kit {
             }
             cover(*seat, &line.xpub)?;
         }
+        for (seat, text) in &mut self.records {
+            let Some(key) = record(text) else { continue };
+            if let Some(c) = &card {
+                // A seat already set by a mark must be one the key fits.
+                let marked = *seat;
+                let seats: Vec<u8> = (0..c.card_seats().paths.len())
+                    .filter_map(|i| u8::try_from(i).ok())
+                    .filter(|&i| {
+                        marked.is_none_or(|j| i == j)
+                            && seat_fits(c, i, &key.path, key.fingerprint, &key.xpub)
+                    })
+                    .collect();
+                if seats.is_empty() {
+                    return Err(refugium_words::restore::device_key_fits_no_seat(marked));
+                }
+                // Two or more (an old card's shared path): no seat is taken.
+                if let [one] = seats.as_slice() {
+                    *seat = Some(*one);
+                }
+            }
+            if let Some(i) = *seat {
+                cover(i, &key.xpub)?;
+            }
+        }
+        let mut plated = Vec::new();
         for k in self.keys.values_mut() {
             if !k.parts.complete() {
                 continue;
@@ -343,6 +434,7 @@ impl Kit {
             {
                 return Err(refugium_words::restore::THIS_KEY_PLATE_BELONGS_TO_A.into());
             }
+            plated.push(key.xpub);
             if let Some(c) = &card {
                 let seats: Vec<_> = (0..c.card_seats().paths.len())
                     .filter_map(|i| u8::try_from(i).ok())
@@ -391,6 +483,17 @@ impl Kit {
                 }
             }
         }
+        for xpub in &plated {
+            self.drop_record(xpub);
+        }
+        // The card names the seat of a key entered without one.
+        if let Some(xpub) = self.unnamed
+            && let Some(seat) = self.records.iter().find_map(|(seat, t)| {
+                seat.filter(|_| record(t).is_some_and(|r| r.xpub == xpub))
+            })
+        {
+            self.last_label = refugium_words::restore::public_key_seat(seat);
+        }
         Ok(self.progress(net).text)
     }
 
@@ -406,6 +509,7 @@ impl Kit {
             })
             .collect();
         keys.extend(self.lines.into_values());
+        keys.extend(self.records.into_iter().map(|(_, text)| text));
         let entries = |rows: Vec<String>| {
             rows.into_iter()
                 .map(|s| {
@@ -428,6 +532,11 @@ impl Kit {
             false
         });
     }
+}
+
+/// A kept record's key, its seat label left out.
+fn record(text: &str) -> Option<plates::KeyInput> {
+    plates::parse_record(1, after_seat_label(text).unwrap_or(text)).ok()
 }
 
 fn check_text(arg: &seatcheck::SeatCheckArg) -> String {
@@ -515,6 +624,7 @@ impl RestoreModel {
         }
         let records = kit.card.rows.len()
             + kit.lines.len()
+            + kit.records.len()
             + kit.checks.len()
             + kit.keys.values().map(|g| g.parts.rows.len()).sum::<usize>();
         if records > MAX_RECORDS {

@@ -2280,9 +2280,11 @@ fn restore_device_key_scan() {
         assert!(got.contains("0 added · 1 already entered"), "{got}");
     }
     // Its `seat key:` line: the wrong seat is refused and the record stays.
+    // (mr's reader refuses it: the path names seat 2.)
+    let wrong_seat = m.scan_public_records(&node, &seat_key_line(b, 3, 'C'));
     assert_eq!(
-        m.scan_public_records(&node, &seat_key_line(b, 3, 'C')),
-        Err(restore::the_seat_key_line_does_not(3))
+        wrong_seat,
+        Err("Unreadable public seat-key line.".to_owned())
     );
     assert_eq!(record_values(&m), [b]);
     let got = accepted(m.scan_public_records(&node, &seat_key_line(b, 2, 'F')));
