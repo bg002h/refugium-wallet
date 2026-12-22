@@ -137,3 +137,46 @@ fn kits_missing_plate_named() {
         ))
     );
 }
+
+#[test]
+fn kits_no_address_no_heir_page() {
+    let records = real_family();
+    let model = model_of(&records);
+    let node = synced(331_300);
+    let press = Press {
+        node: &node,
+        address: None,
+        release: true,
+    };
+    let dir = scratch("kits_no_address_no_heir_page");
+    let mut refused = Vec::new();
+    for i in 0..model.people().len() {
+        let name = model.people()[i].name.clone();
+        let kit = kit_of(&records, &model, i).expect("a kit");
+        match page_of(&records, &model, i, &kit, &press, &square) {
+            Ok(page) => {
+                page.save(&dir).expect("saved");
+            }
+            Err(NoPage::NoAddress(text)) => {
+                assert_eq!(
+                    text,
+                    format!(
+                        "{name}'s page needs the address to download this program, and this \
+                         version has none. The page cannot be made yet. Everything else on this \
+                         kit can go on."
+                    )
+                );
+                refused.push(name);
+            }
+            Err(e) => panic!("{name}: {e:?}"),
+        }
+    }
+    assert_eq!(refused, ["Fay", "Hal"]);
+    let files: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+    assert_eq!(files.len(), 6, "the other six pages, Bob's among them");
+    for f in files {
+        let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
+        assert!(!text.contains("<address>"), "{text}");
+        assert!(!text.contains("&lt;address&gt;"), "{text}");
+    }
+}
