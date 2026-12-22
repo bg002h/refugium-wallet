@@ -559,5 +559,49 @@ class WalletPageLineTests(unittest.TestCase):
         self.assertIn('d.wait(lambda: d.find(E18_RECEIVE_LINE), "E18\'s line on the wallet page")', src)
 
 
+class RepaintPane(journey.Pane):
+    """mr-sitting's terminal while it repaints: every frame clears the screen, draws the body and
+    ends with the key line on the bottom row. After the first Enter the helper repaints the same
+    screen `repaints` times (its step list changes), then shows the last screen."""
+
+    FOOTER = "Enter  Continue    Esc  All steps"
+    PROMPT = ["Seed passphrase choice recorded", "no passphrase: seed C has none", "press Enter to go on"]
+    LAST = ["Keep this screen open until the desktop shows the wallet"]
+
+    def __init__(self, repaints):
+        self.repaints = repaints
+        self.enters = 0
+        self.captures = []
+
+    def shot(self, body, footer):
+        return "\n".join(body + [""] * (6 - len(body)) + [footer]) + "\n"
+
+    def run(self, *args, **kwargs):
+        if args[0] == "list-panes":
+            return b"0\n"
+        if self.captures:
+            screen = self.captures.pop(0)
+        else:
+            screen = self.shot(self.LAST if self.enters else self.PROMPT, self.FOOTER)
+        alternate = "1\n" if args[0] == "display-message" else ""
+        return (alternate + screen).encode()
+
+    def keys(self, k):
+        self.enters += 1
+        if self.enters == 1:
+            whole = self.shot(self.PROMPT, self.FOOTER)
+            frame = [self.shot([], ""), self.shot(self.PROMPT[:1], ""), whole, whole]
+            self.captures = frame * self.repaints
+
+
+class RepaintTests(unittest.TestCase):
+    def test_rw_nightly_1222_a_repaint_is_not_a_new_screen(self):
+        """One prompt, one answer: a half-drawn frame of the answered screen is not a new screen."""
+        pane = RepaintPane(repaints=8)
+        walk = journey.Walk(pane, tempfile.mkdtemp())
+        self.assertEqual(walk.go(limit=30), "done")
+        self.assertEqual(pane.enters, 2, "one Enter for the prompt, one for the last screen")
+
+
 if __name__ == "__main__":
     unittest.main()

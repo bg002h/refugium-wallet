@@ -83,7 +83,22 @@ class Pane:
         time.sleep(0.12)
 
     def raw(self):
-        return self.run("capture-pane", "-p", "-J", "-t", "walk").decode()
+        """The screen between two frames. mr-sitting starts each frame by clearing the screen and
+        draws the key line, on the bottom row, last: on its (alternate) screen a blank bottom row,
+        or a screen still changing, is a half-drawn frame. Read as a new screen it gets the same
+        prompt answered again (rw nightly 12-22). After 2 s the screen is taken as it is."""
+        end = time.monotonic() + 2
+        before = None
+        while True:
+            alternate, _, screen = self.run(
+                "display-message", "-p", "-t", "walk", "#{alternate_on}", ";",
+                "capture-pane", "-p", "-J", "-t", "walk",
+            ).decode().partition("\n")
+            bottom = screen.removesuffix("\n").rpartition("\n")[2]
+            if alternate != "1" or (bottom.strip() and screen == before) or time.monotonic() >= end:
+                return screen
+            before = screen
+            time.sleep(0.02)
 
     def lines(self):
         """The visible screen without the step rail, borders and blank lines."""
