@@ -17,6 +17,7 @@ use refugium_view::kits::people::{Names, NamesNeed, Person, same_form};
 use refugium_view::kits::record::Role;
 use refugium_view::kits::states::State;
 use refugium_view::kits::{HasIt, KitsModel, OpenKits};
+use refugium_view::saveload::format::Record;
 use support::kits::*;
 
 fn names_of(m: &KitsModel) -> Vec<&str> {
@@ -472,5 +473,100 @@ fn kits_brought_after_check() {
         },
     ] {
         assert!(try_move(&mut m, &mv).is_err(), "{mv:?} after S4");
+    }
+}
+
+/// Seat 0's plate with another master fingerprint, or (`other_key`) another seat's key under
+/// seat 0's path and fingerprint.
+fn forged_plate(other_key: bool) -> String {
+    let card = |seat: usize| {
+        let strings = plates()[seat].clone();
+        let parts: Vec<&str> = strings.split_whitespace().collect();
+        mk_codec::decode(&parts).unwrap()
+    };
+    let mut forged = card(0);
+    if other_key {
+        let other = card(1).xpub;
+        forged.xpub.public_key = other.public_key;
+        forged.xpub.chain_code = other.chain_code;
+    } else {
+        forged.origin_fingerprint = Some([0xde, 0xad, 0xbe, 0xef].into());
+    }
+    mk_codec::encode(&forged).unwrap().join(" ")
+}
+
+/// The finished setup with seat 0's plate replaced by `plates_of_seat_0`.
+fn with_seat_0_plates(plates_of_seat_0: &[String]) -> Vec<Record> {
+    let first = plates()[0].clone();
+    let mut records = family_setup();
+    records.retain(|r| !(r.kind == PLATE && r.data == first.as_bytes()));
+    records.extend(plates_of_seat_0.iter().map(|p| record(PLATE, p.as_str())));
+    records
+}
+
+/// Each seat KP-03 names, with what it lacks: (seat, key, check).
+fn missing(records: &[Record]) -> Vec<(u8, bool, bool)> {
+    match KitsModel::open(records, seams(), None, false) {
+        Err(OpenKits::Missing(m)) => m.iter().map(|m| (m.seat, m.key, m.check)).collect(),
+        Err(e) => panic!("{e:?}"),
+        Ok(_) => Vec::new(),
+    }
+}
+
+#[test]
+fn kits_foreign_key_is_not_a_seats_key() {
+    let forged = forged_plate(false);
+    for plate in [forged.clone(), format!("@0={forged}")] {
+        let got = missing(&with_seat_0_plates(std::slice::from_ref(&plate)));
+        assert_eq!(got, [(0, true, false)], "{plate}");
+    }
+    let labelled = format!("@0={}", plates()[0]);
+    assert_eq!(missing(&with_seat_0_plates(&[labelled])), []);
+}
+
+#[test]
+fn kits_two_keys_for_one_seat_take_none() {
+    let good = plates()[0].clone();
+    let other = forged_plate(true);
+    for two in [
+        [good.clone(), other.clone()],
+        [other.clone(), good.clone()],
+        [format!("@0={good}"), format!("@0={other}")],
+    ] {
+        assert_eq!(missing(&with_seat_0_plates(&two)), [(0, true, false)]);
+    }
+    // One key held twice is one key.
+    let twice = [good.clone(), format!("@0={good}")];
+    assert_eq!(missing(&with_seat_0_plates(&twice)), []);
+}
+
+#[test]
+fn kits_check_number_of_another_set_or_value_is_missing() {
+    let records = family_setup();
+    let first = records.iter().position(|r| r.kind == SEAT_CHECK).unwrap();
+    let value = String::from_utf8(records[first].data.clone()).unwrap();
+    let (set, rest) = value.split_once(':').unwrap();
+    assert!(rest.starts_with("@0=sc:"), "{value}");
+    // One hex digit changed at `at` of the value.
+    let flipped = |at: usize| {
+        let mut v = value.clone();
+        let new = if &v[at..=at] == "0" { "1" } else { "0" };
+        v.replace_range(at..=at, new);
+        v
+    };
+    let other_set = format!(
+        "{}:{rest}",
+        if set.starts_with('0') { "1" } else { "0" }.repeat(8)
+    );
+    let no_set = rest.to_owned();
+    let key_half = flipped(value.find("sc:").unwrap() + 3);
+    let wallet_half = flipped(value.len() - 1);
+    for bad in [other_set, no_set, key_half, wallet_half] {
+        let mut records = records.clone();
+        records[first] = record(SEAT_CHECK, bad.as_str());
+        assert_eq!(missing(&records), [(0, false, true)], "{bad}");
+        // The right value beside it is enough.
+        records.push(record(SEAT_CHECK, value.as_str()));
+        assert_eq!(missing(&records), [], "{bad}");
     }
 }

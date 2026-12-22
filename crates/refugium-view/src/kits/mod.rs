@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use miniscript::bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
+use mr_codec::plates::Slot;
+use mr_codec::render::{SeatKey, seat_check_over, seat_key};
+use mr_codec::seatcheck;
 use mr_codec::sitting::kit_files::{self, CopyKind, From, KitKey, KitRequest, KitSeed, SeedHammer};
 use refugium_node::node::Tip;
 use refugium_words::kits as words;
@@ -732,10 +735,10 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     // Plates: the item's own, then the kit notes' recipes for the seats still without one.
     let slots =
         mr_codec::app::seat::slots(&mr_codec::app::common::seating_card(&decoded, network)).ok()?;
-    let mut keys = BTreeMap::new();
+    let mut found: BTreeMap<u8, Vec<Key>> = BTreeMap::new();
     for plate in &held.plates {
         if let Some((seat, key)) = key_of(plate, &card, &decoded, &slots, network) {
-            keys.entry(seat).or_insert(key);
+            found.entry(seat).or_default().push(key);
         }
     }
     let lines: Vec<String> = notes.lines().map(str::to_owned).collect();
@@ -755,21 +758,24 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
                 &slots,
                 network,
             ) {
-                keys.entry(seat).or_insert(key);
+                found.entry(seat).or_default().push(key);
             }
         }
     }
-
-    let checks = held
+    let keys = one_key_each(found);
+    let values: Vec<String> = held
         .seat_checks
         .iter()
         .cloned()
         .chain(crate::create::finish::seat_checks(&lines, &set))
-        .filter_map(|c| {
-            let (_, rest) = c.split_once(":@")?;
-            rest.split_once('=')?.0.parse().ok()
-        })
         .collect();
+    let checks = checked_seats(
+        &values,
+        decoded.set_id().as_bytes(),
+        &set,
+        letters.len(),
+        &keys,
+    );
 
     let mut wallets = Vec::new();
     for k in 0..decoded.shape_count() {
@@ -814,13 +820,76 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     })
 }
 
+/// The seats held one key: a seat given two different keys has none.
+fn one_key_each(found: BTreeMap<u8, Vec<Key>>) -> BTreeMap<u8, Key> {
+    found
+        .into_iter()
+        .filter_map(|(seat, held)| {
+            let mut held = held.into_iter();
+            let first = held.next()?;
+            let one = seat_key(&first.xpub);
+            held.all(|k| seat_key(&k.xpub) == one)
+                .then_some((seat, first))
+        })
+        .collect()
+}
+
+/// The seats a check number of this card's set answers for: the value is the check of the seat
+/// from the keys taken. While another seat has no key, only the value's key half can be worked
+/// out; a seat with no key has any value of this set.
+fn checked_seats(
+    values: &[String],
+    set_id: &[u8; 8],
+    set: &str,
+    seats: usize,
+    keys: &BTreeMap<u8, Key>,
+) -> BTreeSet<u8> {
+    let taken: Vec<Option<SeatKey>> = (0..seats)
+        .map(|i| {
+            let key = u8::try_from(i).ok().and_then(|i| keys.get(&i))?;
+            Some(seat_key(&key.xpub))
+        })
+        .collect();
+    let all = taken.iter().all(Option::is_some);
+    let filled: Vec<SeatKey> = taken
+        .iter()
+        .map(|k| k.unwrap_or(([0; 32], [0; 33])))
+        .collect();
+    values
+        .iter()
+        .filter_map(|v| seatcheck::parse(v).ok())
+        .filter(|v| {
+            let id = v.set_id.as_deref();
+            id.is_some_and(|id| !id.is_empty() && set.starts_with(id))
+        })
+        .filter_map(|v| {
+            let seat = u8::try_from(v.seat).ok()?;
+            let at = usize::from(seat);
+            let holds = match taken.get(at)? {
+                None => true,
+                Some(_) => {
+                    let want = seat_check_over(set_id, seat, &filled);
+                    !v.former
+                        && if all {
+                            v.check == want
+                        } else {
+                            seatcheck::key_half(&v.check) == seatcheck::key_half(&want)
+                        }
+                }
+            };
+            holds.then_some(seat)
+        })
+        .collect()
+}
+
 /// One held plate, record or `seat key:` line as its seat and key; `None` when it is not a key
-/// of this card.
+/// of this card: the seat is the card's, at the key's path, and no fingerprint the two give
+/// differs. Without a label the seat must be the only one the key can be.
 fn key_of(
     held: &str,
     card: &[String],
     decoded: &mr_codec::card::Card,
-    slots: &[mr_codec::plates::Slot],
+    slots: &[Slot],
     network: mr_codec::Network,
 ) -> Option<(u8, Key)> {
     let held = held.trim();
@@ -855,15 +924,22 @@ fn key_of(
     let parts: Vec<&str> = strings.iter().map(String::as_str).collect();
     let key = mk_codec::decode(&parts).ok()?;
     let fingerprint = key.origin_fingerprint;
-    let seat = label.or_else(|| {
-        let at = |s: &&mr_codec::plates::Slot| s.path == key.origin_path;
-        slots
-            .iter()
-            .filter(at)
-            .find(|s| s.fingerprint == fingerprint)
-            .or_else(|| slots.iter().find(at))
-            .map(|s| s.seat)
-    })?;
+    let fits: Vec<&Slot> = slots
+        .iter()
+        .filter(|s| label.is_none_or(|l| l == s.seat))
+        .filter(|s| s.path == key.origin_path)
+        .filter(|s| s.fingerprint.zip(fingerprint).is_none_or(|(a, b)| a == b))
+        .collect();
+    // A slot declaring the key's own fingerprint is taken before one declaring none.
+    let exact: Vec<&Slot> = fits
+        .iter()
+        .copied()
+        .filter(|s| s.fingerprint.is_some() && s.fingerprint == fingerprint)
+        .collect();
+    let seat = match (exact.as_slice(), fits.as_slice()) {
+        ([s], _) | ([], [s]) => s.seat,
+        _ => return None,
+    };
     Some((
         seat,
         Key {
