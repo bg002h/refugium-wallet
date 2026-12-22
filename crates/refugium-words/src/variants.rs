@@ -746,6 +746,7 @@ pub fn moved_into_these_coins_open_to(
     )
 }
 
+pub const MR_SITTING_IS_OLDER_THAN_THE_FINALIZER: &str = "The mr-sitting on this computer is older than its mr-finalize-sitting and cannot run this approval. No seed was made. Install the two programs again, both from the same day, and start this sitting again with the same approval.";
 // The format string of an `eprintln!` of refugium-view `bin/mr-finalize-sitting.rs` (B-18).
 pub fn finalizer_worker_failed() {
     eprintln!("Finalizer worker failed.");

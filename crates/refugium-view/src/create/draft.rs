@@ -398,6 +398,10 @@ impl CreateModel {
             return false;
         }
         fresh.current = self.current;
+        // Leaving Start answers the far-date note with "keep": nothing was typed.
+        if self.heir_date == super::heir_date::DateAnswer::Keep {
+            fresh.heir_date = self.heir_date;
+        }
         fresh.to_draft() == self.to_draft()
     }
 
