@@ -6274,9 +6274,13 @@ gives them), on wallet N:
   (MD23-17), whose input size Core takes from the descriptor's maximum satisfaction;
 - `outputs`: `[{<Pay to>: <Amount>}]`; with "Send everything", Amount is the inputs'
   sum;
-- `locktime`: the after() height when every From member's descriptor is the owner-heir template
-  `wsh(or_d(pk(<owner>),and_v(v:pkh(<heir>),after(<h>))))` with the same <h>, <h> is at most the tip's height and below
-  500000000; otherwise 0 (MD23-14, amended 2026-12-14 by D9);
+- `locktime`: the height <h> of the heir's path, when every From member's descriptor has an heir's path with the same
+  <h> and <h> is at most the tip's height; otherwise 0 (MD23-14, amended 2026-12-14 by D9 and 2026-12-21 by
+  FIX_heir_payment_1221). A descriptor has an **heir's path** when all of this holds: it has a path that spends at any
+  time; every absolute lock it holds is the same one height, below 500000000; and one key alone spends once that height is
+  reached, a key that signs in no path that spends at any time. The wallets of the presets owner-heir, 2of3-heir and
+  3of5-2heirs have one. A card with two dates, with a group of heirs, with a wait on the heir's path, or with a
+  co-signer's own key after the date has none;
 - `options`: `{"add_inputs": false, "changeAddress": <change address>, "fee_rate":
   <Fee rate>, "replaceable": true}`, plus `"subtractFeeFromOutputs": [0]` with "Send
   everything";
@@ -6303,8 +6307,8 @@ listunspent with an error: HTTP 200."). (Codex audit 2026-12-05 rwb-2.)
 **Review.** From the result and `decodepsbt`: each output's address and amount, the
 change output (at `changepos`; none when it is -1) marked "Change, back to this
 setup", the fee (the result's `fee`) and the fee rate it pays: the fee divided by the virtual size of the transaction signed
-by its smallest path that spends at any time (each input's `listunspent` `desc`, planned by the miniscript library
-with every key and no timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
+by its smallest path that can sign at the `locktime`: one that spends at any time or, when the `locktime` is a lock height, the heir's path (each input's `listunspent` `desc`, planned by the miniscript library
+with every key and, when the `locktime` is a lock height, that height, no other timelock, 72-byte signatures, the witness script counted; virtual size = weight ÷ 4 rounded
 up, the weight being the unsigned transaction's weight read from the result's `psbt` bytes (not `decodepsbt`'s
 `tx.weight`) + 2 + each input's witness), in thousandths of a sat/vB rounded
 down: "Fee: <fee> sBTC (<rate> sat/vB)". When the From member's label has more than one part that ends ` any time`,
@@ -6322,6 +6326,13 @@ time: <each part of the From member's label that ends ` any time`, verbatim, joi
 whose lock at block <h> is reached. Refugium Wallet cannot sign or broadcast in this version." (<h> with thousands
 separators: "block 33,000"). The slot is filled exactly as the locktime-0 text's slot is (SPEC_screens_plan.md E17: the
 role words, "Owner").
+
+When the `locktime` is a lock height, the PSBT has a change output, and the wallet the change goes to has an heir's path
+whose height <H> is above the tip, the Review shows one more line, after the fee line and its warning and before "Not
+signed": "If you are the heir whose lock at block <h> is reached: you cannot spend the change, <amount> sBTC, alone before block <H>, estimated between <date> and <date>. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick "Send everything from this wallet" and build again." <h> is the `locktime`: it names the heir, since a 3of5-2heirs wallet has a second heir, with a waiting time, for whom neither <H> nor the remedy is true. <amount> is the change output's, <h> and <H> have thousands separators, and the dates are those every height ahead of the tip has. Refugium
+Wallet cannot know who will sign, so the line begins "If you are the heir whose lock". It adds no button: Pay to may be a payee's
+address. When <H> is reached (the change goes back to the From wallet), when there is no change, and at `locktime` 0
+there is no line. "Send everything" covers the From wallet only: coins in other wallets and epochs are not moved.
 
 **Save.** "Save unsigned PSBT…" opens a save dialog, default name `unsigned.psbt`,
 asks before replacing a file, and writes the PSBT's bytes (the result's base64
@@ -6535,7 +6546,9 @@ since `mr` reads its secret lines from stdin.**
   time (`locktime` 0, Core's default sequence) [§12.3]; (b) also `after()` and
   `older()` paths, which need the locktime or sequence set per path. **Recommend (a)**
   this round. Amended 2026-12-14 (D9, Brian 2026-12-13: heir restore is GUI and signing device only): (b) for the owner-heir template
-  once its lock is reached; other `after()` and `older()` paths stay (a).
+  once its lock is reached; other `after()` and `older()` paths stay (a). Amended 2026-12-21
+  (FIX_heir_payment_1221): (b) for every heir's path as §12.3's `locktime` defines it; every `older()` path stays (a)
+  (`rw-send-rest-path`).
 - **MD23-15 Where change goes.** (a) Member (0, 0)'s change chain at its first unused
   index, checked by mr and Core [§12.3]; (b) the spent member's own change chain.
   **Recommend (a)**: mr's closing checklist asks that change go to the current epoch
