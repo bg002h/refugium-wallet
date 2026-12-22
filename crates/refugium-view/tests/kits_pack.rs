@@ -11,7 +11,7 @@ use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::pack::{PackRefusal, Packing, Screen, Unmet};
 use refugium_view::kits::people::Names;
-use refugium_view::kits::record::{Form, GivenWord, Pack, SeedEntry};
+use refugium_view::kits::record::{Form, GivenWord, Pack, Role, SeedEntry};
 use refugium_view::kits::states::State;
 use refugium_view::saveload::format::Record;
 
@@ -361,6 +361,8 @@ fn kits_person_has_it() {
         },
     );
     assert_eq!(m.state(bob), Some(State::Given));
+    let row = m.state(bob).unwrap().word(Role::CoSigner);
+    assert_eq!(row, "given", "never handed over");
     let given = m.person_state(bob).unwrap().given.clone().unwrap();
     assert_eq!(given.word, GivenWord::Holder);
     assert!(m.kit_seeds(bob).is_empty());
