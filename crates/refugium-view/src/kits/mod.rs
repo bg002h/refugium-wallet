@@ -17,8 +17,7 @@ use refugium_words::kits as words;
 use crate::balance::receive::RealAddressApi;
 use crate::saveload::file::{Clock, Random};
 use crate::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_KITS, KIND_PLATE, KIND_SEAT_CHECK,
-    Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_KITS, Record,
 };
 
 pub mod check;
@@ -780,7 +779,8 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     let card: Vec<String> = text_of(records, KIND_CARD_TEXT)
         .next()?
         .lines()
-        .map(str::to_owned)
+        .map(code_form)
+        .filter(|l| !l.is_empty())
         .collect();
     let decoded = mr_codec::app::common::read_card(&card, network).ok()?;
     let set = decoded.set_id().to_hex();
@@ -791,16 +791,19 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         .map(|&l| mr_codec::header::letter_char(l))
         .collect();
 
+    // The entries as Restore reads them: its Check accepts forms the file keeps as typed.
+    let mut entries = crate::restore::RestoreModel::new();
+    if !entries.from_setup(records) {
+        return None;
+    }
     let mut held = crate::restore::HeldInputs {
         card: card.clone(),
         digest: text_of(records, KIND_CARD_DIGEST)
             .next()
             .unwrap_or(&digest)
             .to_owned(),
-        plates: text_of(records, KIND_PLATE).map(str::to_owned).collect(),
-        seat_checks: text_of(records, KIND_SEAT_CHECK)
-            .map(str::to_owned)
-            .collect(),
+        plates: plate_entries(&entries.plate_values(), &card, network),
+        seat_checks: Vec::new(),
         born: None,
     };
     let notes: String = text_of(records, KIND_KIT_NOTES)
@@ -810,12 +813,12 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     let slots =
         mr_codec::app::seat::slots(&mr_codec::app::common::seating_card(&decoded, network)).ok()?;
     let lines: Vec<String> = notes.lines().map(str::to_owned).collect();
-    let values: Vec<String> = held
-        .seat_checks
-        .iter()
-        .cloned()
-        .chain(crate::create::finish::seat_checks(&lines, &set))
-        .collect();
+    let mut values = entries.seat_check_values();
+    values.extend(
+        crate::create::finish::seat_checks(&lines, &set)
+            .iter()
+            .filter_map(|v| seatcheck::parse(v).ok()),
+    );
     let halves = key_halves(&values, &set);
     let mut found: BTreeMap<u8, Vec<Key>> = BTreeMap::new();
     for plate in &held.plates {
@@ -896,17 +899,21 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     })
 }
 
+/// Whether a check number can be of this card's set. One typed without the set id can: the
+/// value's hash covers the set id, so a value of another set matches nothing.
+fn of_set(v: &seatcheck::SeatCheckArg, set: &str) -> bool {
+    v.set_id
+        .as_deref()
+        .is_none_or(|id| !id.is_empty() && set.starts_with(id))
+}
+
 /// The key half of each check number of this card's set, with its seat. A value under an old
 /// tag (`former`) seats nothing.
-fn key_halves(values: &[String], set: &str) -> Vec<(u8, String)> {
+fn key_halves(values: &[seatcheck::SeatCheckArg], set: &str) -> Vec<(u8, String)> {
     values
         .iter()
-        .filter_map(|v| seatcheck::parse(v).ok())
         .filter(|v| !v.former)
-        .filter(|v| {
-            let id = v.set_id.as_deref();
-            id.is_some_and(|id| !id.is_empty() && set.starts_with(id))
-        })
+        .filter(|v| of_set(v, set))
         .filter_map(|v| {
             Some((
                 u8::try_from(v.seat).ok()?,
@@ -934,7 +941,7 @@ fn one_key_each(found: BTreeMap<u8, Vec<Key>>) -> BTreeMap<u8, Key> {
 /// from the keys taken. While another seat has no key, only the value's key half can be worked
 /// out; a seat with no key has any value of this set.
 fn checked_seats(
-    values: &[String],
+    values: &[seatcheck::SeatCheckArg],
     set_id: &[u8; 8],
     set: &str,
     seats: usize,
@@ -953,11 +960,7 @@ fn checked_seats(
         .collect();
     values
         .iter()
-        .filter_map(|v| seatcheck::parse(v).ok())
-        .filter(|v| {
-            let id = v.set_id.as_deref();
-            id.is_some_and(|id| !id.is_empty() && set.starts_with(id))
-        })
+        .filter(|v| of_set(v, set))
         .filter_map(|v| {
             let seat = u8::try_from(v.seat).ok()?;
             let at = usize::from(seat);
@@ -976,6 +979,32 @@ fn checked_seats(
             holds.then_some(seat)
         })
         .collect()
+}
+
+/// A code as the plans, the pages and the endings hold it: small letters, no space or hyphen.
+fn code_form(s: &str) -> String {
+    mr_codec::codex32::strip_separators(s).to_ascii_lowercase()
+}
+
+/// Restore's key entries, each key one value with its label kept: mr joins a plate typed in
+/// groups or string by string, as Restore's Check does. A value mr refuses stays as it is.
+fn plate_entries(values: &[String], card: &[String], network: mr_codec::Network) -> Vec<String> {
+    let (lines, keys): (Vec<String>, Vec<String>) = values
+        .iter()
+        .cloned()
+        .partition(|v| v.starts_with(mr_codec::seatkey::PREFIX));
+    let mut out = match mr_codec::api::record_plates(card.to_vec(), keys.clone(), network) {
+        Ok(one_each) => one_each,
+        Err(_) => keys
+            .into_iter()
+            .flat_map(|v| {
+                mr_codec::api::record_plates(card.to_vec(), vec![v.clone()], network)
+                    .unwrap_or_else(|_| vec![v])
+            })
+            .collect(),
+    };
+    out.extend(lines);
+    out
 }
 
 /// One held plate, record or `seat key:` line as its seat and key; `None` when it is not a key
@@ -1017,7 +1046,7 @@ fn key_of(
     };
     let strings: Vec<String> = strings
         .into_iter()
-        .map(|s| s.rsplit('=').next().unwrap_or_default().to_owned())
+        .map(|s| code_form(s.rsplit('=').next().unwrap_or_default()))
         .collect();
     let parts: Vec<&str> = strings.iter().map(String::as_str).collect();
     let key = mk_codec::decode(&parts).ok()?;

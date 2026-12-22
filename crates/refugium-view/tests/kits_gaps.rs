@@ -170,6 +170,20 @@ fn kits_unlabelled_key_by_check_number() {
     for i in 0..3 {
         assert_eq!(m.cards(i), n.cards(i));
     }
+    // As Restore's Check takes them: the plates in capitals, the check numbers without the
+    // set id. Each key is cleaned before it is seated, and the same seats come out.
+    let typed = h.checks.clone();
+    for c in &mut h.checks {
+        let (set, rest) = c.split_once(':').unwrap();
+        assert!(set.len() == 16 && rest.starts_with('@'), "{c}");
+        *c = rest.to_owned();
+    }
+    h.plates = first.iter().map(|p| p.to_uppercase()).collect();
+    let t = open(&h).unwrap_or_else(|e| panic!("{e:?}"));
+    for i in 0..3 {
+        assert_eq!(m.cards(i), t.cards(i));
+    }
+    h.checks = typed;
     // One check number short: its key is seated by nothing, not by what is left over.
     h.plates = first;
     h.checks.remove(1);

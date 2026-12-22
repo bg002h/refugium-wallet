@@ -561,7 +561,11 @@ fn kits_check_number_of_another_set_or_value_is_missing() {
     let no_set = rest.to_owned();
     let key_half = flipped(value.find("sc:").unwrap() + 3);
     let wallet_half = flipped(value.len() - 1);
-    for bad in [other_set, no_set, key_half, wallet_half] {
+    // The value holds the set id in its hash: Restore's Check takes it without the prefix.
+    let mut bare = records.clone();
+    bare[first] = record(SEAT_CHECK, no_set.as_str());
+    assert_eq!(missing(&bare), []);
+    for bad in [other_set, key_half, wallet_half] {
         let mut records = records.clone();
         records[first] = record(SEAT_CHECK, bad.as_str());
         assert_eq!(missing(&records), [(0, false, true)], "{bad}");
@@ -569,4 +573,51 @@ fn kits_check_number_of_another_set_or_value_is_missing() {
         records.push(record(SEAT_CHECK, value.as_str()));
         assert_eq!(missing(&records), [], "{bad}");
     }
+}
+
+/// Every form Restore's Check takes opens the page, on the same codes: the endings read from
+/// good steel are found.
+#[test]
+fn kits_restore_forms_hold_the_same_codes() {
+    let fours = |s: &str, sep: &str| {
+        let parts: Vec<&str> = (0..s.len())
+            .step_by(4)
+            .map(|i| &s[i..(i + 4).min(s.len())])
+            .collect();
+        parts.join(sep)
+    };
+    let plain = family_model();
+    let bob = who(&plain, "bob");
+    let cards = plain.cards(bob);
+    type Form<'a> = &'a dyn Fn(&str) -> String;
+    let forms: [(&str, Form); 4] = [
+        ("capitals", &|s| s.to_uppercase()),
+        ("groups", &|s| fours(s, " ")),
+        ("capitals in groups", &|s| fours(&s.to_uppercase(), " ")),
+        ("hyphens", &|s| fours(s, "-")),
+    ];
+    for (name, form) in forms {
+        let mut records = family_setup();
+        for r in &mut records {
+            let text = String::from_utf8(r.data.clone()).unwrap();
+            let codes: Vec<String> = text.split([' ', '\n']).map(form).collect();
+            if r.kind == CARD_TEXT || r.kind == PLATE {
+                r.data = codes.join("\n").into_bytes();
+            } else if r.kind == SEAT_CHECK {
+                r.data = format!("`--seat-check {text}`").into_bytes();
+            }
+        }
+        assert_eq!(missing(&records), [], "{name}");
+        assert_eq!(model_of(&records).cards(bob), cards, "{name}");
+    }
+    // One code of a plate in each entry.
+    let mut records = family_setup();
+    let codes: Vec<Record> = plates()
+        .iter()
+        .flat_map(|p| p.split(' ').map(|c| record(PLATE, c)).collect::<Vec<_>>())
+        .collect();
+    records.retain(|r| r.kind != PLATE);
+    records.extend(codes);
+    assert_eq!(missing(&records), []);
+    assert_eq!(model_of(&records).cards(bob), cards);
 }
