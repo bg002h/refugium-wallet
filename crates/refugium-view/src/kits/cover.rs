@@ -69,6 +69,8 @@ impl WalletFacts {
 pub(super) struct Facts<'a> {
     pub(super) wallets: Vec<WalletFacts>,
     pub(super) people: &'a [Person],
+    /// The creator as `mr`'s notes name them.
+    pub(super) creator: String,
 }
 
 impl Facts<'_> {
@@ -97,8 +99,7 @@ impl Facts<'_> {
         self.people
             .iter()
             .find(|p| p.role == Role::Owner)
-            .map(|p| p.name.clone())
-            .unwrap_or_default()
+            .map_or_else(|| self.creator.clone(), |p| p.name.clone())
     }
 
     /// Every co-signer but `me`, seats rising.
@@ -304,7 +305,14 @@ fn own_line(
     plates.sort();
     plates.dedup();
 
-    let others: Vec<Vec<String>> = rests.iter().map(|r| facts.names(r)).collect();
+    // By name: one person can hold several of the other seats.
+    let mut others: Vec<Vec<String>> = Vec::new();
+    for names in rests.iter().map(|r| facts.names(r)) {
+        if !others.iter().any(|o| o.iter().all(|n| names.contains(n))) {
+            others.retain(|o| !names.iter().all(|n| o.contains(n)));
+            others.push(names);
+        }
+    }
     let together = if alone {
         None
     } else {
@@ -452,7 +460,7 @@ fn alternatives(plates: &[BTreeSet<usize>]) -> (bool, String) {
     match plates {
         [one] => (one.len() > 1, numbers(one)),
         many => (
-            false,
+            many.iter().all(|p| p.len() > 1),
             or_list(&many.iter().map(numbers).collect::<Vec<_>>()),
         ),
     }
@@ -483,7 +491,6 @@ fn needs(facts: &Facts<'_>, lines: &[&Line]) -> String {
             continue;
         };
         let differ = mine.iter().any(|l| l.plates != first.plates);
-        let either = mine.iter().any(|l| l.plates.len() > 1);
         let one = if differ {
             let all: BTreeSet<usize> = mine
                 .iter()
@@ -495,8 +502,6 @@ fn needs(facts: &Facts<'_>, lines: &[&Line]) -> String {
                 words::NEEDS.replace("<n>", &n),
                 words::AS_ITS_LINES_SAY
             )
-        } else if either {
-            words::NEEDS.replace("<n>", &alternatives(&first.plates).1)
         } else {
             let (plural, n) = alternatives(&first.plates);
             if plural {
@@ -983,12 +988,12 @@ pub(super) fn box_cover(facts: &Facts<'_>, answers: &BTreeMap<u8, InBox>) -> Vec
     } else {
         words::BOX_CANNOT.replace("<names>", &and_list(&absent))
     };
-    let holders: Vec<String> = facts
-        .people
-        .iter()
-        .filter(|p| p.role != Role::Owner)
-        .map(|p| p.name.clone())
-        .collect();
+    let mut holders: Vec<String> = Vec::new();
+    for p in facts.people.iter().filter(|p| p.role != Role::Owner) {
+        if !holders.contains(&p.name) {
+            holders.push(p.name.clone());
+        }
+    }
     let mut out = vec![what, can];
     if !holders.is_empty() {
         out.push(words::BOX_KITS.replace("<names>", &and_list(&holders)));

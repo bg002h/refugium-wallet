@@ -150,10 +150,39 @@ fn check_values(records: &[Record], set: &str) -> Vec<SeatCheckArg> {
     values
 }
 
+/// Person `i` with every seed their name holds, and the places of those entries: one name is one
+/// person (ruling 85), also where `mr`'s notes give a name one kit for each of two parts.
+fn one_name(people: &[Person], i: usize) -> Option<(Person, Vec<usize>)> {
+    let mut person = people.get(i)?.clone();
+    let form = people::same_form(&person.name);
+    let at: Vec<usize> = (0..people.len())
+        .filter(|&j| people::same_form(&people[j].name) == form)
+        .collect();
+    for &j in at.iter().filter(|&&j| j != i) {
+        let other = &people[j];
+        person.seeds.extend(other.seeds.iter().cloned());
+        if other.role == Role::Owner || person.role == Role::Heir && other.role == Role::CoSigner {
+            person.role = other.role;
+        }
+    }
+    person.seeds.sort_by_key(super::people::Seed::seat);
+    Some((person, at))
+}
+
+/// The creator as `mr`'s notes name them, for a creator who holds no seed.
+fn creator(records: &[Record]) -> String {
+    super::text_of(records, KIND_KIT_NOTES)
+        .flat_map(str::lines)
+        .find_map(|l| l.strip_prefix("kit ")?.strip_suffix(" (creator):"))
+        .unwrap_or_default()
+        .to_owned()
+}
+
 /// The kit of person `i`.
 pub fn kit_of(records: &[Record], model: &KitsModel, i: usize) -> Option<Kit> {
-    let person = model.people().get(i)?;
+    let (person, _) = one_name(model.people(), i)?;
     let cards = model.cards(i);
+    let mine = person.seats();
     on_stack(|| {
         let read = super::read_item(records, &NodeView::default())?;
         let set_id = mr_codec::app::common::read_card(&read.card, read.network)
@@ -200,6 +229,7 @@ pub fn kit_of(records: &[Record], model: &KitsModel, i: usize) -> Option<Kit> {
             keys: cards
                 .iter()
                 .filter_map(|c| Some((c.seat?, c.strings.clone())))
+                .filter(|(seat, _)| !mine.contains(seat))
                 .collect(),
             own,
             checks,
@@ -565,7 +595,7 @@ fn unwritten_texts(facts: &Facts<'_>, person: &Person) -> Vec<String> {
 /// KP-54 as the person's page shows it from the first opening, before anything is cut. With no
 /// synced node the block is epoch 0's and the months are left out.
 pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeView) -> Vec<String> {
-    let Some(person) = model.people().get(i) else {
+    let Some((person, _)) = one_name(model.people(), i) else {
         return Vec::new();
     };
     on_stack(|| {
@@ -573,8 +603,9 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
         let facts = Facts {
             wallets: seen.wallets,
             people: model.people(),
+            creator: creator(records),
         };
-        Some(unwritten_texts(&facts, person))
+        Some(unwritten_texts(&facts, &person))
     })
     .unwrap_or_default()
 }
@@ -841,6 +872,7 @@ fn parts(
     let facts = Facts {
         wallets: seen.wallets.clone(),
         people,
+        creator: creator(records),
     };
     let unwritten = unwritten_texts(&facts, person);
     if !unwritten.is_empty() {
@@ -909,25 +941,26 @@ pub fn page_of(
     if press.node.tip.is_none() {
         return Err(waits());
     }
-    let person = model.people().get(i).ok_or_else(waits)?;
-    let state = model.person_state(i).ok_or_else(waits)?;
+    let (person, at) = one_name(model.people(), i).ok_or_else(waits)?;
+    let person = &person;
+    let states: Vec<_> = at.iter().filter_map(|&j| model.person_state(j)).collect();
     let day = day_of(&model.today());
     let holder = Holder {
         person,
-        cards: model.cards(i).len(),
-        brought: state
-            .wheres
+        cards: kit.keys.len() + 1,
+        brought: states
             .iter()
+            .flat_map(|s| &s.wheres)
             .filter(|(_, w)| **w == Where::Person)
             .map(|(s, _)| *s)
             .collect(),
-        passphrase: state
-            .seeds
+        passphrase: states
             .iter()
+            .flat_map(|s| &s.seeds)
             .filter(|s| s.passphrase)
             .map(|s| s.seat)
             .collect(),
-        arranged: state.arranged.is_some(),
+        arranged: states.iter().any(|s| s.arranged.is_some()),
         day,
         address: press.address.unwrap_or(ADDRESS_PLACE).to_owned(),
         no_notes: kit_block(records, &person.name).is_none(),
@@ -1027,6 +1060,7 @@ pub fn box_page(
         let facts = Facts {
             wallets: seen.wallets,
             people,
+            creator: creator(records),
         };
         Some(cover::box_cover(&facts, answers))
     })
@@ -1039,8 +1073,9 @@ pub fn box_page(
                 Some(InBox::No { card: false }) | None
             )
         });
-        if absent && person.role != Role::Owner {
-            said.push(words::KP_13.replace("<name>", &person.name));
+        let text = words::KP_13.replace("<name>", &person.name);
+        if absent && person.role != Role::Owner && !said.contains(&text) {
+            said.push(text);
         }
     }
     let mut html = String::from(HEAD);

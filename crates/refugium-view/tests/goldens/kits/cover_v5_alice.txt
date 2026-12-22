@@ -1,0 +1,10 @@
+ALICE'S KIT. 2 seed plates and 1 card, for the wallet Solo with heir. Made by Alice on 20 December 2026.
+This Refugium has one card for all its wallets. Anyone who has this kit can see all of them.
+WHAT YOU CAN DO. See the money. Get a new receiving address. Spend from Solo with heir alone (plate 1).
+PLATES 1 (SEED O) AND 1b (SEED H) ARE YOUR SECRETS. Anyone who has one of them can sign as you. Never photograph them. Never type them into a phone, a website or a computer that goes online. Refugium Wallet will never ask for them. If a program or website does, it is a fake: stop.
+THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.
+TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need any of your seed plates.
+TO SPEND. Put the seeds into signing devices: Solo with heir needs plate 1. If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow "to put a seed on a signer" in the notes behind this page. Never type the ms1 line into the device.
+IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.
+IF A PLATE IS LOST OR STOLEN. Tell Alice today.
+Ask Alice before you treat plates 1 and 1b as the only plates of their seeds.

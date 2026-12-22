@@ -114,9 +114,11 @@ fn page_leg() {
     let runs: Vec<String> = "OEFCJLBH"
         .bytes()
         .flat_map(|letter| {
-            let seed = mr_codec::corpus_m10a::test_words(letter, "m13a");
+            // The corpus takes the letter's number: A is 0.
+            let seed = mr_codec::corpus_m10a::test_words(letter - b'A', "m13a");
             let words: Vec<&str> = seed.split_whitespace().collect();
             assert_eq!(words.len(), 24);
+            assert!(letter != b'O' || seed.starts_with("toddler away firm "));
             words.windows(3).map(|w| w.join(" ")).collect::<Vec<_>>()
         })
         .collect();
