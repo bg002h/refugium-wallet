@@ -747,6 +747,8 @@ class Man:
     def __init__(self, d):
         self.d = d
         self.ui_dir = d["ui"]["dir"].rstrip("/")
+        self.yours = "%s/%s/" % (self.ui_dir, d["ui"]["yours_dir"].rstrip("/"))
+        self.guards = set("RoundBridge." + g for g in d["funds"]["guard_callbacks"])
         self.funds_files = set(self.ui_dir + "/" + f for f in d["funds"]["files"])
         self.entries = [(glob_re(e["glob"]), e["zone"], e.get("kind")) for e in d["zone"]]
         self.crates = d["crates"]
@@ -1056,6 +1058,9 @@ def extract(ctx, path, kind):
             if re.search(r"(?<![\w-])" + re.escape(m.group(1)) + r"(?![\w-])", bt):
                 blocks.append(fold(clean[m.start():block_end(mask, m.end() - 1)]))
         tokens = [m.group(0) for m in BRIDGE_TOKEN.finditer(clean) if m.group(0) != "ShellBridge.navigate"]
+        if path.startswith(ctx.man.yours):
+            # the wallet's typing guards come with a field; on a screen of yours they are no wallet data
+            tokens = [t for t in tokens if t not in ctx.man.guards]
         return [sorted(blocks), sorted(tokens)]
     if kind == "router":
         out = []
@@ -1121,6 +1126,15 @@ def value_for(top, commit, path, kind):
     return file_value(ctx.blob(path))
 
 
+# letters nobody sees (Unicode default-ignorable letters)
+UNSEEN = "\u115f\u1160\u3164\uffa0"
+
+
+def says(reason):
+    """Whether a reason holds a letter or a digit that shows."""
+    return isinstance(reason, str) and any(c.isalnum() and c not in UNSEEN for c in reason)
+
+
 def read_json_file(top, commit, path, what):
     b = blob(top, commit, path)
     if b is None:
@@ -1174,15 +1188,12 @@ def run_check(top, base, head):
         warned_files += 1 if found else 0
         for f in found:
             mine = [r for r in records if r.get("path") == f.path and r.get("kind") == f.kind]
-
-            def reason(r):
-                return r["reason"].strip() if isinstance(r.get("reason"), str) else ""
-            if any(reason(r) and r.get("after") == f.value for r in mine):
+            if any(says(r.get("reason")) and r.get("after") == f.value for r in mine):
                 continue
             problems.append("WARNED %s (%s): changed without an override" % (f.path, f.kind))
     changed = set(paths)
     for r in records:
-        if isinstance(r.get("path"), str) and r["path"] in changed and not (isinstance(r.get("reason"), str) and r["reason"].strip()):
+        if isinstance(r.get("path"), str) and r["path"] in changed and not says(r.get("reason")):
             problems.append("REASON %s (%s): the override has no reason" % (r.get("id", ""), r["path"]))
     if problems:
         return 1, problems + ["zone check: FAIL (%d problems)" % len(problems)]
