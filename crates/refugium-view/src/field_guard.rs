@@ -108,14 +108,22 @@ pub fn check_length(text: &str, class: FieldClass) -> Result<(), TooLong> {
     }
 }
 
-/// Why a text was refused: the seed rule.
+/// Why a text was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SeedRefused;
+pub enum Refused {
+    /// The seed rule.
+    Seed,
+    /// RS-04: the text holds a private key.
+    PrivateKey,
+}
 
-impl SeedRefused {
+impl Refused {
     /// The rule's text.
     pub fn text(self) -> &'static str {
-        SEED_RULE_TEXT
+        match self {
+            Refused::Seed => SEED_RULE_TEXT,
+            Refused::PrivateKey => "",
+        }
     }
 }
 
@@ -137,7 +145,7 @@ fn has_ms1_prefix(token: &str) -> bool {
 
 /// The seed rule on a field's whole text: `Err` when it holds a run of
 /// [`SEED_RUN`] or more English list words, or a token beginning `ms1`.
-pub fn check(text: &str) -> Result<(), SeedRefused> {
+pub fn check(text: &str) -> Result<(), Refused> {
     let mut run = 0;
     let mut after_number = false;
     for piece in text.split_whitespace() {
@@ -157,12 +165,12 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
                 continue;
             }
             if has_ms1_prefix(token) {
-                return Err(SeedRefused);
+                return Err(Refused::Seed);
             }
             if is_list_word(token) {
                 run += 1;
                 if run >= SEED_RUN {
-                    return Err(SeedRefused);
+                    return Err(Refused::Seed);
                 }
             } else {
                 run = 0;
@@ -181,13 +189,13 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
 /// No public record takes any of these forms (a card digest is 16 hex
 /// digits). Other fields keep [`check`] alone: a txid or block hash is 64 hex
 /// digits and a height is digits.
-pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), SeedRefused> {
+pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), Refused> {
     check(text)?;
     if text.split_whitespace().any(is_seedqr_piece)
         || text.chars().any(|c| c.is_control() && !is_rule_space(c))
         || (at_enter && only_list_words(text))
     {
-        return Err(SeedRefused);
+        return Err(Refused::Seed);
     }
     Ok(())
 }

@@ -215,6 +215,13 @@ pub struct RestoreModel {
     catch_up_done: bool,
 }
 
+impl RestoreModel {
+    /// RS-05, when the item loaded last had a private key in a field.
+    pub fn saved_key_notice(&self) -> Option<&'static str> {
+        None
+    }
+}
+
 /// The inputs of steps 2 to 4 the holder had when Create's finish took the fields over.
 #[derive(Debug, Default)]
 struct Parked {

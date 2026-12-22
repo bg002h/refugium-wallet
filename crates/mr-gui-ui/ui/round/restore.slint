@@ -55,6 +55,8 @@ export global RestoreBridge {
     // note (a refusal, T-EN-05) says why it watches nothing; Create's screen shows both.
     in property <bool> finish-shown;
     in property <string> finish-note;
+    // RS-05: the item opened had a private key in a field.
+    in property <string> saved-key-notice;
     // The texts (refugium-view's `restore::texts`).
     in property <string> card-label;
     in property <string> digest-label;

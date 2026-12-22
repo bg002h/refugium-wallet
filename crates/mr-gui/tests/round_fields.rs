@@ -123,3 +123,40 @@ fn panel_widget_copy_all_to_clipboard() {
         Some("set id: c28a084c0fcb06a1\nwarning: w\nmr: no --keys")
     );
 }
+
+#[test]
+fn gui_private_key_refusal() {
+    use crate::restore_behaviour::{HeldClip, RS_04, cx1205_paste_app, script};
+    use mr_gui::round_fields::{guard, guard_public_record};
+    use refugium_view::field_guard::FieldClass;
+
+    let key = format!("[9a6a2580/270028h/1h/1h]{}", common::keys::tprv());
+    for public in [false, true] {
+        let clip = HeldClip::default();
+        *clip.text.borrow_mut() = Some(key.clone());
+        let r = if public {
+            guard_public_record(&key, FieldClass::Block, false, &clip)
+        } else {
+            guard(&key, FieldClass::Line, &clip)
+        };
+        assert!(!r.accepted, "public {public}: accepted");
+        assert!(r.text.is_empty(), "public {public}: the text");
+        assert!(r.message == RS_04, "public {public}: RS-04 alone");
+        assert!(r.latch, "public {public}: latch");
+        assert!(
+            clip.text.borrow().is_none(),
+            "public {public}: the clipboard"
+        );
+    }
+
+    // Paste in Restore's scan panel.
+    let sc = script();
+    let clip = HeldClip::default();
+    let (app, _installed) = cx1205_paste_app(&sc, &clip);
+    let b = app.global::<mr_gui::ui::RestoreBridge>();
+    *clip.text.borrow_mut() = Some(key);
+    b.invoke_paste_public_kit();
+    assert!(b.get_scan_error());
+    assert!(b.get_scan_feedback() == RS_04, "the scan panel's status");
+    assert!(clip.text.borrow().is_none(), "the clipboard");
+}

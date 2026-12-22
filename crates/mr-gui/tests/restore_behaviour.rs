@@ -18,7 +18,14 @@ use mr_gui::ui::{AppWindow, NodeBridge, RestoreBridge, RoundBridge, Route, Shell
 use refugium_node::core::Method;
 use refugium_node::fake::ScriptedCore;
 use refugium_node::node::{Clock, SystemClock};
+use refugium_view::field_guard::public_record_refusal_text;
 use refugium_view::fixtures;
+use refugium_view::restore::RestoreModel;
+use refugium_view::restore::scan_record::ConfigEnv;
+use refugium_view::saveload::file::{
+    Clock as SavedWorkClock, OpenFile, OsRandom, SaveServices, StdOps,
+};
+use refugium_view::saveload::format::{KIND_PLATE, KIND_STEP, KdfParams, Password, Record};
 use serde_json::json;
 use slint::{ComponentHandle, Model, Timer, TimerMode};
 
@@ -32,13 +39,16 @@ const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmX
 const SET_ID: &str = "2137a84b584e5429";
 const DIGEST: &str = "688c769b7ed82cee";
 const TIP_TIME: u64 = 1_790_985_704;
+/// RS-04 and RS-05, word for word.
+pub(crate) const RS_04: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+const RS_05: &str = "This saved item held a private key in one of its fields. Refugium Wallet never takes one: that field is now empty. The file still holds the key until you save it again, and so does every copy made before. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 
 fn now() -> u64 {
     SystemClock.now()
 }
 
 /// A Connect that gives Synced, then one Check tip read that passes.
-fn script() -> ScriptedCore {
+pub(crate) fn script() -> ScriptedCore {
     let sc = ScriptedCore::new().synced(now());
     sc.reply(
         Method::GetBlockchainInfo,
@@ -1242,8 +1252,8 @@ fn bulk_public_kit_reaches_verified_wallet() {
 /// cx1205 rwa-4: a test clipboard; `after_read` replaces the text right after a read
 /// (another program copying between the paste and the clear).
 #[derive(Clone, Default)]
-struct HeldClip {
-    text: Rc<std::cell::RefCell<Option<String>>>,
+pub(crate) struct HeldClip {
+    pub(crate) text: Rc<std::cell::RefCell<Option<String>>>,
     after_read: Rc<std::cell::RefCell<Option<String>>>,
     clears: Rc<std::cell::Cell<u32>>,
 }
@@ -1271,7 +1281,10 @@ impl mr_gui::clipboard::Clipboard for HeldClip {
 const CX1205_SEED: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
-fn cx1205_paste_app(sc: &ScriptedCore, clip: &HeldClip) -> (AppWindow, shell::Installed) {
+pub(crate) fn cx1205_paste_app(
+    sc: &ScriptedCore,
+    clip: &HeldClip,
+) -> (AppWindow, shell::Installed) {
     let (app, installed) = app_installed(sc);
     mr_gui::restore_round::install(
         &app,
@@ -1369,4 +1382,132 @@ fn restore_entry_fields_refuse_a_seedqr() {
     b.invoke_add_seat_check();
     try_field(&app, "Seat check");
     assert!(failures.is_empty(), "{failures:#?}");
+}
+
+// ---- RS-04 and RS-05: private keys (kits slice 1 spec section 11) -------------
+
+/// An `md1` string (public).
+const MD1: &str = "md1fv9wjpqpqpm6jzzqqvqpdqnf4ztqq4gy99tzyzyzdv7xh9vpdwu3t7dhhesk2tl3";
+
+/// Whether any record holds `text`.
+fn records_hold(records: &[Record], text: &str) -> bool {
+    records
+        .iter()
+        .any(|r| r.data.windows(text.len()).any(|w| w == text.as_bytes()))
+}
+
+struct SaveClock;
+
+impl SavedWorkClock for SaveClock {
+    fn now_secs(&self) -> u64 {
+        1_000
+    }
+}
+
+#[test]
+fn restore_seed_guard() {
+    let sc = script();
+    let (app, installed) = app_installed(&sc);
+    app.show().unwrap();
+    shell::start_up_connect(&app);
+    settle(&app);
+    by_label(&app, "Open a Refugium from its plates").invoke_accessible_default_action();
+    let b = app.global::<RestoreBridge>();
+    assert!(b.invoke_open_step(3));
+    b.invoke_add_plate();
+    let field = || by_role(&app, AccessibleRole::TextInput, "Key plate").expect("the plate field");
+    let value = || field().accessible_value().unwrap_or_default().to_string();
+
+    let tprv = common::keys::tprv();
+    let words = |n: usize| vec!["bacon"; n].join(" ");
+    // A seed keeps a public record field's text of today: the backup line, then
+    // `SEED_RULE_TEXT`. A private key shows RS-04 alone.
+    let seed = public_record_refusal_text();
+    let ms1 = "ms10testsxxxxxxxxxxxxxxxxxxxxxxxxxx4nzvca9cmczlw".to_owned();
+    let refused = [
+        ("ms1", ms1, seed.as_str()),
+        ("6 words", words(6), seed.as_str()),
+        ("12 words", words(12), seed.as_str()),
+        ("24 words", words(24), seed.as_str()),
+        (
+            "tprv with origin",
+            format!("[9a6a2580/270028h/1h/0h]{tprv}"),
+            RS_04,
+        ),
+        ("WIF", common::keys::wif(), RS_04),
+    ];
+    for (label, text, message) in &refused {
+        field().set_accessible_value(text.clone());
+        assert!(value().is_empty(), "{label}: the field holds it");
+        assert!(has_label(&app, message), "{label}: the text shown");
+        installed.restore.with_model(|m| {
+            let part = &text[..text.len().min(20)];
+            assert!(
+                m.plate_values().iter().all(|v| !v.contains(part)),
+                "{label}: the model holds it"
+            );
+            assert!(
+                !records_hold(&m.to_draft(), part),
+                "{label}: the draft holds it"
+            );
+        });
+    }
+    for (label, text) in [("mk1", PLATE0), ("md1", MD1), ("name", "xprv notes")] {
+        field().set_accessible_value(text);
+        assert_eq!(value(), text, "{label}");
+        assert!(!has_label(&app, RS_04), "{label}");
+        installed
+            .restore
+            .with_model(|m| assert!(records_hold(&m.to_draft(), text), "{label}"));
+    }
+
+    // A draft an older version saved with a key in a plate field.
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("restore_seed_guard");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("home")).unwrap();
+    let mut model = RestoreModel::new();
+    model.edit_card(CARD);
+    model.add_plate();
+    model.edit_plate(0, PLATE0);
+    let mut records = model.to_draft();
+    for r in &mut records {
+        if r.kind == KIND_PLATE {
+            r.data = tprv.clone().into_bytes();
+        } else if r.kind == KIND_STEP {
+            r.data = vec![2];
+        }
+    }
+    let home = dir.join("home").display().to_string();
+    let svc = SaveServices {
+        clock: std::sync::Arc::new(SaveClock),
+        ops: std::sync::Arc::new(StdOps),
+        kdf: KdfParams::TEST,
+        random: std::sync::Arc::new(OsRandom),
+        env: ConfigEnv {
+            xdg_config_home: Some(home.clone()),
+            home: Some(home.clone()),
+            appdata: Some(home),
+        },
+    };
+    let path = dir.join("work.dat");
+    drop(OpenFile::create(&svc, &path, Password::new("test"), 2, records).unwrap());
+
+    let (app, installed) = app_installed(&sc);
+    installed.create.set_services(svc);
+    app.show().unwrap();
+    press(&app, "Open saved work");
+    by_role(&app, AccessibleRole::TextInput, "Open from")
+        .expect("the path field")
+        .set_accessible_value(path.display().to_string());
+    by_role(&app, AccessibleRole::TextInput, "Password, hidden")
+        .expect("the password field")
+        .set_accessible_value("test");
+    common::press_id(&app, "SlOpenDialog::open-button");
+    settle(&app);
+    assert_eq!(route(&app), Route::Restore);
+    let b = app.global::<RestoreBridge>();
+    assert_eq!(b.get_step(), 2);
+    assert!(has_label(&app, RS_05), "RS-05 on step 2");
+    assert!(b.invoke_open_step(3));
+    assert!(has_label(&app, RS_05), "RS-05 on step 3");
 }
