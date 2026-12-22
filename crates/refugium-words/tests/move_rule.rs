@@ -290,3 +290,137 @@ fn words_files_follow_the_move_rule() {
     );
     assert!(total > 0, "the words files hold no item: {empty:?}");
 }
+
+/// The `pub fn` names of the crate at the wallet main step W6 was cut from (35e57d39): moved by the
+/// W2 move rule, so their parameter types are not the B-18 ones.
+const FNS_BEFORE_B18: [&str; 77] = [
+    "approve_saved_note",
+    "back_to",
+    "caption_both",
+    "card_at",
+    "card_at_both",
+    "card_calendar_floor",
+    "card_date",
+    "card_date_both",
+    "card_date_calendar",
+    "card_line_refusal",
+    "card_on",
+    "card_open_calendar",
+    "card_open_calendar_named",
+    "card_open_epoch",
+    "card_open_epoch_named",
+    "card_open_wait_left",
+    "card_since",
+    "card_since_both",
+    "card_wait",
+    "card_wait_calendar",
+    "card_wait_unconfirmed",
+    "ceiling_line",
+    "check_in_sitting",
+    "check_waits",
+    "d_unknown",
+    "deposits_calendar_date",
+    "deposits_calendar_floor",
+    "deposits_epoch_date",
+    "deposits_ordered",
+    "details",
+    "disagree_for",
+    "earlier_deadline",
+    "elapsed_line",
+    "fill",
+    "fold_label",
+    "gloss",
+    "held_by",
+    "holder_sitting_outstanding",
+    "holder_way_out",
+    "kind_floor",
+    "kind_wait",
+    "kind_wait_dated",
+    "label_refusal",
+    "lead_deposits",
+    "lead_line",
+    "longest_lead_offer",
+    "mint_waits",
+    "no_member_for",
+    "no_unused_for",
+    "none_receivable",
+    "not_deposit_epoch",
+    "one_setup_text",
+    "open_deposit_epoch",
+    "opens_both",
+    "opens_wait_calendar",
+    "path_waits",
+    "plate_recheck",
+    "plate_refusal",
+    "r2_none_line",
+    "read_scanning_text",
+    "receive_waits_for",
+    "record_cancelled_text",
+    "record_refusal",
+    "record_unwritable_text",
+    "replace_question",
+    "row_confirmed",
+    "row_unconfirmed",
+    "save_failed",
+    "saved_to",
+    "scanning_text",
+    "signer_gap",
+    "slip132_refusal",
+    "unplaced_line",
+    "use_longest_lead",
+    "w2_pc_02",
+    "wallet_unusable_text",
+    "waypoint_move",
+];
+
+/// The parameter list of each `pub fn` of a words file: (name, the text between its parentheses).
+fn signatures(src: &str) -> Vec<(String, String)> {
+    let m = masked(src);
+    let mut out = Vec::new();
+    for (at, _) in m.match_indices("fn ") {
+        let line = m[..at].rsplit('\n').next().unwrap_or("");
+        if !matches!(line.trim(), "pub" | "pub const") {
+            continue;
+        }
+        let rest = &m[at + 3..];
+        let Some(open) = rest.find('(') else { continue };
+        let mut depth = 0;
+        for (i, c) in rest[open..].char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                out.push((rest[..open].to_owned(), rest[open + 1..open + i].to_owned()));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// SP-2.7: a moved format string is a `pub fn` whose arguments are `&str` or `impl std::fmt::Display`.
+#[test]
+fn words_moved_format_strings_take_str_or_display() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut problems = Vec::new();
+    for f in FILES {
+        let src = std::fs::read_to_string(dir.join(format!("{f}.rs"))).unwrap();
+        for (name, params) in signatures(&src) {
+            if FNS_BEFORE_B18.contains(&name.as_str()) {
+                continue;
+            }
+            for p in params.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+                let ty = p.split_once(':').map_or("", |(_, t)| t.trim());
+                if ty != "&str" && ty != "impl std::fmt::Display" {
+                    problems.push(format!("{f}.rs: {name}({p})"));
+                }
+            }
+        }
+    }
+    assert!(
+        problems.is_empty(),
+        "parameters that are not &str or impl std::fmt::Display: {problems:?}"
+    );
+}
