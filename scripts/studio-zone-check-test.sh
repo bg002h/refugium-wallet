@@ -637,21 +637,34 @@ def row_deleted():
 
 
 def row_hand():
-    """Every Free file is under the `hand` test: a screen of yours, a picture, a deleted one; an entry clears it."""
+    """Every Free file is under the `hand` test: a screen of yours, a changed, new or deleted picture; an entry clears it."""
     mine = "crates/mr-gui-ui/ui/yours/x.slint"
+    old = "crates/mr-gui-ui/ui/img/old.png"
     body = 'import { SendBridge as X } from "../round/send.slint";\nexport component M { clicked => { X.broadcast(); } }\n'
-    for path, text in ((mine, body), ("crates/mr-gui-ui/ui/yours/host.slint", "export component Host { } // mine\n"),
-                       ("crates/mr-gui-ui/ui/studio-art/a.svg", "<svg/>")):
-        r = mk()
-        base = r.head()
-        r.write(path, text)
-        head = finish(r, made={})
-        expect_check(r, base, head, 1, lines_has=[warned(path, "hand")], exact_last="zone check: FAIL (1 problems)")
-        r = mk()
-        base = r.head()
-        r.write(path, text)
-        head = finish(r, free=[path])
-        expect_check(r, base, head, 0, exact_last="zone check: PASS (1 files: 1 free, 0 warned with a reason)")
+    # (path, text at the base or None, text at the head or None for deleted)
+    for path, before, text in ((mine, None, body),
+                               ("crates/mr-gui-ui/ui/yours/host.slint", None, "export component Host { } // mine\n"),
+                               ("crates/mr-gui-ui/ui/studio-art/a.svg", None, "<svg/>"),
+                               (old, "x", "y"), (old, "x", None)):
+        for entry in (False, True):
+            r = mk()
+            if before is not None:
+                r.write(path, before)
+                r.commit("picture")
+            base = r.head()
+            if text is None:
+                os.remove(os.path.join(r.path, path))
+            else:
+                r.write(path, text)
+            if entry:
+                r.commit("head")
+                r.set_studio(made={path: "deleted" if text is None else r.sha(path)})
+                head = r.commit("studio")
+                expect_check(r, base, head, 0, exact_last="zone check: PASS (1 files: 1 free, 0 warned with a reason)")
+            else:
+                head = finish(r, made={})
+                expect_check(r, base, head, 1, lines_has=[warned(path, "hand")],
+                             exact_last="zone check: FAIL (1 problems)")
 
 
 def row_reason():

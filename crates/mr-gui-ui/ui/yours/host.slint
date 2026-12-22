@@ -1,59 +1,8 @@
 // Your screens (Studio P0, SP-6): the skin-side registry. Empty and hidden in the wallet:
 // `YourScreens.current` is "" and the shell shows the host only when it is not.
 import { Theme } from "../theme.slint";
-import { Route, ShellBridge } from "../bridge.slint";
-
-export global YourScreens {
-    in-out property <string> current: "";
-    in-out property <string> back-1: "";
-    in-out property <string> back-2: "";
-    in-out property <string> back-3: "";
-    in-out property <string> back-4: "";
-    in-out property <string> back-5: "";
-    in-out property <string> back-6: "";
-    in-out property <string> back-7: "";
-    in-out property <string> back-8: "";
-
-    // Show a screen of yours; what was shown moves to back-1 and the older slots shift down one.
-    public function open(id: string) {
-        back-8 = back-7;
-        back-7 = back-6;
-        back-6 = back-5;
-        back-5 = back-4;
-        back-4 = back-3;
-        back-3 = back-2;
-        back-2 = back-1;
-        back-1 = current;
-        current = id;
-    }
-
-    // Go back one; an empty back-1 shows the original route again.
-    public function back() {
-        current = back-1;
-        back-1 = back-2;
-        back-2 = back-3;
-        back-3 = back-4;
-        back-4 = back-5;
-        back-5 = back-6;
-        back-6 = back-7;
-        back-7 = back-8;
-        back-8 = "";
-    }
-
-    // Leave the screens of yours for a route of the app.
-    public function leave(to: Route) {
-        current = "";
-        back-1 = "";
-        back-2 = "";
-        back-3 = "";
-        back-4 = "";
-        back-5 = "";
-        back-6 = "";
-        back-7 = "";
-        back-8 = "";
-        ShellBridge.navigate(to);
-    }
-}
+import { YourScreens } from "nav.slint";
+export { YourScreens } from "nav.slint";
 
 export component YourScreensHost inherits Rectangle {
     background: Theme.ground;

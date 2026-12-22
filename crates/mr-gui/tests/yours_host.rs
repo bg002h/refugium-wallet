@@ -151,9 +151,18 @@ fn yours_nav_stands_apart_from_the_host() {
         .lines()
         .filter(|l| l.starts_with("import ") || l.contains("from \""))
         .collect();
-    assert_eq!(imports, [r#"import { Route, ShellBridge } from "../bridge.slint";"#]);
+    assert_eq!(
+        imports,
+        [r#"import { Route, ShellBridge } from "../bridge.slint";"#]
+    );
     let host = read("yours/host.slint");
-    assert!(host.lines().any(|l| l == r#"import { YourScreens } from "nav.slint";"#));
-    assert!(host.lines().any(|l| l == r#"export { YourScreens } from "nav.slint";"#));
+    assert!(
+        host.lines()
+            .any(|l| l == r#"import { YourScreens } from "nav.slint";"#)
+    );
+    assert!(
+        host.lines()
+            .any(|l| l == r#"export { YourScreens } from "nav.slint";"#)
+    );
     assert!(!host.contains("global YourScreens"));
 }

@@ -747,7 +747,6 @@ class Man:
     def __init__(self, d):
         self.d = d
         self.ui_dir = d["ui"]["dir"].rstrip("/")
-        self.yours_prefix = self.ui_dir + "/" + d["ui"]["yours_dir"].strip("/") + "/"
         self.funds_files = set(self.ui_dir + "/" + f for f in d["funds"]["files"])
         self.entries = [(glob_re(e["glob"]), e["zone"], e.get("kind")) for e in d["zone"]]
         self.crates = d["crates"]
@@ -1107,10 +1106,9 @@ def path_findings(path, zone, man, bctx, hctx, made):
                 b, h = extract(bctx, path, kind), extract(hctx, path, kind)
                 if b != h:
                     out.append(Finding(path, kind, json_hash(h)))
-        if path.endswith((".slint", ".rs")) and not path.startswith(man.yours_prefix):
-            val = file_value(hb)
-            if made.get(path) != val:
-                out.append(Finding(path, "hand", val))
+        val = file_value(hb)
+        if made.get(path) != val:
+            out.append(Finding(path, "hand", val))
     return sorted(out, key=lambda f: KINDS.index(f.kind))
 
 
