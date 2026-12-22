@@ -1866,3 +1866,56 @@ fn add_another_named_preset_from_the_start_screen() {
     assert!(b.invoke_open_step(2));
     assert_eq!(b.get_seats().row_count(), 2);
 }
+
+/// The far Not before note of an own path is on screen, and its button writes the value.
+#[test]
+fn pqp_w16_path_note_on_screen_and_its_button() {
+    let sc = script();
+    let app = open_bmo(&sc);
+    let b = app.global::<CreateBridge>();
+    let mut m = twin();
+    assert!(b.invoke_open_step(2));
+    assert!(m.open_step(2));
+    let a = m.people()[0];
+    b.invoke_set_person_name(a.0 as i32, "Alice".into());
+    m.set_person_name(a, "Alice");
+    let bob = b.invoke_add_person();
+    assert_eq!(m.add_person().0 as i32, bob);
+    b.invoke_set_person_name(bob, "Bob".into());
+    b.invoke_tick_role(bob, 2, true);
+    let bob = refugium_view::create::RowId(bob as u32);
+    m.set_person_name(bob, "Bob");
+    m.tick_role(bob, Role::Heir, true);
+    assert!(b.invoke_open_step(3));
+    assert!(m.open_step(3));
+    common::drop_empty_refuges(&app);
+    for r in m.refuges() {
+        if m.paths(r).is_empty() {
+            m.remove_refuge(r);
+        }
+    }
+    b.invoke_add_refuge(2);
+    let v = m.add_refuge(Band::Vault).unwrap();
+    s6_path(&app, &mut m, v, &[a], PathKind::Multisig, None);
+    s6_path(&app, &mut m, v, &[bob], PathKind::SecondaryHeir, None);
+    let p = m.paths(v)[1];
+    b.invoke_set_path_field(p.0 as i32, 2, "300000".into());
+    b.invoke_close_editor();
+    settle(&app);
+    assert!(
+        has_label(&app, "Keep 300,000 blocks"),
+        "the note is on screen"
+    );
+    by_label(&app, "Use 105,120 blocks").invoke_accessible_default_action();
+    settle(&app);
+    assert!(!has_label(&app, "Keep 300,000 blocks"), "answered");
+    assert!(!has_label(&app, "Use 105,120 blocks"), "answered");
+    let shown = common::text_items(app.window());
+    assert!(
+        shown
+            .iter()
+            .any(|t| t.text.contains("105,120 blocks after Mint"))
+            && !shown.iter().any(|t| t.text.contains("300,000")),
+        "the value was not written"
+    );
+}

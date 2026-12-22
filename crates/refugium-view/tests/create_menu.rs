@@ -8380,3 +8380,62 @@ fn pqp_w4_nobody_can_move() {
     assert!(m.refuge_warnings(v).is_empty());
     assert!(m.path_date_note(p).is_some());
 }
+
+#[test]
+fn pqp_w14_warning_e_dates_and_the_first_to_open() {
+    use refugium_view::create::menu::path::NbMode;
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2035-01-01");
+    m.close_editor();
+    let has = |m: &CreateModel, s: &str| m.refuge_warnings(v).iter().any(|x| x.contains(s));
+    assert!(
+        has(m, "the first opens 2035-01-01 (UTC)."),
+        "{:?}",
+        m.refuge_warnings(v)
+    );
+    let q = add_path(m, v, &[alice], PathKind::Multisig);
+    m.set_nb_on(q, true);
+    m.set_field(q, Field::NotBefore, "110000");
+    m.close_editor();
+    assert!(
+        has(m, "the first opens 110,000 blocks after Mint."),
+        "{:?}",
+        m.refuge_warnings(v)
+    );
+}
+
+#[test]
+fn pqp_w15_no_path_note_while_its_editor_is_open() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    add_path(m, v, &[alice], PathKind::Multisig);
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_field(p, Field::NotBefore, "300000");
+    m.close_editor();
+    assert!(m.path_date_note(p).is_some());
+    m.open_editor(p);
+    assert_eq!(m.path_date_note(p), None);
+}
+
+#[test]
+fn pqp_w20_a_dated_path_note_only_when_far() {
+    use refugium_view::create::menu::path::NbMode;
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    add_path(m, v, &[alice], PathKind::Multisig);
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2029-01-01");
+    m.close_editor();
+    assert_eq!(m.path_date_note(p), None, "a near date");
+    m.open_editor(p);
+    m.set_field(p, Field::NotBefore, "2035-01-01");
+    m.close_editor();
+    assert!(m.path_date_note(p).is_some(), "a far date");
+}

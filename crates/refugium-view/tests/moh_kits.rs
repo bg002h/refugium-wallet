@@ -1108,3 +1108,156 @@ fn pqp_w12_leaving_start_is_no_input() {
     );
     assert!(!m.has_input());
 }
+
+/// An approval written before the `owner_heir` mark is still prepared (FIX section 8).
+#[test]
+fn pqp_w10_an_unmarked_approval_is_still_prepared() {
+    let (_, mut m) = pqp_variants()
+        .into_iter()
+        .find(|(v, _)| *v == "date")
+        .unwrap();
+    let dir = Dir::new("pqp-w10");
+    m.choose_sitting_folder(dir.path().to_path_buf());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 324_700,
+        mediantime: NOW - 600,
+    };
+    let path = m
+        .approve_offline_chain(&ChainRef {
+            tip,
+            node: Some(tip),
+            typing_confirmed: false,
+        })
+        .unwrap();
+    let mut a: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert!(a.as_object_mut().unwrap().remove("owner_heir").is_some());
+    CreateModel::offline_request(&a, None).expect("prepared");
+}
+
+/// An import keeps the desktop's own far-date answers (FIX W1).
+#[test]
+fn pqp_w11_an_import_keeps_the_answers() {
+    let tip = Tip {
+        blocks: 301_234,
+        mediantime: 1_700_000_000,
+    };
+    let dating = refugium_view::dashboard::format::Dating::Live(mr_codec::eval::Tip {
+        height: 301_234,
+        time: 1_700_000_000,
+    });
+    let mut m = owner_heir(1_700_000_000);
+    m.answer_start_date(dating, false);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&m.to_draft()).unwrap()["heir_date"],
+        "keep"
+    );
+    let (m, _, _) = accept(m, tip, false);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&m.to_draft()).unwrap()["heir_date"],
+        "keep"
+    );
+}
+
+/// A path's far-date answer never enters the approval, and an import keeps it.
+#[test]
+fn pqp_w12_path_answers_stay_on_the_desktop() {
+    use refugium_view::create::menu::path::Field;
+    let mut m = owner_heir(NOW);
+    let second = m.add_refuge(Band::Everyday).unwrap();
+    // The owner any time, and the heir far away, so the note shows and Warning E does not.
+    for (who, kind) in [(0, PathKind::Multisig), (1, PathKind::SecondaryHeir)] {
+        m.open_picker(second);
+        m.picker_tick(m.people()[who], true);
+        m.picker_choose(kind);
+        m.picker_add().expect("the path is added");
+    }
+    let p = m.paths(second)[1];
+    m.set_field(p, Field::NotBefore, "300000");
+    m.close_editor();
+    assert!(m.path_date_note(p).is_some());
+    m.answer_path_date(p, false);
+    let answered =
+        serde_json::from_slice::<Value>(&m.to_draft()).unwrap()["dates_answered"].clone();
+    assert!(answered.is_array(), "{answered}");
+    let (m, _) = accept_every_seed(m);
+    let a = m.retained_offline_approval().expect("the approval");
+    assert!(a["configuration"].get("dates_answered").is_none());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&m.to_draft()).unwrap()["dates_answered"],
+        answered
+    );
+}
+
+/// With a written approval Start asks nothing: "Use" would change the approved wallet.
+#[test]
+fn pqp_w13_no_note_after_the_approval() {
+    let dating = refugium_view::dashboard::format::Dating::Live(mr_codec::eval::Tip {
+        height: 324_700,
+        time: 1_790_985_704,
+    });
+    let mut m = owner_heir(NOW);
+    assert!(m.start_date_note(dating).is_some());
+    let dir = Dir::new("pqp-w13");
+    m.choose_sitting_folder(dir.path().to_path_buf());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 324_700,
+        mediantime: NOW - 600,
+    };
+    m.approve_offline_chain(&ChainRef {
+        tip,
+        node: Some(tip),
+        typing_confirmed: false,
+    })
+    .unwrap();
+    assert!(m.retained_offline_approval().is_some());
+    assert_eq!(m.start_date_note(dating), None);
+}
+
+/// Without the mark an edited date is not owner-heir for the finalizer either: mr-sitting runs
+/// the generic route, so the inventory keeps the public items.
+#[test]
+fn pqp_w17_an_unmarked_template_is_not_owner_heir_on_the_desktop() {
+    let (_, mut m) = pqp_variants()
+        .into_iter()
+        .find(|(v, _)| *v == "date")
+        .unwrap();
+    let dir = Dir::new("pqp-w17");
+    m.choose_sitting_folder(dir.path().to_path_buf());
+    assert!(matches!(
+        m.export_plan(&idle_node(), &RealApi),
+        ExportOutcome::Written(_)
+    ));
+    let tip = Tip {
+        blocks: 324_700,
+        mediantime: NOW - 600,
+    };
+    let path = m
+        .approve_offline_chain(&ChainRef {
+            tip,
+            node: Some(tip),
+            typing_confirmed: false,
+        })
+        .unwrap();
+    let mut a: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    a.as_object_mut().unwrap().remove("owner_heir");
+    let h = handback_for(&m.exported_plan().unwrap().to_vec(), &[], false);
+    let packet = result(&a, &h, json!([]), &[], "none", "verified");
+    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+    assert!(
+        inv[1]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t[2].as_str().unwrap().starts_with("mr1")),
+        "{}",
+        inv[1]
+    );
+}
