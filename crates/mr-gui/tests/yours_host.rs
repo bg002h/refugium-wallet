@@ -140,3 +140,20 @@ fn shell_and_app_wire_the_host() {
     );
     assert!(!app.contains("YourScreensHost"), "the host is not exported");
 }
+
+/// A screen of yours imports `YourScreens`, and `host.slint` imports the screen: the global must be in a
+/// file that does not import the host, or Slint refuses the cycle (`Recursive import`).
+#[test]
+fn yours_nav_stands_apart_from_the_host() {
+    let nav = read("yours/nav.slint");
+    assert!(nav.contains("export global YourScreens {"));
+    let imports: Vec<&str> = nav
+        .lines()
+        .filter(|l| l.starts_with("import ") || l.contains("from \""))
+        .collect();
+    assert_eq!(imports, [r#"import { Route, ShellBridge } from "../bridge.slint";"#]);
+    let host = read("yours/host.slint");
+    assert!(host.lines().any(|l| l == r#"import { YourScreens } from "nav.slint";"#));
+    assert!(host.lines().any(|l| l == r#"export { YourScreens } from "nav.slint";"#));
+    assert!(!host.contains("global YourScreens"));
+}

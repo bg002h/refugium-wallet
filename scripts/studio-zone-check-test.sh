@@ -6,7 +6,7 @@
 #
 # usage: scripts/studio-zone-check-test.sh ROW | all
 #   ROW: usage | cannot-run | made-json | last-line | rename | studio-dir | manifest SUB | read-at-base |
-#        zone-stage | c1 | c2 | c3 | c4 | c5 | comments | vectors | deleted | reason
+#        zone-stage | c1 | c2 | c3 | c4 | c5 | comments | vectors | deleted | hand | reason
 #   SUB: core-dir | member | key | deps | funds-file | overlap | glob | engine
 # prints "ok <row>" or "FAIL <row>: <why>" per row; exit 0 when every row passed, 1 when one failed,
 # 2 bad usage, 3 cannot run (git, python3 or cargo missing).
@@ -154,7 +154,7 @@ def row_made_json():
         r = mk()
         base = r.head()
         r.write("crates/mr-gui-ui/ui/img/a.png", "x")
-        r.write(".studio/made.json", "{}")
+        r.set_studio(made={"crates/mr-gui-ui/ui/img/a.png": r.sha("crates/mr-gui-ui/ui/img/a.png")})
         r.write(".studio/overrides.json", body)
         head = r.commit("head")
         c, out, err = chk(r, base, head)
@@ -165,8 +165,8 @@ def row_made_json():
     base = r.head()
     r.write("crates/mr-gui-ui/ui/img/a.png", "x")
     head = r.commit("head")
-    out = expect_check(r, base, head, 0)
-    eq(lastline(out), "zone check: PASS (1 files: 1 free, 0 warned with a reason)", "missing made.json")
+    out = expect_check(r, base, head, 1, lines_has=[warned("crates/mr-gui-ui/ui/img/a.png", "hand")])
+    eq(lastline(out), "zone check: FAIL (1 problems)", "missing made.json: no entries")
 
 
 def row_last_line():
@@ -175,7 +175,7 @@ def row_last_line():
     r.replace(WID, "#112233", "#445566")
     r.write("crates/mr-gui-ui/ui/img/a.png", "x")
     r.write(GLUE, "pub fn shell2() {}\n")
-    head = finish(r, free=[WID], records=[fx_record(GLUE, "glue", r.sha(GLUE))])
+    head = finish(r, free=[WID, "crates/mr-gui-ui/ui/img/a.png"], records=[fx_record(GLUE, "glue", r.sha(GLUE))])
     expect_check(r, base, head, 0, exact_last="zone check: PASS (3 files: 2 free, 1 warned with a reason)")
     # a failing tree: one CORE, one unmet WARNED, one WARNED whose record has an empty reason
     r = mk()
@@ -217,7 +217,7 @@ def row_studio_dir():
     r = mk()
     base = r.head()
     r.write("crates/mr-gui-ui/ui/img/a.png", "x")
-    head = finish(r, made={}, records=[])
+    head = finish(r, free=["crates/mr-gui-ui/ui/img/a.png"], records=[])
     expect_check(r, base, head, 0, exact_last="zone check: PASS (1 files: 1 free, 0 warned with a reason)")
     r = mk()
     base = r.head()
@@ -636,6 +636,24 @@ def row_deleted():
             expect_check(r, base, head, 1, lines_has=[warned(GLUE, "glue")])
 
 
+def row_hand():
+    """Every Free file is under the `hand` test: a screen of yours, a picture, a deleted one; an entry clears it."""
+    mine = "crates/mr-gui-ui/ui/yours/x.slint"
+    body = 'import { SendBridge as X } from "../round/send.slint";\nexport component M { clicked => { X.broadcast(); } }\n'
+    for path, text in ((mine, body), ("crates/mr-gui-ui/ui/yours/host.slint", "export component Host { } // mine\n"),
+                       ("crates/mr-gui-ui/ui/studio-art/a.svg", "<svg/>")):
+        r = mk()
+        base = r.head()
+        r.write(path, text)
+        head = finish(r, made={})
+        expect_check(r, base, head, 1, lines_has=[warned(path, "hand")], exact_last="zone check: FAIL (1 problems)")
+        r = mk()
+        base = r.head()
+        r.write(path, text)
+        head = finish(r, free=[path])
+        expect_check(r, base, head, 0, exact_last="zone check: PASS (1 files: 1 free, 0 warned with a reason)")
+
+
 def row_reason():
     r = mk()
     base = r.head()
@@ -675,7 +693,7 @@ ROWS = [
     ("manifest glob", lambda: row_manifest("glob")), ("manifest engine", lambda: row_manifest("engine")),
     ("read-at-base", row_read_at_base), ("zone-stage", row_zone_stage), ("c1", row_c1), ("c2", row_c2),
     ("c3", row_c3), ("c4", row_c4), ("c5", row_c5), ("comments", row_comments), ("vectors", row_vectors),
-    ("deleted", row_deleted), ("reason", row_reason),
+    ("deleted", row_deleted), ("hand", row_hand), ("reason", row_reason),
 ]
 
 
