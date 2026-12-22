@@ -317,11 +317,72 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
             Err(mr_codec::seatkey::FAULT_CUT) => PlateCheck::Plate(v),
             Err(reason) => PlateCheck::Refused(refugium_words::restore::key_entry(n, reason)),
         }
-    } else if body.starts_with('[') {
-        PlateCheck::Refused(record_refusal(n))
+    } else if device_shape(body) {
+        match device_reason(body) {
+            None => PlateCheck::Plate(v),
+            Some(why) => {
+                PlateCheck::Refused(refugium_words::restore::device_key_refusal(Some(n), why))
+            }
+        }
     } else {
         PlateCheck::Refused(plate_refusal(n))
     }
+}
+
+/// Whether `body`, a value without its seat label, is meant as a key from a
+/// signing device: it begins `[`, or it is an extended public key alone.
+pub(crate) fn device_shape(body: &str) -> bool {
+    body.starts_with('[')
+        || ["xpub", "tpub"]
+            .into_iter()
+            .chain(crate::create::SLIP132)
+            .any(|p| body.starts_with(p))
+}
+
+/// Why a key from a signing device does not read (RS-02's reason); `None` when
+/// it reads. The first of these that holds is the reason.
+pub(crate) fn device_reason(body: &str) -> Option<String> {
+    use refugium_words::restore as words;
+    // Another wallet's form, with or without brackets in front.
+    let key = body.split_once(']').map_or(body, |(_, key)| key);
+    if let Some(prefix) = crate::create::SLIP132
+        .iter()
+        .find(|p| key.starts_with(**p))
+    {
+        return Some(words::device_key_wallet_form(prefix));
+    }
+    if !body.starts_with('[') {
+        return Some(words::DEVICE_KEY_BARE.to_owned());
+    }
+    // The seat number only goes into the two beginnings cut off here.
+    let refused = mr_codec::plates::parse_record(1, body).err()?.to_string();
+    let refused = refused.strip_prefix("key 1: ").unwrap_or(&refused);
+    let refused = refused
+        .strip_prefix("not a `[fingerprint/path]xpub` record: ")
+        .unwrap_or(refused);
+    // not words: how four of mr's reasons begin. Each ends with advice for a
+    // shell or for another person's path, so it has its own words.
+    let own = [
+        ("the record's xpub is at depth", words::DEVICE_KEY_OTHER_PATH),
+        (
+            "the record's path has no hardened step",
+            words::DEVICE_KEY_NO_HARDENED_STEP,
+        ),
+        (
+            "the brackets begin with an origin path",
+            words::DEVICE_KEY_NO_FINGERPRINT,
+        ),
+        (
+            "the path begins with `m/`",
+            words::DEVICE_KEY_PATH_BEGINS_WITH_M,
+        ),
+    ];
+    Some(
+        own.iter()
+            .find(|(begins, _)| refused.starts_with(begins))
+            .map_or(refused, |(_, why)| why)
+            .to_owned(),
+    )
 }
 
 enum SeatCheckCheck {

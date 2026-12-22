@@ -2046,7 +2046,7 @@ fn restore_device_key() {
 }
 
 /// The family checked with `plates`, then watched on a scripted Core: one
-/// import of the three wallets' descriptors.
+/// import of the three wallets' receive and change descriptors.
 fn three_wallets_are_watched(plates: &[String]) {
     use watch_support as ws;
     let (mut node, sc) = connected(TIP.blocks);
@@ -2062,7 +2062,7 @@ fn three_wallets_are_watched(plates: &[String]) {
     sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
     sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
     ws::start_block(&sc);
-    ws::import_all(&sc, 3);
+    ws::import_all(&sc, 6);
     ws::watch(&mut m, &mut node, &sc);
     let imported: Vec<Value> = sc
         .events()
@@ -2077,7 +2077,16 @@ fn three_wallets_are_watched(plates: &[String]) {
         })
         .flatten()
         .collect();
-    assert_eq!(imported.len(), 3, "{imported:?}");
+    // Wallet k of the card's three: branch 2k receives, branch 2k + 1 is change.
+    assert_eq!(imported.len(), 6, "{imported:?}");
+    for (branch, d) in imported.iter().enumerate() {
+        assert!(
+            d["desc"]
+                .as_str()
+                .is_some_and(|d| d.contains(&format!("/{branch}/*"))),
+            "{branch}: {d}"
+        );
+    }
     let step6 = m.step6(&node, Duration::ZERO);
     assert_eq!(step6.state, restore::Step6State::Watching, "{:?}", step6.lines);
 }

@@ -89,11 +89,12 @@ impl Inputs {
     /// Resolve the public lines from the kit once on the Check worker. Verify,
     /// the watch export and subsequent address reads must use the same plates.
     fn prepare_plates(&mut self, network: Network) -> Result<(), api::Failure> {
-        if !self
-            .keys
-            .iter()
-            .any(|key| key.starts_with(mr_codec::seatkey::PREFIX) || key.contains("=["))
-        {
+        // A key record, with or without its seat label, and a `seat key:` line.
+        if !self.keys.iter().any(|key| {
+            key.starts_with(mr_codec::seatkey::PREFIX)
+                || key.contains("=[")
+                || key.starts_with('[')
+        }) {
             return Ok(());
         }
         if self

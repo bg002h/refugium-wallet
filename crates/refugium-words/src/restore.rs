@@ -51,19 +51,11 @@ pub fn card_line_refusal(n: usize) -> String {
 /// §12.1 "What each field accepts": a card digest that is not 16 hex digits.
 pub const DIGEST_REFUSAL: &str = "A Refugium digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after 'card digest'.";
 
-/// §12.1 "What each field accepts": a key record in a plate entry.
-pub fn record_refusal(n: usize) -> String {
-    format!(
-        "Entry {n} is a key record, not an mk1 plate: mr's export and address take mk1 plates \
-         only. Type the mk1 strings engraved on the same key plate in its place. Without that \
-         plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with \
-         the `mk encode` command that makes it offline."
-    )
-}
-
 /// §12.1 "What each field accepts": any other plate entry.
 pub fn plate_refusal(n: usize) -> String {
-    format!("Entry {n} is not an mk1 plate (it begins mk1).")
+    format!(
+        "Entry {n} is not a key: a key plate begins with mk1, the line from the kit notes with seat key:, and a key from a signing device with [."
+    )
 }
 
 /// §12.1 "Step 5, Check": the state Checked.
@@ -72,7 +64,7 @@ pub const CHECKED_TEXT: &str = "mr checked the Refugium plate, the key plates an
 /// §12.1 "Step 5, Check": the state "Checked, not every seat tied" (amber;
 /// erratum D24-E8, amended by ratification batch item 36: it warns before
 /// Watch that Receive can refuse).
-pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+pub const NOT_TIED_TEXT: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again.";
 
 /// §12.1 "Step 5, Check": the state Nothing to watch.
 pub const NOTHING_TEXT: &str = "mr found nothing to watch for this Refugium and these keys.";
@@ -547,3 +539,35 @@ pub fn note_that_folder_is_on_a(fs: impl std::fmt::Display) -> String {
 }
 pub const NOTE_THE_FILE_SYSTEM_THAT_FOLDER: &str = "Note: the file system that folder is on could not provide a file \
                               lock, which is common for network-mounted folders.";
+
+// A key from a signing device in Restore (kits slice 1 spec section 11).
+
+/// RS-02. `entry` is step 3's entry number; `None` is the scan window, Paste
+/// and Import, which have no entry.
+pub fn device_key_refusal(entry: Option<usize>, reason: impl std::fmt::Display) -> String {
+    let who = entry.map_or_else(|| "One line".to_owned(), |n| format!("Entry {n}"));
+    format!(
+        "{who} is a key from a signing device, but it does not read: {reason}. Enter it as [fingerprint/path] and then the key, with nothing after it."
+    )
+}
+
+// RS-02's own reasons; every other reason is mr's parser's.
+
+/// The key alone.
+pub const DEVICE_KEY_BARE: &str = "the fingerprint and path in front of the key are missing";
+/// The path in front does not reach the key's depth and last step.
+pub const DEVICE_KEY_OTHER_PATH: &str = "the path in front of the key is missing or is not this key's path: compare it with the signing device";
+/// No step of the path is hardened.
+pub const DEVICE_KEY_NO_HARDENED_STEP: &str = "the `'` signs in the path in front of the key are missing: write them as the signing device shows them";
+/// The brackets begin with the path.
+pub const DEVICE_KEY_NO_FINGERPRINT: &str = "the fingerprint in front of the path is missing: write the 8 characters the signing device shows, then `/`, then the path";
+/// The path after the fingerprint begins with `m` and a `/`.
+pub const DEVICE_KEY_PATH_BEGINS_WITH_M: &str =
+    "the path begins with `m`: leave out the `m` and the `/` after it";
+
+/// A key in another wallet's form, `prefix` its four letters.
+pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
+    format!(
+        "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+    )
+}
