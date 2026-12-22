@@ -1018,7 +1018,7 @@ literal edited in a scratch copy) and pass on the base.
 |---|---|---|---|
 | `p0_skin_ui_lives_in_mr_gui_ui` | wallet, refugium-view tests | SP-2.1 | `crates/mr-gui-ui/ui/app.slint` exists, `crates/mr-gui/ui` does not |
 | `p0_words_crate_has_no_dependency` | wallet, zone check `manifest` | SP-2 | `manifest: PASS`; RED: no `[deps]` match (crate missing) |
-| `p0_route_lives_in_bridge` | wallet | SP-2.3 | `refugium_bridge::route::Route::ALL.len() == 27` and `refugium_view::route::Route` is the same type |
+| `p0_route_lives_in_bridge` | wallet | SP-2.3 | `refugium_bridge::route::Route::ALL.len() == 28` and `refugium_view::route::Route` is the same type |
 | `p0_literals_unchanged` | wallet script (SP-1 item 3) | SP-1 | the two multisets are equal |
 | `p0_goldens_untouched` | wallet script | SP-1 | `git diff --name-only <base> -- crates/mr-gui/tests/goldens` prints nothing |
 | `p0_host_is_empty_and_hidden` | wallet gui_tests | SP-6 | `YourScreens.current` is `""` at start and no `YourScreensHost` element exists in the tree |

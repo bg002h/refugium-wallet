@@ -4001,6 +4001,7 @@ fn canvas_q20_no_status_bar_on_any_round_screen() {
         Route::RoundMoveForward,
         Route::Wallet,
         Route::RailSettings,
+        Route::RailKits,
         Route::RailPlates,
         Route::RailSigners,
         Route::Tour,

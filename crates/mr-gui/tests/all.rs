@@ -28,6 +28,10 @@ mod fonts;
 mod grid_behaviour;
 mod intro_3panel;
 mod keyboard;
+mod kits_page;
+#[allow(dead_code)]
+#[path = "../../refugium-view/tests/support/kits.rs"]
+mod kits_support;
 mod launcher;
 mod launcher_windows;
 #[path = "../../refugium-view/tests/support/menu_records.rs"]

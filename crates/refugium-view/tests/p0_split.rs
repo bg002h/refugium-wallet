@@ -25,7 +25,7 @@ fn p0_skin_ui_lives_in_mr_gui_ui() {
 #[test]
 fn p0_route_lives_in_bridge() {
     use std::any::TypeId;
-    assert_eq!(refugium_bridge::route::Route::ALL.len(), 27);
+    assert_eq!(refugium_bridge::route::Route::ALL.len(), 28);
     assert_eq!(
         TypeId::of::<refugium_bridge::route::Route>(),
         TypeId::of::<refugium_view::route::Route>(),

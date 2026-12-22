@@ -40,6 +40,14 @@ pub trait Picker {
     /// "Read a hand-back from another file…": the OS file picker, opened at `start`,
     /// answered as above.
     fn pick_file(&self, start: Option<&Path>, reply: PickReply);
+    /// The folder picker under the caller's window title (kits spec 5.1).
+    fn folder_titled(&self, _title: &str, start: Option<&Path>, reply: PickReply) {
+        self.pick_folder(start, reply);
+    }
+    /// The file picker under the caller's window title.
+    fn file_titled(&self, _title: &str, start: Option<&Path>, reply: PickReply) {
+        self.pick_file(start, reply);
+    }
 }
 
 /// The OS pickers (`rfd`), each run on its own thread.
@@ -91,6 +99,34 @@ impl Picker for SystemPicker {
         on_thread(
             move || {
                 let mut d = rfd::FileDialog::new().set_title("Read a hand-back from another file");
+                if let Some(s) = start {
+                    d = d.set_directory(s);
+                }
+                d.pick_file()
+            },
+            reply,
+        );
+    }
+
+    fn folder_titled(&self, title: &str, start: Option<&Path>, reply: PickReply) {
+        let (title, start) = (title.to_owned(), start.map(Path::to_path_buf));
+        on_thread(
+            move || {
+                let mut d = rfd::FileDialog::new().set_title(title);
+                if let Some(s) = start {
+                    d = d.set_directory(s);
+                }
+                d.pick_folder()
+            },
+            reply,
+        );
+    }
+
+    fn file_titled(&self, title: &str, start: Option<&Path>, reply: PickReply) {
+        let (title, start) = (title.to_owned(), start.map(Path::to_path_buf));
+        on_thread(
+            move || {
+                let mut d = rfd::FileDialog::new().set_title(title);
                 if let Some(s) = start {
                     d = d.set_directory(s);
                 }

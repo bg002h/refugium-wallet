@@ -1,0 +1,68 @@
+// The Kits page (design/SPEC_kits_slice1_v0_1.md 5 and 6): a list of rows built in Rust
+// (mr-gui's kits_round). This file holds no rule and no text of its own but "Kits".
+import { Theme } from "../theme.slint";
+import { Heading, IceButton } from "../widgets.slint";
+import { ShellBridge, KitsBridge, KitsRow } from "../bridge.slint";
+import { RoundPage, GuardedField, SectionTitle, SelectableText } from "parts.slint";
+
+// A guarded field that takes the row's value when Rust changes it, and the cursor when asked.
+component KitsField inherits GuardedField {
+    in property <string> value;
+    in property <bool> want-focus;
+    changed value => { self.text = self.value; }
+    changed want-focus => { if (self.want-focus) { self.focus(); } }
+    init => {
+        self.text = self.value;
+        if (self.want-focus) { self.focus(); }
+    }
+}
+
+export component KitsPage inherits RoundPage {
+    content-height: body.preferred-height;
+    body := VerticalLayout {
+        padding: Theme.page-inset;
+        spacing: Theme.sp-12;
+        alignment: start;
+        Heading { text: "Kits"; font-size: Theme.fs-title-page; }
+        for row in KitsBridge.rows: VerticalLayout {
+            if row.kind == 0 || row.kind == 5: SelectableText {
+                text: row.text;
+                font-family: Theme.body;
+                color: row.kind == 5 ? Theme.amber : Theme.text;
+            }
+            if row.kind == 1: SectionTitle { text: row.text; }
+            if row.kind == 2: HorizontalLayout {
+                alignment: start;
+                IceButton {
+                    label: row.text;
+                    spoken: row.note;
+                    enabled: row.enabled;
+                    primary: row.marked;
+                    accessible-checkable: row.markable;
+                    accessible-checked: row.marked;
+                    clicked => { KitsBridge.press(row.id); }
+                }
+            }
+            if row.kind == 3 || row.kind == 4: KitsField {
+                label: row.text;
+                holds-name: row.kind == 3;
+                font-family: row.kind == 3 ? Theme.body : Theme.mono;
+                enabled: row.enabled;
+                value: row.value;
+                want-focus: row.focus;
+                edited(t) => { KitsBridge.edited(row.id, t); }
+                accepted => { KitsBridge.accepted(row.id); }
+                left => { KitsBridge.left(row.id); }
+            }
+            if (row.kind == 3 || row.kind == 4) && row.note != "": SelectableText {
+                text: row.note;
+                font-family: Theme.body;
+                color: Theme.amber;
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            IceButton { label: ShellBridge.nv-close; clicked => { ShellBridge.close-page(); } }
+        }
+    }
+}

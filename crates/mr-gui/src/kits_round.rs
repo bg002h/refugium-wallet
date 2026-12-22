@@ -1,0 +1,1599 @@
+//! The Kits page's glue (`design/SPEC_kits_slice1_v0_1.md` 5 and 6): the page's rows, the
+//! presses, the files and the saves. Every rule is refugium-view's `kits`; a change counts only
+//! when its save answers Ok (spec 5.4).
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::rc::Rc;
+
+use refugium_view::app::kits_words as words;
+use refugium_view::kits::endings::Ending;
+use refugium_view::kits::files::{self, PlanFile};
+use refugium_view::kits::moves::Move;
+use refugium_view::kits::people::{Names, NamesNeed, Seed, name_refusal};
+use refugium_view::kits::record::{Form, Keep};
+use refugium_view::kits::states::State;
+use refugium_view::kits::{
+    DOWNLOAD_ADDRESS, HasIt, KIT_SEED_COMMAND, KIT_WRITE_COMMAND, KITS_PAGE, KitsModel, NodeView,
+    OpenKits, Pending, Seams, missing_text,
+};
+use refugium_view::saveload::format::{KIND_BACKUP_STATUS, KIND_CARD_TEXT, Record};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
+
+use crate::create_round::Shared;
+use crate::picker::{Picker, SystemPicker};
+use crate::ui::{AppWindow, KitsBridge, KitsRow, Route, ShellBridge};
+
+/// The window titles of the page's choosers (spec 5.1).
+const TITLE_REQUEST: &str = words::TITLE_REQUEST;
+const TITLE_PLANS: &str = words::TITLE_PLANS;
+const TITLE_PRINT: &str = words::TITLE_PRINT;
+const TITLE_CHECK: &str = words::TITLE_CHECK;
+
+/// What the file chooser was opened for.
+#[derive(Clone, Debug)]
+enum For {
+    /// The request; the lines shown once it is saved (KP-18b).
+    Request(Vec<String>),
+    Plans,
+    Print(String),
+    Check,
+}
+
+/// A question shown above the page until it is answered.
+#[derive(Clone, Debug)]
+enum Ask {
+    /// KP-18, before the request is saved.
+    Request,
+    /// KP-95 or KP-12 for one seed.
+    Has { seat: u8, text: String },
+}
+
+/// What follows the save that runs.
+enum After {
+    /// A move of the model.
+    Move(Pending, Done),
+    /// The names (KP-04, KP-05).
+    Names,
+}
+
+/// What a saved move shows.
+enum Done {
+    Nothing,
+    Lines(Vec<String>),
+    /// The ending's line (KP-40), and the field is emptied.
+    Ticked(String),
+}
+
+/// The page over one item's records.
+struct Page {
+    records: Vec<Record>,
+    model: Result<KitsModel, OpenKits>,
+    /// The names typed at KP-04, by seat; the seat KP-05 names.
+    typed: BTreeMap<u8, String>,
+    owner: Option<u8>,
+    one_person: BTreeSet<String>,
+    /// KP-96 or KP-96a under a name field.
+    refused: BTreeMap<u8, String>,
+    /// The field that gets the cursor.
+    focus: Option<String>,
+    /// The person whose page shows, by name.
+    person: Option<String>,
+    ask: Option<Ask>,
+    /// The last result or failure, at the top.
+    message: Vec<String>,
+    /// The check file read, and what is typed for its code.
+    found: Option<refugium_view::kits::check::CheckFound>,
+    code: String,
+    /// What is typed in the ending's field, and the line under it.
+    ending: String,
+    said: String,
+    /// What is typed for KP-51.
+    arranged: String,
+    /// Persons who chose [Check them] at KP-25.
+    check_them: BTreeSet<String>,
+    /// The Payload Digest and file name of each person's saved kit files.
+    digests: BTreeMap<String, Vec<(String, String)>>,
+    /// [Later] at KP-13, until the page is opened again.
+    later: BTreeSet<u8>,
+    /// KP-02 shows.
+    ask_new_wallets: bool,
+    /// The session holds no file: nothing is written.
+    unsaved: bool,
+    several: bool,
+}
+
+/// The page's state inside the window's save state.
+pub(crate) struct Kits {
+    picker: Rc<dyn Picker>,
+    /// [`KITS_PAGE`], or what a test sets.
+    switch: bool,
+    /// The most codes and bytes of one kit file.
+    limits: (usize, usize),
+    page: Option<Page>,
+    after: Option<After>,
+    rows: Rc<VecModel<KitsRow>>,
+}
+
+impl Default for Kits {
+    fn default() -> Self {
+        Kits {
+            picker: Rc::new(SystemPicker),
+            switch: KITS_PAGE,
+            limits: (files::MAX_CODES, files::MAX_BYTES),
+            page: None,
+            after: None,
+            rows: Rc::new(VecModel::default()),
+        }
+    }
+}
+
+thread_local! {
+    /// The window of this thread: what a chooser's answer and a test reach the page through.
+    static CURRENT: RefCell<Option<(slint::Weak<AppWindow>, Shared)>> = const { RefCell::new(None) };
+}
+
+/// The page's seams, for [`crate::shell::Installed`].
+#[derive(Clone)]
+pub struct KitsHandle {
+    ctl: Shared,
+}
+
+/// The handle of the window installed last on this thread.
+pub(crate) fn handle() -> Option<KitsHandle> {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .map(|(_, ctl)| KitsHandle { ctl: ctl.clone() })
+    })
+}
+
+impl KitsHandle {
+    /// The choosers the page opens; the app keeps `SystemPicker`.
+    pub fn set_picker(&self, picker: Rc<dyn Picker>) {
+        self.ctl.borrow_mut().save.kits.picker = picker;
+    }
+
+    /// Whether the "Kits" buttons may show; the app keeps [`KITS_PAGE`].
+    pub fn set_switch(&self, app: &AppWindow, on: bool) {
+        self.ctl.borrow_mut().save.kits.switch = on;
+        sync(app, &self.ctl);
+    }
+
+    /// The most codes and bytes of one kit file; the app keeps 255 and 32,734.
+    pub fn set_limits(&self, codes: usize, bytes: usize) {
+        self.ctl.borrow_mut().save.kits.limits = (codes, bytes);
+    }
+
+    /// Show the page over `records` with no save file behind it (spec 5.4's KP-08).
+    pub fn show_unsaved(&self, app: &AppWindow, records: Vec<Record>) {
+        {
+            let mut ctl = self.ctl.borrow_mut();
+            let seams = seams(&ctl);
+            let page = Page::new(records, seams, false, true);
+            ctl.save.kits.page = Some(page);
+        }
+        app.global::<ShellBridge>().invoke_navigate(Route::RailKits);
+        draw(app, &self.ctl);
+    }
+}
+
+fn seams(ctl: &crate::create_round::Ctl) -> Seams {
+    let (clock, random) = ctl.save.clock_and_random();
+    Seams {
+        clock,
+        random,
+        node: NodeView::default(),
+        address: DOWNLOAD_ADDRESS,
+        release: !cfg!(debug_assertions),
+    }
+}
+
+impl Page {
+    fn new(records: Vec<Record>, seams: Seams, several: bool, unsaved: bool) -> Page {
+        let model = KitsModel::open(&records, seams, None, several);
+        Page {
+            records,
+            model,
+            typed: BTreeMap::new(),
+            owner: None,
+            one_person: BTreeSet::new(),
+            refused: BTreeMap::new(),
+            focus: None,
+            person: None,
+            ask: None,
+            message: Vec::new(),
+            found: None,
+            code: String::new(),
+            ending: String::new(),
+            said: String::new(),
+            arranged: String::new(),
+            check_them: BTreeSet::new(),
+            digests: BTreeMap::new(),
+            later: BTreeSet::new(),
+            ask_new_wallets: false,
+            unsaved,
+            several,
+        }
+    }
+
+    fn names(&self, seeds: &[Seed]) -> Names {
+        Names {
+            by_seat: seeds
+                .iter()
+                .map(|s| {
+                    let n = self.typed.get(&s.seat()).cloned().unwrap_or_default();
+                    (s.seat(), n)
+                })
+                .collect(),
+            owner: self.owner.unwrap_or_default(),
+            one_person: self.one_person.clone(),
+        }
+    }
+
+    fn seeds(&self) -> Vec<Seed> {
+        match &self.model {
+            Err(OpenKits::Names { seeds, .. }) => seeds.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    fn person_at(&self) -> Option<usize> {
+        let m = self.model.as_ref().ok()?;
+        m.person(self.person.as_deref()?)
+    }
+}
+
+/// Register the page's callbacks; called once, when Restore is attached.
+pub(crate) fn wire(app: &AppWindow, c: &Shared) {
+    CURRENT.with(|cur| *cur.borrow_mut() = Some((app.as_weak(), c.clone())));
+    let b = app.global::<KitsBridge>();
+    let rows = c.borrow().save.kits.rows.clone();
+    b.set_rows(ModelRc::from(rows));
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_open(move || {
+        if let Some(app) = weak.upgrade() {
+            open(&app, &ctl);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_press(move |id| {
+        if let Some(app) = weak.upgrade() {
+            press(&app, &ctl, &id);
+            draw(&app, &ctl);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_edited(move |id, text| {
+        if let Some(app) = weak.upgrade() {
+            edited(&ctl, &id, &text);
+            draw(&app, &ctl);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_accepted(move |id| {
+        if let Some(app) = weak.upgrade() {
+            left(&app, &ctl, &id, true);
+            draw(&app, &ctl);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_left(move |id| {
+        if let Some(app) = weak.upgrade() {
+            left(&app, &ctl, &id, false);
+            draw(&app, &ctl);
+        }
+    });
+}
+
+/// The "Kits" button: a new page over the open item.
+fn open(app: &AppWindow, c: &Shared) {
+    {
+        let mut ctl = c.borrow_mut();
+        let Some(records) = ctl.save.session.kits_records() else {
+            return;
+        };
+        let several = ctl.save.session.is_read_only();
+        let seams = seams(&ctl);
+        ctl.save.kits.page = Some(Page::new(records, seams, several, false));
+    }
+    app.global::<ShellBridge>().invoke_navigate(Route::RailKits);
+    draw(app, c);
+}
+
+/// Another item opened, or the item ended: the page's work is over.
+pub(crate) fn item_changed(app: &AppWindow, c: &Shared) {
+    let had = c.borrow_mut().save.kits.page.take().is_some();
+    if had && app.global::<ShellBridge>().get_route() == Route::RailKits {
+        app.global::<ShellBridge>().invoke_close_page();
+    }
+}
+
+/// Whether the "Kits" button shows, and the page as the item's records now are.
+pub(crate) fn sync(app: &AppWindow, c: &Shared) {
+    let show = {
+        let ctl = c.borrow();
+        let session = &ctl.save.session;
+        match session.kits_records() {
+            _ if !ctl.save.kits.switch || !session.item_open() => false,
+            // A save holds the file: what showed stays.
+            None => app.global::<KitsBridge>().get_show_button(),
+            Some(records) => {
+                records.iter().any(|r| r.kind == KIND_CARD_TEXT)
+                    && !records.iter().any(|r| r.kind == KIND_BACKUP_STATUS)
+                    && (!session.item_on_restore()
+                        || session.item_is_setup_on_restore()
+                        || check_passed(&ctl))
+            }
+        }
+    };
+    app.global::<KitsBridge>().set_show_button(show);
+    {
+        let mut ctl = c.borrow_mut();
+        let records = ctl.save.session.kits_records();
+        let seams = seams(&ctl);
+        let kits = &mut ctl.save.kits;
+        if let (Some(page), Some(records)) = (kits.page.as_mut(), records)
+            && !page.unsaved
+            && kits.after.is_none()
+            && page.records != records
+        {
+            let names = match &page.model {
+                Ok(_) => None,
+                Err(_) => Some(page.names(&page.seeds())),
+            };
+            page.model = KitsModel::open(&records, seams, names.as_ref(), page.several);
+            page.records = records;
+        }
+    }
+    draw(app, c);
+}
+
+fn check_passed(ctl: &crate::create_round::Ctl) -> bool {
+    ctl.save
+        .restore_handle()
+        .is_some_and(|h| h.with_model(|m| ctl.node.with_ref(|n| m.step5(n).state.watchable())))
+}
+
+fn close(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.kits.page = None;
+    app.global::<ShellBridge>().invoke_close_page();
+}
+
+/// Start the save of `bytes`, with `after` to do when it answers Ok.
+fn save(app: &AppWindow, c: &Shared, bytes: Vec<u8>, after: After) {
+    // While a save runs no second one starts, and what follows the running one stays.
+    if c.borrow().save.is_saving() {
+        return;
+    }
+    c.borrow_mut().save.kits.after = Some(after);
+    if !crate::save_load::start_kits_save(app, c, bytes) {
+        c.borrow_mut().save.kits.after = None;
+    }
+}
+
+/// Propose `mv` and save it.
+fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
+    let pending = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let Ok(model) = page.model.as_ref() else {
+            return;
+        };
+        match model.propose(mv) {
+            Ok(p) => p,
+            Err(r) => {
+                page.message = r.text().map(str::to_owned).into_iter().collect();
+                return;
+            }
+        }
+    };
+    let bytes = pending.bytes();
+    save(app, c, bytes, After::Move(pending, done));
+}
+
+/// The kits save answered; `result` is `finish_kits`'s.
+pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
+    let closed = {
+        let mut ctl = c.borrow_mut();
+        let open = ctl.save.session.is_open();
+        let kits = &mut ctl.save.kits;
+        let after = kits.after.take();
+        if let Some(page) = kits.page.as_mut() {
+            match after {
+                Some(After::Move(pending, done)) => {
+                    if let Ok(model) = page.model.as_mut() {
+                        match model.commit(pending, result) {
+                            Ok(()) => match done {
+                                Done::Nothing => page.message.clear(),
+                                Done::Lines(l) => page.message = l,
+                                Done::Ticked(line) => {
+                                    page.ending.clear();
+                                    page.said = line;
+                                }
+                            },
+                            Err(e) => page.message = vec![e],
+                        }
+                    }
+                }
+                // Saved: `sync` reads the item's records again. A failed save leaves the names
+                // screen and its typed text.
+                Some(After::Names) => match result {
+                    Ok(()) => page.message.clear(),
+                    Err(e) => page.message = vec![e],
+                },
+                None => {}
+            }
+        }
+        !open
+    };
+    // T20 closed the file: the page closes too (spec 5.4).
+    if closed {
+        close(app, c);
+    }
+    sync(app, c);
+}
+
+/// Text ending in `[..]` groups: the text, and the buttons' words.
+fn cut(text: &str) -> (String, Vec<String>) {
+    let mut body = text.trim_end();
+    let mut labels = Vec::new();
+    while let Some(rest) = body.strip_suffix(']') {
+        let Some(at) = rest.rfind('[') else {
+            break;
+        };
+        labels.push(rest[at + 1..].to_owned());
+        body = rest[..at].trim_end();
+    }
+    labels.reverse();
+    (body.to_owned(), labels)
+}
+
+/// The rows of one drawing.
+struct Rows {
+    out: Vec<KitsRow>,
+    /// Whether controls that write are on.
+    write: bool,
+}
+
+impl Rows {
+    fn push(&mut self, row: KitsRow) {
+        self.out.push(row);
+    }
+
+    fn of(kind: i32, text: impl Into<String>) -> KitsRow {
+        KitsRow {
+            kind,
+            text: text.into().into(),
+            enabled: true,
+            ..Default::default()
+        }
+    }
+
+    fn text(&mut self, text: impl Into<String>) {
+        self.push(Self::of(0, text));
+    }
+
+    fn warn(&mut self, text: impl Into<String>) {
+        self.push(Self::of(5, text));
+    }
+
+    fn head(&mut self, text: impl Into<String>) {
+        self.push(Self::of(1, text));
+    }
+
+    /// A button; `writes` turns it off while nothing may be written.
+    fn button(&mut self, text: &str, id: impl Into<String>, writes: bool) {
+        let enabled = !writes || self.write;
+        self.push(KitsRow {
+            id: id.into().into(),
+            enabled,
+            ..Self::of(2, text)
+        });
+    }
+
+    /// The last button's spoken name says which seed it is for: two seeds' buttons read alike.
+    fn of_seed(&mut self, letter: char) {
+        if let Some(row) = self.out.last_mut() {
+            row.note = format!("{}, SEED {letter}", row.text).into();
+        }
+    }
+
+    /// A button that stands for a stored answer.
+    fn choice(&mut self, text: &str, id: impl Into<String>, marked: bool) {
+        let enabled = self.write;
+        self.push(KitsRow {
+            id: id.into().into(),
+            enabled,
+            markable: true,
+            marked,
+            ..Self::of(2, text)
+        });
+    }
+
+    fn field(&mut self, kind: i32, label: impl Into<String>, id: &str, value: &str, note: &str) {
+        let enabled = self.write;
+        self.push(KitsRow {
+            id: id.into(),
+            value: value.into(),
+            note: note.into(),
+            enabled,
+            ..Self::of(kind, label)
+        });
+    }
+
+    /// A text of the spec with its bracketed buttons.
+    fn asked(&mut self, text: &str, ids: &[&str], writes: bool) {
+        let (body, labels) = cut(text);
+        self.text(body);
+        for (label, id) in labels.iter().zip(ids) {
+            self.button(label, *id, writes);
+        }
+    }
+}
+
+/// Draw the page's rows.
+pub(crate) fn draw(app: &AppWindow, c: &Shared) {
+    let (rows, model) = {
+        let ctl = c.borrow();
+        let kits = &ctl.save.kits;
+        let Some(page) = kits.page.as_ref() else {
+            drop_rows(&kits.rows);
+            return;
+        };
+        let session = &ctl.save.session;
+        let no_file = page.unsaved || !session.is_open();
+        let running = ctl.save.is_saving();
+        let mut r = Rows {
+            out: Vec::new(),
+            write: !no_file && !page.several && !running,
+        };
+        if page.several {
+            r.warn(refugium_view::saveload::texts::T46.replace("<file name>", session.file_name()));
+        }
+        if no_file {
+            let (body, labels) = cut(words::KP_08);
+            r.warn(body);
+            for l in labels {
+                r.button(&l, "save", false);
+            }
+        }
+        for line in &page.message {
+            r.warn(line.clone());
+        }
+        render(&mut r, page);
+        (r.out, kits.rows.clone())
+    };
+    replace_rows(&model, &rows);
+    let _ = app;
+}
+
+/// Put `rows` into the model, keeping the row (and so its field, with its cursor) of each one
+/// that stays: a row that appears or goes above a field must not give the field another's text.
+fn replace_rows(model: &VecModel<KitsRow>, rows: &[KitsRow]) {
+    let same = |a: &KitsRow, b: &KitsRow| {
+        a.kind == b.kind && a.id == b.id && (!a.id.is_empty() || a.text == b.text)
+    };
+    for (i, row) in rows.iter().enumerate() {
+        match model.row_data(i) {
+            Some(old) if same(&old, row) => {
+                if old != *row {
+                    model.set_row_data(i, row.clone());
+                }
+            }
+            // The row that stood here comes later, or `row` is new.
+            Some(_) => {
+                let later = (i + 1..model.row_count())
+                    .find(|&k| model.row_data(k).is_some_and(|o| same(&o, row)));
+                match later {
+                    Some(k) => {
+                        for _ in i..k {
+                            model.remove(i);
+                        }
+                        model.set_row_data(i, row.clone());
+                    }
+                    None => model.insert(i, row.clone()),
+                }
+            }
+            None => model.push(row.clone()),
+        }
+    }
+    while model.row_count() > rows.len() {
+        model.remove(model.row_count() - 1);
+    }
+}
+
+fn drop_rows(model: &VecModel<KitsRow>) {
+    model.set_vec(Vec::new());
+}
+
+fn render(r: &mut Rows, page: &Page) {
+    let model = match &page.model {
+        Ok(m) => m,
+        Err(OpenKits::NoCard) => return,
+        Err(OpenKits::Missing(m)) => {
+            r.text(missing_text(m));
+            return;
+        }
+        Err(OpenKits::Names { need, seeds }) => {
+            names_screen(r, page, need, seeds);
+            return;
+        }
+    };
+    if let Some(notice) = model.notice() {
+        if model.other_card() {
+            r.asked(notice, &["newlist", "newlist-no"], true);
+        } else {
+            r.warn(notice);
+        }
+    }
+    if let Some(ask) = &page.ask {
+        question(r, ask);
+        return;
+    }
+    list(r, page, model);
+    if let Some(i) = page.person_at() {
+        person_page(r, page, model, i);
+    }
+    if all_ticked(model) {
+        r.text(words::KP_92);
+    }
+}
+
+fn names_screen(r: &mut Rows, page: &Page, need: &NamesNeed, seeds: &[Seed]) {
+    let mut seeds: Vec<&Seed> = seeds.iter().collect();
+    seeds.sort_by_key(|s| s.seat());
+    for s in &seeds {
+        let id = format!("name:{}", s.seat());
+        r.field(
+            3,
+            words::KP_04.replace("<L>", &s.letter.to_string()),
+            &id,
+            page.typed.get(&s.seat()).map_or("", String::as_str),
+            page.refused.get(&s.seat()).map_or("", String::as_str),
+        );
+        if page.focus.as_deref() == Some(&id)
+            && let Some(last) = r.out.last_mut()
+        {
+            last.focus = true;
+        }
+    }
+    r.text(words::KP_05);
+    for s in &seeds {
+        r.choice(
+            &format!("SEED {}", s.letter),
+            format!("owner:{}", s.seat()),
+            page.owner == Some(s.seat()),
+        );
+    }
+    if let NamesNeed::Same(same) = need
+        && page.owner.is_some()
+    {
+        r.asked(&same.text(), &["same-yes", "same-no"], true);
+    }
+}
+
+fn row_name(model: &KitsModel, i: usize) -> String {
+    let Some(p) = model.people().get(i) else {
+        return String::new();
+    };
+    if p.role == refugium_view::kits::record::Role::Owner {
+        words::OWN_SPARE_SET.to_owned()
+    } else {
+        p.name.clone()
+    }
+}
+
+fn list(r: &mut Rows, page: &Page, model: &KitsModel) {
+    if model.record().keep.is_none() {
+        r.asked(words::KP_01, &["keep", "keep-new", "keep-later"], true);
+    }
+    if page.ask_new_wallets {
+        r.text(words::KP_02);
+    }
+    let moved = model.record().moved.is_some();
+    for i in 0..model.people().len() {
+        let Some(state) = model.state(i) else {
+            continue;
+        };
+        let name = row_name(model, i);
+        let role = model.people()[i].role;
+        r.head(name.clone());
+        r.text(state.word(role));
+        if let Some(button) = state.button(role, moved) {
+            r.button(button, format!("open:{i}"), false);
+            if let Some(last) = r.out.last_mut() {
+                last.note = format!("{button}, {name}").into();
+            }
+        } else if moved && state == State::Gone {
+            r.text(words::KP_98);
+        }
+    }
+    kp13(r, page, model);
+}
+
+fn owner_of(model: &KitsModel) -> Option<usize> {
+    model
+        .people()
+        .iter()
+        .position(|p| p.role == refugium_view::kits::record::Role::Owner)
+}
+
+/// KP-13: for each brought seed's key whose card the owner has not yet checked (spec 6.1).
+fn kp13(r: &mut Rows, page: &Page, model: &KitsModel) {
+    let Some(owner) = owner_of(model) else {
+        return;
+    };
+    let cards = model.cards(owner);
+    let ticks = model
+        .person_state(owner)
+        .map(|s| s.ticks.clone())
+        .unwrap_or_default();
+    for (i, p) in model.people().iter().enumerate() {
+        let Some(state) = model.person_state(i) else {
+            continue;
+        };
+        let kept: Vec<u8> = model.kit_seeds(i).iter().map(Seed::seat).collect();
+        for s in &p.seeds {
+            let seat = s.seat();
+            if !state.wheres.contains_key(&seat)
+                || kept.contains(&seat)
+                || page.later.contains(&seat)
+            {
+                continue;
+            }
+            let mut at = 0;
+            let mut unchecked = false;
+            for card in &cards {
+                let n = card.strings.len();
+                if card.seat.is_some_and(|c| s.seats.contains(&c))
+                    && (at..at + n).any(|k| ticks.get(k) != Some(&true))
+                {
+                    unchecked = true;
+                }
+                at += n;
+            }
+            if unchecked {
+                let text = words::KP_13.replace("<name>", &p.name);
+                let (body, labels) = cut(&text);
+                r.warn(body);
+                for (label, id) in labels.iter().zip(["check-now", "later"]) {
+                    r.button(label, format!("{id}:{seat}"), false);
+                    r.of_seed(s.letter);
+                }
+            }
+        }
+    }
+}
+
+fn all_ticked(model: &KitsModel) -> bool {
+    let kits: Vec<usize> = (0..model.people().len())
+        .filter(|&i| !model.kit_seeds(i).is_empty())
+        .filter(|&i| {
+            model
+                .person_state(i)
+                .is_some_and(|s| s.oldbag != Some(true))
+        })
+        .collect();
+    !kits.is_empty()
+        && kits.iter().all(|&i| {
+            model
+                .person_state(i)
+                .is_some_and(|s| !s.ticks.is_empty() && s.ticks.iter().all(|t| *t))
+        })
+}
+
+fn question(r: &mut Rows, ask: &Ask) {
+    match ask {
+        Ask::Request => r.asked(
+            words::KP_18,
+            &["req-no", "req-cut", "req-clear", "req-unsure"],
+            true,
+        ),
+        Ask::Has { text, .. } => {
+            r.asked(text, &["has-yes", "has-no"], true);
+        }
+    }
+}
+
+fn kp10(r: &mut Rows, name: &str, letter: char, seat: u8, answer: Option<bool>) {
+    let text = words::KP_10
+        .replace("<name>", name)
+        .replace("<L>", &letter.to_string());
+    let (body, labels) = cut(&text);
+    r.text(body);
+    for (i, label) in labels.iter().enumerate() {
+        let (id, mine) = if i == 0 {
+            ("box", Some(true))
+        } else {
+            ("has", Some(false))
+        };
+        r.choice(label, format!("{id}:{seat}"), answer == mine);
+        r.of_seed(letter);
+    }
+}
+
+fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
+    let (Some(person), Some(state), Some(now)) =
+        (model.people().get(i), model.person_state(i), model.state(i))
+    else {
+        return;
+    };
+    let name = person.name.clone();
+    r.head(row_name(model, i));
+    if now.closed() {
+        r.text(now.word(person.role));
+        kp13(r, page, model);
+        return;
+    }
+    let mut seeds: Vec<&Seed> = person.seeds.iter().collect();
+    seeds.sort_by_key(|s| s.seat());
+    for s in &seeds {
+        let answer = state
+            .wheres
+            .get(&s.seat())
+            .map(|w| *w == refugium_view::kits::record::Where::InBox);
+        kp10(r, &name, s.letter, s.seat(), answer);
+        if answer.is_none() {
+            return;
+        }
+    }
+    let kit = model.kit_seeds(i);
+    if kit.is_empty() {
+        return;
+    }
+    let heir_sealed = state.oldbag == Some(true);
+    if model.asks_oldbag(i) {
+        r.asked(
+            &words::KP_11.replace("<name>", &name),
+            &["sealed", "unsealed"],
+            true,
+        );
+        return;
+    }
+    if heir_sealed {
+        r.text(sealed_text(&kit, &name));
+    } else {
+        steps(r, page, model, i, &kit, now);
+    }
+    r.head(words::STEP_PAGE);
+    let button = words::MAKE_PAGE.replace("<name>", &name);
+    r.push(KitsRow {
+        id: "page".into(),
+        enabled: false,
+        ..Rows::of(2, button)
+    });
+    r.head(words::STEP_PACK);
+}
+
+fn sealed_text(kit: &[Seed], name: &str) -> String {
+    let letters: Vec<char> = kit.iter().map(|s| s.letter).collect();
+    if let [a, b] = letters[..] {
+        return words::KP_14_TWO
+            .replace("SEED F", &format!("SEED {a}"))
+            .replace("SEED G", &format!("SEED {b}"))
+            .replace("<name>", name);
+    }
+    words::KP_14
+        .replace("SEED <L>", &refugium_view::kits::seed_names(&letters))
+        .replace("<name>", name)
+}
+
+fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], now: State) {
+    let Some(state) = model.person_state(i) else {
+        return;
+    };
+    let name = model.people()[i].name.clone();
+    let record = model.record();
+    let cards = model.cards(i);
+    let codes: usize = cards.iter().map(|c| c.strings.len()).sum();
+    let not_started = now == State::NotStarted;
+    if not_started && !page.check_them.contains(&name) {
+        r.asked(
+            &words::KP_25.replace("<name>", &name),
+            &["check-them", "cut-new"],
+            false,
+        );
+    }
+    r.head(words::STEP_SEED);
+    let checked = |seat: u8| state.seeds.iter().any(|e| e.seat == seat);
+    for s in kit {
+        let request = record.requests.last();
+        let text = words::KP_20
+            .replace("<name>", &name)
+            .replace("<L>", &s.letter.to_string());
+        let text = match request {
+            None => text
+                .split_once(" 2. ")
+                .map_or(text.clone(), |(a, _)| a.to_owned()),
+            Some(q) => text.replace(
+                "<command>",
+                &KIT_SEED_COMMAND
+                    .replace("<set8>", record.set.get(..8).unwrap_or(&record.set))
+                    .replace("<L>", &s.letter.to_string())
+                    .replace("<seat>", &s.seat().to_string())
+                    .replace("<req4>", q.id.get(..4).unwrap_or(&q.id)),
+            ),
+        };
+        r.text(text);
+        if request.is_some() {
+            r.text(words::KP_20A);
+            if !checked(s.seat()) {
+                r.warn(words::KP_19.replace("<NAME>", &name.to_uppercase()));
+            }
+        }
+    }
+    r.button(words::SAVE_REQUEST, "request", true);
+    r.button(words::READ_CHECK, "read", true);
+    if let Some(found) = &page.found {
+        r.field(4, found.says(&name), "code", &page.code, "");
+    }
+    for e in &state.seeds {
+        if e.passphrase
+            && state.role == refugium_view::kits::record::Role::Heir
+            && state.arranged.is_none()
+        {
+            r.field(
+                4,
+                words::KP_51.replace("<name>", &name),
+                "arranged",
+                &page.arranged,
+                "",
+            );
+            break;
+        }
+    }
+    let paper = state.form == Form::Paper;
+    r.head(words::STEP_SAVE);
+    r.text(words::KP_21);
+    let can_print = !state.oldbag.unwrap_or(false) && !now.closed();
+    if !paper {
+        let nobody = model.plan_people().is_empty();
+        r.button(words::SAVE_KITS, "plans", true);
+        if nobody && let Some(last) = r.out.last_mut() {
+            last.enabled = false;
+        }
+        for (file, digest) in page.digests.get(&name).map_or(&[][..], Vec::as_slice) {
+            r.text(
+                words::KP_22
+                    .replace("<command>", &KIT_WRITE_COMMAND.replace("<file>", file))
+                    .replace("<digest>", digest),
+            );
+        }
+    }
+    if can_print {
+        r.button(&words::PRINT.replace("<name>", &name), "print", true);
+        if paper {
+            r.button(&words::STEEL.replace("<name>", &name), "steel", true);
+        }
+    }
+    let hidden = not_started && page.check_them.contains(&name);
+    if !paper && !hidden {
+        r.head(words::STEP_CUT);
+        let next = state.ticks.iter().position(|t| !*t);
+        let mut at = 0;
+        let mut k = cards.len();
+        for (n, c) in cards.iter().enumerate() {
+            at += c.strings.len();
+            if next.is_some_and(|x| x < at) {
+                k = n + 1;
+                break;
+            }
+        }
+        r.text(
+            words::KP_23
+                .replace("<N>", &cards.len().to_string())
+                .replace("<k>", &k.to_string())
+                .replace("<what it is>", &what(model, cards.get(k.saturating_sub(1)))),
+        );
+        for (n, c) in cards.iter().enumerate() {
+            r.text(card_line(model, n, cards.len(), c));
+        }
+    }
+    r.head(words::STEP_CHECK);
+    r.text(words::KP_24);
+    r.field(4, words::STEP_CHECK, "end", &page.ending, &page.said);
+    r.button(words::WHOLE_LINE, "whole", false);
+    let mut at = 0;
+    for (n, c) in cards.iter().enumerate() {
+        let len = c.strings.len();
+        let found = (at..at + len)
+            .filter(|k| state.ticks.get(*k) == Some(&true))
+            .count();
+        at += len;
+        r.text(
+            words::KP_40
+                .replace("<k>", &(n + 1).to_string())
+                .replace("<N>", &cards.len().to_string())
+                .replace("<what it is>", &what(model, Some(c)))
+                .replace("<m>", &found.to_string())
+                .replace("<M>", &len.to_string()),
+        );
+        if found > 0 {
+            r.button(words::UNTICK, format!("untick:{n}"), true);
+        }
+    }
+    if codes > 0 && state.ticks.iter().all(|t| *t) {
+        r.text(words::KP_46);
+    }
+}
+
+/// What a card of the kit is.
+fn what(model: &KitsModel, card: Option<&refugium_view::kits::people::KitCard>) -> String {
+    match card.and_then(|c| c.seat) {
+        None => words::CARD_WALLET.to_owned(),
+        Some(seat) => words::CARD_KEY.replace(
+            "<name>",
+            model
+                .people()
+                .iter()
+                .find(|p| p.seats().contains(&seat))
+                .map_or("", |p| p.name.as_str()),
+        ),
+    }
+}
+
+fn card_line(
+    model: &KitsModel,
+    n: usize,
+    of: usize,
+    card: &refugium_view::kits::people::KitCard,
+) -> String {
+    format!("CARD {}/{of}: {}", n + 1, what(model, Some(card)))
+}
+
+fn press(app: &AppWindow, c: &Shared, id: &str) {
+    let (verb, arg) = id.split_once(':').unwrap_or((id, ""));
+    let seat: Option<u8> = arg.parse().ok();
+    let index: Option<usize> = arg.parse().ok();
+    match verb {
+        "save" => {
+            app.global::<crate::ui::SaveLoadBridge>()
+                .invoke_header_save();
+        }
+        "owner" => {
+            with_page(c, |p| p.owner = seat);
+            try_names(app, c);
+        }
+        "same-yes" | "same-no" => same(app, c, verb == "same-yes"),
+        "keep" => do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing),
+        "keep-later" => do_move(app, c, &Move::Keep(Keep::Later), Done::Nothing),
+        "keep-new" => with_page(c, |p| p.ask_new_wallets = true),
+        "newlist" => do_move(app, c, &Move::NewList, Done::Nothing),
+        "newlist-no" => close(app, c),
+        "open" => {
+            let Some(i) = index else {
+                return;
+            };
+            let (name, keep) = {
+                let ctl = c.borrow();
+                let m = ctl
+                    .save
+                    .kits
+                    .page
+                    .as_ref()
+                    .and_then(|p| p.model.as_ref().ok());
+                (
+                    m.and_then(|m| m.people().get(i)).map(|p| p.name.clone()),
+                    m.and_then(|m| m.record().keep),
+                )
+            };
+            with_page(c, |p| {
+                p.person = name;
+                p.message.clear();
+                p.said.clear();
+                p.ending.clear();
+                p.found = None;
+            });
+            if keep != Some(Keep::Kits) {
+                do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing);
+            }
+        }
+        "box" => {
+            if let (Some(seat), Some(person)) = (seat, current(c)) {
+                do_move(app, c, &Move::InBox { person, seat }, Done::Nothing);
+            }
+        }
+        "has" => {
+            let (Some(seat), Some(person)) = (seat, current(c)) else {
+                return;
+            };
+            with_page(c, |p| {
+                let text = p.model.as_ref().ok().and_then(|m| m.has_it(person, seat));
+                p.ask = text.map(|t| Ask::Has {
+                    seat,
+                    text: match t {
+                        HasIt::Kp95(t) | HasIt::Kp12(t) => t,
+                    },
+                });
+            });
+        }
+        "has-yes" => {
+            let Some(person) = current(c) else {
+                return;
+            };
+            let Some(Ask::Has { seat, .. }) = take_ask(c) else {
+                return;
+            };
+            do_move(app, c, &Move::Brought { person, seat }, Done::Nothing);
+        }
+        "has-no" => {
+            take_ask(c);
+        }
+        "sealed" | "unsealed" => {
+            if let Some(person) = current(c) {
+                let mv = Move::OldBag {
+                    person,
+                    sealed: verb == "sealed",
+                };
+                do_move(app, c, &mv, Done::Nothing);
+            }
+        }
+        "check-now" => {
+            let owner = {
+                let ctl = c.borrow();
+                let m = ctl
+                    .save
+                    .kits
+                    .page
+                    .as_ref()
+                    .and_then(|p| p.model.as_ref().ok());
+                m.and_then(|m| owner_of(m).map(|i| m.people()[i].name.clone()))
+            };
+            with_page(c, |p| {
+                p.person = owner;
+                p.focus = Some("end".into());
+            });
+        }
+        "later" => with_page(c, |p| {
+            p.later.extend(seat);
+        }),
+        "check-them" => {
+            with_page(c, |p| {
+                if let Some(n) = p.person.clone() {
+                    p.check_them.insert(n);
+                }
+            });
+        }
+        "cut-new" => with_page(c, |p| {
+            if let Some(n) = p.person.clone() {
+                p.check_them.remove(&n);
+            }
+        }),
+        "request" => with_page(c, |p| p.ask = Some(Ask::Request)),
+        "req-no" => {
+            take_ask(c);
+            choose(app, c, For::Request(Vec::new()));
+        }
+        "req-cut" => answer(c, words::KP_18A),
+        "req-unsure" => answer(c, words::KP_18C),
+        "req-clear" => {
+            take_ask(c);
+            choose(app, c, For::Request(vec![words::KP_18B.to_owned()]));
+        }
+        "read" => choose(app, c, For::Check),
+        "plans" => choose(app, c, For::Plans),
+        "print" => {
+            let name = c
+                .borrow()
+                .save
+                .kits
+                .page
+                .as_ref()
+                .and_then(|p| p.person.clone());
+            if let Some(name) = name {
+                choose(app, c, For::Print(name));
+            }
+        }
+        "steel" => {
+            if let Some(person) = current(c) {
+                let mv = Move::ChangeForm {
+                    person,
+                    form: Form::Steel,
+                };
+                do_move(app, c, &mv, Done::Nothing);
+            }
+        }
+        "whole" => with_page(c, |p| p.focus = Some("end".into())),
+        "untick" => {
+            if let (Some(person), Some(card)) = (current(c), index) {
+                do_move(app, c, &Move::Untick { person, card }, Done::Nothing);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn with_page(c: &Shared, f: impl FnOnce(&mut Page)) {
+    if let Some(page) = c.borrow_mut().save.kits.page.as_mut() {
+        f(page);
+    }
+}
+
+fn current(c: &Shared) -> Option<usize> {
+    c.borrow().save.kits.page.as_ref().and_then(Page::person_at)
+}
+
+fn take_ask(c: &Shared) -> Option<Ask> {
+    c.borrow_mut().save.kits.page.as_mut()?.ask.take()
+}
+
+/// KP-18a or KP-18c: nothing is saved.
+fn answer(c: &Shared, text: &str) {
+    take_ask(c);
+    with_page(c, |p| p.message = vec![text.to_owned()]);
+}
+
+fn edited(c: &Shared, id: &str, text: &str) {
+    with_page(c, |p| {
+        p.focus = None;
+        match id.split_once(':') {
+            Some(("name", seat)) => {
+                if let Ok(seat) = seat.parse::<u8>() {
+                    p.typed.insert(seat, text.to_owned());
+                    p.refused.remove(&seat);
+                }
+            }
+            _ => match id {
+                "code" => p.code = text.to_owned(),
+                "end" => {
+                    p.ending = text.to_owned();
+                    p.said.clear();
+                }
+                "arranged" => p.arranged = text.to_owned(),
+                _ => {}
+            },
+        }
+    });
+}
+
+/// A field was left (or Enter pressed).
+fn left(app: &AppWindow, c: &Shared, id: &str, enter: bool) {
+    if let Some(("name", seat)) = id.split_once(':') {
+        if let Ok(seat) = seat.parse::<u8>() {
+            with_page(c, |p| {
+                if let Some(t) = p.typed.get(&seat).and_then(|n| name_refusal(n)) {
+                    p.refused.insert(seat, t);
+                }
+            });
+            try_names(app, c);
+        }
+        return;
+    }
+    match id {
+        "code" => code(app, c),
+        "end" if enter => ending(app, c),
+        "arranged" => {
+            let typed = c
+                .borrow()
+                .save
+                .kits
+                .page
+                .as_ref()
+                .is_some_and(|p| p.arranged.trim() == "arranged");
+            if typed && let Some(person) = current(c) {
+                do_move(app, c, &Move::Arranged { person }, Done::Nothing);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Once every name is given and KP-05 answered, the names are read and saved.
+fn try_names(app: &AppWindow, c: &Shared) {
+    let named = {
+        let mut ctl = c.borrow_mut();
+        if ctl.save.is_saving() {
+            return;
+        }
+        let seams = seams(&ctl);
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let seeds = page.seeds();
+        if seeds.is_empty() || page.owner.is_none() || !page.refused.is_empty() {
+            return;
+        }
+        let names = page.names(&seeds);
+        if names.by_seat.values().any(|n| n.trim().is_empty()) {
+            return;
+        }
+        match KitsModel::open(&page.records, seams, Some(&names), page.several) {
+            Ok(model) => Some(model),
+            // KP-94 and the refusals show on the names screen.
+            Err(e) => {
+                page.model = Err(e);
+                None
+            }
+        }
+    };
+    if let Some(model) = named {
+        save(app, c, model.record().to_bytes(), After::Names);
+    }
+}
+
+/// KP-94's answer.
+fn same(app: &AppWindow, c: &Shared, one: bool) {
+    with_page(c, |p| {
+        let Err(OpenKits::Names {
+            need: NamesNeed::Same(same),
+            seeds,
+        }) = &p.model
+        else {
+            return;
+        };
+        let (same, mut names) = (same.clone(), p.names(seeds));
+        if one {
+            p.one_person
+                .insert(refugium_view::kits::people::same_form(&same.name));
+        } else {
+            same.change(&mut names);
+            p.typed = names.by_seat;
+            let mut seats = same.seats.clone();
+            seats.sort_unstable();
+            p.focus = seats.get(1).map(|s| format!("name:{s}"));
+        }
+    });
+    if one {
+        try_names(app, c);
+    }
+}
+
+fn code(app: &AppWindow, c: &Shared) {
+    let (mv, lines) = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let (Some(found), Ok(model)) = (page.found.as_ref(), page.model.as_ref()) else {
+            return;
+        };
+        if page.code.trim().is_empty() {
+            return;
+        }
+        let name = page.person.clone().unwrap_or_default();
+        match model.code_typed(found, &page.code) {
+            None => {
+                page.message = vec![words::KP_31.to_owned()];
+                return;
+            }
+            Some(mv) => {
+                let lines = found.done(&name);
+                page.found = None;
+                page.code.clear();
+                (mv, lines)
+            }
+        }
+    };
+    do_move(app, c, &mv, Done::Lines(lines));
+}
+
+fn ending(app: &AppWindow, c: &Shared) {
+    let mv = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let Some(person) = page.person_at() else {
+            return;
+        };
+        let Ok(model) = page.model.as_ref() else {
+            return;
+        };
+        match model.ending(person, &page.ending) {
+            Ending::Found(at) => {
+                let cards = model.cards(person);
+                let mut k = 0;
+                let mut start = 0;
+                for (n, card) in cards.iter().enumerate() {
+                    if at < start + card.strings.len() {
+                        k = n;
+                        break;
+                    }
+                    start += card.strings.len();
+                }
+                let ticks = model
+                    .person_state(person)
+                    .map(|s| s.ticks.clone())
+                    .unwrap_or_default();
+                let len = cards.get(k).map_or(0, |c| c.strings.len());
+                let m = 1
+                    + (start..start + len)
+                        .filter(|i| ticks.get(*i) == Some(&true))
+                        .count();
+                let line = words::KP_40
+                    .replace("<k>", &(k + 1).to_string())
+                    .replace("<N>", &cards.len().to_string())
+                    .replace("<what it is>", &what(model, cards.get(k)))
+                    .replace("<m>", &m.to_string())
+                    .replace("<M>", &len.to_string());
+                Some((Move::Tick { person, code: at }, line))
+            }
+            other => {
+                let name = page.person.clone().unwrap_or_default();
+                page.said = other.text(&name).unwrap_or_default();
+                None
+            }
+        }
+    };
+    if let Some((mv, line)) = mv {
+        do_move(app, c, &mv, Done::Ticked(line));
+    }
+}
+
+/// Open a chooser; its answer comes back to [`picked`].
+fn choose(app: &AppWindow, c: &Shared, why: For) {
+    let picker = c.borrow().save.kits.picker.clone();
+    let title = match &why {
+        For::Request(_) => TITLE_REQUEST.to_owned(),
+        For::Plans => TITLE_PLANS.to_owned(),
+        For::Print(name) => TITLE_PRINT.replace("<name>", name),
+        For::Check => TITLE_CHECK.to_owned(),
+    };
+    let file = matches!(why, For::Check);
+    let start = std::env::home_dir().and_then(|h| crate::picker::default_start(&h));
+    let weak = app.as_weak();
+    let reply: crate::picker::PickReply = Box::new(move |path| {
+        let _ = slint::invoke_from_event_loop(move || {
+            let Some(path) = path else {
+                return;
+            };
+            let ctl = CURRENT.with(|c| c.borrow().as_ref().map(|(_, ctl)| ctl.clone()));
+            if let (Some(app), Some(ctl)) = (weak.upgrade(), ctl) {
+                picked(&app, &ctl, why, &path);
+                draw(&app, &ctl);
+            }
+        });
+    });
+    if file {
+        picker.file_titled(&title, start.as_deref(), reply);
+    } else {
+        picker.folder_titled(&title, start.as_deref(), reply);
+    }
+}
+
+/// Whether the page's changes can be saved now (spec 5.4).
+fn writable(c: &Shared) -> bool {
+    let ctl = c.borrow();
+    let session = &ctl.save.session;
+    ctl.save
+        .kits
+        .page
+        .as_ref()
+        .is_some_and(|p| !p.unsaved && !p.several && session.is_open() && !ctl.save.is_saving())
+}
+
+fn write_refusal(e: &refugium_view::kits::request::WriteError) -> String {
+    use refugium_view::kits::request::WriteError;
+    match e {
+        WriteError::Exists(path) => words::KP_26.replace(
+            "<file>",
+            &path.file_name().unwrap_or_default().to_string_lossy(),
+        ),
+        WriteError::Secret => refugium_view::field_guard::SEED_RULE_TEXT.to_owned(),
+        WriteError::Io(e) => e.to_string(),
+    }
+}
+
+fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
+    // A check file is only read here; every other choice writes a file, and only when the move
+    // that follows can be saved (spec 5.4). A save may have started while the chooser was open.
+    if !matches!(why, For::Check) && !writable(c) {
+        return;
+    }
+    match why {
+        For::Request(note) => {
+            let result = c
+                .borrow_mut()
+                .save
+                .kits
+                .page
+                .as_ref()
+                .and_then(|p| p.model.as_ref().ok())
+                .map(|m| m.save_request(path));
+            match result {
+                Some(Ok((_, mv))) => do_move(app, c, &mv, Done::Lines(note)),
+                Some(Err(Some(e))) => with_page(c, |p| p.message = vec![write_refusal(&e)]),
+                _ => {}
+            }
+        }
+        For::Check => {
+            let bytes = std::fs::read(path);
+            with_page(c, |p| {
+                let (Ok(model), bytes) = (p.model.as_ref(), bytes) else {
+                    return;
+                };
+                p.message.clear();
+                p.code.clear();
+                p.found = None;
+                match bytes {
+                    Err(e) => p.message = vec![e.to_string()],
+                    Ok(b) => match model.read_check(&b) {
+                        Ok(found) => {
+                            p.person = model.people().get(found.person).map(|x| x.name.clone());
+                            p.found = Some(found);
+                        }
+                        Err(refusal) => p.message = vec![refusal.text()],
+                    },
+                }
+            });
+        }
+        For::Plans => plans(c, path),
+        For::Print(name) => print(app, c, path, &name),
+    }
+}
+
+fn plans(c: &Shared, dir: &Path) {
+    let mut ctl = c.borrow_mut();
+    let limits = ctl.save.kits.limits;
+    let Some(page) = ctl.save.kits.page.as_mut() else {
+        return;
+    };
+    let Ok(model) = page.model.as_ref() else {
+        return;
+    };
+    let mut lines = Vec::new();
+    let mut digests = BTreeMap::new();
+    for i in model.plan_people() {
+        let name = model.people()[i].name.clone();
+        match model.plans(i, limits.0, limits.1) {
+            Err(text) => lines.push(text.replace("<name>", &name)),
+            Ok(plan) => match files::write(dir, &plan) {
+                Ok(_) => {
+                    let d = plan
+                        .iter()
+                        .map(|f| (f.name.clone(), f.digest.clone()))
+                        .collect();
+                    digests.insert(name, d);
+                }
+                Err(e) => lines.push(write_refusal(&e)),
+            },
+        }
+    }
+    page.digests.extend(digests);
+    page.message = lines;
+}
+
+/// The printed list, then `paper` (spec 6.2); the file alone when it is `paper` already.
+fn print(app: &AppWindow, c: &Shared, dir: &Path, name: &str) {
+    let mv = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let Ok(model) = page.model.as_ref() else {
+            return;
+        };
+        let Some(i) = model.person(name) else {
+            return;
+        };
+        let Some((file, text)) = model.print_list(i) else {
+            return;
+        };
+        let plan = PlanFile {
+            name: file,
+            text,
+            digest: String::new(),
+            x: 1,
+            y: 1,
+            cards: 0..0,
+        };
+        if let Err(e) = files::write(dir, &[plan]) {
+            page.message = vec![write_refusal(&e)];
+            return;
+        }
+        page.message.clear();
+        let paper = model.person_state(i).is_some_and(|s| s.form == Form::Paper);
+        (!paper).then_some(Move::ChangeForm {
+            person: i,
+            form: Form::Paper,
+        })
+    };
+    if let Some(mv) = mv {
+        do_move(app, c, &mv, Done::Nothing);
+    }
+}
