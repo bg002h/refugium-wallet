@@ -542,12 +542,20 @@ pub const NOTE_THE_FILE_SYSTEM_THAT_FOLDER: &str = "Note: the file system that f
 
 // A key from a signing device in Restore (kits slice 1 spec section 11).
 
-/// RS-02. `entry` is step 3's entry number; `None` is the scan window, Paste
-/// and Import, which have no entry.
-pub fn device_key_refusal(entry: Option<usize>, reason: impl std::fmt::Display) -> String {
-    let who = entry.map_or_else(|| "One line".to_owned(), |n| format!("Entry {n}"));
+/// RS-02 for step 3's entry `n`.
+pub fn device_key_refusal_entry(
+    n: impl std::fmt::Display,
+    reason: impl std::fmt::Display,
+) -> String {
     format!(
-        "{who} is a key from a signing device, but it does not read: {reason}. Enter it as [fingerprint/path] and then the key, with nothing after it."
+        "Entry {n} is a key from a signing device, but it does not read: {reason}. Enter it as [fingerprint/path] and then the key, with nothing after it."
+    )
+}
+
+/// RS-02 for the scan window, Paste and Import, which have no entry.
+pub fn device_key_refusal_line(reason: impl std::fmt::Display) -> String {
+    format!(
+        "One line is a key from a signing device, but it does not read: {reason}. Enter it as [fingerprint/path] and then the key, with nothing after it."
     )
 }
 
@@ -575,38 +583,33 @@ pub fn device_key_wallet_form(prefix: impl std::fmt::Display) -> String {
 /// The label of a key from a signing device before its seat is known.
 pub const PUBLIC_KEY: &str = "Public key";
 
-/// RS-01. `declared`: a wrong key of this seat would be noticed (the card holds
-/// its fingerprint, or a seat check is entered); else the holder is asked for
-/// a seat check first.
+/// RS-01's sentence for a seat where a wrong key would go unnoticed.
+pub const OWN_KEY_CHECK_FIRST: &str = "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. ";
+
+/// RS-01. `check_first` is [`OWN_KEY_CHECK_FIRST`], or empty where a wrong key
+/// of this seat would be noticed (the card holds its fingerprint, or a seat
+/// check is entered).
 pub fn own_key_help(
     seat: impl std::fmt::Display,
     path: impl std::fmt::Display,
-    declared: bool,
+    check_first: &str,
 ) -> String {
     let path = path.to_string();
     // The words gate takes "m/" in a literal for a path, so the root is read
     // off the path itself.
     let root = path.split('/').next().unwrap_or_default();
-    let check_first: &str = if declared {
-        Default::default()
-    } else {
-        "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
-    };
     format!(
         "The key for seat @{seat} is still missing. If its key plate is here, scan it or type it in step 3. If it is the key of the person whose kit this is, it is not on the kit's plates: it is in the “seat key:” line of that person's page or kit notes. Without that line, get the key from that person's signing device: choose export, public key, at the path {path}, and enter it as [fingerprint/path] and then the key; in the brackets leave out the {root}/. {check_first}Never type a seed plate here: its title begins with SEED."
     )
 }
 
-/// RS-06: a scanned key that fits no seat. `marked` is the seat of the
-/// `@<j>=` in front of it.
-pub fn device_key_fits_no_seat(marked: Option<u8>) -> String {
-    let why = match marked {
-        None => "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium.".to_owned(),
-        Some(j) => format!(
-            "A key from a signing device does not fit seat @{j}, the seat marked in front of it: enter it without @{j}=."
-        ),
-    };
+/// RS-06: a scanned key with no mark that fits no seat.
+pub const DEVICE_KEY_FITS_NO_SEAT: &str = "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again.";
+
+/// RS-06: a scanned key that does not fit seat `j`, the seat of the `@<j>=` in
+/// front of it.
+pub fn device_key_does_not_fit_seat(j: impl std::fmt::Display) -> String {
     format!(
-        "{why} Nothing was added. If step 3 already holds it, empty that field before you scan again."
+        "A key from a signing device does not fit seat @{j}, the seat marked in front of it: enter it without @{j}=. Nothing was added. If step 3 already holds it, empty that field before you scan again."
     )
 }

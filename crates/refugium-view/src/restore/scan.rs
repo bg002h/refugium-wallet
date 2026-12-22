@@ -156,7 +156,7 @@ impl Kit {
 
     /// A key from a signing device: `body` is `line` without its seat label.
     fn add_device(&mut self, line: &str, body: &str) -> Result<bool, String> {
-        let refused = |why: String| refugium_words::restore::device_key_refusal(None, why);
+        let refused = |why: String| refugium_words::restore::device_key_refusal_line(why);
         if let Some(why) = device_reason(body) {
             return Err(refused(why));
         }
@@ -409,7 +409,10 @@ impl Kit {
                     })
                     .collect();
                 if seats.is_empty() {
-                    return Err(refugium_words::restore::device_key_fits_no_seat(marked));
+                    return Err(marked.map_or_else(
+                        || refugium_words::restore::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
+                        refugium_words::restore::device_key_does_not_fit_seat,
+                    ));
                 }
                 // Two or more (an old card's shared path): no seat is taken.
                 if let [one] = seats.as_slice() {

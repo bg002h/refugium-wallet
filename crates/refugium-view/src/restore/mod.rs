@@ -321,7 +321,7 @@ fn plate_check(n: usize, raw: &str) -> PlateCheck {
         match device_reason(body) {
             None => PlateCheck::Plate(v),
             Some(why) => {
-                PlateCheck::Refused(refugium_words::restore::device_key_refusal(Some(n), why))
+                PlateCheck::Refused(refugium_words::restore::device_key_refusal_entry(n, why))
             }
         }
     } else {

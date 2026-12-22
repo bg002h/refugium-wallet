@@ -1579,16 +1579,19 @@ fn restore_kit_texts() {
             "The key for seat @7 is still missing. If its key plate is here, scan it or type it in step 3. If it is the key of the person whose kit this is, it is not on the kit's plates: it is in the “seat key:” line of that person's page or kit notes. Without that line, get the key from that person's signing device: choose export, public key, at the path m/270028'/1'/7', and enter it as [fingerprint/path] and then the key; in the brackets leave out the m/. {sentence}Never type a seed plate here: its title begins with SEED."
         )
     };
-    assert_eq!(w::own_key_help(7, "m/270028'/1'/7'", true), rs_01(""));
+    assert_eq!(w::own_key_help(7, "m/270028'/1'/7'", ""), rs_01(""));
     assert_eq!(
-        w::own_key_help(7, "m/270028'/1'/7'", false),
+        w::own_key_help(7, "m/270028'/1'/7'", w::OWN_KEY_CHECK_FIRST),
         rs_01(
             "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
         )
     );
-    for (entry, who) in [(Some(3), "Entry 3"), (None, "One line")] {
+    for (got, who) in [
+        (w::device_key_refusal_entry(3, "why"), "Entry 3"),
+        (w::device_key_refusal_line("why"), "One line"),
+    ] {
         assert_eq!(
-            w::device_key_refusal(entry, "why"),
+            got,
             format!(
                 "{who} is a key from a signing device, but it does not read: why. Enter it as [fingerprint/path] and then the key, with nothing after it."
             )
@@ -1629,11 +1632,11 @@ fn restore_kit_texts() {
         ),
         (Refused::PrivateKey.text().to_owned(), RS_04),
         (
-            w::device_key_fits_no_seat(None),
+            w::DEVICE_KEY_FITS_NO_SEAT.to_owned(),
             "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again.",
         ),
         (
-            w::device_key_fits_no_seat(Some(3)),
+            w::device_key_does_not_fit_seat(3),
             "A key from a signing device does not fit seat @3, the seat marked in front of it: enter it without @3=. Nothing was added. If step 3 already holds it, empty that field before you scan again.",
         ),
     ];

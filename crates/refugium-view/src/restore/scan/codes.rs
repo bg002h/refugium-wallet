@@ -248,10 +248,15 @@ impl Kit {
             .copied()
             .flatten()
             .is_some_and(|f| f.as_bytes() != &[0; 4]);
+        let check_first = if declared || !self.checks.is_empty() {
+            ""
+        } else {
+            refugium_words::restore::OWN_KEY_CHECK_FIRST
+        };
         Some(refugium_words::restore::own_key_help(
             seat,
             path,
-            declared || !self.checks.is_empty(),
+            check_first,
         ))
     }
 
