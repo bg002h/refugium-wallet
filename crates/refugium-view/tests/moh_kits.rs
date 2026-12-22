@@ -231,7 +231,11 @@ fn result(
 /// An owner-heir model whose result was accepted (A8): the model, the result and the
 /// letters of the seeds grown from root 1.
 fn accepted(now: u64, tip: Tip, typed: bool) -> (CreateModel, Value, Vec<char>) {
-    let mut m = owner_heir(now);
+    accept(owner_heir(now), tip, typed)
+}
+
+/// `m`'s result, accepted (A8), as `accepted`.
+fn accept(mut m: CreateModel, tip: Tip, typed: bool) -> (CreateModel, Value, Vec<char>) {
     let dir = Dir::new("sitting");
     m.choose_sitting_folder(dir.path().to_path_buf());
     assert!(matches!(
@@ -718,6 +722,41 @@ fn moh_inventory_lists_secret_backups_only() {
     assert_eq!(inv[2], json!([]), "empty plans");
 }
 
+/// FIX_pq_protect_v0_1 W5: the owner-heir wallet with a nearer heir date keeps the owner-heir
+/// route: an inventory of secret backups only, and the kits records.
+#[test]
+fn pqp_w5_a_nearer_heir_date_stays_owner_heir() {
+    let tip = Tip {
+        blocks: 301_234,
+        mediantime: 1_700_000_000,
+    };
+    let dating = refugium_view::dashboard::format::Dating::Live(mr_codec::eval::Tip {
+        height: 301_234,
+        time: 1_700_000_000,
+    });
+    let mut m = owner_heir(1_700_000_000);
+    m.answer_start_date(dating, true);
+    let (m, packet, _l) = accept(m, tip, false);
+    let policy = m.retained_offline_approval().expect("the approval")["policy"]
+        .as_str()
+        .expect("its policy")
+        .to_string();
+    assert!(!policy.contains("preset owner-heir"), "{policy}");
+    assert!(policy.contains("after(419040)"), "{policy}");
+    let inv: Value = serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+    let items = inv[1].as_array().unwrap();
+    assert!(!items.is_empty());
+    for t in items {
+        let v = t[2].as_str().unwrap();
+        assert!(
+            !["mr1", "mk1", "md1"].iter().any(|p| v.starts_with(p)),
+            "a public string in the inventory: {v}"
+        );
+    }
+    assert!(m.backup_status_record().is_some(), "0x0011");
+    assert!(m.wallet_state_record().is_some(), "0x0012");
+}
+
 /// R-9: every string on the page equals the accepted result's.
 #[test]
 fn moh_k1_public_page_strings_equal_result() {
@@ -841,4 +880,74 @@ fn moh_p_show_view_paging() {
         "Show sets the page made; closing it changes nothing"
     );
     assert!(!m.kit_set_packed(&kit, false) || state.packable);
+}
+
+/// The owner and heir wallet as it stands, with "Keep", with a nearer heir date, and with a wait on the owner's path.
+fn pqp_variants() -> Vec<(&'static str, CreateModel)> {
+    ["asis", "keep", "date", "wait"]
+        .into_iter()
+        .map(|v| {
+            let mut m = owner_heir(NOW);
+            let r = m.refuges()[0];
+            let ps = m.paths(r);
+            match v {
+                "keep" => m.answer_start_date(
+                    refugium_view::dashboard::format::Dating::Live(mr_codec::eval::Tip {
+                        height: 324_700,
+                        time: 1_790_985_400,
+                    }),
+                    false,
+                ),
+                "date" => {
+                    m.open_editor(ps[1]);
+                    m.set_catalog_field(ps[1], "471600").unwrap();
+                    m.close_editor();
+                }
+                "wait" => {
+                    m.open_editor(ps[0]);
+                    m.set_catalog_field(ps[0], "144").unwrap();
+                    m.close_editor();
+                }
+                _ => {}
+            }
+            (v, m)
+        })
+        .collect()
+}
+
+/// The far-date answers never enter the approval; an edited heir date is marked in it.
+#[test]
+fn pqp_w7_the_approval_and_the_answers() {
+    for (v, mut m) in pqp_variants() {
+        let dir = Dir::new("pqp-w7");
+        m.choose_sitting_folder(dir.path().to_path_buf());
+        assert!(matches!(
+            m.export_plan(&idle_node(), &RealApi),
+            ExportOutcome::Written(_)
+        ));
+        let tip = Tip {
+            blocks: 324_700,
+            mediantime: NOW - 600,
+        };
+        let path = m
+            .approve_offline_chain(&ChainRef {
+                tip,
+                node: Some(tip),
+                typing_confirmed: false,
+            })
+            .unwrap();
+        let a: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for key in ["heir_date", "dates_answered"] {
+            assert!(a["configuration"].get(key).is_none(), "{v} {key}");
+        }
+        assert_eq!(a.get("owner_heir").is_some(), v == "date", "{v}");
+    }
+}
+
+/// A wait on the owner's own path is not the owner and heir sitting.
+#[test]
+fn pqp_w8_an_owner_wait_leaves_the_owner_heir_route() {
+    for (v, m) in pqp_variants() {
+        assert_eq!(m.moh_route(), v != "wait", "{v}");
+    }
 }
