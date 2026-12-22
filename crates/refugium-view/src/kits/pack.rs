@@ -226,19 +226,31 @@ impl Packing {
     }
 }
 
+/// What a typed word leads to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answered {
+    /// One more question: show its text and answer it. Nothing is to be saved yet.
+    Question(Giving),
+    /// The kit is given: the move to save.
+    Give(Move),
+}
+
 /// One packed kit being given.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Giving {
     person: usize,
+    name: String,
     text: String,
     expected: Expected,
 }
 
 /// What the holder types when a kit is given.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Expected {
-    /// The title of the lowest plate in a pouch.
-    Title(char),
+    /// The title of the lowest plate in a pouch; `other` has a plate with the same title.
+    Title { letter: char, other: Option<String> },
+    /// Whose kit the page names (KP-64a), after a title that two people's plates share.
+    Whose(String),
     /// The bag's number.
     Number(String),
     /// The name on a bag without a number.
@@ -246,29 +258,48 @@ enum Expected {
 }
 
 impl Giving {
-    /// KP-64, KP-65 or KP-65a.
+    /// KP-64, KP-64a, KP-65 or KP-65a.
     pub fn text(&self) -> &str {
         &self.text
     }
 
-    /// The word typed: the move to save. `Err` is KP-68, or the field guard's text.
-    pub fn answer(&self, typed: &str) -> Result<Move, String> {
+    /// The word typed: the next question, or the move to save. `Err` is KP-68, or the
+    /// field guard's text.
+    pub fn answer(&self, typed: &str) -> Result<Answered, String> {
         guard(typed)?;
+        let same =
+            |n: &str| super::people::same_form(typed) == super::people::same_form(n);
         let (right, word) = match &self.expected {
-            Expected::Title(letter) => (is_title(typed, *letter), GivenWord::Title),
+            Expected::Title { letter, .. } => (is_title(typed, *letter), GivenWord::Title),
+            Expected::Whose(n) => (same(n), GivenWord::Title),
             Expected::Number(n) => (typed.trim() == n, GivenWord::Seal),
-            Expected::Name(n) => (
-                super::people::same_form(typed) == super::people::same_form(n),
-                GivenWord::Seal,
-            ),
+            Expected::Name(n) => (same(n), GivenWord::Seal),
         };
         if !right {
             return Err(words::KP_68.to_owned());
         }
-        Ok(Move::Given {
+        if let Expected::Title {
+            other: Some(other), ..
+        } = &self.expected
+        {
+            return Ok(Answered::Question(self.whose(other)));
+        }
+        Ok(Answered::Give(Move::Given {
             person: self.person,
             word,
-        })
+        }))
+    }
+
+    /// KP-64a. `name` is the person being given the kit.
+    fn whose(&self, other: &str) -> Giving {
+        Giving {
+            person: self.person,
+            name: self.name.clone(),
+            text: words::KP_64A
+                .replace("<other>", other)
+                .replace("<name>", &self.name),
+            expected: Expected::Whose(self.name.clone()),
+        }
     }
 }
 
@@ -354,6 +385,19 @@ impl KitsModel {
         Ok(packing)
     }
 
+    /// Who holds the first other seed of the Refugium with this letter, seats rising,
+    /// leaving out the seeds of the person `but`.
+    fn same_letter(&self, seed: &Seed, but: Option<usize>) -> Option<&Person> {
+        self.people
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| Some(*i) != but)
+            .flat_map(|(_, p)| p.seeds.iter().map(move |s| (s, p)))
+            .filter(|(s, _)| s.seat() != seed.seat() && s.letter == seed.letter)
+            .min_by_key(|(s, _)| s.seat())
+            .map(|(_, p)| p)
+    }
+
     fn ask(&self, i: usize, person: &Person, seed: &Seed) -> Ask {
         let entry = self.entry(i, seed.seat());
         let title = if entry.is_some_and(|e| e.copy == "paper") {
@@ -366,14 +410,7 @@ impl KitsModel {
         } else {
             words::KP_60
         };
-        // The first other seed of the Refugium with this letter, seats rising.
-        let other = self
-            .people
-            .iter()
-            .flat_map(|p| p.seeds.iter().map(move |s| (s, p)))
-            .filter(|(s, _)| s.seat() != seed.seat() && s.letter == seed.letter)
-            .min_by_key(|(s, _)| s.seat())
-            .map(|(_, p)| p);
+        let other = self.same_letter(seed, None);
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
@@ -458,7 +495,10 @@ impl KitsModel {
                 let seed = self.kit_seeds(i).into_iter().min_by_key(Seed::seat)?;
                 (
                     words::KP_64.replace("<n>", &plate_number(person, seed.seat())),
-                    Expected::Title(seed.letter),
+                    Expected::Title {
+                        letter: seed.letter,
+                        other: self.same_letter(&seed, Some(i)).map(|p| p.name.clone()),
+                    },
                 )
             }
             Pack::Bag if packed.bag == NO_NUMBER => (
@@ -472,6 +512,7 @@ impl KitsModel {
         };
         Some(Giving {
             person: i,
+            name: person.name.clone(),
             text: template.replace("<name>", &person.name),
             expected,
         })

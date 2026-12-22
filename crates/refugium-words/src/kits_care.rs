@@ -37,6 +37,8 @@ pub const OLD_BAG_CARDS: &str = "cards: sealed in the first sitting, not looked 
 pub const KP_63: &str = "Tell <name> that you keep a plate of SEED <L> too. It is not on the page, so that a thief does not learn it.";
 /// Give a pouch.
 pub const KP_64: &str = "Give it to <name> in person. Before <name> leaves, let <name> open it and read you the title of plate <n>. Type it:";
+/// Asked after a right title that another person's plate shares.
+pub const KP_64A: &str = "<other>'s seed plate has the same title. Let <name> read you whose kit the first line of the page names. Type that name:";
 /// Give a bag.
 pub const KP_65: &str = "Read the name and the bag number back to each other. Do not open it. Type the bag number <name> reads to you:";
 /// Give a bag without a number.

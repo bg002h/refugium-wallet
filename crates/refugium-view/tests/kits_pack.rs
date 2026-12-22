@@ -9,7 +9,7 @@ mod support {
 
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::pack::{PackRefusal, Packing, Screen, Unmet};
+use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen, Unmet};
 use refugium_view::kits::people::Names;
 use refugium_view::kits::record::{Form, GivenWord, Pack, Role, SeedEntry};
 use refugium_view::kits::states::State;
@@ -63,6 +63,14 @@ fn ready(m: &mut KitsModel, name: &str, seeds: &[(u8, char)]) -> usize {
     do_move(m, Move::PageMade { person });
     assert_eq!(m.state(person), Some(State::ReadyToPack), "{name}");
     person
+}
+
+/// A word that gives the kit at once.
+fn given(g: &Giving, typed: &str) -> Move {
+    match g.answer(typed) {
+        Ok(Answered::Give(mv)) => mv,
+        other => panic!("not given: {other:?}"),
+    }
 }
 
 fn title(p: &Packing) -> String {
@@ -237,10 +245,10 @@ fn kits_pack_titles() {
     );
     assert_eq!(
         g.answer("seed f: device").unwrap(),
-        Move::Given {
+        Answered::Give(Move::Given {
             person: bob,
             word: GivenWord::Title
-        }
+        })
     );
 
     // An heir's bag with a number: KP-65, a wrong number: KP-68, S4.
@@ -276,7 +284,7 @@ fn kits_pack_titles() {
     );
     assert_eq!(m.state(fay), Some(State::Packed));
     assert_eq!(m.held_since(fay), None);
-    let mv = g.answer("4471-09").unwrap();
+    let mv = given(&g, "4471-09");
     do_move(&mut m, mv);
     assert_eq!(m.state(fay), Some(State::Given));
     assert_eq!(
@@ -498,7 +506,7 @@ fn kits_brought_pack() {
         let mv = p.finish("none").unwrap();
         do_move(&mut m, mv);
         assert_eq!(m.yearly_look(&family_setup(), fay), None, "packed only");
-        let mv = m.giving(fay).unwrap().answer("fay").unwrap();
+        let mv = given(&m.giving(fay).unwrap(), "fay");
         do_move(&mut m, mv);
         assert!(
             m.yearly_look(&family_setup(), fay)
@@ -655,4 +663,101 @@ fn records(h: &Held, notes: Option<String>) -> Vec<Record> {
     v.extend(h.checks.iter().map(|c| record(SEAT_CHECK, c.clone())));
     v.extend(notes.map(|n| record(KIT_NOTES, n)));
     v
+}
+
+const NOT_THIS: &str = "That is not what is on this kit. Is this the right bag? Do not give it yet.";
+
+/// The shared-letter card (seats 0 and 1 are SEED A, seat 2 SEED C), its seats named.
+fn shared_people(by_seat: [&str; 3], owner: u8) -> KitsModel {
+    let mut names = Names {
+        by_seat: (0..).zip(by_seat.map(str::to_owned)).collect(),
+        owner,
+        one_person: Default::default(),
+    };
+    for (i, n) in by_seat.iter().enumerate() {
+        if by_seat[..i].contains(n) {
+            names.one_person.insert((*n).to_owned());
+        }
+    }
+    let records = records(&held(SHARED_LETTER, true), None);
+    KitsModel::open(&records, seams(), Some(&names), false).expect("the page opens")
+}
+
+/// Pack a pouch, answering yes to every question.
+fn pouch(m: &mut KitsModel, person: usize) {
+    let mut p = m.start_pack(person).unwrap();
+    loop {
+        match p.screen().clone() {
+            Screen::Title { seat, .. } => {
+                let letter = if seat == 2 { 'C' } else { 'A' };
+                p.type_title(&format!("SEED {letter}")).unwrap();
+            }
+            Screen::Envelope(_) | Screen::SecondPlate(_) => p.answer(true),
+            _ => break,
+        }
+    }
+    let mv = p.finish("").unwrap();
+    do_move(m, mv);
+}
+
+#[test]
+fn kits_give_shared_letter() {
+    // Two co-signers, both SEED A.
+    let mut m = shared_people(["dan", "bob", "cara"], 2);
+    let bob = ready(&mut m, "bob", &[(1, 'A')]);
+    pouch(&mut m, bob);
+    let g = m.giving(bob).unwrap();
+    assert_eq!(g.answer("SEED C").unwrap_err(), NOT_THIS, "before KP-64a");
+    let Ok(Answered::Question(next)) = g.answer("SEED A") else {
+        panic!("given after the title alone: {:?}", g.answer("SEED A"));
+    };
+    assert_eq!(
+        next.text(),
+        "dan's seed plate has the same title. Let bob read you whose kit the first line of the page names. Type that name:"
+    );
+    assert_eq!(next.answer("dan").unwrap_err(), NOT_THIS);
+    assert_eq!(m.state(bob), Some(State::Packed));
+    assert_eq!(
+        next.answer("abandon abandon abandon abandon abandon abandon")
+            .unwrap_err(),
+        refugium_view::field_guard::SEED_RULE_TEXT
+    );
+    let mv = given(&next, " BOB ");
+    assert_eq!(
+        mv,
+        Move::Given {
+            person: bob,
+            word: GivenWord::Title
+        }
+    );
+    do_move(&mut m, mv);
+    assert_eq!(m.state(bob), Some(State::Given));
+
+    // No shared letter: the title alone.
+    let mut m = family_model();
+    let bob = ready(&mut m, "bob", &[(BOB, 'F')]);
+    pack(&mut m, bob, "", &['F']);
+    given(&m.giving(bob).unwrap(), "SEED F");
+
+    // One person with two seeds of one letter: no KP-64a.
+    let mut m = shared_people(["al", "al", "cara"], 2);
+    let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A')]);
+    pouch(&mut m, al);
+    given(&m.giving(al).unwrap(), "SEED A");
+
+    // The lowest plate in the kit decides: with all seeds kept it is SEED A.
+    let mut m = shared_people(["al", "bob", "al"], 1);
+    let al = ready(&mut m, "al", &[(0, 'A'), (2, 'C')]);
+    pouch(&mut m, al);
+    let Ok(Answered::Question(next)) = m.giving(al).unwrap().answer("SEED A") else {
+        panic!("no KP-64a");
+    };
+    assert!(next.text().starts_with("bob's seed plate has the same title."));
+    // A brought seed does not: SEED C is the plate asked.
+    let mut m = shared_people(["al", "bob", "al"], 1);
+    let al = who(&m, "al");
+    do_move(&mut m, Move::Brought { person: al, seat: 0 });
+    let al = ready(&mut m, "al", &[(2, 'C')]);
+    pouch(&mut m, al);
+    given(&m.giving(al).unwrap(), "SEED C");
 }
