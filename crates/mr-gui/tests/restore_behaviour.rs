@@ -209,13 +209,12 @@ fn restore_screens_render_model() {
     assert!(has_label(&app, "Add another"));
     assert_eq!(slint::Model::row_count(&b.get_plates()), 1);
     assert!(has_label(&app, "Key plate"));
-    b.invoke_edit_plate(i, RECORD0.into());
+    b.invoke_edit_plate(i, RECORD0[..RECORD0.len() - 4].into());
     assert!(has_label(
         &app,
-        "Entry 1 is a key record, not an mk1 plate: mr's export and address take mk1 plates \
-         only. Type the mk1 strings engraved on the same key plate in its place. Without that \
-         plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with \
-         the `mk encode` command that makes it offline."
+        "Entry 1 is a key from a signing device, but it does not read: the xpub does not read \
+         as an xpub (a character is mistyped, so its checksum fails): copy it again from the \
+         signer. Enter it as [fingerprint/path] and then the key, with nothing after it."
     ));
     b.invoke_edit_plate(i, format!("@0={PLATE0}").into());
     let j = b.invoke_add_plate();
@@ -929,7 +928,7 @@ fn ratify_item_29_check_waits_for_card() {
 /// an address until the seat checks are added.
 #[test]
 fn ratify_item_36_not_tied_warns_receive() {
-    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+    const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again.";
     let sc = script();
     let app = open_restore(&sc);
     let b = app.global::<RestoreBridge>();
@@ -943,6 +942,8 @@ fn ratify_item_36_not_tied_warns_receive() {
     check_unless_auto(&app);
     settle(&app);
     assert!(common::shows_line(&app, NOT_TIED), "{}", b.get_s5_text());
+    let tie = b.get_s5_tie();
+    assert!(tie.contains("seats @0, @1 are only filled"), "{tie}");
     assert!(b.get_watch_enabled(), "{}", b.get_watch_reason());
 }
 
