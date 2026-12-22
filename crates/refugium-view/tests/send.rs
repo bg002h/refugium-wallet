@@ -3435,6 +3435,30 @@ fn owner_heir(owner: &str, heir: &str, h: u32) -> String {
 /// `walletcreatefundedpsbt` named arguments and the Review's (fee line, Not signed text), or
 /// the result lines when no Review shows.
 fn heir_build(lock: u32, psbt_lock: u32, typed: &str, fee: &str) -> HeirBuild {
+    let (params, v) = heir_view(lock, None, psbt_lock, typed, fee);
+    let review = match v.review {
+        Some(r) => Ok((
+            r.lines
+                .iter()
+                .find(|l| l.starts_with("Fee: "))
+                .cloned()
+                .unwrap(),
+            r.not_signed,
+        )),
+        None => Err(v.result),
+    };
+    (params, review)
+}
+
+/// [`heir_build`]'s funding arguments and the whole view; with `later`, deposits and so the change
+/// go to member (1, 0), whose lock is `after(later)`.
+fn heir_view(
+    lock: u32,
+    later: Option<u32>,
+    psbt_lock: u32,
+    typed: &str,
+    fee: &str,
+) -> (serde_json::Map<String, Value>, send::SendView) {
     use miniscript::{DefiniteDescriptorKey, Descriptor, bitcoin::Psbt};
     let receive = owner_heir(HEIR_OWNER, HEIR_HEIR, lock);
     let change_desc = owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, lock);
@@ -3442,10 +3466,21 @@ fn heir_build(lock: u32, psbt_lock: u32, typed: &str, fee: &str) -> HeirBuild {
         "@0 any time; @1 from height {} (reached)",
         refugium_view_fmt(lock)
     );
-    let descs = vec![
+    let mut descs = vec![
         wd(&member(0, &paths), &receive, false),
         wd("", &change_desc, true),
     ];
+    let mut api =
+        Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu");
+    if let Some(later) = later {
+        let label = format!(
+            "member (1, 0) [card 688c769b]: chain 34, change chain 35; @0 any time; @1 from height {}; shape 0 (id bba93cf8)",
+            refugium_view_fmt(later)
+        );
+        descs.push(wd(&label, &owner_heir(HEIR_OWNER, HEIR_HEIR, later), false));
+        descs.push(wd("", &owner_heir(HEIR_OWNER_C, HEIR_HEIR_C, later), true));
+        api = api.first(refugium_view::balance::FirstEpoch::Epoch(1));
+    }
     let script = receive
         .parse::<Descriptor<DefiniteDescriptorKey>>()
         .unwrap()
@@ -3484,29 +3519,9 @@ fn heir_build(lock: u32, psbt_lock: u32, typed: &str, fee: &str) -> HeirBuild {
         miniscript::bitcoin::absolute::LockTime::from_height(psbt_lock).unwrap();
     script_funded_psbt(&sc, fee, 1, &p.serialize());
     script_decode_weight(&sc, &outputs, &inputs, fee, Some(500));
-    build(
-        &mut s,
-        &b,
-        &m,
-        &mut node,
-        &sc,
-        &Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu"),
-    )
-    .unwrap();
+    build(&mut s, &b, &m, &mut node, &sc, &api).unwrap();
     let (_, params) = funded_call(&sc);
-    let v = view(&s, &b, &m, &node);
-    let review = match v.review {
-        Some(r) => Ok((
-            r.lines
-                .iter()
-                .find(|l| l.starts_with("Fee: "))
-                .cloned()
-                .unwrap(),
-            r.not_signed,
-        )),
-        None => Err(v.result),
-    };
-    (params, review)
+    (params, view(&s, &b, &m, &node))
 }
 
 fn refugium_view_fmt(h: u32) -> String {
@@ -3519,6 +3534,41 @@ fn refugium_view_fmt(h: u32) -> String {
         out.push(c);
     }
     out
+}
+
+/// The heir's part payment: the line before the Not signed one names the change's amount and the
+/// block, with its dates, before which she cannot spend it alone. None of it before her date, or
+/// when the change stays in the wallet spent from.
+#[test]
+fn send_heir_change_line() {
+    let (_, v) = heir_view(324_700, Some(377_260), 324_700, "1.5", "0.00000340");
+    let lines = v.review.unwrap().lines;
+    let when = refugium_view::dashboard::format::when(
+        377_260,
+        refugium_view::dashboard::format::Dating::Live(refugium_view::dashboard::format::Tip {
+            height: 324_700,
+            time: i64::try_from(TIP_TIME).unwrap(),
+        }),
+    );
+    assert!(
+        when.starts_with("block 377,260, estimated between "),
+        "{when}"
+    );
+    assert_eq!(
+        lines[lines.len() - 2],
+        format!(
+            "If you are the heir whose lock at block 324,700 is reached: you cannot spend the change, 0.00049660 sBTC, alone before {when}. To keep it within your reach, do not save this PSBT: put an address of a new wallet that is only yours in Pay to, tick \"Send everything from this wallet\" and build again."
+        )
+    );
+    assert!(lines[lines.len() - 1].starts_with("Not signed. "));
+    for (lock, later, psbt_lock) in [(324_701, Some(377_261), 0), (324_700, None, 324_700)] {
+        let (_, v) = heir_view(lock, later, psbt_lock, "1.5", "0.00000340");
+        let lines = v.review.unwrap().lines;
+        assert!(
+            !lines.iter().any(|l| l.contains("If you are the heir")),
+            "{lines:#?}"
+        );
+    }
 }
 
 /// R2d row 1 (R2a, R2b): the lock is reached (h == the tip): `locktime` is h and the Not

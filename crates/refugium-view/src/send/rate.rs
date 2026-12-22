@@ -20,25 +20,31 @@ fn varint(n: usize) -> u64 {
     }
 }
 
-/// The witness weight one input adds, signed by its cheapest any-time path: the plan's stack
+/// The witness weight one input adds, signed by its cheapest path that can sign at `lock_height`
+/// (0: an any-time path): the plan's stack
 /// (72-byte signatures, the stack's item count included) plus the witness script's length prefix
 /// and bytes. This counts only native WSH. Other forms can have a scriptSig
 /// or a different witness layout.
-pub(crate) fn input_weight(desc: &str) -> Option<u64> {
+pub(crate) fn input_weight(desc: &str, lock_height: u32) -> Option<u64> {
     let d = Descriptor::<DefiniteDescriptorKey>::from_str(desc).ok()?;
     if !matches!(d, Descriptor::Wsh(_)) {
         return None;
     }
-    input_weight_of(d)
+    input_weight_of(d, lock_height)
 }
 
-fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>) -> Option<u64> {
+fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>, lock_height: u32) -> Option<u64> {
     let ws = d.explicit_script().ok()?;
     let keys: Vec<_> = d
         .iter_pk()
         .map(DefiniteDescriptorKey::into_descriptor_public_key)
         .collect();
-    let plan = d.into_plan(&Assets::new().add(keys)).ok()?;
+    let mut assets = Assets::new().add(keys);
+    if lock_height > 0 {
+        assets =
+            assets.after(miniscript::bitcoin::absolute::LockTime::from_height(lock_height).ok()?);
+    }
+    let plan = d.into_plan(&assets).ok()?;
     let ws_len = ws.len();
     let stack = u64::try_from(plan.witness_size()).ok()?;
     stack
@@ -49,10 +55,10 @@ fn input_weight_of(d: Descriptor<DefiniteDescriptorKey>) -> Option<u64> {
 /// The virtual size of the signed transaction: `tx_weight` (the unsigned weight) + 2 (marker and
 /// flag) + every input's witness, divided by 4 and rounded up. `None` when an input has no
 /// readable `desc` or no any-time path.
-pub(crate) fn vsize(tx_weight: u64, descs: &[Option<&str>]) -> Option<u64> {
+pub(crate) fn vsize(tx_weight: u64, descs: &[Option<&str>], lock_height: u32) -> Option<u64> {
     let mut weight = tx_weight.checked_add(2)?;
     for d in descs {
-        weight = weight.checked_add(input_weight((*d)?)?)?;
+        weight = weight.checked_add(input_weight((*d)?, lock_height)?)?;
     }
     Some(weight.div_ceil(4)).filter(|v| *v > 0)
 }
@@ -101,7 +107,7 @@ pub(crate) fn estimate_vsize(inputs: usize, desc: &str) -> Option<u64> {
     };
     let spk = u64::try_from(d.script_pubkey().len()).ok()?;
     let n = u64::try_from(inputs).ok().filter(|n| *n > 0)?;
-    input_weight_of(d.clone())?;
+    input_weight_of(d.clone(), 0)?;
     let per = d
         .max_weight_to_satisfy()
         .ok()?
@@ -127,6 +133,7 @@ mod tests {
 
     const G: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
     const G2: &str = "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5";
+    const G3: &str = "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9";
 
     fn desc() -> String {
         format!("wsh(or_d(pk({G}),and_v(v:pk({G2}),older(1))))")
@@ -135,7 +142,7 @@ mod tests {
     #[test]
     fn paid_rate_needs_native_wsh_on_every_input() {
         let wsh = desc();
-        assert!(vsize(500, &[Some(&wsh)]).is_some());
+        assert!(vsize(500, &[Some(&wsh)], 0).is_some());
         for other in [
             format!("sh({wsh})"),
             format!("sh(pk({G}))"),
@@ -143,8 +150,17 @@ mod tests {
             format!("wpkh({G})"),
         ] {
             assert!(Descriptor::<DefiniteDescriptorKey>::from_str(&other).is_ok());
-            assert_eq!(vsize(500, &[Some(&wsh), Some(&other)]), None, "{other}");
+            assert_eq!(vsize(500, &[Some(&wsh), Some(&other)], 0), None, "{other}");
         }
+    }
+
+    /// Once the heir's height is the locktime, her one signature can be the cheapest path.
+    #[test]
+    fn paid_rate_counts_the_heirs_path_at_its_height() {
+        let d = format!("wsh(or_d(multi(2,{G},{G2}),and_v(v:pkh({G3}),after(101))))");
+        let any_time = vsize(500, &[Some(&d)], 0).unwrap();
+        assert_eq!(vsize(500, &[Some(&d)], 100), Some(any_time));
+        assert!(vsize(500, &[Some(&d)], 101).unwrap() < any_time);
     }
 
     #[test]

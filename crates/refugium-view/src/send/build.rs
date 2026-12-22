@@ -25,6 +25,7 @@ use super::amounts::{amount_string, fee_string};
 use super::fallback::{FallbackKind, FallbackText, fallback_text};
 use crate::balance::receive::LAST_INDEX;
 use crate::balance::{AddressApi, FirstEpoch, first_epoch, sats};
+use crate::dashboard::format::{Dating, when};
 use crate::epoch::LEAD_DAYS;
 use crate::mr_panel::Shown;
 use crate::restore::WatchStamp;
@@ -100,8 +101,8 @@ pub(crate) struct Built {
     /// The outputs it spends, as (txid, vout): every one Build gave
     /// `walletcreatefundedpsbt` (with `add_inputs` false Core spends each).
     pub(crate) spent: Vec<(String, u64)>,
-    /// The virtual size of the transaction signed by its cheapest any-time path (`None`: no
-    /// rate can be shown).
+    /// The virtual size of the transaction signed by its cheapest path that can sign at
+    /// `lock_height` (`None`: no rate can be shown).
     pub(crate) vsize: Option<u64>,
     /// The typed Fee rate, in thousandths of a sat/vB.
     pub(crate) typed: u64,
@@ -114,9 +115,12 @@ pub(crate) struct Built {
     pub(crate) bytes_agree: bool,
     /// The wallet the change goes to, "<R>, <E>" (canvas Q10: the Review's change mark names it).
     pub(crate) change_name: Option<String>,
-    /// The `locktime` the PSBT was funded with: the reached `after()` height of an owner-heir
-    /// From ([`reached_height`]), else 0.
+    /// The `locktime` the PSBT was funded with: the From member's reached heir height
+    /// ([`reached_height`]), else 0.
     pub(crate) lock_height: u32,
+    /// With a `lock_height` and change: the block, with its dates, before which the heir cannot
+    /// spend the change alone. `None` when the change is open to the heir too.
+    pub(crate) relock: Option<String>,
 }
 
 impl Built {
@@ -515,14 +519,15 @@ fn decoded_vin(raw: &RawValue) -> Option<Vec<(String, u64)>> {
 /// wallet (k, c), c = max(e, d(k)). A refused d stops Build before any hand-out. With d none the
 /// change goes back to (k, e) (the fallback): o(k) is read at `min_lead` 0 for e's kind, and a
 /// Build whose acknowledgement is not of that kind stops before any hand-out with the block's
-/// texts; one that has it asks for (k, e) with `accept_deadline` true.
+/// texts; one that has it asks for (k, e) with `accept_deadline` true. The result is the address,
+/// the wallet's name and the wallet.
 fn change_step(
     call: &BuildCall,
     job: &mut JobRun<'_>,
     tip: Tip,
     api: &dyn AddressApi,
     d_none: &mut Option<bool>,
-) -> Result<(String, String), Stop> {
+) -> Result<(String, String, (usize, u64)), Stop> {
     let Some((k, e)) = call.at else {
         let name = crate::balance::wallet_name(&call.refuge, 0);
         return Err(Stop::Outcome(Outcome::NoMember { name }));
@@ -533,7 +538,8 @@ fn change_step(
         FirstEpoch::Epoch(d) => {
             *d_none = Some(false);
             let name = crate::balance::wallet_name(&call.refuge, e.max(d));
-            change_address(call, job, tip, api, (k, e.max(d)), false).map(|a| (a, name))
+            let at = (k, e.max(d));
+            change_address(call, job, tip, api, at, false).map(|a| (a, name, at))
         }
         FirstEpoch::Refused(line) => Err(Stop::Outcome(Outcome::DepositRefused(line))),
         FirstEpoch::None => {
@@ -554,9 +560,25 @@ fn change_step(
                 return Err(Stop::Outcome(Outcome::Fallback { kind, text }));
             }
             let name = crate::balance::wallet_name(&call.refuge, e);
-            change_address(call, job, tip, api, (k, e), true).map(|a| (a, name))
+            change_address(call, job, tip, api, (k, e), true).map(|a| (a, name, (k, e)))
         }
     }
+}
+
+/// The block, with its dates, before which the heir of wallet `at` cannot spend it alone; `None`
+/// when the tip has reached it or the wallet has no such height ([`heir_height`]).
+fn relock(descriptors: &[WatchDescriptor], at: (usize, u64), tip: Tip) -> Option<String> {
+    let descs: Vec<String> = descriptors
+        .iter()
+        .filter(|d| super::is_wallet_member(&d.label, at.0, at.1))
+        .map(|d| d.descriptor.clone())
+        .collect();
+    let h = heir_height(&descs).filter(|h| u64::from(*h) > tip.blocks)?;
+    let dating = Dating::Live(crate::dashboard::format::Tip {
+        height: i64::try_from(tip.blocks).ok()?,
+        time: i64::try_from(tip.mediantime).ok()?,
+    });
+    Some(when(i64::from(h), dating))
 }
 
 fn calls(
@@ -594,12 +616,12 @@ fn calls(
     );
 
     // The change step: only a Build that sends an amount makes change (SP-10).
-    let (change, change_name) = match call.amount {
+    let (change, change_name, change_at) = match call.amount {
         Some(_) => {
-            let (a, n) = change_step(call, job, tip, api, d_none)?;
-            (Some(a), Some(n))
+            let (a, n, at) = change_step(call, job, tip, api, d_none)?;
+            (Some(a), Some(n), Some(at))
         }
-        None => (None, None),
+        None => (None, None, None),
     };
 
     let raw = job
@@ -640,6 +662,9 @@ fn calls(
             return Outcome::Mismatch;
         }
         b.change_name = change_name;
+        if b.lock_height > 0 && b.outputs.iter().any(|o| o.change) {
+            b.relock = change_at.and_then(|at| relock(&call.descriptors, at, tip));
+        }
         Outcome::Built(Box::new(b))
     })
 }
@@ -812,7 +837,7 @@ fn fund(
     let local_weight = Psbt::deserialize(&psbt)
         .ok()
         .map(|p| p.unsigned_tx.weight().to_wu());
-    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs));
+    let vsize = local_weight.and_then(|w| super::rate::vsize(w, &descs, lock_height));
     let bytes_agree = bytes_agree(&psbt, &raw, &outputs, mine, lock_height);
     Ok(Built {
         psbt,
@@ -833,6 +858,7 @@ fn fund(
         bytes_agree,
         change_name: None,
         lock_height,
+        relock: None,
     })
 }
 
@@ -867,60 +893,67 @@ pub fn run_build(
     }
 }
 
-/// Restrict the opt-in height to the Owner and Heir descriptor used by this journey.
-/// A single absolute lock is also possible in other policies. Compare parsed descriptors
-/// so neither a checksum nor a lifted policy that discarded the script shape decides it.
-fn owner_heir_shape(
-    d: &miniscript::Descriptor<miniscript::DescriptorPublicKey>,
+/// Whether the key `who` alone satisfies `p` at tip height `height`. A wait, a time lock and a
+/// hash count as closed.
+fn alone(
+    p: &miniscript::policy::Semantic<miniscript::DescriptorPublicKey>,
+    who: &miniscript::DescriptorPublicKey,
     height: u32,
 ) -> bool {
-    use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey};
-
-    let mut keys: Vec<DescriptorPublicKey> = Vec::with_capacity(2);
-    if !d.for_each_key(|key| {
-        if keys.len() == 2 {
-            return false;
-        }
-        keys.push(key.clone());
-        true
-    }) {
-        return false;
+    use miniscript::policy::Semantic;
+    match p {
+        Semantic::Trivial => true,
+        Semantic::Key(k) => k == who,
+        Semantic::After(l) => l.is_block_height() && l.to_consensus_u32() <= height,
+        Semantic::Thresh(t) => t.iter().filter(|s| alone(s, who, height)).count() >= t.k(),
+        _ => false,
     }
-    let [owner, heir] = keys.as_slice() else {
-        return false;
-    };
-    let expected = format!("wsh(or_d(pk({owner}),and_v(v:pkh({heir}),after({height}))))");
-    owner != heir
-        && Descriptor::<DescriptorPublicKey>::from_str(&expected).is_ok_and(|want| &want == d)
 }
 
-/// For Send only, allow a height-based heir after the selected wallet's
-/// lock has been reached. No time or relative locks, no future dating and
-/// no change to sweeps. Use locally retained descriptors only. An unreadable
-/// or inconsistent set preserves the old owner-only behavior.
-fn reached_height(from: &[String], tip: u64) -> u32 {
-    use miniscript::{Descriptor, DescriptorPublicKey, policy::Liftable};
-    let mut selected = None;
-    for desc in from {
-        let Ok(d) = Descriptor::<DescriptorPublicKey>::from_str(desc) else {
-            return 0;
-        };
-        let Ok(policy) = d.lift() else {
-            return 0;
-        };
+/// The `after()` height from which an heir can spend the member `descs` alone: every descriptor
+/// has a path that spends at any time, and every absolute lock in them is one and the same
+/// height, that opens a path of one key which signs in no any-time path. `None` for every
+/// other form (a time lock, several heights, a group of heirs) and for a set that cannot be read.
+fn heir_height(descs: &[String]) -> Option<u32> {
+    use miniscript::policy::{Liftable, Semantic};
+    use miniscript::{Descriptor, DescriptorPublicKey, ForEachKey};
+    let mut found = None;
+    for desc in descs {
+        let d = Descriptor::<DescriptorPublicKey>::from_str(desc).ok()?;
+        let policy = d.lift().ok()?;
         let heights = policy.absolute_timelocks();
         let [h] = heights.as_slice() else {
-            return 0;
+            return None;
         };
-        if *h >= 500_000_000 || u64::from(*h) > tip || selected.is_some_and(|prev| prev != *h) {
-            return 0;
+        if *h >= 500_000_000 || found.is_some_and(|prev| prev != *h) {
+            return None;
         }
-        if !owner_heir_shape(&d, *h) {
-            return 0;
+        let now = policy
+            .clone()
+            .at_age(miniscript::bitcoin::relative::LockTime::ZERO)
+            .at_lock_time(miniscript::bitcoin::absolute::LockTime::ZERO);
+        if matches!(now, Semantic::Unsatisfiable) {
+            return None;
         }
-        selected = Some(*h);
+        let mut heir = false;
+        d.for_each_key(|k| {
+            heir |= alone(&policy, k, *h) && now.for_each_key(|n| n != k);
+            true
+        });
+        if !heir {
+            return None;
+        }
+        found = Some(*h);
     }
-    selected.unwrap_or(0)
+    found
+}
+
+/// The `locktime` of a Send from the member `from`: its heir's height once the tip has reached
+/// it, else 0. Every other path signs at that locktime too. No change to sweeps.
+fn reached_height(from: &[String], tip: u64) -> u32 {
+    heir_height(from)
+        .filter(|h| u64::from(*h) <= tip)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -942,8 +975,8 @@ mod reached_tests {
         assert_eq!(reached_height(&[path("older(1)")], 130), 0);
         assert_eq!(reached_height(&[path("after(1700000000)")], u64::MAX), 0);
         assert_eq!(reached_height(&[], 102), 0);
-        // These are readable policies with the same reached absolute height, but neither
-        // is the Owner and Heir template. Keep the original zero locktime.
+        // These are readable policies with the same reached absolute height, but in neither
+        // can an heir sign alone beside an any-time path. Keep the zero locktime.
         for other in [
             format!("wsh(and_v(v:pk({owner}),after(101)))"),
             path("and_v(v:after(101),older(1))"),
@@ -955,5 +988,94 @@ mod reached_tests {
             assert_eq!(reached_height(std::slice::from_ref(&other), 101), 0);
             assert_eq!(reached_height(&[h(), other], 102), 0);
         }
+    }
+
+    // The public keys of the secrets 1 to 7.
+    const K: [&str; 7] = [
+        "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+        "02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+        "02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9",
+        "02e493dbf1c10d80f3581e4904930b1404cc6c13900ee0758474fa94abe8c4cd13",
+        "022f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4",
+        "03fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556",
+        "025cbdf0646e5db4eaa398f365f2ea7a0e3d419b7e0330e39ce92bddedcac4f9bc",
+    ];
+
+    fn two_of_three(heir: &str) -> String {
+        format!(
+            "wsh(or_d(thresh(2,pk({}),s:pk({}),s:pk({})),{heir}))",
+            K[0], K[1], K[2]
+        )
+    }
+
+    /// The presets 2of3-heir and 3of5-2heirs: the date heir's height; the rest-period heir adds none.
+    #[test]
+    fn heir_height_of_every_preset() {
+        let family = two_of_three(&format!("and_v(v:pkh({}),after(101))", K[3]));
+        let estate = format!(
+            "wsh(or_d(thresh(3,pk({}),s:pk({}),s:pk({}),s:pk({}),s:pk({})),or_i(and_v(v:pkh({}),older(65535)),and_v(v:pkh({}),after(101)))))",
+            K[0], K[1], K[2], K[3], K[4], K[5], K[6]
+        );
+        // Two heirs, each alone from the same height: one height, so the wallet has an heir's path.
+        let twins = two_of_three(&format!(
+            "or_i(and_v(v:pkh({}),after(101)),and_v(v:pkh({}),after(101)))",
+            K[3], K[4]
+        ));
+        for d in [family, estate, twins] {
+            assert_eq!(reached_height(std::slice::from_ref(&d), 100), 0, "{d}");
+            assert_eq!(reached_height(std::slice::from_ref(&d), 101), 101, "{d}");
+        }
+    }
+
+    /// Forms the text "the heir's path" would be false for keep locktime 0.
+    #[test]
+    fn heir_height_leaves_other_forms() {
+        for d in [
+            // a co-signer's own key after the date
+            two_of_three(&format!("and_v(v:pkh({}),after(101))", K[0])),
+            // two heirs together
+            two_of_three(&format!("and_v(v:multi(2,{},{}),after(101))", K[3], K[4])),
+            // a date and a wait on one path
+            two_of_three(&format!(
+                "and_v(v:pkh({}),and_v(v:after(101),older(5)))",
+                K[3]
+            )),
+            // two dates
+            two_of_three(&format!(
+                "or_i(and_v(v:pkh({}),after(101)),and_v(v:pkh({}),after(102)))",
+                K[3], K[4]
+            )),
+        ] {
+            assert!(
+                Descriptor::<DescriptorPublicKey>::from_str(&d).is_ok(),
+                "{d}"
+            );
+            assert_eq!(reached_height(std::slice::from_ref(&d), 200), 0, "{d}");
+        }
+    }
+
+    /// The change wallet's date is named while it is ahead of the tip, never once it is reached
+    /// (the change fallback goes back to the wallet spent from).
+    #[test]
+    fn relock_only_ahead_of_the_tip() {
+        let wallet = |e: u64, h: u32| super::WatchDescriptor {
+            label: format!("member ({e}, 0) [card c4b1d34d]: chain 0; shape 0 (id c4b1d34d)"),
+            descriptor: two_of_three(&format!("and_v(v:pkh({}),after({h}))", K[3])),
+            change: false,
+            discovery: false,
+        };
+        let all = [wallet(0, 101), wallet(1, 52_661)];
+        let tip = |blocks| super::Tip {
+            blocks,
+            mediantime: 1_790_000_000,
+        };
+        assert_eq!(super::relock(&all, (0, 0), tip(101)), None);
+        let line = super::relock(&all, (0, 1), tip(101)).unwrap();
+        assert!(
+            line.starts_with("block 52,661, estimated between "),
+            "{line}"
+        );
+        assert_eq!(super::relock(&all, (0, 1), tip(52_661)), None);
+        assert_eq!(super::relock(&all, (0, 2), tip(101)), None);
     }
 }

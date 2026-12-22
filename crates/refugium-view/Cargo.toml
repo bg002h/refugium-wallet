@@ -117,6 +117,10 @@ name = "regtest_send"
 required-features = ["test-regtest"]
 
 [[test]]
+name = "regtest_heir_send"
+required-features = ["test-regtest"]
+
+[[test]]
 name = "regtest_screens"
 required-features = ["test-regtest"]
 
