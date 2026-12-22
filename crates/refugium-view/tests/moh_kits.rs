@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use mr_codec::sitting::{handback, plan};
 use refugium_node::node::{Network, Node, Tip};
+use refugium_view::create::menu::Band;
+use refugium_view::create::menu::path::PathKind;
 use refugium_view::create::sitting::{ChainRef, ExportOutcome};
 use refugium_view::create::{CreateModel, RealApi};
 use refugium_view::restore::scan_record::ConfigEnv;
@@ -274,6 +276,12 @@ fn accepted_other_preset(preset: &str) -> CreateModel {
     let mut m = CreateModel::new();
     m.set_now(NOW);
     assert!(m.start_toggle_preset(preset).is_ok());
+    accept_every_seed(m).0
+}
+
+/// `m`'s result, accepted (A8), every seed of the plan made in the sitting: the model and the
+/// result.
+fn accept_every_seed(mut m: CreateModel) -> (CreateModel, Value) {
     m.set_sibling_tick(true);
     let dir = Dir::new("other");
     m.choose_sitting_folder(dir.path().to_path_buf());
@@ -310,7 +318,7 @@ fn accepted_other_preset(preset: &str) -> CreateModel {
     let _ = m.import_offline_result(&packet);
     m.confirm_offline_result_check();
     m.import_offline_result(&packet).unwrap();
-    m
+    (m, packet)
 }
 
 /// R-27 (A8, E17, E18, review s1 I-1, rw#326 s1 I2): only an owner-heir wallet gets the kits
@@ -949,5 +957,42 @@ fn pqp_w7_the_approval_and_the_answers() {
 fn pqp_w8_an_owner_wait_leaves_the_owner_heir_route() {
     for (v, m) in pqp_variants() {
         assert_eq!(m.moh_route(), v != "wait", "{v}");
+    }
+}
+
+/// FIX_pq_protect_v0_1: a second refuge is another wallet, so the policy is not owner-heir with
+/// either heir date: no mark, no kits record, and every public item stays in the inventory.
+#[test]
+fn pqp_w9_a_second_refuge_leaves_the_owner_heir_route() {
+    for date in [None, Some("870000")] {
+        let mut m = owner_heir(NOW);
+        if let Some(d) = date {
+            let ps = m.paths(m.refuges()[0]);
+            m.open_editor(ps[1]);
+            m.set_catalog_field(ps[1], d).unwrap();
+            m.close_editor();
+        }
+        // The second refuge: the owner's key alone, any time.
+        let second = m.add_refuge(Band::Everyday).unwrap();
+        m.open_picker(second);
+        m.picker_tick(m.people()[0], true);
+        m.picker_choose(PathKind::Multisig);
+        m.picker_add().expect("the path is added");
+        let (m, packet) = accept_every_seed(m);
+        assert!(!m.moh_route(), "{date:?}");
+        assert!(m.backup_status_record().is_none(), "{date:?}: no kits record");
+        let a = m.retained_offline_approval().expect("the approval");
+        assert_eq!(a.get("owner_heir"), None, "{date:?}: {}", a["policy"]);
+        let inv: Value =
+            serde_json::from_str(packet["core"]["inventory"].as_str().unwrap()).unwrap();
+        assert!(
+            inv[1]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t[2].as_str().unwrap().starts_with("mr1")),
+            "{date:?}: the public items are in the inventory: {}",
+            inv[1]
+        );
     }
 }
