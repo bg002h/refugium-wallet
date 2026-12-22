@@ -665,6 +665,8 @@ WORDS_CASES = [
     ("wallet birth: {c} {h}", 'fn f(c: &str, h: &str) -> String { format!("wallet birth: {c} {h}") }\nfn g(x: &str) -> bool { x.strip_prefix("wallet birth: ").is_some() }',
      "wallet birth: {c} {h}", "record"),
     ("set id {s}", 'fn f(l: &str, s: &str) -> bool { l == format!("set id {s}") }', "set id {s}", "record"),
+    ("payload {x} of {y}", 'fn f(x: u8, y: u8) -> String {\n    // not words: a line of a file format.\n    format!("payload {x} of {y}")\n}',
+     "payload {x} of {y}", "record"),
     ("Recheck balance", 'pub const R: &str = "Recheck balance";', "Recheck balance", None),
     ("Send", 'pub const S: &str = "Send";', "Send", None),
     ("{e_title} opens to your heirs on {date}.", 'pub fn t(e_title: &str, date: &str) -> String { format!("{e_title} opens to your heirs on {date}.") }',
