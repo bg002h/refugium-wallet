@@ -517,6 +517,18 @@ def row_c3():
                      free=[SEND], kinds=[(SEND, "bridge")])
     construct_change(lambda r: r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        tip: SendBridge.Upper;'),
                      free=[SEND], code=0)
+    # the wallet's typing guards on a screen of yours are no wallet data; there every other member is, and so is
+    # a guard on a screen of the wallet, and a callback of the guards' bridge that is no guard: (bridge)
+    mine = "crates/mr-gui-ui/ui/yours/a.slint"
+    for path, call, kinds in ((mine, "RoundBridge.guard(self.text)", []), (SEND, "RoundBridge.guard(self.text)", [(SEND, "bridge")]),
+                              (mine, "SendBridge.guard(self.text)", [(mine, "bridge")]),
+                              (mine, "RoundBridge.guard-x(self.text)", [(mine, "bridge")])):
+        def plant(r, path=path, call=call):
+            if path == mine:
+                r.write(mine, "export component A { edited => { %s; } }\n" % call)
+            else:
+                r.replace(SEND, 'text: "Mine";', 'text: "Mine";\n        edited => { %s; }' % call)
+        construct_change(plant, free=[path], code=1 if kinds else 0, kinds=kinds)
     # a Bridge token inside a string interpolation is code: (bridge)
     construct_change(lambda r: r.replace(MODAL, '"Close"', '"Close \\{SendBridge.balance}"'), free=[MODAL], kinds=[(MODAL, "bridge")])
     # a Route token inside a string interpolation is code: (router)
@@ -678,6 +690,13 @@ def row_reason():
     r.write(GLUE, "pub fn shell2() {}\n")
     head = finish(r, records=[fx_record(GLUE, "glue", r.sha(GLUE), reason=" x ")])
     expect_check(r, base, head, 0)
+    # a reason of characters nobody sees, or of no letter and no digit, is none
+    for unseen in ("\u200b\u202e", "\u3164", "\x1b[", "--", "\u2800"):
+        r = mk()
+        base = r.head()
+        r.write(GLUE, "pub fn shell2() {}\n")
+        head = finish(r, records=[fx_record(GLUE, "glue", r.sha(GLUE), reason=unseen, rid="o-3")])
+        expect_check(r, base, head, 1, lines_has=["REASON o-3 (%s): the override has no reason" % GLUE, warned(GLUE, "glue")])
     # a met record and reasonless records (one of a kind with no finding) on one changed path: REASON for each reasonless one
     r = mk()
     base = r.head()
