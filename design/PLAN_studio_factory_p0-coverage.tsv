@@ -101,7 +101,7 @@ SP-4.2	`.studio/overrides.json` (committed with every saved version, as `flags.j
 SP-4.2	`id` (`o-1`, `o-2`, ... never reused in a project)	overrides_json_and_override_lines
 SP-4.2	Findings of one edit share	several_findings_one_reason
 SP-4.2	The records are part of the edit's journal entry: Undo removes them	undo_takes_the_override_record_away
-SP-4.3	**Review** (window): a group `Overrides` after the flags	review_groups_list_overrides_and_core_orders, window_walk_on_a_hidden_display
+SP-4.3	**Review** (window): a group `Overrides`	review_groups_list_overrides_and_core_orders, window_walk_on_a_hidden_display
 SP-4.3	`## Overrides: Warned edits made anyway, with the reason given`	overrides_show_in_report_and_exports
 SP-4.3	`## Zone check` with the zone check's last	overrides_show_in_report_and_exports
 SP-4.3	a section `## Overrides in this build`, the same lines as the build	overrides_show_in_report_and_exports
@@ -256,3 +256,24 @@ SP-7.2	(texts naming `route.rs`, `shell.rs`)	engine_names_no_wallet_crate, promo
 SP-7.3	(the display trims a leading `crates/`, a Cargo layout word, not a wallet name)	engine_names_no_wallet_crate
 SP-8	on exit 2 or 3 the last line of stderr says why	zx_made_json_unreadable, zx_cannot_run_exits_3, zone_check_could_not_run
 SP-4.5	for a build, confirm PATH --override "WHY"	help_names_override
+SP-9	never a saved version, which may be older than the merge	zone_move_needs_confirm, hand_change_review_line_and_refusal
+SP-4.4	`load` never writes a Core path.	an_older_version_loads_into_the_newest_source
+SP-4.2	**An earlier change with no reason.**	warned_edit_does_not_take_in_an_unexplained_change
+SP-4.2	**A record file that cannot be read.**	unreadable_records_refuse_every_edit
+SP-3.5	`This folder is not a Studio project: it has no base commit.`	no_base_never_reads_the_working_tree
+SP-3.5	A project added again on a branch that already exists	project_added_again_keeps_its_base
+SP-3.5	Choose another name. Nothing was made.`	two_names_with_one_slug_are_refused
+SP-3.2	A file whose path zone is Free that differs between	a_hand_made_screen_file_is_a_finding
+SP-6	Rename and delete of a promoted screen edit those same places	promoted_screen_is_renamed_and_deleted
+SP-7.2	(the three directories the window watches)	window_sees_a_change_in_every_edited_dir
+SP-4.5	**Printed commands.**	printed_commands_reach_the_project
+SP-4.2	The window sends back the findings the dialog showed	a_changed_finding_reopens_the_dialog
+SP-2.7	B-18 adds nothing to `shell.rs`	words_added_to_no_free_file
+SP-2.7	`record`: a text the program writes and reads back	words_moved_are_words
+SP-4.4	It loads the version with the project's base merged in	an_older_version_loads_into_the_newest_source
+SP-3.5	commit also moves each file the project added under the old folder	merge_in_of_an_old_project_makes_it_normal
+SP-4.3	never `Nothing needs a decision.`	hand_change_review_line_and_refusal
+SP-6	an id that is neither a route nor in the registry changes nothing	registry_screens_are_listed_shown_and_reached
+SP-6	holds the global `YourScreens` below, so that a screen of	yours_nav_stands_apart_from_the_host
+SP-3.2	A file whose path zone is Free that differs between the base and the head	zx_hand_every_free_file
+SP-9	`save` still works	old_project_is_look_only
