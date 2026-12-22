@@ -231,7 +231,8 @@ construct whose extraction differs is a Warned change of that file:
 - **C2 (kind `bridge`)**: the text of each `global <Name>Bridge { ... }` block, and of each `struct <Name> { ... }` block
   whose `<Name>` appears inside any `global <Name>Bridge` block of the before or after file set; whitespace folded.
 - **C3 (kind `bridge`)**: the multiset of tokens `<Name>Bridge.<member>` (member: lowercase letters, digits, `-`),
-  except the token `ShellBridge.navigate`.
+  except the token `ShellBridge.navigate` and, in a file under `ui.yours_dir`, the tokens `RoundBridge.<member>` whose member is
+  in `[funds] guard_callbacks` (the typing guards every input field carries: on a screen of yours they are no wallet data).
 - **C4 (kind `router`)**: the multiset of tokens `Route.<name>` that are not the first argument of a call to
   `navigate(`, `leave(` or `open(`.
 - **C5 (kind `funds-words`)**: only in the files of `[funds] files` (SP-7): the multiset of string literal values,
@@ -246,8 +247,8 @@ What this makes Free in a Free file: style, layout, art, moving and hiding parts
 `if false /* studio-hidden */:` or `false && (...)`, rw:studio/engine/src/ops.rs:1913-1917@3cae2d6f, so no token goes
 away), words outside the funds files, and wiring a button that only navigated (`ShellBridge.navigate(Route.a)` to
 `Route.b`, or to a screen of yours). What it makes Warned: a changed Route enum, a changed bridge declaration, a part
-whose wallet data or wallet call is removed or added (C3: this is how "a button that did real work now only opens a
-screen" shows), a changed screen condition (C4), and changed words in a funds file (C5).
+whose wallet data or wallet call is removed or added (C3 when the part names the bridge member itself, SP-3.3 when a
+button hands the work on: "a button that did real work now only opens a screen"), a changed screen condition (C4), and changed words in a funds file (C5).
 
 **Hand edits (kind `hand`).** C1-C5 and SP-3.3 judge Studio's own edits, and for those they are enough: every Studio
 verb moves, hides, adds or deletes whole parts, or changes one handler or one literal, so no verb moves a wallet call,
@@ -267,6 +268,15 @@ its entry at the head, gives the Warned finding (path, `hand`).
 
 - `warning-hidden`: hiding, on an Original screen, a part whose words read as a warning (
   `warns_at`, rw:studio/engine/src/flags.rs:107@3cae2d6f, unchanged). On Your screens it stays today's flag, no override.
+  Two other edits of an Original screen can take a warning away and have the same kind: any `style` of words that are a
+  warning in at least one place that shows them (whatever the new colour, size, weight or side), and a picture put in, replaced,
+  moved or resized where it lies free on top of a part that holds a warning (a reason on record for that picture holds for
+  its later moves, sizes and replacements). Free are: a background (it lies behind the
+  words), a picture in a row or column (it has its own room), and a move.
+- `bridge`: `wire` on a button of an Original screen whose press gives the wallet program work. The engine follows the
+  press handler through the skin's own callbacks, functions, `<=>` aliases and every use of the component. It is work when
+  it reaches a `<Name>Bridge.<member>` other than `ShellBridge.navigate`, or a callback of a window of the app, which only
+  the wallet program answers. A press that only changes what the skin shows, or only navigates, is no work.
 - `funds-words`: changing words of a part that shows on at least one funds screen (SP-5) when the file is not in
   `[funds] files` (a shared part such as a widget). The engine knows the screens a part shows on (today's "on how many
   screens" count).
@@ -339,7 +349,7 @@ Exactly these, each overridable with a reason: the Route list (Rust and Slint); 
 passphrase under its own kind `secret`); the bridge declarations and every use of a bridge member
 in Slint (adding, removing or re-pointing wallet data or a wallet call on a part); the app's export list; words on
 funds screens (the 9 Warned words files, the 17 funds `.slint` files, and shared parts shown on a funds screen); hiding
-a warning or changing its words on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6); a change made outside Studio to a Free
+a warning, changing its words or its look, or putting a picture over it on an Original screen (SP-3.3); promoting a screen of yours into the real flow (SP-6); a change made outside Studio to a Free
 file of any type (kind `hand`, SP-3.2). Nothing in Core can be
 overridden.
 
@@ -405,7 +415,8 @@ to the outcome. Order: kinds (the `Not made:` line, the `It also changes` lines,
 order of the phrase table; findings (the `OVERRIDE:` lines, the records and their ids, the `--json` list) by path in
 code-point order, then kind in the table's order.
 
-**The reason.** Trimmed, every whitespace run folded to one space. A reason that starts with `--` (the next option,
+**The reason.** Trimmed, every whitespace run folded to one space. Before that, control characters other than whitespace and
+characters nobody sees (Unicode's Default_Ignorable_Code_Point) are taken out. With no letter and no digit left it is empty. A reason that starts with `--` (the next option,
 taken as the reason by mistake) counts as empty. Empty: not made, stdout
 `Not made: an override needs a reason. Say why after --override.`, exit 3 (the window cannot send one: the button is
 grey). Longer than 500 characters: not made, stdout `Not made: a reason is at most 500 characters.`, exit 3. A
@@ -418,7 +429,7 @@ rw:studio/engine/src/ops.rs:44-56@3cae2d6f): a JSON array; one object per findin
 lowercase hex value the zone check compares, SP-8; `""` for the kinds of SP-3.3, which only the engine computes). Findings of one edit share
 `edit`, `reason`, `via` and `at`. The records are part of the edit's journal entry: Undo removes them, Redo puts them
 back. On an Original screen a `warning-hidden` or `warning-words` finding writes its record and no flag; every other flag (`button` among them) is
-written as today, beside a record or not. `show` of a hidden warning takes its `warning-hidden` record away in the same journal entry.
+written as today, beside a record or not. `show` of a hidden warning takes the `warning-hidden` record of its hide (not of a new look) away in the same journal entry.
 `address` follows the part through later edits as a flag's does; it is `""` for `confirm` and `promote-screen` and once the part is deleted.
 
 **A record file that cannot be read.** When `.studio/overrides.json` or `.studio/made.json` exists and does not read as its form, every verb that writes
@@ -805,8 +816,8 @@ entries; a file that is not a JSON object whose values are strings: exit 3 with 
     REASON <id> (<path>): the override has no reason
 
 A Warned finding is a whole-file Warned path (SP-3.1) or a construct (C1-C5) whose extraction differs between base and
-head, or a `hand` finding (SP-3.2). It is met by a record with that `path` and `kind`, a trimmed `reason` that is not
-empty, and an `after` equal to the finding's value at the head: for a whole-file Warned path or `hand`, the sha256 of
+head, or a `hand` finding (SP-3.2). It is met by a record with that `path` and `kind`, a `reason` that holds a letter
+or a digit that shows (SP-4.2), and an `after` equal to the finding's value at the head: for a whole-file Warned path or `hand`, the sha256 of
 the file's bytes (`deleted` for a deleted file); for C1-C5, the sha256 of the extraction written as a compact JSON
 array of strings (as Python's `json.dumps(x, ensure_ascii=False, separators=(",", ":"))` and `serde_json::to_string`
 write it): C1 one string (the empty string when the file has no `enum Route` block), C4 and C5 the multiset's members, each list sorted by code point; kind `bridge` joins its two constructs: the extraction is the two-element array `[<C2 block texts, sorted>, <C3 members, sorted>]` (an empty list is `[]`), written the same compact way. A record
@@ -1076,7 +1087,8 @@ literal edited in a scratch copy) and pass on the base.
 
 The fixture base and the Studio repo; licence files; the per-screen bridge model types; moving Studio's app, sample
 data and patches; signing or verifying manifests (the zone check is an integrity label for honest agents and their
-reviewers, not a defence against someone who edits their own clone or Studio's records under `.studio/`); contrast or z-order checks; Windows/macOS.
+reviewers, not a defence against someone who edits their own clone or Studio's records under `.studio/`); contrast or z-order checks
+(for a warning, SP-3.3 asks about any new look and about a picture laid over it, and measures nothing); Windows/macOS.
 
 ## SP-16 The spec gate
 
