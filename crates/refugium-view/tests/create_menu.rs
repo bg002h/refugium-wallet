@@ -8197,3 +8197,245 @@ fn offline_replacement_notice_names_a_preset_lock() {
 #[path = "support/port_compat.rs"]
 mod port_compat;
 use port_compat::PortCompat as _;
+
+fn live(height: i64) -> Dating {
+    Dating::Live(mr_codec::eval::Tip {
+        height,
+        time: 1_790_985_704,
+    })
+}
+
+fn preset_model(name: &str) -> CreateModel {
+    let mut m = CreateModel::new();
+    m.set_now(NOW);
+    m.set_level(Level::Advanced);
+    assert!(m.select_preset_for_sitting(name));
+    m
+}
+
+fn deadline(m: &CreateModel, r: RefugeId) -> u32 {
+    m.catalog_field(*m.paths(r).last().unwrap()).unwrap().1
+}
+
+#[test]
+fn pqp_w1_far_note_texts() {
+    let m = preset_model("owner-heir");
+    let n = m.start_date_note(live(324_700)).unwrap();
+    assert_eq!(
+        n.text,
+        [
+            "The heir's date is far away: block 1,260,000, estimated between 2043-08-25 and \
+             2045-06-04. Until then that heir cannot move the coins, even if Bitcoin by then \
+             needs a new kind of address.",
+            "A nearer date is block 471,600, estimated between 2029-05-29 and 2029-09-08. Then \
+             open the wallet once a year and choose Move forward: it moves the coins and sets \
+             the heir's date about a year later, with the same keys and backups. Each move costs \
+             a network fee. If you stop, the heir can spend each coin from that coin's own date. \
+             Coins received later can have an earlier date than coins you moved: Receive shows it.",
+        ]
+    );
+    assert_eq!(n.take, "Use block 471,600");
+    assert_eq!(n.keep, "Keep block 1,260,000");
+    assert_eq!(m.start_date_note(Dating::Unknown), None);
+    for (tip, near) in [
+        (324_700, Some("Use block 471,600")),
+        (981_123, Some("Use block 1,102,320")),
+        (1_020_927, Some("Use block 1,154,880")),
+        (1_020_928, None),
+    ] {
+        assert_eq!(
+            m.start_date_note(live(tip)).map(|n| n.take).as_deref(),
+            near,
+            "{tip}"
+        );
+    }
+}
+
+#[test]
+fn pqp_w2_take_and_keep() {
+    for name in [
+        "owner-heir",
+        "2of3-heir",
+        "3of5-2heirs",
+        "owner-heir-tr",
+        "2of3-heir-tr",
+        "3of5-2heirs-tr",
+    ] {
+        let mut m = preset_model(name);
+        let r = m.refuges()[0];
+        assert_eq!(m.start_date_line(r, live(324_700)), None);
+        m.answer_start_date(live(324_700), true);
+        assert_eq!(deadline(&m, r), 471_600, "{name}");
+        assert_eq!(
+            m.start_date_line(r, live(324_700)).as_deref(),
+            Some("Heir from block 471,600, estimated between 2029-05-29 and 2029-09-08")
+        );
+        assert_eq!(m.start_date_note(live(324_700)), None);
+        // Saved and opened again: the same date, no second question.
+        let mut n = CreateModel::new();
+        assert!(n.from_draft(&m.to_draft()));
+        assert_eq!(deadline(&n, n.refuges()[0]), 471_600);
+        assert_eq!(n.start_date_note(live(324_700)), None);
+    }
+    let mut m = preset_model("owner-heir");
+    m.answer_start_date(live(324_700), true);
+    m.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(deadline(&m, m.refuges()[1]), 471_600);
+    assert_eq!(m.start_date_note(live(324_700)), None);
+    // Editing the date is an answer, also when the edit ends far away.
+    let mut m = preset_model("owner-heir");
+    let heir = m.paths(m.refuges()[0])[1];
+    m.open_editor(heir);
+    m.set_catalog_field(heir, "1260001").unwrap();
+    m.close_editor();
+    assert_eq!(m.start_date_note(live(324_700)), None);
+    let mut m = preset_model("owner-heir");
+    m.answer_start_date(live(324_700), false);
+    let mut n = CreateModel::new();
+    assert!(n.from_draft(&m.to_draft()));
+    n.start_toggle_preset("2of3-heir").unwrap();
+    assert_eq!(deadline(&n, n.refuges()[1]), 1_260_000);
+    assert_eq!(n.start_date_note(live(324_700)), None);
+}
+
+#[test]
+fn pqp_w3_own_path_note() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    add_path(m, v, &[alice], PathKind::Multisig);
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    assert_eq!(m.path_date_note(p), None);
+    m.set_field(p, Field::NotBefore, "239072");
+    assert_eq!(m.path_date_note(p), None);
+    m.set_field(p, Field::NotBefore, "239073");
+    m.close_editor();
+    let n = m.path_date_note(p).unwrap();
+    assert_eq!(
+        n.text,
+        [
+            "Spending path 2 opens far away: 239,073 blocks after Mint. Until then nobody can use \
+             it to move the coins, even if Bitcoin by then needs a new kind of address.",
+            "You can choose a nearer one: 105,120 blocks after Mint. Then open the wallet once a \
+             year and choose Move forward: it moves the coins and sets this date about a year \
+             later, with the same keys and backups. Each move costs a network fee. If you stop, \
+             the path opens for each coin at that coin's own date. Coins received later can have \
+             an earlier date than coins you moved: Receive shows it.",
+        ]
+    );
+    assert_eq!(
+        (&*n.take, &*n.keep),
+        ("Use 105,120 blocks", "Keep 239,073 blocks")
+    );
+    m.answer_path_date(p, true);
+    assert_eq!(m.field_text(p, Field::NotBefore), "105120");
+    m.set_field(p, Field::NotBefore, "300000");
+    assert_eq!(m.path_date_note(p), None);
+    let q = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(q, refugium_view::create::menu::path::NbMode::Date);
+    m.set_field(q, Field::NotBefore, "2035-01-01");
+    m.close_editor();
+    let n = m.path_date_note(q).unwrap();
+    assert_eq!((&*n.take, &*n.keep), ("Use 2028-10-02", "Keep 2035-01-01"));
+    assert!(n.text[1].starts_with("You can choose a nearer one: 2028-10-02 (UTC). "));
+    // "Keep" holds for the path, for its copy and in the draft.
+    m.answer_path_date(q, false);
+    assert_eq!(m.field_text(q, Field::NotBefore), "2035-01-01");
+    let c = m
+        .add_refuge_as("Copy", StartFrom::Copy(v), Band::Vault)
+        .unwrap();
+    for x in m.paths(c) {
+        assert_eq!(m.path_date_note(x), None);
+    }
+    let mut n = CreateModel::new();
+    assert!(n.from_draft(&m.to_draft()));
+    for r in n.refuges() {
+        for x in n.paths(r) {
+            assert_eq!(n.path_date_note(x), None);
+        }
+    }
+}
+
+#[test]
+fn pqp_w4_nobody_can_move() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    assert_eq!(m.refuge_warnings(v).len(), 2);
+    assert_eq!(
+        m.refuge_warnings(v)[1],
+        "Nobody can move the coins of this refuge for years: every spending path has a Not \
+         before, and the first opens 105,120 blocks after Mint. That holds even if Bitcoin by \
+         then needs a new kind of address. To avoid it, add a spending path without Not before, \
+         or choose a nearer one."
+    );
+    m.set_field(p, Field::NotBefore, "105119");
+    assert_eq!(m.refuge_warnings(v).len(), 1);
+    m.set_field(p, Field::NotBefore, "300000");
+    m.close_editor();
+    assert_eq!(m.refuge_warnings(v).len(), 2);
+    assert_eq!(m.path_date_note(p), None, "never both");
+    add_path(m, v, &[alice], PathKind::Multisig);
+    assert!(m.refuge_warnings(v).is_empty());
+    assert!(m.path_date_note(p).is_some());
+}
+
+#[test]
+fn pqp_w14_warning_e_dates_and_the_first_to_open() {
+    use refugium_view::create::menu::path::NbMode;
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2035-01-01");
+    m.close_editor();
+    let has = |m: &CreateModel, s: &str| m.refuge_warnings(v).iter().any(|x| x.contains(s));
+    assert!(
+        has(m, "the first opens 2035-01-01 (UTC)."),
+        "{:?}",
+        m.refuge_warnings(v)
+    );
+    let q = add_path(m, v, &[alice], PathKind::Multisig);
+    m.set_nb_on(q, true);
+    m.set_field(q, Field::NotBefore, "110000");
+    m.close_editor();
+    assert!(
+        has(m, "the first opens 110,000 blocks after Mint."),
+        "{:?}",
+        m.refuge_warnings(v)
+    );
+}
+
+#[test]
+fn pqp_w15_no_path_note_while_its_editor_is_open() {
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    add_path(m, v, &[alice], PathKind::Multisig);
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_field(p, Field::NotBefore, "300000");
+    m.close_editor();
+    assert!(m.path_date_note(p).is_some());
+    m.open_editor(p);
+    assert_eq!(m.path_date_note(p), None);
+}
+
+#[test]
+fn pqp_w20_a_dated_path_note_only_when_far() {
+    use refugium_view::create::menu::path::NbMode;
+    let mut w = world();
+    let (alice, bob, v) = (w.alice, w.bob, w.vault);
+    let m = &mut w.m;
+    add_path(m, v, &[alice], PathKind::Multisig);
+    let p = add_path(m, v, &[bob], PathKind::SecondaryHeir);
+    m.set_nb_mode(p, NbMode::Date);
+    m.set_field(p, Field::NotBefore, "2029-01-01");
+    m.close_editor();
+    assert_eq!(m.path_date_note(p), None, "a near date");
+    m.open_editor(p);
+    m.set_field(p, Field::NotBefore, "2035-01-01");
+    m.close_editor();
+    assert!(m.path_date_note(p).is_some(), "a far date");
+}

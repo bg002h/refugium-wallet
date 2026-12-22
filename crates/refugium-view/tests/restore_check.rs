@@ -97,6 +97,8 @@ const NOTHING: &str = "mr found nothing to watch for this Refugium and these key
 /// `plate_refusal`'s words after "Entry <n> is " (spec section 11).
 const NOT_A_KEY: &str = "not a key: a key plate begins with mk1, the line from the kit notes with seat key:, and a key from a signing device with [.";
 const BARE_REASON: &str = "the fingerprint and path in front of the key are missing";
+const NO_KEY_REASON: &str =
+    "the key after `]` is missing: scan or paste the brackets and the key together";
 const CUT_REASON: &str = "the xpub does not read as an xpub (a character is mistyped, so its checksum fails): copy it again from the signer";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Key plate.";
 const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
@@ -2110,7 +2112,7 @@ fn unreadable_keys() -> Vec<(String, String)> {
         Xpub::from_priv(&Secp256k1::new(), &root).to_string()
     };
     let other_path = "the path in front of the key is missing or is not this key's path: compare it with the signing device";
-    let wallet_form = "it is in a wallet-specific form (Vpub...); export it from your signer as a plain `xpub` or `tpub` key record";
+    let wallet_form = "it is in a wallet-specific form (Vpub...); set your signer to its test network and export it as a plain `tpub` key record";
     let no_hardened = "the `'` signs in the path in front of the key are missing: write them as the signing device shows them";
     let no_fingerprint = "the fingerprint in front of the path is missing: write the 8 characters the signing device shows, then `/`, then the path";
     let with_m = "the path begins with `m`: leave out the `m` and the `/` after it";
@@ -2123,6 +2125,8 @@ fn unreadable_keys() -> Vec<(String, String)> {
         (at("[0d9dbf98/270028/1/2]"), no_hardened),
         (at("[m/270028'/1'/2']"), no_fingerprint),
         (at("[0d9dbf98/m/270028'/1'/2']"), with_m),
+        (format!("{origin}]"), NO_KEY_REASON),
+        (format!("@2={origin}]"), NO_KEY_REASON),
         (key.to_owned(), BARE_REASON),
         (format!("@2={key}"), BARE_REASON),
         (vpub.clone(), wallet_form),
@@ -2535,7 +2539,7 @@ fn restore_device_key_main_network() {
         ("Zpub", [0x02, 0xAA, 0x7E, 0xD3]),
     ] {
         let why = format!(
-            "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+            "it is in a wallet-specific form ({prefix}...); set your signer to its test network and export it as a plain `tpub` key record"
         );
         let plain = reversioned(bob(), version);
         assert!(plain.contains(&format!("]{prefix}")), "{plain}");
@@ -2556,7 +2560,7 @@ fn restore_device_key_main_network() {
 fn restore_device_key_space() {
     let (node, _sc) = connected(TIP.blocks);
     let b = bob();
-    for gap in [" ", "\n", " \r\n "] {
+    for gap in [" ", "\n", "\r", "\r\n", " \r\n "] {
         for own in [
             b.replace(']', &format!("]{gap}")),
             format!("@2={b}").replace(']', &format!("]{gap}")),
@@ -2584,7 +2588,21 @@ fn restore_device_key_space() {
     let origin = format!("{}]", b.split_once(']').unwrap().0);
     let mut m = family_scanned(&node, &[]);
     let batch = format!("{origin}\n{}", family_checks()[2]);
-    assert!(m.scan_public_records(&node, &batch).is_err());
+    assert_eq!(
+        m.scan_public_records(&node, &batch),
+        Err(device_refusal("One line", NO_KEY_REASON))
+    );
+    // Brackets and a key alone are not joined across an empty line.
+    let (_, key) = b.split_once(']').unwrap();
+    for gap in ["\n\n", "\r\n\r\n", "\r\r", "\n \t\n"] {
+        let mut m = family_scanned(&node, &[]);
+        assert_eq!(
+            m.scan_public_records(&node, &format!("{origin}{gap}{key}")),
+            Err(device_refusal("One line", NO_KEY_REASON)),
+            "{gap:?}"
+        );
+        assert!(record_values(&m).is_empty(), "{gap:?}");
+    }
 }
 
 /// One key is one entry, whatever parent fingerprint is written beside it.

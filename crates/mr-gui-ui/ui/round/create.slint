@@ -44,6 +44,16 @@ export struct CrStartRefuge {
     remove-spoken: string,
     // FH-18: why "Remove" is off; empty when it may be removed.
     remove-lock: string,
+    // The heir's date, when it is not the card's.
+    date-line: string,
+}
+
+export struct CrDateNote {
+    shown: bool,
+    far: string,
+    nearer: string,
+    take: string,
+    keep: string,
 }
 
 export struct CrChoice {
@@ -482,6 +492,7 @@ export struct CrPathRow {
     remove-spoken: string,
     editing: bool,
     parts: [CrEdPart],
+    date-note: CrDateNote,
 }
 
 export struct CrPickPerson {
@@ -846,6 +857,9 @@ export global CreateBridge {
     callback close-editor();
     callback remove-path(int);
     callback remove-refuge(int);
+    in property <CrDateNote> start-date-note;
+    callback answer-start-date(bool);
+    callback answer-path-date(int, bool);
     // The path, 0 at first or 1 after the wait, the keys needed.
     callback set-path-keys(int, int, int);
     callback set-path-unit(int, int);
@@ -1428,6 +1442,20 @@ export component ShapeCard inherits Rectangle {
     }
 }
 
+component DateNote inherits VerticalLayout {
+    in property <CrDateNote> note;
+    callback answer(bool);
+    spacing: Theme.sp-8;
+    SelectableNotice { text: root.note.far; }
+    Muted { text: root.note.nearer; }
+    HorizontalLayout {
+        spacing: Theme.sp-12;
+        alignment: start;
+        IceButton { label: root.note.take; enabled: CreateBridge.inputs-enabled; clicked => { root.answer(true); } }
+        IceButton { label: root.note.keep; enabled: CreateBridge.inputs-enabled; clicked => { root.answer(false); } }
+    }
+}
+
 component Step1 inherits VerticalLayout {
     StepHead {
         kicker: CreateBridge.kicker;
@@ -1513,7 +1541,7 @@ component Step1 inherits VerticalLayout {
         if CreateBridge.start-refuges.length > 0: VerticalLayout {
             spacing: Theme.sp-8;
             SectionTitle { text: CreateBridge.start-list-title; }
-            for r in CreateBridge.start-refuges: HorizontalLayout {
+            for r in CreateBridge.start-refuges: VerticalLayout { HorizontalLayout {
                 spacing: Theme.sp-12;
                 alignment: start;
                 Text {
@@ -1529,6 +1557,10 @@ component Step1 inherits VerticalLayout {
                     enabled: CreateBridge.inputs-enabled && r.remove-lock == "";
                     clicked => { CreateBridge.remove-refuge(r.id); }
                 }
+            } if r.date-line != "": Muted { text: r.date-line; } }
+            if CreateBridge.start-date-note.shown: DateNote {
+                note: CreateBridge.start-date-note;
+                answer(take) => { CreateBridge.answer-start-date(take); }
             }
         }
         // RF-S1: at 8 refuges every add control is off, and the page says why.
@@ -2237,6 +2269,10 @@ component MenuRefuge inherits Rectangle {
                     enabled: CreateBridge.inputs-enabled && root.refuge.lock == "";
                     clicked => { CreateBridge.remove-path(p.id); }
                 }
+            }
+            if p.date-note.shown: DateNote {
+                note: p.date-note;
+                answer(take) => { CreateBridge.answer-path-date(p.id, take); }
             }
             if p.editing: VerticalLayout {
                 spacing: Theme.sp-10;
@@ -3049,6 +3085,10 @@ component Step3 inherits VerticalLayout {
     VerticalLayout {
         spacing: Theme.sp-18;
         if CreateBridge.inputs-reason != "": Muted { text: CreateBridge.inputs-reason; }
+        if CreateBridge.start-date-note.shown: DateNote {
+            note: CreateBridge.start-date-note;
+            answer(take) => { CreateBridge.answer-start-date(take); }
+        }
         // Build my own's step 4 (S5-1): "Letters and key order" (the
         // explanation, S5-2), "Your seeds" (the seed blocks, S4-7, S5-5),
         // "Make each seed" (S5-6), then "Each seat's key" (S5-7) with the seat

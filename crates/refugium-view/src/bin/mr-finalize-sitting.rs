@@ -31,6 +31,11 @@ fn run() -> Result<(), String> {
         Some(Value::String(records)) => Some(records.as_str()),
         _ => return Err(refugium_words::variants::INVALID_PUBLIC_HANDBACK_FIELD.into()),
     };
+    // An mr-sitting that knows the approval's `owner_heir` mark says so. An older one would run
+    // another sitting than the approved one, so it is refused here, before any seed is made.
+    if a.get("owner_heir").is_some() && request["owner_heir"] != true {
+        return Err(refugium_words::variants::MR_SITTING_IS_OLDER_THAN_THE_FINALIZER.into());
+    }
     let result = CreateModel::offline_request(a, handback)?;
     std::io::stdout()
         .lock()

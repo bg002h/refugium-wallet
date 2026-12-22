@@ -33,10 +33,10 @@ use crate::save_load::{self, SaveState};
 use crate::sitting_spawn::EnvSnapshot;
 use crate::ui::RoundBridge;
 use crate::ui::{
-    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrEdPart, CrKit, CrLetter, CrOffer,
-    CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge, CrRoleBox,
-    CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge, CrSummaryRow,
-    CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
+    AppWindow, CrBand, CrCardLine, CrChoice, CrConsent, CrDateNote, CrEdPart, CrKit, CrLetter,
+    CrOffer, CrPathRow, CrPerson, CrPickKind, CrPickPerson, CrPicker, CrPreset, CrRail, CrRefuge,
+    CrRoleBox, CrRow, CrSeat, CrSeedBlock, CrSeedChoice, CrSet, CrStartRefuge, CrSummaryRefuge,
+    CrSummaryRow, CrTile, CrWalkRow, CrWarning, CreateBridge, PanelView,
 };
 use crate::{diag, worker};
 
@@ -588,7 +588,18 @@ pub fn install(app: &AppWindow, node: NodeHandle) -> CreateHandle {
         };
         let n = u8::try_from(n).unwrap_or(0);
         c.borrow_mut().sit.drop_chooser_answers();
-        let ok = c.borrow_mut().model.open_step(n);
+        let ok = {
+            let mut ctl = c.borrow_mut();
+            let ctl = &mut *ctl;
+            let from = ctl.model.current_step();
+            let ok = ctl.model.open_step(n);
+            // Leaving a page that shows the note is its answer "keep".
+            if ok && n != from && (from == 1 || from == ctl.model.seat_step()) {
+                let d = ctl.node.with_ref(create::cards::dating);
+                ctl.model.answer_start_date(d, false);
+            }
+            ok
+        };
         if ok && n == c.borrow().model.seat_step() {
             start_path_call(&app, &c);
         }
@@ -1655,6 +1666,19 @@ fn picker_of(model: &CreateModel, r: RefugeId) -> CrPicker {
     }
 }
 
+fn date_note(n: Option<create::heir_date::DateNote>) -> CrDateNote {
+    n.map_or_else(CrDateNote::default, |n| {
+        let [far, nearer] = n.text;
+        CrDateNote {
+            shown: true,
+            far: far.into(),
+            nearer: nearer.into(),
+            take: n.take.into(),
+            keep: n.keep.into(),
+        }
+    })
+}
+
 /// Step 3's bands for Build my own (S4-4).
 fn bands(
     model: &CreateModel,
@@ -1706,6 +1730,7 @@ fn bands(
                             )
                             .into(),
                             editing: editing == Some(p),
+                            date_note: date_note(model.path_date_note(p)),
                             parts: ModelRc::new(VecModel::from(
                                 if editing == Some(p) && !model.refuge_is_preset(r) {
                                     editor_parts(model, p)
@@ -1903,6 +1928,17 @@ fn wire_plane(app: &AppWindow, ctl: &Shared) {
     b.on_close_editor(move || act(&w, &c, CreateModel::close_editor));
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_path(move |p| act(&w, &c, |m| m.remove_path(path_id(p))));
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_answer_start_date(move |take| {
+        let d = c.borrow().node.with_ref(create::cards::dating);
+        act(&w, &c, |m| m.answer_start_date(d, take));
+    });
+    let (c, w) = (ctl.clone(), app.as_weak());
+    b.on_answer_path_date(move |p, take| {
+        act(&w, &c, |m| {
+            m.answer_path_date(PathId(u32::try_from(p).unwrap_or(u32::MAX)), take)
+        });
+    });
     let (c, w) = (ctl.clone(), app.as_weak());
     b.on_remove_refuge(move |r| {
         act(&w, &c, |m| m.remove_refuge(refuge_id(r)));
@@ -2583,6 +2619,10 @@ fn draw(app: &AppWindow, c: &Shared) {
                 id: id_i32(r.0),
                 name: m.refuge_name(r).into(),
                 remove_spoken: m.remove_refuge_spoken(r).into(),
+                date_line: m
+                    .start_date_line(r, create::cards::dating(node))
+                    .unwrap_or_default()
+                    .into(),
                 remove_lock: save_state
                     .refuge_lock(m, r)
                     .or_else(|| save_state.refuge_remove_reason(m).map(str::to_owned))
@@ -2591,6 +2631,7 @@ fn draw(app: &AppWindow, c: &Shared) {
             })
             .collect();
         sync(&ctl.start_refuges, start_refuges);
+        b.set_start_date_note(date_note(m.start_date_note(create::cards::dating(node))));
         b.set_presets(ModelRc::new(VecModel::from(presets)));
         b.set_step1_details(strings(&m.step1_details()));
         b.set_step1_details_open(m.details_open(&Disclosure::Step1));
