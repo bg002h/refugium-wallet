@@ -4,7 +4,6 @@
 mod support {
     #[allow(dead_code)]
     pub mod family;
-    #[allow(dead_code)]
     pub mod kits;
 }
 
