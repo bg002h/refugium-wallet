@@ -1968,8 +1968,8 @@ fn checked(card: &str, plates: &[String], checks: &[&str]) -> (Step5State, Strin
     let api = Recorder::default();
     let plates: Vec<&str> = plates.iter().map(String::as_str).collect();
     let mut m = model(card, &plates, checks);
-    for i in 0..plates.len() {
-        assert_eq!(m.plate_refusal(i), None, "{}", plates[i]);
+    for (i, plate) in plates.iter().enumerate() {
+        assert_eq!(m.plate_refusal(i), None, "{plate}");
     }
     check(&mut m, &mut node, &sc, &api);
     let s = m.step5(&node);
@@ -2160,7 +2160,11 @@ fn restore_device_key_unreadable() {
             Some(device_refusal("Entry 2", &why)),
             "{value}"
         );
-        assert_eq!(m.plate_values(), [good.clone()], "{value} is not kept");
+        assert_eq!(
+            m.plate_values(),
+            std::slice::from_ref(&good),
+            "{value} is not kept"
+        );
     }
     for value in parser_worded_keys() {
         let m = model("", &[&good, &value], &[]);
