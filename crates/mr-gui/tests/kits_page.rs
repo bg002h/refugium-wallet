@@ -2,7 +2,7 @@
 //! Signet test keys only.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -66,6 +66,9 @@ fn script() -> ScriptedCore {
 struct Answers {
     next: RefCell<Vec<Option<PathBuf>>>,
     titles: RefCell<Vec<String>>,
+    /// While set, a chooser stays open until [`release`].
+    hold: Cell<bool>,
+    held: RefCell<Vec<(PickReply, Option<PathBuf>)>>,
 }
 
 impl Answers {
@@ -76,8 +79,21 @@ impl Answers {
         } else {
             next.remove(0)
         };
+        if self.hold.get() {
+            self.held.borrow_mut().push((reply, a));
+        } else {
+            reply(a);
+        }
+    }
+}
+
+/// The open choosers answer now.
+fn release(w: &Win) {
+    let held: Vec<_> = w.picks.held.borrow_mut().drain(..).collect();
+    for (reply, a) in held {
         reply(a);
     }
+    settle(&w.app);
 }
 
 struct Stub(Rc<Answers>);
@@ -182,8 +198,12 @@ fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
 
 /// Open the window's file through "Open saved work".
 fn open_file(w: &Win) {
+    open_path(w, &w.dir.join("w.dat"));
+}
+
+/// [`open_file`] of the save file at `path`.
+fn open_path(w: &Win, path: &Path) {
     press(w, "Open saved work");
-    let path = w.dir.join("w.dat");
     field(w, "Open from").set_accessible_value(path.display().to_string());
     field(w, "Password, hidden").set_accessible_value("pw");
     press_id(&w.app, "SlOpenDialog::open-button");
@@ -1262,4 +1282,135 @@ fn kits_autosave_each_change() {
     w.app.global::<KitsBridge>().invoke_press("box:1".into());
     settle(&w.app);
     assert_eq!(file_bytes(&w), before);
+}
+
+/// The four choosers of the page: the request, the plans, the print file, the check file.
+const CHOOSERS: [&str; 4] = ["request", "plans", "print", "read"];
+
+/// Press the control that opens `which` chooser and leave it open, with its answer chosen.
+fn open_chooser_of(w: &Win, which: &str, junk: &Path) {
+    let answer = if which == "read" {
+        junk.to_owned()
+    } else {
+        w.dir.clone()
+    };
+    w.picks.next.borrow_mut().push(Some(answer));
+    w.picks.hold.set(true);
+    if which == "request" {
+        press_row(w, "request");
+        press_row(w, "req-no");
+    } else {
+        press_row(w, which);
+    }
+    assert_eq!(w.picks.held.borrow().len(), 1, "{which}\n{}", page(w));
+}
+
+/// A file that is no check file, outside the windows' folders.
+fn junk_file(name: &str) -> PathBuf {
+    let dir = support::scratch(name);
+    let path = dir.join("junk.txt");
+    std::fs::write(&path, "junk\n").unwrap();
+    path
+}
+
+#[test]
+fn kits_chooser_answer_of_another_item_dropped() {
+    let junk = junk_file("dropped-junk");
+    for which in CHOOSERS {
+        // The plain case: the answer is taken up.
+        let w = kits_page(&format!("kept-{which}"), fay_answered());
+        open_person(&w, "fay");
+        let before = page(&w);
+        open_chooser_of(&w, which, &junk);
+        // While one is open no second opens.
+        if which == "plans" {
+            press_row(&w, "print");
+            assert_eq!(w.picks.titles.borrow().len(), 1, "a second chooser");
+        }
+        release(&w);
+        if which == "read" {
+            assert_ne!(page(&w), before, "{which}: the answer is lost");
+        } else {
+            assert!(!written(&w).is_empty(), "{which}: the answer is lost");
+        }
+        drop(w);
+        for way in ["another file", "page closed", "file closed"] {
+            // Another file, made anew: the window before holds its own open.
+            let other_dir = support::scratch(&format!("dropped-{which}-other"));
+            let svc = support::services(support::ops());
+            support::new_file(&svc, &other_dir, fay_answered()).close();
+            let w = kits_page(&format!("dropped-{which}-{}", &way[..4]), fay_answered());
+            open_person(&w, "fay");
+            open_chooser_of(&w, which, &junk);
+            match way {
+                "page closed" => press(&w, "Close"),
+                _ => {
+                    w.app.global::<SaveLoadBridge>().invoke_header_close();
+                    settle(&w.app);
+                }
+            }
+            if way == "another file" {
+                open_path(&w, &other_dir.join("w.dat"));
+            }
+            if way != "file closed" {
+                plates_page(&w);
+                assert!(has_button(&w, "Kits"), "{which}, {way}: {:?}", route(&w));
+                press(&w, "Kits");
+                open_person(&w, "fay");
+            }
+            let shown = page(&w);
+            let file = w.dir.join("w.dat");
+            let bytes = std::fs::read(&file).unwrap();
+            let others = std::fs::read(other_dir.join("w.dat")).unwrap();
+            release(&w);
+            assert_eq!(written(&w), Vec::<String>::new(), "{which}, {way}");
+            assert_eq!(std::fs::read(&file).unwrap(), bytes, "{which}, {way}");
+            let now = std::fs::read(other_dir.join("w.dat")).unwrap();
+            assert_eq!(now, others, "{which}, {way}");
+            assert_eq!(page(&w), shown, "{which}, {way}: text shown");
+        }
+    }
+}
+
+#[test]
+fn kits_check_file_read_is_bounded() {
+    let w = kits_page("bounded", fay_answered());
+    let dir = support::scratch("bounded-files");
+    let big = dir.join("big.txt");
+    std::fs::write(&big, vec![b'x'; 65_537]).unwrap();
+    let larger = dir.join("larger.txt");
+    std::fs::write(&larger, vec![b'x'; 200_000]).unwrap();
+    let model = support::family_model();
+    let says = |bytes: &[u8]| model.read_check(bytes).unwrap_err().text();
+    let too_big = says(&vec![b'x'; 65_537]);
+    assert!(too_big.contains("more than 65,536 bytes"), "{too_big}");
+    let unreadable = says(&[]);
+    let mut cases = vec![
+        (big, too_big.clone()),
+        (larger, too_big),
+        (dir.clone(), unreadable.clone()),
+        (dir.join("missing.txt"), unreadable.clone()),
+    ];
+    #[cfg(unix)]
+    {
+        let fifo = dir.join("fifo");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+        assert!(made.unwrap().success());
+        // A read that waits for a writer gets one late, so that the row can end.
+        let late = fifo.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            drop(std::fs::OpenOptions::new().write(true).open(late));
+        });
+        cases.insert(0, (fifo, unreadable));
+    }
+    open_person(&w, "fay");
+    let read = field_label(&w, "read");
+    for (path, text) in cases {
+        w.picks.next.borrow_mut().push(Some(path.clone()));
+        let started = Instant::now();
+        press(&w, &read);
+        assert!(started.elapsed() < Duration::from_secs(2), "{path:?} hangs");
+        assert!(shows(&w, &text), "{path:?}: {}", page(&w));
+    }
 }

@@ -2118,7 +2118,7 @@ fn read_capped(path: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 /// Refuse non-file input without blocking the GUI. Enforce the byte limit on the opened file.
-pub(super) fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
+pub fn read_regular_bounded(path: &Path, limit: u64) -> std::io::Result<Vec<u8>> {
     use std::io::Read as _;
     let mut options = std::fs::OpenOptions::new();
     options.read(true);

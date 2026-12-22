@@ -9,6 +9,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use refugium_view::app::kits_words as words;
+use refugium_view::create::sitting::read_regular_bounded;
 use refugium_view::kits::endings::Ending;
 use refugium_view::kits::files::{self, PlanFile};
 use refugium_view::kits::moves::Move;
@@ -114,6 +115,10 @@ pub(crate) struct Kits {
     limits: (usize, usize),
     page: Option<Page>,
     after: Option<After>,
+    /// Raised when the page or the item it was opened over is left: a chooser opened before
+    /// answers nothing.
+    generation: u64,
+    chooser_open: bool,
     rows: Rc<VecModel<KitsRow>>,
 }
 
@@ -125,8 +130,18 @@ impl Default for Kits {
             limits: (files::MAX_CODES, files::MAX_BYTES),
             page: None,
             after: None,
+            generation: 0,
+            chooser_open: false,
             rows: Rc::new(VecModel::default()),
         }
+    }
+}
+
+impl Kits {
+    /// Open choosers' answers no longer apply: the page was closed or opened again, or the
+    /// work was replaced, closed or locked.
+    pub(crate) fn drop_chooser_answers(&mut self) {
+        self.generation = self.generation.wrapping_add(1);
     }
 }
 
@@ -174,6 +189,7 @@ impl KitsHandle {
             let seams = seams(&ctl);
             let page = Page::new(records, seams, false, true);
             ctl.save.kits.page = Some(page);
+            ctl.save.kits.drop_chooser_answers();
         }
         app.global::<ShellBridge>().invoke_navigate(Route::RailKits);
         draw(app, &self.ctl);
@@ -298,6 +314,7 @@ fn open(app: &AppWindow, c: &Shared) {
         let several = ctl.save.session.is_read_only();
         let seams = seams(&ctl);
         ctl.save.kits.page = Some(Page::new(records, seams, several, false));
+        ctl.save.kits.drop_chooser_answers();
     }
     app.global::<ShellBridge>().invoke_navigate(Route::RailKits);
     draw(app, c);
@@ -305,6 +322,7 @@ fn open(app: &AppWindow, c: &Shared) {
 
 /// Another item opened, or the item ended: the page's work is over.
 pub(crate) fn item_changed(app: &AppWindow, c: &Shared) {
+    c.borrow_mut().save.kits.drop_chooser_answers();
     let had = c.borrow_mut().save.kits.page.take().is_some();
     if had && app.global::<ShellBridge>().get_route() == Route::RailKits {
         app.global::<ShellBridge>().invoke_close_page();
@@ -358,7 +376,11 @@ fn check_passed(ctl: &crate::create_round::Ctl) -> bool {
 }
 
 fn close(app: &AppWindow, c: &Shared) {
-    c.borrow_mut().save.kits.page = None;
+    {
+        let mut ctl = c.borrow_mut();
+        ctl.save.kits.page = None;
+        ctl.save.kits.drop_chooser_answers();
+    }
     app.global::<ShellBridge>().invoke_close_page();
 }
 
@@ -1427,7 +1449,15 @@ fn ending(app: &AppWindow, c: &Shared) {
 
 /// Open a chooser; its answer comes back to [`picked`].
 fn choose(app: &AppWindow, c: &Shared, why: For) {
-    let picker = c.borrow().save.kits.picker.clone();
+    let (picker, generation) = {
+        let mut ctl = c.borrow_mut();
+        // While one is open no second opens.
+        if ctl.save.kits.chooser_open {
+            return;
+        }
+        ctl.save.kits.chooser_open = true;
+        (ctl.save.kits.picker.clone(), ctl.save.kits.generation)
+    };
     let title = match &why {
         For::Request(_) => TITLE_REQUEST.to_owned(),
         For::Plans => TITLE_PLANS.to_owned(),
@@ -1439,11 +1469,19 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
     let weak = app.as_weak();
     let reply: crate::picker::PickReply = Box::new(move |path| {
         let _ = slint::invoke_from_event_loop(move || {
-            let Some(path) = path else {
+            let ctl = CURRENT.with(|c| c.borrow().as_ref().map(|(_, ctl)| ctl.clone()));
+            let (Some(app), Some(ctl)) = (weak.upgrade(), ctl) else {
                 return;
             };
-            let ctl = CURRENT.with(|c| c.borrow().as_ref().map(|(_, ctl)| ctl.clone()));
-            if let (Some(app), Some(ctl)) = (weak.upgrade(), ctl) {
+            let stale = {
+                let mut c = ctl.borrow_mut();
+                c.save.kits.chooser_open = false;
+                c.save.kits.generation != generation
+            };
+            if stale {
+                return;
+            }
+            if let Some(path) = path {
                 picked(&app, &ctl, why, &path);
                 draw(&app, &ctl);
             }
@@ -1454,6 +1492,24 @@ fn choose(app: &AppWindow, c: &Shared, why: For) {
     } else {
         picker.folder_titled(&title, start.as_deref(), reply);
     }
+}
+
+/// The most bytes of a check file (spec 3).
+const CHECK_MAX_BYTES: u64 = 65_536;
+
+/// A chosen check file, read without a wait on a pipe and no further than one byte over the
+/// limit. What cannot be read reads as empty, which the reader refuses (KP-27a); a file over
+/// the limit keeps one byte more than the limit, which the reader refuses for its size.
+fn read_check_file(path: &Path) -> Vec<u8> {
+    let limit = CHECK_MAX_BYTES + 1;
+    read_regular_bounded(path, limit).unwrap_or_else(|_| {
+        let larger = std::fs::symlink_metadata(path).is_ok_and(|m| m.is_file() && m.len() > limit);
+        if larger {
+            vec![0; usize::try_from(limit).unwrap_or(0)]
+        } else {
+            Vec::new()
+        }
+    })
 }
 
 /// Whether the page's changes can be saved now (spec 5.4).
@@ -1502,23 +1558,20 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
             }
         }
         For::Check => {
-            let bytes = std::fs::read(path);
+            let bytes = read_check_file(path);
             with_page(c, |p| {
-                let (Ok(model), bytes) = (p.model.as_ref(), bytes) else {
+                let Ok(model) = p.model.as_ref() else {
                     return;
                 };
                 p.message.clear();
                 p.code.clear();
                 p.found = None;
-                match bytes {
-                    Err(e) => p.message = vec![e.to_string()],
-                    Ok(b) => match model.read_check(&b) {
-                        Ok(found) => {
-                            p.person = model.people().get(found.person).map(|x| x.name.clone());
-                            p.found = Some(found);
-                        }
-                        Err(refusal) => p.message = vec![refusal.text()],
-                    },
+                match model.read_check(&bytes) {
+                    Ok(found) => {
+                        p.person = model.people().get(found.person).map(|x| x.name.clone());
+                        p.found = Some(found);
+                    }
+                    Err(refusal) => p.message = vec![refusal.text()],
                 }
             });
         }
