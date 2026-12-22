@@ -1,6 +1,8 @@
 //! Shared helpers for mr-gui's integration tests.
 #![allow(dead_code, clippy::unwrap_used, clippy::expect_used)]
 
+pub mod keys;
+
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
 
 use slint::platform::{Key, WindowEvent};

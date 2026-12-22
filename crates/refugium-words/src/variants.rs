@@ -330,6 +330,10 @@ pub const INVALID_PUBLIC_HANDBACK_FIELD: &str = "Invalid public handback field."
 
 // Words of refugium-view `field_guard.rs` (Studio P0, B-18).
 pub const SEED_RULE_TEXT: &str = "This looks like seed words. Refugium Wallet never takes cold seeds here. If these are the words of one of your cold seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+/// RS-04 (kits slice 1 spec section 11).
+pub const PRIVATE_KEY_TEXT: &str = "This is a private key. Refugium Wallet never takes one, and nothing was kept. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
+/// RS-05: a saved item held a private key.
+pub const SAVED_PRIVATE_KEY_TEXT: &str = "This saved item held a private key in one of its fields. Refugium Wallet never takes one: that field is now empty. The file still holds the key until you save it again, and so does every copy made before. If it comes from one of your seeds, treat that seed as exposed: before any deposit, make a new seed for its seat; if the Refugium holds coins, plan a move (Recovery manual).";
 pub const SEED_BACKUP_LINE: &str =
     "That is a seed backup. Treat that seed as exposed, and never scan it here.";
 pub fn this_is_longer_than_this_field(p1: impl std::fmt::Display) -> String {

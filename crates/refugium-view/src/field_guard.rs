@@ -30,7 +30,9 @@
 //! ([`value`]); on a field of one value per line (Card strings), each line
 //! is a value ([`line_values`]).
 
+use miniscript::bitcoin::base58;
 use mr_codec::seeds::SeedLanguage;
+use zeroize::Zeroizing;
 
 use crate::create::menu::path::commas;
 
@@ -108,14 +110,22 @@ pub fn check_length(text: &str, class: FieldClass) -> Result<(), TooLong> {
     }
 }
 
-/// Why a text was refused: the seed rule.
+/// Why a text was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SeedRefused;
+pub enum Refused {
+    /// The seed rule.
+    Seed,
+    /// RS-04: the text holds a private key.
+    PrivateKey,
+}
 
-impl SeedRefused {
+impl Refused {
     /// The rule's text.
     pub fn text(self) -> &'static str {
-        SEED_RULE_TEXT
+        match self {
+            Refused::Seed => SEED_RULE_TEXT,
+            Refused::PrivateKey => refugium_words::variants::PRIVATE_KEY_TEXT,
+        }
     }
 }
 
@@ -135,9 +145,16 @@ fn has_ms1_prefix(token: &str) -> bool {
         .is_some_and(|p| p.eq_ignore_ascii_case(MS1))
 }
 
-/// The seed rule on a field's whole text: `Err` when it holds a run of
-/// [`SEED_RUN`] or more English list words, or a token beginning `ms1`.
-pub fn check(text: &str) -> Result<(), SeedRefused> {
+/// The rules every field keeps, on its whole text: the seed rule first, then
+/// RS-04 (no private key).
+pub fn check(text: &str) -> Result<(), Refused> {
+    check_seed(text)?;
+    check_private_key(text)
+}
+
+/// The seed rule: `Err` when the text holds a run of [`SEED_RUN`] or more
+/// English list words, or a token beginning `ms1`.
+fn check_seed(text: &str) -> Result<(), Refused> {
     let mut run = 0;
     let mut after_number = false;
     for piece in text.split_whitespace() {
@@ -157,12 +174,12 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
                 continue;
             }
             if has_ms1_prefix(token) {
-                return Err(SeedRefused);
+                return Err(Refused::Seed);
             }
             if is_list_word(token) {
                 run += 1;
                 if run >= SEED_RUN {
-                    return Err(SeedRefused);
+                    return Err(Refused::Seed);
                 }
             } else {
                 run = 0;
@@ -170,6 +187,85 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
         }
     }
     Ok(())
+}
+
+/// How an extended private key begins (SLIP-132), in either case.
+// not words: the beginnings a key is matched by, never shown
+const PRIVATE_KEY_BEGINNINGS: [&str; 6] = ["xprv", "tprv", "yprv", "zprv", "uprv", "vprv"];
+
+/// A run of letters and digits this long that begins so holds part of a key;
+/// a shorter one holds nothing of it, so a name such as "xprv notes" stays.
+const PRIVATE_KEY_RUN: usize = 20;
+
+/// The characters of an extended key.
+const EXTENDED_KEY_CHARS: usize = 111;
+
+/// The characters of a WIF key, uncompressed and compressed, each with the
+/// first characters its version byte (0x80 or 0xEF) can give.
+const WIF_FORMS: [(usize, &[u8]); 2] = [(51, b"59"), (52, b"KLc")];
+
+/// RS-04: `Err` when the text holds a private key, by either rule below.
+fn check_private_key(text: &str) -> Result<(), Refused> {
+    if has_private_key_beginning(text) || holds_checked_private_key(text) {
+        return Err(Refused::PrivateKey);
+    }
+    Ok(())
+}
+
+/// Rule 1: a run of ASCII letters and digits, of [`PRIVATE_KEY_RUN`] or more,
+/// begins as an extended private key does (whole, cut short or mistyped).
+fn has_private_key_beginning(text: &str) -> bool {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|run| run.len() >= PRIVATE_KEY_RUN)
+        .any(|run| {
+            PRIVATE_KEY_BEGINNINGS
+                .iter()
+                .any(|b| run[..b.len()].eq_ignore_ascii_case(b))
+        })
+}
+
+/// Rule 2: with all but ASCII letters and digits taken out (so that spaces,
+/// line ends and the like inside a key do not hide it), some characters in a
+/// row check as base58check and are a WIF key or an extended private key,
+/// under whatever version bytes.
+fn holds_checked_private_key(text: &str) -> bool {
+    // Sized first, so it never grows into a new block and frees a copy.
+    let mut joined = Zeroizing::new(String::with_capacity(text.len()));
+    joined.extend(text.chars().filter(char::is_ascii_alphanumeric));
+    (0..joined.len()).any(|at| {
+        let rest = &joined[at..];
+        is_wif_at_start(rest) || is_extended_private_key_at_start(rest)
+    })
+}
+
+/// The bytes of `chars`, when they check as base58check.
+fn base58_checked(chars: &str) -> Option<Zeroizing<Vec<u8>>> {
+    let base58_alphabet = |b: u8| b.is_ascii_alphanumeric() && !b"0OIl".contains(&b);
+    if !chars.bytes().all(base58_alphabet) {
+        return None;
+    }
+    base58::decode_check(chars).ok().map(Zeroizing::new)
+}
+
+/// A WIF key: the version 0x80 or 0xEF, then 32 bytes of key, then for a
+/// compressed one the byte 1.
+fn is_wif_at_start(rest: &str) -> bool {
+    WIF_FORMS.iter().any(|&(len, first)| {
+        rest.get(..len)
+            .filter(|c| first.contains(&c.as_bytes()[0]))
+            .and_then(base58_checked)
+            .is_some_and(|d| {
+                matches!(d[0], 0x80 | 0xef) && (d.len() == 33 || (d.len() == 34 && d[33] == 1))
+            })
+    })
+}
+
+/// An extended key of 78 bytes whose 46th, before the key itself, is 0: a
+/// private key (a public one has 2 or 3 there).
+fn is_extended_private_key_at_start(rest: &str) -> bool {
+    rest.get(..EXTENDED_KEY_CHARS)
+        .and_then(base58_checked)
+        .is_some_and(|d| d.len() == 78 && d[45] == 0)
 }
 
 /// The seed rule for a field that takes public records (Restore's scan field
@@ -181,15 +277,15 @@ pub fn check(text: &str) -> Result<(), SeedRefused> {
 /// No public record takes any of these forms (a card digest is 16 hex
 /// digits). Other fields keep [`check`] alone: a txid or block hash is 64 hex
 /// digits and a height is digits.
-pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), SeedRefused> {
-    check(text)?;
+pub fn check_public_record(text: &str, at_enter: bool) -> Result<(), Refused> {
+    check_seed(text)?;
     if text.split_whitespace().any(is_seedqr_piece)
         || text.chars().any(|c| c.is_control() && !is_rule_space(c))
         || (at_enter && only_list_words(text))
     {
-        return Err(SeedRefused);
+        return Err(Refused::Seed);
     }
-    Ok(())
+    check_private_key(text)
 }
 
 /// 48 or 96 decimal digits (a Standard SeedQR), or 32 or 64 hex digits (a

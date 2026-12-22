@@ -478,8 +478,13 @@ impl RestoreModel {
         if text.len() > MAX_SCAN_BYTES {
             return Err(refugium_words::restore::PUBLIC_KIT_IS_TOO_LARGE.into());
         }
-        if field_guard::check(text).is_err() {
-            return Err(refugium_words::restore::PRIVATE_SEED_INPUT_REFUSED_USE_THE.into());
+        match field_guard::check(text) {
+            Ok(()) => {}
+            Err(field_guard::Refused::Seed) => {
+                return Err(refugium_words::restore::PRIVATE_SEED_INPUT_REFUSED_USE_THE.into());
+            }
+            // RS-04 alone.
+            Err(r @ field_guard::Refused::PrivateKey) => return Err(r.text().into()),
         }
         let mut kit = Kit::from_fields(self)?;
         kit.chain = node.network().chain();

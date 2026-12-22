@@ -11191,3 +11191,38 @@ fn sl_open_walk_record_round_trips() {
     assert!(WalkRecord::from_bytes(b"not json").is_none());
     assert!(WalkRecord::from_bytes(b"{\"v\":2}").is_none());
 }
+
+/// RS-05 through "Open in Restore": a finished setup whose card record holds a
+/// private key counts as changed, and the file written holds none.
+#[test]
+fn sl5_question_open_in_restore_private_key() {
+    // BIP-32 test vector 1, master private key (published).
+    let key = "xprv9s21ZrQH143K3QTDL4LXw2F7HEK3wJUD2nW2nRk4stbPy6cq3jPPqjiChkVvvNKmPGJxWUtg6LnF5kejMRNNU3TGtRBeJgk33yuGBxrMPHi";
+    let mut m = example();
+    let (svc, path) = minted_file("fix-reopen-in-restore-key", &mut m);
+    let items = peek(&svc, &path);
+    let mut records = items[0].records.clone();
+    records
+        .iter_mut()
+        .find(|r| r.kind == format::KIND_CARD_TEXT)
+        .expect("the card record")
+        .data = key.as_bytes().to_vec();
+    let path = path.with_file_name("key.dat");
+    drop(OpenFile::create(&svc, &path, pw("pw"), items[0].kind, records).unwrap());
+
+    let (mut session, mut create, mut restore) = open_asked(&svc, &path);
+    assert!(session.open_in_restore(&mut restore), "Open in Restore");
+    assert!(restore.saved_key_notice().is_some(), "RS-05");
+    let Closing::Save(job) = session.press_close_with(&mut create, &mut restore) else {
+        panic!("the item does not count as changed")
+    };
+    assert!(session.finish_close_with(job.run(), &mut create, &mut restore));
+    for item in peek(&svc, &path) {
+        assert!(
+            item.records
+                .iter()
+                .all(|r| !r.data.windows(key.len()).any(|w| w == key.as_bytes())),
+            "an item holds the key"
+        );
+    }
+}
