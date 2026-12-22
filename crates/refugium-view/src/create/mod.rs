@@ -4861,10 +4861,11 @@ impl CreateModel {
                     && seats.contains(&arg.seat)
                     && !arg.former
                 {
-                    card.notes
-                        .push(refugium_words::create::wallet_recovery_seat_seat_check(
-                            arg.seat, check,
-                        ));
+                    card.notes.push(format!(
+                        // not words: Restore reads it from the kit notes.
+                        "Wallet recovery, seat @{}: `--seat-check {check}`",
+                        arg.seat
+                    ));
                 }
             }
         }

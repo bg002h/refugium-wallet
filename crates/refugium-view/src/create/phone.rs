@@ -576,7 +576,8 @@ impl CreateModel {
         }
         self.phone_addresses()
             .into_iter()
-            .map(|(account, address)| refugium_words::create::bip_3(account, &address))
+            // not words: the walk reads the account back from it.
+            .map(|(account, address)| format!("BIP {account}: {address}"))
             .collect()
     }
 

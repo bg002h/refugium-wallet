@@ -657,7 +657,8 @@ pub fn plan_text(
     let mut lines = vec![
         "refugium-kit-payload 1".to_owned(),
         format!("set {}", set_id.to_ascii_lowercase()),
-        refugium_words::create::payload_of(x, y),
+        // not words: a line of the `refugium-kit-payload 1` format.
+        format!("payload {x} of {y}"),
         format!("digest {}", payload_digest(&records)),
         format!("records {}", records.len()),
     ];

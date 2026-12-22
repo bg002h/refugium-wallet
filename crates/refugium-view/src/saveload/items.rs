@@ -43,7 +43,8 @@ fn local_time(clock: &dyn Clock, at: u64) -> String {
         .saturating_add(i64::from(clock.utc_offset_secs(at)));
     chrono::DateTime::from_timestamp(shifted, 0)
         .unwrap_or_default()
-        .format(refugium_words::saveload::Y_M_D_H_M)
+        // not words: a chrono format; `local_date` cuts its first 10 bytes.
+        .format("%Y-%m-%d %H:%M")
         .to_string()
 }
 
@@ -357,7 +358,8 @@ pub fn create_name(entry: &str, started: &str) -> String {
 
 /// A Restore draft's name.
 pub fn restore_name(started: &str) -> String {
-    refugium_words::saveload::restore_started(started)
+    // not words: `started_of` reads it back from a saved file.
+    format!("Restore, started {started}")
 }
 
 /// A finished setup's name: the first 8 characters of its set id.

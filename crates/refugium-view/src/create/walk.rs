@@ -778,7 +778,8 @@ impl Walk {
             } else {
                 (
                     refugium_words::create::seed_not_on_a_device_yet(&s.person, l),
-                    strings(&[refugium_words::create::LOAD_AND_REGISTER]),
+                    // not words: `press_device` reads it.
+                    strings(&["Load and register"]),
                 )
             };
             rows.push(DeviceRow {

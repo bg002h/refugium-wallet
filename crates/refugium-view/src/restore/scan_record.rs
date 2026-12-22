@@ -36,7 +36,8 @@ pub const RECENT_SECS: u64 = 86_400;
 pub const RECORD_FILE: &str = "scan-records";
 
 /// The record file's first line.
-pub const RECORD_HEADER: &str = refugium_words::restore::RECORD_HEADER;
+// not words: the file format `parse_all` reads back.
+pub const RECORD_HEADER: &str = "refugium scan records 1";
 
 /// The lock file beside the record (whole-diff r2 I1, ratified, Brian
 /// 2026-10-21 ratification batch): every

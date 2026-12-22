@@ -547,7 +547,8 @@ impl Random for OsRandom {
     fn fill(&self, buf: &mut [u8]) {
         // No key or nonce may come from a failed generator: stop the thread.
         if let Err(e) = getrandom::fill(buf) {
-            refugium_words::saveload::the_os_random_source_failed(e);
+            // not words: this panic is the guard itself.
+            panic!("the OS random source failed: {e}");
         }
     }
 }

@@ -93,7 +93,8 @@ pub fn heir_any_time_seats(preset: &str, filled: &[usize]) -> Vec<usize> {
 /// Seat `seat`'s path in mr's path line: the text after "typed @<j> at " up
 /// to, not including, the next ", " or ";" (§8.3 "The path for each seat").
 pub fn seat_path(line: &str, seat: usize) -> Option<String> {
-    let key = refugium_words::create::typed_at(seat);
+    // not words: mr's path line, looked up below.
+    let key = format!("typed @{seat} at ");
     let start = line.find(&key)? + key.len();
     let rest = &line[start..];
     let end = [rest.find(", "), rest.find(';')]

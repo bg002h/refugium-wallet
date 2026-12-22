@@ -97,7 +97,8 @@ pub fn human_date(secs: u64) -> String {
         .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
         .map_or_else(
             || refugium_words::create::AN_INVALID_DATE.to_owned(),
-            |d| d.format(refugium_words::create::D_B_Y).to_string(),
+            // not words: a chrono format.
+            |d| d.format("%-d %B %Y").to_string(),
         )
 }
 
@@ -145,7 +146,8 @@ fn read_height(text: &str) -> Result<u64, ()> {
 fn read_date(text: &str) -> Option<u64> {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let day = chrono::NaiveDate::parse_from_str(&text, "%Y-%m-%d")
-        .or_else(|_| chrono::NaiveDate::parse_from_str(&text, refugium_words::create::D_B_Y_2))
+        // not words: a chrono format that reads the typed date.
+        .or_else(|_| chrono::NaiveDate::parse_from_str(&text, "%d %B %Y"))
         .ok()?;
     let secs = day.and_hms_opt(12, 0, 0)?.and_utc().timestamp();
     let secs = u64::try_from(secs).ok()?;

@@ -119,14 +119,17 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
                 LEAD_WRONG_PATH
             },
             &[(
-                refugium_words::create::THE_SEATS_OF_EVERY_CLAUSE_THAT_2,
+                // not words: the piece of LEAD_WRONG_PATH that `fill` replaces.
+                "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by \
+                 ', '>",
                 &names.join(", "),
             )],
         );
         return Some((text, if bmo { 4 } else { 3 }));
     }
     if let Some(rest) = l.strip_prefix("seats @") {
-        let (a, b, rest) = two_seats(model, rest, refugium_words::create::AND_2)?;
+        // not words: mr's refusal line.
+        let (a, b, rest) = two_seats(model, rest, " and @")?;
         if let Some(letters) = rest.strip_prefix(ONE_SEED) {
             let (l1, l2) = letters.split_once(" and ")?;
             let l2 = word(l2)?;
@@ -156,7 +159,8 @@ fn row_lead(model: &CreateModel, l: &str) -> Option<(String, u8)> {
         return None;
     }
     if let Some(rest) = l.strip_prefix("seat @") {
-        let (a, b, rest) = two_seats(model, rest, refugium_words::create::AND_SEAT)?;
+        // not words: mr's refusal line.
+        let (a, b, rest) = two_seats(model, rest, " and seat @")?;
         let letter = word(rest.strip_prefix(" are two different seeds with letter ")?)?;
         let text = fill(
             if bmo {

@@ -191,7 +191,9 @@ whole `<...>` placeholder, or words joined by `_`. `id`: the whole literal is an
 `const` or `static` whose name appears so in `crates/*/src`. `record`: a text the program writes and reads back: with its holes removed and trimmed it
 starts with the text (6 characters or more, with a lowercase letter) that a `strip_prefix(` or `starts_with(` anywhere in `crates/*/src` takes, as a
 literal or by a constant's name; or it is the format string of a `format!` or `concat!` that is itself compared or looked up; or it has no letter
-outside its holes. The exact patterns are the plan's; a kept literal costs
+outside its holes; or the comment `// not words: <who reads it>` stands at the end of its line or alone on the line before. Whoever
+moves or writes a text that a program reads (a file format, a `find` through a variable, a date pattern, another program's input) sets
+that comment, because the patterns above cannot see every reader. The exact patterns are the plan's; a kept literal costs
 a core work order, a moved command or key a wrong result, so the test errs towards keeping. The PR of W2 and of W6
 lists every literal moved into `shell.rs` or `wizard.rs` (Free); its class B reviewer reads each, and one the program
 reads is a STOP that adds a marker here. A placeholder that `fill` replaces (a `<`, a letter, then any characters but

@@ -335,7 +335,6 @@ pub const KEY_LENGTH: &str = "key length";
 pub const RECORD_2: &str = "Record";
 
 // Words of refugium-view `saveload/items.rs` (Studio P0, B-18).
-pub const Y_M_D_H_M: &str = "%Y-%m-%d %H:%M";
 pub fn last_saved_2(p1: impl std::fmt::Display) -> String {
     format!("Last saved {}", p1)
 }
@@ -352,9 +351,6 @@ pub fn step_4(p1: impl std::fmt::Display, p2: impl std::fmt::Display) -> String 
     format!("Step {}: {}", p1, p2)
 }
 pub const FINISHED_REFUGIUM_2: &str = "Finished Refugium";
-pub fn restore_started(started: impl std::fmt::Display) -> String {
-    format!("Restore, started {started}")
-}
 pub fn refugium_2(p1: impl std::fmt::Display) -> String {
     format!("Refugium {}", p1)
 }
@@ -389,9 +385,3 @@ pub const FILE_NAME_12: &str = "file name";
 pub const THE_REFUGIUM_ITSELF: &str = "the Refugium itself";
 pub const THE_REFUGIUM_ITSELF_2: &str = "the Refugium itself";
 pub const FILE_NAME_13: &str = "file name";
-
-// The message of a `panic!` of refugium-view `saveload/file.rs` (B-18).
-#[track_caller]
-pub fn the_os_random_source_failed(e: impl std::fmt::Display) -> ! {
-    panic!("the OS random source failed: {e}");
-}

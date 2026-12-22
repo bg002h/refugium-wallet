@@ -94,6 +94,7 @@ pub fn kits_sentence(k: usize) -> String {
     };
     fill(
         crate::create::menu::mint::SUMMARY_KITS,
-        &[(refugium_words::create::K_KITS, &n)],
+        // not words: the piece of SUMMARY_KITS that `fill` replaces.
+        &[("<k> kits", &n)],
     )
 }

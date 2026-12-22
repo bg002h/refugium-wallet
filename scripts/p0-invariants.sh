@@ -349,6 +349,7 @@ RECORD_FMT_RE = re.compile(
     r"(?:==|!=|\b(?:%s)\()\s*&?\s*(?:format|concat)!\(\s*\Z" % "|".join(CMP_FUNCS))
 PREFIX_ARG_RE = re.compile(r'\b(?:strip_prefix|starts_with)\(\s*&?\s*(?:"((?:[^"\\]|\\.)*)"|(?:\w+::)*([A-Z_][A-Z0-9_]*)\b)')
 LETTER_RE = re.compile(r"[^\W\d_]")
+NOT_WORDS_RE = re.compile(r"//\s*not words: \S")
 
 
 class Index:
@@ -390,6 +391,9 @@ class Index:
         self.used = used
 
     def record(self, lit):
+        # a comment on the literal's line, or alone on the line before, says who reads it
+        if NOT_WORDS_RE.search(lit.after) or NOT_WORDS_RE.match(lit.prevline.strip()):
+            return True
         if self.prefixes and lit.v.strip().startswith(tuple(p.strip() for p in self.prefixes)):
             return True
         if RECORD_FMT_RE.search(lit.src, max(0, lit.start - 200), lit.start):

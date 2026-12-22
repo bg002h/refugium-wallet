@@ -1015,8 +1015,6 @@ pub const APPROVE: &str = "Approve and start the sitting";
 pub const BACK: &str = "Back to seeds";
 pub const CONFIRM: &str = "These values are right";
 pub const AN_INVALID_DATE: &str = "an invalid date";
-pub const D_B_Y: &str = "%-d %B %Y";
-pub const D_B_Y_2: &str = "%d %B %Y";
 
 // Words of refugium-view `create/backups.rs` (Studio P0, B-18).
 pub const SEPARATE_BACKUP: &str = "Separate backup";
@@ -1070,9 +1068,6 @@ pub fn code_of(
 pub fn wallet_restore_page_2(p1: impl std::fmt::Display) -> String {
     format!("{} wallet restore page", p1)
 }
-pub fn kit_2(token: impl std::fmt::Display) -> String {
-    format!("kit {token} (")
-}
 pub const THE_WALLET_RESTORE_PAGE_CANNOT_BE: &str =
     "The wallet restore page cannot be made: no accepted result is held.";
 pub const WALLET_BIRTH: &str = "Wallet birth";
@@ -1088,9 +1083,6 @@ pub fn key_plate_part_of(
     n: impl std::fmt::Display,
 ) -> String {
     format!("Key plate {}, part {} of {n}", p1, p2)
-}
-pub fn s_kit(t: impl std::fmt::Display) -> String {
-    format!("{t}'s kit")
 }
 pub fn wallet_restore_page_html(p1: impl std::fmt::Display) -> String {
     format!("{} wallet restore page.html", p1)
@@ -1177,9 +1169,6 @@ pub fn root_s_label_plate(p1: impl std::fmt::Display, n: impl std::fmt::Display)
 }
 pub const CHECK_THE_CARD_FROM_YOUR_PAPER: &str =
     "Check the card from your paper kit. Confirm that ";
-pub fn payload_of(x: impl std::fmt::Display, y: impl std::fmt::Display) -> String {
-    format!("payload {x} of {y}")
-}
 pub fn could_not_update_the_kit_inventory(e: impl std::fmt::Display) -> String {
     format!("Could not update the kit inventory ({e}).")
 }
@@ -1692,12 +1681,6 @@ pub fn seed_held_by_key_record(
 ) -> String {
     format!("{}: seed {}; held by {}; key record {}", p1, p2, p3, p4)
 }
-pub fn wallet_recovery_seat_seat_check(
-    p1: impl std::fmt::Display,
-    check: impl std::fmt::Display,
-) -> String {
-    format!("Wallet recovery, seat @{}: `--seat-check {check}`", p1)
-}
 
 // Words of refugium-view `create/overview.rs` (Studio P0, B-18).
 pub fn no_paths_yet(p1: impl std::fmt::Display) -> String {
@@ -1748,9 +1731,6 @@ pub fn bip_2(account: impl std::fmt::Display, address: impl std::fmt::Display) -
 }
 pub const SPEND_FROM_THIS_COMPUTER: &str = "Spend from this computer";
 pub const WATCH_ONLY_MY_PHONE_SPENDS: &str = "Watch only; my phone spends";
-pub fn bip_3(account: impl std::fmt::Display, address: impl std::fmt::Display) -> String {
-    format!("BIP {account}: {address}")
-}
 pub fn physical_kit_inventory_unavailable_use_the(e: impl std::fmt::Display) -> String {
     format!("Physical kit inventory unavailable ({e}). Use the manual backup checks.")
 }
@@ -1791,10 +1771,6 @@ pub fn part_of_4(
 
 // Words of refugium-view `create/refusal.rs` (Studio P0, B-18).
 pub const THIS_PRESET_FIXES_THE_HEIRS_LOCK: &str = "This preset fixes the heir’s lock at block 1,260,000. Choose Build my own to set an earlier lock, or reconnect to a synced node with a suitable height.";
-pub const THE_SEATS_OF_EVERY_CLAUSE_THAT_2: &str = "<the seats of every clause that begins `seat @<i>: `, in mr's order, joined by \
-                 ', '>";
-pub const AND_2: &str = " and @";
-pub const AND_SEAT: &str = " and seat @";
 
 // Words of refugium-view `create/run.rs` (Studio P0, B-18).
 pub const SHAPES_FILE_TEXT: &str = "Refugium Wallet could not write its working file in this computer's temporary folder, so mr was not asked and nothing was minted. Free some space there, or make it writable, then try again.";
@@ -1835,9 +1811,6 @@ pub const WITH_ANY_1_OTHER_KEY_ANY: &str = "With any 1 other key, any time";
 pub const WITH_ANY_2_OTHER_KEYS_ANY: &str = "With any 2 other keys, any time";
 pub fn alone_after_each_deposit(p1: impl std::fmt::Display) -> String {
     format!("Alone, {} after each deposit", p1)
-}
-pub fn typed_at(seat: impl std::fmt::Display) -> String {
-    format!("typed @{seat} at ")
 }
 
 // Words of refugium-view `create/sitting.rs` (Studio P0, B-18).
@@ -1911,7 +1884,6 @@ pub const PRINT_KIT_NOTES_REASON: &str = "Import the sitting result first.";
 pub const OP_SKIP: &str = "Backups were skipped in the sitting (test network). This wallet is not backed up: send it test coins only.";
 pub const OP_SKIP_SEAT: &str = "Backup: skipped (test network)";
 pub const AN_INVALID_DATE_2: &str = "an invalid date";
-pub const Y_M_D_H_M_UTC: &str = "%Y-%m-%d %H:%M UTC";
 pub const THIS_DRAFT_HOLDS_AN_OFFLINE_APPROVAL: &str = "This draft holds an offline approval, and its sitting may already have made backups, so a changed plan is not exported over it. Undo the change to use that approval again, or set the approval aside first.";
 pub const THE_WALLET_SETTINGS_CHANGED_AFTER_THE: &str = "The wallet settings changed after the approval was made. Undo the change to use that approval again, or set the approval aside first; backups already made from it could then not be imported.";
 pub const NOTHING_TO_SET_ASIDE: &str = "There is no pending approval to set aside.";
@@ -2057,7 +2029,6 @@ pub const REFUGES_IN_THIS_REFUGIUM: &str = "Refuges in this Refugium";
 
 // Words of refugium-view `create/summary.rs` (Studio P0, B-18).
 pub const W_1_KIT: &str = "1 kit";
-pub const K_KITS: &str = "<k> kits";
 
 // Words of refugium-view `create/texts.rs` (Studio P0, B-18).
 pub const W_8_3_PAGE_TITLES_0: &str = "§8.3 PAGE_TITLES[0]";
@@ -2296,7 +2267,6 @@ pub fn seed_typed_in_at_the_sitting(
 pub fn seed_not_on_a_device_yet(p1: impl std::fmt::Display, l: impl std::fmt::Display) -> String {
     format!("Seed {l}, {}: not on a device yet", p1)
 }
-pub const LOAD_AND_REGISTER: &str = "Load and register";
 pub fn load_seed_into_s_signing_device(
     l: impl std::fmt::Display,
     person: impl std::fmt::Display,

@@ -269,7 +269,8 @@ fn utc(secs: u64) -> String {
         .and_then(|s| chrono::DateTime::from_timestamp(s, 0))
         .map_or_else(
             || refugium_words::create::AN_INVALID_DATE_2.to_owned(),
-            |d| d.format(refugium_words::create::Y_M_D_H_M_UTC).to_string(),
+            // not words: a chrono format.
+            |d| d.format("%Y-%m-%d %H:%M UTC").to_string(),
         )
 }
 

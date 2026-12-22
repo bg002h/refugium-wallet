@@ -444,7 +444,6 @@ pub fn read_codes_so_far(read: impl std::fmt::Display) -> String {
 }
 
 // Words of refugium-view `restore/scan_record.rs` (Studio P0, B-18).
-pub const RECORD_HEADER: &str = "refugium scan records 1";
 pub const READ_BACK_REASON: &str = "reading it back did not show the new pending line";
 pub const CANCELLED_REASON: &str = "the wait for its lock file was cancelled";
 pub const IT_HAS_NO_FOLDER: &str = "it has no folder";

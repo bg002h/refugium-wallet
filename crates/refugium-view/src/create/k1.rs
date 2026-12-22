@@ -114,7 +114,8 @@ fn kit_notes(stdout: &[String], token: &str) -> Vec<String> {
         PASSPHRASE_TEST_NOTE, SEALED_PASSPHRASE_NOTE, SEALED_PRIVACY_NOTE,
         SEAT_CHECK_PASSPHRASE_NOTE, SEAT_KEY_PASSPHRASE_NOTE, STORAGE_APART,
     };
-    let head = refugium_words::create::kit_2(token);
+    // not words: mr's kit heading, matched below.
+    let head = format!("kit {token} (");
     let mut out: Vec<String> = Vec::new();
     let mut inside = false;
     for line in stdout {
@@ -342,7 +343,8 @@ impl CreateModel {
         let notes = self
             .kit_titles()
             .into_iter()
-            .find(|(_, t)| refugium_words::create::s_kit(t) == title)
+            // not words: matched with the kit's stored title.
+            .find(|(_, t)| format!("{t}'s kit") == title)
             .map(|(token, _)| kit_notes(&src.stdout, &token))
             .unwrap_or_default();
         Ok(Page {
