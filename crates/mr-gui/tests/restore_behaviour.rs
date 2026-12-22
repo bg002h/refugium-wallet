@@ -1603,8 +1603,12 @@ fn restore_kit_texts() {
             "the fingerprint and path in front of the key are missing",
         ),
         (
+            w::DEVICE_KEY_MISSING.to_owned(),
+            "the key after `]` is missing: scan or paste the brackets and the key together",
+        ),
+        (
             w::device_key_wallet_form("Vpub"),
-            "it is in a wallet-specific form (Vpub...); export it from your signer as a plain `xpub` or `tpub` key record",
+            "it is in a wallet-specific form (Vpub...); set your signer to its test network and export it as a plain `tpub` key record",
         ),
         (
             w::DEVICE_KEY_OTHER_PATH.to_owned(),

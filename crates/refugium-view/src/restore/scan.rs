@@ -539,19 +539,26 @@ impl Kit {
 
 /// The lines the scan reads, trimmed, the empty ones left out. A key record
 /// cut after its `]` by a line break is one line: brackets alone, then a key
-/// alone.
+/// alone on the next line, with no empty line between.
 fn scan_lines(text: &str) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
+    let mut gap = false;
+    // A CR LF is one line break, not an empty line.
     for line in text
+        .replace("\r\n", "\n")
         .split(['\r', '\n'])
         .map(str::trim)
-        .filter(|s| !s.is_empty())
     {
+        if line.is_empty() {
+            gap = true;
+            continue;
+        }
         let key_alone = device_shape(line) && !line.starts_with('[');
         match lines.last_mut() {
-            Some(last) if key_alone && origin_alone(last) => last.push_str(line),
+            Some(last) if !gap && key_alone && origin_alone(last) => last.push_str(line),
             _ => lines.push(line.to_owned()),
         }
+        gap = false;
     }
     lines
 }
@@ -562,10 +569,10 @@ fn origin_alone(line: &str) -> bool {
     body.starts_with('[') && body.find(']') == Some(body.len() - 1)
 }
 
-/// Whether two public keys are one key: a device can write another parent
+/// Whether two public keys are one key, on one network: a device can write another parent
 /// fingerprint beside it than a plate holds.
 fn same_key(a: &Xpub, b: &Xpub) -> bool {
-    mr_codec::render::seat_key(a) == mr_codec::render::seat_key(b)
+    a.network == b.network && mr_codec::render::seat_key(a) == mr_codec::render::seat_key(b)
 }
 
 /// A kept record's key, its seat label left out.
@@ -760,5 +767,24 @@ impl RestoreModel {
             .ok()
             .and_then(|h| h.join().ok())
             .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::str::FromStr;
+
+    /// The same public key and chain code on two networks is two keys.
+    #[test]
+    fn restore_device_key_same_key_network() {
+        // BIP-32 test vector 1, chain m.
+        let main = Xpub::from_str("xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8").unwrap();
+        let test = Xpub {
+            network: miniscript::bitcoin::NetworkKind::Test,
+            ..main
+        };
+        assert!(same_key(&main, &main));
+        assert!(!same_key(&main, &test));
     }
 }
