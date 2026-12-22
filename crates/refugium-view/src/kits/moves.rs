@@ -368,7 +368,8 @@ fn apply_person(
             p.gone = Some(Gone { day, how: *how });
         }
         Move::NewKit { .. } => {
-            need(now == State::Gone)?;
+            // KP-98 stands there once `moved` is set.
+            need(now == State::Gone && !moved)?;
             let how = p.gone.as_ref().map(|g| g.how);
             let brought = kit
                 .seeds
@@ -378,11 +379,7 @@ fn apply_person(
                 return Err(Refusal::EverySeedBrought);
             }
             if how == Some(GoneHow::Lost) || p.seals.iter().any(|s| !s.ok) {
-                return Err(if moved {
-                    Refusal::NoMove
-                } else {
-                    Refusal::CoinsNotMoved
-                });
+                return Err(Refusal::CoinsNotMoved);
             }
             p.seeds.clear();
             p.ticks.fill(false);

@@ -84,10 +84,10 @@ impl State {
     }
 
     /// The row's button; none for an old kit (KP-83 stands there) and for the owner's own
-    /// packed set.
-    pub fn button(&self, role: Role) -> Option<&'static str> {
+    /// packed set. `moved`: the record's `moved` is set; no kit is made anew then (KP-98).
+    pub fn button(&self, role: Role, moved: bool) -> Option<&'static str> {
         match self {
-            State::Gone => Some(words::BUTTON_NEW_KIT),
+            State::Gone => (!moved).then_some(words::BUTTON_NEW_KIT),
             State::OldKit => None,
             State::Given => Some(words::BUTTON_LOOK),
             State::Packed => (role != Role::Owner).then_some(words::BUTTON_GIVE),

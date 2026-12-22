@@ -5,6 +5,7 @@ use refugium_words::kits as words;
 
 use super::people::Person;
 use super::record::KitsRecord;
+use super::states::State;
 
 /// A check file that passed every test but the code.
 pub struct CheckFound {
@@ -37,6 +38,15 @@ pub enum CheckRefusal {
     },
     /// Another set or card, or a seed this Refugium does not have (KP-27).
     NotThisRefugium,
+    /// The kit is gone, old, given or packed (KP-97).
+    Closed {
+        /// The seed's letter.
+        letter: char,
+        /// The person's name.
+        name: String,
+        /// S1 to S4.
+        state: State,
+    },
     /// A request this program did not save, or a changed one (KP-28).
     UnknownRequest,
     /// The seat is used up for this request (KP-29).
@@ -59,6 +69,22 @@ impl CheckRefusal {
                 .replace("<n>", &line.to_string())
                 .replace("<reason>", reason),
             CheckRefusal::NotThisRefugium => words::KP_27.to_owned(),
+            CheckRefusal::Closed {
+                letter,
+                name,
+                state,
+            } => format!("{} {}", words::KP_97, words::KP_93)
+                .replace("<L>", &letter.to_string())
+                .replace("<name>", name)
+                .replace(
+                    "<gone, an old kit, given or packed>",
+                    match state {
+                        State::Gone => "gone",
+                        State::OldKit => "an old kit",
+                        State::Given => "given",
+                        _ => "packed",
+                    },
+                ),
             CheckRefusal::UnknownRequest => words::KP_28.to_owned(),
             CheckRefusal::Used { letter, day } => words::KP_29
                 .replace("<L>", &letter.to_string())
@@ -67,13 +93,14 @@ impl CheckRefusal {
     }
 }
 
-/// Read `bytes` against the record and the people.
+/// Read `bytes` against the record and the people; `states` stands beside `people`.
 pub fn read(
     bytes: &[u8],
     set: &str,
     card: &str,
     record: &KitsRecord,
     people: &[Person],
+    states: &[State],
 ) -> Result<CheckFound, CheckRefusal> {
     let file = kit_files::read_check(bytes).map_err(|e| match e {
         KitFileError::Version(_) => CheckRefusal::Reader {
@@ -88,6 +115,24 @@ pub fn read(
     if file.set != set || file.card != card {
         return Err(CheckRefusal::NotThisRefugium);
     }
+    let person = people
+        .iter()
+        .position(|p| {
+            p.seeds
+                .iter()
+                .any(|s| s.letter == file.letter && s.seat() == file.seat)
+        })
+        .ok_or(CheckRefusal::NotThisRefugium)?;
+    if let (Some(p), Some(s)) = (
+        people.get(person),
+        states.get(person).filter(|s| s.closed()),
+    ) {
+        return Err(CheckRefusal::Closed {
+            letter: file.letter,
+            name: p.name.clone(),
+            state: *s,
+        });
+    }
     let request = record
         .requests
         .iter()
@@ -99,14 +144,6 @@ pub fn read(
             day: used.day.clone(),
         });
     }
-    let person = people
-        .iter()
-        .position(|p| {
-            p.seeds
-                .iter()
-                .any(|s| s.letter == file.letter && s.seat() == file.seat)
-        })
-        .ok_or(CheckRefusal::NotThisRefugium)?;
     if request.sha256 != file.request_sha256 {
         return Err(CheckRefusal::UnknownRequest);
     }

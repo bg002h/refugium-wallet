@@ -99,7 +99,8 @@ fn kits_check_file_refusals() {
     };
     let (set, card) = (m.record().set.clone(), m.record().card.clone());
     let text = second.to_text();
-    let found = check::read(text.as_bytes(), &set, &card, m.record(), &people).unwrap();
+    let states: Vec<_> = (0..people.len()).filter_map(|i| m.state(i)).collect();
+    let found = check::read(text.as_bytes(), &set, &card, m.record(), &people, &states).unwrap();
     assert_eq!(found.person, cara);
 }
 

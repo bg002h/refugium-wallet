@@ -153,8 +153,8 @@ pub struct PersonState {
     pub name: String,
     /// The part.
     pub role: Role,
-    /// Every seed letter.
-    pub letters: Vec<String>,
+    /// Every seat of the person, rising.
+    pub seats: Vec<u8>,
     /// KP-10's answers, by seat.
     pub wheres: BTreeMap<u8, Where>,
     /// KP-11's answer.
@@ -183,11 +183,11 @@ pub struct PersonState {
 
 impl PersonState {
     /// A person about whom nothing is known yet, over a list of `codes` codes.
-    pub fn new(name: String, role: Role, letters: Vec<String>, list: String, codes: usize) -> Self {
+    pub fn new(name: String, role: Role, seats: Vec<u8>, list: String, codes: usize) -> Self {
         PersonState {
             name,
             role,
-            letters,
+            seats,
             wheres: BTreeMap::new(),
             oldbag: None,
             seeds: Vec::new(),
@@ -312,7 +312,7 @@ fn person_value(p: &PersonState) -> Value {
     json!({
         "name": p.name,
         "role": p.role.word(),
-        "letters": p.letters,
+        "seats": p.seats,
         "where": wheres,
         "oldbag": p.oldbag,
         "seeds": seeds,
@@ -422,11 +422,14 @@ fn person(v: &Value) -> Option<PersonState> {
     let m = object(
         v,
         &[
-            "name", "role", "letters", "where", "oldbag", "seeds", "form", "list", "ticks", "page",
+            "name", "role", "seats", "where", "oldbag", "seeds", "form", "list", "ticks", "page",
             "arranged", "packed", "given", "gone", "seals",
         ],
     )?;
-    let letters = list(m.get("letters")?, text)?;
+    let seats = list(m.get("seats")?, seat)?;
+    if !seats.is_sorted_by(|a, b| a < b) {
+        return None;
+    }
     let mut wheres = BTreeMap::new();
     for (k, w) in m.get("where")?.as_object()? {
         // A seat in decimal, without a leading zero.
@@ -438,7 +441,7 @@ fn person(v: &Value) -> Option<PersonState> {
     Some(PersonState {
         name: text(m.get("name")?)?,
         role: Role::read(m.get("role")?)?,
-        letters,
+        seats,
         wheres,
         oldbag: optional(m.get("oldbag")?, Value::as_bool)?,
         seeds: list(m.get("seeds")?, seed_entry)?,

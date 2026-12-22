@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use miniscript::bitcoin::bip32::Fingerprint;
+
 use super::record::Role;
 
 /// One seed: the seats it fills, known by its first seat.
@@ -37,17 +39,6 @@ impl Person {
         self.seeds.iter().flat_map(|s| s.seats.clone()).collect()
     }
 
-    /// Every seed letter, in order of the seeds.
-    pub fn letters(&self) -> Vec<String> {
-        let mut out: Vec<String> = Vec::new();
-        for l in self.seeds.iter().map(|s| s.letter.to_string()) {
-            if !out.contains(&l) {
-                out.push(l);
-            }
-        }
-        out
-    }
-
     /// The lowest seat of the person's seeds.
     pub fn lowest_seat(&self) -> u8 {
         self.seeds.iter().map(Seed::seat).min().unwrap_or(0)
@@ -72,15 +63,19 @@ impl Person {
     }
 }
 
-/// The seeds of a card: seats with one letter and one master fingerprint are one seed.
-pub fn seeds<F: PartialEq>(letters: &[char], fingerprints: &[F]) -> Vec<Seed> {
+/// The seeds of a card: seats with one letter are one seed, unless their two master
+/// fingerprints are known and differ.
+pub fn seeds(letters: &[char], fingerprints: &[Option<Fingerprint>]) -> Vec<Seed> {
+    let known = |seat: u8| fingerprints.get(usize::from(seat)).copied().flatten();
     let mut out: Vec<Seed> = Vec::new();
-    for (i, (&letter, fp)) in letters.iter().zip(fingerprints).enumerate() {
+    for (i, &letter) in letters.iter().enumerate() {
         let Ok(seat) = u8::try_from(i) else { break };
-        match out
-            .iter_mut()
-            .find(|s| s.letter == letter && fingerprints.get(usize::from(s.seat())) == Some(fp))
-        {
+        match out.iter_mut().find(|s| {
+            s.letter == letter
+                && s.seats
+                    .iter()
+                    .all(|x| known(*x).zip(known(seat)).is_none_or(|(a, b)| a == b))
+        }) {
             Some(s) => s.seats.push(seat),
             None => out.push(Seed {
                 letter,
@@ -93,9 +88,13 @@ pub fn seeds<F: PartialEq>(letters: &[char], fingerprints: &[F]) -> Vec<Seed> {
 
 /// The people the kit notes name: each `kit <name> (<role>):` that holds a seed letter, with
 /// every letter of that kit. `None` when the notes name nobody, or the letters do not give each
-/// seed one person.
-pub fn from_notes(notes: &str, seeds: &[Seed]) -> Option<Vec<Person>> {
-    let mut kits: Vec<(String, Role, BTreeSet<char>)> = Vec::new();
+/// seed one person. `seed F#0d9dbf98` is the seed of that letter and master fingerprint.
+pub fn from_notes(
+    notes: &str,
+    seeds: &[Seed],
+    fingerprints: &[Option<Fingerprint>],
+) -> Option<Vec<Person>> {
+    let mut kits: Vec<(String, Role, BTreeSet<String>)> = Vec::new();
     let mut open: Option<usize> = None;
     for line in notes.lines() {
         if let Some(head) = line.strip_prefix("kit ").and_then(|h| h.strip_suffix("):")) {
@@ -114,24 +113,37 @@ pub fn from_notes(notes: &str, seeds: &[Seed]) -> Option<Vec<Person>> {
         } else if let (Some(k), Some(rest)) = (open, line.trim_start().strip_prefix("ms1 plates:"))
         {
             for part in rest.split(',') {
-                let mut letter = part.trim().strip_prefix("seed ").unwrap_or("").chars();
-                if let Some(l) = letter.next().filter(char::is_ascii_uppercase)
+                let seed = part.trim().strip_prefix("seed ").unwrap_or("");
+                if seed.starts_with(|c: char| c.is_ascii_uppercase())
                     && let Some(kit) = kits.get_mut(k)
                 {
-                    kit.2.insert(l);
+                    kit.2.insert(seed.to_owned());
                 }
             }
         }
     }
+    let is = |named: &str, s: &Seed| match named.split_once('#') {
+        None => named.starts_with(s.letter),
+        Some((l, fp)) => {
+            l == s.letter.to_string()
+                && s.seats.iter().any(|x| {
+                    fingerprints
+                        .get(usize::from(*x))
+                        .copied()
+                        .flatten()
+                        .is_some_and(|f| f.to_string() == fp)
+                })
+        }
+    };
     let people: Vec<Person> = kits
         .into_iter()
-        .filter(|(_, _, letters)| !letters.is_empty())
-        .map(|(name, role, letters)| Person {
+        .filter(|(_, _, named)| !named.is_empty())
+        .map(|(name, role, named)| Person {
             name,
             role,
             seeds: seeds
                 .iter()
-                .filter(|s| letters.contains(&s.letter))
+                .filter(|s| named.iter().any(|n| is(n, s)))
                 .cloned()
                 .collect(),
         })
@@ -205,11 +217,44 @@ pub fn same_form(name: &str) -> String {
         .to_lowercase()
 }
 
+/// A character of a name the request file takes (spec 3.1).
+fn name_char(c: char) -> bool {
+    c.is_alphanumeric() || " .,'-\u{2019}_()".contains(c)
+}
+
+/// The most characters of a name.
+const NAME_MAX: usize = 64;
+
+/// Why KP-04 does not take `name` (KP-96, KP-96a); `None`: it does, or the field is empty.
+pub fn name_refusal(name: &str) -> Option<String> {
+    use refugium_words::kits::{KP_96, KP_96A};
+    let name = name.trim();
+    if let Some(c) = name.chars().find(|c| !name_char(*c)) {
+        return Some(KP_96.replace("<character>", &c.to_string()));
+    }
+    let n = name.chars().count();
+    (n > NAME_MAX).then(|| KP_96A.replace("<n>", &n.to_string()))
+}
+
+/// The name as the request file writes it: a character it does not take is `-`, and the name
+/// ends at 64 characters. Kit notes can hold such a name; nothing else can.
+pub fn request_name(name: &str) -> String {
+    let s: String = name
+        .trim()
+        .chars()
+        .map(|c| if name_char(c) { c } else { '-' })
+        .take(NAME_MAX)
+        .collect();
+    s.trim().to_owned()
+}
+
 /// Why the answers give no people yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NamesNeed {
     /// A seed has no name.
     Missing,
+    /// KP-96 or KP-96a: the seed at this first seat has a name the page does not take.
+    Refused(u8, String),
     /// KP-94.
     Same(SameName),
 }
@@ -227,6 +272,12 @@ pub fn from_names(
             .is_none_or(|n| n.trim().is_empty())
     }) {
         return Err(NamesNeed::Missing);
+    }
+    if let Some((seat, text)) = seeds.iter().find_map(|s| {
+        let name = names.by_seat.get(&s.seat())?;
+        Some((s.seat(), name_refusal(name)?))
+    }) {
+        return Err(NamesNeed::Refused(seat, text));
     }
     let mut by_seat: Vec<&Seed> = seeds.iter().collect();
     by_seat.sort_by_key(|s| s.seat());

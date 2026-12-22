@@ -41,7 +41,7 @@ use files::PlanFile;
 use moves::{Move, PersonKit, Refusal};
 use paths::{Kind, Spend};
 use people::{KitCard, Names, NamesNeed, Person, Seed};
-use record::{KitsRecord, PersonState, Role, SeedEntry, Where};
+use record::{Form, KitsRecord, PersonState, Role, SeedEntry, Where};
 use request::WriteError;
 use states::State;
 
@@ -91,10 +91,38 @@ pub struct Missing {
     pub letter: char,
     /// The person the kit notes give the seed to.
     pub name: Option<String>,
+    /// Another seat of the card has the same letter.
+    pub shared: bool,
     /// No public key.
     pub key: bool,
     /// No check number.
     pub check: bool,
+}
+
+/// KP-03 with its list: one entry per seat, seats rising.
+pub fn missing_text(missing: &[Missing]) -> String {
+    let entries: Vec<String> = missing
+        .iter()
+        .map(|m| {
+            let mut s = format!("SEED {}", m.letter);
+            if m.shared {
+                s.push_str(&format!(", seat @{}", m.seat));
+            }
+            if let Some(name) = &m.name {
+                s.push_str(&format!(" ({name})"));
+            }
+            s.push_str(match (m.key, m.check) {
+                (true, true) => ": key, check number",
+                (true, false) => ": key",
+                _ => ": check number",
+            });
+            s
+        })
+        .collect();
+    words::KP_03.replace(
+        "<list, as SEED F (bob): key, check number>",
+        &entries.join("; "),
+    )
 }
 
 /// Why the page does not open.
@@ -118,7 +146,8 @@ pub enum OpenKits {
 #[derive(Clone, Debug)]
 struct Key {
     strings: Vec<String>,
-    fingerprint: Fingerprint,
+    /// The plate's own, else the one the card gives the seat.
+    fingerprint: Option<Fingerprint>,
     path: DerivationPath,
     xpub: Xpub,
 }
@@ -214,21 +243,19 @@ impl KitsModel {
                 .flatten()
         })
         .ok_or(OpenKits::NoCard)?;
-        let seeds = people::seeds(
-            &read.letters,
-            &(0..read.letters.len())
-                .map(|i| {
-                    u8::try_from(i)
-                        .ok()
-                        .and_then(|s| read.keys.get(&s))
-                        .map(|k| k.fingerprint)
-                })
-                .collect::<Vec<_>>(),
-        );
+        let fingerprints: Vec<Option<Fingerprint>> = (0..read.letters.len())
+            .map(|i| {
+                u8::try_from(i)
+                    .ok()
+                    .and_then(|s| read.keys.get(&s))
+                    .and_then(|k| k.fingerprint)
+            })
+            .collect();
+        let seeds = people::seeds(&read.letters, &fingerprints);
         let notes: String = text_of(records, KIND_KIT_NOTES)
             .collect::<Vec<_>>()
             .join("\n");
-        let named = people::from_notes(&notes, &seeds);
+        let named = people::from_notes(&notes, &seeds, &fingerprints);
         let missing: Vec<Missing> = (0..read.letters.len())
             .filter_map(|i| {
                 let seat = u8::try_from(i).ok()?;
@@ -237,6 +264,12 @@ impl KitsModel {
                 (key || check).then(|| Missing {
                     seat,
                     letter: read.letters[i],
+                    shared: read
+                        .letters
+                        .iter()
+                        .filter(|l| **l == read.letters[i])
+                        .count()
+                        > 1,
                     name: named.as_ref().and_then(|p| {
                         p.iter()
                             .find(|p| p.seats().contains(&seat))
@@ -307,14 +340,14 @@ impl KitsModel {
                 None => PersonState::new(
                     person.name.clone(),
                     person.role,
-                    person.letters(),
+                    person.seats().into_iter().collect(),
                     list.clone(),
                     codes,
                 ),
             };
             state.name = person.name.clone();
             state.role = person.role;
-            state.letters = person.letters();
+            state.seats = person.seats().into_iter().collect();
             let kit = self.person_kit(person);
             if (state.list != list || state.ticks.len() != codes)
                 && !states::state(&state, &kit.shape(&state), record.moved.is_some()).closed()
@@ -569,7 +602,7 @@ impl KitsModel {
                         let k = self.read.keys.get(&seat)?;
                         Some(KitKey {
                             seat,
-                            fingerprint: k.fingerprint,
+                            fingerprint: k.fingerprint.unwrap_or_default(),
                             path: k.path.clone(),
                             xpub: k.xpub,
                         })
@@ -581,7 +614,7 @@ impl KitsModel {
                     seed.seat(),
                     KitSeed {
                         letter: seed.letter,
-                        name: person.name.clone(),
+                        name: people::request_name(&person.name),
                         keys,
                     },
                 ));
@@ -619,12 +652,16 @@ impl KitsModel {
 
     /// Read a check file (spec 6.4).
     pub fn read_check(&self, bytes: &[u8]) -> Result<CheckFound, CheckRefusal> {
+        let states: Vec<State> = (0..self.people.len())
+            .filter_map(|i| self.state(i))
+            .collect();
         check::read(
             bytes,
             &self.read.set,
             &self.read.digest,
             &self.record,
             &self.people,
+            &states,
         )
     }
 
@@ -679,10 +716,47 @@ impl KitsModel {
             max_codes,
             max_bytes,
         )
+        .map_err(|e| e.replace("<name>", &person.name))
+    }
+
+    /// The printed list of the person's cards and keys: the file's name and text.
+    pub fn print_list(&self, i: usize) -> Option<(String, String)> {
+        let person = self.people.get(i)?;
+        let cards = self.cards_of(person);
+        let titles: Vec<String> = cards.iter().map(|c| self.what_it_is(c)).collect();
+        Some((
+            files::print_file_name(&self.read.set, &person.file_name()),
+            files::print_text(&self.read.set, &person.name, &cards, &titles),
+        ))
+    }
+
+    /// What a card is: `the wallet card`, `alice's key`.
+    fn what_it_is(&self, card: &KitCard) -> String {
+        match card.seat {
+            None => WALLET_CARD.to_owned(),
+            Some(seat) => {
+                let who = self.people.iter().find(|p| p.seats().contains(&seat));
+                format!("{}'s key", who.map_or("", |p| p.name.as_str()))
+            }
+        }
+    }
+
+    /// The people [Save the kit files] writes plans for.
+    pub fn plan_people(&self) -> Vec<usize> {
+        (0..self.people.len())
+            .filter(|&i| {
+                self.state(i).is_some_and(|s| !s.closed())
+                    && self
+                        .person_state(i)
+                        .is_some_and(|p| p.form == Form::Steel && p.oldbag != Some(true))
+            })
+            .collect()
     }
 }
 
-/// The people a record of this card holds, when its letters give each seed one of them.
+const WALLET_CARD: &str = "the wallet card";
+
+/// The people a record of this card holds, when its seats give each seed one of them.
 fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
     let people: Vec<Person> = r
         .people
@@ -692,7 +766,7 @@ fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
             role: p.role,
             seeds: seeds
                 .iter()
-                .filter(|s| p.letters.contains(&s.letter.to_string()))
+                .filter(|s| s.seats.iter().all(|x| p.seats.contains(x)))
                 .cloned()
                 .collect(),
         })
@@ -735,13 +809,20 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     // Plates: the item's own, then the kit notes' recipes for the seats still without one.
     let slots =
         mr_codec::app::seat::slots(&mr_codec::app::common::seating_card(&decoded, network)).ok()?;
+    let lines: Vec<String> = notes.lines().map(str::to_owned).collect();
+    let values: Vec<String> = held
+        .seat_checks
+        .iter()
+        .cloned()
+        .chain(crate::create::finish::seat_checks(&lines, &set))
+        .collect();
+    let halves = key_halves(&values, &set);
     let mut found: BTreeMap<u8, Vec<Key>> = BTreeMap::new();
     for plate in &held.plates {
-        if let Some((seat, key)) = key_of(plate, &card, &decoded, &slots, network) {
+        if let Some((seat, key)) = key_of(plate, &card, &decoded, &slots, &halves, network) {
             found.entry(seat).or_default().push(key);
         }
     }
-    let lines: Vec<String> = notes.lines().map(str::to_owned).collect();
     held.plates.clear();
     for kit in crate::create::public_kit::PublicKit::from_saved(&notes, &held) {
         let mut by_seat: BTreeMap<u8, Vec<String>> = BTreeMap::new();
@@ -756,6 +837,7 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
                 &card,
                 &decoded,
                 &slots,
+                &halves,
                 network,
             ) {
                 found.entry(seat).or_default().push(key);
@@ -763,12 +845,6 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         }
     }
     let keys = one_key_each(found);
-    let values: Vec<String> = held
-        .seat_checks
-        .iter()
-        .cloned()
-        .chain(crate::create::finish::seat_checks(&lines, &set))
-        .collect();
     let checks = checked_seats(
         &values,
         decoded.set_id().as_bytes(),
@@ -818,6 +894,26 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         wallets,
         card,
     })
+}
+
+/// The key half of each check number of this card's set, with its seat. A value under an old
+/// tag (`former`) seats nothing.
+fn key_halves(values: &[String], set: &str) -> Vec<(u8, String)> {
+    values
+        .iter()
+        .filter_map(|v| seatcheck::parse(v).ok())
+        .filter(|v| !v.former)
+        .filter(|v| {
+            let id = v.set_id.as_deref();
+            id.is_some_and(|id| !id.is_empty() && set.starts_with(id))
+        })
+        .filter_map(|v| {
+            Some((
+                u8::try_from(v.seat).ok()?,
+                seatcheck::key_half(&v.check).to_owned(),
+            ))
+        })
+        .collect()
 }
 
 /// The seats held one key: a seat given two different keys has none.
@@ -884,12 +980,14 @@ fn checked_seats(
 
 /// One held plate, record or `seat key:` line as its seat and key; `None` when it is not a key
 /// of this card: the seat is the card's, at the key's path, and no fingerprint the two give
-/// differs. Without a label the seat must be the only one the key can be.
+/// differs. Without a label the seat must be the only one the key can be, or the only one whose
+/// check number is made from this key.
 fn key_of(
     held: &str,
     card: &[String],
     decoded: &mr_codec::card::Card,
     slots: &[Slot],
+    halves: &[(u8, String)],
     network: mr_codec::Network,
 ) -> Option<(u8, Key)> {
     let held = held.trim();
@@ -938,13 +1036,35 @@ fn key_of(
         .collect();
     let seat = match (exact.as_slice(), fits.as_slice()) {
         ([s], _) | ([], [s]) => s.seat,
-        _ => return None,
+        // Never by what is left over: only a check number says whose key this is.
+        _ => {
+            let (code, point) = seat_key(&key.xpub);
+            let set = decoded.set_id();
+            let mut tied = fits.iter().filter(|s| {
+                let mut all: Vec<SeatKey> = vec![([0; 32], [0; 33]); decoded.seat_letters.len()];
+                if let Some(at) = all.get_mut(usize::from(s.seat)) {
+                    *at = (code, point);
+                }
+                let want = seat_check_over(set.as_bytes(), s.seat, &all);
+                halves
+                    .iter()
+                    .any(|(seat, half)| *seat == s.seat && half == seatcheck::key_half(&want))
+            });
+            match (tied.next(), tied.next()) {
+                (Some(s), None) => s.seat,
+                _ => return None,
+            }
+        }
     };
+    let slot = slots.iter().find(|s| s.seat == seat);
+    let known = |f: &Fingerprint| *f != Fingerprint::default();
     Some((
         seat,
         Key {
             strings,
-            fingerprint: fingerprint.unwrap_or_else(|| Fingerprint::from([0u8; 4])),
+            fingerprint: fingerprint
+                .filter(known)
+                .or(slot.and_then(|s| s.fingerprint).filter(known)),
             path: key.origin_path,
             xpub: key.xpub,
         },

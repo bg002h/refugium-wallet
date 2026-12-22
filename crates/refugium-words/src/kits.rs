@@ -13,6 +13,19 @@ pub const KP_04: &str = "This Refugium was opened without its kit notes, so it d
 pub const KP_05: &str = "Which of these seeds is yours?";
 /// KP-94.
 pub const KP_94: &str = "You gave the name <name> to two seeds. Is this one person? [Yes, one person] [No, change a name]";
+/// KP-96.
+pub const KP_96: &str = "A name here can have letters, digits, spaces and these signs: . , ' - \u{2019} _ ( ). Take out <character>.";
+/// KP-96a.
+pub const KP_96A: &str = "A name here has at most 64 characters. This one has <n>.";
+/// KP-93.
+pub const KP_93: &str =
+    "An extra seed plate is a full secret. Destroy it, or use it for that person's kit.";
+/// KP-97, before KP-93.
+pub const KP_97: &str = "This check file is for SEED <L>, and <name>'s kit is <gone, an old kit, given or packed>. Nothing was marked.";
+/// KP-98.
+pub const KP_98: &str = "<name>'s kit is gone. It opened wallets that are empty now. Make the new kit on the new Refugium's Kits page.";
+/// KP-99.
+pub const KP_99: &str = "<name>'s kit has a card that is too long for one load of the SeedHammer, so no file was saved for it. Choose Print <name>'s cards and keys instead: they are checked here in the same way.";
 /// KP-06.
 pub const KP_06: &str = "The kits kept here belong to an earlier card of this Refugium. Start a new list for this card? The old list is then removed. [Start a new list] [Cancel]";
 /// KP-07.
@@ -52,7 +65,7 @@ pub const KP_19: &str =
 /// KP-20a.
 pub const KP_20A: &str = "If it says unrecognized subcommand, the offline stick is older than this program: make a new stick first.";
 /// KP-21.
-pub const KP_21: &str = "This saves one file for each person, all in one trip. They hold no secret: only the card and the public keys.";
+pub const KP_21: &str = "This saves one file for each person whose kit is still being made, all in one trip. They hold no secret: only the card and the public keys.";
 /// KP-22.
 pub const KP_22: &str = "On the offline computer, hold the SeedHammer's BOOTSEL button while you plug it in. Then run: <command> Cut only if the SeedHammer shows this Payload Digest: <digest>";
 /// KP-23.

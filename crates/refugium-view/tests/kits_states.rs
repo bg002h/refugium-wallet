@@ -40,7 +40,7 @@ fn shape() -> KitShape {
 }
 
 fn fresh() -> PersonState {
-    PersonState::new("bob".into(), Role::Heir, vec!["F".into()], "l".into(), 3)
+    PersonState::new("bob".into(), Role::Heir, vec![2], "l".into(), 3)
 }
 
 const DAY: &str = "2026-12-22";
@@ -96,7 +96,7 @@ fn one_of_each() -> Vec<(&'static str, PersonState, bool)> {
 #[test]
 fn kits_states_table() {
     let want = [
-        (State::Gone, "gone", Some("Make a new kit")),
+        (State::Gone, "gone", None),
         (State::OldKit, "old kit", None),
         (State::Given, "given", Some("Look at it")),
         (State::Packed, "packed, not given", Some("Give it")),
@@ -121,10 +121,10 @@ fn kits_states_table() {
         let got = state(&p, &shape(), moved);
         assert_eq!(got, s, "{n}");
         assert_eq!(got.word(Role::Heir), word, "{n}");
-        assert_eq!(got.button(Role::Heir), button, "{n}");
+        assert_eq!(got.button(Role::Heir, moved), button, "{n}");
     }
     assert_eq!(State::Packed.word(Role::Owner), "packed");
-    assert_eq!(State::Packed.button(Role::Owner), None);
+    assert_eq!(State::Packed.button(Role::Owner, false), None);
 
     let ready = one_of_each().remove(4).1;
     let of = |p: &PersonState| state(p, &shape(), false);
