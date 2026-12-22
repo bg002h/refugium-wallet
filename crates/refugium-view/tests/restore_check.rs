@@ -36,8 +36,8 @@ use refugium_view::restore::scan_record::ConfigEnv;
 use refugium_view::restore::{self, Call as Which, RestoreApi, RestoreModel, Step5State};
 use refugium_view::saveload::file::{OpenFile, OsRandom, SaveServices, StdOps};
 use refugium_view::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_PLATE, KIND_SEAT_CHECK, KdfParams,
-    Password, Record,
+    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_CREATE_DRAFT, KIND_KIT_NOTES, KIND_PLATE,
+    KIND_SEAT_CHECK, KIND_STEP, KdfParams, Password, Record,
 };
 use refugium_view::saveload::model::{Closing, OpenDialog, SaveSession};
 use refugium_view::send::SendModel;
@@ -1721,6 +1721,14 @@ fn restore_saved_private_key() {
     saved_item_is_rewritten(3, saved_with(KIND_PLATE, &key), &key);
     saved_item_is_rewritten(3, saved_with(KIND_SEAT_CHECK, &key), &key);
     saved_create_draft_is_rewritten(draft, &key);
+
+    // The key in the card or the digest record: the same item is rewritten,
+    // not left behind a new one.
+    for kind in [KIND_CARD_TEXT, KIND_CARD_DIGEST] {
+        for item_kind in [2, 3] {
+            saved_card_is_rewritten(item_kind, kind, &key);
+        }
+    }
 }
 
 fn holds_bytes(data: &[u8], key: &str) -> bool {
@@ -1839,4 +1847,52 @@ fn saved_create_draft_is_rewritten(draft: Vec<u8>, key: &str) {
     assert!(session.edit_refugium(&mut create));
     assert!(close(&mut session, &mut create, &mut restore), "saved");
     assert!(!holds(&file_records(&svc, &path), key));
+}
+
+/// A Restore draft (kind 2) or finished setup (kind 3) with the key in its card
+/// or digest record (`kind`): saved and opened again, the file holds one item
+/// and no key.
+fn saved_card_is_rewritten(item_kind: u8, kind: u16, key: &str) {
+    let at = format!("item kind {item_kind}, record kind {kind}");
+    let mut records = saved_with(kind, key);
+    if item_kind == 3 {
+        records.retain(|r| r.kind != KIND_STEP);
+        records.push(Record {
+            kind: KIND_KIT_NOTES,
+            tier: 2,
+            data: b"kit notes".to_vec(),
+        });
+    }
+    let (svc, path) = wallet_file(&format!("card-{item_kind}-{kind}"), item_kind, records);
+    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
+    let mut session = open_file(&svc, &path, &mut create, &mut restore);
+    assert!(restore.saved_key_notice() == Some(RS_05), "{at}");
+    assert!(
+        session.autosave_due_with(&create, &restore),
+        "{at}: counts as changed"
+    );
+    assert!(
+        close(&mut session, &mut create, &mut restore),
+        "{at}: saved"
+    );
+    let file = OpenFile::open(&svc, &path, Password::new(PW)).unwrap();
+    let items = &file.body().items;
+    for item in items {
+        assert!(!holds(&item.records, key), "{at}: an item holds the key");
+    }
+    assert_eq!(items.len(), 1, "{at}: items");
+    if item_kind == 3 {
+        assert!(
+            holds(&items[0].records, "kit notes"),
+            "{at}: the rest stays"
+        );
+    }
+    drop(file);
+    let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
+    let session = open_file(&svc, &path, &mut create, &mut restore);
+    assert!(restore.saved_key_notice().is_none(), "{at}: opened again");
+    assert!(
+        !session.autosave_due_with(&create, &restore),
+        "{at}: nothing left to save"
+    );
 }
