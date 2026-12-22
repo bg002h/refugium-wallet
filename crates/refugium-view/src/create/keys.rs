@@ -6,7 +6,7 @@ use crate::create::texts;
 use crate::field_guard;
 
 /// The eight prefixes of a key in another wallet's form (§8.3).
-const SLIP132: [&str; 8] = [
+pub(crate) const SLIP132: [&str; 8] = [
     "Vpub", "Upub", "vpub", "upub", "Zpub", "Ypub", "zpub", "ypub",
 ];
 

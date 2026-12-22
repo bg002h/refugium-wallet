@@ -65,6 +65,8 @@ export global RestoreBridge {
     in property <string> seat-check-intro;
     in property <string> r3-instruction;
     in property <string> r3-never-scan;
+    // RS-01; empty when it is not shown.
+    in property <string> own-key-help;
     in property <string> step6-intro;
     in property <string> add-another;
     in property <string> check-label;
@@ -325,6 +327,7 @@ component ScanPanel inherits VerticalLayout {
             text: "Scan plates in any order. Paste accepts multiple lines. Run Check to verify the collected records.";
         }
     }
+    if RestoreBridge.own-key-help != "": SelectableNotice { text: RestoreBridge.own-key-help; }
 }
 
 component Step2 inherits VerticalLayout {

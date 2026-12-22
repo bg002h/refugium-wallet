@@ -34,6 +34,7 @@ pub mod finish;
 pub mod k1;
 pub mod k2;
 mod keys;
+pub(crate) use keys::SLIP132;
 pub mod kits;
 pub mod late;
 pub mod menu;

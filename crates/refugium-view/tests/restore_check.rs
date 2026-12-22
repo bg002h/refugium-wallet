@@ -14,6 +14,8 @@ mod family;
 mod private_keys;
 #[allow(dead_code)]
 mod support;
+/// Step 6's scripted replies, for T-36's watch leg.
+mod watch_support;
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -90,8 +92,12 @@ const RECORD0: &str = "[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmX
 
 const CHECK_LINE: &str = "mr is checking this Refugium. Restore's Refugium plate, key plates and seat checks can change when it ends.";
 const CHECKED: &str = "mr checked the Refugium plate, the key plates and every seat.";
-const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again.";
+const NOT_TIED: &str = "mr checked the Refugium plate and the key plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this Refugium, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again.";
 const NOTHING: &str = "mr found nothing to watch for this Refugium and these keys.";
+/// `plate_refusal`'s words after "Entry <n> is " (spec section 11).
+const NOT_A_KEY: &str = "not a key: a key plate begins with mk1, the line from the kit notes with seat key:, and a key from a signing device with [.";
+const BARE_REASON: &str = "the fingerprint and path in front of the key are missing";
+const CUT_REASON: &str = "the xpub does not read as an xpub (a character is mistyped, so its checksum fails): copy it again from the signer";
 const RESTORE_KEYS_LEGEND: &str = "`--keys` is the field Key plate.";
 const RESTORE_SEEDS_LEGEND: &str = "`--seeds`: Refugium Wallet never takes a seed on this computer (D13); give the seat's mk1 plate instead.";
 
@@ -566,28 +572,30 @@ fn restore_plate_entries() {
             PLATE1.to_owned(),
         ]
     );
-    let record = |n: usize| {
-        format!(
-            "Entry {n} is a key record, not an mk1 plate: mr's export and address take mk1 \
-             plates only. Type the mk1 strings engraved on the same key plate in its place. \
-             Without that plate, your kit notes print, for each seat, a `kit mk1 plate for seat \
-             @<i>` line with the `mk encode` command that makes it offline."
-        )
-    };
-    let not_plate = |n: usize| format!("Entry {n} is not an mk1 plate (it begins mk1).");
+    // A key from a signing device (kits slice 1 spec section 11) is kept,
+    // with or without a seat label.
+    for entry in [
+        RECORD0.to_owned(),
+        format!("@0={RECORD0}"),
+        format!("@12={RECORD0}"),
+    ] {
+        let m = model("", &[PLATE0, &entry], &[]);
+        assert_eq!(m.plate_refusal(1), None, "{entry:?}");
+        assert_eq!(m.plate_values(), [PLATE0.to_owned(), entry]);
+    }
+    let not_plate = |n: usize| format!("Entry {n} is {NOT_A_KEY}");
     for (entry, want) in [
-        (RECORD0.to_owned(), record(2)),
-        (format!("@0={RECORD0}"), record(2)),
-        (format!("@12={RECORD0}"), record(2)),
-        ("tpubDCCa6we38HRkaGX8Xt358".to_owned(), not_plate(2)),
+        (
+            "tpubDCCa6we38HRkaGX8Xt358".to_owned(),
+            device_refusal("Entry 2", BARE_REASON),
+        ),
         (SC0.to_owned(), not_plate(2)),
         (CARD.to_owned(), not_plate(2)),
         ("@=mk1qpe88".to_owned(), not_plate(2)),
     ] {
         let m = model("", &[PLATE0, &entry], &[]);
         assert_eq!(m.plate_refusal(0), None);
-        assert_eq!(m.plate_refusal(1), Some(want.clone()), "{entry:?}");
-        assert_eq!(restore::record_refusal(2), record(2));
+        assert_eq!(m.plate_refusal(1), Some(want), "{entry:?}");
         assert_eq!(restore::plate_refusal(2), not_plate(2));
         assert_eq!(m.plate_values(), [PLATE0], "{entry:?} is not kept");
     }
@@ -1316,10 +1324,13 @@ fn stop_2_numbers_count_empty_values() {
     assert_eq!(m.plate_refusal(1), None);
     assert_eq!(
         m.plate_refusal(2).as_deref(),
-        Some("Entry 3 is not an mk1 plate (it begins mk1).")
+        Some(format!("Entry 3 is {NOT_A_KEY}").as_str())
     );
     let m = model(CARD, &["", "[9a6a2580/270028h/1h/0h]tpub"], &[]);
-    assert_eq!(m.plate_refusal(1), Some(restore::record_refusal(2)));
+    assert_eq!(
+        m.plate_refusal(1),
+        Some(device_refusal("Entry 2", CUT_REASON))
+    );
 }
 
 /// STOP 3(i) (A, ratified, Brian 2026-10-21 ratification batch): a refused card line stays in the field as
@@ -1895,4 +1906,727 @@ fn saved_card_is_rewritten(item_kind: u8, kind: u16, key: &str) {
         !session.autosave_due_with(&create, &restore),
         "{at}: nothing left to save"
     );
+}
+
+// ---- kits slice 1, chain C: a key from a signing device (spec section 11) ----
+//
+// The family is `support/family.rs`, with the `mr create` command above it.
+// Seats 0 to 7 are letters O E F C J L B H; Bob is seat 2.
+
+/// RS-02 for `who` ("Entry <n>" or "One line").
+fn device_refusal(who: &str, reason: &str) -> String {
+    format!(
+        "{who} is a key from a signing device, but it does not read: {reason}. Enter it as [fingerprint/path] and then the key, with nothing after it."
+    )
+}
+
+/// The family's card, its four strings on four lines.
+fn family_card() -> String {
+    family::LINES[8..12].join("\n")
+}
+
+/// The family's eight seat checks.
+fn family_checks() -> &'static [&'static str] {
+    &family::LINES[13..21]
+}
+
+/// Seat `i`'s key record, its seat label in front.
+fn family_record(i: usize) -> &'static str {
+    family::LINES[21 + i]
+}
+
+/// Bob's record as his signing device gives it: no seat label.
+fn bob() -> &'static str {
+    family_record(2).split_once('=').unwrap().1
+}
+
+/// A public key of BIP-32's test vector 1 (public seed 00..0f) at `path`.
+fn vector_key(path: &str) -> String {
+    use miniscript::bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
+    use miniscript::bitcoin::secp256k1::Secp256k1;
+    let secp = Secp256k1::new();
+    let seed: Vec<u8> = (0u8..16).collect();
+    let root = Xpriv::new_master(miniscript::bitcoin::Network::Signet, &seed).unwrap();
+    let path: DerivationPath = path.parse().unwrap();
+    Xpub::from_priv(&secp, &root.derive_priv(&secp, &path).unwrap()).to_string()
+}
+
+/// Every seat but Bob's from its `mk1` plate, then `own` in entries of their
+/// own.
+fn family_plates(own: &[String]) -> Vec<String> {
+    (0..8)
+        .filter(|&i| i != 2)
+        .map(|i| format!("@{i}={}", family::LINES[i]))
+        .chain(own.iter().cloned())
+        .collect()
+}
+
+/// Check of `card`, `plates` and `checks`: the state, and what mr and step 5
+/// printed.
+fn checked(card: &str, plates: &[String], checks: &[&str]) -> (Step5State, String) {
+    let (mut node, sc) = connected(TIP.blocks);
+    let api = Recorder::default();
+    let plates: Vec<&str> = plates.iter().map(String::as_str).collect();
+    let mut m = model(card, &plates, checks);
+    for (i, plate) in plates.iter().enumerate() {
+        assert_eq!(m.plate_refusal(i), None, "{plate}");
+    }
+    check(&mut m, &mut node, &sc, &api);
+    let s = m.step5(&node);
+    let mut text = s.lead.join("\n");
+    for p in &s.panels {
+        text.push('\n');
+        text.push_str(&panel_text(p));
+    }
+    (s.state, text)
+}
+
+/// T-36: a key from a signing device in a key plate field passes Check and the
+/// wallet is watched with the three wallets' descriptors.
+#[test]
+fn restore_device_key() {
+    let b = bob();
+    for own in [
+        b.to_owned(),
+        format!("@2={b}"),
+        b.replace("270028'/1'/2'", "270028h/1h/2h"),
+        b.replace("0d9dbf98", "0D9DBF98"),
+    ] {
+        let plates = family_plates(std::slice::from_ref(&own));
+        let (state, text) = checked(&family_card(), &plates, family_checks());
+        assert_eq!(state, Step5State::Checked, "{own}: {text}");
+    }
+    three_wallets_are_watched(&family_plates(&[b.to_owned()]));
+
+    let nine = format!("[0d9dbf98/270028'/1'/9']{}", vector_key("m/270028'/1'/9'"));
+    for (own, want) in [
+        (vec![nine], "it is at no seat path of this card"),
+        (
+            vec![b.replace("0d9dbf98", "00000001")],
+            "carries fingerprint 00000001, but the card declares 0d9dbf98",
+        ),
+        (
+            vec![b.to_owned(), b.to_owned()],
+            "the same key is given twice; drop one",
+        ),
+    ] {
+        let (state, text) = checked(&family_card(), &family_plates(&own), family_checks());
+        assert!(
+            matches!(state, Step5State::VerifyRefused(_)) && text.contains(want),
+            "{want}: {state:?} {text}"
+        );
+    }
+
+    // A card without fingerprints: a key of another seed never passes once one
+    // seat check is entered.
+    let card = family::NOFP_CARD.join("\n");
+    let others: Vec<String> = (0..8)
+        .filter(|&i| i != 2)
+        .map(|i| family_record(i).to_owned())
+        .collect();
+    let with = |own: String| {
+        let mut v = others.clone();
+        v.push(own);
+        v
+    };
+    let (state, text) = checked(&card, &with(b.to_owned()), &family::NOFP_CHECKS);
+    assert_eq!(state, Step5State::Checked, "{text}");
+    let wrong = format!("[00000000/270028'/1'/2']{}", vector_key("m/270028'/1'/2'"));
+    let (state, text) = checked(&card, &with(wrong), &family::NOFP_CHECKS[..1]);
+    assert!(
+        matches!(state, Step5State::VerifyRefused(_)) && text.contains("seat @0"),
+        "{state:?} {text}"
+    );
+}
+
+/// The family checked with `plates`, then watched on a scripted Core: one
+/// import of the three wallets' receive and change descriptors.
+fn three_wallets_are_watched(plates: &[String]) {
+    use watch_support as ws;
+    let (mut node, sc) = connected(TIP.blocks);
+    let api = Recorder::default();
+    let plates: Vec<&str> = plates.iter().map(String::as_str).collect();
+    let mut m = model(&family_card(), &plates, family_checks());
+    check(&mut m, &mut node, &sc, &api);
+    assert_eq!(m.step5(&node).state, Step5State::Checked);
+    let set_id = m.step5(&node).set_id.unwrap();
+    let wallet = format!("watch-{}", &set_id[..8]);
+    sc.reply(Method::ListWallets, json!([wallet]));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::GetWalletInfo, ws::walletinfo(0));
+    sc.reply(Method::ListDescriptors, ws::listdescriptors(&[]));
+    ws::start_block(&sc);
+    ws::import_all(&sc, 6);
+    ws::watch(&mut m, &mut node, &sc);
+    let imported: Vec<Value> = sc
+        .events()
+        .into_iter()
+        .filter_map(|e| match e {
+            refugium_node::fake::Event::Call {
+                method: Method::ImportDescriptors,
+                params,
+                ..
+            } => params.first().and_then(|p| p.as_array().cloned()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    // Wallet k of the card's three: branch 2k receives, branch 2k + 1 is change.
+    assert_eq!(imported.len(), 6, "{imported:?}");
+    for (branch, d) in imported.iter().enumerate() {
+        assert!(
+            d["desc"]
+                .as_str()
+                .is_some_and(|d| d.contains(&format!("/{branch}/*"))),
+            "{branch}: {d}"
+        );
+    }
+    let step6 = m.step6(&node, Duration::ZERO);
+    assert_eq!(
+        step6.state,
+        restore::Step6State::Watching,
+        "{:?}",
+        step6.lines
+    );
+}
+
+/// The seat-9 and plain cut forms of P-C01's table: each value, and the reason
+/// RS-02 gives for it.
+fn unreadable_keys() -> Vec<(String, String)> {
+    use miniscript::bitcoin::base58;
+    use miniscript::bitcoin::bip32::{Xpriv, Xpub};
+    use miniscript::bitcoin::secp256k1::Secp256k1;
+    let b = bob();
+    let (origin, key) = b.split_once(']').unwrap();
+    let at = |o: &str| format!("{o}{key}");
+    let cut = &b[..b.len() - 4];
+    let vpub = {
+        let mut d = base58::decode_check(key).unwrap();
+        d[..4].copy_from_slice(&[0x02, 0x57, 0x54, 0x83]);
+        base58::encode_check(&d)
+    };
+    let depth0 = {
+        let root = Xpriv::new_master(miniscript::bitcoin::Network::Signet, &[1u8; 16]).unwrap();
+        Xpub::from_priv(&Secp256k1::new(), &root).to_string()
+    };
+    let other_path = "the path in front of the key is missing or is not this key's path: compare it with the signing device";
+    let wallet_form = "it is in a wallet-specific form (Vpub...); export it from your signer as a plain `xpub` or `tpub` key record";
+    let no_hardened = "the `'` signs in the path in front of the key are missing: write them as the signing device shows them";
+    let no_fingerprint = "the fingerprint in front of the path is missing: write the 8 characters the signing device shows, then `/`, then the path";
+    let with_m = "the path begins with `m`: leave out the `m` and the `/` after it";
+    [
+        (cut.to_owned(), CUT_REASON),
+        (format!("@2={cut}"), CUT_REASON),
+        (at("[0d9dbf98/270028'/1'/3']"), other_path),
+        (at("[0d9dbf98]"), other_path),
+        (format!("[0d9dbf98/270028'/1'/2']{depth0}"), other_path),
+        (at("[0d9dbf98/270028/1/2]"), no_hardened),
+        (at("[m/270028'/1'/2']"), no_fingerprint),
+        (at("[0d9dbf98/m/270028'/1'/2']"), with_m),
+        (key.to_owned(), BARE_REASON),
+        (format!("@2={key}"), BARE_REASON),
+        (vpub.clone(), wallet_form),
+        (format!("{origin}]{vpub}"), wallet_form),
+    ]
+    .into_iter()
+    .map(|(v, r)| (v, r.to_owned()))
+    .collect()
+}
+
+/// The forms P-C01 leaves to the parser's own words.
+fn parser_worded_keys() -> Vec<String> {
+    let b = bob();
+    let (_, key) = b.split_once(']').unwrap();
+    let steps = "/1'".repeat(256);
+    vec![
+        b.replace("270028'/1'/2'", "270028H/1H/2H"),
+        format!("{b}/<0;1>/*"),
+        b.replace(']', ""),
+        b.replace("0d9dbf98", "0d9dbf9"),
+        b.replace("0d9dbf98", "0d9dbf9g"),
+        format!("[0d9dbf98{steps}]{key}"),
+    ]
+}
+
+/// P-C01, the key plate field: RS-02 with its reason; a good record stays as
+/// typed.
+#[test]
+fn restore_device_key_unreadable() {
+    let good = format!("@1={PLATE1}");
+    for (value, why) in unreadable_keys() {
+        let m = model("", &[&good, &value], &[]);
+        assert_eq!(
+            m.plate_refusal(1),
+            Some(device_refusal("Entry 2", &why)),
+            "{value}"
+        );
+        assert_eq!(
+            m.plate_values(),
+            std::slice::from_ref(&good),
+            "{value} is not kept"
+        );
+    }
+    for value in parser_worded_keys() {
+        let m = model("", &[&good, &value], &[]);
+        let got = m.plate_refusal(1).unwrap_or_default();
+        let parser = mr_codec::plates::parse_record(1, &value)
+            .err()
+            .map(|e| e.to_string())
+            .unwrap_or_default();
+        let parser = parser.strip_prefix("key 1: ").unwrap_or(&parser);
+        let parser = parser
+            .strip_prefix("not a `[fingerprint/path]xpub` record: ")
+            .unwrap_or(parser);
+        assert!(!parser.is_empty(), "{value}");
+        assert_eq!(got, device_refusal("Entry 2", parser), "{value}");
+        for no in ["--", "shell", "key 1:"] {
+            assert!(!got.contains(no), "{value}: {got}");
+        }
+    }
+    let m = model("", &[&good, "nonsense"], &[]);
+    assert_eq!(m.plate_refusal(1), Some(format!("Entry 2 is {NOT_A_KEY}")));
+    // The scan window, Paste and Import: the same reasons, "One line".
+    let (node, _sc) = connected(TIP.blocks);
+    let scan = |value: &str| RestoreModel::new().scan_public_records(&node, value);
+    for (value, why) in unreadable_keys() {
+        assert_eq!(
+            scan(&value),
+            Err(device_refusal("One line", &why)),
+            "{value}"
+        );
+    }
+    for value in parser_worded_keys() {
+        let field = model("", &[&value], &[])
+            .plate_refusal(0)
+            .unwrap_or_default();
+        assert_eq!(
+            scan(&value),
+            Err(field.replacen("Entry 1", "One line", 1)),
+            "{value}"
+        );
+    }
+    assert_eq!(
+        scan("nonsense"),
+        Err("Unrecognized public record. Scan an mr1, mk1, card digest, public seat-key line, mint-issued seat check or a key from a signing device.".to_owned())
+    );
+    let typed = bob().replace("270028'/1'/2'", "270028h/1h/2h");
+    let m = model("", &[&good, &typed], &[]);
+    assert_eq!(m.plate_values(), [good, typed]);
+}
+
+/// RS-06 for an unmarked key.
+const NO_SEAT: &str = "A key from a signing device fits no seat of this Refugium plate: it comes from another seed, passphrase, path or Refugium. Nothing was added. If step 3 already holds it, empty that field before you scan again.";
+/// RS-06 for a key marked `@3=`.
+const NOT_SEAT_3: &str = "A key from a signing device does not fit seat @3, the seat marked in front of it: enter it without @3=. Nothing was added. If step 3 already holds it, empty that field before you scan again.";
+
+/// Seat `i`'s `mk1` plate as the scan window takes it, one string a line.
+fn family_scan_plate(i: usize) -> String {
+    family::LINES[i].replace(' ', "\n")
+}
+
+/// A record as the `seat key:` line of the kit notes.
+fn seat_key_line(record: &str, seat: u8, letter: char) -> String {
+    let (origin, key) = record.split_once(']').unwrap();
+    let origin = origin.split_once('[').unwrap().1;
+    let (fp, path) = origin.split_once('/').unwrap();
+    let path = path.replace('h', "'");
+    format!(
+        "seat key: seat @{seat} (letter {letter}): origin path m/{path}, xpub {key}, fingerprint {fp}"
+    )
+}
+
+/// An empty Restore with `lines` scanned, each accepted.
+fn scanned<S: AsRef<str>>(node: &Node, lines: &[S]) -> RestoreModel {
+    let mut m = RestoreModel::new();
+    for line in lines {
+        let line = line.as_ref();
+        let got = m.scan_public_records(node, line);
+        assert!(got.is_ok(), "{line}: {got:?}");
+    }
+    m
+}
+
+/// The family's card and every plate but Bob's, then `checks`.
+fn family_scanned(node: &Node, checks: &[&str]) -> RestoreModel {
+    let mut lines = vec![family_card()];
+    lines.extend((0..8).filter(|&i| i != 2).map(family_scan_plate));
+    lines.extend(checks.iter().map(|c| (*c).to_owned()));
+    scanned(node, &lines)
+}
+
+/// The plate values that hold a key record or a `seat key:` line.
+fn record_values(m: &RestoreModel) -> Vec<String> {
+    m.plate_values()
+        .into_iter()
+        .filter(|v| v.contains("tpub"))
+        .collect()
+}
+
+/// What a scan answered, which must be an acceptance.
+fn accepted(got: Result<String, String>) -> String {
+    match got {
+        Ok(text) => text,
+        Err(e) => panic!("refused: {e}"),
+    }
+}
+
+/// P-C02: a key from a signing device in the scan window, Paste or Import.
+#[test]
+fn restore_device_key_scan() {
+    let (node, _sc) = connected(TIP.blocks);
+    let b = bob();
+    let marked = format!("@2={b}");
+
+    // The last key of the set: the label names the seat and Check is due.
+    let mut m = family_scanned(&node, family_checks());
+    assert!(!m.auto_check_due());
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.starts_with("Public key · seat @2. 1 added"), "{got}");
+    assert!(!got.contains("Key plate"), "{got}");
+    assert!(m.auto_check_due(), "{got}");
+    for again in [b, &marked] {
+        let got = accepted(m.scan_public_records(&node, again));
+        assert!(got.contains("0 added · 1 already entered"), "{got}");
+    }
+    // Its `seat key:` line: the wrong seat is refused and the record stays.
+    // (mr's reader refuses it: the path names seat 2.)
+    let wrong_seat = m.scan_public_records(&node, &seat_key_line(b, 3, 'C'));
+    assert_eq!(
+        wrong_seat,
+        Err("Unreadable public seat-key line.".to_owned())
+    );
+    assert_eq!(record_values(&m), [b]);
+    let got = accepted(m.scan_public_records(&node, &seat_key_line(b, 2, 'F')));
+    assert!(got.contains("1 added"), "{got}");
+    let kept = record_values(&m);
+    assert!(kept.len() == 1 && kept[0].starts_with("@2="), "{kept:?}");
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    // The plate takes the line's place.
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty());
+
+    // The plate takes a record's place too.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, b));
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+    // A record after its own plate is already entered.
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+
+    // Before the card: kept without a seat, and fitted when the card comes.
+    let mut m = RestoreModel::new();
+    let got = accepted(m.scan_public_records(&node, b));
+    assert!(got.starts_with("Public key. 1 added"), "{got}");
+    assert!(got.contains("Read 1 code so far"), "{got}");
+    let got = accepted(m.scan_public_records(&node, &family_card()));
+    assert!(got.contains("Read 5 codes so far"), "{got}");
+    assert!(!got.contains("Key plate F"), "{got}");
+    accepted(m.scan_public_records(&node, family_checks()[0]));
+
+    // RS-06, for both beginnings, in three orders.
+    let nine = format!("[0d9dbf98/270028'/1'/9']{}", vector_key("m/270028'/1'/9'"));
+    for (key, want) in [(nine, NO_SEAT), (format!("@3={b}"), NOT_SEAT_3)] {
+        // Card, then key.
+        let mut m = scanned(&node, &[family_card()]);
+        assert_eq!(m.scan_public_records(&node, &key), Err(want.to_owned()));
+        assert!(m.plate_values().is_empty());
+        // Key typed, then a seat check.
+        let i = m.add_plate();
+        assert!(!m.edit_plate(i, &key));
+        assert_eq!(
+            m.scan_public_records(&node, family_checks()[0]),
+            Err(want.to_owned())
+        );
+        assert!(m.seat_check_values().is_empty());
+        assert!(!m.edit_plate(i, ""));
+        accepted(m.scan_public_records(&node, family_checks()[0]));
+        // Key, then card.
+        let mut m = scanned(&node, &[&key]);
+        assert_eq!(
+            m.scan_public_records(&node, &family_card()),
+            Err(want.to_owned())
+        );
+        assert!(m.card_values().is_empty());
+    }
+
+    // A card without fingerprints and another key for Bob's seat.
+    let mut m = scanned(&node, &[family::NOFP_CARD.join("\n"), b.to_owned()]);
+    let other = format!("[00000000/270028'/1'/2']{}", vector_key("m/270028'/1'/2'"));
+    assert_eq!(
+        m.scan_public_records(&node, &other),
+        Err(restore::conflicting_public_keys_for_seat(2))
+    );
+
+    // A marked record's label names its seat; a label past a seat number is
+    // refused; a `seat key:` line counts as a code read.
+    let mut m = scanned(&node, &[family_card()]);
+    let got = accepted(m.scan_public_records(&node, &marked));
+    assert!(got.starts_with("Public key · seat @2. 1 added"), "{got}");
+    assert_eq!(
+        RestoreModel::new().scan_public_records(&node, &format!("@300={b}")),
+        Err("Invalid key plate seat label.".to_owned())
+    );
+    let line = seat_key_line(b, 2, 'F');
+    let got = accepted(RestoreModel::new().scan_public_records(&node, &line));
+    assert!(got.contains("Read 1 code so far"), "{got}");
+    // The next line scanned keeps its own label, not the key's held before it.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, b));
+    let got = accepted(m.scan_public_records(&node, family_checks()[2]));
+    assert!(!got.starts_with("Public key"), "{got}");
+
+    // A batch with a cut record: nothing of it is kept.
+    let mut m = family_scanned(&node, &[]);
+    let before = m.plate_values();
+    let batch = format!("{}\n{}", family_checks()[2], &b[..b.len() - 4]);
+    assert_eq!(
+        m.scan_public_records(&node, &batch),
+        Err(device_refusal("One line", CUT_REASON))
+    );
+    assert_eq!(m.plate_values(), before);
+    assert!(m.seat_check_values().is_empty());
+}
+
+/// P-C10: the wallet restore page holds a record, or a `seat key:` line, as
+/// its seat's one code.
+#[test]
+fn restore_device_key_page() {
+    let bare = watch_support::REC1.strip_prefix("@1=").unwrap();
+    let line = seat_key_line(bare, 1, 'P');
+    for (own, held) in [(bare, watch_support::REC1), (&line, &line)] {
+        let (mut node, sc) = connected(TIP.blocks);
+        let api = Recorder::default();
+        let plate0 = PLATE0.replace(' ', "\n");
+        let mut m = scanned(&node, &[CARD, &plate0, own, SC0, SC1]);
+        check(&mut m, &mut node, &sc, &api);
+        assert_eq!(m.step5(&node).state, Step5State::Checked);
+        let codes = m.restored_page(&node).unwrap().codes;
+        assert_eq!(codes.len(), 7, "{held}");
+        assert_eq!(codes[6].label, "Key plate P");
+        assert_eq!(codes[6].string, held);
+
+        let strings: Vec<&str> = codes.iter().map(|c| c.string.as_str()).collect();
+        let mut m = RestoreModel::new();
+        let mut last = String::new();
+        for s in &strings {
+            last = accepted(m.scan_public_records(&node, s));
+        }
+        assert!(last.contains("Read 7 of 7 codes."), "{last}");
+        assert!(m.auto_check_due());
+        check(&mut m, &mut node, &sc, &api);
+        assert_eq!(m.step5(&node).state, Step5State::Checked);
+    }
+}
+
+/// RS-01's two forms; "; in the brackets leave out the m/" follows "and then
+/// the key" (review r2 of the plan, M-2).
+fn own_key_text(seat: u8, fingerprint_sentence: bool) -> String {
+    let sentence = if fingerprint_sentence {
+        "This Refugium plate holds no fingerprint for that seat, so first enter a seat check in step 4, from the kit notes or from another member of this Refugium: without one, a wrong seed or passphrase would go unnoticed. "
+    } else {
+        ""
+    };
+    format!(
+        "The key for seat @{seat} is still missing. If its key plate is here, scan it or type it in step 3. If it is the key of the person whose kit this is, it is not on the kit's plates: it is in the “seat key:” line of that person's page or kit notes. Without that line, get the key from that person's signing device: choose export, public key, at the path m/270028'/1'/{seat}', and enter it as [fingerprint/path] and then the key; in the brackets leave out the m/. {sentence}Never type a seed plate here: its title begins with SEED."
+    )
+}
+
+/// P-C03: RS-01 shows when exactly one needed seat has no key.
+#[test]
+fn restore_own_key_help() {
+    let card = family_card();
+    let help = |card: &str, plates: &[String], checks: &[&str]| {
+        let plates: Vec<&str> = plates.iter().map(String::as_str).collect();
+        model(card, &plates, checks).own_key_help()
+    };
+    let seven = family_plates(&[]);
+    assert_eq!(help(&card, &seven, &[]), Some(own_key_text(2, false)));
+    assert_eq!(
+        help(&card, &seven, family_checks()),
+        Some(own_key_text(2, false))
+    );
+    // A card without fingerprints asks for a seat check until one is entered.
+    let nofp = family::NOFP_CARD.join("\n");
+    let records: Vec<String> = (0..8)
+        .filter(|&i| i != 2)
+        .map(|i| family_record(i).to_owned())
+        .collect();
+    assert_eq!(help(&nofp, &records, &[]), Some(own_key_text(2, true)));
+    assert_eq!(
+        help(&nofp, &records, &family::NOFP_CHECKS[..1]),
+        Some(own_key_text(2, false))
+    );
+
+    assert_eq!(help("", &seven, &[]), None, "no card");
+    assert_eq!(help(&card, &[], &[]), None, "no key");
+    assert_eq!(help(&card, &seven[1..], &[]), None, "six keys");
+    let with = |own: &str| {
+        let mut v = seven.clone();
+        v.push(own.to_owned());
+        v
+    };
+    let plate = format!("@2={}", family::LINES[2]);
+    assert_eq!(help(&card, &with(&plate), &[]), None, "all eight");
+    assert_eq!(help(&card, &with(bob()), &[]), None, "the record typed");
+    let line = seat_key_line(bob(), 2, 'F');
+    assert_eq!(help(&card, &with(&line), &[]), None, "seat key line");
+    let first = plate.split(' ').next().unwrap();
+    assert_eq!(help(&card, &with(first), &[]), None, "a plate read in part");
+    let mut m = model(&card, &[], &[]);
+    for entry in with("nonsense") {
+        let i = m.add_plate();
+        let _ = m.edit_plate(i, &entry);
+    }
+    assert!(m.first_refusal().is_some());
+    assert_eq!(m.own_key_help(), None, "a refused entry");
+}
+
+/// `record` with its key under the version bytes `version`.
+fn reversioned(record: &str, version: [u8; 4]) -> String {
+    use miniscript::bitcoin::base58;
+    let (origin, key) = record.split_once(']').unwrap();
+    let mut data = base58::decode_check(key).unwrap();
+    data[..4].copy_from_slice(&version);
+    format!("{origin}]{}", base58::encode_check(&data))
+}
+
+/// RS-02's reason for a key of the main network.
+const MAIN_NETWORK: &str = "it is a key for Bitcoin's main network, and this Refugium is on a test network: set the signing device to its test network and export the key again; it then begins with tpub";
+
+/// A key of Bitcoin's main network is refused where it is entered, in a key
+/// plate field and in the scan window, Paste or Import.
+#[test]
+fn restore_device_key_main_network() {
+    let (node, _sc) = connected(TIP.blocks);
+    let xpub = reversioned(bob(), [0x04, 0x88, 0xB2, 0x1E]);
+    assert!(xpub.contains("]xpub"), "{xpub}");
+    for own in [
+        xpub.clone(),
+        format!("@2={xpub}"),
+        xpub.replace(']', "] "),
+        xpub.replace(']', "]\n"),
+    ] {
+        let m = model(&family_card(), &[&own], &[]);
+        assert_eq!(
+            m.plate_refusal(0),
+            Some(device_refusal("Entry 1", MAIN_NETWORK)),
+            "{own}"
+        );
+        assert!(m.plate_values().is_empty(), "{own}");
+        let mut m = family_scanned(&node, family_checks());
+        assert_eq!(
+            m.scan_public_records(&node, &own),
+            Err(device_refusal("One line", MAIN_NETWORK)),
+            "{own}"
+        );
+        assert!(record_values(&m).is_empty(), "{own}");
+        assert!(!m.auto_check_due(), "{own}");
+    }
+    // The wallet-specific forms of the main network keep their own reason.
+    for (prefix, version) in [
+        ("ypub", [0x04, 0x9D, 0x7C, 0xB2]),
+        ("zpub", [0x04, 0xB2, 0x47, 0x46]),
+        ("Ypub", [0x02, 0x95, 0xB4, 0x3F]),
+        ("Zpub", [0x02, 0xAA, 0x7E, 0xD3]),
+    ] {
+        let why = format!(
+            "it is in a wallet-specific form ({prefix}...); export it from your signer as a plain `xpub` or `tpub` key record"
+        );
+        let plain = reversioned(bob(), version);
+        assert!(plain.contains(&format!("]{prefix}")), "{plain}");
+        for own in [plain.clone(), plain.replace(']', "] ")] {
+            let m = model("", &[&own], &[]);
+            assert_eq!(
+                m.plate_refusal(0),
+                Some(device_refusal("Entry 1", &why)),
+                "{own}"
+            );
+        }
+    }
+}
+
+/// A space or a line break between `]` and the key is no fault: the key is
+/// taken, typed and scanned, and passes Check.
+#[test]
+fn restore_device_key_space() {
+    let (node, _sc) = connected(TIP.blocks);
+    let b = bob();
+    for gap in [" ", "\n", " \r\n "] {
+        for own in [
+            b.replace(']', &format!("]{gap}")),
+            format!("@2={b}").replace(']', &format!("]{gap}")),
+        ] {
+            let plates = family_plates(std::slice::from_ref(&own));
+            let (state, text) = checked(&family_card(), &plates, family_checks());
+            assert_eq!(state, Step5State::Checked, "{own:?}: {text}");
+
+            let mut m = family_scanned(&node, family_checks());
+            let got = accepted(m.scan_public_records(&node, &own));
+            assert!(got.contains("1 added"), "{own:?}: {got}");
+            assert!(m.auto_check_due(), "{own:?}: {got}");
+            // The field it fills holds the key with nothing after `]`.
+            let held = format!("]{}", b.split_once(']').unwrap().1);
+            assert!(
+                m.plates().iter().any(|p| p.text().ends_with(&held)),
+                "{own:?}"
+            );
+            let (mut node, sc) = connected(TIP.blocks);
+            check(&mut m, &mut node, &sc, &Recorder::default());
+            assert_eq!(m.step5(&node).state, Step5State::Checked, "{own:?}");
+        }
+    }
+    // Brackets with no key after them are still refused.
+    let origin = format!("{}]", b.split_once(']').unwrap().0);
+    let mut m = family_scanned(&node, &[]);
+    let batch = format!("{origin}\n{}", family_checks()[2]);
+    assert!(m.scan_public_records(&node, &batch).is_err());
+}
+
+/// One key is one entry, whatever parent fingerprint is written beside it.
+#[test]
+fn restore_device_key_same_key() {
+    use miniscript::bitcoin::base58;
+    let (node, _sc) = connected(TIP.blocks);
+    let (origin, key) = bob().split_once(']').unwrap();
+    let mut data = base58::decode_check(key).unwrap();
+    data[5..9].copy_from_slice(&[0; 4]);
+    let other = format!("{origin}]{}", base58::encode_check(&data));
+    assert_ne!(other, bob());
+
+    // After its plate, and after its `seat key:` line.
+    for first in [family_scan_plate(2), seat_key_line(bob(), 2, 'F')] {
+        let mut m = family_scanned(&node, &[]);
+        accepted(m.scan_public_records(&node, &first));
+        let got = accepted(m.scan_public_records(&node, &other));
+        assert!(got.contains("0 added · 1 already entered"), "{got}");
+        assert_eq!(m.plate_values().len(), 8);
+    }
+    // Before them: the plate takes its place.
+    let mut m = family_scanned(&node, &[]);
+    accepted(m.scan_public_records(&node, &other));
+    let got = accepted(m.scan_public_records(&node, bob()));
+    assert!(got.contains("0 added · 1 already entered"), "{got}");
+    accepted(m.scan_public_records(&node, &family_scan_plate(2)));
+    assert_eq!(m.plate_values().len(), 8);
+    assert!(record_values(&m).is_empty(), "{:?}", m.plate_values());
+}
+
+/// Every chain a session can have is a test network: a key of the main network
+/// is refused on that ground. A main network session turns this red.
+#[test]
+fn restore_session_networks_are_test() {
+    let source = include_str!("../../refugium-node/src/node.rs");
+    let chains: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("chain: \"")?.strip_suffix("\","))
+        .collect();
+    assert_eq!(chains, ["testnet4", "signet", "regtest"]);
+    for network in [Network::signet(), Network::testnet4()] {
+        assert_ne!(restore::mr_network(network), MrNetwork::Main);
+    }
 }

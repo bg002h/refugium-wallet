@@ -45,3 +45,24 @@ pub const LINES: [&str; 30] = [
     "@7=[8024c60f/270028'/1'/7']tpubDCBT9Zz8pY3fgwwfxtz7uNG7vHpQJBwd4LwmLjt1JmvzUqqT555L4YMJedpY9DxDPAkmV28mSN6MNH9gY8bQj7cxQzCuD6WfKGzMxWFsiPB",
     "card digest: 6fcdb7f8d5f32c31",
 ];
+
+/// The same family's card minted without fingerprints (the create command above
+/// with `--no-fingerprints`), from the probe of kits chain C's review r1. T-36
+/// checks that `mr verify` accepts it with the family's records.
+pub const NOFP_CARD: [&str; 3] = [
+    "mr1lhr99pqqz3p9z7g65xyq865ter2scsqxyxgrzvghjx4p3sqcgvs5cuylj99xckvyq028qmjg8f0",
+    "mr1lhr99pq06hkvsyppqqxpxpgnxjakqqn88szpssqrqnp5zy2pc5n32fnf0dsqyckyl3hur7lwvwv",
+    "mr1lhr99pqh8szrqsqrqnp5yg2qu2yu2gu2vu23jnxjawqqq8llaxd9umqqfnncqqn6s2sffm7z20t",
+];
+
+/// That card's eight seat checks, seats @0 to @7.
+pub const NOFP_CHECKS: [&str; 8] = [
+    "97e96af5bf61d688:@0=sc:6af4-ed32-8673-6534-8446-345d-0ccd-88d0",
+    "97e96af5bf61d688:@1=sc:7084-5109-5688-a617-6f01-b173-b371-3e7e",
+    "97e96af5bf61d688:@2=sc:af26-4214-cf4b-9d67-1015-8821-515c-5373",
+    "97e96af5bf61d688:@3=sc:327c-6636-f915-3399-63b9-d0a0-3902-ca0c",
+    "97e96af5bf61d688:@4=sc:28fd-1f60-9dae-c480-ca4c-17a4-e544-49ad",
+    "97e96af5bf61d688:@5=sc:e565-d57b-faad-de0e-f5ad-9142-4378-b636",
+    "97e96af5bf61d688:@6=sc:1e85-1ddd-9278-bdcf-e698-eaf7-f3ff-42df",
+    "97e96af5bf61d688:@7=sc:2295-b620-5009-65bb-b73f-a766-f348-07c1",
+];

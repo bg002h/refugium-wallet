@@ -114,7 +114,10 @@ pub fn run_walk_address(
         digest,
     } = call;
     let mut job = JobRun::new(&ticket, core, clock);
-    let result = match steps(&inputs, (k, e), &name, &mut job, api, export) {
+    let ready = crate::restore::check::prepared(inputs, crate::restore::session_network())
+        .map_err(Halt::Line);
+    let result = match ready.and_then(|inputs| steps(&inputs, (k, e), &name, &mut job, api, export))
+    {
         Ok(a) => Some(Ok(a)),
         Err(Halt::Line(l)) => Some(Err(l)),
         Err(Halt::Reply) => None,

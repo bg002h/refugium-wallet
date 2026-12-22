@@ -5713,17 +5713,74 @@ Then:
   card digest is 16 characters, 0 to 9 and a to f, as your kit notes print it after
   'card digest'." (mr's kit-note line, `crates/mr-codec/src/kits.rs:3806`). Either
   case is fine: `api::verify` lower-cases it (API spec MD-13 (a)).
-- A plate must begin `mk1` (either case), or `@`, a seat number, `=` and `mk1`. An
-  entry that begins `[`, or `@`, a seat number, `=` and `[`, is refused with: "Entry
-  <n> is a key record, not an mk1 plate: mr's export and address take mk1 plates
-  only. Type the mk1 strings engraved on the same key plate in its place. Without that
-  plate, your kit notes print, for each seat, a `kit mk1 plate for seat @<i>` line with
-  the `mk encode` command that makes it offline." (`api::export`
-  refuses every record: "record <n>: `export` takes mk1 plates as keys; a
-  `[fingerprint/path]xpub` record is a key only in `create`, `upgrade` and `verify` …",
-  `crates/mr-codec/src/error.rs:2043-2047` at the pin 3815bb4e.) Any other entry: "Entry <n> is not an mk1
-  plate (it begins mk1)." A plate is passed as typed; mr seats unbound plates itself
-  and prints which plate fills which seat ("plate 1 → seat @0").
+- A plate must begin `mk1` (either case), or `@`, a seat number, `=` and `mk1`, or
+  be a key from a signing device: `[fingerprint/path]` and then the key, with or
+  without `@`, a seat number and `=` in front (kits slice 1, spec §11). Such a
+  value is accepted when `mr_codec::plates::parse_record` reads it; the key is
+  kept as typed, upper and lower case, and a hardened step is written `'` or `h`
+  (the parser refuses `H`). `mr_codec::api::record_plates` turns it into the `mk1`
+  codes of its seat for this card, and refuses at Check a record that fits no
+  seat, in its own words. `mr address`, `member --for-spend` and `export` still
+  take `mk1` codes only, which is why Restore converts. Any other entry: "Entry
+  <n> is not a key: a key plate begins with mk1, the line from the kit notes with
+  seat key:, and a key from a signing device with [." A plate is passed as typed;
+  mr seats unbound plates itself and prints which plate fills which seat ("plate 1
+  → seat @0").
+- A key from a signing device that does not read gets RS-02: "<Entry <n> / One
+  line> is a key from a signing device, but it does not read: <reason>. Enter it as
+  [fingerprint/path] and then the key, with nothing after it." It is for a value
+  that, after an optional `@<i>=`, begins with `[`, or with `xpub`, `tpub` or one
+  of the forms Create refuses (`SLIP132`, for example `Vpub`): a device that shows
+  the key alone gives the second kind. "Entry <n>" is a field of step 3; "One
+  line" is the scan window, Paste and Import, where nothing of the batch is then
+  kept. `<reason>` is, first match first: a key that starts like one of `SLIP132`:
+  "it is in a wallet-specific form (<four letters>...); export it from your signer
+  as a plain `xpub` or `tpub` key record"; no `[`: "the fingerprint and path in
+  front of the key are missing"; the parser's reason begins `the record's xpub is
+  at depth`: "the path in front of the key is missing or is not this key's path:
+  compare it with the signing device"; `the record's path has no hardened step`:
+  "the `'` signs in the path in front of the key are missing: write them as the
+  signing device shows them"; `the brackets begin with an origin path`: "the
+  fingerprint in front of the path is missing: write the 8 characters the signing
+  device shows, then `/`, then the path"; ``the path begins with `m/` ``: "the path
+  begins with `m`: leave out the `m` and the `/` after it"; any other: the
+  parser's own, without `key <n>: ` and without "not a `[fingerprint/path]xpub`
+  record: ".
+- The scan window, Paste and Import take the same line by the same rule. It counts
+  as a `seat key:` line of its seat does: for "Still needed", for the automatic
+  Check and for the wallet restore page. Its label is `Public key`, and ` · seat
+  @<i>` follows when the `@<i>=` in front or the card names the seat. Before the
+  card is read it is kept without a seat. A record that fits no seat gets RS-06:
+  "A key from a signing device fits no seat of this Refugium plate: it comes from
+  another seed, passphrase, path or Refugium. Nothing was added. If step 3 already
+  holds it, empty that field before you scan again."; one that does not fit the
+  seat marked in front of it: "A key from a signing device does not fit seat @<j>,
+  the seat marked in front of it: enter it without @<j>=." with the same two
+  sentences after it. The same record again is already entered, and so is a record
+  after the `seat key:` line, or a complete `mk1` plate, of its key; a `seat key:`
+  line or an `mk1` plate of the same key takes the record's place; another key for
+  the same seat gets the conflicting-keys text. On the wallet restore page such a
+  seat has one code, `Key plate <letter>`, holding `@<i>=` and the record; for a
+  `seat key:` line it holds the line.
+- An unknown line in the scan window: "Unrecognized public record. Scan an mr1,
+  mk1, card digest, public seat-key line, mint-issued seat check or a key from a
+  signing device."
+- RS-01 stands in the scan panel, under its button and outside the part the button
+  opens, on steps 2 to 5. It shows only when the card is read, no entry of steps 2
+  to 4 is refused, and exactly one needed seat (used by a wallet of the card, its
+  key not on the card) has no key: no plate (one read in part counts), no `seat
+  key:` line and no key from a signing device. "The key for seat @<i> is still
+  missing. If its key plate is here, scan it or type it in step 3. If it is the key
+  of the person whose kit this is, it is not on the kit's plates: it is in the
+  “seat key:” line of that person's page or kit notes. Without that line, get the
+  key from that person's signing device: choose export, public key, at the path
+  <path of the missing seat, as mr prints it>, and enter it as [fingerprint/path]
+  and then the key; in the brackets leave out the m/. Never type a seed plate here:
+  its title begins with SEED." Before the last sentence, only while the card
+  declares no fingerprint (or `00000000`) for that seat and step 4 holds no seat
+  check: "This Refugium plate holds no fingerprint for that seat, so first enter a
+  seat check in step 4, from the kit notes or from another member of this
+  Refugium: without one, a wrong seed or passphrase would go unnoticed."
 - On Restore's screens, §4.1.1's legend lines for `--keys` and `--seeds` read
   instead: "`--keys` is the field Key plate." and "`--seeds`: Refugium never takes a
   seed on this computer (D13); give the seat's mk1 plate instead."
@@ -5758,7 +5815,7 @@ state:
 | `api::verify` | `api::export` | State | Text above the panels | Continue |
 |---|---|---|---|---|
 | code 0, stdout's last line is exactly `verify: passed` (`crates/mr-cli/src/verify.rs:985`) | code 0, at least one descriptor | **Checked** | "mr checked the card, the plates and every seat." | enabled: "Watch this setup" (row E5), unless the set id is not the session's setup (row E29) |
-| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks from your kit notes (step 4) and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
+| code 0, stdout's last line begins `verify: passed, but ` (`crates/mr-cli/src/verify.rs:982`, `1215`, `1219`) | code 0, at least one descriptor | **Checked, not every seat tied** (amber) | "mr checked the card and the plates, but nothing ties every seat's key to this wallet: mr's line below says which and why. You can watch this setup, but Receive can refuse to give an address until the seat checks are added. Before anyone deposits, add the seat checks (step 4), from the kit notes or from another member of this Refugium, and check again." [D24-E8] | enabled: "Watch this setup" (MD23-10; row E5), unless the set id is not the session's setup (row E29) |
 | code 0 | code 0 and no descriptor | **Nothing to watch** | "mr found nothing to watch for this card and these keys." | disabled |
 | code 0 | code 1 or 2 | §4.1.1's refusal or usage state, for export | as §4.1.1 | disabled |
 | code 1 or 2 | not run | §4.1.1's refusal or usage state, for verify | as §4.1.1 | disabled |
@@ -6059,7 +6116,7 @@ default scan reaches "e_hi at this tip and horizon", as its `epochs` line says).
 | 2 | pastes an mk1 plate or a seat check into Card strings | refusal | "Line <n> is not a card string …" |
 | 2 | leaves Card digest empty | default | allowed: `digest` unset; mr then does not prove the engraving |
 | 2 | types the set id into Card digest | refusal | mr's "<d> is this card's set id, not its digest: give it with `--set-id`" (`crates/mr-cli/src/verify.rs:705`) and the `--set-id` legend |
-| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal | verify refuses the missing seat, and export does not run (mr's text names where that plate is: another kit, or the extra plate); a key record typed instead is refused at entry ("What each field accepts"): the holder makes the plate offline from the kit notes' `mk encode` line, or gets it from the kit that holds it |
+| 3 | has only their own kit, which holds no mk1 plate for their own seat | refusal | verify refuses the missing seat, and export does not run (mr's text names where that plate is: another kit, or the extra plate); the holder enters the key of their signing device as `[fingerprint/path]` and the key, or the kit notes' `seat key:` line (RS-01, "What each field accepts") |
 | 3 | types the plates in another order, unbound | default | mr seats them by path ("plate 2 → seat @0") |
 | 3 | types a plate of another wallet | refusal | with a seat check, mr refuses the key; without one, mr's verify last line says the seat is only filled (amber state) |
 | 4 | gives no seat check | warning | "Checked, not every seat tied" |

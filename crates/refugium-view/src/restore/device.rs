@@ -770,6 +770,7 @@ impl RestoreModel {
         let time = u32::try_from(tip.mediantime)
             .map_err(|_| refugium_words::restore::THE_TIP_IS_OUT_OF_RANGE_5.to_owned())?;
         let build = move || {
+            let inputs = super::check::prepared(inputs, super::session_network())?;
             let req = MemberRequest {
                 card: inputs.card.clone(),
                 epoch,

@@ -20,6 +20,9 @@ mod dashboard_contrast;
 mod design_rules;
 mod dialog_enter;
 mod exit_codes;
+#[allow(dead_code)]
+#[path = "../../refugium-view/tests/support/family.rs"]
+mod family;
 mod field_length;
 mod fonts;
 mod grid_behaviour;
