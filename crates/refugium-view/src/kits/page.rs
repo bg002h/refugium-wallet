@@ -294,8 +294,7 @@ fn member(
             height: u32::try_from(tip.blocks).unwrap_or(0),
             time: u32::try_from(tip.mediantime).unwrap_or(0),
             accept_tip: false,
-        }
-        .into(),
+        },
         guards: GuardRequest {
             min_lead: crate::epoch::LEAD_DAYS,
             ..GuardRequest::default()
@@ -610,24 +609,22 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
     .unwrap_or_default()
 }
 
-/// The block of one person in `mr`'s kit notes, unchanged.
+/// The blocks of one person in `mr`'s kit notes, unchanged: a name with two parts has two.
 fn kit_block(records: &[Record], name: &str) -> Option<String> {
     let form = people::same_form(name);
     for notes in super::text_of(records, KIND_KIT_NOTES) {
         let mut block: Vec<&str> = Vec::new();
+        let mut inside = false;
         for line in notes.lines() {
-            if block.is_empty() {
-                let head = line
+            if !line.is_empty() && !line.starts_with(char::is_whitespace) {
+                inside = line
                     .strip_prefix("kit ")
                     .and_then(|r| r.strip_suffix("):"))
-                    .and_then(|r| r.rsplit_once(" ("));
-                if head.is_some_and(|(n, _)| people::same_form(n) == form) {
-                    block.push(line);
-                }
-            } else if line.is_empty() || line.starts_with(char::is_whitespace) {
+                    .and_then(|r| r.rsplit_once(" ("))
+                    .is_some_and(|(n, _)| people::same_form(n) == form);
+            }
+            if inside {
                 block.push(line);
-            } else {
-                break;
             }
         }
         while block.last().is_some_and(|l| l.trim().is_empty()) {
@@ -792,7 +789,7 @@ fn spend_parts(
                     },
                 )
                 .replace("<e>", &e.to_string())
-                .replace("<title>", &title)
+                .replace("<shown>", &title)
                 .replace("<day>", day)
                 .replace("<w>", &name(k));
             out.push((head, text(k, e, MemberForm::Policy)?.stdout().to_string()));

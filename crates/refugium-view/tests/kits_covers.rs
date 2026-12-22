@@ -340,6 +340,12 @@ fn heir_seed_unlocked() {
         };
         let p = page(&records, &model, name, 331_300);
         assert_eq!(text(&p), golden);
+        if name == "Bob" {
+            // Behind the page: both kit blocks mr's notes give this name.
+            for part in ["co-signer", "heir"] {
+                assert!(p.html.contains(&format!("kit Bob ({part}):")), "{part}");
+            }
+        }
         let secret = para(&p, "PLATES 1 (SEED ");
         assert!(secret.contains("1b (SEED "), "{secret}");
         assert!(para(&p, "TO SPEND").contains("1b"));

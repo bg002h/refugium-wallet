@@ -10,6 +10,13 @@ use super::paths::{self, Kind, Spend};
 use super::people::Person;
 use super::record::Role;
 
+// Pieces put into the sentences of `refugium_words::kits_page`, or looked for in them.
+const OR_WITH: &str = ", or with ";
+const ALONE: &str = "alone";
+const PLATE_ONE: &str = "plate 1";
+const BAG: &str = "bag";
+const KIT: &str = "kit";
+
 /// One path as a line says it: the path of the epoch in use, its lock, and the months.
 #[derive(Clone, Debug)]
 pub(super) struct Way {
@@ -327,7 +334,7 @@ fn own_line(
             (Some(count_word(k)), and_list(&union))
         } else {
             let sets: Vec<String> = others.iter().map(|o| and_list(o)).collect();
-            (None, sets.join(words::OR_WITH))
+            (None, sets.join(OR_WITH))
         })
     };
 
@@ -349,7 +356,7 @@ fn own_line(
             words::CV_04
         };
         let who = match together {
-            None => words::ALONE.to_owned(),
+            None => ALONE.to_owned(),
             Some((k, names)) => {
                 let names = match k {
                     Some(k) => format!("{k} of {names}"),
@@ -359,7 +366,7 @@ fn own_line(
             }
         };
         template
-            .replace(words::ALONE, &who)
+            .replace(ALONE, &who)
             .replace("<lock>", &lock_text(way, true))
             .replace("<w>", name)
     };
@@ -596,11 +603,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     let lines: Vec<&Line> = said.now.iter().chain(&said.later).collect();
     let any_today = said.now.iter().any(|l| l.today);
 
-    let plate = if several {
-        words::ANY_PLATE
-    } else {
-        words::PLATE_ONE
-    };
+    let plate = if several { words::ANY_PLATE } else { PLATE_ONE };
     let held: Vec<String> = facts
         .wallets
         .iter()
@@ -784,7 +787,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     };
     let check = words::CHECK_EVERY
         .replace("<owner>", &owner)
-        .replace("<thing>", if in_open { words::KIT } else { words::BAG })
+        .replace("<thing>", if in_open { KIT } else { BAG })
         .replace(
             "<ask>",
             &if ask.is_empty() {
@@ -840,7 +843,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             let (what, at) = if several {
                 (words::ALL_PLATES, words::WHERE_THEM)
             } else {
-                (words::PLATE_ONE, words::WHERE_IT)
+                (PLATE_ONE, words::WHERE_IT)
             };
             out.push(
                 template
@@ -887,7 +890,7 @@ fn last_lines(owner: &str, seeds: &[super::people::Seed], brought: &BTreeSet<u8>
     let kit = numbered(false);
     let ask = || match kit.as_slice() {
         [one] if one == "1" => words::ASK_ONE.to_owned(),
-        [one] => words::ASK_ONE.replace(words::PLATE_ONE, &format!("plate {one}")),
+        [one] => words::ASK_ONE.replace(PLATE_ONE, &format!("plate {one}")),
         many => words::ASK_MANY.replace("<list>", &and_list(many)),
     };
     let out = match (kit.is_empty(), with.as_slice()) {

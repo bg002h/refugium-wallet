@@ -7,18 +7,14 @@ pub const CV_01: &str = "Spend from <w> alone.";
 pub const CV_02: &str = "Spend from <w> together with <k> of <names>.";
 /// CV-02 when k is the whole list.
 pub const CV_02_ALL: &str = "Spend from <w> together with <names>.";
-/// CV-03: the sets joined by [`OR_WITH`].
+/// CV-03, the sets joined.
 pub const CV_03: &str = "Spend from <w> together with <sets>.";
-/// Between the sets of CV-03.
-pub const OR_WITH: &str = ", or with ";
 /// CV-04 and, with "together with" for "alone", CV-06.
 pub const CV_04: &str = "Spend from <w> alone <lock>.";
 /// CV-05 and, with "together with" for "alone", CV-06.
 pub const CV_05: &str = "Spend from <w>, alone, <lock>.";
 /// What CV-06 puts in place of "alone".
 pub const TOGETHER: &str = "together with <names>";
-/// "alone" as CV-04 and CV-05 say it.
-pub const ALONE: &str = "alone";
 /// CV-07.
 pub const CV_07: &str = "You cannot spend alone.";
 /// CV-07a.
@@ -89,8 +85,6 @@ pub const CV_10: &str = "Plate <n> is not enough. This seed also needs a passphr
 pub const CV_11: &str = "<owner> arranged to give it to you separately.";
 /// The cards.
 pub const THE_CARDS: &str = "THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.";
-/// "plate 1" of a person with one seed.
-pub const PLATE_ONE: &str = "plate 1";
 /// What "plate 1" reads with several.
 pub const ANY_PLATE: &str = "any of your seed plates";
 /// Looking.
@@ -179,17 +173,13 @@ pub const STEP_SEVEN_REST: &str =
     "7. Sums that have not rested long enough stay where they are. Come back for them.";
 /// Every wallet.
 pub const CHECK_EVERY: &str = "CHECK EVERY WALLET, EVEN IF ONE IS EMPTY. If all are empty, <owner> may have made you a newer kit. Look for a <thing> with a later date<ask>.";
-/// A bag.
-pub const BAG: &str = "bag";
-/// A kit.
-pub const KIT: &str = "kit";
 /// Added to [`CHECK_EVERY`] when names are left.
 pub const AND_ASK: &str = ", and ask <names>";
 /// CV-20.
 pub const CV_20: &str = "This Refugium was opened without its notes, so this page has none behind it. Recover with Refugium Wallet.";
 
 /// CV-21's start.
-pub const CV_21: &str = "Before your signing device can sign for <w>, it must know that wallet. This policy is for money of epoch <e> (Refugium Wallet shows it as <title>), printed on <day>. Money that came in after that day may need a newer policy: if the device refuses to sign, get the policy for that money with the program mr<behind><ask>. Put this policy into the device:";
+pub const CV_21: &str = "Before your signing device can sign for <w>, it must know that wallet. This policy is for money of epoch <e> (Refugium Wallet shows it as <shown>), printed on <day>. Money that came in after that day may need a newer policy: if the device refuses to sign, get the policy for that money with the program mr<behind><ask>. Put this policy into the device:";
 /// CV-21's part about the notes, left out with CV-20.
 pub const AS_NOTES_SAY: &str = ", as the notes behind this page say";
 /// CV-21's last part, left out with no other co-signer.
