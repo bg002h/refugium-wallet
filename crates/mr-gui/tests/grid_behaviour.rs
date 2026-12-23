@@ -939,6 +939,220 @@ fn grid_hover_card_above_in_last_row() {
     );
 }
 
+/// One wheel notch down (or up) at the window's right edge, where no control takes it.
+fn wheel(app: &AppWindow, at: slint::LogicalPosition, delta_y: f32) {
+    app.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: at,
+        delta_x: 0.0,
+        delta_y,
+    });
+    ms(1000);
+    pump_until(app, "the wheel", |_| true);
+    pump_until(app, "the scroll's handlers", |_| true);
+}
+
+fn four_rows(app: &AppWindow) {
+    synth(
+        app,
+        &[
+            &[Syn("Row 1", 0.0, 190.0, 0)],
+            &[Syn("Row 2", 0.0, 190.0, 0)],
+            &[Syn("Row 3", 0.0, 190.0, 0)],
+            &[Syn("Row 4", 0.0, 190.0, 0)],
+        ],
+    );
+}
+
+/// The last row's card stands 12 px over its cell and is centred on it.
+fn assert_over(app: &AppWindow, name: &str, when: &str) {
+    let c = card(app).unwrap_or_else(|| panic!("no card {when}"));
+    let cell = cell_named(app, name);
+    let p = cell.absolute_position();
+    assert!(
+        (c.y + c.h - (p.y - 12.0)).abs() < 0.6,
+        "{when}: the card's bottom {} is not 12 px over the cell's top {}",
+        c.y + c.h,
+        p.y
+    );
+    assert!(
+        (c.x + c.w / 2.0 - (p.x + 62.0)).abs() < 0.6,
+        "{when}: the card {} is not centred on the cell {}",
+        c.x,
+        p.x
+    );
+}
+
+/// GR-8.2: a focus that scrolls the page to its cell puts the card on the cell's new place, and a
+/// card opened by the pointer keeps its place on its cell while the page scrolls.
+#[test]
+fn grid_hover_card_follows_its_cell_when_the_page_scrolls() {
+    let app = dashboard_at(1440.0);
+    four_rows(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 600.0));
+    pump_until(&app, "a short window", |_| true);
+    let edge = slint::LogicalPosition::new(1435.0, 300.0);
+    // The keyboard focus moving to the last row scrolls the page to it (a cell out of the window
+    // is not found at all).
+    assert!(
+        !cells(&app).iter().any(|c| c.0 == "Row 4"),
+        "the last row starts below the window"
+    );
+    let g = app.global::<GridBridge>();
+    g.set_focus_k(3);
+    g.set_focus_e(0);
+    ms(500);
+    pump_until(&app, "the focus", |_| true);
+    pump_until(&app, "the focus's handlers", |_| true);
+    assert_over(&app, "Row 4", "after the focus scrolled to it");
+    // The holder's own wheel takes the focus from the cell (H-13), so that card closes.
+    wheel(&app, edge, 60.0);
+    assert!(card(&app).is_none(), "the focus left: no card");
+    // By pointer: the card opens, then the page scrolls under it.
+    let cell = cell_named(&app, "Row 4");
+    point_at(&app, centre(&cell));
+    assert_over(&app, "Row 4", "pointer, at rest");
+    let before = cell.absolute_position().y;
+    // The pointer stays on the cell: 30 px of scroll is less than half its height.
+    wheel(&app, centre(&cell), -30.0);
+    let after = cell_named(&app, "Row 4").absolute_position().y;
+    assert!((after - before).abs() > 10.0, "the page scrolled");
+    assert_over(&app, "Row 4", "pointer, scrolled");
+}
+
+/// The point of the card `c`: the one whose box touches the card's top or bottom edge.
+fn point_of(app: &AppWindow, c: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
+    ElementHandle::find_by_element_id(app, "Callout::point")
+        .map(|e| {
+            let (p, s) = (e.absolute_position(), e.size());
+            (p.x, p.y, s.width, s.height)
+        })
+        .find(|p| {
+            p.0 >= c.0 - 0.5
+                && p.0 + p.2 <= c.0 + c.2 + 0.5
+                && ((p.1 - (c.1 + c.3 - 1.0)).abs() < 0.6 || (p.1 + p.3 - (c.1 + 1.0)).abs() < 0.6)
+        })
+        .expect("the card's point")
+}
+
+/// GR-8.2: the point aims at the cell's centre, on the card's side towards the cell, in the first
+/// and last column, at 1440, 1100 and 960 px; near a card's end it stops before the rounded corner.
+#[test]
+fn grid_hover_card_point_aims_at_its_cell() {
+    let app = dashboard_at(1440.0);
+    for width in [1440.0, 1100.0, 960.0] {
+        resize(&app, width);
+        ms(500);
+        pump_until(&app, "the track's width", |_| true);
+        // The last column in view: left of the row's right-edge marker, which covers 104 px.
+        let last_x = app.global::<GridBridge>().get_track_w() - 124.0 - 104.0;
+        synth(
+            &app,
+            &[
+                &[
+                    Syn("Top first", 0.0, 190.0, 0),
+                    Syn("Top last", last_x, 190.0, 0),
+                ],
+                &[
+                    Syn("Bottom first", 0.0, 190.0, 0),
+                    Syn("Bottom last", last_x, 190.0, 0),
+                ],
+            ],
+        );
+        for name in ["Top first", "Top last", "Bottom first", "Bottom last"] {
+            away(&app);
+            ms(500);
+            let cell = cell_named(&app, name);
+            point_at(&app, centre(&cell));
+            let c = card(&app).unwrap_or_else(|| panic!("no card on {name} at {width}"));
+            let p = point_of(&app, (c.x, c.y, c.w, c.h));
+            let aim = cell.absolute_position().x + 62.0;
+            assert!(
+                (p.0 + p.2 / 2.0 - aim).abs() < 0.6,
+                "{name} at {width}: the point is at {}, the cell's centre at {aim}",
+                p.0 + p.2 / 2.0
+            );
+            let below = c.y > cell.absolute_position().y;
+            assert_eq!(below, name.starts_with("Top"), "{name}: side");
+            let edge = if below { p.1 + p.3 - 1.0 } else { p.1 + 1.0 };
+            let want = if below { c.y } else { c.y + c.h };
+            assert!(
+                (edge - want).abs() < 0.6,
+                "{name} at {width}: the point is on the wrong edge"
+            );
+        }
+    }
+    // A centre 4 px inside the card's end: the point stops clear of the 14 px corner.
+    away(&app);
+    ms(500);
+    point_at(&app, centre(&cell_named(&app, "Top first")));
+    let panel = ElementHandle::find_by_element_type_name(&app, "GridPanel")
+        .next()
+        .expect("the panel")
+        .absolute_position()
+        .x;
+    // The cell's centre (its left edge plus 62 px) 4 px inside the panel.
+    app.global::<mr_gui::ui::GridCard>()
+        .set_cx(panel + 4.0 - 62.0);
+    pump_until(&app, "the edge", |_| true);
+    let c = card(&app).expect("the card");
+    assert!((c.x - panel).abs() < 0.6, "the card stays inside the panel");
+    let p = point_of(&app, (c.x, c.y, c.w, c.h));
+    // Its 18 px box centred 14 + 8.5 px in.
+    assert!(
+        (p.0 - (c.x + 13.5)).abs() < 0.6,
+        "the point stops at the corner: {} in a card at {}",
+        p.0,
+        c.x
+    );
+}
+
+/// GR-8.3: the definition card keeps its place on its word while the page scrolls.
+#[test]
+fn grid_def_card_follows_its_word_when_the_page_scrolls() {
+    let app = dashboard_at(1440.0);
+    four_rows(&app);
+    app.window()
+        .set_size(slint::LogicalSize::new(1440.0, 900.0));
+    pump_until(&app, "a short window", |_| true);
+    let word = || {
+        ElementHandle::find_by_element_type_name(&app, "DefWord")
+            .next()
+            .expect("the defined word")
+    };
+    // Opened by the pointer: the holder's wheel takes the focus, which closes a focus's card.
+    point_at(&app, centre(&word()));
+    ms(500);
+    pump_until(&app, "the card", |_| true);
+    let gap = || {
+        let c = ElementHandle::find_by_element_type_name(&app, "DefCard")
+            .next()
+            .expect("the definition card");
+        let (p, s) = (c.absolute_position(), c.size());
+        let w = word();
+        let wp = w.absolute_position();
+        let p0 = point_of(&app, (p.x, p.y, s.width, s.height));
+        assert!(
+            (p0.0 + p0.2 / 2.0 - (wp.x + w.size().width / 2.0)).abs() < 0.6,
+            "the point aims at the word"
+        );
+        if p.y > wp.y {
+            p.y - (wp.y + w.size().height)
+        } else {
+            wp.y - (p.y + s.height)
+        }
+    };
+    assert!((gap() - 12.0).abs() < 0.6, "at rest: {}", gap());
+    let before = word().absolute_position().y;
+    // 15 px: the pointer stays on the 44 px word.
+    wheel(&app, centre(&word()), -15.0);
+    assert!(
+        (word().absolute_position().y - before).abs() > 5.0,
+        "the page scrolled"
+    );
+    assert!((gap() - 12.0).abs() < 0.6, "scrolled: {}", gap());
+}
+
 /// GR-15: the pointer on a cell: the card is there at once and the cell's selected look arrives over 180 ms; the same
 /// cell reached by Tab shows its selected look at once.
 #[test]
