@@ -131,6 +131,79 @@ fn kits_over_still_use() {
     });
 }
 
+/// The box's own seeds are asked too: Ann's and Bob's plates open the path, Cara's card is there
+/// without her seed.
+#[test]
+fn kits_over_box_asks_what_it_holds() {
+    use refugium_view::kits::cover::InBox;
+    on_codec_stack(|| {
+        let mut seats = letters(|j| j < 14);
+        seats[27] = 'C';
+        let records = minted(&create(wsh_open(), seats, &[ANN, BOB, "cara=cosigner:C"]));
+        let model = model_of(&records);
+        let answers = model
+            .people()
+            .iter()
+            .flat_map(|p| p.seeds.iter().map(move |s| (s.seat(), p.name == "cara")))
+            .map(|(seat, cara)| {
+                let no = InBox::No { card: true };
+                (seat, if cara { no } else { InBox::Own })
+            })
+            .collect();
+        let node = NodeView {
+            state: "Synced".to_owned(),
+            tip: Some(Tip {
+                blocks: 331_300,
+                mediantime: 1_797_805_524,
+            }),
+            coins: None,
+        };
+        let page = refugium_view::kits::page::box_page(&records, &model, &answers, &node)
+            .expect("the box's page");
+        let text = page.cover.join("\n");
+        assert!(text.contains("Spend from 28 keys alone"), "{text}");
+        assert!(!text.contains("enough of"), "{text}");
+    });
+}
+
+/// With no epoch taking deposits any more and a setup that is not watched, the page has the
+/// policy of every epoch of the card: a coin can be in any of them.
+#[test]
+fn kits_page_every_epoch_past_the_last() {
+    on_codec_stack(|| {
+        let records = minted(&create(
+            "wsh(or_d(pk(@0),or_i(and_v(v:pk(@1),older(4320)),and_v(v:pk(@2),after(1830000000)))))"
+                .to_owned(),
+            vec!['O', 'H', 'G'],
+            &["ann=creator:O", "hal=heir:H", "gus=heir:G"],
+        ));
+        let model = model_of(&records);
+        let i = model.person("hal").expect("hal");
+        let kit = kit_of(&records, &model, i).expect("a kit");
+        let node = NodeView {
+            state: "Synced".to_owned(),
+            tip: Some(Tip {
+                blocks: 900_000,
+                mediantime: 2_140_000_000,
+            }),
+            coins: None,
+        };
+        let press = Press {
+            node: &node,
+            address: None,
+            release: false,
+        };
+        let page = page_of(&records, &model, i, &kit, &press, &|_| {
+            Some("<svg></svg>".to_owned())
+        })
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        for e in 0..=10 {
+            let head = format!("money of epoch {e} (");
+            assert!(page.html.contains(&head), "no policy of epoch {e}");
+        }
+    });
+}
+
 /// A minor of chain b PR1, not about the cap: it is here for `create`, since only a card whose
 /// notes hold `kit mk1 plate` recipes reads keys from the notes.
 #[test]

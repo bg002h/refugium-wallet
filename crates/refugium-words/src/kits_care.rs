@@ -139,7 +139,9 @@ pub const KP_81_DAYS: &str = "not known. Treat it as everything in <w>.";
 /// KP-81's added sentence when a coin is not yet old enough.
 pub const KP_81_MORE: &str = "More becomes at risk as it rests longer.";
 /// The coins are in new wallets: the question.
-pub const KP_85: &str = "Is every wallet of this Refugium empty? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]";
+pub const KP_85: &str = "Is every wallet of this Refugium empty, and is every payment out of them confirmed? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]";
+/// KP-85 answered yes, on a synced node that does not show this Refugium's coins.
+pub const KP_85_NOT_SEEN: &str = "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.";
 /// Coins are still seen.
 pub const KP_86: &str = "<w> still holds <amount>. Move it first.";
 /// Core counts newly mined coins, which no list of coins holds.

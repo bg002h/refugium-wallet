@@ -872,12 +872,15 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     for k in 0..decoded.shape_count() {
         let shape = decoded.shape(k).ok()?;
         shape_words.push(crate::balance::title::shape_words(shape.evaluator(), false));
-        let coins = node
-            .coins
-            .as_ref()
-            .and_then(|c| c.get(k))
-            .cloned()
-            .unwrap_or_default();
+        let coins = match &node.coins {
+            Some(c) => c.get(k).cloned().unwrap_or_default(),
+            // Not known: with no epoch that takes deposits any more, a coin can be in any of them.
+            None => shape
+                .evaluator()
+                .last_existing_epoch()
+                .into_iter()
+                .collect(),
+        };
         let first = node.tip.map(|tip| {
             crate::balance::first_epoch(
                 &card,

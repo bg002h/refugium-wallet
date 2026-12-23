@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use refugium_node::core::Method;
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{SystemClock, Tip};
-use refugium_view::balance::{self, BalanceModel, ClockTime};
+use refugium_view::balance::{self, BalanceModel, ClockTime, FirstEpoch};
 use refugium_view::dashboard::grid::GridRead;
 use refugium_view::kits::cover::InBox;
 use refugium_view::kits::page::{self, NoPage, Page as KitPage, Press};
@@ -210,20 +210,7 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
                 blocks: g.epochs.blocks,
                 mediantime: g.epochs.mediantime,
             });
-            // Which epochs hold coins is known only from a complete read; else every epoch
-            // up to the one in use is taken.
-            let coins = grid.filter(|g| g.complete).map(|g| {
-                let set = g.set_id;
-                (
-                    set,
-                    g.wallets
-                        .iter()
-                        .filter(|w| !w.coins.is_empty())
-                        .map(|w| (w.k, w.e))
-                        .collect::<Vec<_>>(),
-                )
-            });
-            build(app, c, job, tip, coins);
+            build(app, c, job, tip, grid.map(coins_of));
         })
     } else {
         match node.with(|n, _| n.begin_job(JobKind::BalanceRead)) {
@@ -289,6 +276,30 @@ fn local_time() -> ClockTime {
 
 /// The set's coins of a watched read, by wallet and epoch.
 type Coins = (String, Vec<(usize, u64)>);
+
+/// The epochs that count of a watched read (spec 10.4): those with a coin; of an incomplete read
+/// every epoch up to the one in use too, and with none in use every epoch `mr` hands out, since a
+/// coin it did not see can be in any of them.
+fn coins_of(g: GridRead) -> Coins {
+    let mut held: BTreeSet<(usize, u64)> = g
+        .wallets
+        .iter()
+        .filter(|w| !w.coins.is_empty())
+        .map(|w| (w.k, w.e))
+        .collect();
+    if !g.complete {
+        for (k, d) in g.epochs.d.iter().enumerate() {
+            let last = match d {
+                FirstEpoch::Epoch(e) => *e,
+                FirstEpoch::None => g.epochs.limit.get(k).copied().flatten().unwrap_or(0),
+                // The page is refused with this line (KP-50a).
+                FirstEpoch::Refused(_) => 0,
+            };
+            held.extend((0..=last).map(|e| (k, e)));
+        }
+    }
+    (g.set_id, held.into_iter().collect())
+}
 
 /// Build the page on a thread with `mr`'s stack, then show the dialog.
 fn build(app: &AppWindow, c: &Shared, job: Job, tip: Option<Tip>, coins: Option<Coins>) {
@@ -647,6 +658,44 @@ mod tests {
         assert_eq!(view.coins, Some(held));
         // Another set's read says nothing of this one's coins.
         assert_eq!(with_coins(NodeView::default(), "a", read("b")).coins, None);
+    }
+
+    /// An incomplete read: every epoch up to the one in use and each epoch a coin was seen in.
+    /// With no epoch that takes deposits any more, every epoch of the card.
+    #[test]
+    fn kits_page_epochs_of_an_incomplete_read() {
+        use refugium_view::dashboard::grid::{GridCoin, GridWallet};
+        let coin = GridCoin {
+            sats: 1,
+            confirmations: 3,
+            txid: String::new(),
+            vout: 0,
+        };
+        let wallet = |k, e, coins| GridWallet {
+            k,
+            e,
+            s: 0,
+            label: String::new(),
+            coins,
+        };
+        let read = |d: FirstEpoch, complete| GridRead {
+            wallets: vec![wallet(0, 4, vec![coin.clone()]), wallet(1, 0, vec![])],
+            epochs: refugium_view::epoch::EpochValues {
+                d: vec![d.clone(), d],
+                limit: vec![Some(6), None],
+                ..Default::default()
+            },
+            set_id: "a".into(),
+            complete,
+            ..Default::default()
+        };
+        let of = |d, complete| coins_of(read(d, complete)).1;
+        let one = FirstEpoch::Epoch(1);
+        assert_eq!(of(one.clone(), true), [(0, 4)]);
+        assert_eq!(of(one, false), [(0, 0), (0, 1), (0, 4), (1, 0), (1, 1)]);
+        assert_eq!(of(FirstEpoch::None, true), [(0, 4)]);
+        let all: Vec<_> = (0..=6).map(|e| (0, e)).chain([(1, 0)]).collect();
+        assert_eq!(of(FirstEpoch::None, false), all);
     }
 
     #[test]

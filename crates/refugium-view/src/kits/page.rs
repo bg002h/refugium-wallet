@@ -314,6 +314,15 @@ fn member(
     form: MemberForm,
     for_spend: bool,
 ) -> api::Outcome<Option<mr_codec::app::member::RegistrationPolicy>> {
+    // As `address`: with no epoch that takes deposits any more, the keys still open the wallet.
+    let first = crate::balance::first_epoch(
+        &inputs.card,
+        k,
+        crate::epoch::LEAD_DAYS,
+        network,
+        tip,
+        &RealAddressApi,
+    );
     let req = MemberRequest {
         card: inputs.card.clone(),
         epoch: e,
@@ -328,6 +337,7 @@ fn member(
         },
         guards: GuardRequest {
             min_lead: crate::epoch::LEAD_DAYS,
+            accept_deadline: first == FirstEpoch::None,
             ..GuardRequest::default()
         },
         ..MemberRequest::default()
@@ -1108,8 +1118,15 @@ pub fn box_page(
         .flat_map(|s| &s.seeds)
         .map(|s| s.seat)
         .collect();
+    // Past `mr`'s cap the seats whose plates are here are asked together too.
+    let here: BTreeSet<u8> = people
+        .iter()
+        .flat_map(|p| &p.seeds)
+        .filter(|s| matches!(answers.get(&s.seat()), Some(InBox::Own | InBox::Root)))
+        .flat_map(|s| s.seats.iter().copied())
+        .collect();
     let (cover, unchecked) = on_stack(|| {
-        let seen = see(records, node, people, &[])?;
+        let seen = see(records, node, people, std::slice::from_ref(&here))?;
         let facts = Facts {
             wallets: seen.wallets,
             people,

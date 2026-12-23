@@ -336,10 +336,10 @@ fn empty(app: &AppWindow, c: &Shared) {
     };
     match outcome {
         Some(looked) => settle(app, c, &node, looked),
-        // A read that does not start is a failed read.
+        // No read starts while this node does not show the coins: nothing is stored.
         None => {
             if !start(app, c, true) {
-                settle(app, c, &node, Looked::Waits("Synced"));
+                with_page(c, |p| p.message = vec![care::KP_85_NOT_SEEN.to_owned()]);
             }
         }
     }

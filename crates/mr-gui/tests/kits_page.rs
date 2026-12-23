@@ -686,7 +686,11 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     (care::KP_81_MORE, "More becomes at risk as it rests longer."),
     (
         care::KP_85,
-        "Is every wallet of this Refugium empty? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]",
+        "Is every wallet of this Refugium empty, and is every payment out of them confirmed? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]",
+    ),
+    (
+        care::KP_85_NOT_SEEN,
+        "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.",
     ),
     (care::KP_86, "<w> still holds <amount>. Move it first."),
     (
@@ -4080,7 +4084,7 @@ fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| json!({ "desc": w.descriptor, "label": w.label }))
                 .collect()
         })
         .unwrap()
@@ -4116,6 +4120,38 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
     assert!(
         html == every,
         "not every epoch's policy, see {}",
+        w.dir.display()
+    );
+}
+
+/// An incomplete read that saw a coin past the epoch in use (1 at block 1,250,000): the page
+/// takes every epoch up to the one in use and the coin's.
+#[test]
+fn kits_page_of_an_incomplete_read_keeps_a_seen_later_epoch() {
+    let watched = family_descriptors(1_000_000, u32::try_from(now() - 600).unwrap());
+    let parent = watched
+        .iter()
+        .find(|d| {
+            let label = d["label"].as_str().unwrap();
+            label.starts_with("member (3, 0)") && label.contains("; shape 0 ")
+        })
+        .unwrap()["desc"]
+        .as_str()
+        .unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, html, ..) = watched_page_from(1_000_000, "watched-later-epoch", &unspent, "0.00150000");
+    let wallets = support::model_of(&fay_answered()).wallets().len();
+    let mut held = vec![std::collections::BTreeSet::from([0, 1]); wallets];
+    held[0].insert(3);
+    let right = page_by_hand(Some(held), "watched-later-by-hand");
+    let without = page_by_hand(None, "watched-later-without");
+    assert!(right != without, "the row cannot tell the two apart");
+    assert!(
+        html == right,
+        "the seen epoch is lost, see {}",
         w.dir.display()
     );
 }
@@ -4224,6 +4260,16 @@ fn watched_page_holding(
     at_the_press: &str,
     trusted_at_the_press: &str,
 ) -> (Win, String, ScriptedCore, serde_json::Value) {
+    watched_page_from(324_700, name, at_the_press, trusted_at_the_press)
+}
+
+/// [`watched_page_holding`] with the file opened at block `opened`.
+fn watched_page_from(
+    opened: u32,
+    name: &str,
+    at_the_press: &str,
+    trusted_at_the_press: &str,
+) -> (Win, String, ScriptedCore, serde_json::Value) {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4231,20 +4277,20 @@ fn watched_page_holding(
     let wallet = format!("watch-{}", &set[..8]);
     let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
         "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
+        "lastprocessedblock": { "hash": format!("{opened:064x}"), "height": opened } });
     let sc = ScriptedCore::new().synced(now());
     // The Check of the file's opening.
-    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::GetBlockchainInfo, chain(u64::from(opened)));
     sc.reply(Method::ListWallets, json!([wallet]));
     sc.reply(Method::GetWalletInfo, usable.clone());
     sc.reply(Method::GetWalletInfo, usable.clone());
     sc.reply(
         Method::ListDescriptors,
         json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+            "descriptors": family_descriptors(opened, u32::try_from(now() - 600).unwrap()) }),
     );
     // The Balance read of the opening.
-    balance_reply(&sc, &usable, 324_700, "[]", "0.00000000");
+    balance_reply(&sc, &usable, u64::from(opened), "[]", "0.00000000");
     let w = kits_page_on(name, fay_answered(), &sc);
     settle(&w.app);
     open_person(&w, "fay");
@@ -4512,7 +4558,7 @@ fn asked_empty(name: &str, sc: &ScriptedCore) -> Win {
     open_person(&w, "hal");
     press_row(&w, "moved");
     assert!(
-        warns(&w, "Is every wallet of this Refugium empty?"),
+        warns(&w, "Is every wallet of this Refugium empty"),
         "{}",
         page(&w)
     );
@@ -4562,10 +4608,16 @@ fn kits_moved_waits_for_a_read() {
             syncing,
             "The page waits for a synced node (Node: ",
         ),
-        ("moved-unwatched", synced, "The page could not be made"),
+        (
+            "moved-unwatched",
+            synced,
+            "This program cannot see the coins of this Refugium on this node yet, so nothing was \
+             saved. Go to the dashboard: it says what to do. When it shows the amounts, press The \
+             coins are in new wallets again.",
+        ),
     ] {
         let w = asked_empty(name, &sc);
-        if said.starts_with("The page could") {
+        if name == "moved-unwatched" {
             // The start-up connect asks for the genesis block too; a Connect does not.
             let _ = sc.clone().synced(now());
             w.app.global::<NodeBridge>().invoke_connect();
@@ -4577,6 +4629,21 @@ fn kits_moved_waits_for_a_read() {
         assert!(warns(&w, said), "{name}: {}", page(&w));
         assert_eq!(file_bytes(&w), before, "{name}");
     }
+}
+
+/// Core leaves out a coin that a payment with 0 confirmations spends, so an empty read is no proof
+/// that the payment arrived: KP-85 asks for that.
+#[test]
+fn kits_moved_asks_for_a_confirmed_payment() {
+    let w = watched_empty("moved-unconfirmed", "[]", "0.00000000");
+    assert!(
+        warns(
+            &w,
+            "Is every wallet of this Refugium empty, and is every payment out of them confirmed?"
+        ),
+        "{}",
+        page(&w)
+    );
 }
 
 /// The person page of a lost kit on a watched setup: every read of the coins answers
