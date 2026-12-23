@@ -830,17 +830,27 @@ fn check_ended(app: &AppWindow, c: &Shared) {
     node.changed();
     refresh(app, c);
     finish_checked(app, c);
-    // MOH R3: a check that ran by itself shows its result at R4.
-    let (idle, state) = {
+    // MOH R3: a check that ran by itself shows its result at R4, a refusal too, and the node's
+    // reason when the node ended it.
+    let (idle, step5) = {
         let ctl = c.borrow();
         (
             ctl.finish.is_none(),
-            ctl.node.with_ref(|n| ctl.model.step5(n).state),
+            ctl.node.with_ref(|n| ctl.model.step5(n)),
         )
     };
     // Only from the entry steps (2 to 4): a holder who moved to step 1 or 6 stays there.
     let entering = (2..=4).contains(&c.borrow().model.current_step());
-    if idle && entering && matches!(state, Step5State::Checked | Step5State::NotEveryTied) {
+    let shown = step5.interrupted.is_some()
+        || matches!(
+            step5.state,
+            Step5State::Checked
+                | Step5State::NotEveryTied
+                | Step5State::VerifyRefused(_)
+                | Step5State::ExportRefused(_)
+                | Step5State::NothingToWatch
+        );
+    if idle && entering && shown {
         c.borrow_mut().model.open_step(5);
         refresh(app, c);
     }
