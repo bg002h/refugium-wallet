@@ -264,6 +264,11 @@ fn apply_person(
                     day,
                 });
             }
+            // The page names a passphrase (CV-10): one made before this answer is out of date.
+            let had = p.seeds.iter().any(|s| s.seat == entry.seat && s.passphrase);
+            if had != entry.passphrase {
+                p.page = None;
+            }
             match p.seeds.iter_mut().find(|s| s.seat == entry.seat) {
                 Some(s) => *s = entry.clone(),
                 None => p.seeds.push(entry.clone()),
@@ -323,6 +328,9 @@ fn apply_person(
         }
         Move::Arranged { .. } => {
             need(open)?;
+            if p.arranged.is_none() && p.seeds.iter().any(|s| s.passphrase) {
+                p.page = None;
+            }
             p.arranged = Some(day);
         }
         Move::SealClosed { .. } => {

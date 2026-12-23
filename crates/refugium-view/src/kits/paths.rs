@@ -61,6 +61,27 @@ impl Spend {
             })
     }
 
+    /// The seats of the signing sets that hold none of `gone`; empty when there is no such set.
+    pub fn without(&self, gone: &BTreeSet<u8>) -> BTreeSet<u8> {
+        if let Some((mand, groups)) = &self.groups {
+            let left = |s: &BTreeSet<u8>| -> BTreeSet<u8> { s.difference(gone).copied().collect() };
+            if !mand.is_disjoint(gone) || groups.iter().any(|(k, s)| left(s).len() < *k) {
+                return BTreeSet::new();
+            }
+            return groups
+                .iter()
+                .flat_map(|(_, s)| left(s))
+                .chain(mand.iter().copied())
+                .collect();
+        }
+        self.sets
+            .iter()
+            .filter(|s| s.is_disjoint(gone))
+            .flatten()
+            .copied()
+            .collect()
+    }
+
     fn one_key(&self, own: &BTreeSet<u8>) -> Option<u8> {
         self.sets
             .iter()
