@@ -1,5 +1,18 @@
 # Refugium
 
+> [!CAUTION]
+> **Do not use this wallet. You can lose all your bitcoin.**
+>
+> This is unfinished alpha software. It has not been audited, it has known, unfixed defects, some of them in how it handles secrets, and more that
+> nobody has found yet. File and card formats change without notice, and a backup made today may be unreadable tomorrow. There is no
+> support and no promise that anything works.
+>
+> - Never enter a real seed phrase, private key or passphrase.
+> - Never send real bitcoin to an address it shows.
+> - Test seeds on signet or testnet only.
+>
+> The source is public so that it can be read, not so that it can be used. If you are looking for a wallet, please choose another one.
+
 Timelocked cold storage. A desktop wallet (`mr-gui`) for the `mr1` wallet-set format
 from [mnemonic-refugium](https://github.com/bg002h/mnemonic-refugium): one engraved
 bundle backs up every epoch of a wallet set, and the app shows where your coins rest
@@ -21,7 +34,7 @@ to the shared Refugium architecture guide.
 - Mockups (sample data): https://claude.ai/artifact/QxUR3e8JftLsjoyyL2pE74
 - Logo concept: [design/assets/refugium-logo-concept.png](design/assets/refugium-logo-concept.png)
 
-Private until ready. The intended product serves mainnet cold storage; the
+The intended product serves mainnet cold storage; the
 connected workflow currently supports Signet and Testnet4.
 
 The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
