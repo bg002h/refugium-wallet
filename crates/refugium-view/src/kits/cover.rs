@@ -1,1 +1,1224 @@
-//! A later part of the Kits page; filled by a later step of the plan.
+//! The words of a kit's cover (spec 8.2 to 8.4) and of the box's page (8.6): from what each path
+//! asks and who holds each seat, never from the word heir. Nothing here reads the node or a key.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mr_codec::paths::LockKind;
+use refugium_words::kits_page as words;
+
+use super::paths::{self, Kind, Spend};
+use super::people::Person;
+use super::record::Role;
+
+// Pieces put into the sentences of `refugium_words::kits_page`, or looked for in them.
+const OR_WITH: &str = ", or with ";
+const ALONE: &str = "alone";
+const PLATE_ONE: &str = "plate 1";
+const BAG: &str = "bag";
+const KIT: &str = "kit";
+
+/// One path as a line says it: the path of the epoch in use, its lock, and the months.
+#[derive(Clone, Debug)]
+pub(super) struct Way {
+    pub(super) spend: Spend,
+    /// A waiting time: blocks, or units of 512 seconds.
+    pub(super) wait: Option<(LockKind, i64)>,
+    /// A block height or a calendar date (Unix time): the lowest over the epochs that count.
+    pub(super) until: Option<(LockKind, i64)>,
+    /// The months of a block height, at the tip; `None` with no synced node.
+    pub(super) months: Option<(String, String)>,
+    /// The tip has reached [`Way::until`].
+    pub(super) reached: bool,
+}
+
+impl Way {
+    fn unlocked(&self) -> bool {
+        self.wait.is_none() && (self.until.is_none() || self.reached)
+    }
+
+    fn locked(&self) -> bool {
+        self.wait.is_some() || self.until.is_some()
+    }
+}
+
+/// One wallet of the card.
+#[derive(Clone, Debug)]
+pub(super) struct WalletFacts {
+    pub(super) name: String,
+    pub(super) ways: Vec<Way>,
+}
+
+impl WalletFacts {
+    fn spends(&self) -> Vec<Spend> {
+        self.ways.iter().map(|w| w.spend.clone()).collect()
+    }
+
+    fn seats(&self) -> BTreeSet<u8> {
+        self.ways
+            .iter()
+            .flat_map(|w| w.spend.seats.clone())
+            .collect()
+    }
+
+    fn holds(&self, own: &BTreeSet<u8>) -> bool {
+        !self.seats().is_disjoint(own)
+    }
+
+    fn open_alone(&self, own: &BTreeSet<u8>) -> bool {
+        self.ways
+            .iter()
+            .any(|w| w.spend.locks.is_empty() && w.spend.alone(own))
+    }
+}
+
+/// The card's wallets and the people on them.
+#[derive(Clone, Debug)]
+pub(super) struct Facts<'a> {
+    pub(super) wallets: Vec<WalletFacts>,
+    pub(super) people: &'a [Person],
+    /// The creator as `mr`'s notes name them.
+    pub(super) creator: String,
+}
+
+impl Facts<'_> {
+    pub(super) fn name_of(&self, seat: u8) -> Option<&str> {
+        self.people
+            .iter()
+            .find(|p| p.seats().contains(&seat))
+            .map(|p| p.name.as_str())
+    }
+
+    /// The names that hold `seats`, seats rising, each once.
+    pub(super) fn names(&self, seats: &BTreeSet<u8>) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for seat in seats {
+            if let Some(n) = self.name_of(*seat)
+                && !out.iter().any(|o| o == n)
+            {
+                out.push(n.to_owned());
+            }
+        }
+        out
+    }
+
+    /// The owner's name.
+    pub(super) fn owner(&self) -> String {
+        self.people
+            .iter()
+            .find(|p| p.role == Role::Owner)
+            .map_or_else(|| self.creator.clone(), |p| p.name.clone())
+    }
+
+    /// Every co-signer but `me`, seats rising.
+    pub(super) fn co_signers(&self, me: &str) -> Vec<String> {
+        let seats: BTreeSet<u8> = self
+            .people
+            .iter()
+            .filter(|p| p.role == Role::CoSigner && p.name != me)
+            .map(Person::lowest_seat)
+            .collect();
+        self.names(&seats)
+    }
+
+    /// The kinds of the person's paths, wallet by wallet.
+    pub(super) fn kinds(&self, own: &BTreeSet<u8>) -> Vec<Vec<(usize, Kind)>> {
+        self.wallets
+            .iter()
+            .map(|w| paths::kinds(&w.spends(), own))
+            .collect()
+    }
+
+    /// The wallets, by place, in which the person has a path of `kind`.
+    pub(super) fn with_kind(&self, own: &BTreeSet<u8>, kind: Kind) -> Vec<usize> {
+        self.kinds(own)
+            .iter()
+            .enumerate()
+            .filter(|(_, k)| k.iter().any(|(_, k)| *k == kind))
+            .map(|(i, _)| i)
+            .collect()
+    }
+}
+
+/// `A`, `A and B`, `A, B and C`, with `last` for "and".
+fn list(items: &[String], last: &str) -> String {
+    match items.split_last() {
+        None => String::new(),
+        Some((l, [])) => l.clone(),
+        Some((l, rest)) => format!("{} {last} {l}", rest.join(", ")),
+    }
+}
+
+pub(super) fn and_list(items: &[String]) -> String {
+    list(items, "and")
+}
+
+pub(super) fn or_list(items: &[String]) -> String {
+    list(items, "or")
+}
+
+fn count_word(n: usize) -> String {
+    match crate::balance::title::COUNT_WORDS.get(n) {
+        Some(w) if !w.is_empty() => (*w).to_owned(),
+        _ => n.to_string(),
+    }
+}
+
+fn choose(n: usize, k: usize) -> usize {
+    (0..k).fold(1, |acc, i| acc * (n - i) / (i + 1))
+}
+
+/// The plate numbers of a person's seeds, seats rising: 1, 1b, 1c.
+pub(super) fn plate_number(i: usize) -> String {
+    match i {
+        0 => "1".to_owned(),
+        _ => format!(
+            "1{}",
+            char::from(b'a' + u8::try_from(i).unwrap_or(25).min(25))
+        ),
+    }
+}
+
+/// The seeds of a person by first seat.
+pub(super) fn seeds_by_seat(person: &Person) -> Vec<super::people::Seed> {
+    let mut seeds = person.seeds.clone();
+    seeds.sort_by_key(super::people::Seed::seat);
+    seeds
+}
+
+/// One line of what a person can do, without its plates.
+#[derive(Clone, Debug)]
+pub(super) struct Line {
+    wallet: usize,
+    text: String,
+    /// The plates that sign it: the alternatives.
+    plates: Vec<BTreeSet<usize>>,
+    /// Unlocked and this person's alone (CV-01).
+    pub(super) today: bool,
+}
+
+/// The lock of a path as CV-04 to CV-08 say it; `there` is CV-05's "rested there".
+fn lock_text(way: &Way, there: bool) -> String {
+    let until = way.until.map(|(kind, value)| {
+        if kind == LockKind::Time {
+            words::FROM_DATE.replace("<date>", &date_of(value))
+        } else {
+            let block = mr_codec::tip::fmt_int(i128::from(value));
+            match &way.months {
+                Some((a, b)) => words::FROM_BLOCK
+                    .replace("<from>", a)
+                    .replace("<to>", b)
+                    .replace("<H>", &block),
+                None => words::FROM_BLOCK_BARE.replace("<H>", &block),
+            }
+        }
+    });
+    let Some((kind, value)) = way.wait else {
+        return until.unwrap_or_default();
+    };
+    let wait = match kind {
+        LockKind::Blocks => mr_codec::hot::blocks_wait_text(i128::from(value)),
+        _ => words::ABOUT_DAYS.replace("<D>", &(i128::from(value) * 512 / 86_400).to_string()),
+    };
+    let mut text = if there {
+        words::RESTED_THERE
+    } else {
+        words::RESTED
+    }
+    .replace("<wait>", &wait);
+    if !way.reached
+        && let Some((kind, value)) = way.until
+    {
+        if kind == LockKind::Time {
+            text.push_str(&words::NOT_BEFORE_DATE.replace("<date>", &date_of(value)));
+        } else {
+            let block = mr_codec::tip::fmt_int(i128::from(value));
+            text.push_str(&match &way.months {
+                Some((a, b)) => words::NOT_BEFORE_BLOCK
+                    .replace("<from>", a)
+                    .replace("<to>", b)
+                    .replace("<H>", &block),
+                None => words::NOT_BEFORE_BLOCK_BARE.replace("<H>", &block),
+            });
+        }
+    }
+    text
+}
+
+/// `<day month year>` of a Unix time.
+fn date_of(secs: i64) -> String {
+    chrono::DateTime::from_timestamp(secs, 0)
+        .map(|t| t.format("%-d %B %Y").to_string())
+        .unwrap_or_default()
+}
+
+/// CV-03 past mr's cap when nothing can be counted: everybody else on the path.
+fn enough_of(facts: &Facts<'_>, way: &Way, own: &BTreeSet<u8>) -> String {
+    format!(
+        "{} {}",
+        words::ENOUGH_OF,
+        and_list(&facts.names(&way.spend.seats.difference(own).copied().collect()))
+    )
+}
+
+/// The person's line for one path, `None` when no set of it holds a seat of `own`.
+fn own_line(
+    facts: &Facts<'_>,
+    wallet: usize,
+    way: &Way,
+    own: &BTreeSet<u8>,
+    plate_of: &BTreeMap<u8, usize>,
+) -> Option<Line> {
+    if way.spend.seats.is_disjoint(own) {
+        return None;
+    }
+    let name = &facts.wallets.get(wallet)?.name;
+    let mut rests: Vec<BTreeSet<u8>> = Vec::new();
+    // Past mr's cap: who else must sign, and how many more of each group.
+    let mut many: Option<String> = None;
+    if way.spend.sets.is_empty() {
+        if way.spend.alone(own) {
+            rests.push(BTreeSet::new());
+        } else if let Some((mand, groups)) = &way.spend.groups {
+            let every = facts.names(&mand.difference(own).copied().collect());
+            let mut of_groups = Vec::new();
+            // "<k> of <names>" counts people: false when one name holds several of the seats.
+            let mut twice = false;
+            for (k, s) in groups {
+                let more = k.saturating_sub(s.intersection(own).count());
+                if more > 0 {
+                    let seats: BTreeSet<u8> = s.difference(own).copied().collect();
+                    let left = facts.names(&seats);
+                    twice |= left.len() < seats.len();
+                    of_groups.push(format!("{} of {}", count_word(more), and_list(&left)));
+                }
+            }
+            many = Some(if twice {
+                enough_of(facts, way, own)
+            } else if of_groups.is_empty() {
+                and_list(&every)
+            } else {
+                // `join(", and ")` would read to the words check as a compared text (create.rs
+                // has it too).
+                (!every.is_empty())
+                    .then(|| every.join(", "))
+                    .into_iter()
+                    .chain(of_groups)
+                    .reduce(|a, b| format!("{a}, and {b}"))
+                    .unwrap_or_default()
+            });
+        } else {
+            many = Some(enough_of(facts, way, own));
+        }
+    } else {
+        for set in way.spend.sets.iter().filter(|s| !s.is_disjoint(own)) {
+            rests.push(set.difference(own).copied().collect());
+        }
+    }
+    let all = rests.clone();
+    rests.retain(|r| !all.iter().any(|o| o != r && o.is_subset(r)));
+    rests.sort();
+    rests.dedup();
+    let alone = rests.iter().any(BTreeSet::is_empty);
+
+    // The plates of each set that leaves one of these rests.
+    let mut plates: Vec<BTreeSet<usize>> = way
+        .spend
+        .sets
+        .iter()
+        .filter(|s| !s.is_disjoint(own))
+        .filter(|s| rests.contains(&s.difference(own).copied().collect()))
+        .map(|s| {
+            s.intersection(own)
+                .filter_map(|seat| plate_of.get(seat).copied())
+                .collect()
+        })
+        .collect();
+    if plates.is_empty() {
+        plates.push(
+            way.spend
+                .seats
+                .intersection(own)
+                .filter_map(|seat| plate_of.get(seat).copied())
+                .collect(),
+        );
+    }
+    let every = plates.clone();
+    plates.retain(|p| !every.iter().any(|o| o != p && o.is_subset(p)));
+    plates.sort();
+    plates.dedup();
+
+    // By name: one person can hold several of the other seats.
+    let mut others: Vec<Vec<String>> = Vec::new();
+    for names in rests.iter().map(|r| facts.names(r)) {
+        if !others.iter().any(|o| o.iter().all(|n| names.contains(n))) {
+            others.retain(|o| !names.iter().all(|n| o.contains(n)));
+            others.push(names);
+        }
+    }
+    // Sets that are no "k of these": CV-03 lists them.
+    let mut listed = false;
+    let together = if alone {
+        None
+    } else if let Some(names) = many {
+        Some((None, names))
+    } else {
+        let mut union: BTreeSet<u8> = BTreeSet::new();
+        union.extend(rests.iter().flatten().copied());
+        let union = facts.names(&union);
+        let k = others.first().map_or(0, Vec::len);
+        let uniform = others.iter().all(|o| o.len() == k) && others.len() == choose(union.len(), k);
+        Some(if uniform && k == union.len() {
+            (None, and_list(&union))
+        } else if uniform {
+            (Some(count_word(k)), and_list(&union))
+        } else {
+            let sets: Vec<String> = others.iter().map(|o| and_list(o)).collect();
+            listed = true;
+            (None, sets.join(OR_WITH))
+        })
+    };
+
+    let text = if way.unlocked() {
+        match together {
+            None => words::CV_01.replace("<w>", name),
+            Some((Some(k), names)) => words::CV_02
+                .replace("<k>", &k)
+                .replace("<names>", &names)
+                .replace("<w>", name),
+            Some((None, sets)) if listed => {
+                words::CV_03.replace("<sets>", &sets).replace("<w>", name)
+            }
+            Some((None, names)) => words::CV_02_ALL
+                .replace("<names>", &names)
+                .replace("<w>", name),
+        }
+    } else {
+        let template = if way.wait.is_some() {
+            words::CV_05
+        } else {
+            words::CV_04
+        };
+        let who = match together {
+            None => ALONE.to_owned(),
+            Some((k, names)) => {
+                let names = match k {
+                    Some(k) => format!("{k} of {names}"),
+                    None => names,
+                };
+                words::TOGETHER.replace("<names>", &names)
+            }
+        };
+        template
+            .replace(ALONE, &who)
+            .replace("<lock>", &lock_text(way, true))
+            .replace("<w>", name)
+    };
+    Some(Line {
+        wallet,
+        text,
+        plates,
+        today: alone && way.unlocked(),
+    })
+}
+
+/// The line of one path without its plates (KP-54).
+pub(super) fn bare_line(
+    facts: &Facts<'_>,
+    wallet: usize,
+    way: &Way,
+    own: &BTreeSet<u8>,
+) -> Option<String> {
+    own_line(facts, wallet, way, own, &BTreeMap::new()).map(|l| l.text)
+}
+
+/// What the person's paths say, in the order Now, Later, Others.
+pub(super) struct Said {
+    pub(super) now: Vec<Line>,
+    pub(super) later: Vec<Line>,
+    /// CV-08.
+    pub(super) others: Vec<String>,
+    /// One of them says "now".
+    pub(super) now_others: bool,
+    /// CV-07 or CV-07a.
+    pub(super) cannot: Option<&'static str>,
+}
+
+/// The lines of the person who holds `own`; `plate_of` gives each seat's plate.
+pub(super) fn said(facts: &Facts<'_>, own: &BTreeSet<u8>, plate_of: &BTreeMap<u8, usize>) -> Said {
+    let mut now: Vec<Line> = Vec::new();
+    let mut later: Vec<Line> = Vec::new();
+    let mut others: Vec<String> = Vec::new();
+    let mut now_others = false;
+    let mut alone = false;
+    let mut alone_later = false;
+    for (k, wallet) in facts.wallets.iter().enumerate() {
+        if !wallet.holds(own) {
+            continue;
+        }
+        let open_alone = wallet.open_alone(own);
+        for way in &wallet.ways {
+            if way.spend.seats.is_disjoint(own) {
+                if way.locked() {
+                    let names = facts.names(&way.spend.seats);
+                    let line = if way.unlocked() {
+                        now_others = true;
+                        words::CV_08_NOW
+                    } else {
+                        words::CV_08
+                    }
+                    .replace("<name>", &and_list(&names))
+                    .replace("<w>", &wallet.name)
+                    .replace("<lock>", &lock_text(way, false));
+                    if !names.is_empty() && !others.contains(&line) {
+                        others.push(line);
+                    }
+                }
+                continue;
+            }
+            if open_alone && !way.spend.locks.is_empty() {
+                continue;
+            }
+            let Some(line) = own_line(facts, k, way, own, plate_of) else {
+                continue;
+            };
+            alone |= way.spend.alone(own);
+            alone_later |= way.spend.alone(own) && !way.unlocked();
+            let into = if way.unlocked() { &mut now } else { &mut later };
+            if !into
+                .iter()
+                .any(|l| l.text == line.text && l.plates == line.plates)
+            {
+                into.push(line);
+            }
+        }
+    }
+    let today = now.iter().any(|l| l.today);
+    let cannot = if !alone {
+        Some(words::CV_07)
+    } else if !today && alone_later {
+        Some(words::CV_07A)
+    } else {
+        None
+    };
+    Said {
+        now,
+        later,
+        others,
+        now_others,
+        cannot,
+    }
+}
+
+/// The plate numbers of one alternative: `1`, `1 and 1b`.
+fn numbers(plates: &BTreeSet<usize>) -> String {
+    and_list(&plates.iter().map(|i| plate_number(*i)).collect::<Vec<_>>())
+}
+
+/// `plate 1b`, `plates 1 and 1b`, `plate 1 or 1b`: whether the plural, and the numbers.
+fn alternatives(plates: &[BTreeSet<usize>]) -> (bool, String) {
+    match plates {
+        [one] => (one.len() > 1, numbers(one)),
+        many => (
+            many.iter().all(|p| p.len() > 1),
+            or_list(&many.iter().map(numbers).collect::<Vec<_>>()),
+        ),
+    }
+}
+
+/// The line as the cover prints it: with its plates for a person with several seeds.
+fn printed(line: &Line, several: bool) -> String {
+    if !several {
+        return line.text.clone();
+    }
+    let (plural, n) = alternatives(&line.plates);
+    let end = if plural {
+        words::PLATES_OF_LINE
+    } else {
+        words::PLATE_OF_LINE
+    }
+    .replace("<n>", &n);
+    let body = line.text.strip_suffix('.').unwrap_or(&line.text);
+    format!("{body}{end}.")
+}
+
+/// TO SPEND's first sentence for a person with several seeds.
+fn needs(facts: &Facts<'_>, lines: &[&Line]) -> String {
+    let mut out: Vec<String> = Vec::new();
+    for (k, wallet) in facts.wallets.iter().enumerate() {
+        let mine: Vec<&&Line> = lines.iter().filter(|l| l.wallet == k).collect();
+        let Some(first) = mine.first() else {
+            continue;
+        };
+        let differ = mine.iter().any(|l| l.plates != first.plates);
+        let one = if differ {
+            let all: BTreeSet<usize> = mine
+                .iter()
+                .flat_map(|l| l.plates.iter().flatten().copied())
+                .collect();
+            let n = or_list(&all.iter().map(|i| plate_number(*i)).collect::<Vec<_>>());
+            format!(
+                "{}{}",
+                words::NEEDS.replace("<n>", &n),
+                words::AS_ITS_LINES_SAY
+            )
+        } else {
+            let (plural, n) = alternatives(&first.plates);
+            if plural {
+                words::NEEDS_BOTH
+            } else {
+                words::NEEDS
+            }
+            .replace("<n>", &n)
+        };
+        out.push(one.replace("<w>", &wallet.name));
+    }
+    words::PUT_SEEDS.replace("<needs>", &out.join("; "))
+}
+
+/// What the cover needs of one person besides the card.
+#[derive(Clone, Debug)]
+pub(super) struct Holder<'a> {
+    pub(super) person: &'a Person,
+    /// How many cards the kit holds.
+    pub(super) cards: usize,
+    /// The first seats of the seeds the person already has the plate of.
+    pub(super) brought: BTreeSet<u8>,
+    /// The first seats of the seeds that have a passphrase.
+    pub(super) passphrase: BTreeSet<u8>,
+    /// The owner typed "arranged" (KP-51).
+    pub(super) arranged: bool,
+    /// The day the page is made, `21 December 2026`.
+    pub(super) day: String,
+    /// The download address as the page prints it.
+    pub(super) address: String,
+    /// The saved notes hold nothing for this page.
+    pub(super) no_notes: bool,
+}
+
+/// One paragraph of a date or rest block: the parts every cover with them shares.
+struct Blocks {
+    date: Vec<usize>,
+    rest: Vec<usize>,
+    waits: Vec<i64>,
+}
+
+fn blocks(facts: &Facts<'_>, own: &BTreeSet<u8>) -> Blocks {
+    let date = facts.with_kind(own, Kind::Date);
+    let rest = facts.with_kind(own, Kind::Rest);
+    let kinds = facts.kinds(own);
+    let mut waits: Vec<i64> = Vec::new();
+    for (wallet, kinds) in facts.wallets.iter().zip(&kinds) {
+        for (i, kind) in kinds {
+            if *kind != Kind::Rest {
+                continue;
+            }
+            if let Some((_, w)) = wallet.ways.get(*i).and_then(|w| w.wait)
+                && !waits.contains(&w)
+            {
+                waits.push(w);
+            }
+        }
+    }
+    Blocks { date, rest, waits }
+}
+
+fn wallet_names(facts: &Facts<'_>, at: &[usize]) -> String {
+    and_list(
+        &at.iter()
+            .filter_map(|i| facts.wallets.get(*i))
+            .map(|w| w.name.clone())
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The cover, one paragraph per item.
+pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
+    let person = holder.person;
+    let own = person.seats();
+    let seeds = seeds_by_seat(person);
+    let several = seeds.len() > 1;
+    let plate_of: BTreeMap<u8, usize> = seeds
+        .iter()
+        .enumerate()
+        .flat_map(|(i, s)| s.seats.iter().map(move |seat| (*seat, i)))
+        .collect();
+    let owner = facts.owner();
+    // The owner's own page: no sentence tells her to ask, or to tell, herself.
+    let owners_page = person.role == Role::Owner;
+    let said = said(facts, &own, &plate_of);
+    let in_open = facts.wallets.iter().any(|w| {
+        w.ways
+            .iter()
+            .any(|w| w.spend.locks.is_empty() && !w.spend.seats.is_disjoint(&own))
+    });
+    let blocks = blocks(facts, &own);
+    let locked = !blocks.date.is_empty() || !blocks.rest.is_empty();
+    let line = |l: &Line| printed(l, several);
+    let lines: Vec<&Line> = said.now.iter().chain(&said.later).collect();
+    let any_today = said.now.iter().any(|l| l.today);
+
+    let plate = if several { words::ANY_PLATE } else { PLATE_ONE };
+    let held: Vec<String> = facts
+        .wallets
+        .iter()
+        .filter(|w| w.holds(&own))
+        .map(|w| w.name.clone())
+        .collect();
+    let first = words::FIRST_LINE
+        .replace("<NAME>", &person.name.to_uppercase())
+        .replace(
+            "<plates>",
+            &if several {
+                words::SEED_PLATES.replace("<n>", &seeds.len().to_string())
+            } else {
+                words::ONE_PLATE.to_owned()
+            },
+        )
+        .replace(
+            "<cards>",
+            &if holder.cards == 1 {
+                words::ONE_CARD.to_owned()
+            } else {
+                words::CARDS.replace("<n>", &holder.cards.to_string())
+            },
+        )
+        .replace(
+            "<wallets>",
+            &if held.len() == 1 {
+                words::ONE_WALLET.replace("<w>", &and_list(&held))
+            } else {
+                words::WALLETS.replace("<list>", &and_list(&held))
+            },
+        )
+        .replace("<owner>", &owner)
+        .replace("<day>", &holder.day);
+
+    let mut secret: Vec<String> = vec![if several {
+        let list: Vec<String> = seeds
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                words::PLATE_AND_SEED
+                    .replace("<n>", &plate_number(i))
+                    .replace("<L>", &s.letter.to_string())
+            })
+            .collect();
+        words::PLATES_SECRET.replace("<list>", &list_caps(&list))
+    } else {
+        words::PLATE_SECRET.replace(
+            "<L>",
+            &seeds
+                .first()
+                .map(|s| s.letter.to_string())
+                .unwrap_or_default(),
+        )
+    }];
+    for (i, seed) in seeds.iter().enumerate() {
+        if holder.passphrase.contains(&seed.seat()) {
+            let mut text = words::CV_10.replace("<n>", &plate_number(i));
+            if holder.arranged && locked && !owners_page {
+                text.push(' ');
+                text.push_str(&words::CV_11.replace("<owner>", &owner));
+            }
+            secret.push(text);
+        }
+    }
+
+    let cards = words::THE_CARDS.to_owned();
+    let look = words::TO_LOOK.replace("<plate>", plate);
+    let to_spend = if holder.no_notes {
+        words::TO_SPEND_BARE
+    } else {
+        words::TO_SPEND
+    };
+    let spend = to_spend.replace(
+        "<first>",
+        &if several {
+            needs(facts, &lines)
+        } else {
+            words::PUT_SEED.to_owned()
+        },
+    );
+    let before_move = words::BEFORE_MOVE.replace("<plate>", plate);
+
+    // The date block and the rest block; `alone` when they are the only parts with a wallet.
+    let both = !blocks.date.is_empty() && !blocks.rest.is_empty();
+    let with_others = in_open || both;
+    let mut money: Vec<String> = Vec::new();
+    if !blocks.date.is_empty() {
+        let names = wallet_names(facts, &blocks.date);
+        let head = if in_open {
+            words::DATE_HEAD_IN.replace("<w>", &names)
+        } else {
+            words::DATE_HEAD.to_owned()
+        };
+        let seven = if with_others {
+            words::STEP_SEVEN_DATES.replace("<w>", &names)
+        } else {
+            words::STEP_SEVEN_ALL.to_owned()
+        };
+        money.push(format!(
+            "{head}{}{seven}{}",
+            words::DATE_STEPS.replace("<address>", &holder.address),
+            words::STEP_SEVEN_END
+        ));
+    }
+    if !blocks.rest.is_empty() {
+        let names = wallet_names(facts, &blocks.rest);
+        let (head, five) = if with_others {
+            (
+                words::REST_HEAD_IN.replace("<w>", &names),
+                words::STEP_FIVE_FOR.replace("<w>", &names),
+            )
+        } else {
+            (words::REST_HEAD.to_owned(), words::STEP_FIVE.to_owned())
+        };
+        let six: String = blocks
+            .waits
+            .iter()
+            .map(|w| {
+                words::STEP_SIX
+                    .replace("<n>", &w.to_string())
+                    .replace("<w>", &mr_codec::tip::fmt_int(i128::from(*w)))
+            })
+            .collect();
+        money.push(format!(
+            "{head}{}{five}{}{six}{}",
+            words::REST_STEPS.replace("<address>", &holder.address),
+            words::STEP_FIVE_END.replace("<plate>", plate),
+            words::STEP_SEVEN_REST
+        ));
+    }
+
+    // Who can still use a wallet is worked out without the owner's seats and this person's.
+    let mut gone = own.clone();
+    gone.extend(
+        facts
+            .people
+            .iter()
+            .filter(|p| p.name == owner)
+            .flat_map(Person::seats),
+    );
+    let still: Vec<String> = facts
+        .wallets
+        .iter()
+        .filter(|w| w.holds(&own))
+        .filter_map(|w| {
+            let seats: BTreeSet<u8> = w
+                .ways
+                .iter()
+                .filter(|way| way.spend.locks.is_empty())
+                .flat_map(|way| way.spend.without(&gone))
+                .collect();
+            let names: Vec<String> = facts.names(&seats);
+            (!names.is_empty()).then(|| {
+                words::STILL_USE
+                    .replace("<names>", &and_list(&names))
+                    .replace("<w>", &w.name)
+            })
+        })
+        .collect();
+    let co_signers = facts.co_signers(&person.name);
+    let mut died = words::DIED.replace("<OWNER>", &owner.to_uppercase());
+    if in_open {
+        if !co_signers.is_empty() {
+            died.push(' ');
+            died.push_str(&words::TALK_TO.replace("<names>", &and_list(&co_signers)));
+        }
+    } else if !still.is_empty() {
+        died = format!("{died} {} {}", still.join(" "), words::TALK_TO_THEM);
+    }
+    // The people to ask: in an heir's cover, those of the first wallet that has a co-signer.
+    let ask = if in_open {
+        co_signers.clone()
+    } else {
+        facts
+            .wallets
+            .iter()
+            .filter(|w| w.holds(&own))
+            .map(|w| {
+                let seats = w.seats();
+                let here = facts.names(&seats);
+                co_signers
+                    .iter()
+                    .filter(|n| here.contains(n))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            })
+            .find(|n| !n.is_empty())
+            .unwrap_or_default()
+    };
+    let every = if owners_page {
+        words::OWNER_CHECK_EVERY
+    } else {
+        words::CHECK_EVERY
+    };
+    let check = every
+        .replace("<owner>", &owner)
+        .replace("<thing>", if in_open { KIT } else { BAG })
+        .replace(
+            "<ask>",
+            &if ask.is_empty() {
+                String::new()
+            } else {
+                words::AND_ASK.replace("<names>", &or_list(&ask))
+            },
+        );
+
+    let mut out = vec![first, words::ONE_CARD_LINE.to_owned()];
+    let mine: Vec<String> = lines
+        .iter()
+        .map(|l| line(l))
+        .chain(said.cannot.map(str::to_owned))
+        .collect();
+    if in_open {
+        out.push(words::WHAT_YOU_CAN_DO.replace("<lines>", &mine.join(" ")));
+        if !said.others.is_empty() {
+            let head = if said.now_others {
+                words::NOW_OTHERS
+            } else {
+                words::LATER_OTHERS
+            };
+            out.push(head.replace("<lines>", &said.others.join(" ")));
+        }
+        out.extend(secret);
+        out.extend([cards, look, spend]);
+        if locked {
+            out.push(before_move);
+            out.extend(money);
+            if !owners_page {
+                out.push(died);
+            }
+            out.push(check);
+        }
+        out.push(words::IF_YOU_LOSE.to_owned());
+        if owners_page {
+            out.push(words::OWNER_PLATE_LOST.to_owned());
+        } else {
+            let mut lost = words::PLATE_LOST.replace("<owner>", &owner);
+            if !co_signers.is_empty() {
+                lost.push_str(
+                    &words::IF_DIED_TELL
+                        .replace("<owner>", &owner)
+                        .replace("<names>", &or_list(&co_signers)),
+                );
+            }
+            out.push(lost);
+            out.extend(last_lines(&owner, &seeds, &holder.brought));
+        }
+    } else {
+        let mut when = mine.join(" ");
+        if !blocks.date.is_empty() {
+            let moved = if owners_page {
+                words::OWNER_MOVED_LATER
+            } else {
+                words::MOVED_LATER
+            };
+            when.push(' ');
+            when.push_str(&moved.replace("<owner>", &owner));
+        }
+        out.push(words::WHEN_YOU_CAN.replace("<lines>", &when));
+        if !any_today {
+            let template = match (blocks.date.is_empty(), owners_page) {
+                (true, false) => words::BEFORE_THAT,
+                (false, false) => words::BEFORE_THEN,
+                (true, true) => words::OWNER_BEFORE_THAT,
+                (false, true) => words::OWNER_BEFORE_THEN,
+            };
+            let (what, at) = if several {
+                (words::ALL_PLATES, words::WHERE_THEM)
+            } else {
+                (PLATE_ONE, words::WHERE_IT)
+            };
+            out.push(
+                template
+                    .replace("<plate>", what)
+                    .replace("<where>", at)
+                    .replace("<owner>", &owner),
+            );
+        }
+        out.extend(secret);
+        out.extend([cards, look, spend]);
+        if !owners_page {
+            out.push(died);
+        }
+        let stranger = if owners_page {
+            words::OWNER_NO_STRANGER
+        } else {
+            words::NO_STRANGER
+        };
+        out.push(
+            stranger
+                .replace("<plate>", plate)
+                .replace("<owner>", &owner),
+        );
+        if locked {
+            out.push(before_move);
+        }
+        out.extend(money);
+        out.push(check);
+    }
+    if holder.no_notes {
+        out.push(words::CV_20.to_owned());
+    }
+    out
+}
+
+/// `A AND B`, `A, B AND C`.
+fn list_caps(items: &[String]) -> String {
+    list(items, "AND")
+}
+
+/// The co-signer's last lines: what the owner kept of this person's seeds.
+fn last_lines(owner: &str, seeds: &[super::people::Seed], brought: &BTreeSet<u8>) -> Vec<String> {
+    let numbered = |want: bool| -> Vec<String> {
+        seeds
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| brought.contains(&s.seat()) == want)
+            .map(|(i, _)| plate_number(i))
+            .collect()
+    };
+    let with = numbered(true);
+    let kit = numbered(false);
+    let ask = || match kit.as_slice() {
+        [one] if one == "1" => words::ASK_ONE.to_owned(),
+        [one] => words::ASK_ONE.replace(PLATE_ONE, &format!("plate {one}")),
+        many => words::ASK_MANY.replace("<list>", &and_list(many)),
+    };
+    let out = match (kit.is_empty(), with.as_slice()) {
+        (false, []) => vec![ask()],
+        (true, [_]) => vec![words::ONLY_PLATE.to_owned()],
+        (true, many) => vec![words::ALL_BROUGHT.replace("<list>", &and_list(many))],
+        (false, [one]) => vec![words::ONE_BROUGHT.replace("<n>", one), ask()],
+        (false, many) => vec![words::ALL_BROUGHT.replace("<list>", &and_list(many)), ask()],
+    };
+    out.into_iter()
+        .map(|s| s.replace("<owner>", owner))
+        .collect()
+}
+
+/// What the maker answered for one seed (KP-90, KP-90a).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InBox {
+    /// [Its own plate].
+    Own,
+    /// [Its root plate].
+    Root,
+    /// [No], then whether the card with the person's key is in the box.
+    No {
+        /// KP-90a's answer.
+        card: bool,
+    },
+}
+
+/// `SEED E and SEED F`.
+pub(super) fn seeds_said(letters: &[char]) -> String {
+    and_list(
+        &letters
+            .iter()
+            .map(|l| format!("SEED {l}"))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The box's page, one paragraph per item, and the letters of its seeds not in `checked`, seats
+/// rising. `answers`, `passphrase` and `checked` go by the seed's first seat.
+pub(super) fn box_cover(
+    facts: &Facts<'_>,
+    answers: &BTreeMap<u8, InBox>,
+    passphrase: &BTreeSet<u8>,
+    checked: &BTreeSet<u8>,
+) -> (Vec<String>, Vec<char>) {
+    let mut plates: Vec<String> = Vec::new();
+    let mut roots: Vec<String> = Vec::new();
+    let mut here: BTreeSet<u8> = BTreeSet::new();
+    let mut absent: Vec<String> = Vec::new();
+    let mut cards = 0usize;
+    for person in facts.people {
+        for seed in seeds_by_seat(person) {
+            match answers.get(&seed.seat()) {
+                Some(InBox::Own) => {
+                    plates.push(
+                        words::BOX_PLATE
+                            .replace("<L>", &seed.letter.to_string())
+                            .replace("<name>", &person.name),
+                    );
+                    here.extend(seed.seats.iter().copied());
+                }
+                Some(InBox::Root) => {
+                    roots.push(seed.letter.to_string());
+                    here.extend(seed.seats.iter().copied());
+                }
+                Some(InBox::No { card: true }) => cards += 1,
+                Some(InBox::No { card: false }) | None => {
+                    if !absent.contains(&person.name) {
+                        absent.push(person.name.clone());
+                    }
+                }
+            }
+        }
+    }
+    let count = if plates.len() == 1 {
+        words::ONE_PLATE.to_owned()
+    } else {
+        words::SEED_PLATES.replace("<n>", &plates.len().to_string())
+    };
+    let mut what = words::BOX_WHAT
+        .replace("<n>", &count)
+        .replace("<list>", &plates.join(", "))
+        .replace(
+            "<m>",
+            &if cards == 1 {
+                words::OTHER_CARD.to_owned()
+            } else {
+                words::OTHER_CARDS.replace("<m>", &cards.to_string())
+            },
+        );
+    if !roots.is_empty() {
+        let added = if roots.len() == 1 {
+            words::ROOT_PLATE
+        } else {
+            words::ROOT_PLATES
+        };
+        what.push(' ');
+        what.push_str(
+            &added
+                .replace("<r>", &roots.len().to_string())
+                .replace("SEED <L>", &format!("SEED {}", roots.join(", "))),
+        );
+    }
+    let mut can = if absent.is_empty() {
+        let said = said(facts, &here, &BTreeMap::new());
+        let lines: Vec<String> = said
+            .now
+            .iter()
+            .chain(&said.later)
+            .map(|l| l.text.clone())
+            .collect();
+        let lines = if lines.is_empty() {
+            words::CV_07.to_owned()
+        } else {
+            lines.join(" ")
+        };
+        words::BOX_CAN.replace("<lines>", &lines)
+    } else {
+        let owner = facts.owner();
+        let line = if plates.len() + roots.len() == 1 {
+            words::BOX_CANNOT_ONE
+        } else {
+            words::BOX_CANNOT
+        };
+        let mut cannot = line.replace("<names>", &and_list(&absent));
+        let others: Vec<String> = absent.iter().filter(|n| **n != owner).cloned().collect();
+        if !others.is_empty() {
+            cannot.push_str(&words::ASK_FOR_IT.replace("<names>", &and_list(&others)));
+        }
+        if absent.contains(&owner) {
+            cannot.push_str(&words::LOOK_AMONG.replace("<owner>", &owner));
+        }
+        cannot
+    };
+    for seed in facts.people.iter().flat_map(seeds_by_seat) {
+        if here.contains(&seed.seat()) && passphrase.contains(&seed.seat()) {
+            can.push_str(&words::BOX_PASSPHRASE.replace("<L>", &seed.letter.to_string()));
+        }
+    }
+    // A seed with no check file may have a passphrase that nothing here knows of.
+    let unchecked: BTreeMap<u8, char> = facts
+        .people
+        .iter()
+        .flat_map(seeds_by_seat)
+        .filter(|s| here.contains(&s.seat()) && !checked.contains(&s.seat()))
+        .map(|s| (s.seat(), s.letter))
+        .collect();
+    let unchecked: Vec<char> = unchecked.into_values().collect();
+    match unchecked.as_slice() {
+        [] => {}
+        [one] => can.push_str(&words::BOX_UNCHECKED_ONE.replace("<L>", &one.to_string())),
+        many => can.push_str(&words::BOX_UNCHECKED.replace("<seeds>", &seeds_said(many))),
+    }
+    let mut holders: Vec<String> = Vec::new();
+    for p in facts.people.iter().filter(|p| p.role != Role::Owner) {
+        if !holders.contains(&p.name) {
+            holders.push(p.name.clone());
+        }
+    }
+    let mut out = vec![what, can];
+    match holders.as_slice() {
+        [] => {}
+        [one] => out.push(words::BOX_KIT.replace("<name>", one)),
+        many => out.push(words::BOX_KITS.replace("<names>", &and_list(many))),
+    }
+    let co_signers = facts.co_signers("");
+    let mut settle = words::BOX_SETTLE.to_owned();
+    if !co_signers.is_empty() {
+        settle.push_str(&words::BOX_TALK.replace("<names>", &and_list(&co_signers)));
+    }
+    out.push(settle);
+    (out, unchecked)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kits::people::Seed;
+
+    /// CV-03 past mr's cap. No card of the goldens has two seats that every set needs there, so
+    /// the path is built here.
+    #[test]
+    fn kits_past_cap_names_joined() {
+        const NAMES: [&str; 9] = [
+            "Bob", "Cara", "Me", "Dan", "Eve", "Fay", "Gus", "Hal", "Ida",
+        ];
+        let people: Vec<Person> = (0u8..)
+            .zip(NAMES)
+            .map(|(seat, name)| Person {
+                name: name.to_owned(),
+                role: Role::CoSigner,
+                seeds: vec![Seed {
+                    letter: 'A',
+                    seats: vec![seat],
+                }],
+            })
+            .collect();
+        let facts = Facts {
+            wallets: vec![WalletFacts {
+                name: "W".to_owned(),
+                ways: Vec::new(),
+            }],
+            people: &people,
+            creator: String::new(),
+        };
+        let line = |mand: &[u8], need: usize| {
+            let mand: BTreeSet<u8> = mand.iter().copied().collect();
+            let group: BTreeSet<u8> = (2..9).collect();
+            let way = Way {
+                spend: Spend {
+                    seats: mand.union(&group).copied().collect(),
+                    locks: Vec::new(),
+                    sets: Vec::new(),
+                    groups: Some((mand, vec![(need, group)])),
+                },
+                wait: None,
+                until: None,
+                months: None,
+                reached: false,
+            };
+            own_line(&facts, 0, &way, &BTreeSet::from([2]), &BTreeMap::new())
+                .expect("a line")
+                .text
+        };
+        const OF: &str = "six of Dan, Eve, Fay, Gus, Hal and Ida.";
+        assert_eq!(
+            line(&[0, 1], 7),
+            format!("Spend from W together with Bob, Cara, and {OF}")
+        );
+        assert_eq!(
+            line(&[0], 7),
+            format!("Spend from W together with Bob, and {OF}")
+        );
+        // Nothing more is needed of the group.
+        assert_eq!(line(&[0, 1], 1), "Spend from W together with Bob and Cara.");
+    }
+}
