@@ -92,7 +92,7 @@ pub const THE_CARDS: &str = "THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES
 /// What "plate 1" reads with several.
 pub const ANY_PLATE: &str = "any of your seed plates";
 /// Looking.
-pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need <plate>.";
+pub const TO_LOOK: &str = "TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need <plate>. It asks for a wallet birth code: this page has none, go on without it.";
 /// The first sentence of TO SPEND with one seed.
 pub const PUT_SEED: &str = "Put plate 1's seed into a signing device.";
 /// The first sentence of TO SPEND with several.
@@ -197,6 +197,12 @@ pub const CV_22: &str = "The steps for Bitcoin Core, for money of epoch <e> of <
 
 /// Over the squares, under the first.
 pub const SQUARES: &str = "Restore scans these. They cannot spend, but they show your balances.";
+/// No page: a square cannot be drawn.
+pub const NO_SQUARE: &str =
+    "The square for <first words of the line> could not be drawn. The page was not made.";
+/// No page, and the node is not the reason.
+pub const FAILED: &str = "The page could not be made. Nothing was saved. Close the Refugium, open it again and try once more.";
+
 /// Over `mr`'s notes.
 pub const MR_NOTES: &str = "These notes are from the program mr. You can recover with them alone, without Refugium Wallet.";
 
@@ -231,14 +237,34 @@ pub const OTHER_CARD: &str = "1 other card";
 pub const OTHER_CARDS: &str = "<m> other cards";
 /// Added for root plates.
 pub const ROOT_PLATES: &str = "<r> root plates, from which SEED <L> grow.";
+/// One root plate.
+pub const ROOT_PLATE: &str = "1 root plate, from which SEED <L> grows.";
 /// What the box can do.
 pub const BOX_CAN: &str = "WHAT IT CAN DO. Whoever has these seed plates can spend: <lines>";
-/// What it can do when a card is not there.
+/// After WHAT IT CAN DO, for a seed of the box that has a passphrase.
 pub const BOX_PASSPHRASE: &str = " SEED <L> also needs a passphrase, which is not on the plate. Without it a device shows a wrong, empty wallet.";
 /// What it can do when a card is not there.
-pub const BOX_CANNOT: &str = "WHAT IT CAN DO. These plates open no wallet by themselves: the card with the key of <names> is not here. Ask <names> for it.";
+pub const BOX_CANNOT: &str = "WHAT IT CAN DO. These plates open no wallet by themselves: the card with the key of <names> is not here.";
+/// Where the others' cards are.
+pub const ASK_FOR_IT: &str = " Ask <names> for it.";
+/// Where the owner's card is.
+pub const LOOK_AMONG: &str = " Look for it among <owner>'s things.";
 /// Who holds a kit.
 pub const BOX_KITS: &str = "THERE ARE KITS. <names> hold or will hold a kit of their own.";
+/// Who holds a kit, when one person does.
+pub const BOX_KIT: &str = "THERE ARE KITS. <name> holds or will hold a kit of their own.";
+/// The owner's [`PLATE_LOST`].
+pub const OWNER_PLATE_LOST: &str = "IF A PLATE IS LOST OR STOLEN. Open the Kits page of Refugium Wallet today and press [This kit is gone].";
+/// The owner's [`BEFORE_THEN`].
+pub const OWNER_BEFORE_THEN: &str = "BEFORE THEN you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide <plate> <where>.";
+/// The owner's [`BEFORE_THAT`].
+pub const OWNER_BEFORE_THAT: &str = "BEFORE THAT you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide <plate> <where>.";
+/// The owner's [`NO_STRANGER`].
+pub const OWNER_NO_STRANGER: &str = "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out <plate> to anybody.";
+/// The owner's [`MOVED_LATER`].
+pub const OWNER_MOVED_LATER: &str = "You may have moved a date later. Refugium Wallet shows it.";
+/// The owner's [`CHECK_EVERY`].
+pub const OWNER_CHECK_EVERY: &str = "CHECK EVERY WALLET, EVEN IF ONE IS EMPTY. If all are empty, you may have made a newer kit. Look for a kit with a later date.";
 /// For the one who settles.
 pub const BOX_SETTLE: &str = "IF YOU SETTLE THE OWNER'S AFFAIRS. Throw nothing away. Never type a seed plate into a phone, a website or a computer that goes online.";
 /// Added when there are co-signers.

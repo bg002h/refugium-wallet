@@ -4,8 +4,7 @@ WHAT YOU CAN DO. See the money. Get a new receiving address. Spend from Solo wit
 LATER, OTHERS CAN SPEND WITHOUT YOU. Fay can later spend from Solo with heir without you: from block 1,260,000, expected between September 2043 and July 2045.
 PLATE 1 (SEED O) IS YOUR SECRET. Anyone who has it can sign as you. Never photograph it. Never type it into a phone, a website or a computer that goes online. Refugium Wallet will never ask for it. If a program or website does, it is a fake: stop.
 THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.
-TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need plate 1.
+TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need plate 1. It asks for a wallet birth code: this page has none, go on without it.
 TO SPEND. Put plate 1's seed into a signing device. If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow "to put a seed on a signer" in the notes behind this page. Never type the ms1 line into the device.
 IF YOU LOSE THIS PAGE. You can still look and spend, but you need your signing device first: it gives your own public key.
-IF A PLATE IS LOST OR STOLEN. Tell Alice today. If Alice has died, tell Bob, Cara, Dan, Eve or Gus.
-Ask Alice before you treat plate 1 as the only plate.
+IF A PLATE IS LOST OR STOLEN. Open the Kits page of Refugium Wallet today and press [This kit is gone].

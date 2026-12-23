@@ -13,7 +13,9 @@ use mr_codec::sitting::kit_files::{Passphrase, check_code};
 use refugium_node::node::Tip;
 use refugium_view::kits::cover::InBox;
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::page::{NoPage, Page, Press, box_page, make_page, unwritten};
+use refugium_view::kits::page::{
+    NoPage, Page, Press, box_page, kit_of, make_page, page_of, unwritten,
+};
 use refugium_view::kits::people::Names;
 use refugium_view::kits::{KitsModel, NodeView};
 use refugium_view::saveload::format::Record;
@@ -388,7 +390,7 @@ fn box_pages() {
     assert!(all.said.is_empty());
     let root = boxed(2, InBox::Root);
     assert!(
-        text(&root).contains("1 root plates, from which SEED F grow."),
+        text(&root).contains("1 root plate, from which SEED F grows."),
         "{}",
         text(&root)
     );
@@ -653,13 +655,7 @@ fn kits_box_passphrase() {
     let records = real_family();
     let mut model = model_of(&records);
     let node = synced(331_300);
-    read_passphrase(
-        &mut model,
-        "kits_box_passphrase",
-        'E',
-        1,
-        Passphrase::Typed,
-    );
+    read_passphrase(&mut model, "kits_box_passphrase", 'E', 1, Passphrase::Typed);
     const SAID: &str = "SEED E also needs a passphrase, which is not on the plate. Without it a \
                         device shows a wrong, empty wallet.";
     let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
@@ -674,9 +670,265 @@ fn kits_box_passphrase() {
         assert!(can.ends_with(&format!(" {SAID}")), "{can}");
         assert_eq!(count(&can, "passphrase,"), 1, "{can}");
     }
+    // A card missing: the box opens nothing by itself, and the seed still needs its passphrase.
+    let can = boxed(3, InBox::No { card: false });
+    assert!(can.ends_with(&format!(" {SAID}")), "{can}");
     // The seed is not in this box.
     let can = boxed(1, InBox::No { card: true });
     assert!(!can.contains("passphrase"), "{can}");
+}
+
+/// Spec 8.1: a square that cannot be drawn refuses the page.
+#[test]
+fn kits_square_refused() {
+    let records = real_family();
+    let model = model_of(&records);
+    let node = synced(331_300);
+    let press = Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let bob = who(&model, "bob");
+    let no_keys = |s: &str| {
+        if s.starts_with("@0=") {
+            None
+        } else {
+            square(s)
+        }
+    };
+    let got = make_page(&records, &model, bob, &press, &no_keys);
+    let line = page(&records, &model, "bob", 331_300).squares;
+    let line = line.iter().find(|s| s.starts_with("@0=")).expect("a key");
+    let head: String = line.chars().take(20).collect();
+    assert_eq!(
+        got.err(),
+        Some(NoPage::NoSquare(format!(
+            "The square for {head} could not be drawn. The page was not made."
+        )))
+    );
+}
+
+/// Spec 8.1: with a synced node, a failure is not said as waiting for one.
+#[test]
+fn kits_page_failure_said() {
+    let records = real_family();
+    let model = model_of(&records);
+    let node = synced(331_300);
+    let press = Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let failed = Some(NoPage::Failed(
+        "The page could not be made. Nothing was saved. Close the Refugium, open it again and \
+         try once more."
+            .to_owned(),
+    ));
+    let bob = who(&model, "bob");
+    assert_eq!(make_page(&[], &model, bob, &press, &square).err(), failed);
+    let kit = kit_of(&records, &model, bob).expect("a kit");
+    assert_eq!(
+        page_of(&[], &model, bob, &kit, &press, &square).err(),
+        failed
+    );
+    let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
+    assert_eq!(box_page(&[], &model, &own, &node).err(), failed);
+}
+
+/// Spec 8.4 (CV-20): `mr`'s notes of another card's set are no notes.
+#[test]
+fn kits_notes_of_this_card() {
+    const SET: &str = "13c4b468c0602615";
+    let other = with_notes(setup(), &CREATE.replace(SET, "0000000000000000"));
+    let model = model_of(&other);
+    let p = page(&other, &model, "bob", 331_300);
+    assert_eq!(
+        p.cover.last().unwrap(),
+        "This Refugium was opened without its notes, so this page has none behind it. Recover \
+         with Refugium Wallet."
+    );
+    assert!(!p.html.contains("kit Bob (co-signer"), "{}", p.html);
+    let own = page(&real_family(), &model_of(&real_family()), "bob", 331_300);
+    assert!(own.html.contains("kit Bob (co-signer"), "{}", own.html);
+}
+
+const DIED_HEAD: &str = "IF ALICE HAS DIED";
+
+/// Spec 8.3 and 8.4, the owner's own page: no sentence tells the owner to ask herself.
+#[test]
+fn kits_owner_page() {
+    let records = real_family();
+    let model = model_of(&records);
+    let alice = page(&records, &model, "Alice", 331_300);
+    assert_eq!(
+        para(&alice, "IF A PLATE"),
+        "IF A PLATE IS LOST OR STOLEN. Open the Kits page of Refugium Wallet today and press \
+         [This kit is gone]."
+    );
+    assert!(
+        alice.cover.last().unwrap().starts_with("IF A PLATE"),
+        "{}",
+        text(&alice)
+    );
+    for line in &alice.cover[1..] {
+        assert!(!line.contains("Alice"), "{line}");
+    }
+
+    // An owner whose own money is behind a date, and one behind a waiting time.
+    for (owner, before) in [(1u8, "BEFORE THEN"), (7, "BEFORE THAT")] {
+        let names = typed_names(&FAMILY_NAMES, owner, &[]);
+        let (bare, mut model) = unnoted(&names);
+        let name = FAMILY_NAMES[usize::from(owner)];
+        let p = page(&bare, &model, name, 331_300);
+        assert_eq!(
+            para(&p, before),
+            format!(
+                "{before} you can see the money, but your kit cannot move it. If you opened this \
+                 bag early, the money has not moved. Hide plate 1 where only you can reach it."
+            )
+        );
+        assert_eq!(
+            para(&p, "NO STRANGER"),
+            "NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out \
+             plate 1 to anybody."
+        );
+        assert_eq!(
+            para(&p, "CHECK EVERY"),
+            "CHECK EVERY WALLET, EVEN IF ONE IS EMPTY. If all are empty, you may have made a \
+             newer kit. Look for a kit with a later date."
+        );
+        assert!(!text(&p).contains("HAS DIED"), "{}", text(&p));
+        for line in &p.cover[1..] {
+            assert!(!line.contains(name), "{line}");
+        }
+        if owner == 1 {
+            assert!(
+                para(&p, "WHEN YOU CAN SPEND")
+                    .ends_with(" You may have moved a date later. Refugium Wallet shows it."),
+                "{}",
+                text(&p)
+            );
+            read_passphrase(&mut model, "kits_owner_page", 'E', 1, Passphrase::Typed);
+            let person = who(&model, name);
+            do_move(&mut model, Move::Arranged { person });
+            let p = page(&bare, &model, name, 331_300);
+            assert!(text(&p).contains("also needs a passphrase"), "{}", text(&p));
+            assert!(!text(&p).contains("arranged to give"), "{}", text(&p));
+        }
+    }
+    let p = page(&records, &model, "bob", 331_300);
+    assert!(
+        !para(&p, "IF A PLATE").contains("Kits page"),
+        "{}",
+        text(&p)
+    );
+    let p = page(&records, &model, "fay", 331_300);
+    assert!(para(&p, DIED_HEAD).contains("KEEP EVERY STEEL PLATE"));
+}
+
+/// Spec 8.6: the box without the owner's card does not send the reader to the owner.
+#[test]
+fn kits_box_owner_card() {
+    let records = real_family();
+    let model = model_of(&records);
+    let node = synced(331_300);
+    let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
+    let cannot = |seats: &[u8]| {
+        let mut a = own.clone();
+        for &s in seats {
+            a.insert(s, InBox::No { card: false });
+        }
+        let p = box_page(&records, &model, &a, &node).expect("the box's page");
+        para(&p, "WHAT IT CAN DO").to_owned()
+    };
+    const HEAD: &str = "WHAT IT CAN DO. These plates open no wallet by themselves: the card with \
+                        the key of";
+    assert_eq!(
+        cannot(&[0]),
+        format!("{HEAD} Alice is not here. Look for it among Alice's things.")
+    );
+    assert_eq!(
+        cannot(&[0, 3]),
+        format!(
+            "{HEAD} Cara and Alice is not here. Ask Cara for it. Look for it among Alice's things."
+        )
+    );
+    assert_eq!(
+        cannot(&[3]),
+        format!("{HEAD} Cara is not here. Ask Cara for it.")
+    );
+}
+
+/// Spec 8.3 (TO LOOK): the page holds no wallet birth code and says so.
+#[test]
+fn kits_birth_code_said() {
+    let records = real_family();
+    let model = model_of(&records);
+    for name in FAMILY_NAMES {
+        let p = page(&records, &model, name, 331_300);
+        assert!(
+            para(&p, "TO LOOK.").ends_with(
+                " It asks for a wallet birth code: this page has none, go on without it."
+            ),
+            "{}",
+            text(&p)
+        );
+    }
+}
+
+/// Spec 8.6: one holder and one root plate are said in the singular.
+#[test]
+fn kits_box_one_of() {
+    let names = typed_names(
+        &["Alice", "Fay", "Fay", "Fay", "Fay", "Fay", "Fay", "Fay"],
+        0,
+        &["fay"],
+    );
+    let (bare, model) = unnoted(&names);
+    let node = synced(331_300);
+    let mut a: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
+    a.insert(1, InBox::Root);
+    let p = box_page(&bare, &model, &a, &node).expect("the box's page");
+    assert_eq!(
+        para(&p, "THERE ARE KITS."),
+        "THERE ARE KITS. Fay holds or will hold a kit of their own."
+    );
+    assert!(
+        para(&p, "WHAT IS IN THIS BOX.").contains(" 1 root plate, from which SEED E grows."),
+        "{}",
+        text(&p)
+    );
+}
+
+/// Spec 8.2: the plates of a line, and sets that are no k of n.
+#[test]
+fn kits_plate_texts() {
+    let names = typed_names(
+        &["Alice", "Fay", "Bob", "Bob", "Dan", "Dan", "Gus", "Hal"],
+        0,
+        &["bob", "dan"],
+    );
+    let (bare, model) = unnoted(&names);
+    let bob = page(&bare, &model, "Bob", 331_300);
+    let what = para(&bob, "WHAT YOU CAN DO");
+    assert!(what.contains(" (plates 1 and 1b)."), "{what}");
+    assert!(
+        para(&bob, "TO SPEND.").contains("needs plates 1 and 1b"),
+        "{}",
+        text(&bob)
+    );
+
+    // Cara holds two of the other seats, so the sets that sign with Bob differ in size.
+    let names = typed_names(
+        &["Alice", "Fay", "Bob", "Cara", "Cara", "Eve", "Gus", "Hal"],
+        0,
+        &["cara"],
+    );
+    let (bare, model) = unnoted(&names);
+    let bob = page(&bare, &model, "Bob", 331_300);
+    let what = para(&bob, "WHAT YOU CAN DO");
+    assert!(what.contains(", or with "), "{what}");
 }
 
 /// Spec 5.6: a page made before the passphrase was known or arranged is not the page to pack.

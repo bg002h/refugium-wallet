@@ -7,7 +7,9 @@ mod support {
     pub mod kits;
 }
 use refugium_node::node::Tip;
-use refugium_view::kits::page::{Call, NoPage, Press, address_refusal, check_kit, kit_of, page_of};
+use refugium_view::kits::page::{
+    Call, NoPage, Press, address_refusal, check_kit, does_not_open, kit_of, page_of,
+};
 use refugium_view::kits::{KitsModel, NodeView};
 use refugium_view::saveload::format::Record;
 use support::kits::*;
@@ -98,6 +100,19 @@ fn kits_page_opens_every_wallet() {
             "{name}"
         );
     }
+}
+
+/// KP-50a goes on after `mr`'s line, so the line's own full stop is left out.
+#[test]
+fn kits_refusal_full_stop() {
+    let Some(NoPage::DoesNotOpen(said)) = Some(does_not_open("Bob", "Solo", "no such key.")) else {
+        panic!("not KP-50a");
+    };
+    assert!(
+        said.contains("no such key. The page was not made."),
+        "{said}"
+    );
+    assert!(!said.contains(".. The page"), "{said}");
 }
 
 #[test]

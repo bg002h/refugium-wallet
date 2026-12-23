@@ -4,7 +4,7 @@ WHEN YOU CAN SPEND. Spend from Solo with heir alone from block 1,260,000, expect
 BEFORE THEN you can see the money, but your kit cannot move it. If you opened this bag early, the money has not moved. Hide plate 1 where only you can reach it, and ask Alice for a new bag.
 PLATE 1 (SEED E) IS YOUR SECRET. Anyone who has it can sign as you. Never photograph it. Never type it into a phone, a website or a computer that goes online. Refugium Wallet will never ask for it. If a program or website does, it is a fake: stop.
 THE CARDS CANNOT SPEND, BUT THEY SHOW YOUR BALANCES. Keep them as private as a bank statement.
-TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need plate 1.
+TO LOOK. Install Refugium Wallet, choose Restore, and scan the squares on this page. You do not need plate 1. It asks for a wallet birth code: this page has none, go on without it.
 TO SPEND. Put plate 1's seed into a signing device. If it can scan a seed code, scan the square code on the plate. If not, it needs words: follow "to put a seed on a signer" in the notes behind this page. Never type the ms1 line into the device.
 IF ALICE HAS DIED, KEEP EVERY STEEL PLATE AND EVERY PAPER YOU FIND AMONG HER THINGS. THROW NOTHING AWAY. Bob, Cara and Dan can still use Family 2of3. Bob, Cara, Dan, Eve and Gus can still use Estate 3of5. Talk to them.
 NO STRANGER CAN MAKE YOUR KIT WORK SOONER. Never give, send, photograph or read out plate 1 to anybody. Only Alice, in person, may ever need you to bring it.

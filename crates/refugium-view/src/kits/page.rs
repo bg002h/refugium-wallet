@@ -87,6 +87,20 @@ pub enum NoPage {
     DoesNotOpen(String),
     /// KP-53: a release build without a download address.
     NoAddress(String),
+    /// A square of the page cannot be drawn (spec 8.1).
+    NoSquare(String),
+    /// The page could not be made, with a synced node (spec 8.1).
+    Failed(String),
+}
+
+/// KP-50a, `line` as `mr` said it: its full stop is left out, the sentence goes on after it.
+pub fn does_not_open(name: &str, wallet: &str, line: &str) -> NoPage {
+    NoPage::DoesNotOpen(
+        words::KP_50A
+            .replace("<name>", name)
+            .replace("<wallet>", wallet)
+            .replace("<mr's first line>", line.trim_end_matches('.')),
+    )
 }
 
 /// A page that was made and not yet saved.
@@ -610,8 +624,10 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
 }
 
 /// The blocks of one person in `mr`'s kit notes, unchanged: a name with two parts has two.
-fn kit_block(records: &[Record], name: &str) -> Option<String> {
+fn kit_block(records: &[Record], name: &str, set: &str) -> Option<String> {
     let form = people::same_form(name);
+    // Notes of another card's set are no notes.
+    let ours = format!("set id {set}");
     for notes in super::text_of(records, KIND_KIT_NOTES) {
         let mut block: Vec<&str> = Vec::new();
         let mut inside = false;
@@ -630,7 +646,7 @@ fn kit_block(records: &[Record], name: &str) -> Option<String> {
         while block.last().is_some_and(|l| l.trim().is_empty()) {
             block.pop();
         }
-        if !block.is_empty() {
+        if block.iter().any(|l| l.trim() == ours) {
             return Some(block.join("\n") + "\n");
         }
     }
@@ -920,7 +936,7 @@ fn parts(
     Some(Ok(Parts {
         cover: cover::cover(&facts, &holder),
         table: table(&facts, person, kit),
-        notes: kit_block(records, &person.name),
+        notes: kit_block(records, &person.name, &seen.read.set),
         spend,
     }))
 }
@@ -934,11 +950,12 @@ pub fn page_of(
     press: &Press<'_>,
     qr: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Page, NoPage> {
-    let waits = || NoPage::Waits(words::KP_55.replace("<state>", &press.node.state));
     if press.node.tip.is_none() {
-        return Err(waits());
+        return Err(NoPage::Waits(
+            words::KP_55.replace("<state>", &press.node.state),
+        ));
     }
-    let (person, at) = one_name(model.people(), i).ok_or_else(waits)?;
+    let (person, at) = one_name(model.people(), i).ok_or_else(failed)?;
     let person = &person;
     let states: Vec<_> = at.iter().filter_map(|&j| model.person_state(j)).collect();
     let day = day_of(&model.today());
@@ -960,19 +977,12 @@ pub fn page_of(
         arranged: states.iter().any(|s| s.arranged.is_some()),
         day,
         address: press.address.unwrap_or(ADDRESS_PLACE).to_owned(),
-        no_notes: kit_block(records, &person.name).is_none(),
+        no_notes: kit_block(records, &person.name, &model.read.set).is_none(),
     };
-    let does_not_open = |wallet: &str, line: &str| {
-        NoPage::DoesNotOpen(
-            words::KP_50A
-                .replace("<name>", &person.name)
-                .replace("<wallet>", wallet)
-                .replace("<mr's first line>", line.trim_end_matches('.')),
-        )
-    };
+    let refused = |wallet: &str, line: &str| does_not_open(&person.name, wallet, line);
     let people = model.people();
-    let parts = on_stack(|| parts(records, people, person, holder, kit, press, does_not_open))
-        .ok_or_else(waits)??;
+    let parts = on_stack(|| parts(records, people, person, holder, kit, press, refused))
+        .ok_or_else(failed)??;
 
     let squares = squares(kit);
     let mut html = String::from(HEAD);
@@ -988,9 +998,14 @@ pub fn page_of(
     html.push_str("</table>\n");
     for (n, text) in squares.iter().enumerate() {
         html.push_str("<figure>");
-        if let Some(svg) = qr(text) {
-            html.push_str(&svg);
-        }
+        // No square is left out without a word: the page is not made.
+        let Some(svg) = qr(text) else {
+            let head: String = text.chars().take(SQUARE_NAME).collect();
+            return Err(NoPage::NoSquare(
+                pages::NO_SQUARE.replace("<first words of the line>", head.trim_end()),
+            ));
+        };
+        html.push_str(&svg);
         html.push_str(&format!("<figcaption>{}</figcaption>", escape(text)));
         if n == 0 {
             html.push_str(&format!("<p>{}</p>", escape(pages::SQUARES)));
@@ -1035,8 +1050,12 @@ pub fn make_page(
     press: &Press<'_>,
     qr: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Page, NoPage> {
-    let waits = || NoPage::Waits(words::KP_55.replace("<state>", &press.node.state));
-    let kit = kit_of(records, model, i).ok_or_else(waits)?;
+    if press.node.tip.is_none() {
+        return Err(NoPage::Waits(
+            words::KP_55.replace("<state>", &press.node.state),
+        ));
+    }
+    let kit = kit_of(records, model, i).ok_or_else(failed)?;
     page_of(records, model, i, &kit, press, qr)
 }
 
@@ -1047,9 +1066,8 @@ pub fn box_page(
     answers: &BTreeMap<u8, InBox>,
     node: &NodeView,
 ) -> Result<Page, NoPage> {
-    let waits = || NoPage::Waits(words::KP_55.replace("<state>", &node.state));
     if node.tip.is_none() {
-        return Err(waits());
+        return Err(NoPage::Waits(words::KP_55.replace("<state>", &node.state)));
     }
     let people = model.people();
     let passphrase: BTreeSet<u8> = (0..people.len())
@@ -1067,7 +1085,7 @@ pub fn box_page(
         };
         Some(cover::box_cover(&facts, answers, &passphrase))
     })
-    .ok_or_else(waits)?;
+    .ok_or_else(failed)?;
     let mut said = Vec::new();
     for person in people {
         let absent = person.seeds.iter().any(|s| {
@@ -1094,6 +1112,13 @@ pub fn box_page(
     })
 }
 
+/// The builder could not make the page, and the node is not the reason.
+fn failed() -> NoPage {
+    NoPage::Failed(pages::FAILED.to_owned())
+}
+
+/// How much of a square's line names the square in a refusal.
+const SQUARE_NAME: usize = 20;
 /// PK16's placeholder, printed by a debug build while there is no address.
 const ADDRESS_PLACE: &str = "<address>";
 /// KP-50 names every wallet: the run is on every wallet of the card.

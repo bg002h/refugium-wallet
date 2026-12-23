@@ -332,6 +332,8 @@ fn own_line(
             others.push(names);
         }
     }
+    // Sets that are no "k of these": CV-03 lists them.
+    let mut listed = false;
     let together = if alone {
         None
     } else if let Some(names) = many {
@@ -348,6 +350,7 @@ fn own_line(
             (Some(count_word(k)), and_list(&union))
         } else {
             let sets: Vec<String> = others.iter().map(|o| and_list(o)).collect();
+            listed = true;
             (None, sets.join(OR_WITH))
         })
     };
@@ -359,6 +362,9 @@ fn own_line(
                 .replace("<k>", &k)
                 .replace("<names>", &names)
                 .replace("<w>", name),
+            Some((None, sets)) if listed => {
+                words::CV_03.replace("<sets>", &sets).replace("<w>", name)
+            }
             Some((None, names)) => words::CV_02_ALL
                 .replace("<names>", &names)
                 .replace("<w>", name),
@@ -614,6 +620,8 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         .flat_map(|(i, s)| s.seats.iter().map(move |seat| (*seat, i)))
         .collect();
     let owner = facts.owner();
+    // The owner's own page: no sentence tells her to ask, or to tell, herself.
+    let owners_page = person.role == Role::Owner;
     let said = said(facts, &own, &plate_of);
     let in_open = facts.wallets.iter().any(|w| {
         w.ways
@@ -685,7 +693,7 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
     for (i, seed) in seeds.iter().enumerate() {
         if holder.passphrase.contains(&seed.seat()) {
             let mut text = words::CV_10.replace("<n>", &plate_number(i));
-            if holder.arranged && locked {
+            if holder.arranged && locked && !owners_page {
                 text.push(' ');
                 text.push_str(&words::CV_11.replace("<owner>", &owner));
             }
@@ -817,7 +825,12 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             .find(|n| !n.is_empty())
             .unwrap_or_default()
     };
-    let check = words::CHECK_EVERY
+    let every = if owners_page {
+        words::OWNER_CHECK_EVERY
+    } else {
+        words::CHECK_EVERY
+    };
+    let check = every
         .replace("<owner>", &owner)
         .replace("<thing>", if in_open { KIT } else { BAG })
         .replace(
@@ -850,32 +863,44 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
         if locked {
             out.push(before_move);
             out.extend(money);
-            out.push(died);
+            if !owners_page {
+                out.push(died);
+            }
             out.push(check);
         }
         out.push(words::IF_YOU_LOSE.to_owned());
-        let mut lost = words::PLATE_LOST.replace("<owner>", &owner);
-        if !co_signers.is_empty() {
-            lost.push_str(
-                &words::IF_DIED_TELL
-                    .replace("<owner>", &owner)
-                    .replace("<names>", &or_list(&co_signers)),
-            );
+        if owners_page {
+            out.push(words::OWNER_PLATE_LOST.to_owned());
+        } else {
+            let mut lost = words::PLATE_LOST.replace("<owner>", &owner);
+            if !co_signers.is_empty() {
+                lost.push_str(
+                    &words::IF_DIED_TELL
+                        .replace("<owner>", &owner)
+                        .replace("<names>", &or_list(&co_signers)),
+                );
+            }
+            out.push(lost);
+            out.extend(last_lines(&owner, &seeds, &holder.brought));
         }
-        out.push(lost);
-        out.extend(last_lines(&owner, &seeds, &holder.brought));
     } else {
         let mut when = mine.join(" ");
         if !blocks.date.is_empty() {
+            let moved = if owners_page {
+                words::OWNER_MOVED_LATER
+            } else {
+                words::MOVED_LATER
+            };
             when.push(' ');
-            when.push_str(&words::MOVED_LATER.replace("<owner>", &owner));
+            when.push_str(&moved.replace("<owner>", &owner));
         }
         out.push(words::WHEN_YOU_CAN.replace("<lines>", &when));
         if !any_today {
-            let template = if blocks.date.is_empty() {
-                words::BEFORE_THAT
-            } else {
-                words::BEFORE_THEN
+            let template = match (blocks.date.is_empty(), owners_page) {
+                (true, false) => words::BEFORE_THAT,
+                (false, false) => words::BEFORE_THEN,
+                (true, true) => words::OWNER_BEFORE_THAT,
+                (false, true) => words::OWNER_BEFORE_THEN,
             };
             let (what, at) = if several {
                 (words::ALL_PLATES, words::WHERE_THEM)
@@ -890,9 +915,17 @@ pub(super) fn cover(facts: &Facts<'_>, holder: &Holder<'_>) -> Vec<String> {
             );
         }
         out.extend(secret);
-        out.extend([cards, look, spend, died]);
-        out.push(
+        out.extend([cards, look, spend]);
+        if !owners_page {
+            out.push(died);
+        }
+        let stranger = if owners_page {
+            words::OWNER_NO_STRANGER
+        } else {
             words::NO_STRANGER
+        };
+        out.push(
+            stranger
                 .replace("<plate>", plate)
                 .replace("<owner>", &owner),
         );
@@ -1008,14 +1041,19 @@ pub(super) fn box_cover(
             },
         );
     if !roots.is_empty() {
+        let added = if roots.len() == 1 {
+            words::ROOT_PLATE
+        } else {
+            words::ROOT_PLATES
+        };
         what.push(' ');
         what.push_str(
-            &words::ROOT_PLATES
+            &added
                 .replace("<r>", &roots.len().to_string())
                 .replace("SEED <L>", &format!("SEED {}", roots.join(", "))),
         );
     }
-    let can = if absent.is_empty() {
+    let mut can = if absent.is_empty() {
         let said = said(facts, &here, &BTreeMap::new());
         let lines: Vec<String> = said
             .now
@@ -1028,16 +1066,24 @@ pub(super) fn box_cover(
         } else {
             lines.join(" ")
         };
-        let mut can = words::BOX_CAN.replace("<lines>", &lines);
-        for seed in facts.people.iter().flat_map(seeds_by_seat) {
-            if here.contains(&seed.seat()) && passphrase.contains(&seed.seat()) {
-                can.push_str(&words::BOX_PASSPHRASE.replace("<L>", &seed.letter.to_string()));
-            }
-        }
-        can
+        words::BOX_CAN.replace("<lines>", &lines)
     } else {
-        words::BOX_CANNOT.replace("<names>", &and_list(&absent))
+        let owner = facts.owner();
+        let mut cannot = words::BOX_CANNOT.replace("<names>", &and_list(&absent));
+        let others: Vec<String> = absent.iter().filter(|n| **n != owner).cloned().collect();
+        if !others.is_empty() {
+            cannot.push_str(&words::ASK_FOR_IT.replace("<names>", &and_list(&others)));
+        }
+        if absent.contains(&owner) {
+            cannot.push_str(&words::LOOK_AMONG.replace("<owner>", &owner));
+        }
+        cannot
     };
+    for seed in facts.people.iter().flat_map(seeds_by_seat) {
+        if here.contains(&seed.seat()) && passphrase.contains(&seed.seat()) {
+            can.push_str(&words::BOX_PASSPHRASE.replace("<L>", &seed.letter.to_string()));
+        }
+    }
     let mut holders: Vec<String> = Vec::new();
     for p in facts.people.iter().filter(|p| p.role != Role::Owner) {
         if !holders.contains(&p.name) {
@@ -1045,8 +1091,10 @@ pub(super) fn box_cover(
         }
     }
     let mut out = vec![what, can];
-    if !holders.is_empty() {
-        out.push(words::BOX_KITS.replace("<names>", &and_list(&holders)));
+    match holders.as_slice() {
+        [] => {}
+        [one] => out.push(words::BOX_KIT.replace("<name>", one)),
+        many => out.push(words::BOX_KITS.replace("<names>", &and_list(many))),
     }
     let co_signers = facts.co_signers("");
     let mut settle = words::BOX_SETTLE.to_owned();

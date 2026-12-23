@@ -99,7 +99,8 @@ fn pages(records: &[Record]) -> Vec<Page> {
     };
     (0..model.people().len())
         .map(|i| {
-            make_page(records, &model, i, &press, &|_| None).unwrap_or_else(|e| panic!("{e:?}"))
+            make_page(records, &model, i, &press, &|_| Some(String::new()))
+                .unwrap_or_else(|e| panic!("{e:?}"))
         })
         .collect()
 }
@@ -145,7 +146,8 @@ fn page_leg() {
         address: None,
         release: false,
     };
-    let page = make_page(&records, &model, who(&model, "Bob"), &press, &|_| None).unwrap();
+    let drawn = |_: &str| Some(String::new());
+    let page = make_page(&records, &model, who(&model, "Bob"), &press, &drawn).unwrap();
     assert!(page.html.contains(&planted));
     let out = scratch("kits_secret_page");
     assert!(matches!(page.save(&out), Err(WriteError::Secret)));
