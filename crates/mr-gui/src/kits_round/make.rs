@@ -276,7 +276,7 @@ fn build(app: &AppWindow, c: &Shared, job: Job, tip: Option<Tip>, coins: Option<
             let result = match KitsModel::open(&records, seams.clone(), None, several) {
                 Err(_) => Err(page::failed()),
                 Ok(model) => {
-                    let view = with_coins(view, &model, coins);
+                    let view = with_coins(view, &model.record().set, coins);
                     let press = Press {
                         node: &view,
                         address: seams.address,
@@ -307,9 +307,9 @@ fn build(app: &AppWindow, c: &Shared, job: Job, tip: Option<Tip>, coins: Option<
 }
 
 /// The view with the epochs that hold coins, when the watched read was of this set.
-fn with_coins(mut view: NodeView, model: &KitsModel, coins: Option<Coins>) -> NodeView {
+fn with_coins(mut view: NodeView, this_set: &str, coins: Option<Coins>) -> NodeView {
     if let Some((set, held)) = coins
-        && set == model.record().set
+        && set == this_set
     {
         let wallets = held.iter().map(|(k, _)| k + 1).max().unwrap_or(0);
         let mut out = vec![BTreeSet::new(); wallets];
@@ -554,6 +554,16 @@ pub(super) fn box_answer(app: &AppWindow, c: &Shared, verb: &str, seat: Option<u
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn kits_page_coins_of_the_watched_read_reach_the_view() {
+        let read = |set: &str| Some((set.to_owned(), vec![(1, 3), (1, 4), (0, 0)]));
+        let view = with_coins(NodeView::default(), "a", read("a"));
+        let held = vec![BTreeSet::from([0]), BTreeSet::from([3, 4])];
+        assert_eq!(view.coins, Some(held));
+        // Another set's read says nothing of this one's coins.
+        assert_eq!(with_coins(NodeView::default(), "a", read("b")).coins, None);
+    }
 
     #[test]
     fn kits_page_every_refusal_has_its_text() {
