@@ -16,7 +16,7 @@ use refugium_view::kits::gone::{
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
-    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Seal, Where,
+    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Where,
 };
 use refugium_view::kits::states::{KitShape, State, state};
 use refugium_view::kits::{KitsModel, NodeView};
@@ -70,13 +70,6 @@ fn gone(p: &mut PersonState, how: GoneHow) {
     p.gone = Some(Gone {
         day: "2026-12-21".to_owned(),
         how,
-    });
-}
-
-fn seal(p: &mut PersonState, ok: bool) {
-    p.seals.push(Seal {
-        day: "2026-12-22".to_owned(),
-        ok,
     });
 }
 

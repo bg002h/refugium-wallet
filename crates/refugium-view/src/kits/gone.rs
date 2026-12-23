@@ -380,6 +380,9 @@ fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> 
         .replace("<names>", &cover::and_list(&names)))
 }
 
+/// Where a line stands: its urgency, then the order within it.
+type Rank = (Urgency, u8, i64);
+
 /// The blocks of 10.3 for the seats `held`, the most urgent first, equal lines joined.
 fn blocks(
     seen: &Seen,
@@ -390,7 +393,7 @@ fn blocks(
 ) -> Vec<String> {
     let synced = tip.is_some();
     let coins = coins.filter(|c| synced && c.len() == seen.wallets.len());
-    let mut lines: Vec<((Urgency, u8, i64), String, Vec<String>)> = Vec::new();
+    let mut lines: Vec<(Rank, String, Vec<String>)> = Vec::new();
     for (k, wallet) in seen.wallets.iter().enumerate() {
         if wallet.ways.iter().all(|w| w.spend.seats.is_disjoint(held)) {
             continue;
