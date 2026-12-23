@@ -2918,6 +2918,46 @@ fn kits_yearly_look_buttons() {
     assert!(seals[0].ok);
 }
 
+#[test]
+fn kits_yearly_look_of_a_holder() {
+    // KP-69a: the two buttons act as KP-69's two.
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Holder,
+                },
+            );
+        },
+    );
+    let w = kits_page("yearly-holder", records);
+    let ask = "Does hal still have the kit?";
+    assert!(warns(&w, ask), "{}", page(&w));
+    let hal = {
+        let m = support::model_of(&support::family_setup());
+        support::who(&m, "hal")
+    };
+    let there = format!("look:{hal}");
+    let gone = format!("look-gone:{hal}");
+    assert_eq!(row(&w, &there).text.as_str(), "Yes, it is there");
+    assert_eq!(row(&w, &gone).text.as_str(), "No, it is gone");
+    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    press_row(&w, &there);
+    assert!(!warns(&w, ask), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let seals = &m.person_state(hal).unwrap().seals;
+    assert_eq!(seals.len(), 1);
+    assert!(seals[0].ok);
+}
+
 /// How many of the window's drawn rows hold `text`.
 fn rows_hold(w: &Win, text: &str) -> usize {
     w.app
