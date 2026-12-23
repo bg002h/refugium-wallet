@@ -689,7 +689,10 @@ fn tag_of(
     let soon = first.is_some_and(is_soon);
     Some(if (kind == Kind::Open && !floored) || due {
         Tag::OpenToHeir
-    } else if path == Some(Path::Date) && kind == Kind::InsideLead {
+    } else if path == Some(Path::Date)
+        && (kind == Kind::InsideLead || (soon && first.is_some_and(|f| f.slot > 0)))
+    {
+        // A variant's heir date can be earlier than slot 0's, which d(k) is counted from.
         Tag::MoveSoon
     } else if !calendar && path == Some(Path::Wait) && soon {
         Tag::RefreshSoon

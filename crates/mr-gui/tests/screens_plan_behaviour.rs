@@ -693,6 +693,15 @@ fn scpp_dashboard_header() {
         .next()
         .expect("the total's figure");
     assert!(figure.size().height >= 30.0, "{:?}", figure.size());
+    let large = || {
+        common::text_items(app.window())
+            .into_iter()
+            .filter(|i| i.size == Some(30.0))
+            .map(|i| i.text)
+            .collect::<Vec<_>>()
+    };
+    let amount = refugium_view::balance::sbtc(200_000);
+    assert!(large().contains(&amount), "the figure drawn: {:?}", large());
     let t = rect_of(&app, "Where your bitcoin rests");
     // Drawn as the board's two pieces; the whole line is the accessible name above.
     let tl = rect_of(&app, "Total in this Refugium");
@@ -725,6 +734,17 @@ fn scpp_dashboard_header() {
         refugium_view::balance::sbtc(50_000)
     );
     assert!(has_label(&app, &of), "T-DB-02 with of-which: {of}");
+    assert!(large().contains(&amount), "the figure drawn: {:?}", large());
+    let tail = format!(
+        "of which {} unconfirmed",
+        refugium_view::balance::sbtc(50_000)
+    );
+    assert!(
+        common::text_items(app.window())
+            .iter()
+            .any(|i| i.text == tail),
+        "the of-which part drawn: {tail}"
+    );
 }
 
 /// SP-7: while its own read runs the button is dimmed with no other text; while
