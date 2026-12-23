@@ -10,6 +10,9 @@ pub const KP_57_CARD: &str =
 pub const KP_57_PAGE: &str = "<name>'s page must be made before you pack.";
 /// KP-57 for the passphrase.
 pub const KP_57_PASSPHRASE: &str = "You have not said yet how <name> will get the passphrase.";
+/// In place of [Pack it] when KP-62a has no owner to name.
+pub const KP_57_NO_OWNER: &str = "This kit cannot be packed: the words on its bag name the \
+                                  owner, and nobody on this page is the owner.";
 /// Pack or give: the person's record changed while the questions were open.
 pub const KIT_CHANGED: &str = "This kit has changed since you started. Start again.";
 /// KP-59 when the typed title is another seed of the same person.
@@ -91,3 +94,67 @@ pub const KP_69_MORE: &str = "<w> needs more than one person to sign: ask each o
 /// KP_69_MORE with one person to ask.
 pub const KP_69_MORE_ONE: &str =
     "<w> needs more than one person to sign: ask <name> whether they still can.";
+
+// When something goes wrong (spec 10).
+/// "This kit is gone".
+pub const KP_70: &str = "What happened to <name>'s kit? [It was lost or stolen, or I am not sure] [It was destroyed, and I am sure]";
+/// Destroyed.
+pub const KP_71: &str = "Then make the same kit again. The cards and the page can be made here; the seed plate comes from your box.";
+/// Lost.
+pub const KP_72: &str = "Someone may have <name>'s seed.";
+/// Destroyed, and every seed was only with the person.
+pub const KP_73: &str = "You have no plate of SEED <L>, so this kit cannot be made again. If <name>'s signing device still works, move the coins now to new wallets.";
+/// A new kit after `lost`, or for a seed that may be copied.
+pub const KP_74: &str = "A new kit for these wallets would hold a seed that someone else may have. Make new wallets first.";
+/// Always last under the danger lines.
+pub const KP_75: &str = "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]";
+/// A seed that may be copied.
+pub const KP_76: &str = "Someone may have copied this seed.";
+/// The broken seal.
+pub const KP_76A: &str =
+    "Did <name> open it, and is <name> sure that nobody else had plate 1? [Yes] [No, or not sure]";
+/// KP_76A for a person with several seeds.
+pub const KP_76A_SEVERAL: &str = "Did <name> open it, and is <name> sure that nobody else had any of <name>'s seed plates? [Yes] [No, or not sure]";
+/// KP-76a answered yes.
+pub const KP_76B: &str = "Then nothing is lost: <name> has only seen the wallets and balances. Take the kit back, check it and put it in a new bag.";
+/// Somebody else got the kit.
+pub const KP_77: &str = "Get it back today. They may have copied the seed. With <name>'s seed, <other> can: <CV lines for both people's seats together, Now first>. Make new wallets without <name>'s seed and move the coins, even if you get the kit back.";
+/// A danger line: now.
+pub const KP_80: &str =
+    "**Act today.** It can spend everything in <w>, alone, now. Move the coins at once.";
+/// A danger line: after a waiting time.
+pub const KP_81: &str = "**Act today.** It can spend, alone, any money that has rested in <w> for <W> blocks (<d1> to <d2> days). At risk now: <amount>. Open <w> and choose Refresh the wait. Then make new wallets without this seed and move the coins.";
+/// A danger line: from a block or a date.
+pub const KP_82: &str = "It cannot spend from <w> alone before block <H>, expected between <month year> and <month year>. Make new wallets without this seed and move the coins well before then.";
+/// KP-82 with no node, after its months are left out.
+pub const KP_82_NO_NODE: &str =
+    "No node is connected, so this program cannot see whether that block has come.";
+/// A danger line: nothing alone.
+pub const KP_84: &str = "It cannot spend alone. With <k> more of <names> it can spend from <w>. Make new wallets without this seed and move the coins.";
+/// KP-81's amount with no node.
+pub const KP_81_NO_NODE: &str =
+    "not known, because no node is connected. Treat it as everything in <w>.";
+/// KP-81's amount for a waiting time counted in days.
+pub const KP_81_DAYS: &str = "not known. Treat it as everything in <w>.";
+/// KP-81's added sentence when a coin is not yet old enough.
+pub const KP_81_MORE: &str = "More becomes at risk as it rests longer.";
+/// The coins are in new wallets: the question.
+pub const KP_85: &str = "Is every wallet of this Refugium empty, and is every payment out of them confirmed? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]";
+/// KP-85 answered yes, on a synced node that does not show this Refugium's coins.
+pub const KP_85_NOT_SEEN: &str = "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.";
+/// KP-85 answered yes while a payment out of these wallets has 0 confirmations.
+pub const KP_85_UNCONFIRMED: &str = "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.";
+/// KP-85 answered yes while the node set up in the program does not answer.
+pub const KP_85_NO_ANSWER: &str = "The node this program is set up with has not answered, so nothing was saved. Start it, press Connect on the Node screen, then press The coins are in new wallets again. If that node is gone for good: on the Node screen, type another file into Cookie file, then press Forget under each file in the list.";
+/// Coins are still seen.
+pub const KP_86: &str = "<w> still holds <amount>. Move it first.";
+/// Core counts newly mined coins, which no list of coins holds.
+pub const KP_86_MINED: &str =
+    "Bitcoin Core also counts <amount> in newly mined coins that cannot be spent yet.";
+/// A wallet for which it cannot be worked out what the seed can do.
+pub const DANGER_UNKNOWN: &str = "**Act today.** This program cannot tell what the seed can do in <w>. Treat it as able to spend everything there now, and move the coins.";
+/// Other people's seeds are counted too.
+pub const KP_87: &str =
+    "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";
+/// On a given or packed row after the coins moved.
+pub const KP_83: &str = "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.";

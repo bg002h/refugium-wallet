@@ -499,6 +499,7 @@ impl BalanceModel {
             roles_known: kept.roles_known,
             card,
             stamp,
+            payments_out: false,
         })
     }
 
@@ -581,6 +582,31 @@ impl BalanceModel {
         self.latest_counted(restore, node).map(|c| &c.epochs)
     }
 
+    /// Whether the latest read found a payment out with 0 confirmations; `None` when it did not
+    /// ask ([`ReadCall::ask_payments_out`]) or could not read the answer.
+    pub fn unconfirmed_out(&self, restore: &RestoreModel, node: &Node) -> Option<bool> {
+        self.latest_counted(restore, node)
+            .and_then(|c| c.unconfirmed_out)
+    }
+
+    /// The money of the latest read that [`Self::grid_read`] does not hold, as lines: Balance's
+    /// own, and one for newly mined coins.
+    pub fn not_placed(&self, restore: &RestoreModel, node: &Node) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .balance(restore, node, Duration::ZERO)
+            .sums
+            .map(|s| s.unplaced.into_iter().chain(s.core_line).collect())
+            .unwrap_or_default();
+        if let Some(mined) = self
+            .latest_counted(restore, node)
+            .and_then(|c| c.immature)
+            .filter(|&v| v > 0)
+        {
+            out.push(refugium_words::kits_care::KP_86_MINED.replace("<amount>", &sbtc(mined)));
+        }
+        out
+    }
+
     /// The latest read with amounts as the grid takes it (design/SPEC_grid.md GR-21 item 11):
     /// every receive member with its label and counted outputs, `<R>` by shape, and the tip,
     /// d(k) and o(k) of the read; `None` without a read with amounts.
@@ -627,7 +653,17 @@ impl BalanceModel {
                     .collect(),
             });
         }
+        // A funded member with no place, or with the label of an earlier one, was passed over
+        // above.
+        let complete = c.difference == 0
+            && c.immature == Some(0)
+            && c.members.iter().enumerate().all(|(i, m)| {
+                (m.confirmed == 0 && m.unconfirmed == 0)
+                    || (grid_place(&m.label).is_some()
+                        && !c.members[..i].iter().any(|o| o.label == m.label))
+            });
         Some(crate::dashboard::grid::GridRead {
+            complete,
             refuges: c.refuges.clone(),
             wallets,
             epochs: c.epochs.clone(),

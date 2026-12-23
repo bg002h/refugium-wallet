@@ -18,8 +18,8 @@ use mr_gui::ui::{
     AppWindow, DashboardBridge, KitsBridge, NodeBridge, RoundBridge, Route, SaveLoadBridge,
     ShellBridge,
 };
-use refugium_node::core::Method;
-use refugium_node::fake::ScriptedCore;
+use refugium_node::core::{Failure, Method};
+use refugium_node::fake::{Event, ScriptedCore};
 use refugium_view::fixtures;
 use refugium_view::saveload::format::Record;
 use serde_json::json;
@@ -164,6 +164,17 @@ fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
 
 /// [`window_of`] on the node `sc`.
 fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) -> Win {
+    window_switched(name, records, two, sc, Some(true))
+}
+
+/// [`window_with`] with the Kits switch set as given; `None` leaves it as the program ships it.
+fn window_switched(
+    name: &str,
+    records: Vec<Record>,
+    two: bool,
+    sc: ScriptedCore,
+    switch: Option<bool>,
+) -> Win {
     init();
     let dir = support::scratch(name);
     let ops = support::ops();
@@ -189,7 +200,9 @@ fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) ->
     common::keep_create(&installed.create);
     std::mem::forget(installed);
     app.show().unwrap();
-    kits.set_switch(&app, true);
+    if let Some(on) = switch {
+        kits.set_switch(&app, on);
+    }
     shell::start_up_connect(&app);
     settle(&app);
     Win {
@@ -471,6 +484,10 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         "You have not said yet how <name> will get the passphrase.",
     ),
     (
+        care::KP_57_NO_OWNER,
+        "This kit cannot be packed: the words on its bag name the owner, and nobody on this page is the owner.",
+    ),
+    (
         care::KIT_CHANGED,
         "This kit has changed since you started. Start again.",
     ),
@@ -612,6 +629,107 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         care::KP_69_MORE_ONE,
         "<w> needs more than one person to sign: ask <name> whether they still can.",
     ),
+    // Spec 10.
+    (
+        care::KP_70,
+        "What happened to <name>'s kit? [It was lost or stolen, or I am not sure] [It was destroyed, and I am sure]",
+    ),
+    (
+        care::KP_71,
+        "Then make the same kit again. The cards and the page can be made here; the seed plate comes from your box.",
+    ),
+    (care::KP_72, "Someone may have <name>'s seed."),
+    (
+        care::KP_73,
+        "You have no plate of SEED <L>, so this kit cannot be made again. If <name>'s signing device still works, move the coins now to new wallets.",
+    ),
+    (
+        care::KP_74,
+        "A new kit for these wallets would hold a seed that someone else may have. Make new wallets first.",
+    ),
+    (
+        care::KP_75,
+        "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
+    ),
+    (care::KP_76, "Someone may have copied this seed."),
+    (
+        care::KP_76A,
+        "Did <name> open it, and is <name> sure that nobody else had plate 1? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_76A_SEVERAL,
+        "Did <name> open it, and is <name> sure that nobody else had any of <name>'s seed plates? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_76B,
+        "Then nothing is lost: <name> has only seen the wallets and balances. Take the kit back, check it and put it in a new bag.",
+    ),
+    (
+        care::KP_77,
+        "Get it back today. They may have copied the seed. With <name>'s seed, <other> can: <CV lines for both people's seats together, Now first>. Make new wallets without <name>'s seed and move the coins, even if you get the kit back.",
+    ),
+    (
+        care::KP_80,
+        "**Act today.** It can spend everything in <w>, alone, now. Move the coins at once.",
+    ),
+    (
+        care::KP_81,
+        "**Act today.** It can spend, alone, any money that has rested in <w> for <W> blocks (<d1> to <d2> days). At risk now: <amount>. Open <w> and choose Refresh the wait. Then make new wallets without this seed and move the coins.",
+    ),
+    (
+        care::KP_82,
+        "It cannot spend from <w> alone before block <H>, expected between <month year> and <month year>. Make new wallets without this seed and move the coins well before then.",
+    ),
+    (
+        care::KP_82_NO_NODE,
+        "No node is connected, so this program cannot see whether that block has come.",
+    ),
+    (
+        care::KP_84,
+        "It cannot spend alone. With <k> more of <names> it can spend from <w>. Make new wallets without this seed and move the coins.",
+    ),
+    (
+        care::KP_81_NO_NODE,
+        "not known, because no node is connected. Treat it as everything in <w>.",
+    ),
+    (
+        care::KP_81_DAYS,
+        "not known. Treat it as everything in <w>.",
+    ),
+    (care::KP_81_MORE, "More becomes at risk as it rests longer."),
+    (
+        care::KP_85,
+        "Is every wallet of this Refugium empty, and is every payment out of them confirmed? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]",
+    ),
+    (
+        care::KP_85_NOT_SEEN,
+        "This program cannot see the coins of this Refugium on this node yet, so nothing was saved. Go to the dashboard: it says what to do. When it shows the amounts, press The coins are in new wallets again.",
+    ),
+    (
+        care::KP_85_UNCONFIRMED,
+        "A payment out of these wallets is not confirmed yet, so nothing was saved. When it is confirmed, press The coins are in new wallets again.",
+    ),
+    (
+        care::KP_85_NO_ANSWER,
+        "The node this program is set up with has not answered, so nothing was saved. Start it, press Connect on the Node screen, then press The coins are in new wallets again. If that node is gone for good: on the Node screen, type another file into Cookie file, then press Forget under each file in the list.",
+    ),
+    (care::KP_86, "<w> still holds <amount>. Move it first."),
+    (
+        care::KP_86_MINED,
+        "Bitcoin Core also counts <amount> in newly mined coins that cannot be spent yet.",
+    ),
+    (
+        care::DANGER_UNKNOWN,
+        "**Act today.** This program cannot tell what the seed can do in <w>. Treat it as able to spend everything there now, and move the coins.",
+    ),
+    (
+        care::KP_87,
+        "The seeds of <names> may be in wrong hands too. The lines below count all of them together.",
+    ),
+    (
+        care::KP_83,
+        "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.",
+    ),
 ];
 
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
@@ -651,6 +769,9 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::STATE_SEED_CHECKED, ", seed plate checked"),
     (words::STATE_NOT_STARTED, "not started"),
     (words::BUTTON_NEW_KIT, "Make a new kit"),
+    // Spec 10.1 and 10.2.
+    (words::BUTTON_GONE, "This kit is gone"),
+    (words::BUTTON_SOMEBODY, "Someone else got this kit"),
     (words::BUTTON_LOOK, "Look at it"),
     (words::BUTTON_GIVE, "Give it"),
     (words::BUTTON_PACK, "Pack it"),
@@ -968,7 +1089,7 @@ fn kits_texts() {
 use refugium_view::app::kits_words as words;
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::record::{Keep, Where};
+use refugium_view::kits::record::{GoneHow, Keep, Where};
 
 const NAMES: [&str; 8] = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo", "Gil", "Hu"];
 
@@ -1889,7 +2010,8 @@ fn kits_stick_line_waits_for_every_seed() {
 
 /// Fay's and Hal's seeds in the box, their bags not sealed, both checked with a passphrase.
 fn both_heirs_checked(m: &mut KitsModel) {
-    let dir = support::scratch("both-heirs-request");
+    // Its own folder: tests that run beside this one make theirs afresh.
+    let dir = support::scratch(&format!("both-heirs-request-{}", std::process::id()));
     for (name, seat) in [("fay", 1u8), ("hal", 7u8)] {
         let person = support::who(m, name);
         support::do_move(m, Move::InBox { person, seat });
@@ -2386,6 +2508,7 @@ fn chain(blocks: u64) -> serde_json::Value {
     json!({
         "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
         "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+        "bestblockhash": format!("{blocks:064x}"),
     })
 }
 
@@ -2705,6 +2828,30 @@ fn stands_under_the_page_button(w: &Win, line: &str) {
     let rows = rows_in_order(w);
     let button = rows.iter().position(|(id, _)| id == "page").unwrap();
     assert_eq!(rows[button + 1].1, line, "{}", page(w));
+}
+
+/// P-B175: the line that a page was made is a result, not a warning.
+#[test]
+fn kits_page_made_line_is_no_warning() {
+    let (w, _sc) = fay_to_make("made-plain");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let line = words::KP_50.replace("<name>", "fay").replace(
+        "<every wallet, or every wallet of the person>",
+        "every wallet",
+    );
+    let kinds: Vec<i32> = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .filter(|r| r.text.as_str() == line)
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(kinds, [0], "{}", page(&w));
 }
 
 /// The press of the button that makes the page, which may stand below the window's end.
@@ -3111,7 +3258,18 @@ fn kits_pack_drops_on_a_move() {
     type_row(&w, "title", "SEED X");
     let refused = care::KP_59.replace("<name>", "fay").replace("<L>", "E");
     assert_eq!(row(&w, "title").note.as_str(), refused, "{}", page(&w));
+    // Spec 9.1: KP-70, and nothing is marked before it is answered.
+    let before = file_bytes(&w);
     press_row(&w, "cannot-find");
+    let asked = care::KP_70.replace("<name>", "fay");
+    assert!(shows(&w, &body(&asked)), "{}", page(&w));
+    assert!(
+        has_row(&w, "gone-lost") && !has_row(&w, "title"),
+        "{}",
+        page(&w)
+    );
+    assert_eq!(file_bytes(&w), before);
+    open_person(&w, "fay");
     assert!(has_row(&w, "pack"), "{}", page(&w));
     // Another person shows: the open packing is gone, and its words with it.
     press_row(&w, "pack");
@@ -3137,6 +3295,13 @@ fn kits_pack_prompt_is_not_cut() {
     let e = field(&w, &field_label(&w, "bag"));
     let right = e.absolute_position().x + e.size().width;
     assert!(right <= 1240.0, "the field ends at {right}\n{}", page(&w));
+    // The prompt is longer than one line: an elided label would be one line high.
+    let fields: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&w.app, "KitsField").collect();
+    assert_eq!(fields.len(), 1);
+    // What stands above the input is the prompt and one space.
+    let above = e.absolute_position().y - fields[0].absolute_position().y;
+    assert!(above > 40.0, "the prompt is {above} high\n{}", page(&w));
 }
 
 #[test]
@@ -3228,7 +3393,7 @@ fn kits_yearly_look_buttons() {
             );
         },
     );
-    let w = kits_page("yearly", records);
+    let w = kits_page("yearly", aged(records));
     let ask = "Look at hal's seal.";
     assert!(warns(&w, ask), "{}", page(&w));
     let hal = {
@@ -3239,7 +3404,18 @@ fn kits_yearly_look_buttons() {
     let gone = format!("look-gone:{hal}");
     assert_eq!(row(&w, &closed).text.as_str(), "It is closed");
     assert_eq!(row(&w, &gone).text.as_str(), "It is open or gone");
-    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    // PR6 leg: KP-76a, the record unchanged before the answer, and leaving asks KP-69 again.
+    let before = file_bytes(&w);
+    press_row(&w, &gone);
+    assert!(
+        has_row(&w, "opened-yes") && has_row(&w, "opened-no"),
+        "{}",
+        page(&w)
+    );
+    assert!(warns(&w, "Did hal open it"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "list");
+    assert!(warns(&w, ask), "{}", page(&w));
     press_row(&w, &closed);
     assert!(!warns(&w, ask), "{}", page(&w));
     assert!(!has_row(&w, &closed), "{}", page(&w));
@@ -3269,7 +3445,7 @@ fn kits_yearly_look_of_a_holder() {
             );
         },
     );
-    let w = kits_page("yearly-holder", records);
+    let w = kits_page("yearly-holder", aged(records));
     let ask = "Does hal still have the kit?";
     assert!(warns(&w, ask), "{}", page(&w));
     let hal = {
@@ -3280,7 +3456,12 @@ fn kits_yearly_look_of_a_holder() {
     let gone = format!("look-gone:{hal}");
     assert_eq!(row(&w, &there).text.as_str(), "Yes, it is there");
     assert_eq!(row(&w, &gone).text.as_str(), "No, it is gone");
-    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    // It does what KP-69's second button does.
+    let before = file_bytes(&w);
+    press_row(&w, &gone);
+    assert!(has_row(&w, "opened-yes"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "list");
     press_row(&w, &there);
     assert!(!warns(&w, ask), "{}", page(&w));
     let m = support::model_of(&on_disk(&w));
@@ -3734,6 +3915,14 @@ fn waits_given() -> Vec<Record> {
     )
 }
 
+/// The records with every kit given more than a year ago.
+fn aged(mut records: Vec<Record>) -> Vec<Record> {
+    for r in records.iter_mut().filter(|r| r.kind == support::KITS) {
+        r.data = support::long_ago(std::mem::take(&mut r.data));
+    }
+    records
+}
+
 /// `name`'s packed kit given.
 fn given(base: Vec<Record>, name: &str) -> Vec<Record> {
     records_after(base, |m| {
@@ -3751,7 +3940,7 @@ fn kits_yearly_look_counts_from_the_node() {
     let always = "fay can spend from W0 alone when money has rested there for 62 days.";
     for (blocks, says) in [(1_259_999, false), (1_260_000, true)] {
         let sc = ScriptedCore::new();
-        let w = kits_page_on(&format!("look-{blocks}"), waits_given(), &sc);
+        let w = kits_page_on(&format!("look-{blocks}"), aged(waits_given()), &sc);
         assert!(warns(&w, always), "{}", page(&w));
         assert!(!warns(&w, come), "{}", page(&w));
         sc.clear();
@@ -3917,7 +4106,7 @@ fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
                 .unwrap()
                 .1
                 .into_iter()
-                .map(|w| json!({ "desc": w.descriptor }))
+                .map(|w| json!({ "desc": w.descriptor, "label": w.label }))
                 .collect()
         })
         .unwrap()
@@ -3929,72 +4118,8 @@ fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
 /// Balance read made at the press, not the tip of the Connect or the Check.
 #[test]
 fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
-    let set = support::model_of(&support::family_setup())
-        .record()
-        .set
-        .clone();
-    let wallet = format!("watch-{}", &set[..8]);
-    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
-        "scanning": false, "txcount": 0,
-        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
-    let sc = ScriptedCore::new().synced(now());
-    // The Check of the file's opening.
-    sc.reply(Method::GetBlockchainInfo, chain(324_700));
-    sc.reply(Method::ListWallets, json!([wallet]));
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(Method::GetWalletInfo, usable.clone());
-    sc.reply(
-        Method::ListDescriptors,
-        json!({ "wallet_name": wallet,
-            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
-    );
-    // The Balance read of the opening.
-    let balance = |blocks: u64| {
-        sc.reply(Method::GetBlockchainInfo, chain(blocks));
-        sc.reply(Method::GetWalletInfo, usable.clone());
-        sc.reply_text(Method::ListUnspent, "[]");
-        sc.reply_text(
-            Method::GetBalances,
-            "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
-        );
-    };
-    balance(324_700);
-    let w = kits_page_on("watched-tip", fay_answered(), &sc);
-    settle(&w.app);
-    open_person(&w, "fay");
-    wait(&w, "the page's button", |w| row(w, "page").enabled);
-    sc.clear();
-    // Months later, at the press.
-    let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
-    balance(1_250_000);
-    press_make_page(&w);
-    wait(&w, "the save dialog", dialog);
-    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
-    let html = html.replace("\r", "");
-    let made = |blocks: u64| {
-        let node = NodeView {
-            state: "Synced".into(),
-            tip: Some(Tip { blocks, mediantime }),
-            coins: Some(Vec::new()),
-        };
-        let mut seams = support::seams();
-        seams.node = node.clone();
-        let records = fay_answered();
-        let m = KitsModel::open(&records, seams, None, false).unwrap();
-        let press = refugium_view::kits::page::Press {
-            node: &node,
-            address: None,
-            release: false,
-        };
-        let who = support::who(&m, "fay");
-        let p = refugium_view::kits::page::make_page(&records, &m, who, &press, &|_| {
-            Some("<svg></svg>".into())
-        })
-        .unwrap();
-        let dir = support::scratch(&format!("watched-tip-{blocks}"));
-        no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
-    };
-    let right = made(1_250_000);
+    let (w, html) = watched_page("watched-tip", "0.00000000");
+    let right = page_by_hand(Some(Vec::new()), "watched-tip-by-hand");
     if html != right {
         let _ = std::fs::write(w.dir.join("got.html"), &html);
         let _ = std::fs::write(w.dir.join("want.html"), &right);
@@ -4003,6 +4128,221 @@ fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
         html == right,
         "not the page of the read's tip, see {}",
         w.dir.display()
+    );
+}
+
+/// P-B171: a page made from a read that Core's total does not agree with takes every epoch,
+/// not the epochs the read saw coins in.
+#[test]
+fn kits_page_of_an_incomplete_read_has_every_epoch() {
+    let (w, html) = watched_page("watched-incomplete", "0.00050000");
+    let every = page_by_hand(None, "watched-every-epoch");
+    let seen = page_by_hand(Some(Vec::new()), "watched-seen-epochs");
+    assert!(every != seen, "the row cannot tell the two apart");
+    assert!(
+        html == every,
+        "not every epoch's policy, see {}",
+        w.dir.display()
+    );
+}
+
+/// An incomplete read that saw a coin past the epoch in use (1 at block 1,250,000): the page
+/// takes every epoch up to the one in use and the coin's.
+#[test]
+fn kits_page_of_an_incomplete_read_keeps_a_seen_later_epoch() {
+    let watched = family_descriptors(1_000_000, u32::try_from(now() - 600).unwrap());
+    let parent = watched
+        .iter()
+        .find(|d| {
+            let label = d["label"].as_str().unwrap();
+            label.starts_with("member (3, 0)") && label.contains("; shape 0 ")
+        })
+        .unwrap()["desc"]
+        .as_str()
+        .unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, html, ..) = watched_page_from(1_000_000, "watched-later-epoch", &unspent, "0.00150000");
+    let wallets = support::model_of(&fay_answered()).wallets().len();
+    let mut held = vec![std::collections::BTreeSet::from([0, 1]); wallets];
+    held[0].insert(3);
+    let right = page_by_hand(Some(held), "watched-later-by-hand");
+    let without = page_by_hand(None, "watched-later-without");
+    assert!(right != without, "the row cannot tell the two apart");
+    assert!(
+        html == right,
+        "the seen epoch is lost, see {}",
+        w.dir.display()
+    );
+}
+
+/// P-B178: an heir's kit of a set whose kit notes give the owner no seed says why it cannot
+/// be packed.
+#[test]
+fn kits_pack_without_an_owner_says_why() {
+    let notes: Vec<(&str, &str, &[char])> = vec![
+        ("alice", "co-signer", &['O']),
+        ("fay", "heir", &['E']),
+        ("bob", "co-signer", &['F']),
+        ("cara", "co-signer", &['C']),
+        ("dan", "co-signer", &['J']),
+        ("eve", "co-signer", &['L']),
+        ("gus", "co-signer", &['B']),
+        ("hal", "heir", &['H']),
+    ];
+    let mut records = support::setup();
+    records.push(support::record(support::KIT_NOTES, support::notes(&notes)));
+    let w = kits_page("no-owner", ready(records, "fay", &[(1, 'E')]));
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(warns(&w, care::KP_57_NO_OWNER), "{}", page(&w));
+}
+
+/// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
+#[test]
+fn kits_page_of_a_watched_read_with_a_coin() {
+    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = watched[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, html, sc, usable) = watched_page_holding("watched-coin", &unspent, "0.00100000");
+    let wallets = support::model_of(&fay_answered()).wallets().len();
+    let mut held = vec![std::collections::BTreeSet::new(); wallets];
+    held[0].insert(0);
+    let with_the_coin = page_by_hand(Some(held), "watched-coin-by-hand");
+    let without = page_by_hand(Some(Vec::new()), "watched-coin-without");
+    assert!(
+        with_the_coin != without,
+        "the row cannot tell the two apart"
+    );
+    assert!(
+        html == with_the_coin,
+        "not the coin's epoch, see {}",
+        w.dir.display()
+    );
+    // The coin is spent: the page made again is read again.
+    settle(&w.app);
+    sc.clear();
+    balance_reply(&sc, &usable, 1_250_000, "[]", "0.00000000");
+    press_make_page(&w);
+    wait(&w, "the save dialog again", dialog);
+    let second = w.dir.join("page-again.html");
+    save_as(&w, &second);
+    let again = no_squares(&std::fs::read_to_string(&second).unwrap()).replace("\r", "");
+    assert!(
+        again == without,
+        "the coins of the first read stayed, see {}",
+        w.dir.display()
+    );
+}
+
+/// The page fay's person page makes by hand at the watched tests' later tip.
+fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) -> String {
+    let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
+    let node = NodeView {
+        state: "Synced".into(),
+        tip: Some(Tip {
+            blocks: 1_250_000,
+            mediantime,
+        }),
+        coins,
+    };
+    let mut seams = support::seams();
+    seams.node = node.clone();
+    let records = fay_answered();
+    let m = KitsModel::open(&records, seams, None, false).unwrap();
+    let press = refugium_view::kits::page::Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let who = support::who(&m, "fay");
+    let p = refugium_view::kits::page::make_page(&records, &m, who, &press, &|_| {
+        Some("<svg></svg>".into())
+    })
+    .unwrap();
+    let dir = support::scratch(dir);
+    no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
+}
+
+/// Fay's page saved in the window of a watched setup: opened at block 324,700, pressed when the
+/// read says block 1,250,000, no coin and Core's `trusted`.
+fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
+    let (w, html, ..) = watched_page_holding(name, "[]", trusted_at_the_press);
+    (w, html)
+}
+
+/// [`watched_page`] with what `listunspent` answers at the press.
+fn watched_page_holding(
+    name: &str,
+    at_the_press: &str,
+    trusted_at_the_press: &str,
+) -> (Win, String, ScriptedCore, serde_json::Value) {
+    watched_page_from(324_700, name, at_the_press, trusted_at_the_press)
+}
+
+/// [`watched_page_holding`] with the file opened at block `opened`.
+fn watched_page_from(
+    opened: u32,
+    name: &str,
+    at_the_press: &str,
+    trusted_at_the_press: &str,
+) -> (Win, String, ScriptedCore, serde_json::Value) {
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let wallet = format!("watch-{}", &set[..8]);
+    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
+        "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": format!("{opened:064x}"), "height": opened } });
+    let sc = ScriptedCore::new().synced(now());
+    // The Check of the file's opening.
+    sc.reply(Method::GetBlockchainInfo, chain(u64::from(opened)));
+    sc.reply(Method::ListWallets, json!([wallet]));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": wallet,
+            "descriptors": family_descriptors(opened, u32::try_from(now() - 600).unwrap()) }),
+    );
+    // The Balance read of the opening.
+    balance_reply(&sc, &usable, u64::from(opened), "[]", "0.00000000");
+    let w = kits_page_on(name, fay_answered(), &sc);
+    settle(&w.app);
+    open_person(&w, "fay");
+    wait(&w, "the page's button", |w| row(w, "page").enabled);
+    sc.clear();
+    // Months later, at the press.
+    balance_reply(&sc, &usable, 1_250_000, at_the_press, trusted_at_the_press);
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
+    let html = html.replace("\r", "");
+    (w, html, sc, usable)
+}
+
+/// The four replies of one Balance read.
+fn balance_reply(
+    sc: &ScriptedCore,
+    usable: &serde_json::Value,
+    blocks: u64,
+    unspent: &str,
+    trusted: &str,
+) {
+    sc.reply(Method::GetBlockchainInfo, chain(blocks));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply_text(Method::ListUnspent, unspent);
+    sc.reply_text(
+        Method::GetBalances,
+        &format!(
+            "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
+        ),
     );
 }
 
@@ -4079,5 +4419,716 @@ fn kits_pack_and_give_fields_refuse_and_forget() {
             }
             assert_eq!(file_bytes(&w), before, "{id}, {way}: stored");
         }
+    }
+}
+
+// ---- spec 10: gone, a broken seal, new wallets (plan PR6) --------------------
+
+/// Longer than the press gap of a question.
+fn pause() {
+    std::thread::sleep(Duration::from_millis(650));
+}
+
+fn moved_on_disk(records: &[Record]) -> bool {
+    support::model_of(records).record().moved.is_some()
+}
+
+/// Hal's kit given, by the paper's word.
+fn hal_given() -> Vec<Record> {
+    records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    )
+}
+
+/// P-B158: [This kit is gone] asks KP-70, writes nothing before an answer that was up long
+/// enough, and a lost kit shows the lines with KP-75 last.
+#[test]
+fn kits_gone_asks_first() {
+    let w = kits_page("gone-asks", hal_given());
+    open_person(&w, "hal");
+    let before = file_bytes(&w);
+    press_row(&w, "gone");
+    assert!(warns(&w, "What happened to hal's kit?"), "{}", page(&w));
+    // A press in the same place at once answers nothing.
+    press_row(&w, "gone-destroyed");
+    assert_eq!(file_bytes(&w), before);
+    assert!(has_row(&w, "gone-destroyed"), "{}", page(&w));
+    pause();
+    press_row(&w, "gone-lost");
+    assert!(warns(&w, "Someone may have hal's seed."), "{}", page(&w));
+    assert!(
+        has_row(&w, "newwallets") && has_row(&w, "moved"),
+        "{}",
+        page(&w)
+    );
+    // A new kit is refused, and said.
+    let after = file_bytes(&w);
+    press_row(&w, "newkit");
+    assert!(warns(&w, care::KP_74), "{}", page(&w));
+    assert_eq!(file_bytes(&w), after);
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::Gone));
+}
+
+/// P-B159: a destroyed kit says KP-71 and is made again from S8.
+#[test]
+fn kits_gone_destroyed_makes_again() {
+    let w = kits_page("gone-destroyed", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    press_row(&w, "gone-destroyed");
+    assert!(warns(&w, care::KP_71), "{}", page(&w));
+    assert!(!has_row(&w, "newwallets"), "{}", page(&w));
+    press_row(&w, "newkit");
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::NotStarted));
+}
+
+/// P-B160: KP-76a's two answers: [Yes] takes the kit back (KP-76b); [No, or not sure] marks the
+/// seed and the lines stay on the page.
+#[test]
+fn kits_open_or_gone_answers() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Holder,
+                },
+            );
+        },
+    );
+    for (answer, copied) in [("opened-yes", false), ("opened-no", true)] {
+        let w = kits_page(&format!("open-{answer}"), aged(records.clone()));
+        let hal = support::who(&support::model_of(&records), "hal");
+        let before = file_bytes(&w);
+        press_row(&w, &format!("look-gone:{hal}"));
+        press_row(&w, answer);
+        assert_eq!(file_bytes(&w), before, "inside the gap");
+        pause();
+        press_row(&w, answer);
+        assert_eq!(warns(&w, "Then nothing is lost"), !copied, "{}", page(&w));
+        assert_eq!(
+            warns(&w, "Someone may have copied this seed."),
+            copied,
+            "{}",
+            page(&w)
+        );
+        let m = support::model_of(&on_disk(&w));
+        let seals = &m.person_state(hal).unwrap().seals;
+        assert_eq!(seals.iter().any(|s| !s.ok), copied);
+        assert_eq!(m.person_state(hal).unwrap().given.is_some(), copied);
+    }
+}
+
+/// P-B161: [Someone else got this kit] asks who, names no one twice and not the person, marks
+/// the seed and says KP-77.
+#[test]
+fn kits_somebody_else_asks_who() {
+    let w = kits_page("somebody", hal_given());
+    open_person(&w, "hal");
+    let before = file_bytes(&w);
+    press_row(&w, "somebody");
+    assert!(!has_button(&w, "hal"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    let fay = support::who(&support::model_of(&support::family_setup()), "fay");
+    pause();
+    press_row(&w, &format!("who:{fay}"));
+    assert!(warns(&w, "Get it back today."), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert!(m.person_state(hal).unwrap().seals.iter().any(|s| !s.ok));
+}
+
+/// The person page of a lost kit on the node `sc`, with KP-85 asked.
+fn asked_empty(name: &str, sc: &ScriptedCore) -> Win {
+    let records = records_after(hal_given(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(
+            m,
+            Move::Gone {
+                person,
+                how: GoneHow::Lost,
+            },
+        );
+    });
+    let w = kits_page_on(name, records, sc);
+    open_person(&w, "hal");
+    press_row(&w, "moved");
+    assert!(
+        warns(&w, "Is every wallet of this Refugium empty"),
+        "{}",
+        page(&w)
+    );
+    pause();
+    w
+}
+
+/// P-B162: KP-85 [No] writes nothing; [Yes] with no node stores `moved`, and the rows say
+/// KP-98 and KP-83 with the name.
+#[test]
+fn kits_moved_without_a_node() {
+    // A node that does not answer: no node is connected.
+    let sc = ScriptedCore::new();
+    let w = asked_empty("moved-none", &sc);
+    let before = file_bytes(&w);
+    press_row(&w, "empty-no");
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "moved");
+    pause();
+    press_row(&w, "empty-yes");
+    assert!(
+        warns(&w, "hal's kit is gone. It opened wallets"),
+        "{}",
+        page(&w)
+    );
+    press_row(&w, "list");
+    assert!(
+        warns(&w, "hal's kit is gone. It opened wallets"),
+        "{}",
+        page(&w)
+    );
+    assert!(moved_on_disk(&on_disk(&w)));
+}
+
+/// A node that is set up but does not answer is not "no node": the Yes alone is not stored. The
+/// way out for a node that is gone is the Node screen's Forget, and the line names it.
+#[test]
+fn kits_moved_waits_for_a_node_that_does_not_answer() {
+    let sc = ScriptedCore::new().synced(now());
+    let w = asked_empty("moved-away", &sc);
+    let node = w.app.global::<NodeBridge>();
+    sc.clear();
+    node.invoke_connect();
+    settle(&w.app);
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert_eq!(file_bytes(&w), before, "{}", page(&w));
+    assert!(warns(&w, care::KP_85_NO_ANSWER), "{}", page(&w));
+    // The step the line names: another file in Cookie file, then Forget under each file listed.
+    node.invoke_edit_cookie("/nowhere/.cookie".into());
+    let listed: Vec<_> = node.get_remembered().iter().collect();
+    assert!(!listed.is_empty(), "the node is set up");
+    for path in listed {
+        node.invoke_forget_path(path);
+    }
+    press_row(&w, "moved");
+    pause();
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(moved_on_disk(&on_disk(&w)), "{}", page(&w));
+}
+
+/// P-B163: with a node that cannot show every wallet empty nothing is stored, and the page says
+/// why: KP-55 while it syncs, the failed page's text when the setup is not watched.
+#[test]
+fn kits_moved_waits_for_a_read() {
+    let mut info = chain(324_700);
+    info["initialblockdownload"] = json!(true);
+    info["headers"] = json!(400_000);
+    let syncing = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, info);
+    let synced = ScriptedCore::new().synced(now());
+    for (name, sc, said) in [
+        (
+            "moved-syncing",
+            syncing,
+            "The page waits for a synced node (Node: ",
+        ),
+        (
+            "moved-unwatched",
+            synced,
+            "This program cannot see the coins of this Refugium on this node yet, so nothing was \
+             saved. Go to the dashboard: it says what to do. When it shows the amounts, press The \
+             coins are in new wallets again.",
+        ),
+    ] {
+        let w = asked_empty(name, &sc);
+        if name == "moved-unwatched" {
+            // The start-up connect asks for the genesis block too; a Connect does not.
+            let _ = sc.clone().synced(now());
+            w.app.global::<NodeBridge>().invoke_connect();
+            settle(&w.app);
+        }
+        let before = file_bytes(&w);
+        press_row(&w, "empty-yes");
+        settle(&w.app);
+        assert!(warns(&w, said), "{name}: {}", page(&w));
+        assert_eq!(file_bytes(&w), before, "{name}");
+    }
+}
+
+/// Core leaves out a coin that a payment with 0 confirmations spends, so an empty read is no proof
+/// that the payment arrived: KP-85 asks for that.
+#[test]
+fn kits_moved_asks_for_a_confirmed_payment() {
+    let w = watched_empty("moved-unconfirmed", "[]", "0.00000000");
+    assert!(
+        warns(
+            &w,
+            "Is every wallet of this Refugium empty, and is every payment out of them confirmed?"
+        ),
+        "{}",
+        page(&w)
+    );
+}
+
+/// The person page of a lost kit on a watched setup: every read of the coins answers
+/// `unspent` and `trusted`. KP-85 is asked.
+fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
+    watched(name, unspent, trusted, "0.00000000")
+}
+
+/// [`watched_empty`] with Core's `immature` too.
+fn watched(name: &str, unspent: &str, trusted: &str, immature: &str) -> Win {
+    watched_on(name, unspent, trusted, immature).0
+}
+
+/// The script of one read of the coins after [Yes]: a Balance read, then Core's list of what was
+/// sent since the tip. `since` is the reply of the list.
+fn script_yes(
+    sc: &ScriptedCore,
+    usable: &serde_json::Value,
+    unspent: &str,
+    balances: &str,
+    since: Result<serde_json::Value, Failure>,
+) {
+    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply_text(Method::ListUnspent, unspent);
+    sc.reply_text(Method::GetBalances, balances);
+    match since {
+        Ok(list) => sc.reply(Method::ListSinceBlock, list),
+        Err(failure) => sc.fail(Method::ListSinceBlock, failure),
+    };
+}
+
+/// The watched person page with KP-85 asked; the script then holds the read a [Yes] makes, with
+/// nothing sent out. A row may `clear` it and script another.
+fn watched_on(
+    name: &str,
+    unspent: &str,
+    trusted: &str,
+    immature: &str,
+) -> (Win, ScriptedCore, serde_json::Value, String) {
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let wallet = format!("watch-{}", &set[..8]);
+    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
+        "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::ListWallets, json!([wallet]));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": wallet,
+            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+    );
+    let balances = format!(
+        "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": {immature}}}}}"
+    );
+    for _ in 0..4 {
+        sc.reply(Method::GetBlockchainInfo, chain(324_700));
+        sc.reply(Method::GetWalletInfo, usable.clone());
+        sc.reply_text(Method::ListUnspent, unspent);
+        sc.reply_text(Method::GetBalances, &balances);
+    }
+    let records = records_after(hal_given(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(
+            m,
+            Move::Gone {
+                person,
+                how: GoneHow::Lost,
+            },
+        );
+    });
+    let w = kits_page_on(name, records, &sc);
+    settle(&w.app);
+    open_person(&w, "hal");
+    settle(&w.app);
+    press_row(&w, "moved");
+    pause();
+    sc.clear();
+    script_yes(
+        &sc,
+        &usable,
+        unspent,
+        &balances,
+        Ok(json!({ "transactions": [] })),
+    );
+    (w, sc, usable, balances)
+}
+
+/// Core leaves out a coin that a payment with 0 confirmations spends, so [Yes] asks Core for what
+/// was sent since the tip too, and nothing is stored while one is not confirmed. An abandoned or
+/// conflicted payment is none; a list that fails or cannot be read stores nothing.
+#[test]
+fn kits_moved_waits_for_a_payment_out() {
+    let send = |confirmations: i64, abandoned: bool| json!({ "category": "send", "confirmations": confirmations, "abandoned": abandoned });
+    let receive = json!({ "category": "receive", "confirmations": 0 });
+    let list = |t: Vec<serde_json::Value>| Ok(json!({ "transactions": t }));
+    let waits = care::KP_85_UNCONFIRMED;
+    let failed = "The page could not be made. Nothing was saved. Close the Refugium, open it again and try once more.";
+    for (name, since, said) in [
+        ("out-unconfirmed", list(vec![send(0, false)]), Some(waits)),
+        // The payment of a second wallet of the set stands further down the one list.
+        (
+            "out-second",
+            list(vec![send(2, false), receive, send(0, false)]),
+            Some(waits),
+        ),
+        ("out-confirmed", list(vec![send(1, false)]), None),
+        ("out-abandoned", list(vec![send(0, true)]), None),
+        ("out-conflicted", list(vec![send(-1, false)]), None),
+        (
+            "out-fails",
+            Err(Failure::Rpc {
+                code: -5,
+                message: "Block not found".to_owned(),
+            }),
+            Some(failed),
+        ),
+        ("out-no-list", Ok(json!({})), Some(failed)),
+        (
+            "out-no-confirmations",
+            list(vec![json!({ "category": "send" })]),
+            Some(failed),
+        ),
+        (
+            "out-no-category",
+            list(vec![json!({ "confirmations": 0 })]),
+            Some(failed),
+        ),
+        (
+            "out-odd-abandoned",
+            list(vec![
+                json!({ "category": "send", "confirmations": 0, "abandoned": "no" }),
+            ]),
+            Some(failed),
+        ),
+    ] {
+        let (w, sc, usable, balances) = watched_on(name, "[]", "0.00000000", "0.00000000");
+        sc.clear();
+        script_yes(&sc, &usable, "[]", &balances, since);
+        let before = file_bytes(&w);
+        let asked = sc.events().len();
+        press_row(&w, "empty-yes");
+        settle(&w.app);
+        let calls: Vec<_> = sc.events().split_off(asked);
+        // Change outputs are asked too: without them Core lists nothing for a payment to this
+        // wallet's own change, and one that is not in the mempool is in no `listunspent` either.
+        let since_tip = [
+            json!(format!("{:064x}", 324_700)),
+            json!(1),
+            json!(true),
+            json!(true),
+            json!(true),
+        ];
+        let at = |m: Method| {
+            calls
+                .iter()
+                .position(|e| matches!(e, Event::Call { method, .. } if *method == m))
+        };
+        assert!(
+            at(Method::ListUnspent) < at(Method::ListSinceBlock),
+            "{name}: {calls:?}"
+        );
+        assert!(
+            calls.iter().any(
+                |e| matches!(e, Event::Call { wallet: Some(_), method, params }
+                if *method == Method::ListSinceBlock && *params == since_tip)
+            ),
+            "{name}: {calls:?}"
+        );
+        match said {
+            Some(said) => {
+                assert!(warns(&w, said), "{name}: {}", page(&w));
+                assert_eq!(file_bytes(&w), before, "{name}");
+            }
+            None => assert!(moved_on_disk(&on_disk(&w)), "{name}: {}", page(&w)),
+        }
+    }
+}
+
+/// P-B166: a watched read that Core's total does not agree with shows no empty wallet: nothing
+/// is stored, and Balance's line about the difference is said.
+#[test]
+fn kits_moved_needs_a_complete_read() {
+    let w = watched_empty("moved-difference", "[]", "0.00050000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    let said = refugium_view::balance::core_line("0.00050000");
+    assert!(warns(&w, &said), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// P-B170: newly mined coins that `listunspent` leaves out: `moved` is not stored.
+#[test]
+fn kits_moved_sees_mined_coins() {
+    let w = watched("moved-mined", "[]", "0.00000000", "50.00000000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(
+        warns(
+            &w,
+            "Bitcoin Core also counts 50.00000000 sBTC in newly mined coins that cannot be spent yet."
+        ),
+        "{}",
+        page(&w)
+    );
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// P-B167: a watched read with a coin: KP-86 names the wallet and the amount, nothing is
+/// stored, and the danger lines say what is at risk.
+#[test]
+fn kits_moved_sees_a_coin() {
+    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = watched[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let w = watched_empty("moved-coin", &unspent, "0.00100000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(
+        warns(&w, " still holds 0.00100000 sBTC. Move it first."),
+        "{}",
+        page(&w)
+    );
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// P-B172: [This kit is gone] is on the person page of every state from the second plate on:
+/// not started, ready, packed, given, and the owner's.
+#[test]
+fn kits_gone_on_every_open_page() {
+    let answered = records_after(support::family_setup(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(m, Move::InBox { person, seat: 7 });
+    });
+    let cases = [
+        ("not-asked", support::family_setup(), "hal"),
+        ("answered", answered, "hal"),
+        (
+            "ready",
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+        ),
+        ("given", hal_given(), "hal"),
+        ("owner", support::family_setup(), "Your own spare set"),
+    ];
+    for (id, records, name) in cases {
+        let w = kits_page(&format!("gone-open-{id}"), records);
+        open_person(&w, name);
+        assert!(has_row(&w, "gone"), "{id}: {}", page(&w));
+        press_row(&w, "gone");
+        assert!(has_row(&w, "gone-lost"), "{id}: {}", page(&w));
+    }
+}
+
+/// P-B164: while a Save as runs no kits change is made; the busy sentence is said and the
+/// question stays.
+#[test]
+fn kits_writes_during_dialog_save() {
+    let w = kits_page("gone-busy", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    w.app
+        .global::<KitsBridge>()
+        .invoke_press("gone-lost".into());
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    settle(&w.app);
+    // The question stays, and neither the old file nor the new one took the mark.
+    assert!(has_row(&w, "gone-lost"), "{}", page(&w));
+    let old = on_disk(&w);
+    let m = support::model_of(&old);
+    assert_eq!(m.state(support::who(&m, "hal")), Some(State::Given));
+    let mut new = refugium_view::saveload::file::OpenFile::open(
+        &support::services(w.ops.clone()),
+        &w.dir.join("other.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+    )
+    .unwrap();
+    let m = support::model_of(&new.body().items[0].records);
+    new.close();
+    assert_eq!(m.state(support::who(&m, "hal")), Some(State::Given));
+}
+
+/// P-B174: a page is not written while a Save as runs: the move that marks it could not be
+/// saved, and the file would stand with nothing said.
+#[test]
+fn kits_no_page_file_during_a_save_as() {
+    let (w, _sc) = fay_to_make("page-busy");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    let path = w.dir.join("page.html");
+    let kits = w.app.global::<KitsBridge>();
+    kits.set_save_path(path.display().to_string().into());
+    kits.invoke_save_page();
+    assert!(!path.exists(), "{}", page(&w));
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+}
+
+/// P-B165: [Make new wallets] opens Create, which asks before it closes the file that is
+/// open, and writes nothing.
+#[test]
+fn kits_new_wallets_opens_create() {
+    let w = kits_page("new-wallets", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    press_row(&w, "gone-lost");
+    let before = file_bytes(&w);
+    press_row(&w, "newwallets");
+    settle(&w.app);
+    let asked = w.app.global::<SaveLoadBridge>().get_open_question();
+    assert!(
+        !asked.is_empty() || route(&w) == Route::CreateSetup,
+        "nothing opened"
+    );
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// The switch is on as the program ships: the "Kits" button shows with no test turning it on.
+#[test]
+fn kits_switch_is_on() {
+    let w = window_switched("switch-shipped", hal_given(), false, script(), None);
+    open_file(&w);
+    plates_page(&w);
+    assert!(has_button(&w, "Kits"), "route {:?}", route(&w));
+}
+
+/// Amounts and lines of an older read do not outlast a later read that is not complete, or a new
+/// block.
+#[test]
+fn kits_gone_page_drops_old_amounts() {
+    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = listed[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, sc, usable, balances) = watched_on("amount-old", &unspent, "0.00100000", "0.00000000");
+    press_row(&w, "empty-no");
+    settle(&w.app);
+    let known = "At risk now: 0.00000000 sBTC";
+    let unknown = "At risk now: not known";
+    assert!(warns(&w, known), "{}", page(&w));
+    // The page read again, with a total that Core does not agree with.
+    let again = |balances: &str| {
+        sc.clear();
+        sc.reply(Method::GetBlockchainInfo, chain(324_700));
+        sc.reply(Method::GetWalletInfo, usable.clone());
+        sc.reply_text(Method::ListUnspent, &unspent);
+        sc.reply_text(Method::GetBalances, balances);
+        press_row(&w, "list");
+        pause();
+        open_person(&w, "hal");
+        settle(&w.app);
+    };
+    again(&balances.replace("0.00100000", "0.00150000"));
+    assert!(warns(&w, unknown), "{}", page(&w));
+    assert!(!warns(&w, known), "{}", page(&w));
+    again(&balances);
+    assert!(warns(&w, known), "{}", page(&w));
+    // One block more: the amounts were read at another tip.
+    sc.clear();
+    let _ = sc
+        .clone()
+        .synced_but(now(), Method::GetBlockchainInfo, chain(324_701));
+    w.app.global::<NodeBridge>().invoke_connect();
+    settle(&w.app);
+    // The page hears of a node change one turn of the event loop after the node does.
+    pause();
+    settle(&w.app);
+    assert!(warns(&w, unknown), "{}", page(&w));
+    assert!(!warns(&w, known), "{}", page(&w));
+}
+
+/// The person page of a lost kit, opened from the list, says what a complete watched read holds,
+/// and only a complete one.
+#[test]
+fn kits_gone_page_says_the_amount() {
+    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = listed[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    for (name, total, known) in [
+        ("amount-complete", "0.00100000", true),
+        ("amount-incomplete", "0.00150000", false),
+    ] {
+        let w = watched_empty(name, &unspent, total);
+        press_row(&w, "empty-no");
+        settle(&w.app);
+        assert_eq!(
+            warns(&w, "At risk now: 0.00000000 sBTC"),
+            known,
+            "{name}: {}",
+            page(&w)
+        );
+        assert_eq!(
+            warns(&w, "At risk now: not known"),
+            !known,
+            "{name}: {}",
+            page(&w)
+        );
     }
 }

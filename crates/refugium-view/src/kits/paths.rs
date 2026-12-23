@@ -3,9 +3,35 @@
 
 use std::collections::BTreeSet;
 
+use mr_codec::eval::Evaluator;
 use mr_codec::paths::{LockKind, Path, Quorum};
 
+use super::people::{self, Person};
+use super::record::Role;
 use crate::balance::FirstEpoch;
+
+/// The seat sets the page asks about: each name's seats, and what is left of the card without
+/// that name and the owner (the cover's "can still use").
+pub fn asked(people: &[Person]) -> Vec<BTreeSet<u8>> {
+    let all: BTreeSet<u8> = people.iter().flat_map(Person::seats).collect();
+    let owner: BTreeSet<u8> = people
+        .iter()
+        .filter(|p| p.role == Role::Owner)
+        .flat_map(Person::seats)
+        .collect();
+    let mut out = Vec::new();
+    for person in people {
+        let form = people::same_form(&person.name);
+        let mine: BTreeSet<u8> = people
+            .iter()
+            .filter(|p| people::same_form(&p.name) == form)
+            .flat_map(Person::seats)
+            .collect();
+        out.push(all.difference(&(&mine | &owner)).copied().collect());
+        out.push(mine);
+    }
+    out
+}
 
 /// The seats of a group path: (the seats of every group's need, (need, seats) per group).
 pub type Groups = (BTreeSet<u8>, Vec<(usize, BTreeSet<u8>)>);
@@ -21,6 +47,9 @@ pub struct Spend {
     pub sets: Vec<BTreeSet<u8>>,
     /// Past the cap: the seats every set needs, and each k-of group.
     pub groups: Option<Groups>,
+    /// Past the cap with no k-of form: of the seat sets asked about ([`Spend::ask`]), those that
+    /// sign it. Never listed as "together with" sets.
+    pub known: Vec<BTreeSet<u8>>,
 }
 
 impl Spend {
@@ -47,12 +76,38 @@ impl Spend {
             locks: path.locks.iter().map(|l| (l.kind, l.value)).collect(),
             sets,
             groups,
+            known: Vec::new(),
+        }
+    }
+
+    /// Past mr's cap with no k-of form: ask the tree about each set of `asked` (card seats) and
+    /// keep those that sign. A set not asked about reads as one that does not sign.
+    pub fn ask(&mut self, ev: &Evaluator, path: &Path, seats: &[u8], asked: &[BTreeSet<u8>]) {
+        if !self.sets.is_empty() || self.groups.is_some() {
+            return;
+        }
+        for set in asked {
+            let part: BTreeSet<u8> = set.intersection(&self.seats).copied().collect();
+            let local: BTreeSet<u8> = (0..)
+                .zip(seats)
+                .filter(|(_, seat)| part.contains(seat))
+                .map(|(j, _)| j)
+                .collect();
+            if !part.is_empty()
+                && matches!(ev.min_signers_within(0, path, &local), Ok(Some(_)))
+                && !self.known.contains(&part)
+            {
+                self.known.push(part);
+            }
         }
     }
 
     /// Whether the seats `own` sign this path with nobody else.
     pub fn alone(&self, own: &BTreeSet<u8>) -> bool {
-        self.sets.iter().any(|s| s.is_subset(own))
+        self.sets
+            .iter()
+            .chain(&self.known)
+            .any(|s| s.is_subset(own))
             || self.groups.as_ref().is_some_and(|(mand, groups)| {
                 mand.is_subset(own)
                     && groups
@@ -76,6 +131,7 @@ impl Spend {
         }
         self.sets
             .iter()
+            .chain(&self.known)
             .filter(|s| s.is_disjoint(gone))
             .flatten()
             .copied()

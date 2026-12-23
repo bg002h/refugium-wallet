@@ -334,3 +334,25 @@ pub fn tick_all(m: &mut KitsModel, person: usize) {
         }
     }
 }
+
+/// The `0x0013` bytes with every kit given in 2020: a day given within a year counts as a look.
+pub fn long_ago(bytes: Vec<u8>) -> Vec<u8> {
+    fn walk(v: &mut serde_json::Value) {
+        match v {
+            serde_json::Value::Object(map) => {
+                for (key, value) in map.iter_mut() {
+                    if key == "given" && value.is_object() {
+                        value["day"] = "2020-01-01".into();
+                    } else {
+                        walk(value);
+                    }
+                }
+            }
+            serde_json::Value::Array(list) => list.iter_mut().for_each(walk),
+            _ => {}
+        }
+    }
+    let mut v = serde_json::from_slice(&bytes).expect("the record is JSON");
+    walk(&mut v);
+    serde_json::to_vec(&v).expect("JSON")
+}

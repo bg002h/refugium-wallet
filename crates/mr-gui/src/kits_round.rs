@@ -3,6 +3,7 @@
 //! when its save answers Ok (spec 5.4).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+mod gone;
 mod make;
 mod pack;
 
@@ -16,7 +17,7 @@ use refugium_view::app::kits_words as words;
 use refugium_view::create::sitting::read_regular_bounded;
 use refugium_view::kits::endings::Ending;
 use refugium_view::kits::files::{self, PlanFile};
-use refugium_view::kits::moves::Move;
+use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::people::{Names, NamesNeed, Seed, name_refusal};
 use refugium_view::kits::record::{Form, Keep};
 use refugium_view::kits::states::State;
@@ -57,12 +58,14 @@ enum Ask {
     Has { seat: u8, text: String },
     /// KP-66, before a bag is unpacked.
     Unpack(&'static str),
+    /// Spec 10: a kit gone, a seal broken, a kit in the wrong hands, new wallets.
+    Gone(gone::Step),
 }
 
 /// What follows the save that runs.
 enum After {
     /// A move of the model.
-    Move(Pending, Done),
+    Move(Box<Pending>, Done),
     /// The names (KP-04, KP-05).
     Names,
 }
@@ -77,6 +80,8 @@ enum Done {
     /// The lines of `person`'s page written to its file: they stand under its button.
     PageMade {
         lines: Vec<String>,
+        /// The lines that report success: those are not drawn as warnings.
+        good: Vec<String>,
         person: String,
     },
     /// KP-32: the check file and its code are used up.
@@ -151,10 +156,18 @@ struct Page {
     box_said: Vec<String>,
     /// Under the button that makes the person's page: it was written, or why it was not.
     paged: Vec<String>,
+    /// The lines that report success: of `paged`, those not drawn as warnings.
+    paged_good: Vec<String>,
     /// KP-54 of the person shown, by name.
     unwritten: Option<(String, Vec<String>)>,
     /// KP-69 by person, for the list.
     looks: BTreeMap<usize, Option<String>>,
+    /// The lines of spec 10 of the person shown, by name.
+    gone_lines: Option<(String, Vec<String>)>,
+    /// The coins of the last watched read, and the tip they were read at.
+    coins: Option<(refugium_node::node::Tip, refugium_view::kits::gone::Held)>,
+    /// The read of the coins that is still awaited.
+    reading: Option<u64>,
     /// The node the page was last drawn for.
     node_seen: Option<(&'static str, bool, Option<refugium_node::node::Tip>)>,
 }
@@ -306,8 +319,12 @@ impl Page {
             boxq: None,
             box_said: Vec::new(),
             paged: Vec::new(),
+            paged_good: Vec::new(),
             unwritten: None,
             looks: BTreeMap::new(),
+            gone_lines: None,
+            coins: None,
+            reading: None,
             node_seen: None,
         }
     }
@@ -355,6 +372,8 @@ impl Page {
         self.box_said.clear();
         self.paged.clear();
         self.unwritten = None;
+        self.gone_lines = None;
+        self.reading = None;
         self.drop_steps();
         self.wipe_fields();
     }
@@ -382,6 +401,7 @@ impl Page {
         self.typed.values_mut().for_each(Zeroize::zeroize);
         self.refused.clear();
         self.ask = None;
+        self.reading = None;
     }
 
     fn person_at(&self) -> Option<usize> {
@@ -493,6 +513,7 @@ fn node_changed() {
             Some(p) if p.node_seen.as_ref() != Some(&seen) => {
                 p.node_seen = Some(seen);
                 p.unwritten = None;
+                p.gone_lines = None;
                 p.looks.clear();
                 true
             }
@@ -592,6 +613,7 @@ pub(crate) fn sync(app: &AppWindow, c: &Shared) {
             page.model = KitsModel::open(&records, seams, names.as_ref(), page.several);
             page.records = records;
             page.unwritten = None;
+            page.gone_lines = None;
             page.looks.clear();
             page.made = None;
             page.making = None;
@@ -619,7 +641,13 @@ fn close(app: &AppWindow, c: &Shared) {
 
 /// Start the save of `bytes`, with `after` to do when it answers Ok.
 fn save(app: &AppWindow, c: &Shared, bytes: Vec<u8>, after: After) {
-    // While a save runs no second one starts, and what follows the running one stays.
+    // While a save runs no second one starts, and what follows the running one stays. A
+    // dialog's save counts too: a write now would go to the file a Save as is leaving.
+    if c.borrow().save.job_runs() {
+        with_page(c, |p| p.busy = true);
+        draw(app, c);
+        return;
+    }
     if c.borrow().save.is_saving() {
         return;
     }
@@ -631,6 +659,12 @@ fn save(app: &AppWindow, c: &Shared, bytes: Vec<u8>, after: After) {
 
 /// Propose `mv` and save it.
 fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
+    // Said before anything is dropped: the question or the made page stays.
+    if c.borrow().save.job_runs() {
+        with_page(c, |p| p.busy = true);
+        draw(app, c);
+        return;
+    }
     let pending = {
         let mut ctl = c.borrow_mut();
         let Some(page) = ctl.save.kits.page.as_mut() else {
@@ -644,13 +678,23 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
         match model.propose(mv) {
             Ok(p) => p,
             Err(r) => {
-                page.message = r.text().map(str::to_owned).into_iter().collect();
+                let text = r.text().map(str::to_owned).or_else(|| match mv {
+                    Move::NewKit { person } => refugium_view::kits::gone::refused_new_kit(
+                        model,
+                        *person,
+                        r == Refusal::EverySeedBrought,
+                    ),
+                    _ => None,
+                });
+                page.message = text.into_iter().collect();
+                drop(ctl);
+                draw(app, c);
                 return;
             }
         }
     };
     let bytes = pending.bytes();
-    save(app, c, bytes, After::Move(pending, done));
+    save(app, c, bytes, After::Move(Box::new(pending), done));
 }
 
 /// The kits save answered; `result` is `finish_kits`'s.
@@ -673,13 +717,14 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                     let here = matches!(&done, Done::PageMade { person, .. }
                         if page.person.as_ref() == Some(person));
                     if let Ok(model) = page.model.as_mut() {
-                        match model.commit(pending, result) {
+                        match model.commit(*pending, result) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
-                                Done::PageMade { lines, .. } if here => {
+                                Done::PageMade { lines, good, .. } if here => {
                                     page.message.clear();
                                     page.say_paged(lines);
+                                    page.paged_good = good;
                                 }
                                 Done::PageMade { lines, .. } => page.message = lines,
                                 Done::Read(l, typed) => {
@@ -892,7 +937,7 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
             }
         }
         for line in top_lines(page) {
-            r.warn(line);
+            gone::line(&mut r, &line);
         }
         render(&mut r, page);
         (r.out, kits.rows.clone())
@@ -941,19 +986,26 @@ fn fill_caches(c: &Shared) {
     };
     match page.person.clone() {
         Some(name) => {
-            if page.unwritten.as_ref().is_some_and(|(n, _)| *n == name) {
-                return;
-            }
             let Some(i) = model.person(&name) else {
                 return;
             };
-            let node = NodeView {
-                state,
-                tip,
-                coins: None,
-            };
-            let lines = refugium_view::kits::page::unwritten(&page.records, model, i, &node);
-            page.unwritten = Some((name, lines));
+            if page.unwritten.as_ref().is_none_or(|(n, _)| *n != name) {
+                let node = NodeView {
+                    state: state.clone(),
+                    tip,
+                    coins: None,
+                };
+                let lines = refugium_view::kits::page::unwritten(&page.records, model, i, &node);
+                page.unwritten = Some((name.clone(), lines));
+            }
+            if page.gone_lines.as_ref().is_none_or(|(n, _)| *n != name) {
+                let node = NodeView {
+                    tip: tip.filter(|_| state == "Synced"),
+                    state,
+                    coins: None,
+                };
+                gone::fill(page, &node, i, &name);
+            }
         }
         None => {
             let people = model.people().len();
@@ -1048,6 +1100,12 @@ fn render(r: &mut Rows, page: &Page) {
         } else {
             r.warn(notice);
         }
+    }
+    if let Some(Ask::Gone(step)) = page.ask {
+        if let Some(i) = page.person_at() {
+            gone::question(r, model, i, step);
+        }
+        return;
     }
     if let Some(ask) = &page.ask {
         question(r, ask);
@@ -1152,7 +1210,10 @@ fn list(r: &mut Rows, page: &Page, model: &KitsModel) {
                 last.note = format!("{button}, {name}").into();
             }
         } else if moved && state == State::Gone {
-            r.text(words::KP_98);
+            r.text(words::KP_98.replace("<name>", &model.people()[i].name));
+        }
+        if state == State::OldKit {
+            r.warn(care::KP_83.replace("<name>", &model.people()[i].name));
         }
         if let Some(text) = model.old_bag_cards_row(i) {
             r.text(text);
@@ -1257,6 +1318,8 @@ fn question(r: &mut Rows, ask: &Ask) {
             r.asked(text, &["has-yes", "has-no"], true);
         }
         Ask::Unpack(text) => r.asked(text, &["unpack-yes", "unpack-no"], true),
+        // `render` shows these: they need the person.
+        Ask::Gone(_) => {}
     }
 }
 
@@ -1278,7 +1341,7 @@ fn kp10(r: &mut Rows, name: &str, seed: &str, seat: u8, answer: Option<bool>) {
 }
 
 fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
-    let (Some(person), Some(state), Some(now)) =
+    let (Some(person), Some(_), Some(now)) =
         (model.people().get(i), model.person_state(i), model.state(i))
     else {
         return;
@@ -1293,6 +1356,19 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     {
         r.warn(line.clone());
     }
+    // Spec 10: a gone kit or a seed that may be copied is said first, and stays.
+    gone::lines(r, page, model, &name);
+    let moved = model.record().moved.is_some();
+    if matches!(now, State::Gone | State::OldKit) {
+        r.text(now.word(person.role));
+        if now == State::OldKit {
+            r.warn(care::KP_83.replace("<name>", &name));
+        }
+        if let Some(button) = now.button(person.role, moved) {
+            r.button(button, "newkit", true);
+        }
+        return;
+    }
     if now.closed() {
         r.text(now.word(person.role));
         if let Some(since) = model.held_since(i) {
@@ -1306,8 +1382,19 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
             page_step(r, page, &name);
         }
         pack::packed_buttons(r, model, i);
+        gone::buttons(r, model, i, &now);
         return;
     }
+    open_kit(r, page, model, i, now);
+    gone::buttons(r, model, i, &now);
+}
+
+/// The steps of a kit that is not packed yet.
+fn open_kit(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, now: State) {
+    let (Some(person), Some(state)) = (model.people().get(i), model.person_state(i)) else {
+        return;
+    };
+    let name = person.name.clone();
     let mut seeds: Vec<&Seed> = person.seeds.iter().collect();
     seeds.sort_by_key(|s| s.seat());
     let all: Vec<&Seed> = model.people().iter().flat_map(|p| &p.seeds).collect();
@@ -1366,7 +1453,11 @@ fn page_step(r: &mut Rows, page: &Page, name: &str) -> Option<usize> {
         .is_some_and(|(n, l)| n == name && l.is_empty());
     r.node_button(&button, "page", written && page.making.is_none());
     for line in &page.paged {
-        r.warn(line.clone());
+        if page.paged_good.contains(line) {
+            r.text(line.clone());
+        } else {
+            r.warn(line.clone());
+        }
     }
     let last_paged = (!page.paged.is_empty()).then(|| r.out.len() - 1);
     if page.making.is_some() {
@@ -1579,7 +1670,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
     let seat: Option<u8> = arg.parse().ok();
     let index: Option<usize> = arg.parse().ok();
     with_page(c, |p| p.busy = false);
-    if pack::press(app, c, verb, index) {
+    if pack::press(app, c, verb, index) || gone::press(app, c, verb, index) {
         return;
     }
     match verb {
@@ -1655,6 +1746,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
             if start {
                 do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing);
             }
+            gone::look(app, c);
         }
         "box" => {
             if let (Some(seat), Some(person)) = (seat, current(c)) {
@@ -2086,15 +2178,24 @@ fn read_check_file(path: &Path) -> Vec<u8> {
     })
 }
 
-/// Whether the page's changes can be saved now (spec 5.4).
-fn writable(c: &Shared) -> bool {
+/// A save runs, a dialog's (Save as) included.
+fn saving(c: &Shared) -> bool {
     let ctl = c.borrow();
-    let session = &ctl.save.session;
-    ctl.save
-        .kits
-        .page
-        .as_ref()
-        .is_some_and(|p| !p.unsaved && !p.several && session.is_open() && !ctl.save.is_saving())
+    ctl.save.is_saving() || ctl.save.job_runs()
+}
+
+/// Whether the page's changes can be saved now (spec 5.4). No file is written while a save
+/// runs: the move that follows would be refused.
+fn writable(c: &Shared) -> bool {
+    !saving(c) && {
+        let ctl = c.borrow();
+        let session = &ctl.save.session;
+        ctl.save
+            .kits
+            .page
+            .as_ref()
+            .is_some_and(|p| !p.unsaved && !p.several && session.is_open())
+    }
 }
 
 fn write_refusal(e: &refugium_view::kits::request::WriteError) -> String {
@@ -2113,7 +2214,7 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
     // A check file is only read here; every other choice writes a file, and only when the move
     // that follows can be saved (spec 5.4). A save may have started while the chooser was open.
     if !matches!(why, For::Check) && !writable(c) {
-        if c.borrow().save.is_saving() {
+        if saving(c) {
             with_page(c, |p| p.busy = true);
         }
         return;

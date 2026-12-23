@@ -1077,6 +1077,92 @@ fn balance_unplaced_member_line() {
         grid.wallets.iter().all(|w| w.label != UNPLACED),
         "the grid has no cell for it"
     );
+    assert!(!grid.complete, "money the grid does not hold");
+}
+
+/// The label of the first member on a later one too: the grid has one cell for the two.
+fn check_twin(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    let mut api = SetApi::restore();
+    api.descriptors[4].label = api.descriptors[0].label.clone();
+    check_other(m, node, sc, &api);
+}
+
+/// Money the grid does not hold in the two rarer ways: a funded member with the label of an
+/// earlier one, and a member with no place that holds unconfirmed money only.
+#[test]
+fn balance_grid_read_twin_labels_and_unconfirmed() {
+    type Check = fn(&mut RestoreModel, &mut Node, &ScriptedCore);
+    let complete = |check: Check, confirmations: u64, trusted: &str, pending: &str| {
+        let (m, mut node, sc) = watching_model(restore_set(), check);
+        let mut b = BalanceModel::new();
+        script_read(
+            &sc,
+            TIP_HEIGHT,
+            &unspent(&[utxo("0.00100000", confirmations, &[&d(4)])]),
+            &balances(trusted, pending),
+        );
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        let grid = b.grid_read(&m, &node).expect("a grid read");
+        assert!(view(&b, &m, &node).sums.is_some());
+        grid.complete
+    };
+    assert!(!complete(check_twin, 1, "0.00100000", "0.00000000"), "twin");
+    assert!(
+        !complete(check_unplaced, 0, "0.00000000", "0.00100000"),
+        "unconfirmed only, no place"
+    );
+}
+
+/// Newly mined coins are in no `listunspent` reply: Core counting any, or giving no readable
+/// figure, leaves the grid read incomplete while Balance reads as before.
+#[test]
+fn balance_grid_read_immature_is_incomplete() {
+    let complete = |immature: &str| {
+        let (m, mut node, sc) = watching_fast();
+        let mut b = BalanceModel::new();
+        let reply =
+            balances("0.00000000", "0.00000000").replace("\"immature\": 0.00000000", immature);
+        script_read(&sc, TIP_HEIGHT, &unspent(&[]), &reply);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert!(
+            view(&b, &m, &node).sums.is_some(),
+            "{immature}: the read ends"
+        );
+        b.grid_read(&m, &node).expect("a grid read").complete
+    };
+    assert!(complete("\"immature\": 0.00000000"));
+    assert!(!complete("\"immature\": 50.00000000"), "mined coins");
+    assert!(!complete("\"other\": 0.00000000"), "no member");
+    assert!(!complete("\"immature\": \"x\""), "unreadable");
+}
+
+/// A grid read is complete only when Core's total agrees and every funded member has a place:
+/// each of the two alone makes it incomplete.
+#[test]
+fn balance_grid_read_says_when_it_is_incomplete() {
+    let complete = |unplaced: bool, coin: usize, core: &str| {
+        let (m, mut node, sc) = if unplaced {
+            watching_model(restore_set(), check_unplaced)
+        } else {
+            watching_fast()
+        };
+        let mut b = BalanceModel::new();
+        script_read(
+            &sc,
+            TIP_HEIGHT,
+            &unspent(&[utxo("0.00100000", 1, &[&d(coin)])]),
+            &balances(core, "0.00000000"),
+        );
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        b.grid_read(&m, &node).expect("a grid read").complete
+    };
+    assert!(complete(false, 0, "0.00100000"));
+    assert!(!complete(false, 0, "0.00150000"), "a difference");
+    assert!(!complete(true, 4, "0.00100000"), "a member with no place");
+    assert!(
+        complete(true, 0, "0.00100000"),
+        "the odd member holds nothing"
+    );
 }
 
 /// T-DB-08 is not shown when every member with funds has a cell.

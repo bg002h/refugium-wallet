@@ -16,9 +16,7 @@ use refugium_words::kits as words;
 
 use crate::balance::receive::RealAddressApi;
 use crate::saveload::file::{Clock, Random};
-use crate::saveload::format::{
-    KIND_CARD_DIGEST, KIND_CARD_TEXT, KIND_KIT_NOTES, KIND_KITS, Record,
-};
+use crate::saveload::format::{KIND_KIT_NOTES, KIND_KITS, Record};
 
 pub mod check;
 pub mod cover;
@@ -44,8 +42,8 @@ use record::{Form, KitsRecord, PersonState, Role, SeedEntry, Where};
 use request::WriteError;
 use states::State;
 
-/// The page is hidden until the last step of the plan.
-pub const KITS_PAGE: bool = false;
+/// The Kits page and its buttons are shown.
+pub const KITS_PAGE: bool = true;
 /// The address a heir downloads this program from; this version has none.
 pub const DOWNLOAD_ADDRESS: Option<&str> = None;
 /// The command of KP-20.
@@ -169,6 +167,8 @@ struct Read {
     keys: BTreeMap<u8, Key>,
     checks: BTreeSet<u8>,
     wallets: Vec<Wallet>,
+    /// Each wallet's title part, as Balance shows it, in the order of `wallets`.
+    names: Vec<String>,
     card: Vec<String>,
 }
 
@@ -325,6 +325,8 @@ impl KitsModel {
             },
         };
         people::sort(&mut people);
+        let mut read = read;
+        ask_over(&mut read, &paths::asked(&people));
         let mut model = KitsModel {
             record: kept.unwrap_or_else(|| KitsRecord::new(&read.set, &read.digest)),
             read,
@@ -370,6 +372,8 @@ impl KitsModel {
             }
             out.people.push(state);
         }
+        // Every seat is one of `people`'s: a state of nobody here claims none.
+        old.iter_mut().for_each(|s| s.seats.clear());
         out.people.append(&mut old);
         out
     }
@@ -783,6 +787,7 @@ fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
                 .cloned()
                 .collect(),
         })
+        .filter(|p| !p.seeds.is_empty())
         .collect();
     people::covers(&people, seeds).then_some(people)
 }
@@ -790,12 +795,12 @@ fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
 /// The card, keys, check numbers and wallets of the item's records.
 fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     let network = crate::restore::session_network();
-    let card: Vec<String> = text_of(records, KIND_CARD_TEXT)
-        .next()?
-        .lines()
-        .map(code_form)
-        .filter(|l| !l.is_empty())
-        .collect();
+    // The entries as Restore reads them: its Check accepts forms the file keeps as typed.
+    let mut entries = crate::restore::RestoreModel::new();
+    if !entries.from_setup(records) {
+        return None;
+    }
+    let card: Vec<String> = entries.card_values().iter().map(|v| code_form(v)).collect();
     let decoded = mr_codec::app::common::read_card(&card, network).ok()?;
     let set = decoded.set_id().to_hex();
     let digest = decoded.digest().to_hex();
@@ -805,17 +810,9 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         .map(|&l| mr_codec::header::letter_char(l))
         .collect();
 
-    // The entries as Restore reads them: its Check accepts forms the file keeps as typed.
-    let mut entries = crate::restore::RestoreModel::new();
-    if !entries.from_setup(records) {
-        return None;
-    }
     let mut held = crate::restore::HeldInputs {
         card: card.clone(),
-        digest: text_of(records, KIND_CARD_DIGEST)
-            .next()
-            .unwrap_or(&digest)
-            .to_owned(),
+        digest: entries.digest_value().unwrap_or_else(|| digest.clone()),
         plates: plate_entries(&entries.plate_values(), &card, network),
         seat_checks: Vec::new(),
         born: None,
@@ -871,14 +868,19 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     );
 
     let mut wallets = Vec::new();
+    let mut shape_words = Vec::new();
     for k in 0..decoded.shape_count() {
         let shape = decoded.shape(k).ok()?;
-        let coins = node
-            .coins
-            .as_ref()
-            .and_then(|c| c.get(k))
-            .cloned()
-            .unwrap_or_default();
+        shape_words.push(crate::balance::title::shape_words(shape.evaluator(), false));
+        let coins = match &node.coins {
+            Some(c) => c.get(k).cloned().unwrap_or_default(),
+            // Not known: with no epoch that takes deposits any more, a coin can be in any of them.
+            None => shape
+                .evaluator()
+                .last_existing_epoch()
+                .into_iter()
+                .collect(),
+        };
         let first = node.tip.map(|tip| {
             crate::balance::first_epoch(
                 &card,
@@ -909,8 +911,41 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         keys,
         checks,
         wallets,
+        names: crate::balance::title::refuge_titles(
+            &crate::balance::title::kit_note_names(&notes, decoded.shape_count()),
+            &shape_words,
+        ),
         card,
     })
+}
+
+/// A path past `mr`'s cap with no k-of form is read from the tree for the seat sets of `asked`.
+/// Such a card is decoded a second time; every other card is left as read.
+fn ask_over(read: &mut Read, asked: &[BTreeSet<u8>]) {
+    let over = |p: &Spend| p.sets.is_empty() && p.groups.is_none();
+    if !read.wallets.iter().flat_map(|w| &w.paths).any(over) {
+        return;
+    }
+    std::thread::scope(|scope| {
+        let spawned = std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn_scoped(scope, || {
+                let decoded = mr_codec::app::common::read_card(&read.card, read.network).ok()?;
+                for (k, wallet) in read.wallets.iter_mut().enumerate() {
+                    let shape = decoded.shape(k).ok()?;
+                    let epoch = *wallet.epoch.as_ref().unwrap_or(&0);
+                    let seats = shape.seats();
+                    let found = shape.evaluator().member_key_sets(epoch, 0).ok()?;
+                    for (spend, (path, _)) in wallet.paths.iter_mut().zip(&found) {
+                        spend.ask(shape.evaluator(), path, &seats, asked);
+                    }
+                }
+                Some(())
+            });
+        if let Ok(handle) = spawned {
+            let _ = handle.join();
+        }
+    });
 }
 
 /// Whether a check number can be of this card's set. One typed without the set id can: the

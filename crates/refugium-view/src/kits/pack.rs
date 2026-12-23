@@ -10,7 +10,7 @@ use refugium_words::kits_care as words;
 
 use super::KitsModel;
 use super::moves::Move;
-use super::paths::Spend;
+use super::paths::{self, Spend};
 use super::people::{Person, Seed};
 use super::record::{GivenWord, Pack, PersonState, Role, SeedEntry};
 use super::states::State;
@@ -676,7 +676,7 @@ impl KitsModel {
             .then_some(words::OLD_BAG_CARDS)
     }
 
-    /// Whether a look at the seal of the last 365 days is recorded.
+    /// Whether the last 365 days hold a look at the seal, or the day the kit was given.
     fn looked(&self, state: &PersonState) -> bool {
         let day = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
         let Some(today) = day(&self.today()) else {
@@ -685,7 +685,9 @@ impl KitsModel {
         state
             .seals
             .iter()
-            .filter_map(|s| day(&s.day))
+            .map(|s| &s.day)
+            .chain(state.given.as_ref().map(|g| &g.day))
+            .filter_map(|s| day(s))
             .any(|d| (0..LOOK_DAYS).contains(&(today - d).num_days()))
     }
 
@@ -812,7 +814,8 @@ impl KitsModel {
             {
                 for &e in &epochs {
                     for (p, q) in shape.evaluator().member_key_sets(e, 0).ok()?.iter() {
-                        let spend = Spend::new(p, q, &seats);
+                        let mut spend = Spend::new(p, q, &seats);
+                        spend.ask(shape.evaluator(), p, &seats, &paths::asked(&self.people));
                         if !spend.alone(own) || !come(&spend, node.tip) {
                             continue;
                         }

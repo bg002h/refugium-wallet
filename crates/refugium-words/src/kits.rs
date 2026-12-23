@@ -149,6 +149,10 @@ pub const STATE_SEED_CHECKED: &str = ", seed plate checked";
 pub const STATE_NOT_STARTED: &str = "not started";
 /// Spec 5.5, S1.
 pub const BUTTON_NEW_KIT: &str = "Make a new kit";
+/// A person's page: the kit is lost or destroyed (spec 10.1).
+pub const BUTTON_GONE: &str = "This kit is gone";
+/// A packed or given kit is in the wrong hands (spec 10.2).
+pub const BUTTON_SOMEBODY: &str = "Someone else got this kit";
 /// Spec 5.5, S3.
 pub const BUTTON_LOOK: &str = "Look at it";
 /// Spec 5.5, S4.

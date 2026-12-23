@@ -1243,6 +1243,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             time_axis: vec![],
         },
         set_id: "52f7710efc8c50c5".to_owned(),
+        complete: true,
     }
 }
 
@@ -1378,6 +1379,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
             time_axis: vec![],
         },
         set_id: "52f7710efc8c50c5".to_owned(),
+        complete: true,
     }
 }
 
@@ -1885,6 +1887,7 @@ fn multi_read(
             time_axis: vec![],
         },
         set_id: "52f7710efc8c50c5".to_owned(),
+        complete: true,
     }
 }
 
