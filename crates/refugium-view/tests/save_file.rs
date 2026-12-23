@@ -11226,3 +11226,107 @@ fn sl5_question_open_in_restore_private_key() {
         );
     }
 }
+
+// ---- SPEC_versioning_v0_1.md R57 --------------------------------------------
+
+/// `mr1-version-0-single` and `mr1-version-0-set` of the vector file.
+const MR1_V0: &str = "mr1qqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq74d3ddemuwdh2";
+const MR1_V0_SET: &str =
+    "mr1qjvf9sgqypggyq74anyqqpfuts3e79g4gj\nmr1qjvf9sgxpqsqrqsuygvaa5l9uxl46wrn";
+
+/// `item` with its card record holding `card`.
+fn with_card(mut item: Item, card: &str) -> Item {
+    for r in item.records.iter_mut().filter(|r| r.kind == 4) {
+        r.data = card.as_bytes().to_vec();
+    }
+    item
+}
+
+/// R57: a saved setup or Restore draft holding an `mr1` this release does not
+/// read is not loaded: T1 and `Nothing in the file has changed.`, no question
+/// (so no Continue and no T31), and the file's bytes stay the same.
+#[test]
+fn versioning_rw_saved_setup_old_mr1() {
+    const WANT: &str = "mr1 version 0 is not one this release reads (it reads 1) \
+                        Nothing in the file has changed.";
+    let (svc, path) = minted_file("versioning-old-mr1", &mut example());
+    let minted = peek(&svc, &path);
+    let mut held = RestoreModel::new();
+    let _ = held.edit_card(MR1_V0);
+    let cases = [
+        (
+            "minted setup",
+            with_card(minted[0].clone(), MR1_V0),
+            WANT.to_owned(),
+        ),
+        (
+            "minted setup, chunks",
+            with_card(minted[0].clone(), MR1_V0_SET),
+            format!("string 0: {WANT}"),
+        ),
+        (
+            "restore draft",
+            r_item(2, 1_700_000_000, &held, None),
+            WANT.to_owned(),
+        ),
+        (
+            "finished setup",
+            setup_item(3, 1_700_000_000, &held, None),
+            WANT.to_owned(),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (label, item, want) in &cases {
+        let edited = path.with_file_name(format!("{}.dat", label.replace([' ', ','], "-")));
+        file_of(&svc, &edited, vec![item.clone()]);
+        let before = fs::read(&edited).unwrap();
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &edited, "pw");
+        if ok || d.message() != Some(want.as_str()) {
+            let asked = session.reopen_question();
+            if asked.is_some() {
+                press_and_run(&mut session, &mut create, &CardApi);
+            }
+            wrong.push(format!(
+                "{label}: opened {ok}, {:?}; asked {asked:?}, then {:?}",
+                d.message(),
+                session.reopen_message()
+            ));
+        }
+        session.close();
+        if fs::read(&edited).unwrap() != before {
+            wrong.push(format!("{label}: the file changed"));
+        }
+    }
+    // The same from the list of a file holding two items.
+    let listed = path.with_file_name("listed.dat");
+    let mut second = with_card(minted[0].clone(), MR1_V0);
+    second.id = [9; 16];
+    file_of(
+        &svc,
+        &listed,
+        vec![r_item(2, 1_700_000_000, &held, None), second],
+    );
+    let before = fs::read(&listed).unwrap();
+    for index in 0..2 {
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &listed, "pw");
+        assert!(ok, "{:?}", d.message());
+        let opened = session.open_item_with(index, &mut create, &mut restore);
+        if opened || session.list_message() != Some(WANT) || session.reopen_question().is_some() {
+            wrong.push(format!(
+                "list row {index}: opened {opened}, {:?}",
+                session.list_message()
+            ));
+        }
+        session.close();
+    }
+    assert_eq!(
+        fs::read(&listed).unwrap(),
+        before,
+        "the listed file changed"
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

@@ -2648,3 +2648,144 @@ fn restore_session_networks_are_test() {
         assert_ne!(restore::mr_network(network), MrNetwork::Main);
     }
 }
+
+// ---- SPEC_versioning_v0_1.md (plan step 8) ----------------------------------
+
+// The strings are the vector file's (writer-made).
+const MR1_V0: &str = "mr1qqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq74d3ddemuwdh2";
+const MR1_V2: &str = "mr1zqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq3pcqkuzf73349";
+const MR1_V0_SET: [&str; 2] = [
+    "mr1qjvf9sgqypggyq74anyqqpfuts3e79g4gj",
+    "mr1qjvf9sgxpqsqrqsuygvaa5l9uxl46wrn",
+];
+const MR1_CONTENT_V2: [&str; 2] = [
+    "mr1pep6yqgqgpggyq74anyqqmq8xtgx64tml3",
+    "mr1pep6yqgxpqsqrqsuygv45h5rhf045yuj",
+];
+const MR1_SINGLE: &str = "mr1pqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuqdlnd53qja4rke";
+/// The data part of the md1 vector `md1-field-4-single`, without its checksum.
+const MD1_FIELD_4: &str = "md1pqpm6j8pqqxqz9sg2vsrdu5ptfqxpqw8";
+const MK1_V1: [&str; 2] = [
+    "mk1ppswajpqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3ksdxwtzd4yrv5mdn",
+    "mk1ppswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3d87vrnaet6rvj7",
+];
+const MK1_CONTENT_V2: [&str; 2] = [
+    "mk1qpx7pcpqzsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kfjn6aduvrwemthv",
+    "mk1qpx7pcppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83umc8pshv3rzwhht602mh",
+];
+const MK1_RESERVED: [&str; 2] = [
+    "mk1qp72aupqq5q3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kftv4a8ac0eyw7tj",
+    "mk1qp72auppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83lethjxlhkmtjyyurrrfq",
+];
+
+/// `mr1-ok-single`'s header, with the path convention off (so the md1 keeps
+/// its own paths), over `md1-field-4-single`'s payload symbols: a carried md1
+/// field this release does not read (mr's own `versioning_mr_carried_md1`).
+fn mr1_carrying_field_4() -> String {
+    use mr_codec::{codex32, header, rows::CardRows};
+    let symbols = codex32::unwrap(MR1_SINGLE).unwrap();
+    let mut h = header::decode(&symbols, &CardRows).unwrap().header;
+    h.path_convention = false;
+    let mut out = h.encode(&CardRows).unwrap().to_symbols();
+    let data = &MD1_FIELD_4[3..MD1_FIELD_4.len() - 13];
+    out.extend(data.bytes().map(|c| {
+        b"qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+            .iter()
+            .position(|&a| a == c)
+            .unwrap() as u8
+    }));
+    codex32::wrap(&out).unwrap()
+}
+
+const T2: &str = "mr1: the strings say version 1 and their content says version 2";
+const T3: &str = "md1 field 0x04 is not one this release reads";
+
+fn scan(text: &str) -> Result<String, String> {
+    let node = Node::new(Network::signet(), "/unused-cookie".into());
+    RestoreModel::new().scan_public_records(&node, text)
+}
+
+#[test]
+fn versioning_rw_restore_names_it() {
+    let t1 = |v: u8| format!("mr1 version {v} is not one this release reads (it reads 1)");
+    let carried = mr1_carrying_field_4();
+    let cases: [(&str, String, String); 7] = [
+        ("mr1 version 0", MR1_V0.into(), t1(0)),
+        ("mr1 version 2", MR1_V2.into(), t1(2)),
+        ("mr1 version 0 chunk", MR1_V0_SET[0].into(), t1(0)),
+        (
+            "mr1 content version 2",
+            MR1_CONTENT_V2.join("\n"),
+            T2.into(),
+        ),
+        ("md1 field in an mr1", carried, T3.into()),
+        (
+            "mk1 version 1",
+            MK1_V1.join("\n"),
+            "mk1 version 1 is not one this release reads (it reads 0)".into(),
+        ),
+        (
+            "mk1 content version 2",
+            MK1_CONTENT_V2.join("\n"),
+            "mk1: the strings say version 0 and their content says version 2".into(),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (label, text, want) in &cases {
+        let got = scan(text);
+        if got.as_ref().err() != Some(want) {
+            wrong.push(format!("scan {label}: {got:?}"));
+        }
+    }
+    let got = scan(&MK1_RESERVED.join("\n"));
+    let want = "mk1: reserved bits are not 0".to_owned();
+    if got.as_ref().err() != Some(&want) {
+        wrong.push(format!("scan mk1 reserved: {got:?}"));
+    }
+    // A card string typed into Restore's own field, then a scan: the scan
+    // says why the typed entry is not read.
+    let node = Node::new(Network::signet(), "/unused-cookie".into());
+    let mut m = RestoreModel::new();
+    let _ = m.edit_card(MR1_V0);
+    let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
+    if got.as_ref().err() != Some(&t1(0)) {
+        wrong.push(format!("scan over a typed version 0 card: {got:?}"));
+    }
+    // Restore's Check.
+    for (label, card, want) in [
+        ("mr1 version 0", MR1_V0.to_owned(), t1(0)),
+        (
+            "mr1 version 2 chunk",
+            MR1_CONTENT_V2.join("\n"),
+            T2.to_owned(),
+        ),
+        ("md1 field in an mr1", mr1_carrying_field_4(), T3.to_owned()),
+    ] {
+        let (state, text) = checked(&card, &[], &[]);
+        if !matches!(state, Step5State::VerifyRefused(_)) || !text.contains(&want) {
+            wrong.push(format!("check {label}: {state:?} {text}"));
+        }
+    }
+    // Open: a Restore draft holding the card does not load.
+    for (label, card, want) in [
+        ("content-v2", MR1_CONTENT_V2.join("\n"), T2),
+        ("field-4", mr1_carrying_field_4(), T3),
+    ] {
+        let (svc, path) = wallet_file(
+            &format!("versioning-{label}"),
+            2,
+            model(&card, &[], &[]).to_draft(),
+        );
+        let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
+        let mut session = SaveSession::new();
+        let mut dialog = OpenDialog::new(&svc);
+        dialog.set_path(&path.display().to_string());
+        dialog.set_password(PW);
+        let job = dialog.press_open(&svc).expect("the checks pass");
+        let opened = dialog.finish_with(job.run(), &mut create, &mut restore, &mut session);
+        if opened || dialog.message() != Some(want) {
+            wrong.push(format!("open {label}: {opened} {:?}", dialog.message()));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

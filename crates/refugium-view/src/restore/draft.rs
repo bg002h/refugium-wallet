@@ -55,6 +55,15 @@ fn inputs_of(records: &[Record]) -> Option<(Inputs, bool)> {
     Some(((card, digest, plates, seat_checks), key_taken))
 }
 
+/// Whether `e` is the version rule's T1: a version this release does not read.
+fn unread_version(e: &mr_codec::Error) -> bool {
+    match e {
+        mr_codec::Error::InString { error, .. } => unread_version(error),
+        mr_codec::Error::UnknownVersion(_) | mr_codec::Error::UnknownMd1Version(_) => true,
+        _ => false,
+    }
+}
+
 impl RestoreModel {
     /// The draft's records: 0x0004 card text, 0x0005 card digest, one 0x0006 per
     /// plate, one 0x0007 per seat check, 0x0008 the step (D-10). The name record is
@@ -128,6 +137,33 @@ impl RestoreModel {
             Vec::new(),
         ));
         self.current = 1;
+    }
+
+    /// Why a saved Restore draft's or setup's card is one this release does
+    /// not read, as Open says it (`SPEC_versioning_v0_1.md` R57): the codec's
+    /// sentence, with R57's ending after a version refusal. `None` for any
+    /// other card, which loads and is checked as it always was. Asked before
+    /// the item is loaded, so no card is made again or decoded first.
+    #[must_use]
+    pub(crate) fn unread_card(records: &[Record]) -> Option<String> {
+        let (inputs, _) = inputs_of(records)?;
+        let mut scratch = RestoreModel::new();
+        scratch.set_inputs(inputs);
+        let card = scratch.card_values();
+        let network = super::session_network();
+        // mr's calls need its stack.
+        let refused = std::thread::Builder::new()
+            .stack_size(mr_codec::par::STACK_BYTES)
+            .spawn(move || mr_codec::chunked::decode_strings(&card, network).err())
+            .ok()?
+            .join()
+            .ok()??;
+        let sentence = mr_codec::error::version_text(&refused)?;
+        Some(if unread_version(&refused) {
+            refugium_words::saveload::unread_saved_card(&sentence)
+        } else {
+            sentence
+        })
     }
 
     /// Load a Restore draft's `records` (D-10); `false` (T14) leaves the model
