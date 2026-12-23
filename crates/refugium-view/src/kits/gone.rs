@@ -615,13 +615,20 @@ pub fn somebody_else(
     held.extend(them.seats());
     let said = page::on_stack(|| {
         let seen = read(records, model, node, &held)?;
+        // A path these seeds sign alone after a waiting time only: the time may have run while
+        // the kit was in other hands, as KP-81 says of a lost one.
+        let waits = seen
+            .wallets
+            .iter()
+            .flat_map(|w| &w.ways)
+            .any(|w| w.spend.alone(&held) && urgency(w).0 == Urgency::Rested);
         let facts = Facts {
             wallets: seen.wallets,
             people: model.people(),
             creator: page::creator(records),
         };
         let said = cover::said(&facts, &held, &BTreeMap::new());
-        let now = said.now.iter().any(|l| l.today);
+        let now = waits || said.now.iter().any(|l| l.today);
         let mut lines: Vec<String> = Vec::new();
         for l in said.now.iter().chain(&said.later) {
             if !lines.contains(&l.text) {

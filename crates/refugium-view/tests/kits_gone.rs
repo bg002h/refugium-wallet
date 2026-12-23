@@ -843,6 +843,39 @@ fn kits_somebody_else_lines() {
     assert!(lines[0].starts_with("Get it back today."), "{}", lines[0]);
 }
 
+/// A path the two people's seats sign alone after a waiting time only: the kit may have been in
+/// other hands for as long, so the line begins "Act today", as KP-81's does. While a block or
+/// date of that path is still ahead it does not.
+#[test]
+fn kits_somebody_else_waiting_time() {
+    deep(|| {
+        let of = |template: &str, node: &NodeView| {
+            let records = lost_on(
+                1_797_805_524,
+                template,
+                &['O', 'H', 'G'],
+                &["ann=creator:O", "hal=heir:H", "gus=heir:G"],
+            );
+            let model = model_of(&records);
+            let (hal, gus) = (who(&model, "hal"), who(&model, "gus"));
+            somebody_else(&records, &model, hal, gus, node).unwrap()[0].clone()
+        };
+        let waits = "wsh(or_d(pk(@0),or_i(and_v(v:pk(@1),older(4320)),\
+                     and_v(v:pk(@2),after(1830000000)))))";
+        let said = of(waits, &now());
+        assert!(
+            said.starts_with("**Act today.** Get it back today."),
+            "{said}"
+        );
+        let held = "wsh(or_d(pk(@0),or_i(and_v(v:and_v(v:pk(@1),older(4320)),after(400000)),\
+                    and_v(v:pk(@2),after(1830000000)))))";
+        let said = of(held, &now());
+        assert!(said.starts_with("Get it back today."), "{said}");
+        let said = of(held, &synced(400_001, 1_797_805_524));
+        assert!(said.starts_with("**Act today.**"), "{said}");
+    });
+}
+
 /// Two block heights and two dates on one wallet: the lowest of each is said.
 #[test]
 fn kits_danger_lowest_block_and_date() {
