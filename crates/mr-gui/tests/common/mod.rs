@@ -697,8 +697,8 @@ fn by_role_button(root: &impl i_slint_backend_testing::ElementRoot, label: &str)
         .unwrap_or_else(|| panic!("no button {label:?}"))
 }
 
-/// The set id the restore fixtures' card prints (`watch-2137a84b`).
-pub const FIXTURE_SET_ID: &str = "2137a84b584e5429";
+/// The set id the restore fixtures' card prints (`watch-52f7710e`).
+pub const FIXTURE_SET_ID: &str = "52f7710efc8c50c5";
 
 thread_local! {
     static SETTINGS_GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };

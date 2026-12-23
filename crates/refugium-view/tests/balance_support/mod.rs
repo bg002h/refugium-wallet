@@ -427,7 +427,7 @@ impl Constructed {
             value: Some(a.to_owned()),
             failure: None,
             out: vec![format!(
-                "address (receive, index 0, shape 0 (id bba93cf8)): {a}"
+                "address (receive, index 0, shape 0 (id 41a87051)): {a}"
             )],
             warnings: vec!["key @0 alone spends now".to_owned()],
             trailer: vec![TRAILER.to_owned()],
@@ -458,7 +458,7 @@ impl Constructed {
             code,
             value: None,
             failure: Some(message.to_owned()),
-            out: vec!["set id: 2137a84b584e5429".to_owned()],
+            out: vec!["set id: 52f7710efc8c50c5".to_owned()],
             warnings: Vec::new(),
             trailer: Vec::new(),
             calls: Arc::default(),

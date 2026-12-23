@@ -281,7 +281,7 @@ fn receive_address_ready() {
     let shown = r.shown.as_ref().expect("the panel");
     assert_eq!(shown.state(), CallState::Success);
     let lines = shown.panel().lines();
-    let want = format!("address (receive, index 0, shape 0 (id bba93cf8)): {a}");
+    let want = format!("address (receive, index 0, shape 0 (id 41a87051)): {a}");
     assert!(
         lines.iter().any(|l| l.text == want),
         "mr's address line: {lines:?}"

@@ -60,12 +60,12 @@ const TIP: Tip = Tip {
 
 /// The restore set's set id and card digest (API spec §8.3; `mr verify` at
 /// 922027fe prints them).
-const SET_ID: &str = "2137a84b584e5429";
-const DIGEST: &str = "688c769b7ed82cee";
+const SET_ID: &str = "52f7710efc8c50c5";
+const DIGEST: &str = "0af3092ecc3e776c";
 
-/// `CARD` with its last character changed (`c` to `d`): the checksum fails.
+/// `CARD` with its last character changed (`l` to `q`): the checksum fails.
 const MISTYPED: &str =
-    "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6ud";
+    "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7q";
 
 /// Another wallet's key at seat @1's path, as an mk1 plate that carries the
 /// card's declared fingerprint for seat @1 (`5d388376`): bacon's key at
@@ -76,7 +76,7 @@ const MISTYPED: &str =
 /// --origin-fingerprint 5d388376 --origin-path "m/270028'/1'/1'"
 /// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
 /// the same command with zebra's key and fingerprint gives `PLATE1`). Its
-/// seat check at seat @1 is sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78, not
+/// seat check at seat @1 is sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c, not
 /// `SC1`'s. FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-5; D23-4
 /// STOP 1.
 const OTHER1: &str = "mk1qprfa3pqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyd0z33446cxucfnk mk1qprfa3pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7357cjp5lh95ldlsnp50npu";
@@ -476,8 +476,8 @@ fn restore_digest_field() {
     let mut m = RestoreModel::new();
     for ok in [
         DIGEST,
-        "688C769B7ED82CEE",
-        "688c 769b 7ed8 2cee",
+        "0AF3092ECC3E776C",
+        "0af3 092e cc3e 776c",
         " 688C 769b\t7ED8 2cee ",
     ] {
         assert!(!m.edit_digest(ok));
@@ -485,11 +485,11 @@ fn restore_digest_field() {
         assert!(m.digest_value().is_some(), "{ok:?}");
     }
     for bad in [
-        "688c769b7ed82ce",
-        "688c769b7ed82ceee",
-        "688c769b7ed82ceg",
-        "688c-769b-7ed8-2cee",
-        "card digest 688c",
+        "0af3092ecc3e776",
+        "0af3092ecc3e776cc",
+        "0af3092ecc3e776g",
+        "0af3-092e-cc3e-776c",
+        "card digest 0af3",
     ] {
         assert!(!m.edit_digest(bad));
         assert_eq!(m.digest_refusal(), Some(TEXT), "{bad:?}");
@@ -502,7 +502,7 @@ fn restore_digest_sent_without_spaces() {
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
     let mut m = restore_set();
-    m.edit_digest("688c 769b 7ed8 2cee");
+    m.edit_digest("0af3 092e cc3e 776c");
     assert_eq!(m.digest_value().as_deref(), Some(DIGEST));
     assert_eq!(m.verify_request().unwrap().digest.as_deref(), Some(DIGEST));
     check(&mut m, &mut node, &sc, &api);
@@ -613,12 +613,12 @@ fn restore_seat_check_entries() {
         format!("`{SC0}`"),
         format!("  `--seat-check   {SC0}`  "),
         format!(
-            "set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}` (give it to every \
+            "set 52f7710efc8c50c5, seat @0's seat check: `--seat-check {SC0}` (give it to every \
              `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
              holder's before the first deposit)"
         ),
         format!("`--seat-check {SC0}"),
-        format!("set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}"),
+        format!("set 52f7710efc8c50c5, seat @0's seat check: `--seat-check {SC0}"),
     ] {
         let m = model("", &[], &[&typed]);
         assert_eq!(m.seat_check_refusal(0), None, "{typed:?}");
@@ -632,7 +632,7 @@ fn restore_seat_check_entries() {
     for bad in [
         "sc:c400",
         "`--seat-check @0=sc:zz`",
-        "2137a84b:@0=sc:c400-b6d1",
+        "52f7710e:@0=sc:c400-b6d1",
     ] {
         let stripped = bad
             .trim_matches('`')
@@ -655,7 +655,7 @@ fn restore_seat_check_entries() {
 fn restore_seat_check_many() {
     let line = |i: u8| {
         format!(
-            "set 2137a84b584e5429, seat @{i}'s seat check: `--seat-check {SC0}` (give it to every \
+            "set 52f7710efc8c50c5, seat @{i}'s seat check: `--seat-check {SC0}` (give it to every \
              `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
              holder's before the first deposit)"
         )
@@ -1062,7 +1062,7 @@ fn check_plate_of_another_wallet() {
     assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
     assert!(
         s.lead[0]
-            .starts_with("mr: seat @1: plate 2 has sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78"),
+            .starts_with("mr: seat @1: plate 2 has sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c"),
         "{:?}",
         s.lead
     );
@@ -1654,7 +1654,7 @@ fn holds(records: &[Record], key: &str) -> bool {
 /// what a version without the guard wrote.
 fn saved_with(kind: u16, key: &str) -> Vec<Record> {
     let mut m = restore_set();
-    m.edit_digest("2137a84b584e5429");
+    m.edit_digest("52f7710efc8c50c5");
     let mut records = m.to_draft();
     let record = records
         .iter_mut()

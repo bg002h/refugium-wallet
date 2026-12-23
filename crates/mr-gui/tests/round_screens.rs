@@ -44,16 +44,16 @@ use slint::{Color, ComponentHandle};
 // ---- Fixtures: the signet test wallets only ---------------------------------
 
 /// The restore set (mnemonic-refugium `design/SPEC_mr_codec_api.md` §8.3).
-const CARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const CARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 const PLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
 const PLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
-const SC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
-const SC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
+const SC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
+const SC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
 /// Seat @0's and @1's key records (the API spec §8.2's `REC0`, `REC1`).
 const REC0: &str = "@0=[9a6a2580/270028h/1h/0h]tpubDCCa6we38HRkaGX8Xt358NCHb2rmXZumb67Bh7JUP2nikAVaWnc6cQ4Ko2raVGuYmYTuQi7PiuvmvPPTdrsyWLydUyRuopMRyBXG3UCUZmZ";
 const REC1: &str = "@1=[5d388376/270028h/1h/1h]tpubDCNt3mHoq5qgWM9DZioZUvebRTzW5HAC1fuYdGa81eKEkJvKjgcJqyY4SuxpQKE2SZ3LeUCLPvC5euRZLT8vzhLSHNLRQthM3h8gUvAJthn";
 const TIP_TIME: u64 = 1_790_985_704;
-const N: &str = "watch-2137a84b";
+const N: &str = "watch-52f7710e";
 /// The restore set's export at the scripted tip: mr 922027fe gives 34.
 const DESCRIPTORS: usize = 34;
 /// BIP 173's testnet example (a signet address).
@@ -4660,7 +4660,7 @@ fn minted_example() -> AppWindow {
     pump_until(&app, "the Mint", idle);
     let c = app.global::<CreateBridge>();
     assert!(c.get_minted(), "not Minted: {}", c.get_job_text());
-    assert_eq!(c.get_set_id(), "881b843e8775d317", "the §8.3 example card");
+    assert_eq!(c.get_set_id(), "d4b55973d663a7a1", "the §8.3 example card");
     // T24 holds the keyboard (SL-E36): the page under it is reached after "Not now".
     if !app
         .global::<SaveLoadBridge>()
@@ -4769,7 +4769,7 @@ fn walk1_i1_panel_text_and_icons() {
     let long = "warning: key @0 alone spends now; the heir's key spends from height 1,260,000 \
                 (about 2042-10-04) and every later epoch of this card";
     let panel = Panel::new(
-        &format!("set id: 881b843e8775d317\ncard digest: e453a45deb8c4ca4\n{token}\n"),
+        &format!("set id: d4b55973d663a7a1\ncard digest: aa92eb63129bd726\n{token}\n"),
         "",
         &format!("{long}\nmr: no --keys\n"),
     );
@@ -7018,7 +7018,7 @@ fn w38_minted_at_stop_8() -> (AppWindow, Vec<String>) {
 
 /// The top of the card digest's block: it moves when the page scrolls.
 fn w38_details_y(app: &AppWindow) -> f32 {
-    by_label(app, "e453a45deb8c4ca4").absolute_position().y
+    by_label(app, "aa92eb63129bd726").absolute_position().y
 }
 
 /// One wheel notch down over the page.

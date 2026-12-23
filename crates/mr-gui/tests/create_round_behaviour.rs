@@ -222,7 +222,7 @@ fn create_print_button() {
         field
             .accessible_value()
             .unwrap()
-            .ends_with("kit-notes-881b843e8775d317.txt"),
+            .ends_with("kit-notes-d4b55973d663a7a1.txt"),
         "{:?}",
         field.accessible_value()
     );
@@ -331,11 +331,11 @@ fn create_screens_render_model() {
     ] {
         assert!(common::shows_line(&app, t), "{t}");
     }
-    assert!(common::shows_line(&app, "881b843e8775d317"));
-    assert!(common::shows_line(&app, "e453a45deb8c4ca4"));
+    assert!(common::shows_line(&app, "d4b55973d663a7a1"));
+    assert!(common::shows_line(&app, "aa92eb63129bd726"));
     assert!(common::shows_line(
         &app,
-        "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s"
+        "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv"
     ));
     let todos: Vec<String> = slint::Model::iter(&b.get_todos())
         .map(|s| s.to_string())
@@ -454,7 +454,7 @@ fn stop_8_inputs_disabled_during_mint() {
     assert!(b.get_inputs_enabled());
     assert_eq!(b.get_inputs_reason(), "");
     assert!(b.get_minted(), "not Minted: {}", b.get_job_text());
-    assert_eq!(b.get_set_id(), "881b843e8775d317");
+    assert_eq!(b.get_set_id(), "d4b55973d663a7a1");
     assert!(b.invoke_open_step(1));
     let guided = by_role(&app, AccessibleRole::Tab, "Guided").unwrap();
     assert_eq!(guided.accessible_enabled(), Some(true));

@@ -429,7 +429,7 @@ fn run_e29_other_setup() {
         assert!(!g.enabled, "{case}");
         assert_eq!(
             g.reason,
-            Some(one_setup("2137a84b")),
+            Some(one_setup("52f7710e")),
             "{case}: the one-setup text"
         );
         let w = watch_action(&m, &node);

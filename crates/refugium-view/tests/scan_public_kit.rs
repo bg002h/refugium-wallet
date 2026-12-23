@@ -22,7 +22,7 @@ fn scan_shuffled_parts_and_duplicate_without_editing_other_fields() {
             .unwrap()
             .contains("1 already entered")
     );
-    let status=m.scan_public_records(&n,&format!("# Refugium public kit v1\r\n--seat-check {SC1}\r\n{PLATE1}\n{CARD}\n{}\ncard digest: 688c769b7ed82cee\n{SC0}",p[0])).unwrap();
+    let status=m.scan_public_records(&n,&format!("# Refugium public kit v1\r\n--seat-check {SC1}\r\n{PLATE1}\n{CARD}\n{}\ncard digest: 0af3092ecc3e776c\n{SC0}",p[0])).unwrap();
     assert!(
         status.ends_with("Read 7 of 8 codes. Still needed: code 1 (Wallet birth)."),
         "{status}"
@@ -40,7 +40,7 @@ fn scan_conflicts_and_private_data_leave_all_fields_intact() {
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, CARD).unwrap();
     for bad in [
-        "--seat-check deadbeef:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a",
+        "--seat-check deadbeef:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757",
         "card digest: 0000000000000000",
         "ms1dummy",
         "not public",
@@ -128,7 +128,7 @@ fn scan_does_not_record_a_wrong_mint_check_or_duplicate_a_seat_line() {
     let values = format!("{CARD}\n{PLATE0}\n{PLATE1}\n{seat_line}");
     m.scan_public_records(&n, &values).unwrap();
     assert_eq!(m.plate_values().len(), 2);
-    let wrong = SC0.replace("c400", "c401");
+    let wrong = SC0.replace("c0f3", "c0f4");
     let error = m.scan_public_records(&n, &wrong).unwrap_err();
     assert!(error.contains("seat @0 differs"));
     assert!(m.seat_check_values().is_empty());
@@ -176,7 +176,7 @@ fn red_damaged_key_part_refused() {
 fn red_two_set_ids_in_checks_refused() {
     let n = node();
     let mut m = RestoreModel::new();
-    let other = SC1.replace("2137a84b584e5429", "881b843e8775d317");
+    let other = SC1.replace("52f7710efc8c50c5", "d4b55973d663a7a1");
     assert!(
         m.scan_public_records(&n, &format!("{SC0}\n{other}"))
             .is_err()
@@ -188,7 +188,7 @@ fn red_check_of_other_set_refused_with_card() {
     let n = node();
     let mut m = RestoreModel::new();
     m.scan_public_records(&n, CARD).unwrap();
-    let other = SC1.replace("2137a84b584e5429", "881b843e8775d317");
+    let other = SC1.replace("52f7710efc8c50c5", "d4b55973d663a7a1");
     assert!(m.scan_public_records(&n, &other).is_err());
     assert!(m.seat_check_values().is_empty());
 }
@@ -204,7 +204,7 @@ fn red_check_for_absent_seat_refused() {
 fn red_two_digests_refused() {
     let n = node();
     let mut m = RestoreModel::new();
-    m.scan_public_records(&n, "card digest: 688c769b7ed82cee")
+    m.scan_public_records(&n, "card digest: 0af3092ecc3e776c")
         .unwrap();
     assert!(
         m.scan_public_records(&n, "card digest: 688c769b7ed82cef")
@@ -237,7 +237,7 @@ fn red_two_different_seat_lines_refused() {
 /// The signet card of UI spec 8.3's example (preset `none`): another wallet's card over the
 /// same two keys, so its set id differs from `CARD`'s.
 const OTHER_CARD: &str =
-    "mr1q2qyyter2scsqz8l40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwcc7fysh2jx3q0s";
+    "mr1ppgqs30yd2rzqqgl74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkjra00f9wjrukv";
 
 fn chunks_of(card: &str, count: usize) -> Vec<String> {
     let card = mr_codec::card::decode_string(card, mr_codec::Network::Signet).unwrap();
@@ -283,7 +283,7 @@ fn red_former_format_seat_check_refused() {
     let n = node();
     let mut m = RestoreModel::new();
     // Five groups of four digits: the form of kit notes printed before the current check.
-    let former = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec";
+    let former = "52f7710efc8c50c5:@0=sc:c400-b6d1-75c8-f0f0-9bec";
     let e = m.scan_public_records(&n, former).unwrap_err();
     assert!(e.contains("Former-format"), "{e}");
     assert!(m.seat_check_values().is_empty());

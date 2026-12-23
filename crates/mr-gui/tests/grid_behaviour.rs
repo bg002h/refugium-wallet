@@ -107,12 +107,12 @@ fn esc(app: &AppWindow) {
     pump_until(app, "Esc", |_| true);
 }
 
-const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RCARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 const RPLATE0: &str = "mk1qpe88wpqqsqs464za2dx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7gyfjmqank3knfxx mk1qpe88wppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5unnhzkumsmzh2ys08lyfdq";
 const RPLATE1: &str = "mk1qplq0wpqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eucqhdw0x6u65620g08tmhcu86w4a6jz8xu7jw49rgyrxvqy6c75 mk1qplq0wpp9fq27ft6c2shapn4vlvfgzszmv90fvh5r8gzfckx099fg9pwrdc7szuznkqum7msg7m4pgqsmv3ls8h9u5futln6j2m7t8pfq";
-const RSC0: &str = "2137a84b584e5429:@0=sc:c400-b6d1-75c8-f0f0-9bec-abd1-8fe8-c6f5";
-const RSC1: &str = "2137a84b584e5429:@1=sc:14cb-7623-adb1-8ddd-d0b4-4567-a689-5f7a";
-const RN: &str = "watch-2137a84b";
+const RSC0: &str = "52f7710efc8c50c5:@0=sc:c0f3-5a95-fdc4-ec4b-442a-5ae6-1848-91e8";
+const RSC1: &str = "52f7710efc8c50c5:@1=sc:c6f0-01a3-fdf9-223b-2add-585d-e558-1757";
+const RN: &str = "watch-52f7710e";
 
 fn r_usable() -> serde_json::Value {
     json!({ "walletname": RN, "private_keys_enabled": false, "descriptors": true,
@@ -1242,7 +1242,7 @@ fn variant_read(main: u64, variants: usize, each: u64) -> refugium_view::dashboa
             limit: vec![],
             time_axis: vec![],
         },
-        set_id: "2137a84b584e5429".to_owned(),
+        set_id: "52f7710efc8c50c5".to_owned(),
     }
 }
 
@@ -1377,7 +1377,7 @@ fn epochs_read(funded: &[u64], d: u64) -> refugium_view::dashboard::grid::GridRe
             limit: vec![],
             time_axis: vec![],
         },
-        set_id: "2137a84b584e5429".to_owned(),
+        set_id: "52f7710efc8c50c5".to_owned(),
     }
 }
 
@@ -1884,7 +1884,7 @@ fn multi_read(
             limit: vec![],
             time_axis: vec![],
         },
-        set_id: "2137a84b584e5429".to_owned(),
+        set_id: "52f7710efc8c50c5".to_owned(),
     }
 }
 
@@ -2583,7 +2583,7 @@ fn grp_banner_on_screen() {
     let dir = settings_dir();
     let text = std::fs::read_to_string(dir.join("grid-settings")).expect("persisted");
     assert!(
-        text.contains("dismissed") && !text.contains("2137a84b584e5429"),
+        text.contains("dismissed") && !text.contains("52f7710efc8c50c5"),
         "hashed: {text}"
     );
     // The same coins at the next read: still hidden.

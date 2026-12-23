@@ -25,8 +25,8 @@ const REQUEST: &str = concat!(
     "refugium-kit-request 1\n",
     "request 3f9c0a7de1b24c5886d2f0417b9e6a35\n",
     "network signet\n",
-    "set 13c4b468c0602615\n",
-    "card 6fcdb7f8d5f32c31\n",
+    "set 7158f72c1db9fe83\n",
+    "card 55b66637ab9baa9d\n",
     "seeds 2\n",
     "seed E fay\n",
     "key @1 c54303d1 m/270028'/1'/1' tpubDDMjX4f7Neaw4J4wGiuPrpQVXKnYFYcLtMbomxRZt2fkLueHMgrN66jDpJbzbJYkEk2U8uMe3RcLQr7FDr24rWdnuHB6nVE4mUvk114ehiC\n",
@@ -78,7 +78,7 @@ fn kits_request_contents() {
     s.random = Arc::new(Fixed);
     let m = two_left(s);
     let (path, mv) = m.save_request(&dir).expect("written");
-    assert_eq!(path, dir.join("refugium-kit-request-13c4b468.txt"));
+    assert_eq!(path, dir.join("refugium-kit-request-7158f72c.txt"));
     assert_eq!(fs::read_to_string(&path).unwrap(), REQUEST);
     let Move::RequestSaved { id, sha256 } = mv else {
         panic!("{mv:?}")
@@ -97,7 +97,7 @@ fn kits_request_not_overwritten() {
     let path = dir.join(file_name(&m.record().set));
     for other in [
         "refugium-kit-request 1\nset 0000000000000000\n",
-        "notes of mine\nset 13c4b468c0602615\n",
+        "notes of mine\nset 7158f72c1db9fe83\n",
     ] {
         fs::write(&path, other).unwrap();
         match m.save_request(&dir) {

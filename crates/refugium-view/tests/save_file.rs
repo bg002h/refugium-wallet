@@ -4911,8 +4911,8 @@ fn sl4_finished_setup_name() {
     let path = dir.join("n.dat");
     let _m = finished_by_restore(&svc, &path);
     let items = peek(&svc, &path);
-    assert_eq!(item_name(&items[0]), "Refugium 2137a84b");
-    assert_eq!(&watch_support::SET_ID[..8], "2137a84b");
+    assert_eq!(item_name(&items[0]), "Refugium 52f7710e");
+    assert_eq!(&watch_support::SET_ID[..8], "52f7710e");
 }
 
 #[test]
@@ -10772,7 +10772,7 @@ fn sl4_no_delete_finished() {
                 Some("Owner and heir, started 2026-11-07"),
             ),
             r_item(2, 1_700_000_000, &r, Some("Restore, started 2026-10-01")),
-            setup_item(3, 1_700_000_000, &r, Some("Refugium 2137a84b")),
+            setup_item(3, 1_700_000_000, &r, Some("Refugium 52f7710e")),
         ],
     );
     let (mut session, mut create, mut restore) =
@@ -10798,7 +10798,7 @@ fn sl4_no_delete_finished() {
         },
         ItemRow {
             id: [3; 16],
-            name: "Refugium 2137a84b".to_owned(),
+            name: "Refugium 52f7710e".to_owned(),
             kind: "Finished Refugium",
             step: None,
             last_saved: "Last saved 2023-11-14 22:13".to_owned(),

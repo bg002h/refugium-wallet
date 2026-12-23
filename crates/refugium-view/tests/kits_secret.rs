@@ -66,7 +66,7 @@ fn kits_secret_guard_covers_every_file() {
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
     // The request's writer.
     let out = scratch("kits_secret_guard_request");
-    let got = refugium_view::kits::request::write(&out, "13c4b468c0602615", &planted);
+    let got = refugium_view::kits::request::write(&out, "7158f72c1db9fe83", &planted);
     assert!(matches!(got, Err(WriteError::Secret)), "{got:?}");
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0, "nothing written");
 }
