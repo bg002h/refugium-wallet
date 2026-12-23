@@ -444,3 +444,86 @@ fn kits_brought_cover() {
         );
     }
 }
+
+/// Spec 8.3 (CV-10) and 8.4 (CV-11): a seed with a passphrase, before and after "arranged".
+#[test]
+fn kits_passphrase_cover() {
+    use mr_codec::sitting::kit_files::{Passphrase, check_code};
+    let records = real_family();
+    for (name, letter, seat, heir) in [("bob", 'F', 2u8, false), ("fay", 'E', 1u8, true)] {
+        let mut model = model_of(&records);
+        let request = save_request(&mut model, &scratch(&format!("kits_passphrase_{name}")));
+        let mut file = check_file(&model, &request, letter, seat);
+        file.passphrase = Passphrase::Typed;
+        let text_of_file = file.to_text();
+        let found = model.read_check(text_of_file.as_bytes()).expect("read");
+        let mv = model
+            .code_typed(&found, &check_code(text_of_file.as_bytes()))
+            .expect("the code agrees");
+        do_move(&mut model, mv);
+        const CV_10: &str = "Plate 1 is not enough. This seed also needs a passphrase, which is not in this kit. Without it your device shows a wrong, empty wallet.";
+        const CV_11: &str = "Alice arranged to give it to you separately.";
+        let p = page(&records, &model, name, 331_300);
+        let at = p
+            .cover
+            .iter()
+            .position(|c| c.starts_with("PLATE 1 (SEED "))
+            .unwrap();
+        assert_eq!(p.cover[at + 1], CV_10, "{name}: not arranged, no CV-11");
+        let person = who(&model, name);
+        do_move(&mut model, Move::Arranged { person });
+        let p = page(&records, &model, name, 331_300);
+        let want = if heir {
+            format!("{CV_10} {CV_11}")
+        } else {
+            CV_10.to_owned()
+        };
+        assert_eq!(p.cover[at + 1], want, "{name}: arranged");
+    }
+}
+
+/// Spec 8.1 item 3 and 8.5: every square, and the whole plate table, of Bob's page.
+#[test]
+fn kits_squares_and_table() {
+    let records = real_family();
+    let model = model_of(&records);
+    let p = page(&records, &model, "bob", 331_300);
+    let s = &p.squares;
+    let starts = |head: &str| s.iter().filter(|x| x.starts_with(head)).count();
+    assert_eq!(starts("card digest: "), 1, "{s:#?}");
+    assert_eq!(starts("mr1"), card().len(), "{s:#?}");
+    for seat in [0u8, 1, 3, 4, 5, 6, 7] {
+        assert_eq!(starts(&format!("@{seat}=mk1")), 1, "{seat}: {s:#?}");
+    }
+    assert_eq!(starts("@2="), 0, "{s:#?}");
+    assert_eq!(starts("seat key: seat @2 (letter F): "), 1, "{s:#?}");
+    for seat in 0..8u8 {
+        let head = format!("13c4b468c0602615:@{seat}=sc:");
+        assert_eq!(starts(&head), 1, "{seat}: {s:#?}");
+    }
+    assert_eq!(s.len(), 1 + card().len() + 7 + 1 + 8);
+
+    let got: String = p.table.iter().map(|r| r.join(" | ") + "\n").collect();
+    assert_eq!(got, include_str!("goldens/kits/table_bob.txt"));
+}
+
+/// T-31: each epoch's heading stands over its own policy, not another epoch's.
+#[test]
+fn kits_policy_per_epoch() {
+    let records = real_family();
+    let model = model_of(&records);
+    for (name, wallets) in [("fay", 3), ("hal", 1)] {
+        let p = page(&records, &model, name, 1_250_000);
+        let mut policies = BTreeSet::new();
+        for (e, part) in p.html.split(CV_21_HEAD).skip(1).enumerate() {
+            let body = part.split("<pre>").nth(1).unwrap();
+            let body = body.split("</pre>").next().unwrap();
+            assert!(
+                part.contains(&format!("money of epoch {} ", e % 2)),
+                "{name}"
+            );
+            policies.insert(body.to_owned());
+        }
+        assert_eq!(policies.len(), 2 * wallets, "{name}: one policy per epoch");
+    }
+}
