@@ -132,6 +132,12 @@ impl SaveState {
         self.saving
     }
 
+    /// Whether any job of the save screens runs: a dialog's save (Save as) is one that
+    /// [`SaveState::is_saving`] does not count.
+    pub(crate) fn job_runs(&self) -> bool {
+        self.jobs > 0
+    }
+
     /// The save services.s clock and random source, which the Kits page uses too.
     pub(crate) fn clock_and_random(
         &self,

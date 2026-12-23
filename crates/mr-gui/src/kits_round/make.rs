@@ -82,6 +82,9 @@ pub(super) fn start(
         }
         page.making = Some(token);
         page.message.clear();
+        page.paged.clear();
+        // The next lines bring the view to them again.
+        page.focus = None;
         token
     };
     read(
@@ -355,7 +358,12 @@ fn built(
                     Some(path)
                 }
                 Err(refusal) => {
-                    page.message = texts(refusal);
+                    // A person's page says so under its button (spec 6).
+                    if person.is_some() {
+                        page.say_paged(texts(refusal));
+                    } else {
+                        page.message = texts(refusal);
+                    }
                     None
                 }
             }
@@ -421,7 +429,7 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
         if path.is_empty() {
             return;
         }
-        if let Some(refusal) = file::export_refusal(&StdOps, file_path) {
+        let followed = if let Some(refusal) = file::export_refusal(&StdOps, file_path) {
             made.message = refusal;
             made.asked = None;
             None
@@ -441,7 +449,18 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
             let person = made.person.clone();
             page.made = None;
             Some((person, lines))
+        };
+        // A person's page that was not written: said under its button too, behind the dialog.
+        if followed.is_none()
+            && let Some(made) = page.made.as_ref()
+            && made.person.is_some()
+        {
+            page.paged = Some(made.message.clone())
+                .filter(|m| !m.is_empty())
+                .into_iter()
+                .collect();
         }
+        followed
     };
     if let Some((person, lines)) = followed {
         match person {
@@ -453,7 +472,11 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
                         .and_then(|m| m.person(&name))
                 };
                 if let Some(person) = i {
-                    do_move(app, c, &Move::PageMade { person }, Done::Lines(lines));
+                    let done = Done::PageMade {
+                        lines,
+                        person: name,
+                    };
+                    do_move(app, c, &Move::PageMade { person }, done);
                 }
             }
             // The box's page: nothing is marked; KP-13 stands for each card not there.
@@ -465,7 +488,13 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
 
 /// [Go back].
 pub(super) fn cancel(app: &AppWindow, c: &Shared) {
-    super::with_page(c, |p| p.made = None);
+    super::with_page(c, |p| {
+        p.made = None;
+        // Why it was not written stands at the button: the view goes there.
+        if !p.paged.is_empty() {
+            p.focus = Some(super::PAGED.to_owned());
+        }
+    });
     draw(app, c);
 }
 

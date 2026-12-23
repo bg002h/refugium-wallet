@@ -67,10 +67,18 @@ enum After {
     Names,
 }
 
+/// [`Page::focus`] after the page's button: the lines under it, and the next step.
+const PAGED: &str = "paged";
+
 /// What a saved move shows.
 enum Done {
     Nothing,
     Lines(Vec<String>),
+    /// The lines of `person`'s page written to its file: they stand under its button.
+    PageMade {
+        lines: Vec<String>,
+        person: String,
+    },
     /// KP-32: the check file and its code are used up.
     Read(Vec<String>, String),
     /// KP-51 is answered.
@@ -138,6 +146,8 @@ struct Page {
     boxq: Option<make::BoxAsk>,
     /// KP-13 and the make-again line after the box's page was saved.
     box_said: Vec<String>,
+    /// Under the button that makes the person's page: it was written, or why it was not.
+    paged: Vec<String>,
     /// KP-54 of the person shown, by name.
     unwritten: Option<(String, Vec<String>)>,
     /// KP-69 by person, for the list.
@@ -291,6 +301,7 @@ impl Page {
             made: None,
             boxq: None,
             box_said: Vec::new(),
+            paged: Vec::new(),
             unwritten: None,
             looks: BTreeMap::new(),
             node_seen: None,
@@ -337,9 +348,16 @@ impl Page {
         self.found = None;
         self.said.clear();
         self.box_said.clear();
+        self.paged.clear();
         self.unwritten = None;
         self.drop_steps();
         self.wipe_fields();
+    }
+
+    /// `lines` stand under the button that makes the page, and the view goes there.
+    fn say_paged(&mut self, lines: Vec<String>) {
+        self.paged = lines;
+        self.focus = Some(PAGED.to_owned());
     }
 
     /// Text typed on a person's page can be a passphrase: it is wiped, not only dropped.
@@ -644,11 +662,20 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
             page.looks.clear();
             match after {
                 Some(After::Move(pending, done)) => {
+                    page.paged.clear();
+                    // The person whose page was made still shows: its lines stand there.
+                    let here = matches!(&done, Done::PageMade { person, .. }
+                        if page.person.as_ref() == Some(person));
                     if let Ok(model) = page.model.as_mut() {
                         match model.commit(pending, result) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
+                                Done::PageMade { lines, .. } if here => {
+                                    page.message.clear();
+                                    page.say_paged(lines);
+                                }
+                                Done::PageMade { lines, .. } => page.message = lines,
                                 Done::Read(l, typed) => {
                                     // Another file may wait for its code by now.
                                     if page.code == typed {
@@ -681,6 +708,7 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                                     }
                                 }
                             },
+                            Err(e) if here => page.say_paged(vec![e]),
                             Err(e) => page.message = vec![e],
                         }
                     }
@@ -1295,11 +1323,23 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
         .as_ref()
         .is_some_and(|(n, l)| *n == name && l.is_empty());
     r.node_button(&button, "page", written && page.making.is_none());
+    for line in &page.paged {
+        r.warn(line.clone());
+    }
+    let last_paged = (!page.paged.is_empty()).then(|| r.out.len() - 1);
     if page.making.is_some() {
         r.text(refugium_view::mr_panel::WORKING);
     }
     r.head(words::STEP_PACK);
     pack::pack_step(r, model, i, &name);
+    if page.focus.as_deref() == Some(PAGED) && last_paged.is_some() {
+        // The view goes to the next step's button, the lines just above it; with no such
+        // button, to the last line.
+        let at = r.out.iter().position(|row| row.id == "pack").or(last_paged);
+        if let Some(row) = at.and_then(|n| r.out.get_mut(n)) {
+            row.focus = true;
+        }
+    }
 }
 
 fn sealed_text(kit: &[Seed], name: &str) -> String {

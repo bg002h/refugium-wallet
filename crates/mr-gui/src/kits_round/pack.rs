@@ -47,6 +47,10 @@ pub(super) fn flow(r: &mut Rows, page: &Page, flow: &Flow) {
                         r.text(text.clone());
                     }
                 }
+                // Spec 9.1: a pouch has no number; its button stands under the last line.
+                if *how == Pack::Pouch {
+                    r.button(words::BUTTON_POUCH_CLOSED, "pouch-closed", true);
+                }
             }
         },
     }
@@ -119,6 +123,7 @@ pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize
                 p.note.clear();
             }
         }),
+        "pouch-closed" => pouch_closed(app, c),
         "give" => with_page(c, |p| {
             let giving = p.person_at().and_then(|i| {
                 let model = p.model.as_ref().ok()?;
@@ -162,6 +167,44 @@ pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize
         _ => return false,
     }
     true
+}
+
+/// [The pouch is closed]: the kit is packed with today's day. While a save runs nothing is
+/// marked and the question stays. A dialog's save counts too: a mark written now would go
+/// to the file that a Save as is leaving.
+fn pouch_closed(app: &AppWindow, c: &Shared) {
+    let running = {
+        let ctl = c.borrow();
+        ctl.save.is_saving() || ctl.save.job_runs()
+    };
+    if running || !writable(c) {
+        if running {
+            with_page(c, |p| p.busy = true);
+        }
+        return;
+    }
+    let mv = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let (Ok(model), Some(Flow::Pack(packing))) = (page.model.as_ref(), page.flow.as_ref())
+        else {
+            return;
+        };
+        match packing.finish(model, "") {
+            Ok(mv) => Some(mv),
+            Err(Some(t)) if packing.stale(model) => {
+                page.drop_steps();
+                page.message = vec![t];
+                None
+            }
+            Err(_) => None,
+        }
+    };
+    if let Some(mv) = mv {
+        do_move(app, c, &mv, Done::Nothing);
+    }
 }
 
 /// What follows Enter in the flow's field.

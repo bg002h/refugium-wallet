@@ -107,6 +107,7 @@ export component SelectableText {
     // The wrapped text's height at the width it has now (a layout's own estimate is unwrapped).
     out property <length> text-height: input.preferred-height;
     changed text => { input.text = root.text; }
+    public function take-focus() { input.focus(); }
     VerticalLayout {
         input := TextInput {
             text: root.text;

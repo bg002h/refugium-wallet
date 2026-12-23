@@ -62,6 +62,11 @@ export component KitsPage inherits RoundPage {
             // The note stands clear of the field's focus ring.
             spacing: Theme.sp-6;
             if row.kind == 0 || row.kind == 5: SelectableText {
+                // A line or a button the page asks the view to go to takes the focus, which
+                // scrolls it in.
+                property <bool> want-focus: row.focus;
+                changed want-focus => { if (self.want-focus) { self.take-focus(); } }
+                init => { if (row.focus) { self.take-focus(); } }
                 text: row.text;
                 font-family: Theme.body;
                 color: row.kind == 5 ? Theme.amber : Theme.text;
@@ -73,6 +78,9 @@ export component KitsPage inherits RoundPage {
             if row.kind == 2: HorizontalLayout {
                 alignment: start;
                 IceButton {
+                    property <bool> want-focus: row.focus;
+                    changed want-focus => { if (self.want-focus) { self.focus(); } }
+                    init => { if (row.focus) { self.focus(); } }
                     label: row.text;
                     spoken: row.note;
                     enabled: row.enabled;

@@ -654,6 +654,7 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::BUTTON_LOOK, "Look at it"),
     (words::BUTTON_GIVE, "Give it"),
     (words::BUTTON_PACK, "Pack it"),
+    (words::BUTTON_POUCH_CLOSED, "The pouch is closed"),
     (words::BUTTON_CONTINUE, "Continue"),
     (words::BUTTON_START, "Start"),
     // Spec 5.2 and 6.
@@ -2633,6 +2634,14 @@ fn entry(seat: u8, letter: char) -> SeedEntry {
 
 /// `name` ready to pack: every answer given, each seed checked, every code ticked, the page made.
 fn ready(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
+    records_after(checked(base, name, seeds), |m| {
+        let person = support::who(m, name);
+        support::do_move(m, Move::PageMade { person });
+    })
+}
+
+/// `name` with all of [`ready`] but the page.
+fn checked(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
     records_after(base, |m| {
         let person = support::who(m, name);
         for &(seat, _) in seeds {
@@ -2659,8 +2668,115 @@ fn ready(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
         for code in 0..m.person_state(person).unwrap().ticks.len() {
             support::do_move(m, Move::Tick { person, code });
         }
-        support::do_move(m, Move::PageMade { person });
     })
+}
+
+/// Fay's page about to be made, in a window of 1240x640 over a synced node.
+fn fay_to_make(name: &str) -> (Win, ScriptedCore) {
+    let sc = ScriptedCore::new();
+    let records = checked(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page_on(name, records, &sc);
+    w.app
+        .window()
+        .set_size(slint::LogicalSize::new(1240.0, 640.0));
+    open_person(&w, "fay");
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    (w, sc)
+}
+
+/// The element of the role and label is whole inside the 640 px window.
+fn whole(w: &Win, role: AccessibleRole, label: &str) {
+    let e = by_role(w, role, label).unwrap_or_else(|| panic!("no {label:?}\n{}", page(w)));
+    let top = e.absolute_position().y;
+    let bottom = top + e.size().height;
+    assert!(
+        top >= 0.0 && bottom <= 640.0,
+        "{label:?} stands at {top}..{bottom}\n{}",
+        page(w)
+    );
+}
+
+/// `line` is the row directly under the button that makes the page.
+fn stands_under_the_page_button(w: &Win, line: &str) {
+    let rows = rows_in_order(w);
+    let button = rows.iter().position(|(id, _)| id == "page").unwrap();
+    assert_eq!(rows[button + 1].1, line, "{}", page(w));
+}
+
+/// The press of the button that makes the page, which may stand below the window's end.
+fn press_make_page(w: &Win) {
+    w.app.global::<KitsBridge>().invoke_press("page".into());
+    settle(&w.app);
+}
+
+#[test]
+fn kits_page_made_line_stands_at_its_button() {
+    let (w, _sc) = fay_to_make("made-line");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let line = words::KP_50.replace("<name>", "fay").replace(
+        "<every wallet, or every wallet of the person>",
+        "every wallet",
+    );
+    stands_under_the_page_button(&w, &line);
+    whole(&w, AccessibleRole::Text, &line);
+    whole(&w, AccessibleRole::Button, words::BUTTON_PACK);
+}
+
+#[test]
+fn kits_page_refusal_stands_at_its_button() {
+    let failed = "The page could not be made. Nothing was saved. Close the Refugium, open it \
+                  again and try once more.";
+    let (w, sc) = fay_to_make("refused-line");
+    sc.clear();
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::Rpc {
+            code: -1,
+            message: "refused".to_owned(),
+        },
+    );
+    press_make_page(&w);
+    wait(&w, "the read's answer", |w| warns(w, failed));
+    settle(&w.app);
+    stands_under_the_page_button(&w, failed);
+    whole(&w, AccessibleRole::Text, failed);
+
+    // A file that cannot be written: said in the dialog, and at the button after Go back.
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    assert!(!warns(&w, failed), "{}", page(&w));
+    save_as(&w, &w.dir.join("no-such-folder").join("page.html"));
+    let said = w.app.global::<KitsBridge>().get_save_message().to_string();
+    assert!(!said.is_empty());
+    press(&w, "Go back");
+    settle(&w.app);
+    stands_under_the_page_button(&w, &said);
+    whole(&w, AccessibleRole::Text, &said);
+
+    // The file is written but the move cannot be saved: said at the button too.
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    w.ops.full.store(true, Ordering::SeqCst);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let rows = rows_in_order(&w);
+    let button = rows.iter().position(|(id, _)| id == "page").unwrap();
+    let under = rows[button + 1].1.clone();
+    assert!(under.contains("w.dat"), "{}", page(&w));
+    whole(&w, AccessibleRole::Text, &under);
 }
 
 /// `name`'s ready kit packed, with `bag` for a bag and the empty string for a pouch.
@@ -2769,6 +2885,219 @@ fn kits_pack_lines_stand_for_the_button() {
         "{}",
         page(&w)
     );
+}
+
+/// The page's rows as `(id, text)`, in order.
+fn rows_in_order(w: &Win) -> Vec<(String, String)> {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .map(|r| (r.id.to_string(), r.text.to_string()))
+        .collect()
+}
+
+/// Pack `name`'s kit up to the last screen: each plate's title typed, each question answered yes.
+fn pack_to_the_end(w: &Win, letters: &[char]) {
+    press_row(w, "pack");
+    for letter in letters {
+        type_row(w, "title", &format!("SEED {letter}"));
+        press_row(w, "pack-yes");
+    }
+}
+
+/// The pouch's button stands under every line of the last screen.
+fn pouch_button_is_last(w: &Win, last_line: &str) {
+    let rows = rows_in_order(w);
+    let line = rows.iter().position(|(_, t)| t == last_line);
+    let button = rows.iter().position(|(id, _)| id == "pouch-closed");
+    assert!(line.is_some() && button > line, "{}", page(w));
+    assert_eq!(row(w, "pouch-closed").text, "The pouch is closed");
+}
+
+#[test]
+fn kits_pack_pouch_is_marked_by_its_button() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-mark", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    let kept = care::KP_63.replace("<L>", "B").replace("<name>", "bob");
+    pouch_button_is_last(&w, &kept);
+    // A failed save marks nothing, as for a bag.
+    let before = file_bytes(&w);
+    w.ops.full.store(true, Ordering::SeqCst);
+    press_row(&w, "pouch-closed");
+    w.ops.full.store(false, Ordering::SeqCst);
+    assert_eq!(file_bytes(&w), before);
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    pack_to_the_end(&w, &['F', 'B']);
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "pouch-closed");
+    assert!(!has_row(&w, "pouch-closed"), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(has_row(&w, "give"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let bob = m.person_state(support::who(&m, "bob")).unwrap();
+    let packed = bob.packed.as_ref().unwrap();
+    assert_eq!((packed.how, packed.bag.as_str()), (Pack::Pouch, ""));
+    assert!(!packed.day.is_empty());
+}
+
+#[test]
+fn kits_pack_own_set_is_packed_and_not_given() {
+    let records = ready(two_seeds(), "alice", &[(0, 'O')]);
+    let w = kits_page("pouch-own", records);
+    press(
+        &w,
+        &format!("{}, {}", words::BUTTON_PACK, words::OWN_SPARE_SET),
+    );
+    pack_to_the_end(&w, &['O']);
+    pouch_button_is_last(&w, care::KP_62_OWN);
+    press_row(&w, "pouch-closed");
+    for id in ["pouch-closed", "pack", "give"] {
+        assert!(!has_row(&w, id), "{id}: {}", page(&w));
+    }
+    assert_eq!(state_on_disk(&w, "alice"), Some(State::Packed));
+}
+
+#[test]
+fn kits_pack_pouch_press_during_a_save_marks_nothing() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-busy", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    // Another save: a Save as, which is still writing when the press arrives.
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    w.app
+        .global::<KitsBridge>()
+        .invoke_press("pouch-closed".into());
+    settle(&w.app);
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    assert!(has_row(&w, "pouch-closed"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    // The next press, with no save running, packs it: into the new file, and the old one
+    // never took the mark.
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    settle(&w.app);
+    press_row(&w, "pouch-closed");
+    assert!(!warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "bob"), Some(State::ReadyToPack));
+    let mut new = refugium_view::saveload::file::OpenFile::open(
+        &support::services(w.ops.clone()),
+        &w.dir.join("other.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+    )
+    .unwrap();
+    let m = support::model_of(&new.body().items[0].records);
+    new.close();
+    assert_eq!(m.state(support::who(&m, "bob")), Some(State::Packed));
+}
+
+#[test]
+fn kits_give_pouch_by_a_plate_title() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-give", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    press_row(&w, "pouch-closed");
+    press_row(&w, "give");
+    assert_eq!(
+        field_label(&w, "word"),
+        care::KP_64.replace("<name>", "bob").replace("<n>", "1")
+    );
+    // The other plate's title is not the one asked for.
+    let before = file_bytes(&w);
+    for wrong in ["SEED X", "SEED B"] {
+        type_row(&w, "word", wrong);
+        assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+        assert_eq!(file_bytes(&w), before);
+    }
+    type_row(&w, "word", "SEED F");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let bob = support::who(&m, "bob");
+    assert_eq!(m.state(bob), Some(State::Given));
+}
+
+/// The shared-letter card (seats 0 and 1 are SEED A, seat 2 SEED C) with bob's pouch packed:
+/// dan at seat 0, bob at seat 1, cara (the owner) at seat 2.
+fn shared_letter_pouch() -> Vec<Record> {
+    let (mut card, mut rest) = (Vec::new(), Vec::new());
+    for line in include_str!("fixtures/kits_shared_letter.txt").lines() {
+        match line.split_once(' ') {
+            Some(("card", c)) => card.push(c),
+            Some(("digest", d)) => rest.push(support::record(support::CARD_DIGEST, d)),
+            Some(("plate", p)) => rest.push(support::record(support::PLATE, p)),
+            Some(("check", c)) => rest.push(support::record(support::SEAT_CHECK, c)),
+            _ => {}
+        }
+    }
+    let mut records = vec![support::record(support::CARD_TEXT, card.join("\n"))];
+    records.extend(rest);
+    let names = refugium_view::kits::people::Names {
+        by_seat: (0..)
+            .zip(["dan", "bob", "cara"].map(str::to_owned))
+            .collect(),
+        owner: 2,
+        one_person: Default::default(),
+    };
+    let mut m = KitsModel::open(&records, support::seams(), Some(&names), false).unwrap();
+    let person = support::who(&m, "bob");
+    support::do_move(
+        &mut m,
+        Move::CheckRead {
+            person,
+            entry: entry(1, 'A'),
+        },
+    );
+    for code in 0..m.person_state(person).unwrap().ticks.len() {
+        support::do_move(&mut m, Move::Tick { person, code });
+    }
+    support::do_move(&mut m, Move::PageMade { person });
+    support::do_move(
+        &mut m,
+        Move::Packed {
+            person,
+            how: Pack::Pouch,
+            bag: String::new(),
+        },
+    );
+    records.push(support::record(support::KITS, m.record().to_bytes()));
+    records
+}
+
+#[test]
+fn kits_give_pouch_of_a_shared_title_asks_whose() {
+    let w = kits_page("pouch-shared", shared_letter_pouch());
+    open_person(&w, "bob");
+    press_row(&w, "give");
+    let before = file_bytes(&w);
+    type_row(&w, "word", "SEED C");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    type_row(&w, "word", "SEED A");
+    // The title alone does not give it: the second question, with an empty field.
+    let whose = care::KP_64A
+        .replace("<other>", "dan")
+        .replace("<name>", "bob");
+    assert_eq!(field_label(&w, "word"), whose);
+    assert_eq!(value(&w, &whose), "");
+    assert_eq!(row(&w, "word").note.as_str(), "", "{}", page(&w));
+    type_row(&w, "word", "dan");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    type_row(&w, "word", "bob");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    assert_eq!(m.state(support::who(&m, "bob")), Some(State::Given));
 }
 
 #[test]

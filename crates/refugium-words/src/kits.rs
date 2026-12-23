@@ -155,6 +155,8 @@ pub const BUTTON_LOOK: &str = "Look at it";
 pub const BUTTON_GIVE: &str = "Give it";
 /// Spec 5.5, S5.
 pub const BUTTON_PACK: &str = "Pack it";
+/// Spec 9.1: a pouch has no number, so this marks the kit packed.
+pub const BUTTON_POUCH_CLOSED: &str = "The pouch is closed";
 /// Spec 5.5, S6 and S7.
 pub const BUTTON_CONTINUE: &str = "Continue";
 /// Spec 5.5, S8.
