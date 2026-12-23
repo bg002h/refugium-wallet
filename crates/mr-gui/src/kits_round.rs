@@ -65,7 +65,7 @@ enum Ask {
 /// What follows the save that runs.
 enum After {
     /// A move of the model.
-    Move(Pending, Done),
+    Move(Box<Pending>, Done),
     /// The names (KP-04, KP-05).
     Names,
 }
@@ -694,7 +694,7 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
         }
     };
     let bytes = pending.bytes();
-    save(app, c, bytes, After::Move(pending, done));
+    save(app, c, bytes, After::Move(Box::new(pending), done));
 }
 
 /// The kits save answered; `result` is `finish_kits`'s.
@@ -717,7 +717,7 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                     let here = matches!(&done, Done::PageMade { person, .. }
                         if page.person.as_ref() == Some(person));
                     if let Ok(model) = page.model.as_mut() {
-                        match model.commit(pending, result) {
+                        match model.commit(*pending, result) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
@@ -1341,7 +1341,7 @@ fn kp10(r: &mut Rows, name: &str, seed: &str, seat: u8, answer: Option<bool>) {
 }
 
 fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
-    let (Some(person), Some(state), Some(now)) =
+    let (Some(person), Some(_), Some(now)) =
         (model.people().get(i), model.person_state(i), model.state(i))
     else {
         return;

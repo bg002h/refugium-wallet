@@ -715,7 +715,7 @@ pub fn still_held(
     }
     match rest {
         None => Moved::Store,
-        Some(rest) if rest.is_empty() => failed(),
+        Some([]) => failed(),
         Some(rest) => Moved::Unknown(rest.to_vec()),
     }
 }

@@ -22,9 +22,6 @@ use crate::ui::{AppWindow, SaveLoadBridge};
 /// The press gap of the packing, for these questions too (`pack::PRESS_GAP`).
 const PRESS_GAP: Duration = Duration::from_millis(600);
 
-/// `**Act today.**` at a line's start: its words are a bold row of their own.
-const BOLD: &str = "**Act today.** ";
-
 /// The open question.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Step {
@@ -46,11 +43,11 @@ pub(super) struct Look {
     moved: bool,
 }
 
-/// One line of the spec, its bold words first.
+/// One line of the spec, its bold words (`**..**` at its start) a row of their own first.
 pub(super) fn line(r: &mut Rows, text: &str) {
-    match text.strip_prefix(BOLD) {
-        Some(rest) => {
-            r.head(BOLD.trim().trim_matches('*'));
+    match text.strip_prefix("**").and_then(|t| t.split_once("** ")) {
+        Some((bold, rest)) => {
+            r.head(bold);
             r.warn(rest);
         }
         None => r.warn(text),
