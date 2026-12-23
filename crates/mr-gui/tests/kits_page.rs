@@ -3255,3 +3255,34 @@ fn kits_page_failed_read_is_said() {
     assert_eq!(written(&w), Vec::<String>::new());
     assert_eq!(file_bytes(&w), before);
 }
+
+#[test]
+fn kits_pack_and_give_drop_on_close() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-close", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    assert!(has_row(&w, "pack-yes") || has_row(&w, "bag"), "{}", page(&w));
+    press(&w, "Close");
+    press(&w, "Kits");
+    open_person(&w, "fay");
+    for id in ["title", "pack-yes", "bag"] {
+        assert!(!has_row(&w, id), "{id}: {}", page(&w));
+    }
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("give-close", records);
+    open_person(&w, "fay");
+    press_row(&w, "give");
+    plates_page(&w);
+    press(&w, "Kits");
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Packed));
+}
