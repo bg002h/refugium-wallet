@@ -108,7 +108,8 @@ pub const KP_75: &str = "Every kit you already gave out stops working when the c
 /// A seed that may be copied.
 pub const KP_76: &str = "Someone may have copied this seed.";
 /// The broken seal.
-pub const KP_76A: &str = "Did <name> open it, and is <name> sure that nobody else had plate 1? [Yes] [No, or not sure]";
+pub const KP_76A: &str =
+    "Did <name> open it, and is <name> sure that nobody else had plate 1? [Yes] [No, or not sure]";
 /// KP_76A for a person with several seeds.
 pub const KP_76A_SEVERAL: &str = "Did <name> open it, and is <name> sure that nobody else had any of <name>'s seed plates? [Yes] [No, or not sure]";
 /// KP-76a answered yes.
@@ -116,17 +117,20 @@ pub const KP_76B: &str = "Then nothing is lost: <name> has only seen the wallets
 /// Somebody else got the kit.
 pub const KP_77: &str = "Get it back today. They may have copied the seed. With <name>'s seed, <other> can: <CV lines for both people's seats together, Now first>. Make new wallets without <name>'s seed and move the coins, even if you get the kit back.";
 /// A danger line: now.
-pub const KP_80: &str = "**Act today.** It can spend everything in <w>, alone, now. Move the coins at once.";
+pub const KP_80: &str =
+    "**Act today.** It can spend everything in <w>, alone, now. Move the coins at once.";
 /// A danger line: after a waiting time.
 pub const KP_81: &str = "**Act today.** It can spend, alone, any money that has rested in <w> for <W> blocks (<d1> to <d2> days). At risk now: <amount>. Open <w> and choose Refresh the wait. Then make new wallets without this seed and move the coins.";
 /// A danger line: from a block or a date.
 pub const KP_82: &str = "It cannot spend from <w> alone before block <H>, expected between <month year> and <month year>. Make new wallets without this seed and move the coins well before then.";
 /// KP-82 with no node, after its months are left out.
-pub const KP_82_NO_NODE: &str = "No node is connected, so this program cannot see whether that block has come.";
+pub const KP_82_NO_NODE: &str =
+    "No node is connected, so this program cannot see whether that block has come.";
 /// A danger line: nothing alone.
 pub const KP_84: &str = "It cannot spend alone. With <k> more of <names> it can spend from <w>. Make new wallets without this seed and move the coins.";
 /// KP-81's amount with no node.
-pub const KP_81_NO_NODE: &str = "not known, because no node is connected. Treat it as everything in <w>.";
+pub const KP_81_NO_NODE: &str =
+    "not known, because no node is connected. Treat it as everything in <w>.";
 /// KP-81's amount for a waiting time counted in days.
 pub const KP_81_DAYS: &str = "not known. Treat it as everything in <w>.";
 /// KP-81's added sentence when a coin is not yet old enough.
@@ -136,6 +140,7 @@ pub const KP_85: &str = "Is every wallet of this Refugium empty? Coins sent to a
 /// Coins are still seen.
 pub const KP_86: &str = "<w> still holds <amount>. Move it first.";
 /// Other people's seeds are counted too.
-pub const KP_87: &str = "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";
+pub const KP_87: &str =
+    "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";
 /// On a given or packed row after the coins moved.
 pub const KP_83: &str = "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.";

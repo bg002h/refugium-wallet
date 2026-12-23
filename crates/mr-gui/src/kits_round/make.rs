@@ -10,6 +10,7 @@ use refugium_node::core::Method;
 use refugium_node::job::{JobKind, JobRun};
 use refugium_node::node::{SystemClock, Tip};
 use refugium_view::balance::{self, BalanceModel, ClockTime};
+use refugium_view::dashboard::grid::GridRead;
 use refugium_view::kits::cover::InBox;
 use refugium_view::kits::page::{self, NoPage, Page as KitPage, Press};
 use refugium_view::kits::people::Seed;
@@ -113,6 +114,81 @@ fn on_window(f: impl FnOnce(&AppWindow, &Shared)) {
     }
 }
 
+/// What follows a Balance read, on the window's thread: the read, or `None` when it failed.
+type After<T> = fn(&AppWindow, &Shared, T, Option<GridRead>);
+
+/// Start a Balance read of the setup watched on this node, then `then` with `keep`. `Err`: none
+/// started, and `keep` comes back.
+fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Result<(), T> {
+    let (handle, node) = {
+        let ctl = c.borrow();
+        (ctl.save.restore_handle(), ctl.node.clone())
+    };
+    let Some(h) =
+        handle.filter(|h| h.with_model(|r| node.with_ref(|n| r.amounts(n) == Amounts::Watching)))
+    else {
+        return Err(keep);
+    };
+    let mut model = BalanceModel::new();
+    let Ok(call) = h.with_model(|r| node.with(|n, _| model.begin_read(r, n))) else {
+        return Err(keep);
+    };
+    let mut core = node.with(|_, make| make(call.values()));
+    let api = crate::balance_round::api_in_use();
+    let slot = Arc::new(Mutex::new(Some(call)));
+    let theirs = slot.clone();
+    let kept = Arc::new(Mutex::new(Some((keep, model))));
+    let back = kept.clone();
+    let spawned = worker::spawn_blocking(
+        move || {
+            let call = theirs.lock().ok()?.take()?;
+            Some(balance::run_read(
+                call,
+                core.as_mut(),
+                &SystemClock,
+                api.as_ref(),
+            ))
+        },
+        move |done| {
+            let Some((keep, mut model)) = back.lock().ok().and_then(|mut j| j.take()) else {
+                return;
+            };
+            on_window(|app, c| {
+                let (handle, node) = {
+                    let ctl = c.borrow();
+                    (ctl.save.restore_handle(), ctl.node.clone())
+                };
+                if let Some(done) = done {
+                    let now = local_time();
+                    node.with(|n, _| model.finish_read(n, done, now));
+                }
+                let grid =
+                    handle.and_then(|h| h.with_model(|r| node.with_ref(|n| model.grid_read(r, n))));
+                node.changed();
+                then(app, c, keep, grid);
+            });
+        },
+    );
+    if spawned.is_err() {
+        if let Some(call) = slot.lock().ok().and_then(|mut s| s.take()) {
+            node.with(|n, _| call.abandon(n));
+        }
+        if let Some((keep, _)) = kept.lock().ok().and_then(|mut k| k.take()) {
+            return Err(keep);
+        }
+    }
+    Ok(())
+}
+
+/// The coins of one read for spec 10; `false` when no read started.
+pub(super) fn coins_read(c: &Shared, look: super::gone::Look) -> bool {
+    let started = balance_read(c, look, super::gone::looked).is_ok();
+    // `changed` draws the window: no borrow of `c` may be held over it.
+    let node = c.borrow().node.clone();
+    node.changed();
+    started
+}
+
 /// The one read of the press: a Balance read when the setup is watched on this node, else one
 /// `getblockchaininfo`.
 fn read(app: &AppWindow, c: &Shared, job: Job) {
@@ -121,80 +197,29 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
         (ctl.save.restore_handle(), ctl.node.clone())
     };
     let watched = handle
-        .clone()
-        .filter(|h| h.with_model(|r| node.with_ref(|n| r.amounts(n) == Amounts::Watching)));
-    let started = match watched {
-        Some(h) => {
-            let mut model = BalanceModel::new();
-            let call = h.with_model(|r| node.with(|n, _| model.begin_read(r, n)));
-            match call {
-                Err(_) => Err(job),
-                Ok(call) => {
-                    let mut core = node.with(|_, make| make(call.values()));
-                    let api = crate::balance_round::api_in_use();
-                    let slot = Arc::new(Mutex::new(Some(call)));
-                    let theirs = slot.clone();
-                    let job = Arc::new(Mutex::new(Some((job, model))));
-                    let back = job.clone();
-                    let spawned = worker::spawn_blocking(
-                        move || {
-                            let call = theirs.lock().ok()?.take()?;
-                            Some(balance::run_read(
-                                call,
-                                core.as_mut(),
-                                &SystemClock,
-                                api.as_ref(),
-                            ))
-                        },
-                        move |done| {
-                            let Some((job, mut model)) =
-                                back.lock().ok().and_then(|mut j| j.take())
-                            else {
-                                return;
-                            };
-                            on_window(|app, c| {
-                                let (handle, node) = {
-                                    let ctl = c.borrow();
-                                    (ctl.save.restore_handle(), ctl.node.clone())
-                                };
-                                if let Some(done) = done {
-                                    let now = local_time();
-                                    node.with(|n, _| model.finish_read(n, done, now));
-                                }
-                                let grid = handle.and_then(|h| {
-                                    h.with_model(|r| node.with_ref(|n| model.grid_read(r, n)))
-                                });
-                                node.changed();
-                                // Spec 8.1: the tip of this read, not of the Connect.
-                                let tip = grid.as_ref().map(|g| Tip {
-                                    blocks: g.epochs.blocks,
-                                    mediantime: g.epochs.mediantime,
-                                });
-                                let coins = grid.map(|g| {
-                                    let set = g.set_id;
-                                    (
-                                        set,
-                                        g.wallets
-                                            .iter()
-                                            .filter(|w| !w.coins.is_empty())
-                                            .map(|w| (w.k, w.e))
-                                            .collect::<Vec<_>>(),
-                                    )
-                                });
-                                build(app, c, job, tip, coins);
-                            });
-                        },
-                    );
-                    if spawned.is_err()
-                        && let Some(call) = slot.lock().ok().and_then(|mut s| s.take())
-                    {
-                        node.with(|n, _| call.abandon(n));
-                    }
-                    Ok(())
-                }
-            }
-        }
-        None => match node.with(|n, _| n.begin_job(JobKind::BalanceRead)) {
+        .is_some_and(|h| h.with_model(|r| node.with_ref(|n| r.amounts(n) == Amounts::Watching)));
+    let started = if watched {
+        balance_read(c, job, |app, c, job, grid| {
+            // Spec 8.1: the tip of this read, not of the Connect.
+            let tip = grid.as_ref().map(|g| Tip {
+                blocks: g.epochs.blocks,
+                mediantime: g.epochs.mediantime,
+            });
+            let coins = grid.map(|g| {
+                let set = g.set_id;
+                (
+                    set,
+                    g.wallets
+                        .iter()
+                        .filter(|w| !w.coins.is_empty())
+                        .map(|w| (w.k, w.e))
+                        .collect::<Vec<_>>(),
+                )
+            });
+            build(app, c, job, tip, coins);
+        })
+    } else {
+        match node.with(|n, _| n.begin_job(JobKind::BalanceRead)) {
             Err(_) => Err(job),
             Ok(ticket) => {
                 let mut core = node.with(|_, make| make(ticket.values()));
@@ -220,7 +245,7 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
                 let _ = spawned;
                 Ok(())
             }
-        },
+        }
     };
     node.changed();
     if let Err(job) = started {

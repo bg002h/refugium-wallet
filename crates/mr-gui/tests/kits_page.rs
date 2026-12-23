@@ -612,6 +612,87 @@ const CARE_TEXTS: &[(&str, &str)] = &[
         care::KP_69_MORE_ONE,
         "<w> needs more than one person to sign: ask <name> whether they still can.",
     ),
+    // Spec 10.
+    (
+        care::KP_70,
+        "What happened to <name>'s kit? [It was lost or stolen, or I am not sure] [It was destroyed, and I am sure]",
+    ),
+    (
+        care::KP_71,
+        "Then make the same kit again. The cards and the page can be made here; the seed plate comes from your box.",
+    ),
+    (care::KP_72, "Someone may have <name>'s seed."),
+    (
+        care::KP_73,
+        "You have no plate of SEED <L>, so this kit cannot be made again. If <name>'s signing device still works, move the coins now to new wallets.",
+    ),
+    (
+        care::KP_74,
+        "A new kit for these wallets would hold a seed that someone else may have. Make new wallets first.",
+    ),
+    (
+        care::KP_75,
+        "Every kit you already gave out stops working when the coins have moved. New kits are needed for: <names of every person but the owner>. Do not stop until they have them. [Make new wallets] [The coins are in new wallets]",
+    ),
+    (care::KP_76, "Someone may have copied this seed."),
+    (
+        care::KP_76A,
+        "Did <name> open it, and is <name> sure that nobody else had plate 1? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_76A_SEVERAL,
+        "Did <name> open it, and is <name> sure that nobody else had any of <name>'s seed plates? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_76B,
+        "Then nothing is lost: <name> has only seen the wallets and balances. Take the kit back, check it and put it in a new bag.",
+    ),
+    (
+        care::KP_77,
+        "Get it back today. They may have copied the seed. With <name>'s seed, <other> can: <CV lines for both people's seats together, Now first>. Make new wallets without <name>'s seed and move the coins, even if you get the kit back.",
+    ),
+    (
+        care::KP_80,
+        "**Act today.** It can spend everything in <w>, alone, now. Move the coins at once.",
+    ),
+    (
+        care::KP_81,
+        "**Act today.** It can spend, alone, any money that has rested in <w> for <W> blocks (<d1> to <d2> days). At risk now: <amount>. Open <w> and choose Refresh the wait. Then make new wallets without this seed and move the coins.",
+    ),
+    (
+        care::KP_82,
+        "It cannot spend from <w> alone before block <H>, expected between <month year> and <month year>. Make new wallets without this seed and move the coins well before then.",
+    ),
+    (
+        care::KP_82_NO_NODE,
+        "No node is connected, so this program cannot see whether that block has come.",
+    ),
+    (
+        care::KP_84,
+        "It cannot spend alone. With <k> more of <names> it can spend from <w>. Make new wallets without this seed and move the coins.",
+    ),
+    (
+        care::KP_81_NO_NODE,
+        "not known, because no node is connected. Treat it as everything in <w>.",
+    ),
+    (
+        care::KP_81_DAYS,
+        "not known. Treat it as everything in <w>.",
+    ),
+    (care::KP_81_MORE, "More becomes at risk as it rests longer."),
+    (
+        care::KP_85,
+        "Is every wallet of this Refugium empty? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]",
+    ),
+    (care::KP_86, "<w> still holds <amount>. Move it first."),
+    (
+        care::KP_87,
+        "The seeds of <names> may be in wrong hands too. The lines below count all of them together.",
+    ),
+    (
+        care::KP_83,
+        "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.",
+    ),
 ];
 
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
@@ -651,6 +732,9 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::STATE_SEED_CHECKED, ", seed plate checked"),
     (words::STATE_NOT_STARTED, "not started"),
     (words::BUTTON_NEW_KIT, "Make a new kit"),
+    // Spec 10.1 and 10.2.
+    (words::BUTTON_GONE, "This kit is gone"),
+    (words::BUTTON_SOMEBODY, "Someone else got this kit"),
     (words::BUTTON_LOOK, "Look at it"),
     (words::BUTTON_GIVE, "Give it"),
     (words::BUTTON_PACK, "Pack it"),
@@ -968,7 +1052,7 @@ fn kits_texts() {
 use refugium_view::app::kits_words as words;
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::record::{Keep, Where};
+use refugium_view::kits::record::{GoneHow, Keep, Where};
 
 const NAMES: [&str; 8] = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo", "Gil", "Hu"];
 
@@ -1889,7 +1973,8 @@ fn kits_stick_line_waits_for_every_seed() {
 
 /// Fay's and Hal's seeds in the box, their bags not sealed, both checked with a passphrase.
 fn both_heirs_checked(m: &mut KitsModel) {
-    let dir = support::scratch("both-heirs-request");
+    // Its own folder: tests that run beside this one make theirs afresh.
+    let dir = support::scratch(&format!("both-heirs-request-{}", std::process::id()));
     for (name, seat) in [("fay", 1u8), ("hal", 7u8)] {
         let person = support::who(m, name);
         support::do_move(m, Move::InBox { person, seat });
@@ -3111,7 +3196,18 @@ fn kits_pack_drops_on_a_move() {
     type_row(&w, "title", "SEED X");
     let refused = care::KP_59.replace("<name>", "fay").replace("<L>", "E");
     assert_eq!(row(&w, "title").note.as_str(), refused, "{}", page(&w));
+    // Spec 9.1: KP-70, and nothing is marked before it is answered.
+    let before = file_bytes(&w);
     press_row(&w, "cannot-find");
+    let asked = care::KP_70.replace("<name>", "fay");
+    assert!(shows(&w, &body(&asked)), "{}", page(&w));
+    assert!(
+        has_row(&w, "gone-lost") && !has_row(&w, "title"),
+        "{}",
+        page(&w)
+    );
+    assert_eq!(file_bytes(&w), before);
+    open_person(&w, "fay");
     assert!(has_row(&w, "pack"), "{}", page(&w));
     // Another person shows: the open packing is gone, and its words with it.
     press_row(&w, "pack");
@@ -3239,7 +3335,18 @@ fn kits_yearly_look_buttons() {
     let gone = format!("look-gone:{hal}");
     assert_eq!(row(&w, &closed).text.as_str(), "It is closed");
     assert_eq!(row(&w, &gone).text.as_str(), "It is open or gone");
-    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    // PR6 leg: KP-76a, the record unchanged before the answer, and leaving asks KP-69 again.
+    let before = file_bytes(&w);
+    press_row(&w, &gone);
+    assert!(
+        has_row(&w, "opened-yes") && has_row(&w, "opened-no"),
+        "{}",
+        page(&w)
+    );
+    assert!(warns(&w, "Did hal open it"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "list");
+    assert!(warns(&w, ask), "{}", page(&w));
     press_row(&w, &closed);
     assert!(!warns(&w, ask), "{}", page(&w));
     assert!(!has_row(&w, &closed), "{}", page(&w));
@@ -3280,7 +3387,12 @@ fn kits_yearly_look_of_a_holder() {
     let gone = format!("look-gone:{hal}");
     assert_eq!(row(&w, &there).text.as_str(), "Yes, it is there");
     assert_eq!(row(&w, &gone).text.as_str(), "No, it is gone");
-    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    // It does what KP-69's second button does.
+    let before = file_bytes(&w);
+    press_row(&w, &gone);
+    assert!(has_row(&w, "opened-yes"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "list");
     press_row(&w, &there);
     assert!(!warns(&w, ask), "{}", page(&w));
     let m = support::model_of(&on_disk(&w));
@@ -4080,4 +4192,288 @@ fn kits_pack_and_give_fields_refuse_and_forget() {
             assert_eq!(file_bytes(&w), before, "{id}, {way}: stored");
         }
     }
+}
+
+// ---- spec 10: gone, a broken seal, new wallets (plan PR6) --------------------
+
+/// Longer than the press gap of a question.
+fn pause() {
+    std::thread::sleep(Duration::from_millis(650));
+}
+
+fn moved_on_disk(records: &[Record]) -> bool {
+    support::model_of(records).record().moved.is_some()
+}
+
+/// Hal's kit given, by the paper's word.
+fn hal_given() -> Vec<Record> {
+    records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    )
+}
+
+/// P-B158: [This kit is gone] asks KP-70, writes nothing before an answer that was up long
+/// enough, and a lost kit shows the lines with KP-75 last.
+#[test]
+fn kits_gone_asks_first() {
+    let w = kits_page("gone-asks", hal_given());
+    open_person(&w, "hal");
+    let before = file_bytes(&w);
+    press_row(&w, "gone");
+    assert!(warns(&w, "What happened to hal's kit?"), "{}", page(&w));
+    // A press in the same place at once answers nothing.
+    press_row(&w, "gone-destroyed");
+    assert_eq!(file_bytes(&w), before);
+    assert!(has_row(&w, "gone-destroyed"), "{}", page(&w));
+    pause();
+    press_row(&w, "gone-lost");
+    assert!(warns(&w, "Someone may have hal's seed."), "{}", page(&w));
+    assert!(
+        has_row(&w, "newwallets") && has_row(&w, "moved"),
+        "{}",
+        page(&w)
+    );
+    // A new kit is refused, and said.
+    let after = file_bytes(&w);
+    press_row(&w, "newkit");
+    assert!(warns(&w, care::KP_74), "{}", page(&w));
+    assert_eq!(file_bytes(&w), after);
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::Gone));
+}
+
+/// P-B159: a destroyed kit says KP-71 and is made again from S8.
+#[test]
+fn kits_gone_destroyed_makes_again() {
+    let w = kits_page("gone-destroyed", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    press_row(&w, "gone-destroyed");
+    assert!(warns(&w, care::KP_71), "{}", page(&w));
+    assert!(!has_row(&w, "newwallets"), "{}", page(&w));
+    press_row(&w, "newkit");
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert_eq!(m.state(hal), Some(State::NotStarted));
+}
+
+/// P-B160: KP-76a's two answers: [Yes] takes the kit back (KP-76b); [No, or not sure] marks the
+/// seed and the lines stay on the page.
+#[test]
+fn kits_open_or_gone_answers() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Holder,
+                },
+            );
+        },
+    );
+    for (answer, copied) in [("opened-yes", false), ("opened-no", true)] {
+        let w = kits_page(&format!("open-{answer}"), records.clone());
+        let hal = support::who(&support::model_of(&records), "hal");
+        let before = file_bytes(&w);
+        press_row(&w, &format!("look-gone:{hal}"));
+        press_row(&w, answer);
+        assert_eq!(file_bytes(&w), before, "inside the gap");
+        pause();
+        press_row(&w, answer);
+        assert_eq!(warns(&w, "Then nothing is lost"), !copied, "{}", page(&w));
+        assert_eq!(
+            warns(&w, "Someone may have copied this seed."),
+            copied,
+            "{}",
+            page(&w)
+        );
+        let m = support::model_of(&on_disk(&w));
+        let seals = &m.person_state(hal).unwrap().seals;
+        assert_eq!(seals.iter().any(|s| !s.ok), copied);
+        assert_eq!(m.person_state(hal).unwrap().given.is_some(), copied);
+    }
+}
+
+/// P-B161: [Someone else got this kit] asks who, names no one twice and not the person, marks
+/// the seed and says KP-77.
+#[test]
+fn kits_somebody_else_asks_who() {
+    let w = kits_page("somebody", hal_given());
+    open_person(&w, "hal");
+    let before = file_bytes(&w);
+    press_row(&w, "somebody");
+    assert!(!has_button(&w, "hal"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    let fay = support::who(&support::model_of(&support::family_setup()), "fay");
+    pause();
+    press_row(&w, &format!("who:{fay}"));
+    assert!(warns(&w, "Get it back today."), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let hal = support::who(&m, "hal");
+    assert!(m.person_state(hal).unwrap().seals.iter().any(|s| !s.ok));
+}
+
+/// The person page of a lost kit on the node `sc`, with KP-85 asked.
+fn asked_empty(name: &str, sc: &ScriptedCore) -> Win {
+    let records = records_after(hal_given(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(
+            m,
+            Move::Gone {
+                person,
+                how: GoneHow::Lost,
+            },
+        );
+    });
+    let w = kits_page_on(name, records, sc);
+    open_person(&w, "hal");
+    press_row(&w, "moved");
+    assert!(
+        warns(&w, "Is every wallet of this Refugium empty?"),
+        "{}",
+        page(&w)
+    );
+    pause();
+    w
+}
+
+/// P-B162: KP-85 [No] writes nothing; [Yes] with no node stores `moved`, and the rows say
+/// KP-98 and KP-83 with the name.
+#[test]
+fn kits_moved_without_a_node() {
+    // A node that does not answer: no node is connected.
+    let sc = ScriptedCore::new();
+    let w = asked_empty("moved-none", &sc);
+    let before = file_bytes(&w);
+    press_row(&w, "empty-no");
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "moved");
+    pause();
+    press_row(&w, "empty-yes");
+    assert!(
+        warns(&w, "hal's kit is gone. It opened wallets"),
+        "{}",
+        page(&w)
+    );
+    press_row(&w, "list");
+    assert!(
+        warns(&w, "hal's kit is gone. It opened wallets"),
+        "{}",
+        page(&w)
+    );
+    assert!(moved_on_disk(&on_disk(&w)));
+}
+
+/// P-B163: with a node that cannot show every wallet empty nothing is stored, and the page says
+/// why: KP-55 while it syncs, the failed page's text when the setup is not watched.
+#[test]
+fn kits_moved_waits_for_a_read() {
+    let mut info = chain(324_700);
+    info["initialblockdownload"] = json!(true);
+    info["headers"] = json!(400_000);
+    let syncing = ScriptedCore::new().synced_but(now(), Method::GetBlockchainInfo, info);
+    let synced = ScriptedCore::new().synced(now());
+    for (name, sc, said) in [
+        (
+            "moved-syncing",
+            syncing,
+            "The page waits for a synced node (Node: ",
+        ),
+        ("moved-unwatched", synced, "The page could not be made"),
+    ] {
+        let w = asked_empty(name, &sc);
+        if said.starts_with("The page could") {
+            // The start-up connect asks for the genesis block too; a Connect does not.
+            let _ = sc.clone().synced(now());
+            w.app.global::<NodeBridge>().invoke_connect();
+            settle(&w.app);
+        }
+        let before = file_bytes(&w);
+        press_row(&w, "empty-yes");
+        settle(&w.app);
+        assert!(warns(&w, said), "{name}: {}", page(&w));
+        assert_eq!(file_bytes(&w), before, "{name}");
+    }
+}
+
+/// P-B164: while a Save as runs no kits change is made; the busy sentence is said and the
+/// question stays.
+#[test]
+fn kits_writes_during_dialog_save() {
+    let w = kits_page("gone-busy", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    w.app
+        .global::<KitsBridge>()
+        .invoke_press("gone-lost".into());
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    settle(&w.app);
+    // The question stays, and neither the old file nor the new one took the mark.
+    assert!(has_row(&w, "gone-lost"), "{}", page(&w));
+    let old = on_disk(&w);
+    let m = support::model_of(&old);
+    assert_eq!(m.state(support::who(&m, "hal")), Some(State::Given));
+    let mut new = refugium_view::saveload::file::OpenFile::open(
+        &support::services(w.ops.clone()),
+        &w.dir.join("other.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+    )
+    .unwrap();
+    let m = support::model_of(&new.body().items[0].records);
+    new.close();
+    assert_eq!(m.state(support::who(&m, "hal")), Some(State::Given));
+}
+
+/// P-B165: [Make new wallets] opens Create, which asks before it closes the file that is
+/// open, and writes nothing.
+#[test]
+fn kits_new_wallets_opens_create() {
+    let w = kits_page("new-wallets", hal_given());
+    open_person(&w, "hal");
+    press_row(&w, "gone");
+    pause();
+    press_row(&w, "gone-lost");
+    let before = file_bytes(&w);
+    press_row(&w, "newwallets");
+    settle(&w.app);
+    let asked = w.app.global::<SaveLoadBridge>().get_open_question();
+    assert!(
+        !asked.is_empty() || route(&w) == Route::CreateSetup,
+        "nothing opened"
+    );
+    assert_eq!(file_bytes(&w), before);
 }

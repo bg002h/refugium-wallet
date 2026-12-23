@@ -95,10 +95,6 @@ pub(super) fn look(r: &mut Rows, i: usize, text: &str) {
     if let [closed, gone] = labels[..] {
         r.button(closed, format!("look:{i}"), true);
         r.button(gone, format!("look-gone:{i}"), true);
-        // "It is open or gone" is PR6.
-        if let Some(last) = r.out.last_mut() {
-            last.enabled = false;
-        }
     }
     let rest = text[b + 1..].trim();
     if !rest.is_empty() {
@@ -119,9 +115,15 @@ pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize
                 p.flow = started.map(|s| Flow::Pack(Box::new(s)));
             });
         }
+        // Spec 9.1: KP-70. The packing ends; nothing is marked until it is answered.
         "cannot-find" => with_page(c, |p| {
-            // KP-70 is PR6: the packing ends and nothing is marked.
-            p.drop_steps();
+            let Some(Flow::Pack(packing)) = p.flow.as_mut() else {
+                return;
+            };
+            packing.cannot_find();
+            if matches!(packing.screen(), Screen::CannotFind) {
+                super::gone::ask(p, super::gone::Step::What);
+            }
         }),
         "pack-yes" | "pack-no" => with_page(c, |p| {
             let last = p.answered.replace(Instant::now());

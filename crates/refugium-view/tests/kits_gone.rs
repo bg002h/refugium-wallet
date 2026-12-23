@@ -10,9 +10,10 @@ mod support {
 use std::collections::BTreeSet;
 
 use refugium_node::node::Tip;
+use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
 use refugium_view::kits::gone::{
-    Held, Looked, Moved, blocks_for, danger_lines, kp_75, page_lines, question, refused_new_kit,
-    somebody_else, still_held,
+    Held, Looked, Moved, blocks_for, danger_lines, held_of, kp_75, page_lines, question,
+    refused_new_kit, somebody_else, still_held,
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
@@ -87,8 +88,8 @@ fn short(s: String) -> String {
 
 fn danger(records: &[Record], name: &str, node: &NodeView, coins: Option<&Held>) -> String {
     let model = model_of(records);
-    let lines = danger_lines(records, &model, who(&model, name), node, coins)
-        .expect("the card is read");
+    let lines =
+        danger_lines(records, &model, who(&model, name), node, coins).expect("the card is read");
     short(lines.join("\n"))
 }
 
@@ -145,7 +146,10 @@ fn kits_danger_block_or_date() {
         );
         assert!(off.ends_with("has come."), "{off}");
         let on = danger(&records, "hal", &now(), None);
-        assert!(on.contains("before block 400,000, expected between "), "{on}");
+        assert!(
+            on.contains("before block 400,000, expected between "),
+            "{on}"
+        );
         assert!(
             on.contains(", or 28 December 2027, whichever comes first. "),
             "{on}"
@@ -230,13 +234,46 @@ fn kits_danger_coins_not_covered() {
     assert!(text.contains("At risk now: 0.00000000 sBTC. "), "{text}");
 }
 
+/// A read of another setup says nothing; a wallet with no member in it is not read.
+#[test]
+fn kits_held_from_a_read() {
+    let model = model_of(&family_setup());
+    let coin = GridCoin {
+        sats: 5,
+        confirmations: 3,
+        txid: String::new(),
+        vout: 0,
+    };
+    let member = |k, coins| GridWallet {
+        k,
+        e: 0,
+        s: 0,
+        label: String::new(),
+        coins,
+    };
+    let mut read = GridRead {
+        set_id: model.record().set.clone(),
+        wallets: vec![
+            member(0, vec![]),
+            member(2, vec![coin.clone()]),
+            member(2, vec![coin]),
+        ],
+        ..GridRead::default()
+    };
+    assert_eq!(
+        held_of(&model, &read),
+        Some(vec![Some(vec![]), None, Some(vec![(5, 3), (5, 3)])])
+    );
+    read.set_id = "another".to_owned();
+    assert_eq!(held_of(&model, &read), None);
+}
+
 /// `moved` is stored on a read of every wallet, or with no node at all.
 #[test]
 fn kits_moved_needs_a_read() {
     let records = family_with("fay", |p| gone(p, GoneHow::Lost));
     let model = model_of(&records);
-    let asked =
-        |node: &NodeView, looked: Looked<'_>| still_held(&records, &model, node, looked);
+    let asked = |node: &NodeView, looked: Looked<'_>| still_held(&records, &model, node, looked);
     let failed = Moved::Unknown(
         "The page could not be made. Nothing was saved. Close the Refugium, open it again and try \
          once more."
@@ -360,9 +397,15 @@ fn kits_danger_block_and_wait() {
                 after.starts_with("**Act today.** It can spend, alone, any money that has rested"),
                 "{after}"
             );
-            assert!(after.contains("for 4,320 blocks (27 to 33 days)"), "{after}");
+            assert!(
+                after.contains("for 4,320 blocks (27 to 33 days)"),
+                "{after}"
+            );
             // A node, but no read of this setup: the amount is the whole wallet.
-            assert!(after.contains("At risk now: not known. Treat it as everything in"), "{after}");
+            assert!(
+                after.contains("At risk now: not known. Treat it as everything in"),
+                "{after}"
+            );
         })
         .unwrap()
         .join()
@@ -374,7 +417,10 @@ fn kits_gone_and_moved() {
     // Lost.
     let records = family_with("fay", |p| gone(p, GoneHow::Lost));
     let text = page(&records, "fay");
-    assert!(text.starts_with("Someone may have fay's seed.\nIt cannot spend from"), "{text}");
+    assert!(
+        text.starts_with("Someone may have fay's seed.\nIt cannot spend from"),
+        "{text}"
+    );
     assert!(
         text.ends_with(
             "Every kit you already gave out stops working when the coins have moved. New kits \
@@ -418,13 +464,22 @@ fn kits_gone_and_moved() {
     let mut records = family_setup();
     records.push(record(KITS, stored.to_bytes()));
     let bob = danger(&records, "bob", &now(), None);
-    assert!(bob.starts_with("The seeds of fay may be in wrong hands too."), "{bob}");
+    assert!(
+        bob.starts_with("The seeds of fay may be in wrong hands too."),
+        "{bob}"
+    );
     // "It is open or gone" now: KP-76 with no question first.
     let text = page(&records, "fay");
-    assert!(text.starts_with("Someone may have copied this seed."), "{text}");
+    assert!(
+        text.starts_with("Someone may have copied this seed."),
+        "{text}"
+    );
 
     // Then her kit is destroyed: KP-74, and nothing changes. So after KP-76a No.
-    for no in [Move::SomebodyElse { person: 0 }, Move::SealOpen { person: 0 }] {
+    for no in [
+        Move::SomebodyElse { person: 0 },
+        Move::SealOpen { person: 0 },
+    ] {
         let mut model = model_of(&family_with("fay", given));
         let fay = who(&model, "fay");
         let no = match no {
@@ -505,10 +560,8 @@ fn kits_gone_and_moved() {
 
 /// fay holds SEED E (seat 1) and SEED H (seat 7).
 fn two_seeds() -> Vec<Record> {
-    let mut kits: Vec<(&str, &str, Vec<char>)> = FAMILY
-        .iter()
-        .map(|(n, l, r)| (*n, *r, vec![*l]))
-        .collect();
+    let mut kits: Vec<(&str, &str, Vec<char>)> =
+        FAMILY.iter().map(|(n, l, r)| (*n, *r, vec![*l])).collect();
     kits.pop();
     kits[1].2.push('H');
     let kits: Vec<(&str, &str, &[char])> = kits.iter().map(|(n, r, l)| (*n, *r, &l[..])).collect();
@@ -534,9 +587,7 @@ fn kits_brought_gone() {
     let fay = who(&model, "fay");
     assert_eq!(
         question(&model, fay).as_deref(),
-        Some(
-            "Did fay open it, and is fay sure that nobody else had any of fay's seed plates?"
-        )
+        Some("Did fay open it, and is fay sure that nobody else had any of fay's seed plates?")
     );
     do_move(&mut model, Move::HandedBack { person: fay });
     let p = model.person_state(fay).unwrap();
@@ -604,7 +655,10 @@ fn kits_brought_gone() {
     let lines = somebody_else(&records, &model, fay, bob, &now())
         .unwrap()
         .join("\n");
-    assert!(lines.contains("that has rested there for 65,535 blocks"), "{lines}");
+    assert!(
+        lines.contains("that has rested there for 65,535 blocks"),
+        "{lines}"
+    );
 }
 
 /// KP-77: the lines of both people's seats, "Act today." with a line that needs nothing more.

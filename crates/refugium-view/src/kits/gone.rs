@@ -17,6 +17,7 @@ use super::page::{self, NoPage, Seen};
 use super::people::{self, Person};
 use super::record::{GoneHow, Role, Where};
 use super::{KitsModel, NodeView, seed_names};
+use crate::dashboard::grid::GridRead;
 use crate::saveload::format::Record;
 
 /// The counted coins of the last read: one entry for each wallet of the card, each coin
@@ -101,14 +102,10 @@ fn not_the_owner(all: &[Person]) -> Vec<String> {
 
 /// KP-75, without its two buttons.
 pub fn kp_75(model: &KitsModel) -> String {
-    words::KP_75
-        .split(" [")
-        .next()
-        .unwrap_or_default()
-        .replace(
-            "<names of every person but the owner>",
-            &cover::and_list(&not_the_owner(model.people())),
-        )
+    words::KP_75.split(" [").next().unwrap_or_default().replace(
+        "<names of every person but the owner>",
+        &cover::and_list(&not_the_owner(model.people())),
+    )
 }
 
 /// How soon a line has to be acted on: KP-80 first, KP-84 last.
@@ -238,9 +235,9 @@ fn line_of(way: &Way, date: Option<i64>, coins: Option<&[(u64, u64)]>, synced: b
                     }
                     match (&way.months, synced) {
                         (Some((a, b)), true) => {
-                            line = line
-                                .replacen("<month year>", a, 1)
-                                .replacen("<month year>", b, 1);
+                            line =
+                                line.replacen("<month year>", a, 1)
+                                    .replacen("<month year>", b, 1);
                         }
                         _ if date.is_none() => line = line.replace(KP_82_MONTHS, ""),
                         _ => {}
@@ -330,7 +327,14 @@ fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> 
         mr_codec::app::common::read_card(&seen.read.card, seen.read.network).map_err(drop)?;
     let shape = card.shape(k).map_err(drop)?;
     let seats = shape.seats();
-    let epoch = *seen.read.wallets.get(k).ok_or(())?.epoch.as_ref().unwrap_or(&0);
+    let epoch = *seen
+        .read
+        .wallets
+        .get(k)
+        .ok_or(())?
+        .epoch
+        .as_ref()
+        .unwrap_or(&0);
     let paths = shape.evaluator().member_key_sets(epoch, 0).map_err(drop)?;
     let others = others_of(all, held);
     let failed = std::cell::Cell::new(false);
@@ -399,11 +403,7 @@ fn blocks(
             continue;
         }
         let own_coins = coins.and_then(|c| c.get(k)?.as_deref());
-        let alone: Vec<&Way> = wallet
-            .ways
-            .iter()
-            .filter(|w| w.spend.alone(held))
-            .collect();
+        let alone: Vec<&Way> = wallet.ways.iter().filter(|w| w.spend.alone(held)).collect();
         let (rank, line) = match alone.iter().min_by_key(|w| urgency(w)) {
             Some(first) => match urgency(first) {
                 (Urgency::Later, _) => {
@@ -467,6 +467,27 @@ fn read(
         }
     }
     Some(seen)
+}
+
+/// [`Held`] from a watched read: nothing for a read of another setup, and no entry's list for a
+/// wallet the read has no member of.
+pub fn held_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
+    if read.set_id != model.record().set {
+        return None;
+    }
+    Some(
+        (0..model.read.wallets.len())
+            .map(|k| {
+                let mut members = read.wallets.iter().filter(|w| w.k == k).peekable();
+                members.peek()?;
+                Some(
+                    members
+                        .flat_map(|w| w.coins.iter().map(|c| (c.sats, c.confirmations)))
+                        .collect(),
+                )
+            })
+            .collect(),
+    )
 }
 
 /// KP-87 when another person is counted, then the blocks of 10.3. `None`: the card could not be
@@ -605,8 +626,14 @@ pub fn somebody_else(
     let line = words::KP_77
         .replace("<name>", &me.name)
         .replace("<other>", &them.name)
-        .replace("<CV lines for both people's seats together, Now first>.", &can)
-        .replace("<CV lines for both people's seats together, Now first>", &can);
+        .replace(
+            "<CV lines for both people's seats together, Now first>.",
+            &can,
+        )
+        .replace(
+            "<CV lines for both people's seats together, Now first>",
+            &can,
+        );
     let line = if now {
         format!("**Act today.** {line}")
     } else {
@@ -726,7 +753,10 @@ mod tests {
             vec![vec![0, 1], vec![0, 2], vec![1, 2]]
         );
         // Past four, one set that signs and needs every one of its people.
-        assert_eq!(coalitions(7, &|w| w.len() >= 6), vec![vec![0, 1, 2, 3, 4, 5]]);
+        assert_eq!(
+            coalitions(7, &|w| w.len() >= 6),
+            vec![vec![0, 1, 2, 3, 4, 5]]
+        );
         assert!(coalitions(3, &|_| false).is_empty());
     }
 }

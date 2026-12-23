@@ -7,12 +7,13 @@ mod support {
     pub mod kits;
 }
 
-use refugium_view::kits::KitsModel;
+use refugium_view::kits::gone::page_lines;
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen, Unmet};
 use refugium_view::kits::people::Names;
 use refugium_view::kits::record::{Form, GivenWord, GoneHow, Pack, Role, SeedEntry};
 use refugium_view::kits::states::State;
+use refugium_view::kits::{KitsModel, NodeView};
 use refugium_view::saveload::format::Record;
 
 use miniscript::bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
@@ -386,6 +387,35 @@ fn kits_person_has_it() {
     assert_eq!(
         m.held_since(bob).unwrap(),
         "bob holds this kit since 2026-12-20."
+    );
+    // PR6: the kit is gone. Bob has the only plate, so it cannot be made again (KP-73).
+    let mut gone = model_of(&family_setup());
+    let b = who(&gone, "bob");
+    do_move(
+        &mut gone,
+        Move::Brought {
+            person: b,
+            seat: BOB,
+        },
+    );
+    do_move(
+        &mut gone,
+        Move::Gone {
+            person: b,
+            how: GoneHow::Destroyed,
+        },
+    );
+    let records = family_setup();
+    let node = NodeView {
+        state: "Not connected".to_owned(),
+        tip: None,
+        coins: None,
+    };
+    assert_eq!(
+        page_lines(&records, &gone, b, &node, None),
+        [
+            "You have no plate of SEED F, so this kit cannot be made again. If bob's signing device still works, move the coins now to new wallets."
+        ]
     );
 
     // Fay's bag from the first sitting: KP-14, and no card step.
