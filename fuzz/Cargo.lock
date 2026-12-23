@@ -606,8 +606,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "md-codec"
-version = "0.48.7"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=c8cde2346114ae461cbeb3be93ed9b46b00cc31b#c8cde2346114ae461cbeb3be93ed9b46b00cc31b"
+version = "0.50.0"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b#e78bfdbb50288506172292af3376ddee7e6c244b"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -633,9 +633,8 @@ dependencies = [
 
 [[package]]
 name = "mk-codec"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "492377718e9e6e27a6811b8bfe00deb09a3d000dac92002eedf24a65a69e867f"
+version = "0.7.0"
+source = "git+https://github.com/bg002h/mnemonic-key?rev=a4e28217c30c43dc0c2f51e91256820b138732d6#a4e28217c30c43dc0c2f51e91256820b138732d6"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -645,7 +644,7 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.3"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=d0bce74d8efb7b69ba014dcfe15103966ffefb7a#d0bce74d8efb7b69ba014dcfe15103966ffefb7a"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=51fa949f96919663094cd0111275a2a8d87d0684#51fa949f96919663094cd0111275a2a8d87d0684"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -670,8 +669,8 @@ dependencies = [
 
 [[package]]
 name = "ms-codec"
-version = "0.10.3"
-source = "git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb#b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"
+version = "0.11.0"
+source = "git+https://github.com/bg002h/mnemonic-secret?rev=42befa0450d11c8885800bad27a9d3eb545a12b5#42befa0450d11c8885800bad27a9d3eb545a12b5"
 dependencies = [
  "getrandom 0.3.4",
  "pbkdf2",
@@ -801,6 +800,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ec0be4795e2f6a28069bec0b5ff3e2ac9bafc99e6a9a7dc3547996c5c816922c"
 
 [[package]]
+name = "refugium-bridge"
+version = "0.1.0-alpha.1"
+dependencies = [
+ "refugium-words",
+]
+
+[[package]]
 name = "refugium-node"
 version = "0.1.0-alpha.1"
 dependencies = [
@@ -824,7 +830,9 @@ dependencies = [
  "miniscript",
  "mk-codec",
  "mr-codec",
+ "refugium-bridge",
  "refugium-node",
+ "refugium-words",
  "serde_json",
  "sha2",
  "tempfile",
@@ -841,6 +849,10 @@ dependencies = [
  "libfuzzer-sys",
  "refugium-view",
 ]
+
+[[package]]
+name = "refugium-words"
+version = "0.1.0-alpha.1"
 
 [[package]]
 name = "regex"
