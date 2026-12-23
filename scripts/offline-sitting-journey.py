@@ -680,7 +680,7 @@ def run_brian_liz(work, binaries, cleanup, spend_kits, visible_wallet, mature=Fa
     window.begin()
     (approval,) = work.glob("refugium-approval-*.json")
     doc = json.loads(approval.read_text())
-    assert doc["network"] == network and doc["format"] == "refugium-offline-sitting-2"
+    assert doc["network"] == network and doc["format"] == "refugium-offline-sitting-3"
     assert not list(work.glob("*closing*")) and not list(work.glob("*result*"))
     gui_args = json.loads((work / "helper-args.json").read_text())
     assert Path(gui_args[gui_args.index("--plan") + 1]).samefile(approval)
