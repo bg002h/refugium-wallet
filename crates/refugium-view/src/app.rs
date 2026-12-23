@@ -5,6 +5,7 @@ use crate::route::Route;
 use crate::texts;
 /// The kits page's words (kits spec 5), for the window, which links no words crate of its own.
 pub use refugium_words::kits as kits_words;
+pub use refugium_words::kits_care as kits_care_words;
 
 /// Why a navigation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

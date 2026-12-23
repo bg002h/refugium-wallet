@@ -159,6 +159,11 @@ fn window(name: &str, records: Vec<Record>) -> Win {
 
 /// [`window`]; `two`: the file holds a second item.
 fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
+    window_with(name, records, two, script())
+}
+
+/// [`window_of`] on the node `sc`.
+fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) -> Win {
     init();
     let dir = support::scratch(name);
     let ops = support::ops();
@@ -174,7 +179,7 @@ fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(script().factory()),
+        Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
     installed.create.set_services(svc);
@@ -2179,4 +2184,530 @@ fn kits_continue_stores_no_keep() {
     open_person(&w, "fay");
     let m = support::model_of(&on_disk(&w));
     assert_eq!(m.record().keep, Some(Keep::Later));
+}
+
+// ---- PR5: the page, pack, give and the yearly look -------------------------
+
+use refugium_node::node::Tip;
+use refugium_view::app::kits_care_words as care;
+use refugium_view::kits::NodeView;
+use refugium_view::kits::record::{GivenWord, Pack, SeedEntry};
+use refugium_view::kits::states::State;
+
+/// `getblockchaininfo` of a synced signet node at `blocks`.
+fn chain(blocks: u64) -> serde_json::Value {
+    let now = now();
+    json!({
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
+        "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// The Kits page over `records` on the node `sc`.
+fn kits_page_on(name: &str, records: Vec<Record>, sc: &ScriptedCore) -> Win {
+    let w = window_with(name, records, false, sc.clone());
+    open_file(&w);
+    plates_page(&w);
+    press(&w, "Kits");
+    settle(&w.app);
+    w
+}
+
+/// Pumps until `cond` holds of the page.
+fn wait(w: &Win, what: &str, cond: impl Fn(&Win) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    while !cond(w) {
+        settle(&w.app);
+        assert!(Instant::now() < until, "timed out: {what}\n{}", page(w));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn dialog(w: &Win) -> bool {
+    by_role(
+        w,
+        AccessibleRole::TextInput,
+        refugium_view::create::SAVE_FIELD_LABEL,
+    )
+    .is_some()
+}
+
+fn dialog_path(w: &Win) -> String {
+    value(w, refugium_view::create::SAVE_FIELD_LABEL)
+}
+
+/// Save the page shown by the save dialog into the test's folder; the file's path.
+fn save_page(w: &Win) -> PathBuf {
+    let name = PathBuf::from(dialog_path(w));
+    let path = w.dir.join(name.file_name().unwrap());
+    type_in(
+        w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &path.display().to_string(),
+    );
+    press(w, "Save");
+    path
+}
+
+fn no_squares(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(at) = rest.find("<svg") {
+        out.push_str(&rest[..at]);
+        rest = &rest[rest[at..].find("</svg>").map_or(rest.len(), |e| at + e + 6)..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The page the view makes of `name`'s kit at `tip`, without its squares.
+fn view_page(records: &[Record], name: &str, blocks: u64, mediantime: u64) -> String {
+    let node = NodeView {
+        state: "Synced".into(),
+        tip: Some(Tip { blocks, mediantime }),
+        coins: None,
+    };
+    let mut seams = support::seams();
+    seams.node = node.clone();
+    let m = KitsModel::open(records, seams, None, false).unwrap();
+    let press = refugium_view::kits::page::Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let p = refugium_view::kits::page::make_page(
+        records,
+        &m,
+        support::who(&m, name),
+        &press,
+        &|_| Some("<svg></svg>".into()),
+    )
+    .unwrap();
+    let dir = support::scratch(&format!("view-page-{name}-{blocks}"));
+    no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
+}
+
+fn reads(sc: &ScriptedCore) -> usize {
+    sc.calls()
+        .iter()
+        .filter(|m| **m == Method::GetBlockchainInfo)
+        .count()
+}
+
+/// The records `mr mint` printed for one of the shared-path variants (public test seeds).
+fn minted(output: &str) -> Vec<Record> {
+    let card: Vec<String> = output
+        .lines()
+        .skip_while(|l| !(*l == "card:" || l.starts_with("card (") && l.ends_with("chunks):")))
+        .skip(1)
+        .take_while(|l| l.trim_start().starts_with("mr1"))
+        .map(|l| l.trim().to_owned())
+        .collect();
+    let digest = output
+        .lines()
+        .find_map(|l| l.strip_prefix("card digest: "))
+        .expect("a digest");
+    let keys: Vec<String> = output
+        .lines()
+        .find_map(|l| l.split_once("): --keys \""))
+        .map(|(_, rest)| {
+            rest.trim_end_matches('"')
+                .split("\" \"")
+                .map(str::to_owned)
+                .collect()
+        })
+        .expect("key records");
+    let mut checks: Vec<String> = Vec::new();
+    for part in output.split("--seat-check ").skip(1) {
+        let value: String = part.chars().take_while(|c| !"` )".contains(*c)).collect();
+        if value.contains(":@") && value.contains("=sc:") && !checks.contains(&value) {
+            checks.push(value);
+        }
+    }
+    let plates = mr_codec::api::record_plates(card.clone(), keys, mr_codec::Network::Signet)
+        .expect("plates");
+    let mut records = vec![
+        support::record(support::CARD_TEXT, card.join("\n")),
+        support::record(support::CARD_DIGEST, digest.to_owned()),
+    ];
+    records.extend(
+        plates
+            .into_iter()
+            .map(|p| support::record(support::PLATE, p)),
+    );
+    records.extend(
+        checks
+            .into_iter()
+            .map(|c| support::record(support::SEAT_CHECK, c)),
+    );
+    records.push(support::record(support::KIT_NOTES, output.to_owned()));
+    records
+}
+
+#[test]
+fn kits_make_page_needs_node() {
+    // No synced node: the button is off with KP-55 beside it, and nothing is written.
+    let w = kits_page_on("make-nonode", fay_answered(), &ScriptedCore::new());
+    open_person(&w, "fay");
+    assert!(!row(&w, "page").enabled, "{}", page(&w));
+    let kp55 = words::KP_55.replace("<state>", "Node not reachable");
+    assert!(warns(&w, &kp55), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+    drop(w);
+
+    // Synced: the tip of one read made at the press, not the one of the connect.
+    let sc = script();
+    let w = kits_page_on("make-tip", fay_answered(), &sc);
+    open_person(&w, "fay");
+    assert!(row(&w, "page").enabled, "{}", page(&w));
+    assert!(!warns(&w, "waits for a synced node"), "{}", page(&w));
+    sc.clear();
+    let tip = chain(331_300);
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let before = reads(&sc);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    assert_eq!(reads(&sc), before + 1, "{:?}", sc.calls());
+    let set = support::model_of(&support::family_setup()).record().set.clone();
+    let named = format!("refugium-kit-page-fay-{}.html", &set[..8]);
+    assert!(dialog_path(&w).ends_with(&named), "{}", dialog_path(&w));
+    let path = save_page(&w);
+    assert_eq!(written(&w), [named]);
+    let html = no_squares(&std::fs::read_to_string(&path).unwrap());
+    let mediantime = tip["mediantime"].as_u64().unwrap();
+    assert_eq!(html, view_page(&fay_answered(), "fay", 331_300, mediantime));
+    assert_ne!(html, view_page(&fay_answered(), "fay", 324_700, mediantime));
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert!(fay.page.is_some(), "the move follows the written file");
+    drop(w);
+
+    // An unwritten path: KP-54 from the first opening, and the button off.
+    let records = minted(include_str!(
+        "../../refugium-view/tests/goldens/kits/v4.create.txt"
+    ));
+    let w = kits_page_on("make-unwritten", records, &script());
+    let names: Vec<String> = support::model_of(&minted(include_str!(
+        "../../refugium-view/tests/goldens/kits/v4.create.txt"
+    )))
+    .people()
+    .iter()
+    .map(|p| p.name.clone())
+    .collect();
+    let name = names.iter().find(|n| *n == "Fay").unwrap();
+    open_person(&w, name);
+    assert!(warns(&w, "The page cannot be made yet."), "{}", page(&w));
+    while let Some(id) = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.id.starts_with("box:") && !r.marked)
+        .map(|r| r.id.to_string())
+    {
+        press_row(&w, &id);
+    }
+    if has_row(&w, "unsealed") {
+        press_row(&w, "unsealed");
+    }
+    assert!(!row(&w, "page").enabled, "{}", page(&w));
+}
+
+/// The family with Bob holding two seeds (seats 2 and 6, SEED F and SEED B).
+fn two_seeds() -> Vec<Record> {
+    let kits: &[(&str, &str, &[char])] = &[
+        ("alice", "creator", &['O']),
+        ("fay", "heir", &['E']),
+        ("bob", "co-signer", &['F', 'B']),
+        ("cara", "co-signer", &['C']),
+        ("dan", "co-signer", &['J']),
+        ("eve", "co-signer", &['L']),
+        ("hal", "heir", &['H']),
+    ];
+    let mut r = support::setup();
+    r.push(support::record(support::KIT_NOTES, support::notes(kits)));
+    r
+}
+
+fn entry(seat: u8, letter: char) -> SeedEntry {
+    SeedEntry {
+        letter: letter.to_string(),
+        seat,
+        copy: "steel".into(),
+        from: "plate".into(),
+        passphrase: false,
+        seedhammer: "erased".into(),
+        code: "AF6E-5FA4".into(),
+        read: "2026-12-21".into(),
+        request: "r".into(),
+    }
+}
+
+/// `name` ready to pack: every answer given, each seed checked, every code ticked, the page made.
+fn ready(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
+    records_after(base, |m| {
+        let person = support::who(m, name);
+        for &(seat, _) in seeds {
+            support::do_move(m, Move::InBox { person, seat });
+        }
+        if m.asks_oldbag(person) {
+            support::do_move(
+                m,
+                Move::OldBag {
+                    person,
+                    sealed: false,
+                },
+            );
+        }
+        for &(seat, letter) in seeds {
+            support::do_move(
+                m,
+                Move::CheckRead {
+                    person,
+                    entry: entry(seat, letter),
+                },
+            );
+        }
+        for code in 0..m.person_state(person).unwrap().ticks.len() {
+            support::do_move(m, Move::Tick { person, code });
+        }
+        support::do_move(m, Move::PageMade { person });
+    })
+}
+
+/// `name`'s ready kit packed, with `bag` for a bag and the empty string for a pouch.
+fn packed(base: Vec<Record>, name: &str, bag: &str) -> Vec<Record> {
+    records_after(base, |m| {
+        let person = support::who(m, name);
+        let how = if bag.is_empty() {
+            Pack::Pouch
+        } else {
+            Pack::Bag
+        };
+        support::do_move(
+            m,
+            Move::Packed {
+                person,
+                how,
+                bag: bag.to_owned(),
+            },
+        );
+    })
+}
+
+/// The row ids of the open pack question.
+fn asked_ids(w: &Win) -> Vec<String> {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .map(|r| r.id.to_string())
+        .filter(|i| ["title", "cannot-find", "pack-yes", "pack-no", "bag"].contains(&i.as_str()))
+        .collect()
+}
+
+fn state_on_disk(w: &Win, name: &str) -> Option<State> {
+    let m = support::model_of(&on_disk(w));
+    m.state(support::who(&m, name))
+}
+
+#[test]
+fn kits_pack_screens() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let kp58 = body(&care::KP_58.replace("<name>", "bob"));
+    let kp60 = |l: &str| body(&care::KP_60.replace("<L>", l));
+    for second in ["pack-no", "pack-yes"] {
+        let w = kits_page(&format!("pack-{second}"), records.clone());
+        open_person(&w, "bob");
+        press_row(&w, "pack");
+        assert_eq!(asked_ids(&w), ["title", "cannot-find"], "{}", page(&w));
+        assert_eq!(field_label(&w, "title"), kp58);
+        // This person's kit and no other.
+        for other in ["fay", "hal", "cara"] {
+            assert!(!warns(&w, other), "{}", page(&w));
+        }
+        type_row(&w, "title", "SEED F");
+        assert_eq!(asked_ids(&w), ["pack-yes", "pack-no"], "{}", page(&w));
+        assert!(warns(&w, &kp60("F")), "{}", page(&w));
+        press_row(&w, "pack-yes");
+        assert_eq!(asked_ids(&w), ["title", "cannot-find"], "{}", page(&w));
+        type_row(&w, "title", "SEED B");
+        assert!(warns(&w, &kp60("B")), "{}", page(&w));
+        assert!(!warns(&w, "Put the plates"), "{}", page(&w));
+        press_row(&w, second);
+        assert!(asked_ids(&w).is_empty(), "{}", page(&w));
+        let text = if second == "pack-no" {
+            care::KP_61_SEVERAL
+                .replace("<name>", "bob")
+                .replace("<seeds>", "SEED B")
+        } else {
+            care::KP_62.replace("<NAME>", "BOB")
+        };
+        assert!(warns(&w, &text), "{}", page(&w));
+        assert_eq!(state_on_disk(&w, "bob"), Some(State::ReadyToPack));
+    }
+}
+
+#[test]
+fn kits_pack_bag_is_packed_by_its_number() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-bag", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    press_row(&w, "pack-yes");
+    // Fay's bag: nothing is marked before the number.
+    assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
+    type_row(&w, "bag", "");
+    assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
+    type_row(&w, "bag", "778-1");
+    assert!(asked_ids(&w).is_empty(), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.packed.as_ref().unwrap().bag, "778-1");
+}
+
+#[test]
+fn kits_pack_lines_stand_for_the_button() {
+    let w = kits_page("pack-lines", fay_answered());
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(shows(&w, words::STEP_PACK), "{}", page(&w));
+    let page_line = care::KP_57_PAGE.replace("<name>", "fay");
+    assert!(warns(&w, &page_line), "{}", page(&w));
+    assert!(warns(&w, &care::KP_57_CARD.replace("<k>", "1")), "{}", page(&w));
+}
+
+#[test]
+fn kits_pack_drops_on_a_move() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-drop", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    let refused = care::KP_59
+        .replace("<name>", "fay")
+        .replace("<L>", "E");
+    assert_eq!(row(&w, "title").note.as_str(), refused, "{}", page(&w));
+    press_row(&w, "cannot-find");
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+    // Another person shows: the open packing is gone, and its words with it.
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    open_person(&w, "hal");
+    open_person(&w, "fay");
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+    assert!(!has_row(&w, "title"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_give_needs_the_word() {
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("give-bag", records);
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    press_row(&w, "give");
+    assert_eq!(
+        field_label(&w, "word"),
+        care::KP_65.replace("<name>", "fay")
+    );
+    let before = file_bytes(&w);
+    type_row(&w, "word", "999");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    type_row(&w, "word", "7781");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Given));
+}
+
+#[test]
+fn kits_unpack_asks() {
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("unpack", records);
+    open_person(&w, "fay");
+    let before = file_bytes(&w);
+    press_row(&w, "unpack");
+    assert!(warns(&w, &body(care::KP_66)), "{}", page(&w));
+    press_row(&w, "unpack-no");
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "unpack");
+    press_row(&w, "unpack-yes");
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_given_kit_says_since_when() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "fay", &[(1, 'E')]),
+            "fay",
+            "778-1",
+        ),
+        |m| {
+            let person = support::who(m, "fay");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    );
+    let held = support::model_of(&records);
+    let since = held.held_since(support::who(&held, "fay")).unwrap();
+    let w = kits_page("given-since", records);
+    open_person(&w, "fay");
+    assert!(warns(&w, &since), "{}", page(&w));
+}
+
+#[test]
+fn kits_yearly_look_buttons() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    );
+    let w = kits_page("yearly", records);
+    let ask = "Look at hal's seal.";
+    assert!(warns(&w, ask), "{}", page(&w));
+    let hal = {
+        let m = support::model_of(&support::family_setup());
+        support::who(&m, "hal")
+    };
+    let closed = format!("look:{hal}");
+    let gone = format!("look-gone:{hal}");
+    assert_eq!(row(&w, &closed).text.as_str(), "It is closed");
+    assert_eq!(row(&w, &gone).text.as_str(), "It is open or gone");
+    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    press_row(&w, &closed);
+    assert!(!warns(&w, ask), "{}", page(&w));
+    assert!(!has_row(&w, &closed), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let seals = &m.person_state(hal).unwrap().seals;
+    assert_eq!(seals.len(), 1);
+    assert!(seals[0].ok);
 }

@@ -14,7 +14,7 @@ pub const KP_57_PASSPHRASE: &str = "You have not said yet how <name> will get th
 pub const KIT_CHANGED: &str = "This kit has changed since you started. Start again.";
 /// KP-59 when the typed title is another seed of the same person.
 pub const KP_59_OTHER: &str =
-    "That is <name>'s plate of SEED <L2>. The plate of SEED <L> is needed now.";
+    "SEED <L2> is the title of another plate of <name>. The plate of SEED <L> is needed now.";
 /// Pack: the second seed plate, by its title.
 pub const KP_58: &str = "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the steel and type it. If you cannot find it, choose the button. [I cannot find it]";
 /// KP-58 for a paper copy.
@@ -64,6 +64,10 @@ pub const KP_65A: &str =
 /// Unpack a bag.
 pub const KP_66: &str =
     "The seal must be broken for this. The kit then needs a new bag. [Unpack] [Cancel]";
+/// The box's page: asked once per seed.
+pub const KP_90: &str = "Is SEED <L> (<name>), or the root plate it grows from, in this box? [Its own plate] [Its root plate] [No]";
+/// The box's page: asked after each No.
+pub const KP_90A: &str = "Is the card with <name>'s key in this box? [Yes] [No]";
 /// A given kit.
 pub const KP_67: &str = "<name> holds this kit since <day>.";
 /// Give: a wrong word.

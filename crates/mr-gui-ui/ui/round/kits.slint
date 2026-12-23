@@ -3,7 +3,8 @@
 import { Theme } from "../theme.slint";
 import { Heading, IceButton } from "../widgets.slint";
 import { ShellBridge, KitsBridge, KitsRow } from "../bridge.slint";
-import { RoundPage, GuardedField, SectionTitle, SelectableText } from "parts.slint";
+import { RoundPage, GuardedField, SectionTitle, SelectableText, SelectableNotice } from "parts.slint";
+import { Modal } from "modal.slint";
 
 // A guarded field that takes the row's value when Rust changes it, and the cursor when asked.
 component KitsField inherits GuardedField {
@@ -14,6 +15,33 @@ component KitsField inherits GuardedField {
     init => {
         self.text = self.value;
         if (self.want-focus) { self.focus(); }
+    }
+}
+
+// Where a page is saved: the path, KP-like replace question, and why it was not written.
+export component KitsSaveDialog inherits Rectangle {
+    Modal {
+        focus-first => { kit-path.focus(); }
+        focus-last => { kit-back.focus(); }
+        cancel => { KitsBridge.cancel-page(); }
+        kit-path := GuardedField {
+            label: KitsBridge.save-field-label;
+            in-page: false;
+            text <=> KitsBridge.save-path;
+        }
+        if KitsBridge.save-message != "": SelectableNotice { text: KitsBridge.save-message; in-page: false; }
+        if KitsBridge.save-ask-replace: Text {
+            text: KitsBridge.save-question;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: Theme.sp-12;
+            alignment: start;
+            if !KitsBridge.save-ask-replace: IceButton { label: "Save"; primary: true; init => { self.focus(); } clicked => { KitsBridge.save-page(); } }
+            if KitsBridge.save-ask-replace: IceButton { label: "Replace"; primary: true; clicked => { KitsBridge.replace-page(); } }
+            kit-back := IceButton { label: "Go back"; clicked => { KitsBridge.cancel-page(); } }
+        }
     }
 }
 

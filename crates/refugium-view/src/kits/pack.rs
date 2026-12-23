@@ -107,12 +107,14 @@ pub struct Packing {
     was: PersonState,
     /// The letters of all the person's seeds.
     letters: Vec<char>,
+    /// The letters of the kit's seeds by first seat, to name those with no second plate.
+    seats: BTreeMap<u8, char>,
     asks: Vec<Ask>,
     at: usize,
     /// The envelope question of that seed.
     envelope_at: usize,
-    /// The seeds with no second plate in the box.
-    lacking: Vec<char>,
+    /// The seeds with no second plate in the box, by first seat.
+    lacking: Vec<(char, u8)>,
     screen: Screen,
     close: (Vec<String>, Pack),
 }
@@ -138,14 +140,9 @@ fn guard(typed: &str) -> Result<(), String> {
     field_guard::check(typed).map_err(|r| r.text().to_owned())
 }
 
-/// The plate number of the seed at `i` of a person's seeds by first seat: 1, 1b, 1c.
+/// The plate number of the person's seed at `seat`: 1, 1b, 1c by first seat.
 fn plate_number(person: &Person, seat: u8) -> String {
-    let i = person.seeds.iter().filter(|s| s.seat() < seat).count();
-    match u8::try_from(i) {
-        Ok(0) => "1".to_owned(),
-        Ok(i) => format!("1{}", char::from(b'a'.saturating_add(i).min(b'z'))),
-        Err(_) => "1z".to_owned(),
-    }
+    super::cover::plate_number(person.seeds.iter().filter(|s| s.seat() < seat).count())
 }
 
 impl Packing {
@@ -200,7 +197,7 @@ impl Packing {
             }
             Screen::SecondPlate(_) => {
                 if !yes {
-                    self.lacking.push(ask.letter);
+                    self.lacking.push((ask.letter, ask.seat));
                 }
                 self.at += 1;
                 self.screen = self.next();
@@ -227,7 +224,16 @@ impl Packing {
     /// KP-61.
     fn put_back(&self) -> String {
         let text = if self.asks.len() > 1 {
-            words::KP_61_SEVERAL.replace("<seeds>", &super::seed_names(&self.lacking))
+            // A letter that two seeds of the kit have is named with its seat.
+            let names: Vec<String> = self
+                .lacking
+                .iter()
+                .map(|&(l, seat)| {
+                    let same = self.seats.values().filter(|x| **x == l).count();
+                    super::seed_label(l, seat, same)
+                })
+                .collect();
+            words::KP_61_SEVERAL.replace("<seeds>", &super::join_and(&names))
         } else {
             words::KP_61.to_owned()
         };
@@ -434,6 +440,7 @@ impl KitsModel {
             name: person.name.clone(),
             was: state.clone(),
             letters: person.seeds.iter().map(|s| s.letter).collect(),
+            seats: seeds.iter().map(|s| (s.seat(), s.letter)).collect(),
             asks,
             at: 0,
             envelope_at: 0,
@@ -488,12 +495,19 @@ impl KitsModel {
                     .replace("<L>", &seed.letter.to_string()),
             );
         }
+        // Two seeds of one letter: the box's two plates are told apart by their seats.
+        let same = self
+            .kit_seeds(i)
+            .iter()
+            .filter(|s| s.letter == seed.letter)
+            .count();
+        let label = super::seed_label(seed.letter, seed.seat(), same);
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
             title: title.replace("<name>", &person.name),
             envelope,
-            second: second.replace("<L>", &seed.letter.to_string()),
+            second: second.replace("SEED <L>", &label),
         }
     }
 

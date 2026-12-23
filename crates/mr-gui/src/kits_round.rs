@@ -3,11 +3,15 @@
 //! when its save answers Ok (spec 5.4).
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+mod make;
+mod pack;
+
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::rc::Rc;
 
+use refugium_view::app::kits_care_words as care;
 use refugium_view::app::kits_words as words;
 use refugium_view::create::sitting::read_regular_bounded;
 use refugium_view::kits::endings::Ending;
@@ -51,6 +55,8 @@ enum Ask {
     Request,
     /// KP-95 or KP-12 for one seed.
     Has { seat: u8, text: String },
+    /// KP-66, before a bag is unpacked.
+    Unpack(&'static str),
 }
 
 /// What follows the save that runs.
@@ -115,6 +121,25 @@ struct Page {
     /// The session holds no file: nothing is written.
     unsaved: bool,
     several: bool,
+    /// The kit being packed or given.
+    flow: Option<pack::Flow>,
+    /// What is typed in the flow's field, and the line under it.
+    entry: String,
+    note: String,
+    /// The press of [Make ... page] that is being worked on.
+    making: Option<u64>,
+    /// The page made and not yet saved.
+    made: Option<make::Made>,
+    /// The box's page's questions.
+    boxq: Option<make::BoxAsk>,
+    /// KP-13 and the make-again line after the box's page was saved.
+    box_said: Vec<String>,
+    /// KP-54 of the person shown, by name.
+    unwritten: Option<(String, Vec<String>)>,
+    /// KP-69 by person, for the list.
+    looks: BTreeMap<usize, Option<String>>,
+    /// The node the page was last drawn for.
+    node_seen: Option<(&'static str, bool, Option<refugium_node::node::Tip>)>,
 }
 
 /// The page's state inside the window's save state.
@@ -133,6 +158,8 @@ pub(crate) struct Kits {
     rows: Rc<VecModel<KitsRow>>,
     /// What stood at the top at the last drawing: the person, a question, the lines.
     top: Option<(Option<String>, bool, Vec<String>)>,
+    /// Counts the presses that make a page.
+    jobs: u64,
 }
 
 impl Default for Kits {
@@ -147,6 +174,7 @@ impl Default for Kits {
             chooser_open: false,
             rows: Rc::new(VecModel::default()),
             top: None,
+            jobs: 0,
         }
     }
 }
@@ -247,7 +275,27 @@ impl Page {
             busy: false,
             unsaved,
             several,
+            flow: None,
+            entry: String::new(),
+            note: String::new(),
+            making: None,
+            made: None,
+            boxq: None,
+            box_said: Vec::new(),
+            unwritten: None,
+            looks: BTreeMap::new(),
+            node_seen: None,
         }
+    }
+
+    /// The open questions and the page not yet saved are dropped, and what was typed wiped.
+    fn drop_steps(&mut self) {
+        self.flow = None;
+        self.entry.zeroize();
+        self.note.clear();
+        self.making = None;
+        self.made = None;
+        self.boxq = None;
     }
 
     fn names(&self, seeds: &[Seed]) -> Names {
@@ -279,6 +327,9 @@ impl Page {
         self.message.clear();
         self.found = None;
         self.said.clear();
+        self.box_said.clear();
+        self.unwritten = None;
+        self.drop_steps();
         self.wipe_fields();
     }
 
@@ -287,6 +338,16 @@ impl Page {
         self.code.zeroize();
         self.ending.zeroize();
         self.arranged.zeroize();
+        self.entry.zeroize();
+    }
+
+    /// The rail leaves the page: nothing typed in any field, and no open question, stays.
+    fn leave(&mut self) {
+        self.drop_steps();
+        self.wipe_fields();
+        self.typed.values_mut().for_each(Zeroize::zeroize);
+        self.refused.clear();
+        self.ask = None;
     }
 
     fn person_at(&self) -> Option<usize> {
@@ -355,6 +416,77 @@ pub(crate) fn wire(app: &AppWindow, c: &Shared) {
             draw(&app, &ctl);
         }
     });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_save_page(move || {
+        if let Some(app) = weak.upgrade() {
+            make::save(&app, &ctl, false);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_replace_page(move || {
+        if let Some(app) = weak.upgrade() {
+            make::save(&app, &ctl, true);
+        }
+    });
+    let (weak, ctl) = (app.as_weak(), c.clone());
+    b.on_cancel_page(move || {
+        if let Some(app) = weak.upgrade() {
+            make::cancel(&app, &ctl);
+        }
+    });
+    // The page is drawn again when the node's state changes (spec 8.1).
+    let node = c.borrow().node.clone();
+    node.on_change(Rc::new(|| {
+        let _ = slint::invoke_from_event_loop(node_changed);
+    }));
+}
+
+fn node_changed() {
+    let found = CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .map(|(weak, ctl)| (weak.clone(), ctl.clone()))
+    });
+    let Some((app, c)) = found.and_then(|(w, c)| Some((w.upgrade()?, c))) else {
+        return;
+    };
+    let changed = {
+        let mut ctl = c.borrow_mut();
+        let seen = ctl.node.with_ref(|n| {
+            (
+                n.state().name(),
+                n.job_line().is_none(),
+                n.session_tip(),
+            )
+        });
+        match ctl.save.kits.page.as_mut() {
+            Some(p) if p.node_seen.as_ref() != Some(&seen) => {
+                p.node_seen = Some(seen);
+                p.unwritten = None;
+                true
+            }
+            _ => false,
+        }
+    };
+    if changed {
+        draw(&app, &c);
+    }
+}
+
+/// Another route shows: what was typed on this page goes (spec 5.4).
+pub(crate) fn route_changed(app: &AppWindow, c: &Shared) {
+    if app.global::<ShellBridge>().get_route() == Route::RailKits {
+        return;
+    }
+    {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        page.leave();
+        ctl.save.kits.drop_chooser_answers();
+    }
+    draw(app, c);
 }
 
 /// The "Kits" button: a new page over the open item.
@@ -417,6 +549,10 @@ pub(crate) fn sync(app: &AppWindow, c: &Shared) {
             };
             page.model = KitsModel::open(&records, seams, names.as_ref(), page.several);
             page.records = records;
+            page.unwritten = None;
+            page.looks.clear();
+            page.made = None;
+            page.making = None;
         }
     }
     draw(app, c);
@@ -456,6 +592,8 @@ fn do_move(app: &AppWindow, c: &Shared, mv: &Move, done: Done) {
         let Some(page) = ctl.save.kits.page.as_mut() else {
             return;
         };
+        // No open question or unsaved page outlives a move.
+        page.drop_steps();
         let Ok(model) = page.model.as_ref() else {
             return;
         };
@@ -479,6 +617,8 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
         let kits = &mut ctl.save.kits;
         let after = kits.after.take();
         if let Some(page) = kits.page.as_mut() {
+            page.unwritten = None;
+            page.looks.clear();
             match after {
                 Some(After::Move(pending, done)) => {
                     if let Ok(model) = page.model.as_mut() {
@@ -555,6 +695,8 @@ struct Rows {
     write: bool,
     /// Whether the ending's field is on: also while a save runs, so that no key is lost.
     typing: bool,
+    /// Whether the node is synced, whether no job runs, and its name.
+    node: (bool, bool, &'static str),
 }
 
 impl Rows {
@@ -600,6 +742,27 @@ impl Rows {
         }
     }
 
+    /// The last row takes the cursor.
+    fn focus_last(&mut self) {
+        if let Some(row) = self.out.last_mut() {
+            row.focus = true;
+        }
+    }
+
+    /// A button that needs a synced node and no running job; KP-55 stands beside it.
+    fn node_button(&mut self, text: &str, id: &str, ready: bool) {
+        let (synced, idle, state) = self.node;
+        let enabled = self.write && synced && idle && ready;
+        self.push(KitsRow {
+            id: id.into(),
+            enabled,
+            ..Self::of(2, text)
+        });
+        if !synced {
+            self.warn(words::KP_55.replace("<state>", state));
+        }
+    }
+
     /// A button that stands for a stored answer.
     fn choice(&mut self, text: &str, id: impl Into<String>, marked: bool) {
         let enabled = self.write;
@@ -635,11 +798,14 @@ impl Rows {
 
 /// Draw the page's rows.
 pub(crate) fn draw(app: &AppWindow, c: &Shared) {
+    fill_caches(c);
+    let node = make::node_ready(c);
     let (rows, model) = {
         let ctl = c.borrow();
         let kits = &ctl.save.kits;
         let Some(page) = kits.page.as_ref() else {
             drop_rows(&kits.rows);
+            make::show_dialog(app, None);
             return;
         };
         let session = &ctl.save.session;
@@ -649,6 +815,7 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
             out: Vec::new(),
             write: !no_file && !page.several && !running,
             typing: !no_file && !page.several,
+            node,
         };
         if page.several {
             r.warn(refugium_view::saveload::texts::T46.replace("<file name>", session.file_name()));
@@ -667,6 +834,15 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
         (r.out, kits.rows.clone())
     };
     replace_rows(&model, &rows);
+    make::show_dialog(
+        app,
+        c.borrow()
+            .save
+            .kits
+            .page
+            .as_ref()
+            .and_then(|p| p.made.as_ref()),
+    );
     // Another page, a question or a new line at the top: the page shows from its top.
     let mut ctl = c.borrow_mut();
     let kits = &mut ctl.save.kits;
@@ -681,6 +857,45 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
         if moved || line {
             let b = app.global::<KitsBridge>();
             b.set_view(b.get_view().wrapping_add(1));
+        }
+    }
+}
+
+/// KP-54 of the person shown and KP-69 of each given heir: each takes mr's calls, so it is read
+/// once and kept until the records or the node change.
+fn fill_caches(c: &Shared) {
+    let mut ctl = c.borrow_mut();
+    let (state, tip) = ctl
+        .node
+        .with_ref(|n| (n.state().name().to_owned(), n.session_tip()));
+    let Some(page) = ctl.save.kits.page.as_mut() else {
+        return;
+    };
+    let Ok(model) = page.model.as_ref() else {
+        return;
+    };
+    match page.person.clone() {
+        Some(name) => {
+            if page.unwritten.as_ref().is_some_and(|(n, _)| *n == name) {
+                return;
+            }
+            let Some(i) = model.person(&name) else {
+                return;
+            };
+            let node = NodeView {
+                state,
+                tip,
+                coins: None,
+            };
+            let lines = refugium_view::kits::page::unwritten(&page.records, model, i, &node);
+            page.unwritten = Some((name, lines));
+        }
+        None => {
+            for i in 0..model.people().len() {
+                page.looks
+                    .entry(i)
+                    .or_insert_with(|| model.yearly_look(&page.records, i));
+            }
         }
     }
 }
@@ -757,8 +972,19 @@ fn render(r: &mut Rows, page: &Page) {
         question(r, ask);
         return;
     }
+    if let Some(boxq) = &page.boxq {
+        r.button(words::ALL_KITS, "list", false);
+        make::box_question(r, boxq, model);
+        return;
+    }
     if let Some(i) = page.person_at() {
         r.button(words::ALL_KITS, "list", false);
+        if let Some(flow) = &page.flow {
+            // The screen shows this person's kit and no other (spec 9.1).
+            r.head(row_name(model, i));
+            pack::flow(r, page, flow);
+            return;
+        }
         person_page(r, page, model, i);
         kp13(r, page, model);
     } else {
@@ -846,6 +1072,20 @@ fn list(r: &mut Rows, page: &Page, model: &KitsModel) {
             }
         } else if moved && state == State::Gone {
             r.text(words::KP_98);
+        }
+        if let Some(text) = model.old_bag_cards_row(i) {
+            r.text(text);
+        }
+        if let Some(Some(text)) = page.looks.get(&i) {
+            pack::look(r, i, text);
+        }
+    }
+    r.node_button(words::MAKE_BOX_PAGE, "boxpage", page.making.is_none());
+    for (n, line) in page.box_said.iter().enumerate() {
+        let (body, labels) = cut(line);
+        r.warn(body);
+        for (label, id) in labels.iter().zip(["box-check", "box-later"]) {
+            r.button(label, format!("{id}:{n}"), false);
         }
     }
     kp13(r, page, model);
@@ -935,6 +1175,7 @@ fn question(r: &mut Rows, ask: &Ask) {
         Ask::Has { text, .. } => {
             r.asked(text, &["has-yes", "has-no"], true);
         }
+        Ask::Unpack(text) => r.asked(text, &["unpack-yes", "unpack-no"], true),
     }
 }
 
@@ -963,8 +1204,23 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     };
     let name = person.name.clone();
     r.head(row_name(model, i));
+    for line in page
+        .unwritten
+        .as_ref()
+        .filter(|(n, _)| *n == name)
+        .map_or(&[][..], |(_, l)| l.as_slice())
+    {
+        r.warn(line.clone());
+    }
     if now.closed() {
         r.text(now.word(person.role));
+        if let Some(since) = model.held_since(i) {
+            r.text(since);
+        }
+        if let Some(text) = model.old_bag_cards_row(i) {
+            r.text(text);
+        }
+        pack::packed_buttons(r, model, i);
         return;
     }
     let mut seeds: Vec<&Seed> = person.seeds.iter().collect();
@@ -999,14 +1255,21 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     } else {
         steps(r, page, model, i, &kit, now);
     }
+    if let Some(text) = model.old_bag_cards_row(i) {
+        r.text(text);
+    }
     r.head(words::STEP_PAGE);
     let button = words::MAKE_PAGE.replace("<name>", &name);
-    r.push(KitsRow {
-        id: "page".into(),
-        enabled: false,
-        ..Rows::of(2, button)
-    });
+    let written = page
+        .unwritten
+        .as_ref()
+        .is_some_and(|(n, l)| *n == name && l.is_empty());
+    r.node_button(&button, "page", written && page.making.is_none());
+    if page.making.is_some() {
+        r.text(refugium_view::mr_panel::WORKING);
+    }
     r.head(words::STEP_PACK);
+    pack::pack_step(r, model, i, &name);
 }
 
 fn sealed_text(kit: &[Seed], name: &str) -> String {
@@ -1207,7 +1470,44 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
     let seat: Option<u8> = arg.parse().ok();
     let index: Option<usize> = arg.parse().ok();
     with_page(c, |p| p.busy = false);
+    if pack::press(app, c, verb, index) {
+        return;
+    }
     match verb {
+        "page" => {
+            let person = c
+                .borrow()
+                .save
+                .kits
+                .page
+                .as_ref()
+                .and_then(|p| p.person.clone());
+            if person.is_some() {
+                make::start(app, c, person, BTreeMap::new());
+            }
+        }
+        "boxpage" => with_page(c, |p| {
+            p.drop_steps();
+            p.box_said.clear();
+            p.boxq = Some(make::BoxAsk::default());
+        }),
+        "box-own" | "box-root" | "box-no" | "box-card-yes" | "box-card-no" => {
+            make::box_answer(app, c, verb, seat);
+        }
+        "box-check" => {
+            let owner = owner_name(c);
+            with_page(c, |p| {
+                p.show(owner);
+                p.focus = Some("end".into());
+            });
+        }
+        "box-later" => with_page(c, |p| {
+            if let Some(n) = index
+                && n < p.box_said.len()
+            {
+                p.box_said.remove(n);
+            }
+        }),
         "save" => {
             app.global::<crate::ui::SaveLoadBridge>()
                 .invoke_header_save();
@@ -1288,16 +1588,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
             }
         }
         "check-now" => {
-            let owner = {
-                let ctl = c.borrow();
-                let m = ctl
-                    .save
-                    .kits
-                    .page
-                    .as_ref()
-                    .and_then(|p| p.model.as_ref().ok());
-                m.and_then(|m| owner_of(m).map(|i| m.people()[i].name.clone()))
-            };
+            let owner = owner_name(c);
             with_page(c, |p| {
                 p.show(owner);
                 p.focus = Some("end".into());
@@ -1364,6 +1655,17 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
     }
 }
 
+fn owner_name(c: &Shared) -> Option<String> {
+    let ctl = c.borrow();
+    let m = ctl
+        .save
+        .kits
+        .page
+        .as_ref()
+        .and_then(|p| p.model.as_ref().ok())?;
+    owner_of(m).map(|i| m.people()[i].name.clone())
+}
+
 fn with_page(c: &Shared, f: impl FnOnce(&mut Page)) {
     if let Some(page) = c.borrow_mut().save.kits.page.as_mut() {
         f(page);
@@ -1401,6 +1703,10 @@ fn edited(c: &Shared, id: &str, text: &str) {
                     p.said.clear();
                 }
                 "arranged" => set_typed(&mut p.arranged, text),
+                "title" | "bag" | "word" => {
+                    set_typed(&mut p.entry, text);
+                    p.note.clear();
+                }
                 _ => {}
             },
         }
@@ -1422,6 +1728,7 @@ fn left(app: &AppWindow, c: &Shared, id: &str, enter: bool) {
         return;
     }
     match id {
+        "title" | "bag" | "word" if enter => pack::entered(app, c, id),
         "code" => code(app, c),
         "end" if enter => ending(app, c),
         "arranged" => {

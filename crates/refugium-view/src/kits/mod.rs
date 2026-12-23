@@ -205,14 +205,29 @@ pub struct KitsModel {
     seams: Seams,
 }
 
-/// `SEED F`, `SEED F and SEED G`, `SEED F, SEED G and SEED H`.
-pub fn seed_names(letters: &[char]) -> String {
-    let names: Vec<String> = letters.iter().map(|l| format!("SEED {l}")).collect();
+/// `SEED A`, or `SEED A, seat @1` when `of_letter` seeds of one sentence have the letter
+/// (spec 6.1).
+pub fn seed_label(letter: char, seat: u8, of_letter: usize) -> String {
+    if of_letter > 1 {
+        format!("SEED {letter}, seat @{seat}")
+    } else {
+        format!("SEED {letter}")
+    }
+}
+
+
+fn join_and(names: &[String]) -> String {
     match names.split_last() {
         None => String::new(),
         Some((last, [])) => last.clone(),
         Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
     }
+}
+
+/// `SEED F`, `SEED F and SEED G`, `SEED F, SEED G and SEED H`.
+pub fn seed_names(letters: &[char]) -> String {
+    let names: Vec<String> = letters.iter().map(|l| format!("SEED {l}")).collect();
+    join_and(&names)
 }
 
 fn text_of(records: &[Record], kind: u16) -> impl Iterator<Item = &str> {

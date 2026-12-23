@@ -1,0 +1,234 @@
+//! Pack, give and the yearly look (spec 9): the questions one at a time. Every rule is
+//! refugium-view's `kits::pack`; this file shows a screen and hands back what was pressed.
+
+use refugium_view::kits::KitsModel;
+use refugium_view::kits::moves::Move;
+use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen};
+use refugium_view::kits::record::Pack;
+use zeroize::Zeroize;
+
+use super::{Ask, Done, Page, Rows, care, cut, do_move, with_page, words, writable};
+use crate::create_round::Shared;
+use crate::ui::AppWindow;
+
+/// The open question flow: a kit being packed or given.
+pub(super) enum Flow {
+    Pack(Box<Packing>),
+    Give(Giving),
+}
+
+/// The rows of the open flow.
+pub(super) fn flow(r: &mut Rows, page: &Page, flow: &Flow) {
+    match flow {
+        Flow::Give(g) => {
+            r.field(4, g.text(), "word", &page.entry, &page.note);
+            r.focus_last();
+        }
+        Flow::Pack(p) => match p.screen() {
+            Screen::Title { text, .. } => {
+                let (body, labels) = cut(text);
+                r.field(4, body, "title", &page.entry, &page.note);
+                r.focus_last();
+                for label in &labels {
+                    r.button(label, "cannot-find", false);
+                }
+            }
+            Screen::Envelope(t) | Screen::SecondPlate(t) => {
+                r.asked(t, &["pack-yes", "pack-no"], true);
+            }
+            Screen::PutBack(t) | Screen::DoNotPack(t) => r.warn(t.clone()),
+            Screen::CannotFind => {}
+            Screen::Close { texts, how } => {
+                for (n, text) in texts.iter().enumerate() {
+                    if n == 0 && *how == Pack::Bag {
+                        r.field(4, text.clone(), "bag", &page.entry, &page.note);
+                        r.focus_last();
+                    } else {
+                        r.text(text.clone());
+                    }
+                }
+            }
+        },
+    }
+}
+
+/// The person page's [Pack it], or KP-57 in its place.
+pub(super) fn pack_step(r: &mut Rows, model: &KitsModel, i: usize, name: &str) {
+    match model.start_pack(i) {
+        Ok(_) => r.button(words::BUTTON_PACK, "pack", true),
+        Err(PackRefusal::Unmet(unmet)) => {
+            for u in unmet {
+                r.warn(u.text(name));
+            }
+        }
+        Err(PackRefusal::NotNow | PackRefusal::NoOwnerName) => {}
+    }
+}
+
+/// A packed kit that is not the owner's: [Give it] and [Unpack].
+pub(super) fn packed_buttons(r: &mut Rows, model: &KitsModel, i: usize) {
+    if model.giving(i).is_some() {
+        r.button(words::BUTTON_GIVE, "give", true);
+        r.button(words::UNPACK, "unpack", true);
+    }
+}
+
+/// The yearly look (KP-69) of an heir on the list: the texts and their two buttons.
+pub(super) fn look(r: &mut Rows, i: usize, text: &str) {
+    let (Some(a), Some(b)) = (text.find('['), text.rfind(']')) else {
+        r.warn(text);
+        return;
+    };
+    r.warn(text[..a].trim_end());
+    let labels = text[a + 1..b].split("] [").collect::<Vec<_>>();
+    if let [closed, gone] = labels[..] {
+        r.button(closed, format!("look:{i}"), true);
+        r.button(gone, format!("look-gone:{i}"), true);
+        // "It is open or gone" is PR6.
+        if let Some(last) = r.out.last_mut() {
+            last.enabled = false;
+        }
+    }
+    let rest = text[b + 1..].trim();
+    if !rest.is_empty() {
+        r.warn(rest);
+    }
+}
+
+/// The presses of this file; `false` for any other.
+pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize>) -> bool {
+    match verb {
+        "pack" => {
+            with_page(c, |p| {
+                let started = p.person_at().and_then(|i| {
+                    let model = p.model.as_ref().ok()?;
+                    model.start_pack(i).ok()
+                });
+                p.drop_steps();
+                p.flow = started.map(|s| Flow::Pack(Box::new(s)));
+            });
+        }
+        "cannot-find" => with_page(c, |p| {
+            // KP-70 is PR6: the packing ends and nothing is marked.
+            p.drop_steps();
+        }),
+        "pack-yes" | "pack-no" => with_page(c, |p| {
+            if let Some(Flow::Pack(packing)) = p.flow.as_mut() {
+                packing.answer(verb == "pack-yes");
+                p.entry.zeroize();
+                p.note.clear();
+            }
+        }),
+        "give" => with_page(c, |p| {
+            let giving = p.person_at().and_then(|i| {
+                let model = p.model.as_ref().ok()?;
+                model.giving(i)
+            });
+            p.drop_steps();
+            p.flow = giving.map(Flow::Give);
+        }),
+        "unpack" => {
+            let asks = {
+                let ctl = c.borrow();
+                let page = ctl.save.kits.page.as_ref();
+                page.and_then(|p| {
+                    let model = p.model.as_ref().ok()?;
+                    let i = p.person_at()?;
+                    Some((i, model.unpack_question(i)))
+                })
+            };
+            match asks {
+                Some((_, Some(text))) => with_page(c, |p| p.ask = Some(Ask::Unpack(text))),
+                Some((person, None)) => {
+                    do_move(app, c, &Move::Unpack { person }, Done::Nothing);
+                }
+                None => {}
+            }
+        }
+        "unpack-yes" => {
+            let person = super::current(c);
+            if let (Some(person), Some(Ask::Unpack(_))) = (person, super::take_ask(c)) {
+                do_move(app, c, &Move::Unpack { person }, Done::Nothing);
+            }
+        }
+        "unpack-no" => {
+            super::take_ask(c);
+        }
+        "look" => {
+            if let Some(person) = index {
+                do_move(app, c, &Move::SealClosed { person }, Done::Nothing);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+/// What follows Enter in the flow's field.
+enum Then {
+    Nothing,
+    Save(Move),
+}
+
+/// Enter in the title, the bag number or the typed word.
+pub(super) fn entered(app: &AppWindow, c: &Shared, id: &str) {
+    if !writable(c) {
+        return;
+    }
+    let then = {
+        let mut ctl = c.borrow_mut();
+        let Some(page) = ctl.save.kits.page.as_mut() else {
+            return;
+        };
+        let Ok(model) = page.model.as_ref() else {
+            return;
+        };
+        match (id, page.flow.as_mut()) {
+            ("title", Some(Flow::Pack(p))) => {
+                match p.type_title(&page.entry) {
+                    Ok(()) => {
+                        page.entry.zeroize();
+                        page.note.clear();
+                    }
+                    Err(t) => page.note = t,
+                }
+                Then::Nothing
+            }
+            ("bag", Some(Flow::Pack(p))) => match p.finish(model, &page.entry) {
+                Ok(mv) => Then::Save(mv),
+                Err(Some(t)) if t == care::KIT_CHANGED => {
+                    page.drop_steps();
+                    page.message = vec![t];
+                    Then::Nothing
+                }
+                Err(Some(t)) => {
+                    page.note = t;
+                    Then::Nothing
+                }
+                Err(None) => Then::Nothing,
+            },
+            ("word", Some(Flow::Give(g))) => match g.answer(model, &page.entry) {
+                Ok(Answered::Give(mv)) => Then::Save(mv),
+                Ok(Answered::Question(next)) => {
+                    *g = next;
+                    page.entry.zeroize();
+                    page.note.clear();
+                    Then::Nothing
+                }
+                Err(t) if t == care::KIT_CHANGED => {
+                    page.drop_steps();
+                    page.message = vec![t];
+                    Then::Nothing
+                }
+                Err(t) => {
+                    page.note = t;
+                    Then::Nothing
+                }
+            },
+            _ => Then::Nothing,
+        }
+    };
+    if let Then::Save(mv) = then {
+        do_move(app, c, &mv, Done::Nothing);
+    }
+}
