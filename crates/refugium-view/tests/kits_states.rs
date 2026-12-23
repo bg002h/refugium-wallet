@@ -23,7 +23,7 @@ use refugium_view::saveload::file::Clock;
 use refugium_view::saveload::format::Record;
 use support::kits::{
     CARD_DIGEST, CARD_TEXT, KIT_NOTES, KITS, PLATE, SEAT_CHECK, do_move, family_model,
-    family_setup, notes, plates, record, seams,
+    family_setup, long_ago, notes, plates, record, seams,
 };
 
 fn entry(seat: u8, passphrase: bool) -> SeedEntry {
@@ -480,7 +480,15 @@ fn given_to(m: &mut KitsModel, name: &str, seat: u8) -> usize {
     let entry = entry(seat, false);
     do_move(m, Move::CheckRead { person, entry });
     seal_and_give(m, person);
+    a_year_on(m);
     person
+}
+
+/// The same record with its kits given more than a year ago.
+fn a_year_on(m: &mut KitsModel) {
+    let mut records = family_setup();
+    records.push(record(KITS, long_ago(m.record().to_bytes())));
+    *m = KitsModel::open(&records, seams(), None, false).expect("the page opens");
 }
 
 fn seal_and_give(m: &mut KitsModel, person: usize) {
@@ -492,6 +500,20 @@ fn seal_and_give(m: &mut KitsModel, person: usize) {
     do_move(m, Move::Packed { person, how, bag });
     let word = GivenWord::Seal;
     do_move(m, Move::Given { person, word });
+}
+
+/// P-B173: the day a kit was given counts as a look, for 365 days.
+#[test]
+fn kits_yearly_given_day_is_a_look() {
+    let records = named_setup();
+    let mut m = family_model();
+    let fay = m.person("fay").unwrap();
+    let entry = entry(1, false);
+    do_move(&mut m, Move::CheckRead { person: fay, entry });
+    seal_and_give(&mut m, fay);
+    assert_eq!(m.yearly_look(&records, fay), None, "the day it was given");
+    assert_eq!(days_later(&m, 364).yearly_look(&records, fay), None);
+    assert!(days_later(&m, 365).yearly_look(&records, fay).is_some());
 }
 
 /// An heir's kit that only counts as given (KP-12) has no seal: KP-69a.
@@ -509,6 +531,7 @@ fn kits_yearly_holder_kit_has_no_seal() {
             seat: 1,
         },
     );
+    a_year_on(&mut m);
     let text = m.yearly_look(&records, fay).unwrap();
     assert!(text.starts_with(ASK), "{text}");
     do_move(&mut m, Move::SealClosed { person: fay });
@@ -577,7 +600,7 @@ fn waits_look(blocks: Option<u64>) -> String {
         do_move(&mut m, Move::CheckRead { person: fay, entry });
     }
     seal_and_give(&mut m, fay);
-    records.push(record(KITS, m.record().to_bytes()));
+    records.push(record(KITS, long_ago(m.record().to_bytes())));
     let mut s = seams();
     s.node.tip = blocks.map(|blocks| Tip {
         blocks,

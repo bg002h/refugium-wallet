@@ -676,7 +676,7 @@ impl KitsModel {
             .then_some(words::OLD_BAG_CARDS)
     }
 
-    /// Whether a look at the seal of the last 365 days is recorded.
+    /// Whether the last 365 days hold a look at the seal, or the day the kit was given.
     fn looked(&self, state: &PersonState) -> bool {
         let day = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
         let Some(today) = day(&self.today()) else {
@@ -685,7 +685,9 @@ impl KitsModel {
         state
             .seals
             .iter()
-            .filter_map(|s| day(&s.day))
+            .map(|s| &s.day)
+            .chain(state.given.as_ref().map(|g| &g.day))
+            .filter_map(|s| day(s))
             .any(|d| (0..LOOK_DAYS).contains(&(today - d).num_days()))
     }
 

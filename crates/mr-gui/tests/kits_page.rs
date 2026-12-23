@@ -3332,7 +3332,7 @@ fn kits_yearly_look_buttons() {
             );
         },
     );
-    let w = kits_page("yearly", records);
+    let w = kits_page("yearly", aged(records));
     let ask = "Look at hal's seal.";
     assert!(warns(&w, ask), "{}", page(&w));
     let hal = {
@@ -3384,7 +3384,7 @@ fn kits_yearly_look_of_a_holder() {
             );
         },
     );
-    let w = kits_page("yearly-holder", records);
+    let w = kits_page("yearly-holder", aged(records));
     let ask = "Does hal still have the kit?";
     assert!(warns(&w, ask), "{}", page(&w));
     let hal = {
@@ -3854,6 +3854,14 @@ fn waits_given() -> Vec<Record> {
     )
 }
 
+/// The records with every kit given more than a year ago.
+fn aged(mut records: Vec<Record>) -> Vec<Record> {
+    for r in records.iter_mut().filter(|r| r.kind == support::KITS) {
+        r.data = support::long_ago(std::mem::take(&mut r.data));
+    }
+    records
+}
+
 /// `name`'s packed kit given.
 fn given(base: Vec<Record>, name: &str) -> Vec<Record> {
     records_after(base, |m| {
@@ -3871,7 +3879,7 @@ fn kits_yearly_look_counts_from_the_node() {
     let always = "fay can spend from W0 alone when money has rested there for 62 days.";
     for (blocks, says) in [(1_259_999, false), (1_260_000, true)] {
         let sc = ScriptedCore::new();
-        let w = kits_page_on(&format!("look-{blocks}"), waits_given(), &sc);
+        let w = kits_page_on(&format!("look-{blocks}"), aged(waits_given()), &sc);
         assert!(warns(&w, always), "{}", page(&w));
         assert!(!warns(&w, come), "{}", page(&w));
         sc.clear();
@@ -4332,7 +4340,7 @@ fn kits_open_or_gone_answers() {
         },
     );
     for (answer, copied) in [("opened-yes", false), ("opened-no", true)] {
-        let w = kits_page(&format!("open-{answer}"), records.clone());
+        let w = kits_page(&format!("open-{answer}"), aged(records.clone()));
         let hal = support::who(&support::model_of(&records), "hal");
         let before = file_bytes(&w);
         press_row(&w, &format!("look-gone:{hal}"));

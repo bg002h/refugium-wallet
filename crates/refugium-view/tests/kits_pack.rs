@@ -544,8 +544,12 @@ fn kits_brought_pack() {
         assert_eq!(m.yearly_look(&family_setup(), fay), None, "packed only");
         let mv = given(&m, &m.giving(fay).unwrap(), "fay");
         do_move(&mut m, mv);
+        assert_eq!(m.yearly_look(&family_setup(), fay), None, "given today");
+        let mut aged = family_setup();
+        aged.push(record(KITS, long_ago(m.record().to_bytes())));
         assert!(
-            m.yearly_look(&family_setup(), fay)
+            model_of(&aged)
+                .yearly_look(&family_setup(), fay)
                 .unwrap()
                 .starts_with("Look at fay's seal. [It is closed] [It is open or gone]")
         );
