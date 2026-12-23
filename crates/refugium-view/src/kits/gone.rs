@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use mr_codec::paths::LockKind;
+use refugium_node::node::Tip;
 use refugium_words::kits as kit_words;
-use refugium_words::kits_page as page_words;
 use refugium_words::kits_care as words;
+use refugium_words::kits_page as page_words;
 
 use super::cover::{self, Facts, Way};
 use super::page::{self, NoPage, Seen};
@@ -18,8 +19,32 @@ use super::record::{GoneHow, Role, Where};
 use super::{KitsModel, NodeView, seed_names};
 use crate::saveload::format::Record;
 
-/// Each wallet's counted coins of the last read: (satoshis, confirmations).
-pub type Held = Vec<Vec<(u64, u64)>>;
+/// The counted coins of the last read: one entry for each wallet of the card, each coin
+/// (satoshis, confirmations). `None`: that wallet was not read. An empty list is a wallet that was
+/// read and holds no coin; a list of another length says nothing about any wallet.
+pub type Held = Vec<Option<Vec<(u64, u64)>>>;
+
+/// What the last look at the node gave [The coins are in new wallets].
+#[derive(Clone, Copy, Debug)]
+pub enum Looked<'a> {
+    /// No node is connected: the person's own Yes stands (spec 10.4).
+    NoNode,
+    /// A node, but not synced, or its read failed; the name of the node's state.
+    Waits(&'a str),
+    /// A synced node's read.
+    Coins(&'a Held),
+}
+
+/// What [The coins are in new wallets] may do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Moved {
+    /// `moved` may be stored.
+    Store,
+    /// KP-86, one line for each wallet that still holds coins.
+    Holds(Vec<String>),
+    /// Nothing is known well enough: the reason.
+    Unknown(String),
+}
 
 const KP_81_WAIT: &str = "for <W> blocks (<d1> to <d2> days)";
 const KP_82_MONTHS: &str = ", expected between <month year> and <month year>";
@@ -89,6 +114,8 @@ pub fn kp_75(model: &KitsModel) -> String {
 /// How soon a line has to be acted on: KP-80 first, KP-84 last.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Urgency {
+    /// Who can sign could not be worked out: said before everything else.
+    Unknown,
     Now,
     Rested,
     Later,
@@ -112,6 +139,38 @@ fn urgency(way: &Way) -> (Urgency, i64) {
     }
 }
 
+/// The early end of the band a block height is expected in, as a time.
+fn early(height: i64, tip: Tip) -> i64 {
+    let at = mr_codec::eval::Tip {
+        height: i64::try_from(tip.blocks).unwrap_or(0),
+        time: i64::try_from(tip.mediantime).unwrap_or(0),
+    };
+    chrono::NaiveDate::parse_from_str(&mr_codec::tip::height_band(height, at).0, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map_or(0, |d| d.and_utc().timestamp())
+}
+
+/// The order of two wallets that cannot be spent from yet. With a tip both are times. Without one
+/// a height and a date cannot be compared: dates come first, each kind nearest first.
+fn later_key(height: Option<i64>, date: Option<i64>, tip: Option<Tip>) -> (u8, i64) {
+    match (tip, date) {
+        (Some(tip), _) => {
+            let height = height.map(|h| early(h, tip));
+            (0, [height, date].into_iter().flatten().min().unwrap_or(0))
+        }
+        (None, Some(date)) => (0, date),
+        (None, None) => (1, height.unwrap_or(0)),
+    }
+}
+
+/// `3 May 2044`.
+fn day_text(secs: i64) -> String {
+    chrono::DateTime::from_timestamp(secs, 0)
+        .map(|t| t.format("%-d %B %Y").to_string())
+        .unwrap_or_default()
+}
+
 /// KP-81's `<amount>` and the sentence it adds.
 fn at_risk(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> (String, bool) {
     if !synced {
@@ -131,10 +190,12 @@ fn at_risk(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> (String, bo
     )
 }
 
-/// One wallet's line, its `<w>` still to be named.
-fn line_of(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> String {
+/// One wallet's line, its `<w>` still to be named. `date` is a calendar date that may come before
+/// the block of `way`.
+fn line_of(way: &Way, date: Option<i64>, coins: Option<&[(u64, u64)]>, synced: bool) -> String {
     match urgency(way).0 {
-        Urgency::Now => words::KP_80.to_owned(),
+        // `urgency` never gives `Unknown`; were it to, the strongest line is the safe one.
+        Urgency::Unknown | Urgency::Now => words::KP_80.to_owned(),
         Urgency::Rested => {
             let wait = match way.wait {
                 Some((LockKind::Blocks, v)) => {
@@ -160,22 +221,29 @@ fn line_of(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> String {
             let mut line = words::KP_82.to_owned();
             match way.until {
                 Some((LockKind::Time, secs)) => {
-                    line = line.replace(KP_82_MONTHS, "").replace(
-                        KP_82_BLOCK,
-                        &chrono::DateTime::from_timestamp(secs, 0)
-                            .map(|t| t.format("%-d %B %Y").to_string())
-                            .unwrap_or_default(),
-                    );
+                    line = line
+                        .replace(KP_82_MONTHS, "")
+                        .replace(KP_82_BLOCK, &day_text(secs));
                 }
                 Some((_, height)) => {
                     let block = mr_codec::tip::fmt_int(i128::from(height));
+                    if let Some(date) = date {
+                        let either = format!(", or {}, whichever comes first", day_text(date));
+                        let with = if way.months.is_some() && synced {
+                            format!("{KP_82_MONTHS}{either}")
+                        } else {
+                            format!(" or {}, whichever comes first", day_text(date))
+                        };
+                        line = line.replace(KP_82_MONTHS, &with);
+                    }
                     match (&way.months, synced) {
                         (Some((a, b)), true) => {
                             line = line
                                 .replacen("<month year>", a, 1)
                                 .replacen("<month year>", b, 1);
                         }
-                        _ => line = line.replace(KP_82_MONTHS, ""),
+                        _ if date.is_none() => line = line.replace(KP_82_MONTHS, ""),
+                        _ => {}
                     }
                     line = line.replace("<H>", &block);
                     if !synced {
@@ -255,14 +323,17 @@ fn coalitions(n: usize, signs: &dyn Fn(&[usize]) -> bool) -> Vec<Vec<usize>> {
     vec![all]
 }
 
-/// KP-84 for wallet `k`, its `<w>` still to be named; `None` when nobody can sign it at all.
-fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> Option<String> {
-    let card = mr_codec::app::common::read_card(&seen.read.card, seen.read.network).ok()?;
-    let shape = card.shape(k).ok()?;
+/// KP-84 for wallet `k`, its `<w>` still to be named. An error: nobody listed can sign it, or the
+/// card could not be worked out; never a reason to say nothing.
+fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> Result<String, ()> {
+    let card =
+        mr_codec::app::common::read_card(&seen.read.card, seen.read.network).map_err(drop)?;
+    let shape = card.shape(k).map_err(drop)?;
     let seats = shape.seats();
-    let epoch = *seen.read.wallets.get(k)?.epoch.as_ref().unwrap_or(&0);
-    let paths = shape.evaluator().member_key_sets(epoch, 0).ok()?;
+    let epoch = *seen.read.wallets.get(k).ok_or(())?.epoch.as_ref().unwrap_or(&0);
+    let paths = shape.evaluator().member_key_sets(epoch, 0).map_err(drop)?;
     let others = others_of(all, held);
+    let failed = std::cell::Cell::new(false);
     let signs = |who: &[usize]| {
         let mut with = held.clone();
         for &p in who {
@@ -282,15 +353,18 @@ fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> 
                     .filter_map(|j| seats.get(usize::from(*j)))
                     .any(|seat| held.contains(seat))
             })
-            .any(|(path, _)| {
-                matches!(
-                    shape.evaluator().min_signers_within(0, path, &local),
-                    Ok(Some(_))
-                )
-            })
+            .any(
+                |(path, _)| match shape.evaluator().min_signers_within(0, path, &local) {
+                    Ok(signers) => signers.is_some(),
+                    Err(_) => {
+                        failed.set(true);
+                        false
+                    }
+                },
+            )
     };
     let found = coalitions(others.len(), &signs);
-    let first = found.first()?;
+    let first = found.first().filter(|_| !failed.get()).ok_or(())?;
     let size = first.len();
     let mut union: Vec<usize> = found.iter().flatten().copied().collect();
     union.sort_unstable();
@@ -301,11 +375,9 @@ fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> 
         .iter()
         .map(|&p| others[p].0.clone())
         .collect();
-    Some(
-        words::KP_84
-            .replace("<k>", &cover::count_word(size))
-            .replace("<names>", &cover::and_list(&names)),
-    )
+    Ok(words::KP_84
+        .replace("<k>", &cover::count_word(size))
+        .replace("<names>", &cover::and_list(&names)))
 }
 
 /// The blocks of 10.3 for the seats `held`, the most urgent first, equal lines joined.
@@ -314,40 +386,63 @@ fn blocks(
     held: &BTreeSet<u8>,
     all: &[Person],
     coins: Option<&Held>,
-    synced: bool,
+    tip: Option<Tip>,
 ) -> Vec<String> {
-    let mut lines: Vec<(Urgency, i64, String, Vec<String>)> = Vec::new();
+    let synced = tip.is_some();
+    let coins = coins.filter(|c| synced && c.len() == seen.wallets.len());
+    let mut lines: Vec<((Urgency, u8, i64), String, Vec<String>)> = Vec::new();
     for (k, wallet) in seen.wallets.iter().enumerate() {
         if wallet.ways.iter().all(|w| w.spend.seats.is_disjoint(held)) {
             continue;
         }
-        let own_coins = coins.and_then(|c| c.get(k)).map(Vec::as_slice);
-        // A wallet the read holds no coin of has nothing at risk yet, which is a number.
-        let own_coins = own_coins.or(coins.map(|_| [].as_slice()));
-        let first = wallet
+        let own_coins = coins.and_then(|c| c.get(k)?.as_deref());
+        let alone: Vec<&Way> = wallet
             .ways
             .iter()
             .filter(|w| w.spend.alone(held))
-            .min_by_key(|w| urgency(w));
-        let (rank, value, line) = match first {
-            Some(way) => {
-                let (rank, value) = urgency(way);
-                (rank, value, line_of(way, own_coins, synced))
-            }
+            .collect();
+        let (rank, line) = match alone.iter().min_by_key(|w| urgency(w)) {
+            Some(first) => match urgency(first) {
+                (Urgency::Later, _) => {
+                    // The lowest block and the lowest date: either may come first.
+                    let lowest = |time: bool| {
+                        alone
+                            .iter()
+                            .filter_map(|w| Some((*w, w.until?)))
+                            .filter(|(_, (kind, _))| (*kind == LockKind::Time) == time)
+                            .min_by_key(|(_, (_, v))| *v)
+                            .map(|(w, (_, v))| (w, v))
+                    };
+                    let (height, date) = (lowest(false), lowest(true));
+                    let way = height.map_or(*first, |(w, _)| w);
+                    let key = later_key(height.map(|(_, v)| v), date.map(|(_, v)| v), tip);
+                    (
+                        (Urgency::Later, key.0, key.1),
+                        line_of(way, date.map(|(_, v)| v), own_coins, synced),
+                    )
+                }
+                (rank, value) => ((rank, 0, value), line_of(first, None, own_coins, synced)),
+            },
             None => match nothing_alone(seen, k, held, all) {
-                Some(line) => (Urgency::Never, 0, line),
-                None => continue,
+                Ok(line) => ((Urgency::Never, 0, 0), line),
+                Err(()) => (
+                    (Urgency::Unknown, 0, 0),
+                    format!("<w>: {}", page_words::FAILED),
+                ),
             },
         };
-        match lines.iter_mut().find(|l| l.2 == line) {
-            Some(l) => l.3.push(wallet.name.clone()),
-            None => lines.push((rank, value, line, vec![wallet.name.clone()])),
+        match lines.iter_mut().find(|l| l.1 == line) {
+            Some(l) => {
+                l.0 = l.0.min(rank);
+                l.2.push(wallet.name.clone());
+            }
+            None => lines.push((rank, line, vec![wallet.name.clone()])),
         }
     }
-    lines.sort_by_key(|l| (l.0, l.1));
+    lines.sort_by_key(|l| l.0);
     lines
         .into_iter()
-        .map(|(_, _, line, names)| line.replace("<w>", &cover::and_list(&names)))
+        .map(|(_, line, names)| line.replace("<w>", &cover::and_list(&names)))
         .collect()
 }
 
@@ -358,7 +453,17 @@ fn read(
     node: &NodeView,
     held: &BTreeSet<u8>,
 ) -> Option<Seen> {
-    page::see(records, node, model.people(), std::slice::from_ref(held))
+    let mut seen = page::see(records, node, model.people(), std::slice::from_ref(held))?;
+    // With no tip, a date the program's own clock has passed counts as come.
+    if node.tip.is_none() {
+        let now = i64::try_from(model.seams.clock.now_secs()).unwrap_or(i64::MAX);
+        for way in seen.wallets.iter_mut().flat_map(|w| w.ways.iter_mut()) {
+            if matches!(way.until, Some((LockKind::Time, date)) if date <= now) {
+                way.reached = true;
+            }
+        }
+    }
+    Some(seen)
 }
 
 /// KP-87 when another person is counted, then the blocks of 10.3. `None`: the card could not be
@@ -372,24 +477,28 @@ pub fn danger_lines(
 ) -> Option<Vec<String>> {
     let (me, _) = page::one_name(model.people(), i)?;
     let (held, others) = counted(model, &me);
-    let synced = node.tip.is_some();
     let mut out = Vec::new();
     if !others.is_empty() {
         out.push(words::KP_87.replace("<names>", &cover::and_list(&others)));
     }
-    page::on_stack(|| {
-        let seen = read(records, model, node, &held)?;
-        Some(blocks(
-            &seen,
-            &held,
-            model.people(),
-            coins.filter(|_| synced),
-            synced,
-        ))
-    })
-    .map(|b| {
+    blocks_for(records, model, node, coins, &held, model.people()).map(|b| {
         out.extend(b);
         out
+    })
+}
+
+/// The blocks of 10.3 for the seats `held`, with `people` as those who could sign with them.
+pub fn blocks_for(
+    records: &[Record],
+    model: &KitsModel,
+    node: &NodeView,
+    coins: Option<&Held>,
+    held: &BTreeSet<u8>,
+    people: &[Person],
+) -> Option<Vec<String>> {
+    page::on_stack(|| {
+        let seen = read(records, model, node, held)?;
+        Some(blocks(&seen, held, people, coins, node.tip))
     })
 }
 
@@ -513,25 +622,54 @@ pub fn refused_new_kit(model: &KitsModel, i: usize, seed_only_with_them: bool) -
     }
 }
 
-/// KP-86, one line for each wallet the read still sees coins in; empty: `moved` may be stored.
-pub fn still_held(records: &[Record], model: &KitsModel, node: &NodeView, coins: Option<&Held>) -> Vec<String> {
-    let Some(coins) = coins else {
-        return Vec::new();
+/// What [The coins are in new wallets] may do, after the person's Yes (spec 10.4).
+pub fn still_held(
+    records: &[Record],
+    model: &KitsModel,
+    node: &NodeView,
+    looked: Looked<'_>,
+) -> Moved {
+    let failed = || Moved::Unknown(page_words::FAILED.to_owned());
+    let coins = match looked {
+        Looked::NoNode => return Moved::Store,
+        // A synced node whose read failed: there is no state to wait for.
+        Looked::Waits("Synced") => return failed(),
+        Looked::Waits(state) => {
+            return Moved::Unknown(kit_words::KP_55.replace("<state>", state));
+        }
+        Looked::Coins(coins) => coins,
     };
-    let titles = page::on_stack(|| read(records, model, node, &BTreeSet::new()).map(|s| s.titles))
-        .unwrap_or_default();
-    coins
-        .iter()
-        .enumerate()
-        .filter_map(|(k, c)| {
-            let sum = c.iter().fold(0u64, |a, (s, _)| a.saturating_add(*s));
-            (sum > 0).then(|| {
-                words::KP_86
-                    .replace("<w>", titles.get(k).map_or("", String::as_str))
-                    .replace("<amount>", &crate::balance::sbtc(sum))
-            })
-        })
-        .collect()
+    let Some(titles) =
+        page::on_stack(|| read(records, model, node, &BTreeSet::new()).map(|s| s.titles))
+    else {
+        return failed();
+    };
+    if node.tip.is_none() || coins.len() != titles.len() {
+        return failed();
+    }
+    let mut lines = Vec::new();
+    for (title, wallet) in titles.iter().zip(coins) {
+        let Some(wallet) = wallet else {
+            return failed();
+        };
+        let sum = wallet.iter().fold(0u64, |a, (s, _)| a.saturating_add(*s));
+        if sum == 0 {
+            continue;
+        }
+        if title.is_empty() {
+            return failed();
+        }
+        lines.push(
+            words::KP_86
+                .replace("<w>", title)
+                .replace("<amount>", &crate::balance::sbtc(sum)),
+        );
+    }
+    if lines.is_empty() {
+        Moved::Store
+    } else {
+        Moved::Holds(lines)
+    }
 }
 
 /// KP-76a, without its buttons.
@@ -562,6 +700,21 @@ pub fn copied(model: &KitsModel, i: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A date that comes before a height is said first; a height never wins for being a smaller
+    /// number.
+    #[test]
+    fn kits_later_order_is_one_scale() {
+        let tip = Tip {
+            blocks: 331_300,
+            mediantime: 1_797_805_524,
+        };
+        let soon = later_key(None, Some(1_800_000_000), Some(tip));
+        let far = later_key(Some(1_260_000), None, Some(tip));
+        assert!(soon < far, "{soon:?} {far:?}");
+        // Without a tip a date and a height cannot be compared: dates first.
+        assert!(later_key(None, Some(4_000_000_000), None) < later_key(Some(400_000), None, None));
+    }
 
     #[test]
     fn kits_coalitions_are_fewest_first() {

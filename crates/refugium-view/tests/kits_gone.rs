@@ -11,7 +11,8 @@ use std::collections::BTreeSet;
 
 use refugium_node::node::Tip;
 use refugium_view::kits::gone::{
-    Held, danger_lines, kp_75, page_lines, question, refused_new_kit, somebody_else, still_held,
+    Held, Looked, Moved, blocks_for, danger_lines, kp_75, page_lines, question, refused_new_kit,
+    somebody_else, still_held,
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
@@ -106,10 +107,167 @@ fn page(records: &[Record], name: &str) -> String {
 /// Solo with heir, Family 2of3, Estate 3of5.
 fn coins() -> Held {
     vec![
-        vec![],
-        vec![],
-        vec![(100_000, 65_535), (20_000, 70_000), (7, 10)],
+        Some(vec![]),
+        Some(vec![]),
+        Some(vec![(100_000, 65_535), (20_000, 70_000), (7, 10)]),
     ]
+}
+
+/// A card with one wallet, made at `time`, with `name`'s kit lost.
+fn lost_on(time: u64, template: &str, letters: &[char], roles: &[&str]) -> Vec<Record> {
+    let records = minted(&create_at(
+        time,
+        template.to_owned(),
+        letters.to_vec(),
+        roles,
+    ));
+    with(&records, |people, _| {
+        gone(person(people, "hal"), GoneHow::Lost)
+    })
+}
+
+fn deep(f: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(f)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// A block and a date: whichever comes first, with a node and without.
+#[test]
+fn kits_danger_block_or_date() {
+    deep(|| {
+        let records = lost_on(
+            1_797_805_524,
+            "wsh(or_d(pk(@0),or_i(and_v(v:pk(@1),after(400000)),and_v(v:pk(@2),after(1830000000)))))",
+            &['O', 'H', 'G'],
+            &["ann=creator:O", "hal=heir:H,G"],
+        );
+        let off = danger(&records, "hal", &off(), None);
+        assert!(
+            off.contains("before block 400,000 or 28 December 2027, whichever comes first. "),
+            "{off}"
+        );
+        assert!(off.ends_with("has come."), "{off}");
+        let on = danger(&records, "hal", &now(), None);
+        assert!(on.contains("before block 400,000, expected between "), "{on}");
+        assert!(
+            on.contains(", or 28 December 2027, whichever comes first. "),
+            "{on}"
+        );
+    });
+}
+
+/// With no node, a date the clock has passed has come.
+#[test]
+fn kits_danger_date_passed_without_a_node() {
+    deep(|| {
+        let date = lost_on(
+            1_600_000_000,
+            "wsh(or_d(pk(@0),and_v(v:pk(@1),after(1700000000))))",
+            &['O', 'H'],
+            &["ann=creator:O", "hal=heir:H"],
+        );
+        let text = danger(&date, "hal", &off(), None);
+        assert!(
+            text.starts_with("**Act today.** It can spend everything in "),
+            "{text}"
+        );
+        let waits = lost_on(
+            1_600_000_000,
+            "wsh(or_d(pk(@0),and_v(v:pk(@1),and_v(v:after(1700000000),older(4320)))))",
+            &['O', 'H'],
+            &["ann=creator:O", "hal=heir:H"],
+        );
+        let text = danger(&waits, "hal", &off(), None);
+        assert!(
+            text.starts_with("**Act today.** It can spend, alone, any money that has rested"),
+            "{text}"
+        );
+    });
+}
+
+/// Only bob and cara could sign: nobody there can fill Estate 3of5 with bob. It is said, first,
+/// and the other wallet's line stays.
+#[test]
+fn kits_danger_wallet_without_an_answer() {
+    let records = family_with("bob", |p| gone(p, GoneHow::Lost));
+    let model = model_of(&records);
+    let held = model.people()[who(&model, "bob")].seats();
+    let people: Vec<_> = model
+        .people()
+        .iter()
+        .filter(|p| p.name == "bob" || p.name == "cara")
+        .cloned()
+        .collect();
+    let lines: Vec<String> = blocks_for(&records, &model, &now(), None, &held, &people)
+        .expect("the card is read")
+        .into_iter()
+        .map(short)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "Estate 3of5: The page could not be made. Nothing was saved. Close the Refugium, open \
+             it again and try once more.",
+            "It cannot spend alone. With one more of cara it can spend from Family 2of3. Make new \
+             wallets without this seed and move the coins.",
+        ]
+    );
+}
+
+/// A list that does not cover every wallet says nothing about any of them.
+#[test]
+fn kits_danger_coins_not_covered() {
+    let records = family_with("hal", |p| gone(p, GoneHow::Lost));
+    let unknown = "At risk now: not known. Treat it as everything in Estate 3of5.";
+    for held in [
+        vec![Some(vec![])],
+        vec![Some(vec![]), Some(vec![]), None],
+        vec![None, None],
+    ] {
+        let text = danger(&records, "hal", &now(), Some(&held));
+        assert!(text.contains(unknown), "{held:?}: {text}");
+    }
+    // Read, and empty: that is a number.
+    let held = vec![Some(vec![]), Some(vec![]), Some(vec![])];
+    let text = danger(&records, "hal", &now(), Some(&held));
+    assert!(text.contains("At risk now: 0.00000000 sBTC. "), "{text}");
+}
+
+/// `moved` is stored on a read of every wallet, or with no node at all.
+#[test]
+fn kits_moved_needs_a_read() {
+    let records = family_with("fay", |p| gone(p, GoneHow::Lost));
+    let model = model_of(&records);
+    let asked =
+        |node: &NodeView, looked: Looked<'_>| still_held(&records, &model, node, looked);
+    let failed = Moved::Unknown(
+        "The page could not be made. Nothing was saved. Close the Refugium, open it again and try \
+         once more."
+            .to_owned(),
+    );
+    assert_eq!(asked(&off(), Looked::NoNode), Moved::Store);
+    assert_eq!(
+        asked(&off(), Looked::Waits("Syncing")),
+        Moved::Unknown(
+            "The page waits for a synced node (Node: Syncing). It says from when people can spend, \
+             and that depends on where the coins are now."
+                .to_owned()
+        )
+    );
+    assert_eq!(asked(&now(), Looked::Waits("Synced")), failed);
+    for held in [
+        vec![],
+        vec![Some(vec![]), Some(vec![])],
+        vec![Some(vec![]), None, Some(vec![])],
+    ] {
+        assert_eq!(asked(&now(), Looked::Coins(&held)), failed, "{held:?}");
+    }
+    let held = vec![Some(vec![]), Some(vec![]), Some(vec![])];
+    assert_eq!(asked(&now(), Looked::Coins(&held)), Moved::Store);
 }
 
 #[test]
@@ -323,15 +481,14 @@ fn kits_gone_and_moved() {
         gone(person(people, "fay"), GoneHow::Lost);
     });
     let mut model = model_of(&records);
-    let held = vec![vec![(100_000, 1)], vec![], vec![]];
+    let held = vec![Some(vec![(100_000, 1)]), Some(vec![]), Some(vec![])];
+    let Moved::Holds(lines) = still_held(&records, &model, &now(), Looked::Coins(&held)) else {
+        panic!("coins are seen");
+    };
     assert_eq!(
-        still_held(&records, &model, &now(), Some(&held))
-            .into_iter()
-            .map(short)
-            .collect::<Vec<_>>(),
+        lines.into_iter().map(short).collect::<Vec<_>>(),
         ["Solo with heir still holds 0.00100000 sBTC. Move it first."]
     );
-    assert!(still_held(&records, &model, &now(), Some(&vec![vec![]; 3])).is_empty());
     do_move(&mut model, Move::Moved);
     let mut records = family_setup();
     records.push(record(KITS, model.record().to_bytes()));

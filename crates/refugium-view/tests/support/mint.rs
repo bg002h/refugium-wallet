@@ -7,6 +7,11 @@ use super::kits::*;
 
 /// The output of `mr create` of `template`; `letters` gives each seat's seed, `roles` the people.
 pub fn create(template: String, letters: Vec<char>, roles: &[&str]) -> String {
+    create_at(1_797_805_524, template, letters, roles)
+}
+
+/// [`create`] for a card made at `time`: its dates may lie behind the tests' clock.
+pub fn create_at(time: u64, template: String, letters: Vec<char>, roles: &[&str]) -> String {
     let secp = bitcoin::secp256k1::Secp256k1::new();
     let mut req = CreateRequest::default();
     req.template = Some(template);
@@ -24,11 +29,23 @@ pub fn create(template: String, letters: Vec<char>, roles: &[&str]) -> String {
         })
         .collect();
     req.preset = Some("none".into());
-    if req.template.as_deref().is_some_and(|t| t.contains("after(")) {
+    // Each kind of after() the template has needs its own delta.
+    let locks: Vec<u64> = req
+        .template
+        .as_deref()
+        .unwrap_or_default()
+        .split("after(")
+        .skip(1)
+        .filter_map(|rest| rest.split(')').next()?.parse().ok())
+        .collect();
+    if locks.iter().any(|&l| l < 500_000_000) {
         req.delta_blocks = Some(52_560);
     }
+    if locks.iter().any(|&l| l >= 500_000_000) {
+        req.delta_seconds = Some(31_536_000);
+    }
     req.height = Some(331_300);
-    req.time = Some(1_797_805_524);
+    req.time = u32::try_from(time).ok();
     req.accept_deadline = true;
     req.no_other_cards_on_these_paths = true;
     req.same_seed = true;
