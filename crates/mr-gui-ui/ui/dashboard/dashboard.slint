@@ -11,7 +11,7 @@
 // fed from fixtures, and no address is handed out, nothing is signed or sent.
 import { Motion, Theme } from "../theme.slint";
 import { Heading, Kicker, Icon, MoveSoonMark, Dot, Panel, FocusRing, PageKeys, Paging } from "../widgets.slint";
-import { ShellBridge, Route } from "../bridge.slint";
+import { ShellBridge, Route, KitsBridge } from "../bridge.slint";
 
 // A status tag's look (UI §7 "Epoch status tags"); `unknown` without a node.
 export enum EpochTag { unknown, empty, funded, refresh-soon, move-soon, open }
@@ -637,6 +637,13 @@ component PlatesPanel inherits Panel {
                     label: pl.action;
                     clicked => { DashboardBridge.plate-action(DashboardBridge.selected-setup, i); }
                 }
+            }
+        }
+        if KitsBridge.show-button: HorizontalLayout {
+            alignment: start;
+            DashButton {
+                label: "Kits";
+                clicked => { KitsBridge.open(); }
             }
         }
     }

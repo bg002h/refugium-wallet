@@ -47,6 +47,8 @@ pub(crate) enum JobDone {
     Close(SaveDone),
     /// The question's Continue: the Mint's call made again (SL-11).
     Continue(ContinueDone),
+    /// A kits record save (spec 5.4).
+    Kits(SaveDone),
 }
 
 /// What a question's "Save" goes on to do once everything it counts is saved (SL-5, SL-6).
@@ -89,6 +91,8 @@ pub(crate) struct SaveState {
     delete_row: Option<usize>,
     /// The rows last pushed to the bridge.
     list_drawn: Option<Vec<ItemRow>>,
+    /// The Kits page.
+    pub(crate) kits: crate::kits_round::Kits,
     /// The round's Restore, once the shell has installed it (SL-10).
     restore: Option<RestoreHandle>,
     /// The open Save dialog was opened from Restore's screen.
@@ -123,6 +127,22 @@ pub(crate) struct SaveState {
 }
 
 impl SaveState {
+    /// Whether a save runs.
+    pub(crate) fn is_saving(&self) -> bool {
+        self.saving
+    }
+
+    /// The save services.s clock and random source, which the Kits page uses too.
+    pub(crate) fn clock_and_random(
+        &self,
+    ) -> (
+        std::sync::Arc<dyn refugium_view::saveload::file::Clock>,
+        std::sync::Arc<dyn refugium_view::saveload::file::Random>,
+    ) {
+        let svc = self.svc.borrow();
+        (svc.clock.clone(), svc.random.clone())
+    }
+
     /// The round's Restore, once the shell has installed it (Create's finish gives it inputs).
     pub(crate) fn restore_handle(&self) -> Option<RestoreHandle> {
         self.restore.clone()
@@ -167,6 +187,7 @@ impl SaveState {
             list_drawn: None,
             restore: None,
             save_from_restore: false,
+            kits: Default::default(),
             after: None,
             judge: false,
             opening: None,
@@ -242,6 +263,7 @@ fn on_restore_screen(app: &AppWindow) -> bool {
 /// line, the autosave and the finishing (SL-10).
 pub(crate) fn attach_restore(app: &AppWindow, c: &Shared, restore: &RestoreHandle) {
     c.borrow_mut().save.restore = Some(restore.clone());
+    crate::kits_round::wire(app, c);
     let (w, weak) = (app.as_weak(), Rc::downgrade(c));
     restore.on_change(Rc::new(move || {
         if let (Some(app), Some(c)) = (w.upgrade(), weak.upgrade()) {
@@ -550,6 +572,7 @@ pub(crate) fn after_refresh(app: &AppWindow, c: &Shared) {
         push_state(app, c, &mut guard);
     }
     start_finish(app, c);
+    crate::kits_round::sync(app, c);
 }
 
 /// The saves a screen's state starts at once: the Restore draft at Watching
@@ -780,6 +803,33 @@ fn start_save(app: &AppWindow, c: &Shared) -> bool {
     false
 }
 
+/// Start the save of the Kits page.s record, unless a save runs or no file takes it. `true` when
+/// a job started; its result goes to [`crate::kits_round::saved`].
+pub(crate) fn start_kits_save(app: &AppWindow, c: &Shared, record: Vec<u8>) -> bool {
+    let job = {
+        let mut ctl = c.borrow_mut();
+        if ctl.save.saving {
+            return false;
+        }
+        let job = ctl.save.session.begin_kits(record);
+        ctl.save.saving = job.is_some();
+        job
+    };
+    let Some(job) = job else {
+        return false;
+    };
+    if spawn(app, c, move || JobDone::Kits(job.run())) {
+        return true;
+    }
+    // The thread did not start: the file went with the job (its lock is released); the session
+    // starts over.
+    let mut ctl = c.borrow_mut();
+    ctl.save.saving = false;
+    ctl.save.session.close();
+    ctl.drop_chooser_answers();
+    false
+}
+
 /// Close: any due save is written first (a running save is waited for), then
 /// the item ends and the start screen shows; a failed save ends nothing.
 fn close_item(app: &AppWindow, c: &Shared) {
@@ -831,6 +881,7 @@ fn close_item(app: &AppWindow, c: &Shared) {
 
 /// The item ended and Create is fresh: the start screen.
 fn item_ended(app: &AppWindow, c: &Shared) {
+    crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     release_waiting_run(c);
     app.invoke_switch_profile();
@@ -864,6 +915,7 @@ fn show_opened_item(app: &AppWindow, c: &Shared) {
 
 /// `show_opened_item`; `dashboard` false for T30's "Open in Restore".
 fn show_opened(app: &AppWindow, c: &Shared, dashboard: bool) {
+    crate::kits_round::item_changed(app, c);
     c.borrow_mut().drop_chooser_answers();
     let on_restore = c.borrow().save.session.item_on_restore();
     let ready_setup = {
@@ -1349,6 +1401,7 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
     let mut approve_resume = false;
     let mut export_resume = false;
     let mut watch_resume = false;
+    let mut kits_result = None;
     loop {
         let mut guard = c.borrow_mut();
         let ctl = &mut *guard;
@@ -1391,6 +1444,10 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     }
                 }
             }
+            JobDone::Kits(done) => {
+                kits_result = Some(ctl.save.session.finish_kits(done));
+                ctl.save.saving = false;
+            }
             JobDone::Save(done) => {
                 ctl.save.session.finish_save(done);
                 ctl.save.saving = false;
@@ -1421,6 +1478,9 @@ fn jobs_ended(app: &AppWindow, c: &Shared) {
                     !closed && !ctl.save.session.close_failed() && ctl.save.session.is_open();
             }
         }
+    }
+    if let Some(result) = kits_result {
+        crate::kits_round::saved(app, c, result);
     }
     let jobs = c.borrow().save.jobs;
     b.set_running(jobs > 0);

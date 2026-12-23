@@ -1,6 +1,6 @@
 import { Theme } from "theme.slint";
 import { Heading, IceButton, Panel } from "widgets.slint";
-import { Route, ShellBridge } from "bridge.slint";
+import { Route, ShellBridge, KitsBridge } from "bridge.slint";
 import { RoundPage, SelectableText, RowTitle, PageIntro } from "round/parts.slint";
 import { RestoreBridge, SavedKitPicker } from "round/restore.slint";
 import { CreateBridge, PublicKitViewer } from "round/create.slint";
@@ -133,6 +133,7 @@ export component ReferencePage inherits RoundPage {
             font-size: Theme.fs-title-page;
             wrap: word-wrap;
         }
+        if root.plates && KitsBridge.show-button: HorizontalLayout { alignment: start; IceButton { label: "Kits"; clicked => { KitsBridge.open(); } } }
         if root.plates: PlatesOverview { same-set: root.same-set; }
         if root.route == Route.rail-signers: SelectableText { text: ShellBridge.nv-unbuilt; font-family: Theme.body; }
         if root.manual: VerticalLayout {

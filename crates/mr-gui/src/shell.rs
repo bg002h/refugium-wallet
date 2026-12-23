@@ -53,6 +53,8 @@ pub struct Installed {
     pub restore: RestoreHandle,
     /// The round's Create (its `CreateApi` seam, D24-E35 items 5 and 6).
     pub create: CreateHandle,
+    /// The Kits page's seams.
+    pub kits: Option<crate::kits_round::KitsHandle>,
 }
 
 /// [`install`], also giving the session's node and Restore.
@@ -288,6 +290,7 @@ pub fn install_round_with_clipboard(
         node,
         restore,
         create,
+        kits: crate::kits_round::handle(),
     }
 }
 
@@ -394,6 +397,7 @@ pub fn to_ui(r: Route) -> ui::Route {
         Route::RailPlates => ui::Route::RailPlates,
         Route::RailSigners => ui::Route::RailSigners,
         Route::RailSettings => ui::Route::RailSettings,
+        Route::RailKits => ui::Route::RailKits,
         Route::Tour => ui::Route::Tour,
         Route::FindingYourWay => ui::Route::FindingYourWay,
         Route::ManualPage => ui::Route::ManualPage,
@@ -427,6 +431,7 @@ pub fn from_ui(r: ui::Route) -> Route {
         ui::Route::RailPlates => Route::RailPlates,
         ui::Route::RailSigners => Route::RailSigners,
         ui::Route::RailSettings => Route::RailSettings,
+        ui::Route::RailKits => Route::RailKits,
         ui::Route::Tour => Route::Tour,
         ui::Route::FindingYourWay => Route::FindingYourWay,
         ui::Route::ManualPage => Route::ManualPage,
@@ -464,6 +469,7 @@ mod tests {
             Route::RailPlates,
             Route::RailSigners,
             Route::RailSettings,
+            Route::RailKits,
             Route::Tour,
             Route::FindingYourWay,
             Route::ManualPage,

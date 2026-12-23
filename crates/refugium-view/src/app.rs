@@ -3,6 +3,8 @@
 use crate::profile::ProfileView;
 use crate::route::Route;
 use crate::texts;
+/// The kits page's words (kits spec 5), for the window, which links no words crate of its own.
+pub use refugium_words::kits as kits_words;
 
 /// Why a navigation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +40,8 @@ pub struct AppView {
     page_history: Vec<Route>,
     /// Whether Settings was opened before entering the wallet dashboard.
     settings_from_start: bool,
+    /// The page the Kits page was opened from; Close and Esc return there.
+    kits_from: Route,
     /// The wallet (k, e) the wallet screen shows (SP-5).
     wallet: Option<WalletRef>,
     /// Whether Send was opened from a wallet screen (its crumb has a fourth
@@ -87,6 +91,7 @@ impl AppView {
             node_opened_from: None,
             page_history: Vec::new(),
             settings_from_start: false,
+            kits_from: Route::RailPlates,
             wallet: None,
             send_from_wallet: false,
             receive_pressed: false,
@@ -144,6 +149,9 @@ impl AppView {
         }
         // A page reached again by the Node screen's Continue keeps the place it was opened from.
         let page_via_node = self.route == Route::Node && self.node_opened_from == Some(route);
+        if route == Route::RailKits && route != self.route && !page_via_node {
+            self.kits_from = self.route;
+        }
         if route == Route::RailSettings && route != self.route && !page_via_node {
             let returning_from_help = matches!(self.route, Route::ManualPage | Route::GlossaryPage)
                 && self.page_history.last().copied() == Some(Route::RailSettings);
@@ -178,6 +186,7 @@ impl AppView {
     pub fn close_target(&self) -> Option<Route> {
         match self.route {
             Route::RailSettings if self.settings_from_start => Some(Route::Start),
+            Route::RailKits => Some(self.kits_from),
             Route::RailPlates | Route::RailSigners | Route::RailSettings => Some(Route::Dashboard),
             Route::Tour | Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay => Some(
                 self.page_history
@@ -219,7 +228,11 @@ impl AppView {
             Some(Route::RailSettings) => (Route::RailSettings, texts::CONTINUE_SETTINGS.to_owned()),
             // The pages the rail counts as its places (W-I1): back to the page itself.
             Some(
-                r @ (Route::ManualPage | Route::GlossaryPage | Route::FindingYourWay | Route::Tour),
+                r @ (Route::ManualPage
+                | Route::GlossaryPage
+                | Route::FindingYourWay
+                | Route::Tour
+                | Route::RailKits),
             ) => (r, refugium_words::variants::continue_to_3(r.label())),
             _ => (Route::Start, texts::CONTINUE_START.to_owned()),
         }
@@ -241,6 +254,7 @@ impl AppView {
                     | Route::RailPlates
                     | Route::RailSigners
                     | Route::RailSettings
+                    | Route::RailKits
                     | Route::Tour
                     | Route::FindingYourWay
                     | Route::ManualPage
@@ -269,7 +283,7 @@ impl AppView {
     /// 4 Settings): wallet and action screens mark Dashboard.
     pub fn rail_selected(&self) -> usize {
         match self.route {
-            Route::RailPlates => 1,
+            Route::RailPlates | Route::RailKits => 1,
             Route::RailSigners => 2,
             Route::Node => 3,
             Route::RailSettings => 4,

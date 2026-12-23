@@ -29,6 +29,8 @@ export enum Route {
     rail-plates,
     rail-signers,
     rail-settings,
+    // The Kits page (kits spec 5.1).
+    rail-kits,
     // Screens plan A3 (SP-13): the unbuilt pages.
     tour,
     finding-your-way,
@@ -213,4 +215,35 @@ export global ShellBridge {
     // the dashboard opens with it set (-1: none); the cell reports it taken.
     in property <int> focus-k: -1;
     callback focus-done();
+}
+
+// One row of the Kits page (kits spec 5 and 6). `kind`: 0 text, 1 heading, 2 button, 3 name
+// field, 4 code field, 5 amber text.
+export struct KitsRow {
+    kind: int,
+    text: string,
+    id: string,
+    enabled: bool,
+    value: string,
+    note: string,
+    // A button that stands for a stored answer (marked: chosen).
+    markable: bool,
+    marked: bool,
+    focus: bool,
+}
+
+// The Kits page and the two "Kits" buttons; mr-gui's kits_round holds the rules.
+export global KitsBridge {
+    // Whether the "Kits" button shows (Plates page and dashboard).
+    in property <bool> show-button;
+    in property <[KitsRow]> rows;
+    // Counts the times the page must show from its top.
+    in-out property <int> view;
+    callback open();
+    callback press(string);
+    callback edited(string, string);
+    callback accepted(string);
+    callback left(string);
+    // The page's Close button and Esc.
+    callback close();
 }

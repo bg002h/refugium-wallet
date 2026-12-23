@@ -94,7 +94,9 @@ pub fn from_notes(
     seeds: &[Seed],
     fingerprints: &[Option<Fingerprint>],
 ) -> Option<Vec<Person>> {
-    let mut kits: Vec<(String, Role, BTreeSet<String>)> = Vec::new();
+    let mut lines: Vec<(String, Role, BTreeSet<String>)> = Vec::new();
+    // The `kit` lines, and which of them are an executor's.
+    let mut executors: Vec<bool> = Vec::new();
     let mut open: Option<usize> = None;
     for line in notes.lines() {
         if let Some(head) = line.strip_prefix("kit ").and_then(|h| h.strip_suffix("):")) {
@@ -102,24 +104,45 @@ pub fn from_notes(
             let Some((name, role)) = head.rsplit_once(" (") else {
                 continue;
             };
+            executors.push(role == "executor");
             let role = match role {
                 "creator" => Role::Owner,
                 "co-signer" | "executor" => Role::CoSigner,
                 "heir" => Role::Heir,
-                _ => continue,
+                _ => {
+                    executors.pop();
+                    continue;
+                }
             };
-            kits.push((name.to_owned(), role, BTreeSet::new()));
-            open = Some(kits.len() - 1);
+            lines.push((name.to_owned(), role, BTreeSet::new()));
+            open = Some(lines.len() - 1);
         } else if let (Some(k), Some(rest)) = (open, line.trim_start().strip_prefix("ms1 plates:"))
         {
             for part in rest.split(',') {
                 let seed = part.trim().strip_prefix("seed ").unwrap_or("");
                 if seed.starts_with(|c: char| c.is_ascii_uppercase())
-                    && let Some(kit) = kits.get_mut(k)
+                    && let Some(kit) = lines.get_mut(k)
                 {
                     kit.2.insert(seed.to_owned());
                 }
             }
+        }
+    }
+    // An executor's line without a letter gives no role (spec 5.2). The other lines with one name
+    // are one person, under the first line's spelling.
+    let mut kits: Vec<(String, Role, BTreeSet<String>)> = Vec::new();
+    for ((name, role, letters), executor) in lines.into_iter().zip(executors) {
+        if executor && letters.is_empty() {
+            continue;
+        }
+        let form = same_form(&name);
+        if let Some(kit) = kits.iter_mut().find(|kit| same_form(&kit.0) == form) {
+            if rank(role) < rank(kit.1) {
+                kit.1 = role;
+            }
+            kit.2.extend(letters);
+        } else {
+            kits.push((name, role, letters));
         }
     }
     let is = |named: &str, s: &Seed| match named.split_once('#') {
@@ -149,6 +172,15 @@ pub fn from_notes(
         })
         .collect();
     covers(&people, seeds).then_some(people)
+}
+
+/// Which role a person with several kit lines has: the lowest.
+fn rank(role: Role) -> u8 {
+    match role {
+        Role::Owner => 0,
+        Role::CoSigner => 1,
+        Role::Heir => 2,
+    }
 }
 
 /// Whether every seed is one person's, and every person has a seed.
