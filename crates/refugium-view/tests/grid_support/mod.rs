@@ -99,6 +99,7 @@ impl Fx {
                     time_axis: vec![],
                 },
                 set_id: "2137a84b584e5429".to_owned(),
+                complete: true,
             },
             tip,
             anchors,

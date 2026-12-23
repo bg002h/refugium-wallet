@@ -1077,6 +1077,36 @@ fn balance_unplaced_member_line() {
         grid.wallets.iter().all(|w| w.label != UNPLACED),
         "the grid has no cell for it"
     );
+    assert!(!grid.complete, "money the grid does not hold");
+}
+
+/// A grid read is complete only when Core's total agrees and every funded member has a place:
+/// each of the two alone makes it incomplete.
+#[test]
+fn balance_grid_read_says_when_it_is_incomplete() {
+    let complete = |unplaced: bool, coin: usize, core: &str| {
+        let (m, mut node, sc) = if unplaced {
+            watching_model(restore_set(), check_unplaced)
+        } else {
+            watching_fast()
+        };
+        let mut b = BalanceModel::new();
+        script_read(
+            &sc,
+            TIP_HEIGHT,
+            &unspent(&[utxo("0.00100000", 1, &[&d(coin)])]),
+            &balances(core, "0.00000000"),
+        );
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        b.grid_read(&m, &node).expect("a grid read").complete
+    };
+    assert!(complete(false, 0, "0.00100000"));
+    assert!(!complete(false, 0, "0.00150000"), "a difference");
+    assert!(!complete(true, 4, "0.00100000"), "a member with no place");
+    assert!(
+        complete(true, 0, "0.00100000"),
+        "the odd member holds nothing"
+    );
 }
 
 /// T-DB-08 is not shown when every member with funds has a cell.

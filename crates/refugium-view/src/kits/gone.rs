@@ -32,8 +32,11 @@ pub enum Looked<'a> {
     NoNode,
     /// A node, but not synced, or its read failed; the name of the node's state.
     Waits(&'a str),
-    /// A synced node's read.
+    /// A synced node's read that holds every coin the node counts.
     Coins(&'a Held),
+    /// A synced node's read that does not: what it placed, and Balance's own lines about the
+    /// rest. Never stored on.
+    Incomplete(&'a Held, &'a [String]),
 }
 
 /// What [The coins are in new wallets] may do.
@@ -44,7 +47,7 @@ pub enum Moved {
     /// KP-86, one line for each wallet that still holds coins.
     Holds(Vec<String>),
     /// Nothing is known well enough: the reason.
-    Unknown(String),
+    Unknown(Vec<String>),
 }
 
 const KP_81_WAIT: &str = "for <W> blocks (<d1> to <d2> days)";
@@ -490,6 +493,12 @@ pub fn held_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
     )
 }
 
+/// The coins the danger lines' amounts come from: [`held_of`] a complete read. Any other read
+/// is not known.
+pub fn amounts_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
+    held_of(model, read).filter(|_| read.complete)
+}
+
 /// KP-87 when another person is counted, then the blocks of 10.3. `None`: the card could not be
 /// read.
 pub fn danger_lines(
@@ -659,15 +668,16 @@ pub fn still_held(
     node: &NodeView,
     looked: Looked<'_>,
 ) -> Moved {
-    let failed = || Moved::Unknown(page_words::FAILED.to_owned());
-    let coins = match looked {
+    let failed = || Moved::Unknown(vec![page_words::FAILED.to_owned()]);
+    let (coins, rest) = match looked {
         Looked::NoNode => return Moved::Store,
         // A synced node whose read failed: there is no state to wait for.
         Looked::Waits("Synced") => return failed(),
         Looked::Waits(state) => {
-            return Moved::Unknown(kit_words::KP_55.replace("<state>", state));
+            return Moved::Unknown(vec![kit_words::KP_55.replace("<state>", state)]);
         }
-        Looked::Coins(coins) => coins,
+        Looked::Coins(coins) => (coins, None),
+        Looked::Incomplete(coins, rest) => (coins, Some(rest)),
     };
     let Some(titles) =
         page::on_stack(|| read(records, model, node, &BTreeSet::new()).map(|s| s.titles))
@@ -680,6 +690,10 @@ pub fn still_held(
     let mut lines = Vec::new();
     for (title, wallet) in titles.iter().zip(coins) {
         let Some(wallet) = wallet else {
+            // An incomplete read is refused below in any case; the wallets with coins are said.
+            if rest.is_some() {
+                continue;
+            }
             return failed();
         };
         let sum = wallet.iter().fold(0u64, |a, (s, _)| a.saturating_add(*s));
@@ -695,10 +709,13 @@ pub fn still_held(
                 .replace("<amount>", &crate::balance::sbtc(sum)),
         );
     }
-    if lines.is_empty() {
-        Moved::Store
-    } else {
-        Moved::Holds(lines)
+    if !lines.is_empty() {
+        return Moved::Holds(lines);
+    }
+    match rest {
+        None => Moved::Store,
+        Some(rest) if rest.is_empty() => failed(),
+        Some(rest) => Moved::Unknown(rest.to_vec()),
     }
 }
 

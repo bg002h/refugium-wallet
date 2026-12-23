@@ -4419,6 +4419,90 @@ fn kits_moved_waits_for_a_read() {
     }
 }
 
+/// The person page of a lost kit on a watched setup: every read of the coins answers
+/// `unspent` and `trusted`. KP-85 is asked.
+fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let wallet = format!("watch-{}", &set[..8]);
+    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
+        "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
+    let sc = ScriptedCore::new().synced(now());
+    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::ListWallets, json!([wallet]));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": wallet,
+            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+    );
+    let balances = format!(
+        "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
+    );
+    for _ in 0..4 {
+        sc.reply(Method::GetBlockchainInfo, chain(324_700));
+        sc.reply(Method::GetWalletInfo, usable.clone());
+        sc.reply_text(Method::ListUnspent, unspent);
+        sc.reply_text(Method::GetBalances, &balances);
+    }
+    let records = records_after(hal_given(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(
+            m,
+            Move::Gone {
+                person,
+                how: GoneHow::Lost,
+            },
+        );
+    });
+    let w = kits_page_on(name, records, &sc);
+    settle(&w.app);
+    open_person(&w, "hal");
+    settle(&w.app);
+    press_row(&w, "moved");
+    pause();
+    w
+}
+
+/// P-B166: a watched read that Core's total does not agree with shows no empty wallet: nothing
+/// is stored, and Balance's line about the difference is said.
+#[test]
+fn kits_moved_needs_a_complete_read() {
+    let w = watched_empty("moved-difference", "[]", "0.00050000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    let said = refugium_view::balance::core_line("0.00050000");
+    assert!(warns(&w, &said), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// P-B167: a watched read with a coin: KP-86 names the wallet and the amount, nothing is
+/// stored, and the danger lines say what is at risk.
+#[test]
+fn kits_moved_sees_a_coin() {
+    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = watched[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let w = watched_empty("moved-coin", &unspent, "0.00100000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(
+        warns(&w, " still holds 0.00100000 sBTC. Move it first."),
+        "{}",
+        page(&w)
+    );
+    assert_eq!(file_bytes(&w), before);
+}
+
 /// P-B164: while a Save as runs no kits change is made; the busy sentence is said and the
 /// question stays.
 #[test]

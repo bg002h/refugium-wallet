@@ -53,6 +53,9 @@ pub struct GridRead {
     pub epochs: EpochValues,
     /// The set id as mr prints it: the settings file's key (GR-21 item 6); empty keeps nothing.
     pub set_id: String,
+    /// Every coin the node counts is in `wallets`: Core's total agrees with the members' total
+    /// and every funded member has a place. `false` for a default read.
+    pub complete: bool,
 }
 
 /// The opening path of a cell.

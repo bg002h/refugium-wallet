@@ -12,8 +12,8 @@ use std::collections::BTreeSet;
 use refugium_node::node::Tip;
 use refugium_view::dashboard::grid::{GridCoin, GridRead, GridWallet};
 use refugium_view::kits::gone::{
-    Held, Looked, Moved, blocks_for, danger_lines, held_of, kp_75, page_lines, question,
-    refused_new_kit, somebody_else, still_held,
+    Held, Looked, Moved, amounts_of, blocks_for, danger_lines, held_of, kp_75, page_lines,
+    question, refused_new_kit, somebody_else, still_held,
 };
 use refugium_view::kits::moves::{Move, Refusal};
 use refugium_view::kits::record::{
@@ -274,19 +274,19 @@ fn kits_moved_needs_a_read() {
     let records = family_with("fay", |p| gone(p, GoneHow::Lost));
     let model = model_of(&records);
     let asked = |node: &NodeView, looked: Looked<'_>| still_held(&records, &model, node, looked);
-    let failed = Moved::Unknown(
+    let failed = Moved::Unknown(vec![
         "The page could not be made. Nothing was saved. Close the Refugium, open it again and try \
          once more."
             .to_owned(),
-    );
+    ]);
     assert_eq!(asked(&off(), Looked::NoNode), Moved::Store);
     assert_eq!(
         asked(&off(), Looked::Waits("Syncing")),
-        Moved::Unknown(
+        Moved::Unknown(vec![
             "The page waits for a synced node (Node: Syncing). It says from when people can spend, \
              and that depends on where the coins are now."
                 .to_owned()
-        )
+        ])
     );
     assert_eq!(asked(&now(), Looked::Waits("Synced")), failed);
     for held in [
@@ -298,6 +298,56 @@ fn kits_moved_needs_a_read() {
     }
     let held = vec![Some(vec![]), Some(vec![]), Some(vec![])];
     assert_eq!(asked(&now(), Looked::Coins(&held)), Moved::Store);
+    // An incomplete read never stores: it says what it could not place.
+    let rest = vec!["a line of Balance".to_owned()];
+    assert_eq!(
+        asked(&now(), Looked::Incomplete(&held, &rest)),
+        Moved::Unknown(rest.clone())
+    );
+    assert_eq!(asked(&now(), Looked::Incomplete(&held, &[])), failed);
+    // With coins in a wallet it says KP-86, also when another wallet has no entry.
+    let held = vec![None, Some(vec![(100_000, 3)]), Some(vec![])];
+    let Moved::Holds(lines) = asked(&now(), Looked::Incomplete(&held, &rest)) else {
+        panic!("not KP-86");
+    };
+    assert_eq!(lines.len(), 1);
+    assert!(lines[0].ends_with(" still holds 0.00100000 sBTC. Move it first."));
+}
+
+/// The danger lines take no amount from an incomplete read.
+#[test]
+fn kits_danger_incomplete_read() {
+    let records = family_with("hal", |p| gone(p, GoneHow::Lost));
+    let model = model_of(&records);
+    let hal = who(&model, "hal");
+    let member = |k| GridWallet {
+        k,
+        e: 0,
+        s: 0,
+        label: String::new(),
+        coins: vec![],
+    };
+    let mut read = GridRead {
+        set_id: model.record().set.clone(),
+        wallets: vec![member(0), member(1), member(2)],
+        ..GridRead::default()
+    };
+    let said = |read: &GridRead| {
+        let amounts = amounts_of(&model, read);
+        let lines = danger_lines(&records, &model, hal, &now(), amounts.as_ref()).unwrap();
+        lines.join("\n")
+    };
+    assert!(
+        said(&read).contains("Treat it as everything in"),
+        "{}",
+        said(&read)
+    );
+    read.complete = true;
+    assert!(
+        !said(&read).contains("Treat it as everything in"),
+        "{}",
+        said(&read)
+    );
 }
 
 #[test]

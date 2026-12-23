@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use refugium_node::core::Method;
 use refugium_node::job::{JobKind, JobRun};
@@ -115,7 +116,7 @@ fn on_window(f: impl FnOnce(&AppWindow, &Shared)) {
 }
 
 /// What follows a Balance read, on the window's thread: the read, or `None` when it failed.
-type After<T> = fn(&AppWindow, &Shared, T, Option<GridRead>);
+type After<T> = fn(&AppWindow, &Shared, T, Option<GridRead>, Vec<String>);
 
 /// Start a Balance read of the setup watched on this node, then `then` with `keep`. `Err`: none
 /// started, and `keep` comes back.
@@ -162,10 +163,20 @@ fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Resul
                     let now = local_time();
                     node.with(|n, _| model.finish_read(n, done, now));
                 }
-                let grid =
-                    handle.and_then(|h| h.with_model(|r| node.with_ref(|n| model.grid_read(r, n))));
+                let grid = handle
+                    .as_ref()
+                    .and_then(|h| h.with_model(|r| node.with_ref(|n| model.grid_read(r, n))));
+                // What the read could not place, in Balance's own words.
+                let rest = handle
+                    .and_then(|h| {
+                        h.with_model(|r| {
+                            node.with_ref(|n| model.balance(r, n, Duration::ZERO).sums)
+                        })
+                    })
+                    .map(|s| s.unplaced.into_iter().chain(s.core_line).collect())
+                    .unwrap_or_default();
                 node.changed();
-                then(app, c, keep, grid);
+                then(app, c, keep, grid, rest);
             });
         },
     );
@@ -199,7 +210,7 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
     let watched = handle
         .is_some_and(|h| h.with_model(|r| node.with_ref(|n| r.amounts(n) == Amounts::Watching)));
     let started = if watched {
-        balance_read(c, job, |app, c, job, grid| {
+        balance_read(c, job, |app, c, job, grid, _| {
             // Spec 8.1: the tip of this read, not of the Connect.
             let tip = grid.as_ref().map(|g| Tip {
                 blocks: g.epochs.blocks,

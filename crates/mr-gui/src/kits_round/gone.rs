@@ -367,12 +367,18 @@ fn settle(app: &AppWindow, c: &Shared, node: &NodeView, looked: Looked<'_>) {
     match verdict {
         Moved::Store => do_move(app, c, &Move::Moved, Done::Nothing),
         Moved::Holds(lines) => with_page(c, |p| p.message = lines),
-        Moved::Unknown(why) => with_page(c, |p| p.message = vec![why]),
+        Moved::Unknown(why) => with_page(c, |p| p.message = why),
     }
 }
 
 /// The read of `look` ended; `None`: it failed.
-pub(super) fn looked(app: &AppWindow, c: &Shared, look: Look, read: Option<GridRead>) {
+pub(super) fn looked(
+    app: &AppWindow,
+    c: &Shared,
+    look: Look,
+    read: Option<GridRead>,
+    rest: Vec<String>,
+) {
     let node = node_view(&c.borrow());
     let held = {
         let mut ctl = c.borrow_mut();
@@ -390,16 +396,24 @@ pub(super) fn looked(app: &AppWindow, c: &Shared, look: Look, read: Option<GridR
             .ok()
             .zip(read.as_ref())
             .and_then(|(m, g)| gone::held_of(m, g));
-        // Spec 10.3: the amounts are at the node's tip.
-        if let (Some(tip), Some(held)) = (node.tip, held.as_ref()) {
-            page.coins = Some((tip, held.clone()));
-            page.gone_lines = None;
-        }
+        // Spec 10.3: the amounts are at the node's tip, and only of a complete read; an older
+        // read's amounts do not outlast a read that shows something else.
+        let amounts = page
+            .model
+            .as_ref()
+            .ok()
+            .zip(read.as_ref())
+            .and_then(|(m, g)| gone::amounts_of(m, g));
+        page.coins = node.tip.zip(amounts);
+        page.gone_lines = None;
         held
     };
     if look.moved {
         match &held {
-            Some(held) => settle(app, c, &node, Looked::Coins(held)),
+            Some(held) if read.as_ref().is_some_and(|g| g.complete) => {
+                settle(app, c, &node, Looked::Coins(held));
+            }
+            Some(held) => settle(app, c, &node, Looked::Incomplete(held, &rest)),
             None => settle(app, c, &node, Looked::Waits(&node.state)),
         }
     }

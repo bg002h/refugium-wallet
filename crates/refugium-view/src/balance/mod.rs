@@ -627,7 +627,16 @@ impl BalanceModel {
                     .collect(),
             });
         }
+        // A funded member with no place, or with the label of an earlier one, was passed over
+        // above.
+        let complete = c.difference == 0
+            && c.members.iter().enumerate().all(|(i, m)| {
+                (m.confirmed == 0 && m.unconfirmed == 0)
+                    || (grid_place(&m.label).is_some()
+                        && !c.members[..i].iter().any(|o| o.label == m.label))
+            });
         Some(crate::dashboard::grid::GridRead {
+            complete,
             refuges: c.refuges.clone(),
             wallets,
             epochs: c.epochs.clone(),
