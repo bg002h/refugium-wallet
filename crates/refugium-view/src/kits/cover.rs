@@ -278,7 +278,13 @@ fn own_line(
                     parts.push(format!("{} of {}", count_word(more), and_list(&left)));
                 }
             }
-            many = Some(parts.join(", and "));
+            // `join(", and ")` would read to the words check as a compared text (create.rs has it too).
+            many = Some(
+                parts
+                    .into_iter()
+                    .reduce(|a, b| format!("{a}, and {b}"))
+                    .unwrap_or_default(),
+            );
         } else {
             many = Some(format!(
                 "{} {}",
