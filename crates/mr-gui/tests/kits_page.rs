@@ -2800,6 +2800,30 @@ fn stands_under_the_page_button(w: &Win, line: &str) {
     assert_eq!(rows[button + 1].1, line, "{}", page(w));
 }
 
+/// P-B175: the line that a page was made is a result, not a warning.
+#[test]
+fn kits_page_made_line_is_no_warning() {
+    let (w, _sc) = fay_to_make("made-plain");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let line = words::KP_50.replace("<name>", "fay").replace(
+        "<every wallet, or every wallet of the person>",
+        "every wallet",
+    );
+    let kinds: Vec<i32> = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .filter(|r| r.text.as_str() == line)
+        .map(|r| r.kind)
+        .collect();
+    assert_eq!(kinds, [0], "{}", page(&w));
+}
+
 /// The press of the button that makes the page, which may stand below the window's end.
 fn press_make_page(w: &Win) {
     w.app.global::<KitsBridge>().invoke_press("page".into());

@@ -80,6 +80,8 @@ enum Done {
     /// The lines of `person`'s page written to its file: they stand under its button.
     PageMade {
         lines: Vec<String>,
+        /// The lines that report success: those are not drawn as warnings.
+        good: Vec<String>,
         person: String,
     },
     /// KP-32: the check file and its code are used up.
@@ -154,6 +156,8 @@ struct Page {
     box_said: Vec<String>,
     /// Under the button that makes the person's page: it was written, or why it was not.
     paged: Vec<String>,
+    /// The lines that report success: of `paged`, those not drawn as warnings.
+    paged_good: Vec<String>,
     /// KP-54 of the person shown, by name.
     unwritten: Option<(String, Vec<String>)>,
     /// KP-69 by person, for the list.
@@ -315,6 +319,7 @@ impl Page {
             boxq: None,
             box_said: Vec::new(),
             paged: Vec::new(),
+            paged_good: Vec::new(),
             unwritten: None,
             looks: BTreeMap::new(),
             gone_lines: None,
@@ -716,9 +721,10 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
-                                Done::PageMade { lines, .. } if here => {
+                                Done::PageMade { lines, good, .. } if here => {
                                     page.message.clear();
                                     page.say_paged(lines);
+                                    page.paged_good = good;
                                 }
                                 Done::PageMade { lines, .. } => page.message = lines,
                                 Done::Read(l, typed) => {
@@ -1447,7 +1453,11 @@ fn page_step(r: &mut Rows, page: &Page, name: &str) -> Option<usize> {
         .is_some_and(|(n, l)| n == name && l.is_empty());
     r.node_button(&button, "page", written && page.making.is_none());
     for line in &page.paged {
-        r.warn(line.clone());
+        if page.paged_good.contains(line) {
+            r.text(line.clone());
+        } else {
+            r.warn(line.clone());
+        }
     }
     let last_paged = (!page.paged.is_empty()).then(|| r.out.len() - 1);
     if page.making.is_some() {

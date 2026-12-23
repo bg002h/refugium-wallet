@@ -500,8 +500,9 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
             let mut lines = made.page.said.clone();
             lines.extend(made.page.make_again());
             let person = made.person.clone();
+            let good = made.page.said.clone();
             page.made = None;
-            Some((person, lines))
+            Some((person, lines, good))
         };
         // A person's page that was not written: said under its button too, behind the dialog.
         if followed.is_none()
@@ -515,7 +516,7 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
         }
         followed
     };
-    if let Some((person, lines)) = followed {
+    if let Some((person, lines, good)) = followed {
         match person {
             Some(name) => {
                 let i = {
@@ -527,6 +528,7 @@ pub(super) fn save(app: &AppWindow, c: &Shared, replace: bool) {
                 if let Some(person) = i {
                     let done = Done::PageMade {
                         lines,
+                        good,
                         person: name,
                     };
                     do_move(app, c, &Move::PageMade { person }, done);
