@@ -3229,7 +3229,7 @@ fn canvas_c3b_r5_block_is_one_amber_card_after_the_picture() {
         .expect("the sentence");
     assert_eq!(
         sentence.family.as_deref(),
-        Some("IBM Plex Mono"),
+        Some("Refugium Mono"),
         "in the monospace chip"
     );
 }

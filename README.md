@@ -31,11 +31,9 @@ to [CLAUDE.md](CLAUDE.md) (this repository's rules, gates and known hazards) and
 to the shared Refugium architecture guide.
 
 - UI spec (draft): [design/SPEC_ui_refugium_wallet.md](design/SPEC_ui_refugium_wallet.md)
-- Mockups (sample data): https://claude.ai/artifact/QxUR3e8JftLsjoyyL2pE74
 - Logo concept: [design/assets/refugium-logo-concept.png](design/assets/refugium-logo-concept.png)
 
-The intended product serves mainnet cold storage; the
-connected workflow currently supports Signet and Testnet4.
+The connected workflow supports Signet and Testnet4.
 
 The desktop opens on Signet. Choose **Open Testnet4 window** on Start or launch
 `mr-gui --network testnet4`. Each window uses its selected chain throughout
@@ -45,16 +43,16 @@ The default RPC port is 48332. The default cookie is in Core's
 `testnet4/.cookie` and Testnet4 settings and scan records live in the
 `testnet4` subdirectory of the application config folder.
 
-### Check custody before the first deposit
+### Check custody (test wallets)
 
 The creation summary shows how many signatures each spending path requires and which seats derive from root 1. Someone holding the root words and applicable passphrases can regenerate those children's keys. An independently held child passphrase changes who can sign. Rehearse both loss and recovery using the backups that each holder will actually keep.
 
-Compare the full registered policy and the receive address at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter root words, child words and private passphrases only in the offline sitting helper.
+Compare the full registered policy and the receive address at a recorded index on an independent signer. Keep the plan and hand-back private: their public keys, paths and labels link people to wallets. Enter test root words, test child words and test passphrases only in the offline sitting helper.
 
 ## Build, run and test (`mr-gui`)
 
 The workspace pins Rust 1.92.0 (`rust-toolchain.toml`) and Slint 1.18.1. It
-depends on `mr-codec` from the private mnemonic-refugium repo by git rev, fetched
+depends on `mr-codec` from the mnemonic-refugium repo by git rev, fetched
 through the git CLI (`.cargo/config.toml`), so your git credentials must reach it.
 On Linux the build links libfontconfig (Debian: `libfontconfig1-dev`).
 

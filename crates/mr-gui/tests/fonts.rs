@@ -13,8 +13,11 @@
 use crate::common;
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use common::{face_for, faces, needs_glyph, texts};
+use skrifa::FontRef;
+use skrifa::raw::TableProvider;
 
 #[test]
 fn every_text_is_drawn_from_its_own_face() {
@@ -58,14 +61,62 @@ fn every_text_is_drawn_from_its_own_face() {
     );
 }
 
+/// OFL clause 3: the app's IBM Plex files are modified versions, so no name of
+/// a font in `ui/fonts` may carry the reserved name "Plex": not the file's
+/// name, and no `name` table entry except copyright (0), trademark (7),
+/// description (10), licence (13) and licence URL (14), which state the origin.
+#[test]
+fn no_font_file_carries_a_reserved_name() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../mr-gui-ui/ui/fonts");
+    let mut failures = Vec::new();
+    let mut files = 0usize;
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_none_or(|x| x != "ttf") {
+            continue;
+        }
+        files += 1;
+        let file = p.file_name().unwrap().to_string_lossy().into_owned();
+        if file.to_ascii_lowercase().contains("plex") {
+            failures.push(format!("{file}: the file name"));
+        }
+        let data = std::fs::read(&p).unwrap();
+        let font = FontRef::new(&data).unwrap();
+        let names = font.name().unwrap();
+        for record in names.name_record() {
+            let id = record.name_id().to_u16();
+            if [0, 7, 10, 13, 14].contains(&id) {
+                continue;
+            }
+            let value: String = record
+                .string(names.string_data())
+                .unwrap()
+                .chars()
+                .collect();
+            if value.to_ascii_lowercase().contains("plex") {
+                failures.push(format!("{file}: name id {id} is {value:?}"));
+            }
+        }
+    }
+    assert!(files >= 7, "only {files} font files read");
+    assert!(
+        failures.is_empty(),
+        "a reserved font name (OFL clause 3):\n{}",
+        failures.join("\n")
+    );
+}
+
 /// The check itself: a character no shipped face has, and a family the app
 /// does not ship, are both caught.
 #[test]
 fn the_check_catches_a_missing_glyph_and_an_unknown_family() {
     let faces = faces();
-    let body = face_for(&faces, "IBM Plex Sans", 400).unwrap();
+    let body = face_for(&faces, "Refugium Sans", 400).unwrap();
     assert!(body.chars.contains(&'A'));
-    assert!(!body.chars.contains(&'\u{4E2D}'), "Plex Sans has no CJK");
+    assert!(
+        !body.chars.contains(&'\u{4E2D}'),
+        "Refugium Sans has no CJK"
+    );
     assert!(face_for(&faces, "DejaVu Sans", 400).is_none());
     // Cinzel is caps-and-small-caps display type: whatever it maps, the check
     // reads it from the face, not from an assumption.

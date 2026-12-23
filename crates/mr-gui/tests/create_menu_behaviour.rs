@@ -310,7 +310,7 @@ fn s4_editor_on_screen() {
         .expect("the info text item");
     assert_eq!(
         (info.family.as_deref(), info.size),
-        (Some("IBM Plex Sans"), Some(15.0)),
+        (Some("Refugium Sans"), Some(15.0)),
         "the info text is not in the body role"
     );
     let (iy, ry) = (

@@ -730,7 +730,7 @@ fn create_step1_cards_on_screen() {
                 failures.push(format!("the title's look: {t:?}"));
             }
             if ch.rect.0 < t.rect.0 + t.rect.2 - 0.5
-                || ch.family.as_deref() != Some("IBM Plex Sans")
+                || ch.family.as_deref() != Some("Refugium Sans")
                 || ch.size != Some(12.0)
                 || ch.weight != Some(600)
                 || ch.color != C_ON_FROST
@@ -1016,7 +1016,7 @@ fn create_step1_pills_on_screen() {
             match (reason, &group) {
                 (Some(r), Some(g))
                     if r.rect.1 >= g.rect.1 + g.rect.3
-                        && r.family.as_deref() == Some("IBM Plex Sans")
+                        && r.family.as_deref() == Some("Refugium Sans")
                         && r.size == Some(14.0) => {}
                 (r, _) => failures.push(format!("Manual's reason: {r:?}")),
             }
@@ -1195,7 +1195,7 @@ fn create_step3_page_on_screen() {
     // Owner's block: its line, its Path line, its field.
     match items.iter().find(|t| t.text == "Ann's seed · seed B · Ann") {
         Some(t)
-            if t.family.as_deref() == Some("IBM Plex Sans")
+            if t.family.as_deref() == Some("Refugium Sans")
                 && t.size == Some(15.0)
                 && t.weight == Some(600) => {}
         other => failures.push(format!("Owner's line: {other:?}")),
@@ -1206,13 +1206,13 @@ fn create_step3_page_on_screen() {
         .find(|t| t.text == "m/270028'/1'/0'" && t.input);
     match (label, path) {
         (Some(l), Some(p)) => {
-            if l.family.as_deref() != Some("IBM Plex Sans")
+            if l.family.as_deref() != Some("Refugium Sans")
                 || l.size != Some(14.0)
                 || l.color != slint::Color::from_rgb_u8(0xB7, 0xCB, 0xE4)
             {
                 failures.push(format!("\"Path:\" look: {l:?}"));
             }
-            if p.family.as_deref() != Some("IBM Plex Mono") || p.size != Some(14.0) {
+            if p.family.as_deref() != Some("Refugium Mono") || p.size != Some(14.0) {
                 failures.push(format!("the path's look: {p:?}"));
             }
             if (p.rect.0 - (l.rect.0 + l.rect.2) - 8.0).abs() > 0.5
@@ -1348,7 +1348,7 @@ fn plain_texts(app: &AppWindow, text: &str) -> Vec<common::TextItem> {
 
 /// Whether `t` is Plex Sans 14 px in `text-muted`.
 fn muted_14(t: &common::TextItem) -> bool {
-    t.family.as_deref() == Some("IBM Plex Sans") && t.size == Some(14.0) && t.color == C_MUTED
+    t.family.as_deref() == Some("Refugium Sans") && t.size == Some(14.0) && t.color == C_MUTED
 }
 
 /// The buttons labelled `label`.

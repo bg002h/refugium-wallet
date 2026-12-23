@@ -1,3 +1,6 @@
+The files RefugiumSans-*.ttf and RefugiumMono-*.ttf in this folder are modified
+from IBM Plex Sans and IBM Plex Mono and renamed.
+
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

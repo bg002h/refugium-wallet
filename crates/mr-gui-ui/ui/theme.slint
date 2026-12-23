@@ -4,11 +4,11 @@
 // beside them in fonts/.
 import "fonts/Cinzel-600.ttf";
 import "fonts/Cinzel-700.ttf";
-import "fonts/IBMPlexSans-400.ttf";
-import "fonts/IBMPlexSans-500.ttf";
-import "fonts/IBMPlexSans-600.ttf";
-import "fonts/IBMPlexMono-Regular.ttf";
-import "fonts/IBMPlexMono-Medium.ttf";
+import "fonts/RefugiumSans-400.ttf";
+import "fonts/RefugiumSans-500.ttf";
+import "fonts/RefugiumSans-600.ttf";
+import "fonts/RefugiumMono-Regular.ttf";
+import "fonts/RefugiumMono-Medium.ttf";
 
 import "fonts/LiberationSerif-Regular.ttf";
 import "fonts/LiberationSerif-Bold.ttf";
@@ -101,11 +101,11 @@ export global Theme {
     // --- UI §5.2 type ---
     // Display headings and every epoch numeral (no lowercase: small caps by design).
     out property <string> display: station-map || register || (cards && colors.light) ? "Liberation Serif"
-        : (guided || cards) ? "IBM Plex Sans" : "Cinzel";
+        : (guided || cards) ? "Refugium Sans" : "Cinzel";
     // Body.
-    out property <string> body: "IBM Plex Sans";
+    out property <string> body: "Refugium Sans";
     // Amounts, heights, addresses, plate strings.
-    out property <string> mono: "IBM Plex Mono";
+    out property <string> mono: "Refugium Mono";
     // Minimum sizes: 14 px body, 12 px tags.
     out property <length> body-size: 15px;
     out property <length> body-min: 14px;
