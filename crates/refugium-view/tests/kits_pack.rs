@@ -67,7 +67,7 @@ fn ready(m: &mut KitsModel, name: &str, seeds: &[(u8, char)]) -> usize {
 
 /// A word that gives the kit at once.
 fn given(m: &KitsModel, g: &Giving, typed: &str) -> Move {
-    match g.answer(&m, typed) {
+    match g.answer(m, typed) {
         Ok(Answered::Give(mv)) => mv,
         other => panic!("not given: {other:?}"),
     }
@@ -761,7 +761,7 @@ fn pouch(m: &mut KitsModel, person: usize) {
             _ => break,
         }
     }
-    let mv = p.finish(&m, "").unwrap();
+    let mv = p.finish(m, "").unwrap();
     do_move(m, mv);
 }
 

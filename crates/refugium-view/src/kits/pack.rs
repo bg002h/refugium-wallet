@@ -287,8 +287,8 @@ pub enum Answered {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Giving {
     person: usize,
-    /// The person's record at [Give it].
-    was: PersonState,
+    /// The person's record at [Give it], boxed to keep [`Answered`] small.
+    was: Box<PersonState>,
     name: String,
     text: String,
     expected: Expected,
@@ -317,7 +317,7 @@ impl Giving {
     /// `Err` is KP-68, the field guard's text, or that the kit changed since [Give it].
     pub fn answer(&self, now: &KitsModel, typed: &str) -> Result<Answered, String> {
         guard(typed)?;
-        if now.person_state(self.person) != Some(&self.was) {
+        if now.person_state(self.person) != Some(&*self.was) {
             return Err(words::KIT_CHANGED.to_owned());
         }
         let same = |n: &str| super::people::same_form(typed) == super::people::same_form(n);
@@ -587,7 +587,7 @@ impl KitsModel {
         };
         Some(Giving {
             person: i,
-            was: state.clone(),
+            was: Box::new(state.clone()),
             name: person.name.clone(),
             text: template.replace("<name>", &person.name),
             expected,
