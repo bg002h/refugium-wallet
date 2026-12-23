@@ -1111,12 +1111,12 @@ fn pqp_w12_leaving_start_is_no_input() {
 
 /// An approval written before the `owner_heir` mark is still prepared (FIX section 8).
 #[test]
-fn pqp_w10_an_unmarked_approval_is_still_prepared() {
+fn pqp_w21_an_unmarked_approval_is_still_prepared() {
     let (_, mut m) = pqp_variants()
         .into_iter()
         .find(|(v, _)| *v == "date")
         .unwrap();
-    let dir = Dir::new("pqp-w10");
+    let dir = Dir::new("pqp-w21");
     m.choose_sitting_folder(dir.path().to_path_buf());
     assert!(matches!(
         m.export_plan(&idle_node(), &RealApi),
@@ -1140,7 +1140,7 @@ fn pqp_w10_an_unmarked_approval_is_still_prepared() {
 
 /// An import keeps the desktop's own far-date answers (FIX W1).
 #[test]
-fn pqp_w11_an_import_keeps_the_answers() {
+fn pqp_w22_an_import_keeps_the_answers() {
     let tip = Tip {
         blocks: 301_234,
         mediantime: 1_700_000_000,
@@ -1164,7 +1164,7 @@ fn pqp_w11_an_import_keeps_the_answers() {
 
 /// A path's far-date answer never enters the approval, and an import keeps it.
 #[test]
-fn pqp_w12_path_answers_stay_on_the_desktop() {
+fn pqp_w23_path_answers_stay_on_the_desktop() {
     use refugium_view::create::menu::path::Field;
     let mut m = owner_heir(NOW);
     let second = m.add_refuge(Band::Everyday).unwrap();
