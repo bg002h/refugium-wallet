@@ -4116,6 +4116,32 @@ fn kits_page_of_an_incomplete_read_has_every_epoch() {
     );
 }
 
+/// P-B177: the watched read with a coin: the page takes the policy of the epoch that holds it.
+#[test]
+fn kits_page_of_a_watched_read_with_a_coin() {
+    let watched = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = watched[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, html) = watched_page_holding("watched-coin", &unspent, "0.00100000");
+    let wallets = support::model_of(&fay_answered()).wallets().len();
+    let mut held = vec![std::collections::BTreeSet::new(); wallets];
+    held[0].insert(0);
+    let with_the_coin = page_by_hand(Some(held), "watched-coin-by-hand");
+    let without = page_by_hand(Some(Vec::new()), "watched-coin-without");
+    assert!(
+        with_the_coin != without,
+        "the row cannot tell the two apart"
+    );
+    assert!(
+        html == with_the_coin,
+        "not the coin's epoch, see {}",
+        w.dir.display()
+    );
+}
+
 /// The page fay's person page makes by hand at the watched tests' later tip.
 fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) -> String {
     let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
@@ -4148,6 +4174,15 @@ fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) 
 /// Fay's page saved in the window of a watched setup: opened at block 324,700, pressed when the
 /// read says block 1,250,000, no coin and Core's `trusted`.
 fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
+    watched_page_holding(name, "[]", trusted_at_the_press)
+}
+
+/// [`watched_page`] with what `listunspent` answers at the press.
+fn watched_page_holding(
+    name: &str,
+    at_the_press: &str,
+    trusted_at_the_press: &str,
+) -> (Win, String) {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4168,10 +4203,10 @@ fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
             "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
     );
     // The Balance read of the opening.
-    let balance = |blocks: u64, trusted: &str| {
+    let balance = |blocks: u64, unspent: &str, trusted: &str| {
         sc.reply(Method::GetBlockchainInfo, chain(blocks));
         sc.reply(Method::GetWalletInfo, usable.clone());
-        sc.reply_text(Method::ListUnspent, "[]");
+        sc.reply_text(Method::ListUnspent, unspent);
         sc.reply_text(
             Method::GetBalances,
             &format!(
@@ -4179,14 +4214,14 @@ fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
             ),
         );
     };
-    balance(324_700, "0.00000000");
+    balance(324_700, "[]", "0.00000000");
     let w = kits_page_on(name, fay_answered(), &sc);
     settle(&w.app);
     open_person(&w, "fay");
     wait(&w, "the page's button", |w| row(w, "page").enabled);
     sc.clear();
     // Months later, at the press.
-    balance(1_250_000, trusted_at_the_press);
+    balance(1_250_000, at_the_press, trusted_at_the_press);
     press_make_page(&w);
     wait(&w, "the save dialog", dialog);
     let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
