@@ -8,6 +8,7 @@ import { Modal } from "modal.slint";
 
 // A guarded field that takes the row's value when Rust changes it, and the cursor when asked.
 component KitsField inherits GuardedField {
+    wrap-label: true;
     in property <string> value;
     in property <bool> want-focus;
     in property <bool> want-select;

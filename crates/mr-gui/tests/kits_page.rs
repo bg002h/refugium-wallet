@@ -2793,6 +2793,22 @@ fn kits_pack_drops_on_a_move() {
 }
 
 #[test]
+fn kits_pack_prompt_is_not_cut() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-width", records);
+    w.app
+        .window()
+        .set_size(slint::LogicalSize::new(1240.0, 40000.0));
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    press_row(&w, "pack-yes");
+    let e = field(&w, &field_label(&w, "bag"));
+    let right = e.absolute_position().x + e.size().width;
+    assert!(right <= 1240.0, "the field ends at {right}\n{}", page(&w));
+}
+
+#[test]
 fn kits_give_needs_the_word() {
     let records = packed(
         ready(support::family_setup(), "fay", &[(1, 'E')]),
