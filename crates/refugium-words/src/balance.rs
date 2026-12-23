@@ -162,6 +162,6 @@ pub fn wait_2(wait: impl std::fmt::Display) -> String {
 }
 pub const OR_EMERGENCY_KEYS: &str = " or emergency keys";
 /// A path whose number of keys needed is not known (RW362-W1).
-pub fn keys_2(n: usize) -> String {
+pub fn keys_2(n: impl std::fmt::Display) -> String {
     format!("{n} keys")
 }
