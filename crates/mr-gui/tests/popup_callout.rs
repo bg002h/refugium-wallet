@@ -87,11 +87,7 @@ fn node(app: &AppWindow, type_name: &str) -> (f32, f32, f32, f32) {
 type Area = (f32, f32, f32, f32);
 
 /// Hover the cell named `name`; the frame and the card's and the cell's boxes.
-fn hover(
-    app: &AppWindow,
-    window: &Rc<MinimalSoftwareWindow>,
-    name: &str,
-) -> (Frame, Area, Area) {
+fn hover(app: &AppWindow, window: &Rc<MinimalSoftwareWindow>, name: &str) -> (Frame, Area, Area) {
     let cell = common::dump(app)
         .into_iter()
         .find(|n| n.type_name == "GridCell" && n.label == name)
