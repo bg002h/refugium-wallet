@@ -137,6 +137,9 @@ struct Page {
     flow: Option<pack::Flow>,
     /// What is typed in the flow's field, and the line under it.
     entry: String,
+    /// When the last [Yes] or [No] of the packing was pressed: the next question's buttons stand
+    /// in the same place.
+    answered: Option<std::time::Instant>,
     note: String,
     /// The press of [Make ... page] that is being worked on.
     making: Option<u64>,
@@ -296,6 +299,7 @@ impl Page {
             several,
             flow: None,
             entry: String::new(),
+            answered: None,
             note: String::new(),
             making: None,
             made: None,
@@ -313,6 +317,7 @@ impl Page {
         self.flow = None;
         self.entry.zeroize();
         self.note.clear();
+        self.answered = None;
         self.making = None;
         self.made = None;
         self.boxq = None;
@@ -488,6 +493,7 @@ fn node_changed() {
             Some(p) if p.node_seen.as_ref() != Some(&seen) => {
                 p.node_seen = Some(seen);
                 p.unwritten = None;
+                p.looks.clear();
                 true
             }
             _ => false,
@@ -923,6 +929,7 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
 /// once and kept until the records or the node change.
 fn fill_caches(c: &Shared) {
     let mut ctl = c.borrow_mut();
+    let mut seams = seams(&ctl);
     let (state, tip) = ctl
         .node
         .with_ref(|n| (n.state().name().to_owned(), n.session_tip()));
@@ -949,7 +956,23 @@ fn fill_caches(c: &Shared) {
             page.unwritten = Some((name, lines));
         }
         None => {
-            for i in 0..model.people().len() {
+            let people = model.people().len();
+            if (0..people).all(|i| page.looks.contains_key(&i)) {
+                return;
+            }
+            // Spec 9.3: with a synced node a path whose block or date has come counts too.
+            let synced = (state == "Synced" && tip.is_some())
+                .then(|| {
+                    seams.node = NodeView {
+                        state,
+                        tip,
+                        coins: None,
+                    };
+                    KitsModel::open(&page.records, seams, None, page.several).ok()
+                })
+                .flatten();
+            let model = synced.as_ref().unwrap_or(model);
+            for i in 0..people {
                 page.looks
                     .entry(i)
                     .or_insert_with(|| model.yearly_look(&page.records, i));
@@ -1278,6 +1301,10 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
         if let Some(text) = model.old_bag_cards_row(i) {
             r.text(text);
         }
+        // Spec 5.6: a given kit's page is made again.
+        if now == State::Given && !model.kit_seeds(i).is_empty() {
+            page_step(r, page, &name);
+        }
         pack::packed_buttons(r, model, i);
         return;
     }
@@ -1316,20 +1343,7 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     if let Some(text) = model.old_bag_cards_row(i) {
         r.text(text);
     }
-    r.head(words::STEP_PAGE);
-    let button = words::MAKE_PAGE.replace("<name>", &name);
-    let written = page
-        .unwritten
-        .as_ref()
-        .is_some_and(|(n, l)| *n == name && l.is_empty());
-    r.node_button(&button, "page", written && page.making.is_none());
-    for line in &page.paged {
-        r.warn(line.clone());
-    }
-    let last_paged = (!page.paged.is_empty()).then(|| r.out.len() - 1);
-    if page.making.is_some() {
-        r.text(refugium_view::mr_panel::WORKING);
-    }
+    let last_paged = page_step(r, page, &name);
     r.head(words::STEP_PACK);
     pack::pack_step(r, model, i, &name);
     if page.focus.as_deref() == Some(PAGED) && last_paged.is_some() {
@@ -1340,6 +1354,25 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
             row.focus = true;
         }
     }
+}
+
+/// Step 5: the page's button, then what came of the last press; the row of its last line.
+fn page_step(r: &mut Rows, page: &Page, name: &str) -> Option<usize> {
+    r.head(words::STEP_PAGE);
+    let button = words::MAKE_PAGE.replace("<name>", name);
+    let written = page
+        .unwritten
+        .as_ref()
+        .is_some_and(|(n, l)| n == name && l.is_empty());
+    r.node_button(&button, "page", written && page.making.is_none());
+    for line in &page.paged {
+        r.warn(line.clone());
+    }
+    let last_paged = (!page.paged.is_empty()).then(|| r.out.len() - 1);
+    if page.making.is_some() {
+        r.text(refugium_view::mr_panel::WORKING);
+    }
+    last_paged
 }
 
 fn sealed_text(kit: &[Seed], name: &str) -> String {

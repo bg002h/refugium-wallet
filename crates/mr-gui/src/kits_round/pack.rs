@@ -2,6 +2,8 @@
 //! refugium-view's `kits::pack`; this file shows a screen and hands back what was pressed.
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+use std::time::{Duration, Instant};
+
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen};
@@ -11,6 +13,10 @@ use zeroize::Zeroize;
 use super::{Ask, Done, Page, Rows, cut, do_move, with_page, words, writable};
 use crate::create_round::Shared;
 use crate::ui::AppWindow;
+
+/// A second press inside this time answers nothing: the second click of a double click, or a held
+/// Enter, would answer the next question before it is read.
+const PRESS_GAP: Duration = Duration::from_millis(600);
 
 /// The open question flow: a kit being packed or given.
 pub(super) enum Flow {
@@ -118,6 +124,10 @@ pub(super) fn press(app: &AppWindow, c: &Shared, verb: &str, index: Option<usize
             p.drop_steps();
         }),
         "pack-yes" | "pack-no" => with_page(c, |p| {
+            let last = p.answered.replace(Instant::now());
+            if last.is_some_and(|t| t.elapsed() < PRESS_GAP) {
+                return;
+            }
             if let Some(Flow::Pack(packing)) = p.flow.as_mut() {
                 packing.answer(verb == "pack-yes");
                 p.entry.zeroize();
@@ -233,6 +243,7 @@ pub(super) fn entered(app: &AppWindow, c: &Shared, id: &str) {
                     Ok(()) => {
                         page.entry.zeroize();
                         page.note.clear();
+                        page.answered = None;
                     }
                     Err(t) => page.note = t,
                 }

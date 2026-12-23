@@ -165,9 +165,11 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
                                     h.with_model(|r| node.with_ref(|n| model.grid_read(r, n)))
                                 });
                                 node.changed();
-                                let tip = grid
-                                    .as_ref()
-                                    .and_then(|_| node.with_ref(|n| n.session_tip()));
+                                // Spec 8.1: the tip of this read, not of the Connect.
+                                let tip = grid.as_ref().map(|g| Tip {
+                                    blocks: g.epochs.blocks,
+                                    mediantime: g.epochs.mediantime,
+                                });
                                 let coins = grid.map(|g| {
                                     let set = g.set_id;
                                     (
