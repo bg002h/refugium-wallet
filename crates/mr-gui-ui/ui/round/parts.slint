@@ -107,6 +107,7 @@ export component SelectableText {
     // The wrapped text's height at the width it has now (a layout's own estimate is unwrapped).
     out property <length> text-height: input.preferred-height;
     changed text => { input.text = root.text; }
+    public function take-focus() { input.focus(); }
     VerticalLayout {
         input := TextInput {
             text: root.text;
@@ -425,6 +426,8 @@ export component GuardedField inherits VerticalLayout {
     in property <bool> public-record: false;
     // False in a dialog: the page under it is not scrolled to its field.
     in property <bool> in-page: true;
+    // A label that is a whole instruction wraps (the Kits page); others are one line.
+    in property <bool> wrap-label: false;
     in-out property <string> text;
     out property <string> message;
     // After a seed refusal the field stays refused until Enter or focus
@@ -443,6 +446,7 @@ export component GuardedField inherits VerticalLayout {
     callback accepted();
     // The field lost the keyboard focus.
     callback left();
+    public function select-all() { input.select-all(); }
     forward-focus: input;
     spacing: Theme.sp-6;
     Text {
@@ -450,6 +454,7 @@ export component GuardedField inherits VerticalLayout {
         font-family: Theme.body;
         font-size: Theme.body-min;
         color: Theme.text-muted;
+        wrap: root.wrap-label ? word-wrap : no-wrap;
         accessible-role: none;
     }
     frame := Rectangle {

@@ -159,6 +159,11 @@ fn window(name: &str, records: Vec<Record>) -> Win {
 
 /// [`window`]; `two`: the file holds a second item.
 fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
+    window_with(name, records, two, script())
+}
+
+/// [`window_of`] on the node `sc`.
+fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) -> Win {
     init();
     let dir = support::scratch(name);
     let ops = support::ops();
@@ -174,7 +179,7 @@ fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
     let installed = shell::install_round(
         &app,
         fixtures::profiles(),
-        Box::new(script().factory()),
+        Box::new(sc.factory()),
         Rc::new(InstantClock::new()),
     );
     installed.create.set_services(svc);
@@ -447,6 +452,168 @@ fn kits_field_refuses_seed() {
     refuses(&w, &field_label(&w, "arranged"));
 }
 
+// The texts of spec 9 (`words/kits_care.rs`): every constant has a row here.
+const CARE_TEXTS: &[(&str, &str)] = &[
+    (
+        care::KP_57,
+        "Plate <k> has not been checked. Everything in a kit must be right before you close it.",
+    ),
+    (
+        care::KP_57_CARD,
+        "Card <k> has not been checked. Everything in a kit must be right before you close it.",
+    ),
+    (
+        care::KP_57_PAGE,
+        "<name>'s page must be made before you pack.",
+    ),
+    (
+        care::KP_57_PASSPHRASE,
+        "You have not said yet how <name> will get the passphrase.",
+    ),
+    (
+        care::KIT_CHANGED,
+        "This kit has changed since you started. Start again.",
+    ),
+    (
+        care::KP_59_OTHER,
+        "That is <name>'s plate of SEED <L2>. The plate of SEED <L> is needed now.",
+    ),
+    (
+        care::KP_59_OTHER_LETTERS,
+        "SEED <L2> is the title of another plate of <name>. The plate of SEED <L> is needed now.",
+    ),
+    (
+        care::KP_58,
+        "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the steel and type it. If you cannot find it, choose the button. [I cannot find it]",
+    ),
+    (
+        care::KP_58_PAPER,
+        "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the paper and type it. If you cannot find it, choose the button. [I cannot find it]",
+    ),
+    (
+        care::KP_58A,
+        "<other>'s seed plate has the same title. Did this one come out of the envelope marked <NAME>, SECRET? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_58B,
+        "Do not pack it. On the offline computer run the kit sitting for <name> again, choose have, and type this plate as the second copy.",
+    ),
+    (
+        care::KP_59,
+        "That is not <name>'s seed plate. It should say SEED <L>: DEVICE.",
+    ),
+    (
+        care::KP_58C,
+        "<name> has two different seeds with the title SEED <L>. Are both plates in front of you, and are their words different? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_60,
+        "Look in your backup box. Is a SEED <L> plate still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60A,
+        "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
+    ),
+    (
+        care::KP_61,
+        "Put it back in your backup box. <name>'s kit needs a second plate.",
+    ),
+    (
+        care::KP_61_SEVERAL,
+        "Put them back in your backup box. <name>'s kit needs a second plate of <seeds>.",
+    ),
+    (
+        care::KP_62,
+        "Put the plates, the cards and the page in a pouch. Outside, write only <NAME>. Pack one kit, close it, then start the next.",
+    ),
+    (
+        care::KP_62_STICK,
+        "Put the plates, the cards, the page and a USB stick that holds a copy of Refugium Wallet in a pouch. Outside, write only <NAME>. Pack one kit, close it, then start the next.",
+    ),
+    (care::KP_62_OWN, "Keep it in another place than your box."),
+    (
+        care::KP_62A,
+        "Put every plate, every card and the page in one sealed bag, with a USB stick that holds a copy of Refugium Wallet. Outside, write only: <NAME>. Kit of <day>. Sealed by <owner>. If you find it open, tell <owner>. Type the number printed on the bag, or none:",
+    ),
+    (
+        care::KP_62B,
+        "Put the seed plate in its own envelope and keep it apart from the cards and the page: somebody who has both can try out passphrases.",
+    ),
+    (
+        care::KP_62C,
+        "Do not open the bag. Put the second seed plate, the page and a USB stick that holds a copy of Refugium Wallet in one envelope marked <NAME>, SECRET, and keep it with the bag. Type the number printed on the bag, or none:",
+    ),
+    (
+        care::OLD_BAG_CARDS,
+        "cards: sealed in the first sitting, not looked at since",
+    ),
+    (
+        care::KP_63,
+        "Tell <name> that you keep a plate of SEED <L> too. It is not on the page, so that a thief does not learn it.",
+    ),
+    (
+        care::KP_64,
+        "Give it to <name> in person. Before <name> leaves, let <name> open it and read you the title of plate <n>. Type it:",
+    ),
+    (
+        care::KP_64A,
+        "<other>'s seed plate has the same title. Let <name> read you whose kit the first line of the page names. Type that name:",
+    ),
+    (
+        care::KP_65,
+        "Read the name and the bag number back to each other. Do not open it. Type the bag number <name> reads to you:",
+    ),
+    (
+        care::KP_65A,
+        "Read the name on the bag back to each other. Do not open it. Type the name:",
+    ),
+    (
+        care::KP_66,
+        "The seal must be broken for this. The kit then needs a new bag. [Unpack] [Cancel]",
+    ),
+    (
+        care::KP_90,
+        "Is SEED <L> (<name>), or the root plate it grows from, in this box? [Its own plate] [Its root plate] [No]",
+    ),
+    (
+        care::KP_90A,
+        "Is the card with <name>'s key in this box? [Yes] [No]",
+    ),
+    (care::KP_67, "<name> holds this kit since <day>."),
+    (
+        care::KP_68,
+        "That is not what is on this kit. Is this the right bag? Do not give it yet.",
+    ),
+    (
+        care::KP_69,
+        "Look at <name>'s seal. [It is closed] [It is open or gone]",
+    ),
+    (
+        care::KP_69A,
+        "Does <name> still have the kit? [Yes, it is there] [No, it is gone]",
+    ),
+    (
+        care::KP_69_REST_SHORT,
+        "<name> can spend from <w> alone when money has rested there for less than a day. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_REST,
+        "<name> can spend from <w> alone when money has rested there for <d1> days. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_REST_DAYS,
+        "<name> can spend from <w> alone when money has rested there for about <D> days. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_MORE,
+        "<w> needs more than one person to sign: ask each of <names of the people in such a path> whether they still can.",
+    ),
+    (
+        care::KP_69_MORE_ONE,
+        "<w> needs more than one person to sign: ask <name> whether they still can.",
+    ),
+];
+
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
 const SPEC_TEXTS: &[(&str, &str)] = &[
     // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
@@ -487,6 +654,7 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::BUTTON_LOOK, "Look at it"),
     (words::BUTTON_GIVE, "Give it"),
     (words::BUTTON_PACK, "Pack it"),
+    (words::BUTTON_POUCH_CLOSED, "The pouch is closed"),
     (words::BUTTON_CONTINUE, "Continue"),
     (words::BUTTON_START, "Start"),
     // Spec 5.2 and 6.
@@ -508,6 +676,8 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::PRINT, "Print <name>'s cards and keys instead"),
     (words::STEEL, "Cut <name>'s cards on steel instead"),
     (words::MAKE_PAGE, "Make <name>'s page"),
+    (words::MAKE_BOX_PAGE, "Make the page for my box"),
+    (words::UNPACK, "Unpack"),
     (words::WHOLE_LINE, "Check a whole line"),
     (words::UNTICK, "Take the tick off"),
     (words::CARD_WALLET, "the wallet card"),
@@ -760,6 +930,22 @@ fn kits_texts() {
         .filter(|n| !table.contains(&format!("words::{n},")))
         .collect();
     assert!(unnamed.is_empty(), "no table row names {unnamed:?}");
+    let source = include_str!("../../refugium-words/src/kits_care.rs");
+    let table = include_str!("kits_page.rs")
+        .split_once("const CARE_TEXTS")
+        .and_then(|(_, rest)| rest.split_once("\n];"))
+        .unwrap()
+        .0;
+    let unnamed: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.strip_prefix("pub const "))
+        .map(|l| l.split_once(':').unwrap().0)
+        .filter(|n| !table.contains(&format!("care::{n},")))
+        .collect();
+    assert!(unnamed.is_empty(), "no care row names {unnamed:?}");
+    for (i, (ours, spec)) in CARE_TEXTS.iter().enumerate() {
+        assert_eq!(ours, spec, "care row {i}");
+    }
     for (i, (ours, spec)) in SPEC_TEXTS.iter().enumerate() {
         // KP-20 and KP-22 are compared after their command is filled.
         let command = if *ours == words::KP_20 {
@@ -2186,6 +2372,923 @@ fn kits_continue_stores_no_keep() {
     assert_eq!(m.record().keep, Some(Keep::Later));
 }
 
+// ---- PR5: the page, pack, give and the yearly look -------------------------
+
+use refugium_node::node::Tip;
+use refugium_view::app::kits_care_words as care;
+use refugium_view::kits::NodeView;
+use refugium_view::kits::record::{GivenWord, Pack, SeedEntry};
+use refugium_view::kits::states::State;
+
+/// `getblockchaininfo` of a synced signet node at `blocks`.
+fn chain(blocks: u64) -> serde_json::Value {
+    let now = now();
+    json!({
+        "chain": "signet", "blocks": blocks, "headers": blocks, "time": now,
+        "mediantime": now - 600, "initialblockdownload": false, "pruned": false,
+    })
+}
+
+/// The Kits page over `records` on the node `sc`.
+fn kits_page_on(name: &str, records: Vec<Record>, sc: &ScriptedCore) -> Win {
+    let w = window_with(name, records, false, sc.clone());
+    // Without a node the program starts on another page than the one with the file.
+    w.app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    settle(&w.app);
+    open_file(&w);
+    plates_page(&w);
+    press(&w, "Kits");
+    settle(&w.app);
+    w
+}
+
+/// Pumps until `cond` holds of the page.
+fn wait(w: &Win, what: &str, cond: impl Fn(&Win) -> bool) {
+    let until = Instant::now() + Duration::from_secs(60);
+    while !cond(w) {
+        settle(&w.app);
+        assert!(Instant::now() < until, "timed out: {what}\n{}", page(w));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn dialog(w: &Win) -> bool {
+    by_role(
+        w,
+        AccessibleRole::TextInput,
+        refugium_view::create::SAVE_FIELD_LABEL,
+    )
+    .is_some()
+}
+
+fn dialog_path(w: &Win) -> String {
+    value(w, refugium_view::create::SAVE_FIELD_LABEL)
+}
+
+/// Save the page shown by the save dialog into the test's folder; the file's path.
+fn save_page(w: &Win) -> PathBuf {
+    let name = PathBuf::from(dialog_path(w));
+    let path = w.dir.join(name.file_name().unwrap());
+    type_in(
+        w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &path.display().to_string(),
+    );
+    press(w, "Save");
+    path
+}
+
+fn no_squares(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(at) = rest.find("<svg") {
+        out.push_str(&rest[..at]);
+        rest = &rest[rest[at..].find("</svg>").map_or(rest.len(), |e| at + e + 6)..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The page the view makes of `name`'s kit at `tip`, without its squares.
+fn view_page(records: &[Record], name: &str, blocks: u64, mediantime: u64) -> String {
+    let node = NodeView {
+        state: "Synced".into(),
+        tip: Some(Tip { blocks, mediantime }),
+        coins: None,
+    };
+    let mut seams = support::seams();
+    seams.node = node.clone();
+    let m = KitsModel::open(records, seams, None, false).unwrap();
+    let press = refugium_view::kits::page::Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let p =
+        refugium_view::kits::page::make_page(records, &m, support::who(&m, name), &press, &|_| {
+            Some("<svg></svg>".into())
+        })
+        .unwrap();
+    let dir = support::scratch(&format!("view-page-{name}-{blocks}"));
+    no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
+}
+
+fn reads(sc: &ScriptedCore) -> usize {
+    sc.calls()
+        .iter()
+        .filter(|m| **m == Method::GetBlockchainInfo)
+        .count()
+}
+
+/// The records `mr mint` printed for one of the shared-path variants (public test seeds).
+fn minted(output: &str) -> Vec<Record> {
+    let card: Vec<String> = output
+        .lines()
+        .skip_while(|l| !(*l == "card:" || l.starts_with("card (") && l.ends_with("chunks):")))
+        .skip(1)
+        .take_while(|l| l.trim_start().starts_with("mr1"))
+        .map(|l| l.trim().to_owned())
+        .collect();
+    let digest = output
+        .lines()
+        .find_map(|l| l.strip_prefix("card digest: "))
+        .expect("a digest");
+    let keys: Vec<String> = output
+        .lines()
+        .find_map(|l| l.split_once("): --keys \""))
+        .map(|(_, rest)| {
+            rest.trim_end_matches('"')
+                .split("\" \"")
+                .map(str::to_owned)
+                .collect()
+        })
+        .expect("key records");
+    let mut checks: Vec<String> = Vec::new();
+    for part in output.split("--seat-check ").skip(1) {
+        let value: String = part.chars().take_while(|c| !"` )".contains(*c)).collect();
+        if value.contains(":@") && value.contains("=sc:") && !checks.contains(&value) {
+            checks.push(value);
+        }
+    }
+    let plates = mr_codec::api::record_plates(card.clone(), keys, mr_codec::Network::Signet)
+        .expect("plates");
+    let mut records = vec![
+        support::record(support::CARD_TEXT, card.join("\n")),
+        support::record(support::CARD_DIGEST, digest.to_owned()),
+    ];
+    records.extend(
+        plates
+            .into_iter()
+            .map(|p| support::record(support::PLATE, p)),
+    );
+    records.extend(
+        checks
+            .into_iter()
+            .map(|c| support::record(support::SEAT_CHECK, c)),
+    );
+    records.push(support::record(support::KIT_NOTES, output.to_owned()));
+    records
+}
+
+#[test]
+fn kits_make_page_needs_node() {
+    // No synced node: the button is off with KP-55 beside it, and nothing is written.
+    let sc = ScriptedCore::new();
+    let w = kits_page_on("make-tip", fay_answered(), &sc);
+    open_person(&w, "fay");
+    assert!(!row(&w, "page").enabled, "{}", page(&w));
+    let kp55 = words::KP_55.replace("<state>", "Node not reachable");
+    assert!(warns(&w, &kp55), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+
+    // The node answers: the page is drawn again, with the button on.
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    assert!(!warns(&w, "waits for a synced node"), "{}", page(&w));
+    // The tip of one read made at the press, not the one of the connect.
+    sc.clear();
+    let tip = chain(331_300);
+    sc.reply(Method::GetBlockchainInfo, tip.clone());
+    let before = reads(&sc);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    assert_eq!(reads(&sc), before + 1, "{:?}", sc.calls());
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let named = format!("refugium-kit-page-fay-1-{}.html", &set[..8]);
+    assert!(dialog_path(&w).ends_with(&named), "{}", dialog_path(&w));
+    let path = save_page(&w);
+    assert_eq!(written(&w), [named]);
+    let html = no_squares(&std::fs::read_to_string(&path).unwrap());
+    let mediantime = tip["mediantime"].as_u64().unwrap();
+    assert_eq!(html, view_page(&fay_answered(), "fay", 331_300, mediantime));
+    assert_ne!(html, view_page(&fay_answered(), "fay", 324_700, mediantime));
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert!(fay.page.is_some(), "the move follows the written file");
+    drop(w);
+
+    // An unwritten path: KP-54 from the first opening, and the button off.
+    let records = minted(include_str!(
+        "../../refugium-view/tests/goldens/kits/v4.create.txt"
+    ));
+    let w = kits_page_on("make-unwritten", records, &script());
+    let names: Vec<String> = support::model_of(&minted(include_str!(
+        "../../refugium-view/tests/goldens/kits/v4.create.txt"
+    )))
+    .people()
+    .iter()
+    .map(|p| p.name.clone())
+    .collect();
+    let name = names.iter().find(|n| *n == "Fay").unwrap();
+    open_person(&w, name);
+    assert!(warns(&w, "The page cannot be made yet."), "{}", page(&w));
+    while let Some(id) = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.id.starts_with("box:") && !r.marked)
+        .map(|r| r.id.to_string())
+    {
+        press_row(&w, &id);
+    }
+    if has_row(&w, "unsealed") {
+        press_row(&w, "unsealed");
+    }
+    assert!(!row(&w, "page").enabled, "{}", page(&w));
+}
+
+/// The family with Bob holding two seeds (seats 2 and 6, SEED F and SEED B).
+fn two_seeds() -> Vec<Record> {
+    let kits: &[(&str, &str, &[char])] = &[
+        ("alice", "creator", &['O']),
+        ("fay", "heir", &['E']),
+        ("bob", "co-signer", &['F', 'B']),
+        ("cara", "co-signer", &['C']),
+        ("dan", "co-signer", &['J']),
+        ("eve", "co-signer", &['L']),
+        ("hal", "heir", &['H']),
+    ];
+    let mut r = support::setup();
+    r.push(support::record(support::KIT_NOTES, support::notes(kits)));
+    r
+}
+
+fn entry(seat: u8, letter: char) -> SeedEntry {
+    SeedEntry {
+        letter: letter.to_string(),
+        seat,
+        copy: "steel".into(),
+        from: "plate".into(),
+        passphrase: false,
+        seedhammer: "erased".into(),
+        code: "AF6E-5FA4".into(),
+        read: "2026-12-21".into(),
+        request: "r".into(),
+    }
+}
+
+/// `name` ready to pack: every answer given, each seed checked, every code ticked, the page made.
+fn ready(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
+    records_after(checked(base, name, seeds), |m| {
+        let person = support::who(m, name);
+        support::do_move(m, Move::PageMade { person });
+    })
+}
+
+/// `name` with all of [`ready`] but the page.
+fn checked(base: Vec<Record>, name: &str, seeds: &[(u8, char)]) -> Vec<Record> {
+    records_after(base, |m| {
+        let person = support::who(m, name);
+        for &(seat, _) in seeds {
+            support::do_move(m, Move::InBox { person, seat });
+        }
+        if m.asks_oldbag(person) {
+            support::do_move(
+                m,
+                Move::OldBag {
+                    person,
+                    sealed: false,
+                },
+            );
+        }
+        for &(seat, letter) in seeds {
+            support::do_move(
+                m,
+                Move::CheckRead {
+                    person,
+                    entry: entry(seat, letter),
+                },
+            );
+        }
+        for code in 0..m.person_state(person).unwrap().ticks.len() {
+            support::do_move(m, Move::Tick { person, code });
+        }
+    })
+}
+
+/// Fay's page about to be made, in a window of 1240x640 over a synced node.
+fn fay_to_make(name: &str) -> (Win, ScriptedCore) {
+    let sc = ScriptedCore::new();
+    let records = checked(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page_on(name, records, &sc);
+    w.app
+        .window()
+        .set_size(slint::LogicalSize::new(1240.0, 640.0));
+    open_person(&w, "fay");
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    (w, sc)
+}
+
+/// The element of the role and label is whole inside the 640 px window.
+fn whole(w: &Win, role: AccessibleRole, label: &str) {
+    let e = by_role(w, role, label).unwrap_or_else(|| panic!("no {label:?}\n{}", page(w)));
+    let top = e.absolute_position().y;
+    let bottom = top + e.size().height;
+    assert!(
+        top >= 0.0 && bottom <= 640.0,
+        "{label:?} stands at {top}..{bottom}\n{}",
+        page(w)
+    );
+}
+
+/// `line` is the row directly under the button that makes the page.
+fn stands_under_the_page_button(w: &Win, line: &str) {
+    let rows = rows_in_order(w);
+    let button = rows.iter().position(|(id, _)| id == "page").unwrap();
+    assert_eq!(rows[button + 1].1, line, "{}", page(w));
+}
+
+/// The press of the button that makes the page, which may stand below the window's end.
+fn press_make_page(w: &Win) {
+    w.app.global::<KitsBridge>().invoke_press("page".into());
+    settle(&w.app);
+}
+
+#[test]
+fn kits_page_made_line_stands_at_its_button() {
+    let (w, _sc) = fay_to_make("made-line");
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let line = words::KP_50.replace("<name>", "fay").replace(
+        "<every wallet, or every wallet of the person>",
+        "every wallet",
+    );
+    stands_under_the_page_button(&w, &line);
+    whole(&w, AccessibleRole::Text, &line);
+    whole(&w, AccessibleRole::Button, words::BUTTON_PACK);
+}
+
+#[test]
+fn kits_page_refusal_stands_at_its_button() {
+    let failed = "The page could not be made. Nothing was saved. Close the Refugium, open it \
+                  again and try once more.";
+    let (w, sc) = fay_to_make("refused-line");
+    sc.clear();
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::Rpc {
+            code: -1,
+            message: "refused".to_owned(),
+        },
+    );
+    press_make_page(&w);
+    wait(&w, "the read's answer", |w| warns(w, failed));
+    settle(&w.app);
+    stands_under_the_page_button(&w, failed);
+    whole(&w, AccessibleRole::Text, failed);
+
+    // A file that cannot be written: said in the dialog, and at the button after Go back.
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    assert!(!warns(&w, failed), "{}", page(&w));
+    save_as(&w, &w.dir.join("no-such-folder").join("page.html"));
+    let said = w.app.global::<KitsBridge>().get_save_message().to_string();
+    assert!(!said.is_empty());
+    press(&w, "Go back");
+    settle(&w.app);
+    stands_under_the_page_button(&w, &said);
+    whole(&w, AccessibleRole::Text, &said);
+
+    // The file is written but the move cannot be saved: said at the button too.
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    w.ops.full.store(true, Ordering::SeqCst);
+    save_as(&w, &w.dir.join("page.html"));
+    settle(&w.app);
+    settle(&w.app);
+    let rows = rows_in_order(&w);
+    let button = rows.iter().position(|(id, _)| id == "page").unwrap();
+    let under = rows[button + 1].1.clone();
+    assert!(under.contains("w.dat"), "{}", page(&w));
+    whole(&w, AccessibleRole::Text, &under);
+}
+
+/// `name`'s ready kit packed, with `bag` for a bag and the empty string for a pouch.
+fn packed(base: Vec<Record>, name: &str, bag: &str) -> Vec<Record> {
+    records_after(base, |m| {
+        let person = support::who(m, name);
+        let how = if bag.is_empty() {
+            Pack::Pouch
+        } else {
+            Pack::Bag
+        };
+        support::do_move(
+            m,
+            Move::Packed {
+                person,
+                how,
+                bag: bag.to_owned(),
+            },
+        );
+    })
+}
+
+/// The row ids of the open pack question.
+fn asked_ids(w: &Win) -> Vec<String> {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .map(|r| r.id.to_string())
+        .filter(|i| ["title", "cannot-find", "pack-yes", "pack-no", "bag"].contains(&i.as_str()))
+        .collect()
+}
+
+fn state_on_disk(w: &Win, name: &str) -> Option<State> {
+    let m = support::model_of(&on_disk(w));
+    m.state(support::who(&m, name))
+}
+
+#[test]
+fn kits_pack_screens() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let kp58 = body(&care::KP_58.replace("<name>", "bob"));
+    let kp60 = |l: &str| body(&care::KP_60.replace("<L>", l));
+    for second in ["pack-no", "pack-yes"] {
+        let w = kits_page(&format!("pack-{second}"), records.clone());
+        open_person(&w, "bob");
+        press_row(&w, "pack");
+        assert_eq!(asked_ids(&w), ["title", "cannot-find"], "{}", page(&w));
+        assert_eq!(field_label(&w, "title"), kp58);
+        // This person's kit and no other.
+        for other in ["fay", "hal", "cara"] {
+            assert!(!warns(&w, other), "{}", page(&w));
+        }
+        type_row(&w, "title", "SEED F");
+        assert_eq!(asked_ids(&w), ["pack-yes", "pack-no"], "{}", page(&w));
+        assert!(warns(&w, &kp60("F")), "{}", page(&w));
+        press_row(&w, "pack-yes");
+        assert_eq!(asked_ids(&w), ["title", "cannot-find"], "{}", page(&w));
+        type_row(&w, "title", "SEED B");
+        assert!(warns(&w, &kp60("B")), "{}", page(&w));
+        assert!(!warns(&w, "Put the plates"), "{}", page(&w));
+        press_row(&w, second);
+        assert!(asked_ids(&w).is_empty(), "{}", page(&w));
+        let text = if second == "pack-no" {
+            care::KP_61_SEVERAL
+                .replace("<name>", "bob")
+                .replace("<seeds>", "SEED B")
+        } else {
+            care::KP_62.replace("<NAME>", "BOB")
+        };
+        assert!(warns(&w, &text), "{}", page(&w));
+        assert_eq!(state_on_disk(&w, "bob"), Some(State::ReadyToPack));
+    }
+}
+
+#[test]
+fn kits_pack_bag_is_packed_by_its_number() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-bag", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    press_row(&w, "pack-yes");
+    // Fay's bag: nothing is marked before the number.
+    assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
+    // Spec 9.1: a bag is marked by its number, never by the pouch's button.
+    assert!(!has_row(&w, "pouch-closed"), "{}", page(&w));
+    type_row(&w, "bag", "");
+    assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
+    type_row(&w, "bag", "778-1");
+    assert!(asked_ids(&w).is_empty(), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.packed.as_ref().unwrap().bag, "778-1");
+}
+
+#[test]
+fn kits_pack_lines_stand_for_the_button() {
+    let w = kits_page("pack-lines", fay_answered());
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(shows(&w, words::STEP_PACK), "{}", page(&w));
+    let page_line = care::KP_57_PAGE.replace("<name>", "fay");
+    assert!(warns(&w, &page_line), "{}", page(&w));
+    assert!(
+        warns(&w, &care::KP_57_CARD.replace("<k>", "1")),
+        "{}",
+        page(&w)
+    );
+}
+
+/// The page's rows as `(id, text)`, in order.
+fn rows_in_order(w: &Win) -> Vec<(String, String)> {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .map(|r| (r.id.to_string(), r.text.to_string()))
+        .collect()
+}
+
+/// Pack `name`'s kit up to the last screen: each plate's title typed, each question answered yes.
+fn pack_to_the_end(w: &Win, letters: &[char]) {
+    press_row(w, "pack");
+    for letter in letters {
+        type_row(w, "title", &format!("SEED {letter}"));
+        press_row(w, "pack-yes");
+    }
+}
+
+/// The pouch's button stands under every line of the last screen.
+fn pouch_button_is_last(w: &Win, last_line: &str) {
+    let rows = rows_in_order(w);
+    let line = rows.iter().position(|(_, t)| t == last_line);
+    let button = rows.iter().position(|(id, _)| id == "pouch-closed");
+    assert!(line.is_some() && button > line, "{}", page(w));
+    assert_eq!(row(w, "pouch-closed").text, "The pouch is closed");
+}
+
+#[test]
+fn kits_pack_pouch_is_marked_by_its_button() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-mark", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    let kept = care::KP_63.replace("<L>", "B").replace("<name>", "bob");
+    pouch_button_is_last(&w, &kept);
+    // A failed save marks nothing, as for a bag.
+    let before = file_bytes(&w);
+    w.ops.full.store(true, Ordering::SeqCst);
+    press_row(&w, "pouch-closed");
+    w.ops.full.store(false, Ordering::SeqCst);
+    assert_eq!(file_bytes(&w), before);
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    pack_to_the_end(&w, &['F', 'B']);
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "pouch-closed");
+    assert!(!has_row(&w, "pouch-closed"), "{}", page(&w));
+    assert!(!has_row(&w, "pack"), "{}", page(&w));
+    assert!(has_row(&w, "give"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let bob = m.person_state(support::who(&m, "bob")).unwrap();
+    let packed = bob.packed.as_ref().unwrap();
+    assert_eq!((packed.how, packed.bag.as_str()), (Pack::Pouch, ""));
+    assert!(!packed.day.is_empty());
+}
+
+#[test]
+fn kits_pack_own_set_is_packed_and_not_given() {
+    let records = ready(two_seeds(), "alice", &[(0, 'O')]);
+    let w = kits_page("pouch-own", records);
+    press(
+        &w,
+        &format!("{}, {}", words::BUTTON_PACK, words::OWN_SPARE_SET),
+    );
+    pack_to_the_end(&w, &['O']);
+    pouch_button_is_last(&w, care::KP_62_OWN);
+    press_row(&w, "pouch-closed");
+    for id in ["pouch-closed", "pack", "give"] {
+        assert!(!has_row(&w, id), "{id}: {}", page(&w));
+    }
+    assert_eq!(state_on_disk(&w, "alice"), Some(State::Packed));
+}
+
+#[test]
+fn kits_pack_pouch_press_during_a_save_marks_nothing() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-busy", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    // Another save: a Save as, which is still writing when the press arrives.
+    let save = w.app.global::<SaveLoadBridge>();
+    save.invoke_header_save_as();
+    save.set_save_to(w.dir.join("other.dat").display().to_string().into());
+    save.set_save_password("pw".into());
+    save.set_save_again("pw".into());
+    save.invoke_save_press();
+    assert!(save.get_running(), "{}", save.get_save_message());
+    w.app
+        .global::<KitsBridge>()
+        .invoke_press("pouch-closed".into());
+    settle(&w.app);
+    assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    assert!(has_row(&w, "pouch-closed"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    // The next press, with no save running, packs it: into the new file, and the old one
+    // never took the mark.
+    pump_until(&w.app, "the Save as runs on", |a| {
+        !a.global::<SaveLoadBridge>().get_running()
+    });
+    settle(&w.app);
+    press_row(&w, "pouch-closed");
+    assert!(!warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "bob"), Some(State::ReadyToPack));
+    let mut new = refugium_view::saveload::file::OpenFile::open(
+        &support::services(w.ops.clone()),
+        &w.dir.join("other.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+    )
+    .unwrap();
+    let m = support::model_of(&new.body().items[0].records);
+    new.close();
+    assert_eq!(m.state(support::who(&m, "bob")), Some(State::Packed));
+}
+
+#[test]
+fn kits_give_pouch_by_a_plate_title() {
+    let records = ready(two_seeds(), "bob", &[(2, 'F'), (6, 'B')]);
+    let w = kits_page("pouch-give", records);
+    open_person(&w, "bob");
+    pack_to_the_end(&w, &['F', 'B']);
+    press_row(&w, "pouch-closed");
+    press_row(&w, "give");
+    assert_eq!(
+        field_label(&w, "word"),
+        care::KP_64.replace("<name>", "bob").replace("<n>", "1")
+    );
+    // The other plate's title is not the one asked for.
+    let before = file_bytes(&w);
+    for wrong in ["SEED X", "SEED B"] {
+        type_row(&w, "word", wrong);
+        assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+        assert_eq!(file_bytes(&w), before);
+    }
+    type_row(&w, "word", "SEED F");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let bob = support::who(&m, "bob");
+    assert_eq!(m.state(bob), Some(State::Given));
+}
+
+/// The shared-letter card (seats 0 and 1 are SEED A, seat 2 SEED C) with bob's pouch packed:
+/// dan at seat 0, bob at seat 1, cara (the owner) at seat 2.
+fn shared_letter_pouch() -> Vec<Record> {
+    let (mut card, mut rest) = (Vec::new(), Vec::new());
+    for line in include_str!("fixtures/kits_shared_letter.txt").lines() {
+        match line.split_once(' ') {
+            Some(("card", c)) => card.push(c),
+            Some(("digest", d)) => rest.push(support::record(support::CARD_DIGEST, d)),
+            Some(("plate", p)) => rest.push(support::record(support::PLATE, p)),
+            Some(("check", c)) => rest.push(support::record(support::SEAT_CHECK, c)),
+            _ => {}
+        }
+    }
+    let mut records = vec![support::record(support::CARD_TEXT, card.join("\n"))];
+    records.extend(rest);
+    let names = refugium_view::kits::people::Names {
+        by_seat: (0..)
+            .zip(["dan", "bob", "cara"].map(str::to_owned))
+            .collect(),
+        owner: 2,
+        one_person: Default::default(),
+    };
+    let mut m = KitsModel::open(&records, support::seams(), Some(&names), false).unwrap();
+    let person = support::who(&m, "bob");
+    support::do_move(
+        &mut m,
+        Move::CheckRead {
+            person,
+            entry: entry(1, 'A'),
+        },
+    );
+    for code in 0..m.person_state(person).unwrap().ticks.len() {
+        support::do_move(&mut m, Move::Tick { person, code });
+    }
+    support::do_move(&mut m, Move::PageMade { person });
+    support::do_move(
+        &mut m,
+        Move::Packed {
+            person,
+            how: Pack::Pouch,
+            bag: String::new(),
+        },
+    );
+    records.push(support::record(support::KITS, m.record().to_bytes()));
+    records
+}
+
+#[test]
+fn kits_give_pouch_of_a_shared_title_asks_whose() {
+    let w = kits_page("pouch-shared", shared_letter_pouch());
+    open_person(&w, "bob");
+    press_row(&w, "give");
+    let before = file_bytes(&w);
+    type_row(&w, "word", "SEED C");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    type_row(&w, "word", "SEED A");
+    // The title alone does not give it: the second question, with an empty field.
+    let whose = care::KP_64A
+        .replace("<other>", "dan")
+        .replace("<name>", "bob");
+    assert_eq!(field_label(&w, "word"), whose);
+    assert_eq!(value(&w, &whose), "");
+    assert_eq!(row(&w, "word").note.as_str(), "", "{}", page(&w));
+    type_row(&w, "word", "dan");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    type_row(&w, "word", "bob");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    assert_eq!(m.state(support::who(&m, "bob")), Some(State::Given));
+}
+
+#[test]
+fn kits_pack_drops_on_a_move() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-drop", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    let refused = care::KP_59.replace("<name>", "fay").replace("<L>", "E");
+    assert_eq!(row(&w, "title").note.as_str(), refused, "{}", page(&w));
+    press_row(&w, "cannot-find");
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+    // Another person shows: the open packing is gone, and its words with it.
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED X");
+    open_person(&w, "hal");
+    open_person(&w, "fay");
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+    assert!(!has_row(&w, "title"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_pack_prompt_is_not_cut() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-width", records);
+    w.app
+        .window()
+        .set_size(slint::LogicalSize::new(1240.0, 40000.0));
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    press_row(&w, "pack-yes");
+    let e = field(&w, &field_label(&w, "bag"));
+    let right = e.absolute_position().x + e.size().width;
+    assert!(right <= 1240.0, "the field ends at {right}\n{}", page(&w));
+}
+
+#[test]
+fn kits_give_needs_the_word() {
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("give-bag", records);
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    press_row(&w, "give");
+    assert_eq!(
+        field_label(&w, "word"),
+        care::KP_65.replace("<name>", "fay")
+    );
+    let before = file_bytes(&w);
+    type_row(&w, "word", "999");
+    assert_eq!(row(&w, "word").note.as_str(), care::KP_68, "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    type_row(&w, "word", "7781");
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(!has_row(&w, "give"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Given));
+}
+
+#[test]
+fn kits_unpack_asks() {
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("unpack", records);
+    open_person(&w, "fay");
+    let before = file_bytes(&w);
+    press_row(&w, "unpack");
+    assert!(warns(&w, &body(care::KP_66)), "{}", page(&w));
+    press_row(&w, "unpack-no");
+    assert_eq!(file_bytes(&w), before);
+    press_row(&w, "unpack");
+    press_row(&w, "unpack-yes");
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::ReadyToPack));
+}
+
+#[test]
+fn kits_given_kit_says_since_when() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "fay", &[(1, 'E')]),
+            "fay",
+            "778-1",
+        ),
+        |m| {
+            let person = support::who(m, "fay");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    );
+    let held = support::model_of(&records);
+    let since = held.held_since(support::who(&held, "fay")).unwrap();
+    let w = kits_page("given-since", records);
+    open_person(&w, "fay");
+    assert!(warns(&w, &since), "{}", page(&w));
+}
+
+#[test]
+fn kits_yearly_look_buttons() {
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Seal,
+                },
+            );
+        },
+    );
+    let w = kits_page("yearly", records);
+    let ask = "Look at hal's seal.";
+    assert!(warns(&w, ask), "{}", page(&w));
+    let hal = {
+        let m = support::model_of(&support::family_setup());
+        support::who(&m, "hal")
+    };
+    let closed = format!("look:{hal}");
+    let gone = format!("look-gone:{hal}");
+    assert_eq!(row(&w, &closed).text.as_str(), "It is closed");
+    assert_eq!(row(&w, &gone).text.as_str(), "It is open or gone");
+    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    press_row(&w, &closed);
+    assert!(!warns(&w, ask), "{}", page(&w));
+    assert!(!has_row(&w, &closed), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let seals = &m.person_state(hal).unwrap().seals;
+    assert_eq!(seals.len(), 1);
+    assert!(seals[0].ok);
+}
+
+#[test]
+fn kits_yearly_look_of_a_holder() {
+    // KP-69a: the two buttons act as KP-69's two.
+    let records = records_after(
+        packed(
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+            "123",
+        ),
+        |m| {
+            let person = support::who(m, "hal");
+            support::do_move(
+                m,
+                Move::Given {
+                    person,
+                    word: GivenWord::Holder,
+                },
+            );
+        },
+    );
+    let w = kits_page("yearly-holder", records);
+    let ask = "Does hal still have the kit?";
+    assert!(warns(&w, ask), "{}", page(&w));
+    let hal = {
+        let m = support::model_of(&support::family_setup());
+        support::who(&m, "hal")
+    };
+    let there = format!("look:{hal}");
+    let gone = format!("look-gone:{hal}");
+    assert_eq!(row(&w, &there).text.as_str(), "Yes, it is there");
+    assert_eq!(row(&w, &gone).text.as_str(), "No, it is gone");
+    assert!(!row(&w, &gone).enabled, "{}", page(&w));
+    press_row(&w, &there);
+    assert!(!warns(&w, ask), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let seals = &m.person_state(hal).unwrap().seals;
+    assert_eq!(seals.len(), 1);
+    assert!(seals[0].ok);
+}
+
 /// How many of the window's drawn rows hold `text`.
 fn rows_hold(w: &Win, text: &str) -> usize {
     w.app
@@ -2306,5 +3409,675 @@ fn kits_close_wipes_the_drawn_rows() {
         }
         assert_ne!(route(&w), Route::RailKits);
         assert_eq!(rows_hold(&w, TYPED), 0, "{way}");
+    }
+}
+
+#[test]
+fn kits_enter_during_a_save_is_said() {
+    let w = kits_page("held-enter", fay_answered());
+    open_person(&w, "fay");
+    let ends = fay_ends();
+    click_in(&w, words::STEP_CHECK);
+    keys_at_once(&w, &ends[0]);
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    keys_at_once(&w, &ends[1]);
+    common::enter(w.app.window());
+    // Said at once, while the save still runs, and nothing is taken.
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    assert_eq!(row(&w, "end").note, words::NOT_SAVED_BUSY, "{}", page(&w));
+    settle(&w.app);
+    // A second turn: the field takes what the save left and selects it.
+    settle(&w.app);
+    assert_ne!(row(&w, "end").note, words::NOT_SAVED_BUSY, "{}", page(&w));
+    assert_eq!(value(&w, words::STEP_CHECK), ends[1], "{}", page(&w));
+    // The next typing replaces the text; it does not join it.
+    keys(&w, &ends[2]);
+    assert_eq!(value(&w, words::STEP_CHECK), ends[2], "{}", page(&w));
+    // The refused Enter stored nothing: one tick.
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.ticks.iter().filter(|t| **t).count(), 1);
+}
+
+#[test]
+fn kits_save_failed_after_close_is_said() {
+    let w = kits_page("closed-fail", support::family_setup());
+    open_person(&w, "fay");
+    let before = file_bytes(&w);
+    w.ops.full.store(true, Ordering::SeqCst);
+    let label = row(&w, "box:1").note.to_string();
+    for label in [label.as_str(), "Close"] {
+        by_role(&w, AccessibleRole::Button, label)
+            .unwrap_or_else(|| panic!("no button {label:?}\n{}", page(&w)))
+            .invoke_accessible_default_action();
+    }
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    assert_ne!(route(&w), Route::RailKits);
+    settle(&w.app);
+    w.ops.full.store(false, Ordering::SeqCst);
+    assert_eq!(file_bytes(&w), before);
+    // Kits opens again: the failure is said, once.
+    let failed = |w: &Win| {
+        let rows = w.app.global::<KitsBridge>().get_rows();
+        rows.iter()
+            .filter(|r| r.kind == 5 && r.text.contains("w.dat"))
+            .count()
+    };
+    w.app.global::<KitsBridge>().invoke_open();
+    settle(&w.app);
+    assert_eq!(failed(&w), 1, "{}", page(&w));
+    press(&w, "Close");
+    w.app.global::<KitsBridge>().invoke_open();
+    settle(&w.app);
+    assert_eq!(failed(&w), 0, "{}", page(&w));
+}
+
+#[test]
+fn kits_unchecked_restore_has_no_button() {
+    init();
+    let dir = support::scratch("unchecked-restore");
+    let ops = support::ops();
+    let svc = support::services(ops.clone());
+    // A Restore item (kind 2) with the family's cards, its Check not passed.
+    refugium_view::saveload::file::OpenFile::create(
+        &svc,
+        &dir.join("r.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+        2,
+        // A Restore draft on step 5 (record kind 0x0008).
+        [support::setup(), vec![support::record(8, vec![5])]].concat(),
+    )
+    .unwrap()
+    .close();
+    let w = window_of("unchecked-restore-w", support::setup(), false);
+    open_path(&w, &dir.join("r.dat"));
+    assert_eq!(route(&w), Route::Restore);
+    plates_page(&w);
+    assert!(!has_button(&w, "Kits"), "{:?}", route(&w));
+}
+
+#[test]
+fn kits_dashboard_opens_and_closes() {
+    let w = window("dashboard-close", fay_answered());
+    open_file(&w);
+    plates_page(&w);
+    w.app.invoke_open_profile(0);
+    w.app
+        .global::<DashboardBridge>()
+        .set_setups(slint::ModelRc::new(slint::VecModel::from(vec![
+            mr_gui::ui::SetupItem::default(),
+        ])));
+    settle(&w.app);
+    assert_eq!(route(&w), Route::Overview);
+    press(&w, "Kits");
+    assert_eq!(route(&w), Route::RailKits);
+    press(&w, "Close");
+    assert_eq!(route(&w), Route::Overview);
+}
+
+#[test]
+fn kits_refusal_note_stays() {
+    let w = kits_page("note-stays", support::setup());
+    let label = name_label('F');
+    type_in(&w, &label, "Bob & Sue");
+    enter_in(&w, &label);
+    let refusal = words::KP_96.replace("<character>", "&");
+    let other = name_label('E');
+    type_in(&w, &other, "Fay");
+    assert_eq!(row(&w, "name:2").note.as_str(), refusal, "{}", page(&w));
+}
+
+#[test]
+fn kits_rail_leaves_no_typed_text() {
+    let records = records_after(support::family_setup(), both_heirs_checked);
+    let w = kits_page("rail-wipe", records);
+    open_person(&w, "fay");
+    for id in ["end", "arranged"] {
+        type_in(&w, &field_label(&w, id), TYPED);
+    }
+    assert!(rows_hold(&w, TYPED) > 0, "{}", page(&w));
+    plates_page(&w);
+    assert_eq!(rows_hold(&w, TYPED), 0, "{}", page(&w));
+}
+
+/// Fay's page with the node synced and one read of it to be answered.
+fn synced_fay(name: &str) -> (Win, ScriptedCore) {
+    let sc = ScriptedCore::new();
+    let w = kits_page_on(name, fay_answered(), &sc);
+    open_person(&w, "fay");
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    (w, sc)
+}
+
+fn save_as(w: &Win, path: &Path) {
+    type_in(
+        w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &path.display().to_string(),
+    );
+    press(w, "Save");
+}
+
+#[test]
+fn kits_page_file_asks_before_replacing() {
+    let (w, _sc) = synced_fay("page-replace");
+    let before = file_bytes(&w);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    let b = w.app.global::<KitsBridge>();
+    // The open save file is refused, and nothing is written.
+    save_as(&w, &w.dir.join("w.dat"));
+    assert_eq!(
+        b.get_save_message().as_str(),
+        refugium_view::saveload::texts::T29
+    );
+    assert_eq!(file_bytes(&w), before);
+    // Another file that is there is asked about first.
+    let old = w.dir.join("old.html");
+    std::fs::write(&old, "old").unwrap();
+    save_as(&w, &old);
+    assert!(b.get_save_ask_replace());
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
+    assert_eq!(file_bytes(&w), before);
+    // The question was about that file: [Replace] with another path asks about that one.
+    let other = w.dir.join("other.html");
+    std::fs::write(&other, "other").unwrap();
+    type_in(
+        &w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &other.display().to_string(),
+    );
+    press(&w, "Replace");
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "other");
+    assert!(b.get_save_ask_replace());
+    type_in(
+        &w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &old.display().to_string(),
+    );
+    press(&w, "Replace");
+    press(&w, "Replace");
+    let got = std::fs::read_to_string(&old).unwrap();
+    assert!(got.starts_with("<!doctype html>"), "{got}");
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert!(fay.page.is_some());
+}
+
+#[test]
+fn kits_page_save_failed_marks_nothing() {
+    let (w, _sc) = synced_fay("page-fail");
+    let before = file_bytes(&w);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    // A page file that cannot be written: nothing is marked, and the dialog stays.
+    save_as(&w, &w.dir.join("no-such-folder").join("page.html"));
+    assert!(dialog(&w), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+    w.ops.full.store(true, Ordering::SeqCst);
+    let path = w.dir.join("page.html");
+    save_as(&w, &path);
+    assert!(path.exists(), "{}", page(&w));
+    assert!(warns(&w, "w.dat"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_page_late_answer_is_dropped() {
+    let (w, _sc) = synced_fay("page-late");
+    let before = file_bytes(&w);
+    let b = w.app.global::<KitsBridge>();
+    // Another page shows before the answer is taken.
+    b.invoke_press("page".into());
+    b.invoke_press("list".into());
+    for _ in 0..200 {
+        settle(&w.app);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!dialog(&w), "{}", page(&w));
+    open_person(&w, "fay");
+    assert!(!dialog(&w), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_page_failed_read_is_said() {
+    let (w, sc) = synced_fay("page-no-read");
+    let before = file_bytes(&w);
+    sc.clear();
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::Rpc {
+            code: -1,
+            message: "refused".to_owned(),
+        },
+    );
+    press_row(&w, "page");
+    wait(&w, "the read's answer", |w| {
+        warns(w, "The page could not be made. Nothing was saved.")
+    });
+    assert!(!dialog(&w), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_pack_and_give_drop_on_close() {
+    let records = ready(support::family_setup(), "fay", &[(1, 'E')]);
+    let w = kits_page("pack-close", records);
+    open_person(&w, "fay");
+    press_row(&w, "pack");
+    type_row(&w, "title", "SEED E");
+    assert!(
+        has_row(&w, "pack-yes") || has_row(&w, "bag"),
+        "{}",
+        page(&w)
+    );
+    press(&w, "Close");
+    press(&w, "Kits");
+    open_person(&w, "fay");
+    for id in ["title", "pack-yes", "bag"] {
+        assert!(!has_row(&w, id), "{id}: {}", page(&w));
+    }
+    assert!(has_row(&w, "pack"), "{}", page(&w));
+
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("give-close", records);
+    open_person(&w, "fay");
+    press_row(&w, "give");
+    plates_page(&w);
+    // Back to the same page, not a new one.
+    w.app
+        .global::<ShellBridge>()
+        .invoke_navigate(Route::RailKits);
+    settle(&w.app);
+    // The question is gone, the button is back.
+    assert!(!has_row(&w, "word"), "{}", page(&w));
+    assert!(has_row(&w, "give"), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Packed));
+}
+
+/// The records of a card with the waits the family's has not (public signet cards), fay's kit
+/// given. Its lines are those `kits_states.rs` builds from `kits_care/waits_card.txt`: W0 al, or
+/// fay after 10000 blocks; W1 al, or fay after block 1260000 and 20000 blocks.
+fn waits_given() -> Vec<Record> {
+    let mut kinds: Vec<(u16, Vec<&str>)> = Vec::new();
+    for line in include_str!("fixtures/kits_waits.txt").lines() {
+        let (kind, rest) = line.split_once(' ').unwrap();
+        let kind = u16::from_str_radix(kind.trim_start_matches("0x"), 16).unwrap();
+        match kinds.last_mut() {
+            Some((k, l))
+                if *k == kind && [support::CARD_TEXT, support::KIT_NOTES].contains(&kind) =>
+            {
+                l.push(rest);
+            }
+            _ => kinds.push((kind, vec![rest])),
+        }
+    }
+    let records = kinds
+        .into_iter()
+        .map(|(k, l)| support::record(k, l.join("\n")))
+        .collect();
+    given(
+        packed(ready(records, "fay", &[(1, 'B'), (2, 'C')]), "fay", "A7"),
+        "fay",
+    )
+}
+
+/// `name`'s packed kit given.
+fn given(base: Vec<Record>, name: &str) -> Vec<Record> {
+    records_after(base, |m| {
+        let person = support::who(m, name);
+        let word = GivenWord::Seal;
+        support::do_move(m, Move::Given { person, word });
+    })
+}
+
+/// Spec 9.3: a path with a wait and a block gets its sentence once a synced node says that the
+/// block has come.
+#[test]
+fn kits_yearly_look_counts_from_the_node() {
+    let come = "fay can spend from W1 alone when money has rested there for 125 days.";
+    let always = "fay can spend from W0 alone when money has rested there for 62 days.";
+    for (blocks, says) in [(1_259_999, false), (1_260_000, true)] {
+        let sc = ScriptedCore::new();
+        let w = kits_page_on(&format!("look-{blocks}"), waits_given(), &sc);
+        assert!(warns(&w, always), "{}", page(&w));
+        assert!(!warns(&w, come), "{}", page(&w));
+        sc.clear();
+        let _ = sc
+            .clone()
+            .synced_but(now(), Method::GetBlockchainInfo, chain(blocks));
+        w.app.global::<NodeBridge>().invoke_connect();
+        wait(&w, "a synced node", |w| row(w, "boxpage").enabled);
+        settle(&w.app);
+        assert!(warns(&w, always), "{}", page(&w));
+        assert_eq!(warns(&w, come), says, "{blocks}\n{}", page(&w));
+    }
+}
+
+/// Spec 5.6 (S3) and 13: the page of a given kit is made again, and the kit stays given.
+#[test]
+fn kits_page_of_a_given_kit_is_made_again() {
+    let records = given(
+        packed(
+            ready(support::family_setup(), "fay", &[(1, 'E')]),
+            "fay",
+            "778-1",
+        ),
+        "fay",
+    );
+    let sc = ScriptedCore::new();
+    let w = kits_page_on("page-again", records, &sc);
+    open_person(&w, "fay");
+    assert!(has_row(&w, "page"), "{}", page(&w));
+    assert!(!row(&w, "page").enabled, "{}", page(&w));
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    let path = save_page(&w);
+    settle(&w.app);
+    settle(&w.app);
+    assert!(path.exists(), "{}", page(&w));
+    let line = words::KP_50.replace("<name>", "fay").replace(
+        "<every wallet, or every wallet of the person>",
+        "every wallet",
+    );
+    stands_under_the_page_button(&w, &line);
+    let since = support::model_of(&on_disk(&w))
+        .held_since(support::who(&support::model_of(&on_disk(&w)), "fay"))
+        .unwrap();
+    assert!(warns(&w, &since), "{}", page(&w));
+    assert_eq!(state_on_disk(&w, "fay"), Some(State::Given));
+
+    // A packed kit is closed: no such button (spec 5.6).
+    let records = packed(
+        ready(support::family_setup(), "fay", &[(1, 'E')]),
+        "fay",
+        "778-1",
+    );
+    let w = kits_page("page-packed", records);
+    open_person(&w, "fay");
+    assert!(!has_row(&w, "page"), "{}", page(&w));
+}
+
+/// Click twice at the middle of the button `id`, as a double click does.
+fn double_click(w: &Win, id: &str) {
+    let e = by_role(w, AccessibleRole::Button, &row(w, id).text).unwrap();
+    let (p, s) = (e.absolute_position(), e.size());
+    let at = slint::LogicalPosition::new(p.x + s.width / 2.0, p.y + s.height / 2.0);
+    for _ in 0..2 {
+        w.app.window().dispatch_event(WindowEvent::PointerPressed {
+            position: at,
+            button: PointerEventButton::Left,
+        });
+        w.app.window().dispatch_event(WindowEvent::PointerReleased {
+            position: at,
+            button: PointerEventButton::Left,
+        });
+        settle(&w.app);
+    }
+}
+
+/// The second click of a double click, or a held Enter, answers no question that was not read:
+/// KP-60 stays open after KP-58a.
+#[test]
+fn kits_pack_double_click_answers_one_question() {
+    let records = records_after(shared_letter_pouch(), |m| {
+        let person = support::who(m, "bob");
+        support::do_move(m, Move::Unpack { person });
+    });
+    let envelope = body(
+        &care::KP_58A
+            .replace("<other>", "dan")
+            .replace("<NAME>", "BOB"),
+    );
+    let second = body(&care::KP_60.replace("<L>", "A"));
+    for held in [false, true] {
+        let w = kits_page(&format!("pack-double-{held}"), records.clone());
+        open_person(&w, "bob");
+        w.app
+            .window()
+            .set_size(slint::LogicalSize::new(1240.0, 640.0));
+        w.app.global::<KitsBridge>().invoke_press("pack".into());
+        settle(&w.app);
+        type_row(&w, "title", "SEED A");
+        assert!(warns(&w, &envelope), "{}", page(&w));
+        if held {
+            press_row(&w, "pack-yes");
+            for _ in 0..20 {
+                common::enter(w.app.window());
+                settle(&w.app);
+            }
+        } else {
+            double_click(&w, "pack-yes");
+        }
+        assert!(warns(&w, &second), "held {held}\n{}", page(&w));
+        // A press after a moment is an answer.
+        std::thread::sleep(Duration::from_millis(700));
+        press_row(&w, "pack-yes");
+        assert!(has_row(&w, "pouch-closed"), "{}", page(&w));
+    }
+}
+
+/// What `mr export` gives of the family's card at `blocks`, as Core lists it.
+fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
+    use mr_codec::api::{ExportRequest, KeyRequest, ScriptedIo, SeatCheckRequest};
+    let text = |r: &Record| String::from_utf8(r.data.clone()).unwrap();
+    let of = move |records: &[Record], kind: u16| -> Vec<String> {
+        records
+            .iter()
+            .filter(|r| r.kind == kind)
+            .map(text)
+            .collect()
+    };
+    let records = support::setup();
+    let keys: Vec<String> = of(&records, support::PLATE)
+        .iter()
+        .enumerate()
+        .map(|(seat, p)| format!("@{seat}={p}"))
+        .collect();
+    let checks = of(&records, support::SEAT_CHECK);
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(move || {
+            let req = ExportRequest {
+                card: support::card(),
+                keys: KeyRequest {
+                    keys,
+                    ..Default::default()
+                },
+                seat_checks: SeatCheckRequest {
+                    seat_check: checks
+                        .iter()
+                        .map(|c| mr_codec::seatcheck::parse(c).unwrap())
+                        .collect(),
+                },
+                height: Some(blocks),
+                time: Some(mediantime),
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            mr_codec::api::export(req, mr_codec::Network::Signet, &mut io)
+                .result
+                .unwrap()
+                .1
+                .into_iter()
+                .map(|w| json!({ "desc": w.descriptor }))
+                .collect()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
+}
+
+/// Spec 8.1: on a watched setup too, the run, the epochs and the months use the tip of the
+/// Balance read made at the press, not the tip of the Connect or the Check.
+#[test]
+fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let wallet = format!("watch-{}", &set[..8]);
+    let usable = json!({ "walletname": wallet, "private_keys_enabled": false, "descriptors": true,
+        "scanning": false, "txcount": 0,
+        "lastprocessedblock": { "hash": format!("{:064x}", 324_700), "height": 324_700 } });
+    let sc = ScriptedCore::new().synced(now());
+    // The Check of the file's opening.
+    sc.reply(Method::GetBlockchainInfo, chain(324_700));
+    sc.reply(Method::ListWallets, json!([wallet]));
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(Method::GetWalletInfo, usable.clone());
+    sc.reply(
+        Method::ListDescriptors,
+        json!({ "wallet_name": wallet,
+            "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
+    );
+    // The Balance read of the opening.
+    let balance = |blocks: u64| {
+        sc.reply(Method::GetBlockchainInfo, chain(blocks));
+        sc.reply(Method::GetWalletInfo, usable.clone());
+        sc.reply_text(Method::ListUnspent, "[]");
+        sc.reply_text(
+            Method::GetBalances,
+            "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+        );
+    };
+    balance(324_700);
+    let w = kits_page_on("watched-tip", fay_answered(), &sc);
+    settle(&w.app);
+    open_person(&w, "fay");
+    wait(&w, "the page's button", |w| row(w, "page").enabled);
+    sc.clear();
+    // Months later, at the press.
+    let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
+    balance(1_250_000);
+    press_make_page(&w);
+    wait(&w, "the save dialog", dialog);
+    let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
+    let html = html.replace("\r", "");
+    let made = |blocks: u64| {
+        let node = NodeView {
+            state: "Synced".into(),
+            tip: Some(Tip { blocks, mediantime }),
+            coins: Some(Vec::new()),
+        };
+        let mut seams = support::seams();
+        seams.node = node.clone();
+        let records = fay_answered();
+        let m = KitsModel::open(&records, seams, None, false).unwrap();
+        let press = refugium_view::kits::page::Press {
+            node: &node,
+            address: None,
+            release: false,
+        };
+        let who = support::who(&m, "fay");
+        let p = refugium_view::kits::page::make_page(&records, &m, who, &press, &|_| {
+            Some("<svg></svg>".into())
+        })
+        .unwrap();
+        let dir = support::scratch(&format!("watched-tip-{blocks}"));
+        no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
+    };
+    let right = made(1_250_000);
+    if html != right {
+        let _ = std::fs::write(w.dir.join("got.html"), &html);
+        let _ = std::fs::write(w.dir.join("want.html"), &right);
+    }
+    assert!(
+        html == right,
+        "not the page of the read's tip, see {}",
+        w.dir.display()
+    );
+}
+
+/// Spec 11: no field of packing and giving takes a seed or a private key, and what is typed in
+/// one is gone when the page is left by any way.
+#[test]
+fn kits_pack_and_give_fields_refuse_and_forget() {
+    let tprv = common::keys::tprv();
+    let to_give = || {
+        packed(
+            ready(support::family_setup(), "fay", &[(1, 'E')]),
+            "fay",
+            "778-1",
+        )
+    };
+    let open = |id: &str, way: &str| {
+        let name = format!("fields-{id}-{}", way.replace(' ', "-"));
+        let w = if id == "word" {
+            let w = kits_page(&name, to_give());
+            open_person(&w, "fay");
+            press_row(&w, "give");
+            w
+        } else {
+            let w = kits_page(&name, ready(support::family_setup(), "fay", &[(1, 'E')]));
+            open_person(&w, "fay");
+            press_row(&w, "pack");
+            if id == "bag" {
+                type_row(&w, "title", "SEED E");
+                press_row(&w, "pack-yes");
+            }
+            w
+        };
+        assert!(has_row(&w, id), "{id}: {}", page(&w));
+        w
+    };
+    for id in ["title", "bag", "word"] {
+        let w = open(id, "refuses");
+        let label = field_label(&w, id);
+        refuses(&w, &label);
+        let before = file_bytes(&w);
+        type_in(&w, &label, &tprv);
+        enter_in(&w, &label);
+        assert_eq!(value(&w, &label), "", "{id}: a private key stays");
+        assert_eq!(file_bytes(&w), before, "{id}");
+        drop(w);
+        // Words the guard cannot know: leaving the field stores nothing, leaving the page forgets.
+        for way in ["the list", "the rail", "Close", "file closed"] {
+            let w = open(id, way);
+            let before = file_bytes(&w);
+            type_in(&w, &field_label(&w, id), "abandon my passphrase");
+            match way {
+                "the list" => press_row(&w, "list"),
+                "the rail" => plates_page(&w),
+                "Close" => press(&w, "Close"),
+                _ => {
+                    w.app.global::<SaveLoadBridge>().invoke_header_close();
+                    settle(&w.app);
+                }
+            }
+            let kept = |w: &Win| {
+                w.app
+                    .global::<KitsBridge>()
+                    .get_rows()
+                    .iter()
+                    .any(|r| r.value.contains("abandon") || r.note.contains("abandon"))
+            };
+            assert!(!kept(&w), "{id}, {way}: {}", page(&w));
+            if way == "the rail" {
+                w.app
+                    .global::<ShellBridge>()
+                    .invoke_navigate(Route::RailKits);
+                settle(&w.app);
+                assert!(!has_row(&w, id) && !kept(&w), "{id}: {}", page(&w));
+            }
+            assert_eq!(file_bytes(&w), before, "{id}, {way}: stored");
+        }
     }
 }

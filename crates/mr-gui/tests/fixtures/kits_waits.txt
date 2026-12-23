@@ -1,0 +1,25 @@
+0x0004 mr1l2j4mzsqzhpvzrqyez30yd2rzqqgqvwuzzqqgg5tczpqqgqvgszzqqgqvtczrqqsqg5ezfqrcr09wnn6tuwn77
+0x0004 mr1l2j4mzs2vuqzqqgq040veqgyzqqvzvzsefnffwqqq82vpxd9fcqqqyugqhe336yjfchz5xq73x2thuxfptgxvw
+0x0004 mr1l2j4mzs5rvah7vzqssqrqnq5fnf2nxkcqzvu7quqqqyugqtcf36yjfc79gvpazgzzqqvzvz3xf28lpkrwgdpz2
+0x0004 mr1l2j4mzsmf2uqqq82vqtcf32rq0gcdnklesgzzqqvzrqs59uycazfyu0z5xq73yppqqxpxpgnxasf5fguvxr8vh
+0x0004 mr1l2j4mz3y4wqqqqqvs9uycazfyu0z5xq73yzpqqxpxpgv5e55hqqqqn3qnxj5uqqqw5cqtuccaz3kfcchul3kc0
+0x0004 mr1l2j4mz3gjf8zu2scr6xpkwmlxpqggqpsfs2ye54fntdcnlvcqwqqqzwyq9uycazfyu0z5xq73ntyjal7lf3ynr
+0x0005 4a7d2566be0ccb50
+0x0006 mk1qplzc9pqqsq70kujy0r5fyn3lcpue0vssqygrqyqsqygpqyqsqyqgdv8elgunm93ulr0mks7xc4wm8xy63yann5yq0ud5dkrwtratn0ha5rr mk1qplzc9pp8qx8lq2wpd65fa9yt8nkt2qr95kv78hra09gszlwerh8yl2rsfmvr75xyye2r3s45unnu48gpdy03vzkjcfazh4776uzddhct
+0x0006 mk1qpjuxgpqqsq70kujy0z5xq73lcpue0vssqygrqyqsqygrqyqsqyqgdv8e76k07vyyfwf32qjsewvkp47tv22rer5juphquwcf3qettd5xhr2 mk1qpjuxgpp3tgme5h5dzpr3whnc50ketczgnrvleqc92pz0n0fpgnf0ktp3y74hpz6eta77qtv87t3dl6c9vsewryzscdpr8xs8kr3h90ee
+0x0006 mk1qpr27wpqqsq70kujyvxem0uclcpue0vssqygrqyqsqyg9qyqsqyqgdv8e7pz60rtlkuahylhy9nryuxt0qzzusy6ach3js6f3wg97d8u870l mk1qpr27wpprvc3ampcdjkta6jvf8vlt5qrsx5g9sydl2gnjremd8n74ed9h6tzc3usfnntj2zacsqlkreyudk3408vccn2w7h5mfk9s2gg8
+0x0007 4f6a30a2fc2280ef:@0=sc:b493-130d-f4b8-ed69-7b69-19ea-3bde-c442
+0x0007 4f6a30a2fc2280ef:@1=sc:d4a3-160c-b114-62b4-4b96-d201-e5ef-0264
+0x0007 4f6a30a2fc2280ef:@2=sc:e00b-81ec-58b4-b756-49d9-5b18-c2c0-a1f5
+0x0009 kit al (creator):
+0x0009   ms1 plates: seed A
+0x0009 kit fay (heir):
+0x0009   ms1 plates: seed B, seed C
+0x0009 
+0x0009 refuge 0 "W0" (shape 0, id 00000000): 2 spending paths
+0x0009 refuge 1 "W1" (shape 1, id 00000000): 2 spending paths
+0x0009 refuge 2 "W2" (shape 2, id 00000000): 2 spending paths
+0x0009 refuge 3 "W3" (shape 3, id 00000000): 2 spending paths
+0x0009 refuge 4 "W4" (shape 4, id 00000000): 2 spending paths
+0x0009 refuge 5 "W5" (shape 5, id 00000000): 2 spending paths
+0x0009 refuge 6 "W6" (shape 6, id 00000000): 2 spending paths

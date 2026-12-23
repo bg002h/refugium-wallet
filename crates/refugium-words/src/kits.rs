@@ -155,6 +155,8 @@ pub const BUTTON_LOOK: &str = "Look at it";
 pub const BUTTON_GIVE: &str = "Give it";
 /// Spec 5.5, S5.
 pub const BUTTON_PACK: &str = "Pack it";
+/// Spec 9.1: a pouch has no number, so this marks the kit packed.
+pub const BUTTON_POUCH_CLOSED: &str = "The pouch is closed";
 /// Spec 5.5, S6 and S7.
 pub const BUTTON_CONTINUE: &str = "Continue";
 /// Spec 5.5, S8.
@@ -188,6 +190,10 @@ pub const SAVE_KITS: &str = "Save the kit files";
 pub const PRINT: &str = "Print <name>'s cards and keys instead";
 pub const STEEL: &str = "Cut <name>'s cards on steel instead";
 pub const MAKE_PAGE: &str = "Make <name>'s page";
+/// Spec 8.6: the box's page.
+pub const MAKE_BOX_PAGE: &str = "Make the page for my box";
+/// Spec 5.6: the button of a packed kit.
+pub const UNPACK: &str = "Unpack";
 pub const WHOLE_LINE: &str = "Check a whole line";
 pub const UNTICK: &str = "Take the tick off";
 /// Spec 6.2: what a card is.

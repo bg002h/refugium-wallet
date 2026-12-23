@@ -523,7 +523,8 @@ fn kits_yearly_holder_kit_has_no_seal() {
 /// plates of seats 0 to 2). Its wallets, seats al @0, fay @1 and @2:
 /// W0 al, or fay @1 after 60000 blocks, or fay @2 after 10000; W1 al, or fay @1 after block
 /// 1260000 and 20000 blocks; W2 fay @1 at once, or @2 after 30000; W3 al and fay; W4 al, or
-/// fay @1 after 100 blocks.
+/// fay @1 after 100 blocks; W5 al, or fay @1 after 10000, or fay @2 after 60000 (the short wait
+/// first); W6 al, or fay @1 after the date 1900000000 (2030) and 20000 blocks.
 const WAITS_CARD: &str = include_str!("fixtures/kits_care/waits_card.txt");
 
 fn waits_records() -> Vec<Record> {
@@ -553,7 +554,7 @@ fn waits_records() -> Vec<Record> {
         format!(
             "{}{}",
             notes(&[("al", "creator", &['A']), ("fay", "heir", &['B', 'C'])]),
-            (0..5)
+            (0..7)
                 .map(|k| format!(
                     "\nrefuge {k} \"W{k}\" (shape {k}, id 00000000): 2 spending paths"
                 ))
@@ -597,6 +598,8 @@ const ABOVE: u64 = 1_260_000;
 fn kits_yearly_shortest_wait() {
     let text = waits_look(Some(BELOW));
     assert!(text.contains(&wait_of("W0", "62 days")), "{text}");
+    // The same two waits, the short one written first.
+    assert!(text.contains(&wait_of("W5", "62 days")), "{text}");
     assert!(!text.contains("375 days"), "{text}");
 }
 
@@ -604,6 +607,8 @@ fn kits_yearly_shortest_wait() {
 fn kits_yearly_date_ahead() {
     let text = waits_look(Some(BELOW));
     assert!(!text.contains("spend from W1 "), "{text}");
+    // A calendar date the node's time has not reached.
+    assert!(!text.contains("spend from W6 "), "{text}");
 }
 
 #[test]

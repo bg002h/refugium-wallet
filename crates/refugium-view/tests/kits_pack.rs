@@ -11,7 +11,7 @@ use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen, Unmet};
 use refugium_view::kits::people::Names;
-use refugium_view::kits::record::{Form, GivenWord, Pack, Role, SeedEntry};
+use refugium_view::kits::record::{Form, GivenWord, GoneHow, Pack, Role, SeedEntry};
 use refugium_view::kits::states::State;
 use refugium_view::saveload::format::Record;
 
@@ -998,6 +998,22 @@ fn kits_pack_changed_kit_starts_again() {
     pack(&mut m, fay, "B8", &['E']);
     assert_eq!(g.answer(&m, "A7").unwrap_err(), CHANGED);
 
+    // While giving: the kit is said to be destroyed, the bag as it was.
+    let mut m = family_model();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    pack(&mut m, fay, "A7", &['E']);
+    let g = m.giving(fay).unwrap();
+    let packed = m.person_state(fay).unwrap().packed.clone();
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: fay,
+            how: GoneHow::Destroyed,
+        },
+    );
+    assert_eq!(m.person_state(fay).unwrap().packed, packed);
+    assert_eq!(g.answer(&m, "A7").unwrap_err(), CHANGED);
+
     // Between the two questions of a pouch.
     let mut m = shared_people(["dan", "bob", "cara"], 2);
     let bob = ready(&mut m, "bob", &[(1, 'A')]);
@@ -1044,4 +1060,42 @@ fn kits_pack_two_seeds_one_letter() {
     let mut p = at_second(&m);
     p.answer(true);
     assert!(matches!(p.screen(), Screen::SecondPlate(_)));
+}
+
+/// Two seeds of one letter: the box's two plates are asked, and lacking, by their seats.
+#[test]
+fn kits_pack_two_of_a_letter_show_seats() {
+    let mut m = shared_people(["al", "al", "al"], 2);
+    let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A'), (2, 'C')]);
+    let mut p = m.start_pack(al).unwrap();
+    assert_eq!(
+        p.type_title("SEED C").unwrap_err(),
+        "SEED C is the title of another plate of al. The plate of SEED A is needed now."
+    );
+    let mut asked = Vec::new();
+    for letter in ['A', 'A', 'C'] {
+        p.type_title(&format!("SEED {letter}")).unwrap();
+        // KP-58c, at a twin.
+        if matches!(p.screen(), Screen::Envelope(_)) {
+            p.answer(true);
+        }
+        let Screen::SecondPlate(text) = p.screen() else {
+            panic!("no KP-60: {:?}", p.screen());
+        };
+        asked.push(text.clone());
+        p.answer(false);
+    }
+    assert!(asked[0].contains("SEED A, seat @0"), "{asked:?}");
+    assert!(asked[1].contains("SEED A, seat @1"), "{asked:?}");
+    assert!(
+        asked[2].contains("SEED C") && !asked[2].contains("seat @"),
+        "{asked:?}"
+    );
+    assert_eq!(
+        p.screen(),
+        &Screen::PutBack(
+            "Put them back in your backup box. al's kit needs a second plate of SEED A, seat @0, SEED A, seat @1 and SEED C."
+                .into()
+        )
+    );
 }

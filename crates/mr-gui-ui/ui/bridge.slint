@@ -230,6 +230,8 @@ export struct KitsRow {
     markable: bool,
     marked: bool,
     focus: bool,
+    // The field's text is selected, so that typing replaces it.
+    select: bool,
 }
 
 // The Kits page and the two "Kits" buttons; mr-gui's kits_round holds the rules.
@@ -246,4 +248,14 @@ export global KitsBridge {
     callback left(string);
     // The page's Close button and Esc.
     callback close();
+    // The save dialog of a page (spec 8.1).
+    in property <bool> save-open;
+    in property <string> save-field-label;
+    in-out property <string> save-path;
+    in property <string> save-message;
+    in property <string> save-question;
+    in property <bool> save-ask-replace;
+    callback save-page();
+    callback replace-page();
+    callback cancel-page();
 }
