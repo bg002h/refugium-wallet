@@ -2155,9 +2155,14 @@ fn kits_answer_during_a_save_is_said() {
     // A tick's save runs when the window answers.
     click_in(&w, words::STEP_CHECK);
     keys_at_once(&w, &fay_ends()[0]);
+    // The answer waits in the queue before the save starts, so it is always taken first.
+    let held: Vec<_> = w.picks.held.borrow_mut().drain(..).collect();
+    for (reply, a) in held {
+        reply(a);
+    }
     common::enter(w.app.window());
     assert!(w.app.global::<SaveLoadBridge>().get_running());
-    release(&w);
+    settle(&w.app);
     assert_eq!(written(&w), Vec::<String>::new());
     assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
     // The next press takes the line away, and the file is written.
@@ -2179,4 +2184,127 @@ fn kits_continue_stores_no_keep() {
     open_person(&w, "fay");
     let m = support::model_of(&on_disk(&w));
     assert_eq!(m.record().keep, Some(Keep::Later));
+}
+
+/// How many of the window's drawn rows hold `text`.
+fn rows_hold(w: &Win, text: &str) -> usize {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .filter(|r| r.value.contains(text) || r.text.contains(text) || r.note.contains(text))
+        .count()
+}
+
+#[test]
+fn kits_late_save_keeps_the_next_persons_fields() {
+    // KP-51: fay's save answers while hal's own text is typed.
+    let records = records_after(support::family_setup(), both_heirs_checked);
+    let w = kits_page("late-arranged", records);
+    open_person(&w, "fay");
+    let label = field_label(&w, "arranged");
+    click_in(&w, &label);
+    keys_at_once(&w, "arranged");
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    by_role(&w, AccessibleRole::Button, "All kits")
+        .unwrap()
+        .invoke_accessible_default_action();
+    let hal = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.note.ends_with(", hal"))
+        .unwrap();
+    by_role(&w, AccessibleRole::Button, &hal.note)
+        .unwrap()
+        .invoke_accessible_default_action();
+    let label = field_label(&w, "arranged");
+    field(&w, &label).set_accessible_value("arr".to_owned());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    settle(&w.app);
+    assert_eq!(row(&w, "arranged").value, "arr", "{}", page(&w));
+
+    // KP-31: hal's check file answers while fay's code is saved.
+    let records = records_after(support::family_setup(), |m| {
+        for (name, seat) in [("fay", 1u8), ("hal", 7u8)] {
+            let person = support::who(m, name);
+            support::do_move(m, Move::InBox { person, seat });
+            support::do_move(
+                m,
+                Move::OldBag {
+                    person,
+                    sealed: false,
+                },
+            );
+        }
+    });
+    let w = kits_page("late-code", records);
+    let request = to_request_again(&w);
+    let code = read_check_of(&w, &request, 'E', 1, false);
+    let hal = support::check_file(&support::family_model(), &request, 'H', 7).to_text();
+    let path = w.dir.join("check-hal.txt");
+    std::fs::write(&path, &hal).unwrap();
+    w.picks.hold.set(true);
+    w.picks.next.borrow_mut().push(Some(path));
+    press_row(&w, "read");
+    let label = field_label(&w, "code");
+    click_in(&w, &label);
+    keys_at_once(&w, &code);
+    // The answer waits in the queue before the save starts, so it is always taken first.
+    let held: Vec<_> = w.picks.held.borrow_mut().drain(..).collect();
+    for (reply, a) in held {
+        reply(a);
+    }
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    settle(&w.app);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+}
+
+#[test]
+fn kits_saved_retry_takes_the_failure_line() {
+    let w = kits_page("stale-failure", fay_answered());
+    open_person(&w, "fay");
+    w.ops.full.store(true, Ordering::SeqCst);
+    type_row(&w, "end", &fay_ends()[0]);
+    let failed = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.kind == 5)
+        .expect("the failure line")
+        .text
+        .to_string();
+    w.ops.full.store(false, Ordering::SeqCst);
+    let label = field_label(&w, "end");
+    enter_in(&w, &label);
+    settle(&w.app);
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.ticks.iter().filter(|t| **t).count(), 1);
+    assert!(!warns(&w, &failed), "{failed}\n{}", page(&w));
+}
+
+#[test]
+fn kits_close_wipes_the_drawn_rows() {
+    for way in ["Close", "Esc"] {
+        let records = records_after(support::family_setup(), both_heirs_checked);
+        let w = kits_page(&format!("close-rows-{way}"), records);
+        open_person(&w, "fay");
+        for id in ["end", "arranged"] {
+            type_in(&w, &field_label(&w, id), TYPED);
+        }
+        assert!(rows_hold(&w, TYPED) > 0, "{}", page(&w));
+        if way == "Close" {
+            press(&w, "Close");
+        } else {
+            common::press(w.app.window(), slint::platform::Key::Escape);
+            settle(&w.app);
+        }
+        assert_ne!(route(&w), Route::RailKits);
+        assert_eq!(rows_hold(&w, TYPED), 0, "{way}");
+    }
 }

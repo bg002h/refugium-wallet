@@ -66,9 +66,9 @@ enum Done {
     Nothing,
     Lines(Vec<String>),
     /// KP-32: the check file and its code are used up.
-    Read(Vec<String>),
+    Read(Vec<String>, String),
     /// KP-51 is answered.
-    Arranged,
+    Arranged(Option<String>),
     /// The ending's line (KP-40) for `person`'s page, and `typed` leaves the field.
     Ticked {
         line: String,
@@ -434,6 +434,8 @@ fn close(app: &AppWindow, c: &Shared) {
         ctl.save.kits.page = None;
         ctl.save.kits.drop_chooser_answers();
     }
+    // The drawn rows hold what was typed: they go now (spec 5.4).
+    draw(app, c);
     app.global::<ShellBridge>().invoke_close_page();
 }
 
@@ -486,13 +488,19 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
-                                Done::Read(l) => {
-                                    page.found = None;
-                                    page.code.zeroize();
+                                Done::Read(l, typed) => {
+                                    // Another file may wait for its code by now.
+                                    if page.code == typed {
+                                        page.found = None;
+                                        page.code.zeroize();
+                                    }
                                     page.message = l;
                                 }
-                                Done::Arranged => {
-                                    page.arranged.zeroize();
+                                Done::Arranged(who) => {
+                                    // Another person's page may show: its field is its own.
+                                    if page.person == who {
+                                        page.arranged.zeroize();
+                                    }
                                     page.message.clear();
                                 }
                                 // Another page may show by now: its field is its own.
@@ -502,6 +510,7 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                                     typed,
                                 } => {
                                     if page.person == Some(person) {
+                                        page.message.clear();
                                         // What was typed while the save ran stays.
                                         if let Some(rest) = page.ending.strip_prefix(&typed) {
                                             let rest = rest.to_owned();
@@ -1433,7 +1442,14 @@ fn left(app: &AppWindow, c: &Shared, id: &str, enter: bool) {
                 .as_ref()
                 .is_some_and(|p| p.arranged.trim() == "arranged");
             if typed && let Some(person) = current(c) {
-                do_move(app, c, &Move::Arranged { person }, Done::Arranged);
+                let who = c
+                    .borrow()
+                    .save
+                    .kits
+                    .page
+                    .as_ref()
+                    .and_then(|p| p.person.clone());
+                do_move(app, c, &Move::Arranged { person }, Done::Arranged(who));
             }
         }
         _ => {}
@@ -1506,7 +1522,7 @@ fn same(app: &AppWindow, c: &Shared, one: bool) {
 }
 
 fn code(app: &AppWindow, c: &Shared) {
-    let (mv, lines) = {
+    let (mv, lines, typed) = {
         let mut ctl = c.borrow_mut();
         let Some(page) = ctl.save.kits.page.as_mut() else {
             return;
@@ -1523,10 +1539,10 @@ fn code(app: &AppWindow, c: &Shared) {
                 page.message = vec![words::KP_31.to_owned()];
                 return;
             }
-            Some(mv) => (mv, found.done(&name)),
+            Some(mv) => (mv, found.done(&name), page.code.clone()),
         }
     };
-    do_move(app, c, &mv, Done::Read(lines));
+    do_move(app, c, &mv, Done::Read(lines, typed));
 }
 
 fn ending(app: &AppWindow, c: &Shared) {
