@@ -4479,7 +4479,7 @@ fn c3e_item6_d1_picker_title_icon() {
         .expect("the picker's title");
     let icon = common::paths(app.window()).into_iter().find(|p| {
         p.within("ReceivePicker")
-            && p.commands.contains("M12 4v12")
+            && p.commands.contains("M18 6 6 18")
             && p.rect.0 + p.rect.2 <= title.rect.0 + 1.0
             && p.rect.1 < title.rect.1 + title.rect.3
             && p.rect.1 + p.rect.3 > title.rect.1
@@ -4582,7 +4582,7 @@ fn c3f_g2_c3_gui_received_row_has_glyph() {
     let arrow = |app: &AppWindow| {
         common::paths(app.window())
             .into_iter()
-            .filter(|p| p.within("ActivityCard") && p.commands.contains("M12 4v12"))
+            .filter(|p| p.within("ActivityCard") && p.commands.contains("M18 6 6 18"))
             .collect::<Vec<_>>()
     };
     assert!(

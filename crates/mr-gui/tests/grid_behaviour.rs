@@ -1162,8 +1162,9 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
     ms(500);
     let cell = cell_named(&app, "Cell A");
     let (fill0, border0, _) = look(&app, &cell);
+    // At rest the cell is a card with its edge (board D1): `card` under `line-soft`.
     assert!(
-        near(fill0, [0x0B, 0x16, 0x28, 255]) && border0[3] == 0,
+        near(fill0, [0x0D, 0x1A, 0x30, 255]) && near(border0, [0x1C, 0x33, 0x54, 255]),
         "rest {fill0:?} {border0:?}"
     );
     point_at(&app, centre(&cell));
@@ -1180,7 +1181,7 @@ fn grid_hover_card_selected_look_eases_on_pointer() {
         "fill at 60 ms {fill:?}"
     );
     assert!(
-        border[3] > 0 && border[3] < 255,
+        !near(border, border0) && !near(border, ICE),
         "border at 60 ms {border:?}"
     );
     assert!(

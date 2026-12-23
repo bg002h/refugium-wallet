@@ -2419,7 +2419,10 @@ fn expected_blocks(app: &AppWindow) -> Vec<(&'static str, String)> {
         },
         Route::Dashboard => {
             let b = app.global::<BalanceBridge>();
-            some("dashboard-total", b.get_total_line(), &mut out);
+            // The total is drawn as the board's pieces (B7): head, large figure, the rest.
+            some("dashboard-total-head", b.get_total_head(), &mut out);
+            some("dashboard-total-figure", b.get_total_figure(), &mut out);
+            some("dashboard-total-tail", b.get_total_tail(), &mut out);
             some("offer-note", b.get_offer_note(), &mut out);
             // The grid's footer blocks (GR-13.1): "All refuges" and one block per epoch cell.
             {
