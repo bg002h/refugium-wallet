@@ -215,7 +215,6 @@ pub fn seed_label(letter: char, seat: u8, of_letter: usize) -> String {
     }
 }
 
-
 fn join_and(names: &[String]) -> String {
     match names.split_last() {
         None => String::new(),

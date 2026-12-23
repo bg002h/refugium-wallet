@@ -452,6 +452,168 @@ fn kits_field_refuses_seed() {
     refuses(&w, &field_label(&w, "arranged"));
 }
 
+// The texts of spec 9 (`words/kits_care.rs`): every constant has a row here.
+const CARE_TEXTS: &[(&str, &str)] = &[
+    (
+        care::KP_57,
+        "Plate <k> has not been checked. Everything in a kit must be right before you close it.",
+    ),
+    (
+        care::KP_57_CARD,
+        "Card <k> has not been checked. Everything in a kit must be right before you close it.",
+    ),
+    (
+        care::KP_57_PAGE,
+        "<name>'s page must be made before you pack.",
+    ),
+    (
+        care::KP_57_PASSPHRASE,
+        "You have not said yet how <name> will get the passphrase.",
+    ),
+    (
+        care::KIT_CHANGED,
+        "This kit has changed since you started. Start again.",
+    ),
+    (
+        care::KP_59_OTHER,
+        "That is <name>'s plate of SEED <L2>. The plate of SEED <L> is needed now.",
+    ),
+    (
+        care::KP_59_OTHER_LETTERS,
+        "SEED <L2> is the title of another plate of <name>. The plate of SEED <L> is needed now.",
+    ),
+    (
+        care::KP_58,
+        "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the steel and type it. If you cannot find it, choose the button. [I cannot find it]",
+    ),
+    (
+        care::KP_58_PAPER,
+        "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the paper and type it. If you cannot find it, choose the button. [I cannot find it]",
+    ),
+    (
+        care::KP_58A,
+        "<other>'s seed plate has the same title. Did this one come out of the envelope marked <NAME>, SECRET? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_58B,
+        "Do not pack it. On the offline computer run the kit sitting for <name> again, choose have, and type this plate as the second copy.",
+    ),
+    (
+        care::KP_59,
+        "That is not <name>'s seed plate. It should say SEED <L>: DEVICE.",
+    ),
+    (
+        care::KP_58C,
+        "<name> has two different seeds with the title SEED <L>. Are both plates in front of you, and are their words different? [Yes] [No, or not sure]",
+    ),
+    (
+        care::KP_60,
+        "Look in your backup box. Is a SEED <L> plate still there too? [Yes, two plates exist] [No, this is the only one]",
+    ),
+    (
+        care::KP_60A,
+        "SEED <L> grows from a root plate and may have no plate of its own in your box. Is that root plate still in your backup box? [Yes, it is there] [No]",
+    ),
+    (
+        care::KP_61,
+        "Put it back in your backup box. <name>'s kit needs a second plate.",
+    ),
+    (
+        care::KP_61_SEVERAL,
+        "Put them back in your backup box. <name>'s kit needs a second plate of <seeds>.",
+    ),
+    (
+        care::KP_62,
+        "Put the plates, the cards and the page in a pouch. Outside, write only <NAME>. Pack one kit, close it, then start the next.",
+    ),
+    (
+        care::KP_62_STICK,
+        "Put the plates, the cards, the page and a USB stick that holds a copy of Refugium Wallet in a pouch. Outside, write only <NAME>. Pack one kit, close it, then start the next.",
+    ),
+    (care::KP_62_OWN, "Keep it in another place than your box."),
+    (
+        care::KP_62A,
+        "Put every plate, every card and the page in one sealed bag, with a USB stick that holds a copy of Refugium Wallet. Outside, write only: <NAME>. Kit of <day>. Sealed by <owner>. If you find it open, tell <owner>. Type the number printed on the bag, or none:",
+    ),
+    (
+        care::KP_62B,
+        "Put the seed plate in its own envelope and keep it apart from the cards and the page: somebody who has both can try out passphrases.",
+    ),
+    (
+        care::KP_62C,
+        "Do not open the bag. Put the second seed plate, the page and a USB stick that holds a copy of Refugium Wallet in one envelope marked <NAME>, SECRET, and keep it with the bag. Type the number printed on the bag, or none:",
+    ),
+    (
+        care::OLD_BAG_CARDS,
+        "cards: sealed in the first sitting, not looked at since",
+    ),
+    (
+        care::KP_63,
+        "Tell <name> that you keep a plate of SEED <L> too. It is not on the page, so that a thief does not learn it.",
+    ),
+    (
+        care::KP_64,
+        "Give it to <name> in person. Before <name> leaves, let <name> open it and read you the title of plate <n>. Type it:",
+    ),
+    (
+        care::KP_64A,
+        "<other>'s seed plate has the same title. Let <name> read you whose kit the first line of the page names. Type that name:",
+    ),
+    (
+        care::KP_65,
+        "Read the name and the bag number back to each other. Do not open it. Type the bag number <name> reads to you:",
+    ),
+    (
+        care::KP_65A,
+        "Read the name on the bag back to each other. Do not open it. Type the name:",
+    ),
+    (
+        care::KP_66,
+        "The seal must be broken for this. The kit then needs a new bag. [Unpack] [Cancel]",
+    ),
+    (
+        care::KP_90,
+        "Is SEED <L> (<name>), or the root plate it grows from, in this box? [Its own plate] [Its root plate] [No]",
+    ),
+    (
+        care::KP_90A,
+        "Is the card with <name>'s key in this box? [Yes] [No]",
+    ),
+    (care::KP_67, "<name> holds this kit since <day>."),
+    (
+        care::KP_68,
+        "That is not what is on this kit. Is this the right bag? Do not give it yet.",
+    ),
+    (
+        care::KP_69,
+        "Look at <name>'s seal. [It is closed] [It is open or gone]",
+    ),
+    (
+        care::KP_69A,
+        "Does <name> still have the kit? [Yes, it is there] [No, it is gone]",
+    ),
+    (
+        care::KP_69_REST_SHORT,
+        "<name> can spend from <w> alone when money has rested there for less than a day. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_REST,
+        "<name> can spend from <w> alone when money has rested there for <d1> days. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_REST_DAYS,
+        "<name> can spend from <w> alone when money has rested there for about <D> days. If you do not want that yet, open <w> and choose Refresh the wait before then.",
+    ),
+    (
+        care::KP_69_MORE,
+        "<w> needs more than one person to sign: ask each of <names of the people in such a path> whether they still can.",
+    ),
+    (
+        care::KP_69_MORE_ONE,
+        "<w> needs more than one person to sign: ask <name> whether they still can.",
+    ),
+];
+
 // The texts of the spec's section 7 that this page shows, copied from the spec's table by line.
 const SPEC_TEXTS: &[(&str, &str)] = &[
     // Every constant of `words/kits.rs` has a row here: `kits_texts` reads the names.
@@ -513,6 +675,8 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     (words::PRINT, "Print <name>'s cards and keys instead"),
     (words::STEEL, "Cut <name>'s cards on steel instead"),
     (words::MAKE_PAGE, "Make <name>'s page"),
+    (words::MAKE_BOX_PAGE, "Make the page for my box"),
+    (words::UNPACK, "Unpack"),
     (words::WHOLE_LINE, "Check a whole line"),
     (words::UNTICK, "Take the tick off"),
     (words::CARD_WALLET, "the wallet card"),
@@ -765,6 +929,22 @@ fn kits_texts() {
         .filter(|n| !table.contains(&format!("words::{n},")))
         .collect();
     assert!(unnamed.is_empty(), "no table row names {unnamed:?}");
+    let source = include_str!("../../refugium-words/src/kits_care.rs");
+    let table = include_str!("kits_page.rs")
+        .split_once("const CARE_TEXTS")
+        .and_then(|(_, rest)| rest.split_once("\n];"))
+        .unwrap()
+        .0;
+    let unnamed: Vec<&str> = source
+        .lines()
+        .filter_map(|l| l.strip_prefix("pub const "))
+        .map(|l| l.split_once(':').unwrap().0)
+        .filter(|n| !table.contains(&format!("care::{n},")))
+        .collect();
+    assert!(unnamed.is_empty(), "no care row names {unnamed:?}");
+    for (i, (ours, spec)) in CARE_TEXTS.iter().enumerate() {
+        assert_eq!(ours, spec, "care row {i}");
+    }
     for (i, (ours, spec)) in SPEC_TEXTS.iter().enumerate() {
         // KP-20 and KP-22 are compared after their command is filled.
         let command = if *ours == words::KP_20 {
@@ -2160,9 +2340,14 @@ fn kits_answer_during_a_save_is_said() {
     // A tick's save runs when the window answers.
     click_in(&w, words::STEP_CHECK);
     keys_at_once(&w, &fay_ends()[0]);
+    // The answer waits in the queue before the save starts, so it is always taken first.
+    let held: Vec<_> = w.picks.held.borrow_mut().drain(..).collect();
+    for (reply, a) in held {
+        reply(a);
+    }
     common::enter(w.app.window());
     assert!(w.app.global::<SaveLoadBridge>().get_running());
-    release(&w);
+    settle(&w.app);
     assert_eq!(written(&w), Vec::<String>::new());
     assert!(warns(&w, words::NOT_SAVED_BUSY), "{}", page(&w));
     // The next press takes the line away, and the file is written.
@@ -2206,6 +2391,9 @@ fn chain(blocks: u64) -> serde_json::Value {
 /// The Kits page over `records` on the node `sc`.
 fn kits_page_on(name: &str, records: Vec<Record>, sc: &ScriptedCore) -> Win {
     let w = window_with(name, records, false, sc.clone());
+    // Without a node the program starts on another page than the one with the file.
+    w.app.global::<ShellBridge>().invoke_navigate(Route::Start);
+    settle(&w.app);
     open_file(&w);
     plates_page(&w);
     press(&w, "Kits");
@@ -2275,14 +2463,11 @@ fn view_page(records: &[Record], name: &str, blocks: u64, mediantime: u64) -> St
         address: None,
         release: false,
     };
-    let p = refugium_view::kits::page::make_page(
-        records,
-        &m,
-        support::who(&m, name),
-        &press,
-        &|_| Some("<svg></svg>".into()),
-    )
-    .unwrap();
+    let p =
+        refugium_view::kits::page::make_page(records, &m, support::who(&m, name), &press, &|_| {
+            Some("<svg></svg>".into())
+        })
+        .unwrap();
     let dir = support::scratch(&format!("view-page-{name}-{blocks}"));
     no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
 }
@@ -2347,20 +2532,20 @@ fn minted(output: &str) -> Vec<Record> {
 #[test]
 fn kits_make_page_needs_node() {
     // No synced node: the button is off with KP-55 beside it, and nothing is written.
-    let w = kits_page_on("make-nonode", fay_answered(), &ScriptedCore::new());
+    let sc = ScriptedCore::new();
+    let w = kits_page_on("make-tip", fay_answered(), &sc);
     open_person(&w, "fay");
     assert!(!row(&w, "page").enabled, "{}", page(&w));
     let kp55 = words::KP_55.replace("<state>", "Node not reachable");
     assert!(warns(&w, &kp55), "{}", page(&w));
     assert_eq!(written(&w), Vec::<String>::new());
-    drop(w);
 
-    // Synced: the tip of one read made at the press, not the one of the connect.
-    let sc = script();
-    let w = kits_page_on("make-tip", fay_answered(), &sc);
-    open_person(&w, "fay");
-    assert!(row(&w, "page").enabled, "{}", page(&w));
+    // The node answers: the page is drawn again, with the button on.
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
     assert!(!warns(&w, "waits for a synced node"), "{}", page(&w));
+    // The tip of one read made at the press, not the one of the connect.
     sc.clear();
     let tip = chain(331_300);
     sc.reply(Method::GetBlockchainInfo, tip.clone());
@@ -2368,8 +2553,11 @@ fn kits_make_page_needs_node() {
     press_row(&w, "page");
     wait(&w, "the save dialog", dialog);
     assert_eq!(reads(&sc), before + 1, "{:?}", sc.calls());
-    let set = support::model_of(&support::family_setup()).record().set.clone();
-    let named = format!("refugium-kit-page-fay-{}.html", &set[..8]);
+    let set = support::model_of(&support::family_setup())
+        .record()
+        .set
+        .clone();
+    let named = format!("refugium-kit-page-fay-1-{}.html", &set[..8]);
     assert!(dialog_path(&w).ends_with(&named), "{}", dialog_path(&w));
     let path = save_page(&w);
     assert_eq!(written(&w), [named]);
@@ -2576,7 +2764,11 @@ fn kits_pack_lines_stand_for_the_button() {
     assert!(shows(&w, words::STEP_PACK), "{}", page(&w));
     let page_line = care::KP_57_PAGE.replace("<name>", "fay");
     assert!(warns(&w, &page_line), "{}", page(&w));
-    assert!(warns(&w, &care::KP_57_CARD.replace("<k>", "1")), "{}", page(&w));
+    assert!(
+        warns(&w, &care::KP_57_CARD.replace("<k>", "1")),
+        "{}",
+        page(&w)
+    );
 }
 
 #[test]
@@ -2586,9 +2778,7 @@ fn kits_pack_drops_on_a_move() {
     open_person(&w, "fay");
     press_row(&w, "pack");
     type_row(&w, "title", "SEED X");
-    let refused = care::KP_59
-        .replace("<name>", "fay")
-        .replace("<L>", "E");
+    let refused = care::KP_59.replace("<name>", "fay").replace("<L>", "E");
     assert_eq!(row(&w, "title").note.as_str(), refused, "{}", page(&w));
     press_row(&w, "cannot-find");
     assert!(has_row(&w, "pack"), "{}", page(&w));
@@ -2710,4 +2900,127 @@ fn kits_yearly_look_buttons() {
     let seals = &m.person_state(hal).unwrap().seals;
     assert_eq!(seals.len(), 1);
     assert!(seals[0].ok);
+}
+
+/// How many of the window's drawn rows hold `text`.
+fn rows_hold(w: &Win, text: &str) -> usize {
+    w.app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .filter(|r| r.value.contains(text) || r.text.contains(text) || r.note.contains(text))
+        .count()
+}
+
+#[test]
+fn kits_late_save_keeps_the_next_persons_fields() {
+    // KP-51: fay's save answers while hal's own text is typed.
+    let records = records_after(support::family_setup(), both_heirs_checked);
+    let w = kits_page("late-arranged", records);
+    open_person(&w, "fay");
+    let label = field_label(&w, "arranged");
+    click_in(&w, &label);
+    keys_at_once(&w, "arranged");
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    by_role(&w, AccessibleRole::Button, "All kits")
+        .unwrap()
+        .invoke_accessible_default_action();
+    let hal = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.note.ends_with(", hal"))
+        .unwrap();
+    by_role(&w, AccessibleRole::Button, &hal.note)
+        .unwrap()
+        .invoke_accessible_default_action();
+    let label = field_label(&w, "arranged");
+    field(&w, &label).set_accessible_value("arr".to_owned());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    settle(&w.app);
+    assert_eq!(row(&w, "arranged").value, "arr", "{}", page(&w));
+
+    // KP-31: hal's check file answers while fay's code is saved.
+    let records = records_after(support::family_setup(), |m| {
+        for (name, seat) in [("fay", 1u8), ("hal", 7u8)] {
+            let person = support::who(m, name);
+            support::do_move(m, Move::InBox { person, seat });
+            support::do_move(
+                m,
+                Move::OldBag {
+                    person,
+                    sealed: false,
+                },
+            );
+        }
+    });
+    let w = kits_page("late-code", records);
+    let request = to_request_again(&w);
+    let code = read_check_of(&w, &request, 'E', 1, false);
+    let hal = support::check_file(&support::family_model(), &request, 'H', 7).to_text();
+    let path = w.dir.join("check-hal.txt");
+    std::fs::write(&path, &hal).unwrap();
+    w.picks.hold.set(true);
+    w.picks.next.borrow_mut().push(Some(path));
+    press_row(&w, "read");
+    let label = field_label(&w, "code");
+    click_in(&w, &label);
+    keys_at_once(&w, &code);
+    // The answer waits in the queue before the save starts, so it is always taken first.
+    let held: Vec<_> = w.picks.held.borrow_mut().drain(..).collect();
+    for (reply, a) in held {
+        reply(a);
+    }
+    common::enter(w.app.window());
+    assert!(w.app.global::<SaveLoadBridge>().get_running());
+    settle(&w.app);
+    assert!(has_row(&w, "code"), "{}", page(&w));
+}
+
+#[test]
+fn kits_saved_retry_takes_the_failure_line() {
+    let w = kits_page("stale-failure", fay_answered());
+    open_person(&w, "fay");
+    w.ops.full.store(true, Ordering::SeqCst);
+    type_row(&w, "end", &fay_ends()[0]);
+    let failed = w
+        .app
+        .global::<KitsBridge>()
+        .get_rows()
+        .iter()
+        .find(|r| r.kind == 5)
+        .expect("the failure line")
+        .text
+        .to_string();
+    w.ops.full.store(false, Ordering::SeqCst);
+    let label = field_label(&w, "end");
+    enter_in(&w, &label);
+    settle(&w.app);
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.ticks.iter().filter(|t| **t).count(), 1);
+    assert!(!warns(&w, &failed), "{failed}\n{}", page(&w));
+}
+
+#[test]
+fn kits_close_wipes_the_drawn_rows() {
+    for way in ["Close", "Esc"] {
+        let records = records_after(support::family_setup(), both_heirs_checked);
+        let w = kits_page(&format!("close-rows-{way}"), records);
+        open_person(&w, "fay");
+        for id in ["end", "arranged"] {
+            type_in(&w, &field_label(&w, id), TYPED);
+        }
+        assert!(rows_hold(&w, TYPED) > 0, "{}", page(&w));
+        if way == "Close" {
+            press(&w, "Close");
+        } else {
+            common::press(w.app.window(), slint::platform::Key::Escape);
+            settle(&w.app);
+        }
+        assert_ne!(route(&w), Route::RailKits);
+        assert_eq!(rows_hold(&w, TYPED), 0, "{way}");
+    }
 }

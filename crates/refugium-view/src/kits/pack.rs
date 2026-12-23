@@ -164,7 +164,20 @@ impl Packing {
             // An equal letter has the same title and never comes here.
             let other = self.letters.iter().find(|l| is_title(typed, **l));
             let text = match other {
-                Some(l) => words::KP_59_OTHER.replace("<L2>", &l.to_string()),
+                Some(l) => {
+                    // Two seeds of one letter: "that plate" would name neither.
+                    let two = self
+                        .letters
+                        .iter()
+                        .enumerate()
+                        .any(|(i, a)| self.letters[..i].contains(a));
+                    let text = if two {
+                        words::KP_59_OTHER_LETTERS
+                    } else {
+                        words::KP_59_OTHER
+                    };
+                    text.replace("<L2>", &l.to_string())
+                }
                 None => words::KP_59.to_owned(),
             };
             return Err(text

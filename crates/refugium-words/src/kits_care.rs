@@ -14,6 +14,9 @@ pub const KP_57_PASSPHRASE: &str = "You have not said yet how <name> will get th
 pub const KIT_CHANGED: &str = "This kit has changed since you started. Start again.";
 /// KP-59 when the typed title is another seed of the same person.
 pub const KP_59_OTHER: &str =
+    "That is <name>'s plate of SEED <L2>. The plate of SEED <L> is needed now.";
+/// KP_59_OTHER for a person with two seeds of one letter.
+pub const KP_59_OTHER_LETTERS: &str =
     "SEED <L2> is the title of another plate of <name>. The plate of SEED <L> is needed now.";
 /// Pack: the second seed plate, by its title.
 pub const KP_58: &str = "Now fetch <name>'s second seed plate. Leave it put away until this moment. Read its title from the steel and type it. If you cannot find it, choose the button. [I cannot find it]";
