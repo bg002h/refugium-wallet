@@ -309,9 +309,9 @@ fn moh_r3_refused_automatic_check_is_shown() {
     settle(app);
     assert_eq!(b.get_step(), 5, "the refusal is on the holder's page");
     assert!(
-        common::dump(app).iter().any(|n| n
-            .label
-            .contains("given without the plate's other strings")),
+        common::dump(app)
+            .iter()
+            .any(|n| n.label.contains("given without the plate's other strings")),
         "mr's refusal shows"
     );
     assert!(!b.get_watch_enabled());
