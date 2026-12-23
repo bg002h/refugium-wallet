@@ -2862,6 +2862,8 @@ fn kits_pack_bag_is_packed_by_its_number() {
     press_row(&w, "pack-yes");
     // Fay's bag: nothing is marked before the number.
     assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
+    // Spec 9.1: a bag is marked by its number, never by the pouch's button.
+    assert!(!has_row(&w, "pouch-closed"), "{}", page(&w));
     type_row(&w, "bag", "");
     assert_eq!(asked_ids(&w), ["bag"], "{}", page(&w));
     type_row(&w, "bag", "778-1");
@@ -3582,6 +3584,23 @@ fn kits_page_file_asks_before_replacing() {
     assert!(b.get_save_ask_replace());
     assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
     assert_eq!(file_bytes(&w), before);
+    // The question was about that file: [Replace] with another path asks about that one.
+    let other = w.dir.join("other.html");
+    std::fs::write(&other, "other").unwrap();
+    type_in(
+        &w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &other.display().to_string(),
+    );
+    press(&w, "Replace");
+    assert_eq!(std::fs::read_to_string(&other).unwrap(), "other");
+    assert!(b.get_save_ask_replace());
+    type_in(
+        &w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &old.display().to_string(),
+    );
+    press(&w, "Replace");
     press(&w, "Replace");
     let got = std::fs::read_to_string(&old).unwrap();
     assert!(got.starts_with("<!doctype html>"), "{got}");
