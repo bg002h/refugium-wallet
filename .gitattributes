@@ -1,1 +1,2 @@
 crates/*/tests/fixtures/** text eol=lf
+crates/*/tests/goldens/**/*.txt text eol=lf
