@@ -1080,6 +1080,39 @@ fn balance_unplaced_member_line() {
     assert!(!grid.complete, "money the grid does not hold");
 }
 
+/// The label of the first member on a later one too: the grid has one cell for the two.
+fn check_twin(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
+    let mut api = SetApi::restore();
+    api.descriptors[4].label = api.descriptors[0].label.clone();
+    check_other(m, node, sc, &api);
+}
+
+/// Money the grid does not hold in the two rarer ways: a funded member with the label of an
+/// earlier one, and a member with no place that holds unconfirmed money only.
+#[test]
+fn balance_grid_read_twin_labels_and_unconfirmed() {
+    type Check = fn(&mut RestoreModel, &mut Node, &ScriptedCore);
+    let complete = |check: Check, confirmations: u64, trusted: &str, pending: &str| {
+        let (m, mut node, sc) = watching_model(restore_set(), check);
+        let mut b = BalanceModel::new();
+        script_read(
+            &sc,
+            TIP_HEIGHT,
+            &unspent(&[utxo("0.00100000", confirmations, &[&d(4)])]),
+            &balances(trusted, pending),
+        );
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        let grid = b.grid_read(&m, &node).expect("a grid read");
+        assert!(view(&b, &m, &node).sums.is_some());
+        grid.complete
+    };
+    assert!(!complete(check_twin, 1, "0.00100000", "0.00000000"), "twin");
+    assert!(
+        !complete(check_unplaced, 0, "0.00000000", "0.00100000"),
+        "unconfirmed only, no place"
+    );
+}
+
 /// Newly mined coins are in no `listunspent` reply: Core counting any, or giving no readable
 /// figure, leaves the grid read incomplete while Balance reads as before.
 #[test]

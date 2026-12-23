@@ -164,6 +164,17 @@ fn window_of(name: &str, records: Vec<Record>, two: bool) -> Win {
 
 /// [`window_of`] on the node `sc`.
 fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) -> Win {
+    window_switched(name, records, two, sc, Some(true))
+}
+
+/// [`window_with`] with the Kits switch set as given; `None` leaves it as the program ships it.
+fn window_switched(
+    name: &str,
+    records: Vec<Record>,
+    two: bool,
+    sc: ScriptedCore,
+    switch: Option<bool>,
+) -> Win {
     init();
     let dir = support::scratch(name);
     let ops = support::ops();
@@ -189,7 +200,9 @@ fn window_with(name: &str, records: Vec<Record>, two: bool, sc: ScriptedCore) ->
     common::keep_create(&installed.create);
     std::mem::forget(installed);
     app.show().unwrap();
-    kits.set_switch(&app, true);
+    if let Some(on) = switch {
+        kits.set_switch(&app, on);
+    }
     shell::start_up_connect(&app);
     settle(&app);
     Win {
@@ -5019,6 +5032,62 @@ fn kits_new_wallets_opens_create() {
         "nothing opened"
     );
     assert_eq!(file_bytes(&w), before);
+}
+
+/// The switch is on as the program ships: the "Kits" button shows with no test turning it on.
+#[test]
+fn kits_switch_is_on() {
+    let w = window_switched("switch-shipped", hal_given(), false, script(), None);
+    open_file(&w);
+    plates_page(&w);
+    assert!(has_button(&w, "Kits"), "route {:?}", route(&w));
+}
+
+/// Amounts and lines of an older read do not outlast a later read that is not complete, or a new
+/// block.
+#[test]
+fn kits_gone_page_drops_old_amounts() {
+    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = listed[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    let (w, sc, usable, balances) = watched_on("amount-old", &unspent, "0.00100000", "0.00000000");
+    press_row(&w, "empty-no");
+    settle(&w.app);
+    let known = "At risk now: 0.00000000 sBTC";
+    let unknown = "At risk now: not known";
+    assert!(warns(&w, known), "{}", page(&w));
+    // The page read again, with a total that Core does not agree with.
+    let again = |balances: &str| {
+        sc.clear();
+        sc.reply(Method::GetBlockchainInfo, chain(324_700));
+        sc.reply(Method::GetWalletInfo, usable.clone());
+        sc.reply_text(Method::ListUnspent, &unspent);
+        sc.reply_text(Method::GetBalances, balances);
+        press_row(&w, "list");
+        pause();
+        open_person(&w, "hal");
+        settle(&w.app);
+    };
+    again(&balances.replace("0.00100000", "0.00150000"));
+    assert!(warns(&w, unknown), "{}", page(&w));
+    assert!(!warns(&w, known), "{}", page(&w));
+    again(&balances);
+    assert!(warns(&w, known), "{}", page(&w));
+    // One block more: the amounts were read at another tip.
+    sc.clear();
+    let _ = sc
+        .clone()
+        .synced_but(now(), Method::GetBlockchainInfo, chain(324_701));
+    w.app.global::<NodeBridge>().invoke_connect();
+    settle(&w.app);
+    // The page hears of a node change one turn of the event loop after the node does.
+    pause();
+    settle(&w.app);
+    assert!(warns(&w, unknown), "{}", page(&w));
+    assert!(!warns(&w, known), "{}", page(&w));
 }
 
 /// The person page of a lost kit, opened from the list, says what a complete watched read holds,
