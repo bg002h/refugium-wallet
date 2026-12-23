@@ -366,6 +366,9 @@ fn file_bytes(w: &Win) -> Vec<u8> {
 
 /// Open the person's page from the list.
 fn open_person(w: &Win, name: &str) {
+    if has_row(w, "list") {
+        press_row(w, "list");
+    }
     let tail = format!(", {name}");
     let button = w
         .app
@@ -658,7 +661,7 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
     ),
     (
         words::KP_92,
-        r##"The stick still holds the kit files. They cannot spend, but they show your balances. Delete the files that start refugium-kit."##,
+        r##"The stick still holds the kit files. They cannot spend, but they show your balances. Delete them when all kits are done."##,
     ),
     (
         words::KP_93,
@@ -963,8 +966,10 @@ fn kits_several_items_read_only() {
     let first = w.app.global::<KitsBridge>().get_rows().row_data(0).unwrap();
     assert_eq!(first.text.as_str(), t46);
     assert!(!has_row(&w, "save"), "KP-08 shown\n{}", page(&w));
-    open_person(&w, "fay");
     for id in ["keep", "keep-new", "keep-later", "box:1", "has:1"] {
+        if id == "box:1" {
+            open_person(&w, "fay");
+        }
         assert!(!row(&w, id).enabled, "{id} is on");
         w.app.global::<KitsBridge>().invoke_press(id.into());
         settle(&w.app);
@@ -1414,5 +1419,186 @@ fn kits_check_file_read_is_bounded() {
         press(&w, &read);
         assert!(started.elapsed() < Duration::from_secs(2), "{path:?} hangs");
         assert!(shows(&w, &text), "{path:?}: {}", page(&w));
+    }
+}
+
+// ---- rows of review s1 -----------------------------------------------------
+
+/// The ends of fay's strings, in the order of the cards.
+fn fay_ends() -> Vec<String> {
+    let m = support::family_model();
+    m.cards(support::who(&m, "fay"))
+        .iter()
+        .flat_map(|c| c.strings.clone())
+        .map(|s| s[s.len() - 6..].to_owned())
+        .collect()
+}
+
+/// A check file for one seed, read on the page that is open; its code.
+fn read_check_of(w: &Win, request: &Path, letter: char, seat: u8, passphrase: bool) -> String {
+    let mut check = support::check_file(&support::family_model(), request, letter, seat);
+    if passphrase {
+        check.passphrase = mr_codec::sitting::kit_files::Passphrase::Typed;
+    }
+    let text = check.to_text();
+    let path = w.dir.join(format!("check-{letter}.txt"));
+    std::fs::write(&path, &text).unwrap();
+    w.picks.next.borrow_mut().push(Some(path));
+    press_row(w, "read");
+    mr_codec::sitting::kit_files::check_code(text.as_bytes())
+}
+
+fn type_row(w: &Win, id: &str, text: &str) {
+    let label = field_label(w, id);
+    type_in(w, &label, text);
+    enter_in(w, &label);
+}
+
+fn keys(w: &Win, text: &str) {
+    for c in text.chars() {
+        common::press(w.app.window(), c.to_string());
+        settle(&w.app);
+    }
+}
+
+#[test]
+fn kits_arranged_is_not_carried_to_another_heir() {
+    let w = kits_page("s1-arranged", support::family_setup());
+    let request = to_request(&w);
+    let code = read_check_of(&w, &request, 'E', 1, true);
+    type_row(&w, "code", &code);
+    type_row(&w, "arranged", "arranged");
+    assert!(!has_row(&w, "arranged"), "{}", page(&w));
+    open_person(&w, "hal");
+    press_row(&w, "box:7");
+    press_row(&w, "unsealed");
+    let code = read_check_of(&w, &request, 'H', 7, true);
+    type_row(&w, "code", &code);
+    assert_eq!(value(&w, &field_label(&w, "arranged")), "");
+    // A Tab through the page answers nothing.
+    for _ in 0..60 {
+        common::tab(w.app.window());
+        settle(&w.app);
+    }
+    let m = support::model_of(&on_disk(&w));
+    let hal = m.person_state(support::who(&m, "hal")).unwrap();
+    assert_eq!(hal.arranged, None);
+}
+
+#[test]
+fn kits_sealed_bag_has_step_one() {
+    let w = kits_page("s1-sealed", support::family_setup());
+    open_person(&w, "fay");
+    press_row(&w, "box:1");
+    press_row(&w, "sealed");
+    assert!(warns(&w, "marked FAY, SECRET"), "{}", page(&w));
+    assert!(!warns(&w, "<"), "{}", page(&w));
+    for step in [words::STEP_SAVE, words::STEP_CUT, words::STEP_CHECK] {
+        assert!(!shows(&w, step), "{step}");
+    }
+    choose_folder(&w);
+    press_row(&w, "request");
+    press_row(&w, "req-no");
+    let request = w.dir.join(written(&w)[0].clone());
+    let code = read_check_of(&w, &request, 'E', 1, false);
+    type_row(&w, "code", &code);
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.seeds.len(), 1);
+}
+
+#[test]
+fn kits_check_a_whole_line_moves_the_cursor() {
+    let w = kits_page("s1-cursor", fay_answered());
+    open_person(&w, "fay");
+    let end = fay_ends()[0].clone();
+    for _ in 0..2 {
+        press_row(&w, "whole");
+        keys(&w, &end);
+        assert_eq!(value(&w, words::STEP_CHECK), end);
+        type_in(&w, words::STEP_CHECK, "");
+    }
+}
+
+#[test]
+fn kits_check_them_skips_to_step_four() {
+    let w = kits_page("s1-them", fay_answered());
+    open_person(&w, "fay");
+    press_row(&w, "check-them");
+    assert!(row(&w, "check-them").marked);
+    for end in &fay_ends()[..2] {
+        assert!(!shows(&w, words::STEP_SAVE) && !shows(&w, words::STEP_CUT));
+        assert!(!warns(&w, "Next card to cut"), "{}", page(&w));
+        type_row(&w, "end", end);
+    }
+    press_row(&w, "cut-new");
+    assert!(row(&w, "cut-new").marked);
+    assert!(shows(&w, words::STEP_SAVE) && shows(&w, words::STEP_CUT));
+}
+
+#[test]
+fn kits_failed_save_keeps_the_check_file() {
+    let w = kits_page("s1-failed", support::family_setup());
+    let request = to_request(&w);
+    let code = read_check_of(&w, &request, 'E', 1, false);
+    w.ops.full.store(true, Ordering::SeqCst);
+    type_row(&w, "code", &code);
+    assert_eq!(value(&w, &field_label(&w, "code")), code, "{}", page(&w));
+    w.ops.full.store(false, Ordering::SeqCst);
+    let label = field_label(&w, "code");
+    enter_in(&w, &label);
+    assert!(!has_row(&w, "code"), "{}", page(&w));
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert_eq!(fay.seeds.len(), 1);
+}
+
+#[test]
+fn kits_one_page_at_a_time() {
+    let w = kits_page("s1-page", fay_answered());
+    let view = |w: &Win| w.app.global::<KitsBridge>().get_view();
+    let before = view(&w);
+    open_person(&w, "fay");
+    assert_eq!(count(&w, "open:"), 0, "{}", page(&w));
+    assert!(view(&w) > before, "the page does not go to its top");
+    press_row(&w, "list");
+    assert_eq!(count(&w, "open:"), 8, "{}", page(&w));
+}
+
+#[test]
+fn kits_stick_line_waits_for_every_seed() {
+    let dir = support::scratch("s1-stick-request");
+    let prepare = |sealed: bool, seeds: bool| {
+        records_after(support::family_setup(), |m| {
+            for (seat, (name, _, _)) in support::FAMILY.iter().enumerate() {
+                let person = support::who(m, name);
+                support::do_move(
+                    m,
+                    Move::InBox {
+                        person,
+                        seat: seat as u8,
+                    },
+                );
+                if let "fay" | "hal" = *name {
+                    support::do_move(m, Move::OldBag { person, sealed });
+                }
+                if !(sealed && matches!(*name, "fay" | "hal")) {
+                    support::tick_all(m, person);
+                }
+            }
+            if seeds {
+                let request = support::save_request(m, &dir);
+                for (seat, (_, letter, _)) in support::FAMILY.iter().enumerate() {
+                    support::check_seed(m, &request, *letter, seat as u8);
+                }
+            }
+        })
+    };
+    for (i, (sealed, seeds)) in [(false, false), (true, false), (false, true), (true, true)]
+        .into_iter()
+        .enumerate()
+    {
+        let w = kits_page(&format!("s1-stick-{i}"), prepare(sealed, seeds));
+        assert_eq!(shows(&w, words::KP_92), seeds, "{sealed} {seeds}");
     }
 }

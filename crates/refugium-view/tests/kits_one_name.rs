@@ -108,3 +108,23 @@ fn kits_one_name_two_kit_lines() {
         assert_eq!(m.people().len(), 7);
     }
 }
+
+#[test]
+fn kits_executor_line_without_a_letter_gives_no_role() {
+    let mut lines: Vec<Line> = OTHERS.to_vec();
+    lines.push(("Bob", "co-signer", &['F']));
+    lines.push(("Cara", "co-signer", &['C']));
+    for at in [0, lines.len()] {
+        let mut lines = lines.clone();
+        lines.insert(at, ("fay", "executor", &[]));
+        let (_, m) = page_of(&lines);
+        assert_eq!(m.people().len(), 8);
+        assert_eq!(m.people()[who(&m, "Fay")].role, Role::Heir);
+    }
+    // With a letter it is a co-signer's line.
+    let mut lines: Vec<Line> = OTHERS.to_vec();
+    lines.push(("Bob", "co-signer", &['F']));
+    lines.push(("Fay", "executor", &['C']));
+    let (_, m) = page_of(&lines);
+    assert_eq!(m.people()[who(&m, "Fay")].role, Role::CoSigner);
+}

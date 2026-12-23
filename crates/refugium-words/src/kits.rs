@@ -161,7 +161,7 @@ pub const BUTTON_CONTINUE: &str = "Continue";
 pub const BUTTON_START: &str = "Start";
 
 /// Spec 11, shown after the last check.
-pub const KP_92: &str = "The stick still holds the kit files. They cannot spend, but they show your balances. Delete the files that start refugium-kit.";
+pub const KP_92: &str = "The stick still holds the kit files. They cannot spend, but they show your balances. Delete them when all kits are done.";
 /// Spec 5.1: the file windows.
 pub const TITLE_REQUEST: &str = "Choose where to save the kit request";
 pub const TITLE_PLANS: &str = "Choose where to save the kit files";
@@ -169,6 +169,8 @@ pub const TITLE_PRINT: &str = "Choose where to save <name>'s cards and keys";
 pub const TITLE_CHECK: &str = "Choose the check file";
 /// Spec 5.2: the owner's row.
 pub const OWN_SPARE_SET: &str = "Your own spare set";
+/// Spec 6: from a person's page to the list.
+pub const ALL_KITS: &str = "All kits";
 /// Spec 6.2: the six steps.
 pub const STEP_SEED: &str = "1 Seed plate";
 pub const STEP_SAVE: &str = "2 Save and load";

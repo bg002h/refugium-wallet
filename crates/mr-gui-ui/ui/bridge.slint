@@ -237,6 +237,8 @@ export global KitsBridge {
     // Whether the "Kits" button shows (Plates page and dashboard).
     in property <bool> show-button;
     in property <[KitsRow]> rows;
+    // Counts the times the page must show from its top.
+    in-out property <int> view;
     callback open();
     callback press(string);
     callback edited(string, string);

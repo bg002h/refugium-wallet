@@ -19,6 +19,8 @@ component KitsField inherits GuardedField {
 
 export component KitsPage inherits RoundPage {
     content-height: body.preferred-height;
+    property <int> view: KitsBridge.view;
+    changed view => { self.content-y = 0px; }
     body := VerticalLayout {
         padding: Theme.page-inset;
         spacing: Theme.sp-12;

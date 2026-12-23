@@ -64,6 +64,10 @@ enum After {
 enum Done {
     Nothing,
     Lines(Vec<String>),
+    /// KP-32: the check file and its code are used up.
+    Read(Vec<String>),
+    /// KP-51 is answered.
+    Arranged,
     /// The ending's line (KP-40), and the field is emptied.
     Ticked(String),
 }
@@ -120,6 +124,8 @@ pub(crate) struct Kits {
     generation: u64,
     chooser_open: bool,
     rows: Rc<VecModel<KitsRow>>,
+    /// What stood at the top at the last drawing: the person, a question, the lines.
+    top: Option<(Option<String>, bool, Vec<String>)>,
 }
 
 impl Default for Kits {
@@ -133,6 +139,7 @@ impl Default for Kits {
             generation: 0,
             chooser_open: false,
             rows: Rc::new(VecModel::default()),
+            top: None,
         }
     }
 }
@@ -254,6 +261,19 @@ impl Page {
             Err(OpenKits::Names { seeds, .. }) => seeds.clone(),
             _ => Vec::new(),
         }
+    }
+
+    /// Show this person's page, or the list; nothing typed for another person stays.
+    fn show(&mut self, name: Option<String>) {
+        self.person = name;
+        self.ask = None;
+        self.focus = None;
+        self.message.clear();
+        self.found = None;
+        self.code.clear();
+        self.ending.clear();
+        self.said.clear();
+        self.arranged.clear();
     }
 
     fn person_at(&self) -> Option<usize> {
@@ -433,6 +453,15 @@ pub(crate) fn saved(app: &AppWindow, c: &Shared, result: Result<(), String>) {
                             Ok(()) => match done {
                                 Done::Nothing => page.message.clear(),
                                 Done::Lines(l) => page.message = l,
+                                Done::Read(l) => {
+                                    page.found = None;
+                                    page.code.clear();
+                                    page.message = l;
+                                }
+                                Done::Arranged => {
+                                    page.arranged.clear();
+                                    page.message.clear();
+                                }
                                 Done::Ticked(line) => {
                                     page.ending.clear();
                                     page.said = line;
@@ -519,9 +548,9 @@ impl Rows {
     }
 
     /// The last button's spoken name says which seed it is for: two seeds' buttons read alike.
-    fn of_seed(&mut self, letter: char) {
+    fn of_seed(&mut self, seed: &str) {
         if let Some(row) = self.out.last_mut() {
-            row.note = format!("{}, SEED {letter}", row.text).into();
+            row.note = format!("{}, {seed}", row.text).into();
         }
     }
 
@@ -591,7 +620,22 @@ pub(crate) fn draw(app: &AppWindow, c: &Shared) {
         (r.out, kits.rows.clone())
     };
     replace_rows(&model, &rows);
-    let _ = app;
+    // Another page, a question or a new line at the top: the page shows from its top.
+    let mut ctl = c.borrow_mut();
+    let kits = &mut ctl.save.kits;
+    let now = kits
+        .page
+        .as_ref()
+        .map(|p| (p.person.clone(), p.ask.is_some(), p.message.clone()));
+    if kits.top != now {
+        let line = now.as_ref().is_some_and(|n| !n.2.is_empty());
+        let moved = kits.top.as_ref().map(|t| (&t.0, t.1)) != now.as_ref().map(|t| (&t.0, t.1));
+        kits.top = now;
+        if moved || line {
+            let b = app.global::<KitsBridge>();
+            b.set_view(b.get_view().wrapping_add(1));
+        }
+    }
 }
 
 /// Put `rows` into the model, keeping the row (and so its field, with its cursor) of each one
@@ -657,12 +701,24 @@ fn render(r: &mut Rows, page: &Page) {
         question(r, ask);
         return;
     }
-    list(r, page, model);
     if let Some(i) = page.person_at() {
+        r.button(words::ALL_KITS, "list", false);
         person_page(r, page, model, i);
+        kp13(r, page, model);
+    } else {
+        list(r, page, model);
     }
-    if all_ticked(model) {
+    if all_checked(model) {
         r.text(words::KP_92);
+    }
+}
+
+/// `SEED A`, or `SEED A, seat @1` when another seed of the card has the letter (spec 5.1).
+fn seed_label(seed: &Seed, all: &[&Seed]) -> String {
+    if all.iter().filter(|s| s.letter == seed.letter).count() > 1 {
+        format!("SEED {}, seat @{}", seed.letter, seed.seat())
+    } else {
+        format!("SEED {}", seed.letter)
     }
 }
 
@@ -673,7 +729,7 @@ fn names_screen(r: &mut Rows, page: &Page, need: &NamesNeed, seeds: &[Seed]) {
         let id = format!("name:{}", s.seat());
         r.field(
             3,
-            words::KP_04.replace("<L>", &s.letter.to_string()),
+            words::KP_04.replace("SEED <L>", &seed_label(s, &seeds)),
             &id,
             page.typed.get(&s.seat()).map_or("", String::as_str),
             page.refused.get(&s.seat()).map_or("", String::as_str),
@@ -687,7 +743,7 @@ fn names_screen(r: &mut Rows, page: &Page, need: &NamesNeed, seeds: &[Seed]) {
     r.text(words::KP_05);
     for s in &seeds {
         r.choice(
-            &format!("SEED {}", s.letter),
+            &seed_label(s, &seeds),
             format!("owner:{}", s.seat()),
             page.owner == Some(s.seat()),
         );
@@ -717,6 +773,7 @@ fn list(r: &mut Rows, page: &Page, model: &KitsModel) {
     if page.ask_new_wallets {
         r.text(words::KP_02);
     }
+    r.text(words::KP_09);
     let moved = model.record().moved.is_some();
     for i in 0..model.people().len() {
         let Some(state) = model.state(i) else {
@@ -755,6 +812,7 @@ fn kp13(r: &mut Rows, page: &Page, model: &KitsModel) {
         .person_state(owner)
         .map(|s| s.ticks.clone())
         .unwrap_or_default();
+    let all: Vec<&Seed> = model.people().iter().flat_map(|p| &p.seeds).collect();
     for (i, p) in model.people().iter().enumerate() {
         let Some(state) = model.person_state(i) else {
             continue;
@@ -785,27 +843,29 @@ fn kp13(r: &mut Rows, page: &Page, model: &KitsModel) {
                 r.warn(body);
                 for (label, id) in labels.iter().zip(["check-now", "later"]) {
                     r.button(label, format!("{id}:{seat}"), false);
-                    r.of_seed(s.letter);
+                    r.of_seed(&seed_label(s, &all));
                 }
             }
         }
     }
 }
 
-fn all_ticked(model: &KitsModel) -> bool {
+/// Every kit that is made here is checked: each seed's second copy, and each code of a kit whose
+/// bag does not stay sealed.
+fn all_checked(model: &KitsModel) -> bool {
     let kits: Vec<usize> = (0..model.people().len())
         .filter(|&i| !model.kit_seeds(i).is_empty())
-        .filter(|&i| {
-            model
-                .person_state(i)
-                .is_some_and(|s| s.oldbag != Some(true))
-        })
         .collect();
     !kits.is_empty()
         && kits.iter().all(|&i| {
-            model
-                .person_state(i)
-                .is_some_and(|s| !s.ticks.is_empty() && s.ticks.iter().all(|t| *t))
+            model.person_state(i).is_some_and(|s| {
+                let seeds = model
+                    .kit_seeds(i)
+                    .iter()
+                    .all(|k| s.seeds.iter().any(|e| e.seat == k.seat()));
+                let codes = !s.ticks.is_empty() && s.ticks.iter().all(|t| *t);
+                seeds && (s.oldbag == Some(true) || codes)
+            })
         })
 }
 
@@ -822,10 +882,10 @@ fn question(r: &mut Rows, ask: &Ask) {
     }
 }
 
-fn kp10(r: &mut Rows, name: &str, letter: char, seat: u8, answer: Option<bool>) {
+fn kp10(r: &mut Rows, name: &str, seed: &str, seat: u8, answer: Option<bool>) {
     let text = words::KP_10
         .replace("<name>", name)
-        .replace("<L>", &letter.to_string());
+        .replace("SEED <L>", seed);
     let (body, labels) = cut(&text);
     r.text(body);
     for (i, label) in labels.iter().enumerate() {
@@ -835,7 +895,7 @@ fn kp10(r: &mut Rows, name: &str, letter: char, seat: u8, answer: Option<bool>) 
             ("has", Some(false))
         };
         r.choice(label, format!("{id}:{seat}"), answer == mine);
-        r.of_seed(letter);
+        r.of_seed(seed);
     }
 }
 
@@ -849,17 +909,17 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     r.head(row_name(model, i));
     if now.closed() {
         r.text(now.word(person.role));
-        kp13(r, page, model);
         return;
     }
     let mut seeds: Vec<&Seed> = person.seeds.iter().collect();
     seeds.sort_by_key(|s| s.seat());
+    let all: Vec<&Seed> = model.people().iter().flat_map(|p| &p.seeds).collect();
     for s in &seeds {
         let answer = state
             .wheres
             .get(&s.seat())
             .map(|w| *w == refugium_view::kits::record::Where::InBox);
-        kp10(r, &name, s.letter, s.seat(), answer);
+        kp10(r, &name, &seed_label(s, &all), s.seat(), answer);
         if answer.is_none() {
             return;
         }
@@ -879,6 +939,7 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
     }
     if heir_sealed {
         r.text(sealed_text(&kit, &name));
+        seed_step(r, page, model, i, &kit);
     } else {
         steps(r, page, model, i, &kit, now);
     }
@@ -898,29 +959,22 @@ fn sealed_text(kit: &[Seed], name: &str) -> String {
         return words::KP_14_TWO
             .replace("SEED F", &format!("SEED {a}"))
             .replace("SEED G", &format!("SEED {b}"))
+            .replace("<NAME>", &name.to_uppercase())
             .replace("<name>", name);
     }
     words::KP_14
         .replace("SEED <L>", &refugium_view::kits::seed_names(&letters))
+        .replace("<NAME>", &name.to_uppercase())
         .replace("<name>", name)
 }
 
-fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], now: State) {
+/// Step 1, also for a bag that stays sealed: its second seed plate is still made and checked.
+fn seed_step(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed]) {
     let Some(state) = model.person_state(i) else {
         return;
     };
     let name = model.people()[i].name.clone();
     let record = model.record();
-    let cards = model.cards(i);
-    let codes: usize = cards.iter().map(|c| c.strings.len()).sum();
-    let not_started = now == State::NotStarted;
-    if not_started && !page.check_them.contains(&name) {
-        r.asked(
-            &words::KP_25.replace("<name>", &name),
-            &["check-them", "cut-new"],
-            false,
-        );
-    }
     r.head(words::STEP_SEED);
     let checked = |seat: u8| state.seeds.iter().any(|e| e.seat == seat);
     for s in kit {
@@ -969,32 +1023,52 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
             break;
         }
     }
+}
+
+fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], now: State) {
+    let Some(state) = model.person_state(i) else {
+        return;
+    };
+    let name = model.people()[i].name.clone();
+    let cards = model.cards(i);
+    let codes: usize = cards.iter().map(|c| c.strings.len()).sum();
+    // KP-25 stays, with its answer marked, until every code is ticked.
+    let skip = page.check_them.contains(&name);
+    if state.ticks.iter().any(|t| !*t) {
+        let (body, labels) = cut(&words::KP_25.replace("<name>", &name));
+        r.text(body);
+        for (label, id) in labels.iter().zip(["check-them", "cut-new"]) {
+            r.choice(label, id, skip == (id == "check-them"));
+        }
+    }
+    seed_step(r, page, model, i, kit);
     let paper = state.form == Form::Paper;
-    r.head(words::STEP_SAVE);
-    r.text(words::KP_21);
-    let can_print = !state.oldbag.unwrap_or(false) && !now.closed();
-    if !paper {
-        let nobody = model.plan_people().is_empty();
-        r.button(words::SAVE_KITS, "plans", true);
-        if nobody && let Some(last) = r.out.last_mut() {
-            last.enabled = false;
+    if !skip {
+        r.head(words::STEP_SAVE);
+        r.text(words::KP_21);
+        let can_print = !state.oldbag.unwrap_or(false) && !now.closed();
+        if !paper {
+            let nobody = model.plan_people().is_empty();
+            r.button(words::SAVE_KITS, "plans", true);
+            if nobody && let Some(last) = r.out.last_mut() {
+                last.enabled = false;
+            }
+            for (file, digest) in page.digests.get(&name).map_or(&[][..], Vec::as_slice) {
+                r.text(
+                    words::KP_22
+                        .replace("<command>", &KIT_WRITE_COMMAND.replace("<file>", file))
+                        .replace("<digest>", digest),
+                );
+            }
         }
-        for (file, digest) in page.digests.get(&name).map_or(&[][..], Vec::as_slice) {
-            r.text(
-                words::KP_22
-                    .replace("<command>", &KIT_WRITE_COMMAND.replace("<file>", file))
-                    .replace("<digest>", digest),
-            );
+        if can_print {
+            r.button(&words::PRINT.replace("<name>", &name), "print", true);
+            if paper {
+                r.button(&words::STEEL.replace("<name>", &name), "steel", true);
+            }
         }
     }
-    if can_print {
-        r.button(&words::PRINT.replace("<name>", &name), "print", true);
-        if paper {
-            r.button(&words::STEEL.replace("<name>", &name), "steel", true);
-        }
-    }
-    let hidden = not_started && page.check_them.contains(&name);
-    if !paper && !hidden {
+    if !paper && !skip {
         r.head(words::STEP_CUT);
         let next = state.ticks.iter().position(|t| !*t);
         let mut at = 0;
@@ -1019,6 +1093,11 @@ fn steps(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, kit: &[Seed], n
     r.head(words::STEP_CHECK);
     r.text(words::KP_24);
     r.field(4, words::STEP_CHECK, "end", &page.ending, &page.said);
+    if page.focus.as_deref() == Some("end")
+        && let Some(last) = r.out.last_mut()
+    {
+        last.focus = true;
+    }
     r.button(words::WHOLE_LINE, "whole", false);
     let mut at = 0;
     for (n, c) in cards.iter().enumerate() {
@@ -1104,13 +1183,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
                     m.and_then(|m| m.record().keep),
                 )
             };
-            with_page(c, |p| {
-                p.person = name;
-                p.message.clear();
-                p.said.clear();
-                p.ending.clear();
-                p.found = None;
-            });
+            with_page(c, |p| p.show(name));
             if keep != Some(Keep::Kits) {
                 do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing);
             }
@@ -1167,10 +1240,11 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
                 m.and_then(|m| owner_of(m).map(|i| m.people()[i].name.clone()))
             };
             with_page(c, |p| {
-                p.person = owner;
+                p.show(owner);
                 p.focus = Some("end".into());
             });
         }
+        "list" => with_page(c, |p| p.show(None)),
         "later" => with_page(c, |p| {
             p.later.extend(seat);
         }),
@@ -1275,6 +1349,7 @@ fn edited(c: &Shared, id: &str, text: &str) {
 
 /// A field was left (or Enter pressed).
 fn left(app: &AppWindow, c: &Shared, id: &str, enter: bool) {
+    with_page(c, |p| p.focus = None);
     if let Some(("name", seat)) = id.split_once(':') {
         if let Ok(seat) = seat.parse::<u8>() {
             with_page(c, |p| {
@@ -1298,7 +1373,7 @@ fn left(app: &AppWindow, c: &Shared, id: &str, enter: bool) {
                 .as_ref()
                 .is_some_and(|p| p.arranged.trim() == "arranged");
             if typed && let Some(person) = current(c) {
-                do_move(app, c, &Move::Arranged { person }, Done::Nothing);
+                do_move(app, c, &Move::Arranged { person }, Done::Arranged);
             }
         }
         _ => {}
@@ -1383,15 +1458,10 @@ fn code(app: &AppWindow, c: &Shared) {
                 page.message = vec![words::KP_31.to_owned()];
                 return;
             }
-            Some(mv) => {
-                let lines = found.done(&name);
-                page.found = None;
-                page.code.clear();
-                (mv, lines)
-            }
+            Some(mv) => (mv, found.done(&name)),
         }
     };
-    do_move(app, c, &mv, Done::Lines(lines));
+    do_move(app, c, &mv, Done::Read(lines));
 }
 
 fn ending(app: &AppWindow, c: &Shared) {
@@ -1568,7 +1638,8 @@ fn picked(app: &AppWindow, c: &Shared, why: For, path: &Path) {
                 p.found = None;
                 match model.read_check(&bytes) {
                     Ok(found) => {
-                        p.person = model.people().get(found.person).map(|x| x.name.clone());
+                        let name = model.people().get(found.person).map(|x| x.name.clone());
+                        p.show(name);
                         p.found = Some(found);
                     }
                     Err(refusal) => p.message = vec![refusal.text()],
@@ -1648,5 +1719,21 @@ fn print(app: &AppWindow, c: &Shared, dir: &Path, name: &str) {
     };
     if let Some(mv) = mv {
         do_move(app, c, &mv, Done::Nothing);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kits_seeds_with_one_letter_show_their_seats() {
+        let seeds = [('A', 0), ('A', 1), ('C', 2)].map(|(letter, seat)| Seed {
+            letter,
+            seats: vec![seat],
+        });
+        let all: Vec<&Seed> = seeds.iter().collect();
+        let shown: Vec<String> = all.iter().map(|s| seed_label(s, &all)).collect();
+        assert_eq!(shown, ["SEED A, seat @0", "SEED A, seat @1", "SEED C"]);
     }
 }
