@@ -1420,7 +1420,7 @@ fn kits_print_instead() {
     });
     let w = kits_page("print", base);
     open_person(&w, "bob");
-    let file = "refugium-kit-print-13c4b468-bob-2.txt";
+    let file = "refugium-kit-print-7158f72c-bob-2.txt";
     let cut_head = words::STEP_CUT;
     assert!(shows(&w, cut_head), "{}", page(&w));
     assert!(!has_row(&w, "steel"));

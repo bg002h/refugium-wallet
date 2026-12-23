@@ -5,6 +5,7 @@ use super::*;
 use miniscript::bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 use mk_codec::string_layer::{StringLayerHeader, decode_string};
 use mr_codec::{card, chunked, plates, seatkey};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 mod codes;
@@ -43,9 +44,13 @@ impl Parts {
 
 #[derive(Default)]
 struct Kit {
+    /// A version refusal met while adding (see `note_unread`).
+    unread: Option<String>,
     last_label: String,
     card_id: Option<u32>,
     card: Parts,
+    /// The fields held every part of the card before the scan added a line.
+    typed_card: bool,
     digest: Option<String>,
     keys: BTreeMap<String, KeyParts>,
     lines: BTreeMap<u8, String>,
@@ -61,6 +66,15 @@ struct Kit {
     chain: &'static str,
 }
 
+/// What a scanned record's refusal says: a fixed text (borrowed), or the
+/// codec's own sentence for a version it does not read (owned).
+type Said = Cow<'static, str>;
+
+/// mk-codec's sentence when `e` is a version refusal, else `other`.
+fn unread_key(e: &mk_codec::Error, other: &'static str) -> Said {
+    mr_codec::error::mk_version_text(e).map_or(other.into(), Cow::Owned)
+}
+
 #[derive(Default)]
 struct KeyParts {
     seat: Option<u8>,
@@ -72,35 +86,52 @@ fn compatible_ids(a: &str, b: &str) -> bool {
 }
 
 impl Kit {
-    fn add_card(&mut self, line: &str) -> Result<bool, &'static str> {
+    /// Keeps the codec's sentence of a version refusal: the only text made at
+    /// run time that `add_card` and `add_key` return.
+    fn note_unread(&mut self, said: &Said) {
+        if let Cow::Owned(sentence) = said {
+            self.unread = Some(sentence.clone());
+        }
+    }
+
+    fn add_card(&mut self, line: &str) -> Result<bool, Said> {
         let text = mr_codec::codex32::strip_separators(line);
         // Validate the original case and checksum before folding case for duplicate scans.
         mr_codec::codex32::unwrap(&text)
             .map_err(|_| refugium_words::restore::UNREADABLE_REFUGIUM_PLATE_RESCAN_THE_MR1)?;
-        let chunk = chunked::read_chunk(&text).ok().map(|c| c.header);
+        let chunk = match chunked::read_chunk(&text) {
+            Ok(c) => Some(c.header),
+            // A version this release does not read is no single card.
+            Err(e) => match mr_codec::error::version_text(&e) {
+                Some(said) => return Err(said.into()),
+                None => None,
+            },
+        };
         let id = chunk.as_ref().map(|c| c.set_id);
         if !self.card.rows.is_empty() && self.card_id != id {
-            return Err(refugium_words::restore::THIS_REFUGIUM_PLATE_BELONGS_TO_A);
+            return Err(refugium_words::restore::THIS_REFUGIUM_PLATE_BELONGS_TO_A.into());
         }
         let (count, index) = chunk.map_or((1, 0), |c| (c.count, c.index));
         self.card_id = id;
         self.last_label = refugium_words::restore::wallet_card_part_of_2(index + 1, count);
-        self.card.put(count, index, text.to_ascii_lowercase())
+        Ok(self.card.put(count, index, text.to_ascii_lowercase())?)
     }
 
-    fn add_key(&mut self, line: &str, binding: Option<u8>) -> Result<bool, &'static str> {
+    fn add_key(&mut self, line: &str, binding: Option<u8>) -> Result<bool, Said> {
         let clean: String = line
             .chars()
             .filter(|c| !c.is_ascii_whitespace() && !matches!(c, '-' | ','))
             .collect();
+        // No version sentence here: `decode_string` checks the checksum only;
+        // mk-codec reads the version from the header, below.
         let decoded = decode_string(&clean)
             .map_err(|_| refugium_words::restore::UNREADABLE_KEY_PART_RESCAN_THE_MK1)?;
         if decoded.corrections_applied != 0 {
-            return Err(refugium_words::restore::KEY_PART_HAS_A_TRANSCRIPTION_ERROR);
+            return Err(refugium_words::restore::KEY_PART_HAS_A_TRANSCRIPTION_ERROR.into());
         }
         let text = clean.to_ascii_lowercase();
         let (key, count, index) = match StringLayerHeader::from_5bit_symbols(decoded.data())
-            .map_err(|_| refugium_words::restore::UNRECOGNIZED_KEY_PART_HEADER)?
+            .map_err(|e| unread_key(&e, refugium_words::restore::UNRECOGNIZED_KEY_PART_HEADER))?
             .0
         {
             StringLayerHeader::SingleString { .. } => (text.clone(), 1, 0),
@@ -110,7 +141,7 @@ impl Kit {
                 chunk_index,
                 ..
             } => (format!("{chunk_set_id:05x}"), total_chunks, chunk_index),
-            _ => return Err(refugium_words::restore::UNSUPPORTED_KEY_PART_FORMAT),
+            _ => return Err(refugium_words::restore::UNSUPPORTED_KEY_PART_FORMAT.into()),
         };
         self.last_label = if count == 1 {
             refugium_words::restore::KEY_PLATE.to_owned()
@@ -119,7 +150,7 @@ impl Kit {
         };
         let group = self.keys.entry(key).or_default();
         if binding.is_some() && group.seat.is_some() && binding != group.seat {
-            return Err(refugium_words::restore::CONFLICTING_SEAT_LABELS_ON_THE_SAME);
+            return Err(refugium_words::restore::CONFLICTING_SEAT_LABELS_ON_THE_SAME.into());
         }
         let bound = group.seat.is_none() && binding.is_some();
         group.seat = group.seat.or(binding);
@@ -143,7 +174,7 @@ impl Kit {
                 ));
             }
             // Not a code 1 the parser reads: the generic refusal of an unknown line.
-            Err(BirthError::Unreadable) => return self.add_record(line).map_err(str::to_owned),
+            Err(BirthError::Unreadable) => return self.add_record(line).map_err(Cow::into_owned),
         }
         self.last_label = refugium_words::restore::WALLET_BIRTH_2.into();
         // A later code 1 replaces the earlier one, silently (Brian 2026-12-14).
@@ -214,17 +245,17 @@ impl Kit {
         if line.starts_with("wallet birth:") {
             return self.add_birth(line);
         }
-        self.add_record(line).map_err(str::to_owned)
+        self.add_record(line).map_err(Cow::into_owned)
     }
 
-    fn add_record(&mut self, line: &str) -> Result<bool, &'static str> {
+    fn add_record(&mut self, line: &str) -> Result<bool, Said> {
         if let Some(d) = line
             .strip_prefix("card digest:")
             .map(str::trim)
             .or_else(|| (line.len() == 16).then_some(line))
         {
             if d.len() != 16 || !d.bytes().all(|b| b.is_ascii_hexdigit()) {
-                return Err(refugium_words::restore::UNREADABLE_CARD_DIGEST);
+                return Err(refugium_words::restore::UNREADABLE_CARD_DIGEST.into());
             }
             self.last_label = refugium_words::restore::CARD_DIGEST.into();
             let d = d.to_ascii_lowercase();
@@ -232,7 +263,7 @@ impl Kit {
                 return if old == &d {
                     Ok(false)
                 } else {
-                    Err(refugium_words::restore::THIS_DIGEST_CONFLICTS_WITH_THE_CARD)
+                    Err(refugium_words::restore::THIS_DIGEST_CONFLICTS_WITH_THE_CARD.into())
                 };
             }
             self.digest = Some(d);
@@ -247,7 +278,7 @@ impl Kit {
             let arg = seatcheck::parse(raw)
                 .map_err(|_| refugium_words::restore::UNREADABLE_MINT_ISSUED_SEAT_CHECK)?;
             if arg.former {
-                return Err(refugium_words::restore::FORMER_FORMAT_SEAT_CHECK_RE_EXPORT);
+                return Err(refugium_words::restore::FORMER_FORMAT_SEAT_CHECK_RE_EXPORT.into());
             }
             if let Some(id) = arg.set_id.as_deref()
                 && self
@@ -256,12 +287,14 @@ impl Kit {
                     .filter_map(|c| c.set_id.as_deref())
                     .any(|other| !compatible_ids(other, id))
             {
-                return Err(refugium_words::restore::SEAT_CHECKS_NAME_DIFFERENT_REFUGIUM_SETS);
+                return Err(
+                    refugium_words::restore::SEAT_CHECKS_NAME_DIFFERENT_REFUGIUM_SETS.into(),
+                );
             }
             self.last_label = refugium_words::restore::mint_issued_check_seat(arg.seat);
             if let Some(old) = self.checks.get_mut(&arg.seat) {
                 if old.check != arg.check {
-                    return Err(refugium_words::restore::CONFLICTING_CHECK_FOR_THE_SAME_SEAT);
+                    return Err(refugium_words::restore::CONFLICTING_CHECK_FOR_THE_SAME_SEAT.into());
                 }
                 if old.set_id.as_ref().map_or(0, String::len)
                     < arg.set_id.as_ref().map_or(0, String::len)
@@ -284,7 +317,7 @@ impl Kit {
                 return if old == line {
                     Ok(false)
                 } else {
-                    Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE)
+                    Err(refugium_words::restore::CONFLICTING_PUBLIC_KEY_LINES_FOR_THE.into())
                 };
             }
             if let Ok(parsed) = seatkey::parse(line) {
@@ -294,7 +327,9 @@ impl Kit {
             return Ok(true);
         }
         if line.get(..3).is_some_and(|s| s.eq_ignore_ascii_case("mr1")) {
-            return self.add_card(line);
+            return self
+                .add_card(line)
+                .inspect_err(|said| self.note_unread(said));
         }
         let (binding, line) = if let Some(body) = after_seat_label(line) {
             let seat = line[1..line.len() - body.len() - 1]
@@ -310,11 +345,13 @@ impl Kit {
             let records = plates::join_mk1_groups(&pieces);
             let mut changed = false;
             for s in records {
-                changed |= self.add_key(&s, binding)?;
+                changed |= self
+                    .add_key(&s, binding)
+                    .inspect_err(|said| self.note_unread(said))?;
             }
             return Ok(changed);
         }
-        Err(refugium_words::restore::UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1)
+        Err(refugium_words::restore::UNRECOGNIZED_PUBLIC_RECORD_SCAN_AN_MR1.into())
     }
 
     fn from_fields(m: &RestoreModel) -> Result<Self, String> {
@@ -337,22 +374,36 @@ impl Kit {
             )
             .chain(m.seat_check_values().into_iter().map(|v| check_text(&v)));
         for line in raw {
-            kit.add(&line)
-                .map_err(|_| refugium_words::restore::AN_EXISTING_MANUAL_ENTRY_COULD_NOT)?;
+            // A typed entry of a version this release does not read is named.
+            if kit.add(&line).is_err() {
+                return Err(kit.unread.take().map_or_else(
+                    || refugium_words::restore::AN_EXISTING_MANUAL_ENTRY_COULD_NOT.into(),
+                    |said| refugium_words::restore::an_existing_manual_entry_is_not_read(&said),
+                ));
+            }
         }
+        kit.typed_card = kit.card.complete();
         Ok(kit)
     }
 
     fn verify_and_describe(&mut self, net: mr_codec::Network) -> Result<String, String> {
-        let card =
-            if self.card.complete() {
-                let rows: Vec<_> = self.card.rows.values().collect();
-                Some(chunked::decode_strings(&rows, net).map_err(|_| {
-                    refugium_words::restore::THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID
-                })?)
-            } else {
-                None
-            };
+        let card = if self.card.complete() {
+            let rows: Vec<_> = self.card.rows.values().collect();
+            Some(chunked::decode_strings(&rows, net).map_err(|e| {
+                match mr_codec::error::version_text(&e) {
+                    // A complete typed card: named as a typed entry is.
+                    Some(said) if self.typed_card => {
+                        refugium_words::restore::an_existing_manual_entry_is_not_read(&said)
+                    }
+                    Some(said) => said,
+                    None => {
+                        refugium_words::restore::THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID.to_owned()
+                    }
+                }
+            })?)
+        } else {
+            None
+        };
         if let Some(c) = &card {
             if self
                 .digest
@@ -429,8 +480,11 @@ impl Kit {
                 continue;
             }
             let rows: Vec<_> = k.parts.rows.values().map(String::as_str).collect();
-            let key = plates::read_key(1, &rows)
-                .map_err(|_| refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A)?;
+            let key = plates::read_key(1, &rows).map_err(|e| match e {
+                // The codec's sentence alone: the position is this reader's own.
+                mr_codec::Error::KeyUnread { text, .. } => text,
+                _ => refugium_words::restore::THESE_PARTS_DO_NOT_FORM_A.to_owned(),
+            })?;
             if let (Some(expected), plates::KeySource::Plate { stubs }) = (&stubs, &key.source)
                 && !expected.matched_by(stubs)
             {

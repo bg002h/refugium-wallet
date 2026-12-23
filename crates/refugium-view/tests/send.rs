@@ -371,7 +371,7 @@ const LOCKED: &str =
 
 fn member(i: u32, paths: &str) -> String {
     format!(
-        "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {paths}; shape 0 (id bba93cf8)",
+        "member (0, {i}) [card 0af3092e]: chain {}, change chain {}; {paths}; shape 0 (id 41a87051)",
         2 * i,
         2 * i + 1
     )
@@ -1698,7 +1698,7 @@ fn send_change_address() {
 /// A label of member (0, `i`) of shape `k` (display id `id`), any time.
 fn shape_member(k: usize, i: u32, id: &str) -> String {
     format!(
-        "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {ANY}; shape {k} (id {id})",
+        "member (0, {i}) [card 0af3092e]: chain {}, change chain {}; {ANY}; shape {k} (id {id})",
         2 * i,
         2 * i + 1
     )
@@ -1726,25 +1726,25 @@ fn derived(sc: &ScriptedCore) -> Vec<Value> {
 fn send_change_stays_in_its_refuge() {
     let descs = vec![
         wd(
-            &shape_member(0, 0, "bba93cf8"),
+            &shape_member(0, 0, "41a87051"),
             "wsh(pk(A00))#aaaaaaaa",
             false,
         ),
         wd("", "wsh(pk(A00c))#aaaaaaab", true),
         wd(
-            &shape_member(0, 1, "bba93cf8"),
+            &shape_member(0, 1, "41a87051"),
             "wsh(pk(A01))#aaaaaaac",
             false,
         ),
         wd("", "wsh(pk(A01c))#aaaaaaad", true),
         wd(
-            &shape_member(1, 0, "c2a070fd"),
+            &shape_member(1, 0, "beea34e2"),
             "wsh(pk(B00))#aaaaaaae",
             false,
         ),
         wd("", "wsh(pk(B00c))#aaaaaaaf", true),
         wd(
-            &shape_member(1, 1, "c2a070fd"),
+            &shape_member(1, 1, "beea34e2"),
             "wsh(pk(B01))#aaaaaaag",
             false,
         ),
@@ -1758,19 +1758,19 @@ fn send_change_stays_in_its_refuge() {
     for (i, from, change, shape) in [
         (
             0,
-            shape_member(0, 1, "bba93cf8"),
+            shape_member(0, 1, "41a87051"),
             "wsh(pk(A00c))#aaaaaaab",
             None,
         ),
         (
             1,
-            shape_member(1, 0, "c2a070fd"),
+            shape_member(1, 0, "beea34e2"),
             "wsh(pk(B00c))#aaaaaaaf",
             Some(1),
         ),
         (
             2,
-            shape_member(1, 1, "c2a070fd"),
+            shape_member(1, 1, "beea34e2"),
             "wsh(pk(B00c))#aaaaaaaf",
             Some(1),
         ),
@@ -1808,7 +1808,7 @@ fn send_change_stays_in_its_refuge() {
 fn send_change_no_shape_part() {
     let bare = |i: u32| {
         format!(
-            "member (0, {i}) [card 688c769b]: chain {}, change chain {}; {ANY}",
+            "member (0, {i}) [card 0af3092e]: chain {}, change chain {}; {ANY}",
             2 * i,
             2 * i + 1
         )
@@ -3474,7 +3474,7 @@ fn heir_view(
         Constructed::address("tb1qm8ad5ythkz7k5fhls2ta42j0szpzm9vyhj5avf7m4305thrkf8gq0md5fu");
     if let Some(later) = later {
         let label = format!(
-            "member (1, 0) [card 688c769b]: chain 34, change chain 35; @0 any time; @1 from height {}; shape 0 (id bba93cf8)",
+            "member (1, 0) [card 0af3092e]: chain 34, change chain 35; @0 any time; @1 from height {}; shape 0 (id 41a87051)",
             refugium_view_fmt(later)
         );
         descs.push(wd(&label, &owner_heir(HEIR_OWNER, HEIR_HEIR, later), false));

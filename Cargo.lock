@@ -2889,7 +2889,7 @@ dependencies = [
 [[package]]
 name = "md-codec"
 version = "0.50.0"
-source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=309a6f0b2e6c80d0754257f9e7491cf2411698df#309a6f0b2e6c80d0754257f9e7491cf2411698df"
+source = "git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8#dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"
 dependencies = [
  "bip39",
  "bitcoin",
@@ -2959,9 +2959,8 @@ dependencies = [
 
 [[package]]
 name = "mk-codec"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "492377718e9e6e27a6811b8bfe00deb09a3d000dac92002eedf24a65a69e867f"
+version = "0.7.0"
+source = "git+https://github.com/bg002h/mnemonic-key?rev=a4e28217c30c43dc0c2f51e91256820b138732d6#a4e28217c30c43dc0c2f51e91256820b138732d6"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -2981,7 +2980,7 @@ dependencies = [
 [[package]]
 name = "mr-codec"
 version = "0.1.0-alpha.3"
-source = "git+https://github.com/bg002h/mnemonic-refugium?rev=cd19f9743d86795c833f0c0cab5bae265856e3a9#cd19f9743d86795c833f0c0cab5bae265856e3a9"
+source = "git+https://github.com/bg002h/mnemonic-refugium?rev=02e7e78740aa9f7ecd0fc657fef2beb22c8ead18#02e7e78740aa9f7ecd0fc657fef2beb22c8ead18"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -3040,8 +3039,8 @@ dependencies = [
 
 [[package]]
 name = "ms-codec"
-version = "0.10.3"
-source = "git+https://github.com/bg002h/mnemonic-secret?rev=b3ec82d3e0fa5c7c5e15c597b66223e482b572fb#b3ec82d3e0fa5c7c5e15c597b66223e482b572fb"
+version = "0.11.0"
+source = "git+https://github.com/bg002h/mnemonic-secret?rev=42befa0450d11c8885800bad27a9d3eb545a12b5#42befa0450d11c8885800bad27a9d3eb545a12b5"
 dependencies = [
  "getrandom 0.3.4",
  "pbkdf2",

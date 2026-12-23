@@ -2972,7 +2972,7 @@ impl CreateApi for CardApi {
                 0,
                 Some(MintedCard {
                     strings: vec!["mr1cardone".to_owned(), "mr1cardtwo".to_owned()],
-                    set_id: "881b843e8775d317".into(),
+                    set_id: "d4b55973d663a7a1".into(),
                     digest: "0000000000000003".into(),
                 }),
             )),
@@ -4393,8 +4393,8 @@ fn offline_finalizer_mints_at_the_approved_tip() {
     assert_eq!(p1["digest"], GOLDEN_T1, "{}", p1["digest"]);
     assert_eq!(p2["digest"], GOLDEN_T2, "{}", p2["digest"]);
 }
-const GOLDEN_T1: &str = "7d492e6fef6b52b1";
-const GOLDEN_T2: &str = "80b2d963288412b3";
+const GOLDEN_T1: &str = "eabed3d7ef5a3ca8";
+const GOLDEN_T2: &str = "9dfacb8863978297";
 
 /// rw-s2 review: the desktop import accepts only the packet it reproduces itself, field by field.
 fn import_rig(tip_blocks: u64) -> (Ex, TempDir, serde_json::Value) {
@@ -6047,8 +6047,8 @@ fn rv_import_refuses_altered_receipt_hashes() {
     try_import(&mut ex.m, &file).unwrap();
 }
 
-/// The golden result of mnemonic-refugium 7ff1987c (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
-/// copied byte for byte; sha256 04aca51b4dd11598a0417efad079c3a25c4c927e3d88c7714d5825d6c8347dfb).
+/// The golden result of mnemonic-refugium cf4674ad (`mr-sitting` tests/fixtures/receipt-v1.golden.json,
+/// copied byte for byte; sha256 edbae57b20453f3a0d591bc0a1fbd4dad17a4fbd4a626039c581653818badfed).
 const MR_GOLDEN: &str = include_str!("fixtures/receipt-v1.golden.json");
 
 #[test]

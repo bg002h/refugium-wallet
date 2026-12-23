@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn cx1205_rwb4_mixed_case_mr1_not_matched() {
         const MR1: &str =
-            "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+            "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
         let mixed = alternate(MR1);
         assert!(
             mr_codec::codex32::unwrap(MR1).is_ok(),

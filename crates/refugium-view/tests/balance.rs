@@ -614,7 +614,7 @@ fn balance_member_rows() {
     assert!(s.empty_rows.is_empty());
     assert!(
         label(0)
-            .starts_with("member (0, 0) [card 688c769b]: chain 0, change chain 1; @0 any time;")
+            .starts_with("member (0, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time;")
     );
 }
 
@@ -1034,7 +1034,7 @@ fn balance_node_not_reachable() {
 // ---- G-S3 (a): a member the grid places in no cell -------------------------------------
 
 /// The label a member's receive descriptor carries in [`check_unplaced`]: no `member (e, s)`, no `shape k`.
-const UNPLACED: &str = "entry 1 [card 688c769b]: a wallet of seed A, BIP 84 account 0";
+const UNPLACED: &str = "entry 1 [card 0af3092e]: a wallet of seed A, BIP 84 account 0";
 
 fn check_unplaced(m: &mut RestoreModel, node: &mut Node, sc: &ScriptedCore) {
     let mut api = SetApi::restore();

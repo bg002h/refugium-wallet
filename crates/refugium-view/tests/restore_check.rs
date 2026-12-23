@@ -60,12 +60,12 @@ const TIP: Tip = Tip {
 
 /// The restore set's set id and card digest (API spec §8.3; `mr verify` at
 /// 922027fe prints them).
-const SET_ID: &str = "2137a84b584e5429";
-const DIGEST: &str = "688c769b7ed82cee";
+const SET_ID: &str = "52f7710efc8c50c5";
+const DIGEST: &str = "0af3092ecc3e776c";
 
-/// `CARD` with its last character changed (`c` to `d`): the checksum fails.
+/// `CARD` with its last character changed (`l` to `q`): the checksum fails.
 const MISTYPED: &str =
-    "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6ud";
+    "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7q";
 
 /// Another wallet's key at seat @1's path, as an mk1 plate that carries the
 /// card's declared fingerprint for seat @1 (`5d388376`): bacon's key at
@@ -76,7 +76,7 @@ const MISTYPED: &str =
 /// --origin-fingerprint 5d388376 --origin-path "m/270028'/1'/1'"
 /// --policy-id-stub 0aeaa2ea` (the stub the restore set's kit notes give;
 /// the same command with zebra's key and fingerprint gives `PLATE1`). Its
-/// seat check at seat @1 is sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78, not
+/// seat check at seat @1 is sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c, not
 /// `SC1`'s. FOLLOWUPS `gui-plan-d23-r1-deferred-minors` tests M-5; D23-4
 /// STOP 1.
 const OTHER1: &str = "mk1qprfa3pqqsqs464zafwn3qmklcpue0vssqygrqyqsqygrqyqsqyqgdv8eutaeeczv8643wv3ac7hy3jw6n7cn2tjguhkyd0z33446cxucfnk mk1qprfa3pp3x8puyujf5c3cwec6s9kvwgztr42ay2tjwez4y0u3v37q592v906dvfp279karrgsutswce57y7357cjp5lh95ldlsnp50npu";
@@ -476,20 +476,20 @@ fn restore_digest_field() {
     let mut m = RestoreModel::new();
     for ok in [
         DIGEST,
-        "688C769B7ED82CEE",
-        "688c 769b 7ed8 2cee",
-        " 688C 769b\t7ED8 2cee ",
+        "0AF3092ECC3E776C",
+        "0af3 092e cc3e 776c",
+        " 0AF3 092e\tCC3E 776c ",
     ] {
         assert!(!m.edit_digest(ok));
         assert_eq!(m.digest_refusal(), None, "{ok:?}");
         assert!(m.digest_value().is_some(), "{ok:?}");
     }
     for bad in [
-        "688c769b7ed82ce",
-        "688c769b7ed82ceee",
-        "688c769b7ed82ceg",
-        "688c-769b-7ed8-2cee",
-        "card digest 688c",
+        "0af3092ecc3e776",
+        "0af3092ecc3e776cc",
+        "0af3092ecc3e776g",
+        "0af3-092e-cc3e-776c",
+        "card digest 0af3",
     ] {
         assert!(!m.edit_digest(bad));
         assert_eq!(m.digest_refusal(), Some(TEXT), "{bad:?}");
@@ -502,7 +502,7 @@ fn restore_digest_sent_without_spaces() {
     let (mut node, sc) = connected(100);
     let api = Recorder::default();
     let mut m = restore_set();
-    m.edit_digest("688c 769b 7ed8 2cee");
+    m.edit_digest("0af3 092e cc3e 776c");
     assert_eq!(m.digest_value().as_deref(), Some(DIGEST));
     assert_eq!(m.verify_request().unwrap().digest.as_deref(), Some(DIGEST));
     check(&mut m, &mut node, &sc, &api);
@@ -613,12 +613,12 @@ fn restore_seat_check_entries() {
         format!("`{SC0}`"),
         format!("  `--seat-check   {SC0}`  "),
         format!(
-            "set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}` (give it to every \
+            "set 52f7710efc8c50c5, seat @0's seat check: `--seat-check {SC0}` (give it to every \
              `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
              holder's before the first deposit)"
         ),
         format!("`--seat-check {SC0}"),
-        format!("set 2137a84b584e5429, seat @0's seat check: `--seat-check {SC0}"),
+        format!("set 52f7710efc8c50c5, seat @0's seat check: `--seat-check {SC0}"),
     ] {
         let m = model("", &[], &[&typed]);
         assert_eq!(m.seat_check_refusal(0), None, "{typed:?}");
@@ -632,7 +632,7 @@ fn restore_seat_check_entries() {
     for bad in [
         "sc:c400",
         "`--seat-check @0=sc:zz`",
-        "2137a84b:@0=sc:c400-b6d1",
+        "52f7710e:@0=sc:c400-b6d1",
     ] {
         let stripped = bad
             .trim_matches('`')
@@ -655,7 +655,7 @@ fn restore_seat_check_entries() {
 fn restore_seat_check_many() {
     let line = |i: u8| {
         format!(
-            "set 2137a84b584e5429, seat @{i}'s seat check: `--seat-check {SC0}` (give it to every \
+            "set 52f7710efc8c50c5, seat @{i}'s seat check: `--seat-check {SC0}` (give it to every \
              `mr member`, `mr address`, `mr verify` and `mr export`; compare it with the seat \
              holder's before the first deposit)"
         )
@@ -1062,7 +1062,7 @@ fn check_plate_of_another_wallet() {
     assert_eq!(s.state, Step5State::VerifyRefused(CallState::Refused));
     assert!(
         s.lead[0]
-            .starts_with("mr: seat @1: plate 2 has sc:2048-1dbe-0492-f27b-c036-e9b7-ae48-1e78"),
+            .starts_with("mr: seat @1: plate 2 has sc:9f9d-1158-58e5-f9b0-2292-0f83-f84c-4f2c"),
         "{:?}",
         s.lead
     );
@@ -1654,7 +1654,7 @@ fn holds(records: &[Record], key: &str) -> bool {
 /// what a version without the guard wrote.
 fn saved_with(kind: u16, key: &str) -> Vec<Record> {
     let mut m = restore_set();
-    m.edit_digest("2137a84b584e5429");
+    m.edit_digest("52f7710efc8c50c5");
     let mut records = m.to_draft();
     let record = records
         .iter_mut()
@@ -2647,4 +2647,194 @@ fn restore_session_networks_are_test() {
     for network in [Network::signet(), Network::testnet4()] {
         assert_ne!(restore::mr_network(network), MrNetwork::Main);
     }
+}
+
+// ---- SPEC_versioning_v0_1.md (plan step 8) ----------------------------------
+
+// The strings are the vector file's (writer-made).
+const MR1_V0: &str = "mr1qqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq74d3ddemuwdh2";
+const MR1_V2: &str = "mr1zqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq3pcqkuzf73349";
+const MR1_V0_SET: [&str; 2] = [
+    "mr1qjvf9sgqypggyq74anyqqpfuts3e79g4gj",
+    "mr1qjvf9sgxpqsqrqsuygvaa5l9uxl46wrn",
+];
+const MR1_CONTENT_V2: [&str; 2] = [
+    "mr1pep6yqgqgpggyq74anyqqmq8xtgx64tml3",
+    "mr1pep6yqgxpqsqrqsuygv45h5rhf045yuj",
+];
+const MR1_SINGLE: &str = "mr1pqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuqdlnd53qja4rke";
+/// The data part of the md1 vector `md1-field-4-single`, without its checksum.
+const MD1_FIELD_4: &str = "md1pqpm6j8pqqxqz9sg2vsrdu5ptfqxpqw8";
+const MK1_V1: [&str; 2] = [
+    "mk1ppswajpqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3ksdxwtzd4yrv5mdn",
+    "mk1ppswajppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg837pmkf3d87vrnaet6rvj7",
+];
+const MK1_CONTENT_V2: [&str; 2] = [
+    "mk1qpx7pcpqzsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kfjn6aduvrwemthv",
+    "mk1qpx7pcppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83umc8pshv3rzwhht602mh",
+];
+const MK1_RESERVED: [&str; 2] = [
+    "mk1qp72aupqq5q3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kftv4a8ac0eyw7tj",
+    "mk1qp72auppsnz4v7cjv3qfjhf76k4t5pt96u0psdrqfqvll8qh7h5athg83lethjxlhkmtjyyurrrfq",
+];
+
+/// `mr1-ok-single`'s header, with the path convention off (so the md1 keeps
+/// its own paths), over `md1-field-4-single`'s payload symbols: a carried md1
+/// field this release does not read (mr's own `versioning_mr_carried_md1`).
+fn mr1_carrying_field_4() -> String {
+    use mr_codec::{codex32, header, rows::CardRows};
+    let symbols = codex32::unwrap(MR1_SINGLE).unwrap();
+    let mut h = header::decode(&symbols, &CardRows).unwrap().header;
+    h.path_convention = false;
+    let mut out = h.encode(&CardRows).unwrap().to_symbols();
+    let data = &MD1_FIELD_4[3..MD1_FIELD_4.len() - 13];
+    out.extend(data.bytes().map(|c| {
+        b"qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+            .iter()
+            .position(|&a| a == c)
+            .unwrap() as u8
+    }));
+    codex32::wrap(&out).unwrap()
+}
+
+const T2: &str = "mr1: the strings say version 1 and their content says version 2";
+const T3: &str = "md1 field 0x04 is not one this release reads";
+
+fn scan(text: &str) -> Result<String, String> {
+    let node = Node::new(Network::signet(), "/unused-cookie".into());
+    RestoreModel::new().scan_public_records(&node, text)
+}
+
+#[test]
+fn versioning_rw_restore_names_it() {
+    let t1 = |v: u8| format!("mr1 version {v} is not one this release reads (it reads 1)");
+    let carried = mr1_carrying_field_4();
+    let cases: [(&str, String, String); 7] = [
+        ("mr1 version 0", MR1_V0.into(), t1(0)),
+        ("mr1 version 2", MR1_V2.into(), t1(2)),
+        ("mr1 version 0 chunk", MR1_V0_SET[0].into(), t1(0)),
+        (
+            "mr1 content version 2",
+            MR1_CONTENT_V2.join("\n"),
+            T2.into(),
+        ),
+        ("md1 field in an mr1", carried, T3.into()),
+        (
+            "mk1 version 1",
+            MK1_V1.join("\n"),
+            "mk1 version 1 is not one this release reads (it reads 0)".into(),
+        ),
+        (
+            "mk1 content version 2",
+            MK1_CONTENT_V2.join("\n"),
+            "mk1: the strings say version 0 and their content says version 2".into(),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (label, text, want) in &cases {
+        let got = scan(text);
+        if got.as_ref().err() != Some(want) {
+            wrong.push(format!("scan {label}: {got:?}"));
+        }
+    }
+    let got = scan(&MK1_RESERVED.join("\n"));
+    let want = "mk1: reserved bits are not 0".to_owned();
+    if got.as_ref().err() != Some(&want) {
+        wrong.push(format!("scan mk1 reserved: {got:?}"));
+    }
+    // A card string typed into Restore's own field, then a scan: the scan
+    // says why the typed entry is not read.
+    let node = Node::new(Network::signet(), "/unused-cookie".into());
+    let mut m = RestoreModel::new();
+    let _ = m.edit_card(MR1_V0);
+    let typed = format!(
+        "An existing manual entry could not be read. Correct or clear that field before scanning. {}",
+        t1(0)
+    );
+    // The scanned card is a good one: the text says the fault is in the field.
+    let got = m.scan_public_records(&node, CARD);
+    if got.as_ref().err() != Some(&typed) {
+        wrong.push(format!("scan over a typed version 0 card: {got:?}"));
+    }
+    let _ = m.edit_card("");
+    let got = m.scan_public_records(&node, CARD);
+    if got.is_err() {
+        wrong.push(format!("scan after the field is cleared: {got:?}"));
+    }
+    // A key typed into Restore's own field, then a scan.
+    let mut m = RestoreModel::new();
+    let at = m.add_plate();
+    let _ = m.edit_plate(at, &MK1_V1.join(" "));
+    let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
+    let want = "An existing manual entry could not be read. Correct or clear that field before \
+                scanning. mk1 version 1 is not one this release reads (it reads 0)"
+        .to_owned();
+    if got.as_ref().err() != Some(&want) {
+        wrong.push(format!("scan over a typed version 1 key: {got:?}"));
+    }
+    // A complete typed card that joins and then is not read (T2, T3): the
+    // same beginning, so the fault is not laid on the scanned record.
+    for (label, card, said) in [
+        ("content version 2", MR1_CONTENT_V2.join("\n"), T2),
+        ("md1 field", mr1_carrying_field_4(), T3),
+    ] {
+        let mut m = RestoreModel::new();
+        let _ = m.edit_card(&card);
+        let got = m.scan_public_records(&node, "card digest: 0123456789abcdef");
+        let want = format!(
+            "An existing manual entry could not be read. Correct or clear that field before scanning. {said}"
+        );
+        if got.as_ref().err() != Some(&want) {
+            wrong.push(format!("scan over a typed {label} card: {got:?}"));
+        }
+    }
+    // A chunk of another version after a part of a card is held: it is named
+    // for its version, not as another Refugium's plate.
+    let mut m = RestoreModel::new();
+    let first = m.scan_public_records(&node, MR1_CONTENT_V2[0]);
+    let got = m.scan_public_records(&node, MR1_V0_SET[0]);
+    if first.is_err() || got.as_ref().err() != Some(&t1(0)) {
+        wrong.push(format!(
+            "scan version 0 chunk over a held part: {first:?} {got:?}"
+        ));
+    }
+    // Restore's Check.
+    for (label, card, want) in [
+        ("mr1 version 0", MR1_V0.to_owned(), t1(0)),
+        (
+            "mr1 version 2 chunk",
+            MR1_CONTENT_V2.join("\n"),
+            T2.to_owned(),
+        ),
+        ("md1 field in an mr1", mr1_carrying_field_4(), T3.to_owned()),
+    ] {
+        let (state, text) = checked(&card, &[], &[]);
+        if !matches!(state, Step5State::VerifyRefused(_)) || !text.contains(&want) {
+            wrong.push(format!("check {label}: {state:?} {text}"));
+        }
+    }
+    // Open: a Restore draft holding the card does not load.
+    for (label, card, want) in [
+        ("content-v2", MR1_CONTENT_V2.join("\n"), T2),
+        ("field-4", mr1_carrying_field_4(), T3),
+    ] {
+        let (svc, path) = wallet_file(
+            &format!("versioning-{label}"),
+            2,
+            model(&card, &[], &[]).to_draft(),
+        );
+        let (mut create, mut restore) = (CreateModel::new(), RestoreModel::new());
+        let mut session = SaveSession::new();
+        let mut dialog = OpenDialog::new(&svc);
+        dialog.set_path(&path.display().to_string());
+        dialog.set_password(PW);
+        let job = dialog.press_open(&svc).expect("the checks pass");
+        let opened = dialog.finish_with(job.run(), &mut create, &mut restore, &mut session);
+        // R57: T2 and T3 end as T1 does.
+        let want = format!("{want} Nothing in the file has changed.");
+        if opened || dialog.message() != Some(want.as_str()) {
+            wrong.push(format!("open {label}: {opened} {:?}", dialog.message()));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

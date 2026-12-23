@@ -165,7 +165,7 @@ use refugium_view::restore::device::{DeviceSetup, Fp, Spends};
 
 /// The restore set's card (API spec 8.2): an owner-heir template, seat @0 (letter B, fingerprint
 /// 9a6a2580) spends any time and seat @1 (letter P, fingerprint 5d388376) after block 1,260,000.
-const RCARD: &str = "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc";
+const RCARD: &str = "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l";
 
 fn restored() -> DeviceSetup {
     DeviceSetup::from_card(&[RCARD.to_owned()], "signet").expect("an owner-heir card")

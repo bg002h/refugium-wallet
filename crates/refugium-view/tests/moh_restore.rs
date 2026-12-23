@@ -418,11 +418,11 @@ fn moh_p_code1_writer_and_parser() {
     assert_eq!(code.write(), line);
     assert_eq!(BirthCode::parse(line, "signet"), Ok(code));
 
-    let unknown = "wallet birth: main unknown yet watch-2137a84b";
+    let unknown = "wallet birth: main unknown yet watch-52f7710e";
     let code = BirthCode {
         chain: "main".into(),
         birth: Birth::Unknown,
-        name: "watch-2137a84b".into(),
+        name: "watch-52f7710e".into(),
     };
     assert_eq!(code.write(), unknown);
     assert_eq!(BirthCode::parse(unknown, "main"), Ok(code));
@@ -826,7 +826,7 @@ fn moh_restored_page_code1_unknown_yet() {
     assert_eq!(page.codes[0].label, "Wallet birth");
     assert_eq!(
         page.codes[0].string,
-        "wallet birth: signet unknown yet watch-2137a84b"
+        "wallet birth: signet unknown yet watch-52f7710e"
     );
     assert_eq!((page.codes[0].number, page.codes[0].total), (1, 8));
     // The numbers equal a page with code 1 read.

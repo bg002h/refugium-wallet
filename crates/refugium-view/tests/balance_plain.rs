@@ -2,7 +2,7 @@
 //! plain words, `refugium_view::balance::plain`.
 use refugium_view::balance::plain::plain_conditions;
 
-const WALK: &str = "member (0, 0) [card 688c769b]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2043-08-27 and 2045-06-02); shape 0 (id bba93cf8)";
+const WALK: &str = "member (0, 0) [card 0af3092e]: chain 0, change chain 1; @0 any time; @1 from height 1,260,000 (estimated between 2043-08-27 and 2045-06-02); shape 0 (id 41a87051)";
 
 #[test]
 fn w3e_walk_label_in_plain_words() {

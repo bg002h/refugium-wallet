@@ -17,7 +17,7 @@ pub const STEP6_INTRO: &str =
     "Bitcoin Core watches this Refugium's wallet. Its amounts and addresses show on the dashboard.";
 
 /// §12.1 step 4's intro (walk item 27).
-pub const SEAT_CHECK_INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
+pub const SEAT_CHECK_INTRO: &str = "A seat check is a value mr printed in the kit notes when this Refugium was minted. Given here, it lets mr confirm that the key plates you typed carry the keys this Refugium was minted with. Seat checks are optional: without them Check still runs, and if nothing ties every seat's key to this wallet it says so in amber, and Receive can refuse to give an address until you add them. Your kit notes print one line for each seat check, with a value such as `--seat-check 52f7710e:@0=sc:c0f3-…`. Paste that line, or only its value, into its own entry; use Add another for the next one.";
 
 /// §12.1 "What each field accepts": a seat-check entry holding more than one value.
 pub const SEAT_CHECK_MANY: &str =
@@ -366,6 +366,12 @@ pub const CORRECT_THE_REFUSED_MANUAL_INPUT_BEFORE: &str =
     "Correct the refused manual input before adding scans.";
 pub const AN_EXISTING_MANUAL_ENTRY_COULD_NOT: &str =
     "An existing manual entry could not be grouped. Correct that field before scanning.";
+/// The same for an entry of a version this release does not read: `said` is the codec's sentence.
+pub fn an_existing_manual_entry_is_not_read(said: &str) -> String {
+    format!(
+        "An existing manual entry could not be read. Correct or clear that field before scanning. {said}"
+    )
+}
 pub const THE_COMPLETED_REFUGIUM_PLATE_IS_INVALID: &str =
     "The completed Refugium plate is invalid for this network.";
 pub const THE_CARD_AND_SUPPLIED_DIGEST_DIFFER: &str = "The card and supplied digest differ.";

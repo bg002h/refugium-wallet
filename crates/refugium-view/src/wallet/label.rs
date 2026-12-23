@@ -518,7 +518,7 @@ mod boundary_tests {
 
     fn lab(p: &str) -> String {
         format!(
-            "member (0, 0) [card 688c769b]: chain 0, change chain 1; {p}; shape 0 (id bba93cf8)"
+            "member (0, 0) [card 0af3092e]: chain 0, change chain 1; {p}; shape 0 (id 41a87051)"
         )
     }
     const PATHS: &str =

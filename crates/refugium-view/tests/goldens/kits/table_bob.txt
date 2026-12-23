@@ -1,10 +1,10 @@
 Plate 1 | SEED F: DEVICE | your secret seed | 
 Card 1 | CARD 1/8 | the wallet card | 
-Card 2 | CARD 2/8 | Alice's key. In no wallet of yours, but the card needs it. | sc:9376-e7c5-4ad6-5b1f-a4a9-9e05-b7e9-f320
-Card 3 | CARD 3/8 | Fay's key | sc:d637-4bef-8f04-7711-7814-3827-f241-ea69
-Card 4 | CARD 4/8 | Cara's key | sc:4d0e-d7d0-27f8-75d6-5cb6-6cbc-4b54-9ef6
-Card 5 | CARD 5/8 | Dan's key | sc:9dca-55f0-74ee-e94e-aeae-65c7-0c5e-dea4
-Card 6 | CARD 6/8 | Eve's key | sc:39b5-d811-4996-2c4a-1f3c-0b6f-60be-2a1b
-Card 7 | CARD 7/8 | Gus's key | sc:5cc6-9e59-08c4-d5ed-344c-dcc7-1c8a-53c6
-Card 8 | CARD 8/8 | Hal's key | sc:6662-3b39-77a1-3f3c-582a-cb25-f15d-3cc7
-this page |  | your own key | sc:b05f-7afa-3133-e773-2faa-136b-c056-58ea
+Card 2 | CARD 2/8 | Alice's key. In no wallet of yours, but the card needs it. | sc:d659-f605-e02e-1238-b60e-1977-e6fd-9757
+Card 3 | CARD 3/8 | Fay's key | sc:8893-c251-4b1c-6084-baef-579f-8a6c-9cbb
+Card 4 | CARD 4/8 | Cara's key | sc:e3a8-da7c-9be8-3aca-51cf-a068-321e-c251
+Card 5 | CARD 5/8 | Dan's key | sc:7264-b583-ada7-08b3-d40b-63eb-f926-76ad
+Card 6 | CARD 6/8 | Eve's key | sc:0ccc-d165-beb2-9ce1-22d2-8962-e303-d2dd
+Card 7 | CARD 7/8 | Gus's key | sc:2ae2-785e-d97c-06dd-395f-668f-9634-8afe
+Card 8 | CARD 8/8 | Hal's key | sc:1add-610e-665e-ae7c-c8e7-e30a-9552-4030
+this page |  | your own key | sc:d2c5-228d-c273-8ad9-32ff-9ee2-9920-c7a6

@@ -4911,8 +4911,8 @@ fn sl4_finished_setup_name() {
     let path = dir.join("n.dat");
     let _m = finished_by_restore(&svc, &path);
     let items = peek(&svc, &path);
-    assert_eq!(item_name(&items[0]), "Refugium 2137a84b");
-    assert_eq!(&watch_support::SET_ID[..8], "2137a84b");
+    assert_eq!(item_name(&items[0]), "Refugium 52f7710e");
+    assert_eq!(&watch_support::SET_ID[..8], "52f7710e");
 }
 
 #[test]
@@ -10772,7 +10772,7 @@ fn sl4_no_delete_finished() {
                 Some("Owner and heir, started 2026-11-07"),
             ),
             r_item(2, 1_700_000_000, &r, Some("Restore, started 2026-10-01")),
-            setup_item(3, 1_700_000_000, &r, Some("Refugium 2137a84b")),
+            setup_item(3, 1_700_000_000, &r, Some("Refugium 52f7710e")),
         ],
     );
     let (mut session, mut create, mut restore) =
@@ -10798,7 +10798,7 @@ fn sl4_no_delete_finished() {
         },
         ItemRow {
             id: [3; 16],
-            name: "Refugium 2137a84b".to_owned(),
+            name: "Refugium 52f7710e".to_owned(),
             kind: "Finished Refugium",
             step: None,
             last_saved: "Last saved 2023-11-14 22:13".to_owned(),
@@ -11225,4 +11225,187 @@ fn sl5_question_open_in_restore_private_key() {
             "an item holds the key"
         );
     }
+}
+
+// ---- SPEC_versioning_v0_1.md R57 --------------------------------------------
+
+/// `mr1-version-0-single` and `mr1-version-0-set` of the vector file.
+const MR1_V0: &str = "mr1qqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuq74d3ddemuwdh2";
+const MR1_V0_SET: &str =
+    "mr1qjvf9sgqypggyq74anyqqpfuts3e79g4gj\nmr1qjvf9sgxpqsqrqsuygvaa5l9uxl46wrn";
+
+/// `mr1-ok-single` and `mr1-content-version-2` (its two chunks).
+const MR1_SINGLE: &str = "mr1pqtz7g65x9ql27ejqpqggqpsfs2ye5hdsqyeeuqdlnd53qja4rke";
+const MR1_CONTENT_V2: &str =
+    "mr1pep6yqgqgpggyq74anyqqmq8xtgx64tml3\nmr1pep6yqgxpqsqrqsuygv45h5rhf045yuj";
+/// The vector file's `md1-field-4-single` and `md1-version-2-single`.
+const MD1_FIELD_4: &str = "md1pqpm6j8pqqxqz9sg2vsrdu5ptfqxpqw8";
+const MD1_VERSION_2: &str = "md1zqqgqpss0ua5xjffut5cg";
+
+/// `mr1-ok-single`'s header, with the path convention off, over `md1`'s
+/// payload symbols: a hand-made card that carries it.
+fn mr1_carrying(md1: &str) -> String {
+    use mr_codec::{codex32, header, rows::CardRows};
+    let symbols = codex32::unwrap(MR1_SINGLE).unwrap();
+    let mut h = header::decode(&symbols, &CardRows).unwrap().header;
+    h.path_convention = false;
+    let mut out = h.encode(&CardRows).unwrap().to_symbols();
+    let data = &md1[3..md1.len() - 13];
+    out.extend(data.bytes().map(|c| {
+        b"qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+            .iter()
+            .position(|&a| a == c)
+            .unwrap() as u8
+    }));
+    codex32::wrap(&out).unwrap()
+}
+
+/// `item` with its card record holding `card`.
+fn with_card(mut item: Item, card: &str) -> Item {
+    for r in item.records.iter_mut().filter(|r| r.kind == 4) {
+        r.data = card.as_bytes().to_vec();
+    }
+    item
+}
+
+/// R57: a saved setup or Restore draft holding an `mr1` this release does not
+/// read is not loaded: T1 and `Nothing in the file has changed.`, no question
+/// (so no Continue and no T31), and the file's bytes stay the same.
+#[test]
+fn versioning_rw_saved_setup_old_mr1() {
+    const WANT: &str = "mr1 version 0 is not one this release reads (it reads 1) \
+                        Nothing in the file has changed.";
+    let (svc, path) = minted_file("versioning-old-mr1", &mut example());
+    let minted = peek(&svc, &path);
+    let mut held = RestoreModel::new();
+    let _ = held.edit_card(MR1_V0);
+    let holding = |card: &str| {
+        let mut m = RestoreModel::new();
+        let _ = m.edit_card(card);
+        m
+    };
+    let ending = |said: &str| format!("{said} Nothing in the file has changed.");
+    let cases = [
+        // T2 and T3 end as T1 does.
+        (
+            "finished setup, content version 2",
+            setup_item(3, 1_700_000_000, &holding(MR1_CONTENT_V2), None),
+            ending("mr1: the strings say version 1 and their content says version 2"),
+        ),
+        (
+            "restore draft, md1 field",
+            r_item(2, 1_700_000_000, &holding(&mr1_carrying(MD1_FIELD_4)), None),
+            ending("md1 field 0x04 is not one this release reads"),
+        ),
+        // A card that carries an `md1` of another version.
+        (
+            "restore draft, carried md1 version 2",
+            r_item(
+                2,
+                1_700_000_000,
+                &holding(&mr1_carrying(MD1_VERSION_2)),
+                None,
+            ),
+            ending("md1 version 2 is not one this release reads (it reads 1)"),
+        ),
+        (
+            "minted setup",
+            with_card(minted[0].clone(), MR1_V0),
+            WANT.to_owned(),
+        ),
+        (
+            "minted setup, chunks",
+            with_card(minted[0].clone(), MR1_V0_SET),
+            format!("string 0: {WANT}"),
+        ),
+        (
+            "restore draft",
+            r_item(2, 1_700_000_000, &held, None),
+            WANT.to_owned(),
+        ),
+        (
+            "finished setup",
+            setup_item(3, 1_700_000_000, &held, None),
+            WANT.to_owned(),
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (label, item, want) in &cases {
+        let edited = path.with_file_name(format!("{}.dat", label.replace([' ', ','], "-")));
+        file_of(&svc, &edited, vec![item.clone()]);
+        let before = fs::read(&edited).unwrap();
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &edited, "pw");
+        if ok || d.message() != Some(want.as_str()) {
+            let asked = session.reopen_question();
+            if asked.is_some() {
+                press_and_run(&mut session, &mut create, &CardApi);
+            }
+            wrong.push(format!(
+                "{label}: opened {ok}, {:?}; asked {asked:?}, then {:?}",
+                d.message(),
+                session.reopen_message()
+            ));
+        }
+        session.close();
+        if fs::read(&edited).unwrap() != before {
+            wrong.push(format!("{label}: the file changed"));
+        }
+    }
+    // The same from the list of a file holding two items.
+    let listed = path.with_file_name("listed.dat");
+    let mut second = with_card(minted[0].clone(), MR1_V0);
+    second.id = [9; 16];
+    file_of(
+        &svc,
+        &listed,
+        vec![r_item(2, 1_700_000_000, &held, None), second],
+    );
+    let before = fs::read(&listed).unwrap();
+    for index in 0..2 {
+        let (mut session, mut create, mut restore) =
+            (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+        let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &listed, "pw");
+        assert!(ok, "{:?}", d.message());
+        let opened = session.open_item_with(index, &mut create, &mut restore);
+        if opened || session.list_message() != Some(WANT) || session.reopen_question().is_some() {
+            wrong.push(format!(
+                "list row {index}: opened {opened}, {:?}",
+                session.list_message()
+            ));
+        }
+        session.close();
+    }
+    assert_eq!(
+        fs::read(&listed).unwrap(),
+        before,
+        "the listed file changed"
+    );
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn versioning_rw_older_setup_old_mr1() {
+    const WANT: &str = "mr1 version 0 is not one this release reads (it reads 1) \
+                        Nothing in the file has changed.";
+    let (svc, path) = minted_file("versioning-older-setup", &mut example());
+    let mut item = with_card(peek(&svc, &path)[0].clone(), MR1_V0);
+    for r in item
+        .records
+        .iter_mut()
+        .filter(|r| r.kind == KIND_CREATE_DRAFT)
+    {
+        let mut v: Value = serde_json::from_slice(&r.data).unwrap();
+        v["schema"] = json!(3);
+        r.data = v.to_string().into_bytes();
+    }
+    let old = path.with_file_name("older-setup.dat");
+    file_of(&svc, &old, vec![item]);
+    let (mut session, mut create, mut restore) =
+        (SaveSession::new(), CreateModel::new(), RestoreModel::new());
+    let (d, ok) = open_both(&svc, &mut session, &mut create, &mut restore, &old, "pw");
+    assert!(!ok);
+    assert_eq!(d.message(), Some(WANT));
+    assert!(!d.restore_offered(), "no advice that cannot work");
 }

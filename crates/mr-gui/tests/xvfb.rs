@@ -976,7 +976,7 @@ impl Stream {
         ];
         // Valid signet values, digits at the limits, and odd text.
         let texts = [
-            "mr1q2qgytesqqs2pprl6hkvsyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc8kym3hjfgx6uc"
+            "mr1ppgpq30xqqzpgyy0l27ejqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmk8ftvxvvlyll7l"
                 .to_owned(),
             "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx".to_owned(),
             "0".to_owned(),

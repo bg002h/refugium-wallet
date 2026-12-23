@@ -44,11 +44,9 @@ refugium-words = { path = "crates/refugium-words" }
 # Studio P0 (SP-2.3): the bridge, `route.rs` moved out of refugium-view.
 refugium-bridge = { path = "crates/refugium-bridge" }
 # mr-codec has no features (MD13 (c)).
-# Pinned by git rev to mnemonic-refugium master cd19f974 (2026-12-22); it carries mr#333 (the approval's `owner_heir` mark and its finalizer request) and everything the a0ae5934 pin (2026-12-16) carried: mr#328 (mr-sitting `mod page` gated to Linux), mr#325, mr#326, mr#327 and everything the 1d8e3553 pin (2026-12-07) carried, which carried everything the previous
-# pin a904ac9b carried (mr#267 Codex companion security, the M0R typed API additions, the constellation exit
-# codes of errata E105, the `--scheme` rename #250, md-codec 0.48.7 c8cde234) plus mr#270-#289 and mr#290 (serde_json 1.0.157); mr#289 moves
-# ms-codec to a 0.10.3 git dependency (mnemonic-secret rev b3ec82d3) and vendors ripemd.
-mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "cd19f9743d86795c833f0c0cab5bae265856e3a9", default-features = false }
+# Pinned by git rev to mnemonic-refugium master 02e7e787 (mr#336, card format version 1), which carries
+# md-codec dca903fc, mk-codec a4e28217 and ms-codec 42befa04.
+mr-codec = { git = "https://github.com/bg002h/mnemonic-refugium", rev = "02e7e78740aa9f7ecd0fc657fef2beb22c8ead18", default-features = false }
 
 # Repeated exactly from mnemonic-refugium's workspace (24427af4; unchanged since 2c67cebf): md-codec's own
 # `[patch]` does not apply to a dependent workspace, and mr-codec's does not

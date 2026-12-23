@@ -34,7 +34,7 @@ fn entry(seat: u8, passphrase: bool) -> SeedEntry {
         from: "plate".into(),
         passphrase,
         seedhammer: "erased".into(),
-        code: "AF6E-5FA4".into(),
+        code: "D7E4-1C00".into(),
         read: "2026-12-21".into(),
         request: "r".into(),
     }
@@ -458,9 +458,9 @@ fn named_setup() -> Vec<refugium_view::saveload::format::Record> {
     let mut records = family_setup();
     records.push(record(
         KIT_NOTES,
-        "refuge 0 \"Solo with heir\" (shape 0, id f95b24cf): 2 spending paths\n\
-         refuge 1 \"Family 2of3\" (shape 1, id f448ee29): 2 spending paths\n\
-         refuge 2 \"Estate 3of5\" (shape 2, id 9e49a6d9): 3 spending paths",
+        "refuge 0 \"Solo with heir\" (shape 0, id 97ec303d): 2 spending paths\n\
+         refuge 1 \"Family 2of3\" (shape 1, id 5b159caf): 2 spending paths\n\
+         refuge 2 \"Estate 3of5\" (shape 2, id 62c162f9): 3 spending paths",
     ));
     records
 }

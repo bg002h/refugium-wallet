@@ -386,11 +386,11 @@ fn kits_record_unknown() {
 #[test]
 fn kits_record_spec_example() {
     let example = concat!(
-        r#"{"v":1,"set":"13c4b468c0602615","card":"6fcdb7f8d5f32c31","#,
+        r#"{"v":1,"set":"7158f72c1db9fe83","card":"55b66637ab9baa9d","#,
         r#""requests":[{"id":"3f9c0a7de1b24c5886d2f0417b9e6a35","sha256":"130cb0dca23269a7cdc9a99f928ba3852dc4663c23068576d6db09c069057da3","saved":"2026-12-21","used":[{"seat":2,"day":"2026-12-21"}]}],"#,
         r#""keep":"kits","moved":null,"#,
         r#""people":[{"name":"bob","role":"co-signer","seats":[2],"where":{"2":"box"},"oldbag":null,"#,
-        r#""seeds":[{"letter":"F","seat":2,"copy":"steel","from":"plate","passphrase":false,"seedhammer":"erased","code":"AF6E-5FA4","read":"2026-12-21","request":"3f9c0a7de1b24c5886d2f0417b9e6a35"}],"#,
+        r#""seeds":[{"letter":"F","seat":2,"copy":"steel","from":"plate","passphrase":false,"seedhammer":"erased","code":"D7E4-1C00","read":"2026-12-21","request":"3f9c0a7de1b24c5886d2f0417b9e6a35"}],"#,
         r#""form":"steel","list":"c36b517a9273f5f4","ticks":"111100000000000000000","#,
         r#""page":null,"arranged":null,"packed":null,"given":null,"gone":null,"seals":[]}]}"#,
     );

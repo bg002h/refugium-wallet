@@ -295,7 +295,7 @@ impl CreateApi for Recorder {
                     0,
                     Some(MintedCard {
                         strings: vec!["mr1sameset".to_owned()],
-                        set_id: "881b843e8775d317".into(),
+                        set_id: "d4b55973d663a7a1".into(),
                         digest: "0000000000000003".into(),
                     }),
                 )),
@@ -1595,7 +1595,7 @@ fn create_step4_save_text_file() {
     mint(&mut m, &mut node, &sc, &api);
     // The dialog starts at kit-notes-<set id>.txt in the home directory.
     let path = m.save_dialog_path(&home).expect("a card to save");
-    assert_eq!(path, home.join("kit-notes-881b843e8775d317.txt"));
+    assert_eq!(path, home.join("kit-notes-d4b55973d663a7a1.txt"));
     // Save writes the panel's lines, in order, as UTF-8.
     let want: String = m
         .minted()
@@ -2335,7 +2335,7 @@ fn stop_3_refused_panel_goes() {
     let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
     m.finish_mint(&mut node, done);
     assert!(m.refused().is_none(), "(a)");
-    assert_eq!(m.minted().unwrap().set_id, "881b843e8775d317", "(a)");
+    assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1", "(a)");
     // (b) A next Mint that ends by row R14: its text only, the card kept.
     let (mut m, mut node, sc) = refused();
     mint_failing(
@@ -2438,7 +2438,7 @@ fn stop_8_inputs_gate_during_mint() {
     let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
     m.finish_mint(&mut node, done);
     assert!(m.inputs_gate(&node).enabled, "after the Mint");
-    assert_eq!(m.minted().unwrap().set_id, "881b843e8775d317");
+    assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1");
     // Another job: Create's inputs stay enabled.
     let run = node.begin_job(JobKind::Run).unwrap();
     let g = m.inputs_gate(&node);
@@ -2758,7 +2758,7 @@ a gap of 272 days: check `--height` and `--time` (`blocks` and `mediantime` in y
 
 /// UI §8.3's example card.
 const EXAMPLE_CARD: &str =
-    "mr1q2qyyter2scsqzyh40veqyppqqxpxpgnxjakqqn88sqhsjdx5fvq46wyrwc4ak6ajhw4pfxl";
+    "mr1ppgqs30yd2rzqqgj74anyqpqggqpsfs2ye5hdsqyeeuq9uynf4ztq9wn3qmkwdnsdfht5uwus";
 
 const SAME_SEED_LINE: &str = "mr: seats @0 and @1 hold one seed (equal master fingerprints) \
 inside one `thresh`: one seed then supplies several of the signatures the path requires, so the \
@@ -3188,7 +3188,7 @@ fn step3_other_cards_tick_no_change() {
     let mut core = sc.clone();
     let done = big(|| create::run_mint(call, &mut core, &CLOCK, &api));
     m.finish_mint(&mut node, done);
-    assert_eq!(m.minted().unwrap().set_id, "881b843e8775d317");
+    assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1");
 }
 
 #[test]
@@ -3797,15 +3797,15 @@ fn create_step4_minted() {
     let mut m = example();
     mint(&mut m, &mut node, &sc, &api);
     let v = m.minted().expect("Minted");
-    assert_eq!(v.set_id, "881b843e8775d317");
-    assert_eq!(v.digest, "0d5440c6181d4f2e");
+    assert_eq!(v.set_id, "d4b55973d663a7a1");
+    assert_eq!(v.digest, "82ebd2abb87c972f");
     assert_eq!(v.strings, [EXAMPLE_CARD]);
     assert_eq!(create::SET_ID_LABEL, "Set id");
     assert_eq!(create::DIGEST_LABEL, "Refugium digest");
     assert_eq!(create::CARD_LABEL, "Refugium plate");
     // Then the panel: what mr printed, verbatim.
     let texts: Vec<&str> = v.panel.lines().iter().map(|l| l.text.as_str()).collect();
-    assert!(texts.contains(&"set id: 881b843e8775d317"));
+    assert!(texts.contains(&"set id: d4b55973d663a7a1"));
     assert!(texts.contains(&"closing checklist:"));
     assert!(texts.contains(&"card:"));
     assert_eq!(create::SAVE_LABEL, "Save as text file…");
@@ -3857,11 +3857,11 @@ fn minted_set_line_and_tip() {
     let mut m = example();
     mint_at(&mut m, &mut node, &sc, &api, TIP);
     let v = m.minted().expect("Minted");
-    assert_eq!(v.set_line, "Set 881b843e8775d317, minted at block 324,700.");
+    assert_eq!(v.set_line, "Set d4b55973d663a7a1, minted at block 324,700.");
     assert_eq!(
         v.who_can_spend,
         [
-            "refuge 0 \"Owner and heir\" (shape 0, id 7ac29595): 2 spending paths",
+            "refuge 0 \"Owner and heir\" (shape 0, id b84d387b): 2 spending paths",
             "spending path 1: @0 (creator) alone, any time",
             "spending path 2: @1 (heir1) alone, estimated to open between 2043-08-25 and 2045-06-04 (block 1,260,000)",
             "Ben can spend from Owner and heir alone once their spending path opens, even while you live. To keep that from happening, move this refuge's coins to its next epoch before that path opens.",
@@ -3876,8 +3876,8 @@ fn minted_set_line_and_tip() {
     };
     mint_at(&mut m, &mut node, &sc, &api, second);
     let v = m.minted().unwrap();
-    assert_eq!(v.set_id, "881b843e8775d317", "the same card");
-    assert_eq!(v.set_line, "Set 881b843e8775d317, minted at block 324,800.");
+    assert_eq!(v.set_id, "d4b55973d663a7a1", "the same card");
+    assert_eq!(v.set_line, "Set d4b55973d663a7a1, minted at block 324,800.");
     let who = v.who_can_spend.clone();
     let todo = m.todo();
     api.fake(Fake::Refused("x"));
@@ -3894,7 +3894,7 @@ fn minted_set_line_and_tip() {
     assert!(m.refused().is_some(), "This Mint was refused");
     let v = m.minted().unwrap();
     assert_eq!(
-        v.set_line, "Set 881b843e8775d317, minted at block 324,800.",
+        v.set_line, "Set d4b55973d663a7a1, minted at block 324,800.",
         "a refused Mint keeps the card's tip"
     );
     assert_eq!(v.who_can_spend, who);
@@ -3985,7 +3985,7 @@ fn minted_save_name_and_saved_to() {
     mint(&mut m, &mut node, &sc, &api);
     assert_eq!(
         m.save_dialog_path(&home),
-        Some(home.join("kit-notes-881b843e8775d317.txt"))
+        Some(home.join("kit-notes-d4b55973d663a7a1.txt"))
     );
     assert_eq!(m.saved_to(), None, "before a save");
     let a = home.join("a.txt");
@@ -4073,8 +4073,8 @@ fn create_step4_consents() {
     tick_at(&mut m, Consent::SameSeed, &mut node, &sc, &api, TIP);
     assert!(api.calls().last().unwrap().same_seed);
     let v = m.minted().expect("minted with --same-seed");
-    assert_eq!(v.set_id, "feebc72efa90662a");
-    assert_eq!(v.digest, "1758d9546f0eba56");
+    assert_eq!(v.set_id, "a215801f03e86c34");
+    assert_eq!(v.digest, "c612415a2289dff2");
     // Only the four consents exist.
     assert_eq!(
         Consent::ALL.map(Consent::flag),
@@ -4091,7 +4091,7 @@ fn create_step4_consents() {
     assert!(m.consent_ticked(Consent::SameSeed));
     mint(&mut m, &mut node, &sc, &api);
     assert!(api.calls().last().unwrap().same_seed);
-    assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a");
+    assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34");
 }
 
 #[test]
@@ -4137,7 +4137,7 @@ fn create_consent_tick_is_a_mint() {
     assert!(last.same_seed);
     assert_eq!(last.height, Some(324_700));
     assert_eq!(last.time, Some(1_790_985_704));
-    assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a");
+    assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34");
 
     // (b) The tick's tip read fails check 5, 6 or 7.
     for (case, reply, text) in [
@@ -4174,7 +4174,7 @@ fn create_consent_tick_is_a_mint() {
         // Mint then, with a passing reply: api::create with same_seed set.
         mint(&mut m, &mut node, &sc, &api);
         assert!(api.calls().last().unwrap().same_seed, "{case}");
-        assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a", "{case}");
+        assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34", "{case}");
     }
 
     // (c) While a fake Run holds the lock: the tick is disabled with the
@@ -4261,8 +4261,8 @@ fn create_remint_failure_keeps_card() {
         let v = m
             .minted()
             .unwrap_or_else(|| panic!("{case}: the card is gone"));
-        assert_eq!(v.set_id, "881b843e8775d317", "{case}");
-        assert_eq!(v.digest, "0d5440c6181d4f2e", "{case}");
+        assert_eq!(v.set_id, "d4b55973d663a7a1", "{case}");
+        assert_eq!(v.digest, "82ebd2abb87c972f", "{case}");
         assert_eq!(v.strings, [EXAMPLE_CARD], "{case}");
         assert!(!v.panel.lines().is_empty(), "{case}");
         assert!(m.step_open(6), "{case}: step 5 still open");
@@ -4485,7 +4485,7 @@ fn step5_kit_cards_example() {
             .iter()
             .any(|line| line.starts_with("kit mk1 plate for seat @0: "))
     );
-    let own_check = "881b843e8775d317:@1=sc:8d6b-b835-09b9-3411-13e5-e3be-dcd7-a193";
+    let own_check = "d4b55973d663a7a1:@1=sc:a63b-8905-6a60-0b1a-aad8-f6b0-3712-bd7f";
     assert_eq!(
         ben.notes.last().unwrap(),
         &format!("Wallet recovery, seat @1: `--seat-check {own_check}`")
@@ -4922,7 +4922,7 @@ fn stop_2_untick_keeps_card_save_waits() {
         let mut m = same_seed_fixture("2of3-heir");
         mint(&mut m, node, &sc, &api);
         tick_at(&mut m, Consent::SameSeed, node, &sc, &api, TIP);
-        assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a");
+        assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34");
         assert!(m.open_step(6));
         let g = m.save_gate();
         assert!(g.enabled, "Save enabled once minted: {:?}", g.reason);
@@ -4943,7 +4943,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     assert!(!m.consent_ticked(Consent::SameSeed));
     assert_eq!(
         m.minted().map(|v| v.set_id.as_str()),
-        Some("feebc72efa90662a"),
+        Some("a215801f03e86c34"),
         "(a) the card is kept"
     );
     assert!(m.step5().is_some(), "(a) step 5 kept");
@@ -4970,7 +4970,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     assert_eq!(api.calls().len(), mr_calls, "(a) no api::create");
     assert_eq!(sc.calls().len(), core_calls, "(a) no Core call");
     assert!(node.running().is_none(), "(a) no job");
-    assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a", "(a)");
+    assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34", "(a)");
     assert_eq!(m.save(&path, false), SaveResult::Saved, "(a)");
     // (b) Advanced to Guided on `2of3-heir`, slot table `none`: the tick
     // drops with no step 1 change; returning to Advanced and ticking
@@ -4982,7 +4982,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     assert!(!m.consent_ticked(Consent::SameSeed));
     assert_eq!(
         m.minted().map(|v| v.set_id.as_str()),
-        Some("feebc72efa90662a"),
+        Some("a215801f03e86c34"),
         "(b) the card is kept"
     );
     assert!(m.step_open(6), "(b) step 6 open");
@@ -5004,7 +5004,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     assert!(g.enabled, "(b) Save enabled again: {:?}", g.reason);
     assert_eq!(api.calls().len(), mr_calls, "(b) no api::create");
     assert_eq!(sc.calls().len(), core_calls, "(b) no Core call");
-    assert_eq!(m.minted().unwrap().set_id, "feebc72efa90662a", "(b)");
+    assert_eq!(m.minted().unwrap().set_id, "a215801f03e86c34", "(b)");
     // (c) Advanced to Guided that drops no tick and changes no step 1 field
     // changes nothing: the card stays and Save is enabled.
     let mut m = example();
@@ -5012,7 +5012,7 @@ fn stop_2_untick_keeps_card_save_waits() {
     mint(&mut m, &mut node, &sc, &Recorder::default());
     assert!(m.open_step(6));
     m.set_level(Level::Guided);
-    assert_eq!(m.minted().unwrap().set_id, "881b843e8775d317", "(c)");
+    assert_eq!(m.minted().unwrap().set_id, "d4b55973d663a7a1", "(c)");
     assert!(m.step_open(6), "(c)");
     assert!(m.save_gate().enabled, "(c)");
 }

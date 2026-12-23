@@ -338,8 +338,8 @@ fn regtest_amount_strings_accepted() {
 /// whose crates are the pinned 32dab049's) from a shapes file as Build my own
 /// writes one: shape 0 "Everyday" `wsh(pk(@0))`, shape 1 "Vault"
 /// `wsh(or_i(multi(2,@1,@2),and_v(v:pkh(@3),older(26280))))`; set id
-/// d61ec4786a1ce74d.
-const TWO: &str = "mr1l7032qsqzs3zzpqrmyyyqpq3p332ml40veqpqqgqpsg5z6pxn2ykqzpqakgxcnm7h2fxl\nmr1l7032qsgsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphvqk63nfkw2kvf5v";
+/// 4bd0732aa9c679de.
+const TWO: &str = "mr1pe7gqsgqy9pzyyzq8kcggqzpzrrz4hl27ejqyqpqqxpzstgy6dgjcqzqtfw9kw3m6hvps\nmr1pe7gqsg9qsqrqnyvzz9xd9ecqqqv65qhe3rr7y5qyzcdvwwja8zphva37wu5uy2e7dm";
 /// The four seats' plates (`@j=` and the plate's two strings).
 const TWO_PLATES: [&str; 4] = [
     "@0=mk1qphr22pqqsqeyz84jzdx5fvqlcpue0vssqygrqyqsqygpqyqsqyqgdv8eutaeecz7qknq3hrhwuhnmh73lskjz9v2ghy7d0jetxzm00srzp9 mk1qphr22ppgwfe0xylqnymu87dk285xpcr597g4eyzh29tyvrw9ejqgqhkrlw43s0dmzrjhavp078mwhgwft5m349rlqsnq0kz40z8rjmmu",
@@ -349,10 +349,10 @@ const TWO_PLATES: [&str; 4] = [
 ];
 /// The four seat checks.
 const TWO_SC: [&str; 4] = [
-    "d61ec4786a1ce74d:@0=sc:e07e-8190-bc26-c1aa-d55d-aa99-832c-0592",
-    "d61ec4786a1ce74d:@1=sc:2f26-6231-f435-75ec-5fb0-f928-c5c0-95a3",
-    "d61ec4786a1ce74d:@2=sc:613a-a00b-a7fa-f460-a834-2446-57d8-fd1c",
-    "d61ec4786a1ce74d:@3=sc:bb8c-61e9-5f92-f7c9-45c3-0e02-c110-64d5",
+    "4bd0732aa9c679de:@0=sc:d114-0f78-87b6-4013-1d10-348b-7ad7-8c49",
+    "4bd0732aa9c679de:@1=sc:6398-17a1-303c-d58c-d8b7-1ab7-b046-99a2",
+    "4bd0732aa9c679de:@2=sc:de2b-6ae4-3d17-fd61-0559-cf3a-1c28-c45a",
+    "4bd0732aa9c679de:@3=sc:7215-771c-6e5a-13c6-43bc-649c-c937-bd27",
 ];
 
 /// A session on [`TWO`] that reaches Watching by an import.
@@ -412,12 +412,12 @@ fn regtest_send_change_stays_in_its_refuge() {
     let kept = s.m.kept(&s.node).unwrap();
     let (everyday, vault) = (kept.descriptors[0].clone(), kept.descriptors[2].clone());
     assert!(
-        everyday.label.ends_with("; shape 0 (id 3fb05f4e)"),
+        everyday.label.ends_with("; shape 0 (id db2033ce)"),
         "{}",
         everyday.label
     );
     assert!(
-        vault.label.ends_with("; shape 1 (id c2a070fd)"),
+        vault.label.ends_with("; shape 1 (id beea34e2)"),
         "{}",
         vault.label
     );
