@@ -118,9 +118,22 @@ pub struct Page {
     pub squares: Vec<String>,
     /// The whole file.
     pub html: String,
+    /// The letters of the box's seeds not checked when the box's page was made, seats rising;
+    /// empty on a person's page.
+    pub unchecked: Vec<char>,
 }
 
 impl Page {
+    /// What the maker is told while a seed of the box is not checked.
+    pub fn make_again(&self) -> Option<String> {
+        let line = match self.unchecked.len() {
+            0 => return None,
+            1 => pages::MAKE_AGAIN_ONE,
+            _ => pages::MAKE_AGAIN,
+        };
+        Some(line.replace("<seeds>", &cover::seeds_said(&self.unchecked)))
+    }
+
     /// Write the file into `dir`, replacing one that is there (the window asks first). Refused,
     /// with nothing written, when its text or a square holds what looks like a seed.
     pub fn save(&self, dir: &Path) -> Result<PathBuf, WriteError> {
@@ -1039,6 +1052,7 @@ pub fn page_of(
         table: parts.table,
         squares,
         html,
+        unchecked: Vec::new(),
     })
 }
 
@@ -1076,14 +1090,20 @@ pub fn box_page(
         .filter(|s| s.passphrase)
         .map(|s| s.seat)
         .collect();
-    let cover = on_stack(|| {
+    // A seed is checked once its check file has been read.
+    let checked: BTreeSet<u8> = (0..people.len())
+        .filter_map(|j| model.person_state(j))
+        .flat_map(|s| &s.seeds)
+        .map(|s| s.seat)
+        .collect();
+    let (cover, unchecked) = on_stack(|| {
         let seen = see(records, node)?;
         let facts = Facts {
             wallets: seen.wallets,
             people,
             creator: creator(records),
         };
-        Some(cover::box_cover(&facts, answers, &passphrase))
+        Some(cover::box_cover(&facts, answers, &passphrase, &checked))
     })
     .ok_or_else(failed)?;
     let mut said = Vec::new();
@@ -1109,6 +1129,7 @@ pub fn box_page(
         table: Vec::new(),
         squares: Vec::new(),
         html,
+        unchecked,
     })
 }
 

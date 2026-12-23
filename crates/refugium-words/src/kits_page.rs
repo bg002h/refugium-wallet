@@ -243,8 +243,18 @@ pub const ROOT_PLATE: &str = "1 root plate, from which SEED <L> grows.";
 pub const BOX_CAN: &str = "WHAT IT CAN DO. Whoever has these seed plates can spend: <lines>";
 /// After WHAT IT CAN DO, for a seed of the box that has a passphrase.
 pub const BOX_PASSPHRASE: &str = " SEED <L> also needs a passphrase, which is not on the plate. Without it a device shows a wrong, empty wallet.";
+/// After those, for one seed of the box whose check file had not been read.
+pub const BOX_UNCHECKED_ONE: &str = " SEED <L> had not been checked when this page was made. It may also need a passphrase, which is not on the plate. Without it a device shows a wrong, empty wallet.";
+/// The same with several such seeds, said once.
+pub const BOX_UNCHECKED: &str = " <seeds> had not been checked when this page was made. Each may also need a passphrase, which is not on the plate. Without it a device shows a wrong, empty wallet.";
+/// Said to the maker, not printed: one seed of the box is not checked yet.
+pub const MAKE_AGAIN_ONE: &str = "Make this page again after <seeds> is checked.";
+/// The same with several.
+pub const MAKE_AGAIN: &str = "Make this page again after <seeds> are checked.";
 /// What it can do when a card is not there.
 pub const BOX_CANNOT: &str = "WHAT IT CAN DO. These plates open no wallet by themselves: the card with the key of <names> is not here.";
+/// The same with one plate in the box.
+pub const BOX_CANNOT_ONE: &str = "WHAT IT CAN DO. This plate opens no wallet by itself: the card with the key of <names> is not here.";
 /// Where the others' cards are.
 pub const ASK_FOR_IT: &str = " Ask <names> for it.";
 /// Where the owner's card is.

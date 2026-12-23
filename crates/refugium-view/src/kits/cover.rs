@@ -251,6 +251,15 @@ fn date_of(secs: i64) -> String {
         .unwrap_or_default()
 }
 
+/// CV-03 past mr's cap when nothing can be counted: everybody else on the path.
+fn enough_of(facts: &Facts<'_>, way: &Way, own: &BTreeSet<u8>) -> String {
+    format!(
+        "{} {}",
+        words::ENOUGH_OF,
+        and_list(&facts.names(&way.spend.seats.difference(own).copied().collect()))
+    )
+}
+
 /// The person's line for one path, `None` when no set of it holds a seat of `own`.
 fn own_line(
     facts: &Facts<'_>,
@@ -270,27 +279,35 @@ fn own_line(
         if way.spend.alone(own) {
             rests.push(BTreeSet::new());
         } else if let Some((mand, groups)) = &way.spend.groups {
-            let mut parts = facts.names(&mand.difference(own).copied().collect());
+            let every = facts.names(&mand.difference(own).copied().collect());
+            let mut of_groups = Vec::new();
+            // "<k> of <names>" counts people: false when one name holds several of the seats.
+            let mut twice = false;
             for (k, s) in groups {
                 let more = k.saturating_sub(s.intersection(own).count());
                 if more > 0 {
-                    let left = facts.names(&s.difference(own).copied().collect());
-                    parts.push(format!("{} of {}", count_word(more), and_list(&left)));
+                    let seats: BTreeSet<u8> = s.difference(own).copied().collect();
+                    let left = facts.names(&seats);
+                    twice |= left.len() < seats.len();
+                    of_groups.push(format!("{} of {}", count_word(more), and_list(&left)));
                 }
             }
-            // `join(", and ")` would read to the words check as a compared text (create.rs has it too).
-            many = Some(
-                parts
+            many = Some(if twice {
+                enough_of(facts, way, own)
+            } else if of_groups.is_empty() {
+                and_list(&every)
+            } else {
+                // `join(", and ")` would read to the words check as a compared text (create.rs
+                // has it too).
+                (!every.is_empty())
+                    .then(|| every.join(", "))
                     .into_iter()
+                    .chain(of_groups)
                     .reduce(|a, b| format!("{a}, and {b}"))
-                    .unwrap_or_default(),
-            );
+                    .unwrap_or_default()
+            });
         } else {
-            many = Some(format!(
-                "{} {}",
-                words::ENOUGH_OF,
-                and_list(&facts.names(&way.spend.seats.difference(own).copied().collect()))
-            ));
+            many = Some(enough_of(facts, way, own));
         }
     } else {
         for set in way.spend.sets.iter().filter(|s| !s.is_disjoint(own)) {
@@ -995,12 +1012,24 @@ pub enum InBox {
     },
 }
 
-/// The box's page, one paragraph per item. `answers` go by the seed's first seat.
+/// `SEED E and SEED F`.
+pub(super) fn seeds_said(letters: &[char]) -> String {
+    and_list(
+        &letters
+            .iter()
+            .map(|l| format!("SEED {l}"))
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The box's page, one paragraph per item, and the letters of its seeds not in `checked`, seats
+/// rising. `answers`, `passphrase` and `checked` go by the seed's first seat.
 pub(super) fn box_cover(
     facts: &Facts<'_>,
     answers: &BTreeMap<u8, InBox>,
     passphrase: &BTreeSet<u8>,
-) -> Vec<String> {
+    checked: &BTreeSet<u8>,
+) -> (Vec<String>, Vec<char>) {
     let mut plates: Vec<String> = Vec::new();
     let mut roots: Vec<String> = Vec::new();
     let mut here: BTreeSet<u8> = BTreeSet::new();
@@ -1075,7 +1104,12 @@ pub(super) fn box_cover(
         words::BOX_CAN.replace("<lines>", &lines)
     } else {
         let owner = facts.owner();
-        let mut cannot = words::BOX_CANNOT.replace("<names>", &and_list(&absent));
+        let line = if plates.len() + roots.len() == 1 {
+            words::BOX_CANNOT_ONE
+        } else {
+            words::BOX_CANNOT
+        };
+        let mut cannot = line.replace("<names>", &and_list(&absent));
         let others: Vec<String> = absent.iter().filter(|n| **n != owner).cloned().collect();
         if !others.is_empty() {
             cannot.push_str(&words::ASK_FOR_IT.replace("<names>", &and_list(&others)));
@@ -1089,6 +1123,20 @@ pub(super) fn box_cover(
         if here.contains(&seed.seat()) && passphrase.contains(&seed.seat()) {
             can.push_str(&words::BOX_PASSPHRASE.replace("<L>", &seed.letter.to_string()));
         }
+    }
+    // A seed with no check file may have a passphrase that nothing here knows of.
+    let unchecked: BTreeMap<u8, char> = facts
+        .people
+        .iter()
+        .flat_map(seeds_by_seat)
+        .filter(|s| here.contains(&s.seat()) && !checked.contains(&s.seat()))
+        .map(|s| (s.seat(), s.letter))
+        .collect();
+    let unchecked: Vec<char> = unchecked.into_values().collect();
+    match unchecked.as_slice() {
+        [] => {}
+        [one] => can.push_str(&words::BOX_UNCHECKED_ONE.replace("<L>", &one.to_string())),
+        many => can.push_str(&words::BOX_UNCHECKED.replace("<seeds>", &seeds_said(many))),
     }
     let mut holders: Vec<String> = Vec::new();
     for p in facts.people.iter().filter(|p| p.role != Role::Owner) {
@@ -1108,5 +1156,69 @@ pub(super) fn box_cover(
         settle.push_str(&words::BOX_TALK.replace("<names>", &and_list(&co_signers)));
     }
     out.push(settle);
-    out
+    (out, unchecked)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kits::people::Seed;
+
+    /// CV-03 past mr's cap. No card of the goldens has two seats that every set needs there, so
+    /// the path is built here.
+    #[test]
+    fn kits_past_cap_names_joined() {
+        const NAMES: [&str; 9] = [
+            "Bob", "Cara", "Me", "Dan", "Eve", "Fay", "Gus", "Hal", "Ida",
+        ];
+        let people: Vec<Person> = (0u8..)
+            .zip(NAMES)
+            .map(|(seat, name)| Person {
+                name: name.to_owned(),
+                role: Role::CoSigner,
+                seeds: vec![Seed {
+                    letter: 'A',
+                    seats: vec![seat],
+                }],
+            })
+            .collect();
+        let facts = Facts {
+            wallets: vec![WalletFacts {
+                name: "W".to_owned(),
+                ways: Vec::new(),
+            }],
+            people: &people,
+            creator: String::new(),
+        };
+        let line = |mand: &[u8], need: usize| {
+            let mand: BTreeSet<u8> = mand.iter().copied().collect();
+            let group: BTreeSet<u8> = (2..9).collect();
+            let way = Way {
+                spend: Spend {
+                    seats: mand.union(&group).copied().collect(),
+                    locks: Vec::new(),
+                    sets: Vec::new(),
+                    groups: Some((mand, vec![(need, group)])),
+                },
+                wait: None,
+                until: None,
+                months: None,
+                reached: false,
+            };
+            own_line(&facts, 0, &way, &BTreeSet::from([2]), &BTreeMap::new())
+                .expect("a line")
+                .text
+        };
+        const OF: &str = "six of Dan, Eve, Fay, Gus, Hal and Ida.";
+        assert_eq!(
+            line(&[0, 1], 7),
+            format!("Spend from W together with Bob, Cara, and {OF}")
+        );
+        assert_eq!(
+            line(&[0], 7),
+            format!("Spend from W together with Bob, and {OF}")
+        );
+        // Nothing more is needed of the group.
+        assert_eq!(line(&[0, 1], 1), "Spend from W together with Bob and Cara.");
+    }
 }

@@ -371,7 +371,8 @@ fn heir_seed_unlocked() {
 
 fn box_pages() {
     let records = real_family();
-    let model = model_of(&records);
+    let mut model = model_of(&records);
+    all_checked(&mut model, "box_pages_all", &[]);
     let node = synced(331_300);
     let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
     let boxed = |seat: u8, answer: InBox| {
@@ -518,6 +519,7 @@ fn kits_policy_per_epoch() {
     for (name, wallets) in [("fay", 3), ("hal", 1)] {
         let p = page(&records, &model, name, 1_250_000);
         let mut policies = BTreeSet::new();
+        let mut locks: Vec<u64> = Vec::new();
         for (e, part) in p.html.split(CV_21_HEAD).skip(1).enumerate() {
             let body = part.split("<pre>").nth(1).unwrap();
             let body = body.split("</pre>").next().unwrap();
@@ -525,9 +527,15 @@ fn kits_policy_per_epoch() {
                 part.contains(&format!("money of epoch {} ", e % 2)),
                 "{name}"
             );
+            let lock = body.rsplit("after(").next().unwrap();
+            locks.push(lock.split(')').next().unwrap().parse().unwrap());
             policies.insert(body.to_owned());
         }
         assert_eq!(policies.len(), 2 * wallets, "{name}: one policy per epoch");
+        assert!(
+            locks.chunks(2).all(|c| c[0] < c[1]),
+            "{name}: epoch 0's date lock is the earlier one: {locks:?}"
+        );
     }
 }
 
@@ -655,6 +663,7 @@ fn kits_box_passphrase() {
     let records = real_family();
     let mut model = model_of(&records);
     let node = synced(331_300);
+    all_checked(&mut model, "kits_box_passphrase_all", &[]);
     read_passphrase(&mut model, "kits_box_passphrase", 'E', 1, Passphrase::Typed);
     const SAID: &str = "SEED E also needs a passphrase, which is not on the plate. Without it a \
                         device shows a wrong, empty wallet.";
@@ -831,7 +840,8 @@ fn kits_owner_page() {
 #[test]
 fn kits_box_owner_card() {
     let records = real_family();
-    let model = model_of(&records);
+    let mut model = model_of(&records);
+    all_checked(&mut model, "kits_box_owner_all", &[]);
     let node = synced(331_300);
     let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
     let cannot = |seats: &[u8]| {
@@ -983,5 +993,174 @@ fn kits_many_sets_named() {
         ),
         "{}",
         text(&fay)
+    );
+}
+
+/// Every seed of the family with its check file read, no passphrase, but for the seats `but`.
+fn all_checked(model: &mut KitsModel, dir: &str, but: &[u8]) {
+    for (seat, letter) in (0u8..).zip(['O', 'E', 'F', 'C', 'J', 'L', 'B', 'H']) {
+        if !but.contains(&seat) {
+            let dir = format!("{dir}_{seat}");
+            read_passphrase(model, &dir, letter, seat, Passphrase::None);
+        }
+    }
+}
+
+/// Spec 8.6: a box page made before a seed's check says that the check is missing.
+#[test]
+fn kits_box_unchecked_said() {
+    let records = real_family();
+    let mut model = model_of(&records);
+    let node = synced(331_300);
+    all_checked(&mut model, "kits_box_unchecked_all", &[1, 2]);
+    let own: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::Own)).collect();
+    let made = |m: &KitsModel, a: &BTreeMap<u8, InBox>| {
+        let p = box_page(&records, m, a, &node).expect("the box's page");
+        (para(&p, "WHAT IT CAN DO").to_owned(), p.make_again())
+    };
+    const ONE: &str = "SEED E had not been checked when this page was made. It may also need a \
+                       passphrase, which is not on the plate. Without it a device shows a wrong, \
+                       empty wallet.";
+    const TWO: &str = "SEED E and SEED F had not been checked when this page was made. Each may \
+                       also need a passphrase, which is not on the plate. Without it a device \
+                       shows a wrong, empty wallet.";
+    const F_NEEDS: &str = "SEED F also needs a passphrase, which is not on the plate. Without it \
+                           a device shows a wrong, empty wallet.";
+
+    let (can, again) = made(&model, &own);
+    assert!(can.ends_with(&format!(" {TWO}")), "{can}");
+    assert_eq!(count(&can, "had not been checked"), 1, "{can}");
+    assert_eq!(
+        again.as_deref(),
+        Some("Make this page again after SEED E and SEED F are checked.")
+    );
+    // A person's page made before the check is right as it is: reading a check that brings a
+    // passphrase empties it (kits_passphrase_empties_the_page).
+    let fay = page(&records, &model, "Fay", 331_300);
+    assert!(!text(&fay).contains("had not been checked"));
+    assert_eq!(fay.make_again(), None);
+
+    // The sentence of a seed known to need one stands first, though its seat is higher.
+    read_passphrase(&mut model, "kits_box_unchecked_f", 'F', 2, Passphrase::Typed);
+    let (can, again) = made(&model, &own);
+    assert!(can.ends_with(&format!(" {F_NEEDS} {ONE}")), "{can}");
+    assert_eq!(
+        again.as_deref(),
+        Some("Make this page again after SEED E is checked.")
+    );
+
+    // A missing card: the box opens nothing by itself, and the seed is still not checked.
+    let mut gone = own.clone();
+    gone.insert(3, InBox::No { card: false });
+    let (can, _) = made(&model, &gone);
+    assert!(can.ends_with(&format!(" {ONE}")), "{can}");
+
+    // The seed is not in this box.
+    let mut away = own.clone();
+    away.insert(1, InBox::No { card: true });
+    let (can, again) = made(&model, &away);
+    assert!(!can.contains("had not been checked"), "{can}");
+    assert_eq!(again, None);
+
+    read_passphrase(&mut model, "kits_box_unchecked_e", 'E', 1, Passphrase::None);
+    let (can, again) = made(&model, &own);
+    assert!(!can.contains("had not been checked"), "{can}");
+    assert_eq!(again, None);
+}
+
+/// Spec 8.3: CV-10 names the plate of the seed that has the passphrase.
+#[test]
+fn kits_cv10_names_its_plate() {
+    let names = typed_names(
+        &["Alice", "Fay", "Bob", "Bob", "Dan", "Dan", "Gus", "Hal"],
+        0,
+        &["bob", "dan"],
+    );
+    let (bare, mut model) = unnoted(&names);
+    read_passphrase(&mut model, "kits_cv10_1b", 'C', 3, Passphrase::Typed);
+    let bob = page(&bare, &model, "Bob", 331_300);
+    let said = text(&bob);
+    assert!(
+        said.contains("Plate 1b is not enough. This seed also needs a passphrase"),
+        "{said}"
+    );
+    assert!(!said.contains("Plate 1 is not enough."), "{said}");
+}
+
+/// The 7 of 15 card without `mr`'s notes, its sixteen names typed.
+fn bare_big(names: &[&str], one_person: &[&str]) -> (Vec<Record>, KitsModel) {
+    let mut bare = variant!("big");
+    bare.pop();
+    let names = typed_names(names, 0, one_person);
+    let model = KitsModel::open(&bare, seams(), Some(&names), false).expect("the page opens");
+    (bare, model)
+}
+
+/// Spec 8.4: past mr's cap, nobody "can still use" a wallet without enough keys left.
+#[test]
+fn kits_many_sets_need_keys_left() {
+    // The owner holds nine of the fifteen seats: six are left, and seven must sign.
+    let mut names = vec!["Alice"; 9];
+    names.extend(["P9", "P10", "P11", "P12", "P13", "P14", "Fay"]);
+    let (bare, model) = bare_big(&names, &["alice"]);
+    let fay = page(&bare, &model, "Fay", 331_300);
+    assert!(!text(&fay).contains("can still use"), "{}", text(&fay));
+
+    // With eight seats seven are left.
+    names[8] = "P8";
+    let (bare, model) = bare_big(&names, &["alice"]);
+    let fay = page(&bare, &model, "Fay", 331_300);
+    assert!(
+        text(&fay).contains("P8, P9, P10, P11, P12, P13 and P14 can still use "),
+        "{}",
+        text(&fay)
+    );
+}
+
+/// CV-03 past mr's cap, one name holding several of the group's seats: names are not counted
+/// as keys.
+#[test]
+fn kits_many_sets_one_name_twice() {
+    let names = [
+        "Alice", "P1", "P2", "P2", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13",
+        "P14", "Fay",
+    ];
+    let (bare, model) = bare_big(&names, &["p2"]);
+    let p1 = page(&bare, &model, "P1", 331_300);
+    let what = para(&p1, "WHAT YOU CAN DO");
+    assert!(
+        what.contains(
+            " together with enough of Alice, P2, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13 and \
+             P14."
+        ),
+        "{what}"
+    );
+}
+
+/// Spec 8.6: with one plate in the box, one plate is said.
+#[test]
+fn kits_box_one_plate() {
+    let records = real_family();
+    let model = model_of(&records);
+    let node = synced(331_300);
+    let mut a: BTreeMap<u8, InBox> = (0..8).map(|s| (s, InBox::No { card: true })).collect();
+    a.insert(3, InBox::No { card: false });
+    let can = |a: &BTreeMap<u8, InBox>| {
+        let p = box_page(&records, &model, a, &node).expect("the box's page");
+        para(&p, "WHAT IT CAN DO").to_owned()
+    };
+    for one in [InBox::Own, InBox::Root] {
+        a.insert(0, one);
+        assert!(
+            can(&a).starts_with("WHAT IT CAN DO. This plate opens no wallet by itself: the card "),
+            "{}",
+            can(&a)
+        );
+    }
+    a.insert(1, InBox::Own);
+    assert!(
+        can(&a).starts_with("WHAT IT CAN DO. These plates open no wallet by themselves: "),
+        "{}",
+        can(&a)
     );
 }
