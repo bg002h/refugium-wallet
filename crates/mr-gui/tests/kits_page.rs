@@ -3265,6 +3265,13 @@ fn kits_pack_prompt_is_not_cut() {
     let e = field(&w, &field_label(&w, "bag"));
     let right = e.absolute_position().x + e.size().width;
     assert!(right <= 1240.0, "the field ends at {right}\n{}", page(&w));
+    // The prompt is longer than one line: an elided label would be one line high.
+    let fields: Vec<ElementHandle> =
+        ElementHandle::find_by_element_type_name(&w.app, "KitsField").collect();
+    assert_eq!(fields.len(), 1);
+    // What stands above the input is the prompt and one space.
+    let above = e.absolute_position().y - fields[0].absolute_position().y;
+    assert!(above > 40.0, "the prompt is {above} high\n{}", page(&w));
 }
 
 #[test]
