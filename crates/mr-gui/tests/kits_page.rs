@@ -4845,6 +4845,15 @@ fn kits_moved_waits_for_a_payment_out() {
         press_row(&w, "empty-yes");
         settle(&w.app);
         let calls: Vec<_> = sc.events().split_off(asked);
+        // Change outputs are asked too: without them Core lists nothing for a payment to this
+        // wallet's own change, and one that is not in the mempool is in no `listunspent` either.
+        let since_tip = [
+            json!(format!("{:064x}", 324_700)),
+            json!(1),
+            json!(true),
+            json!(true),
+            json!(true),
+        ];
         let at = |m: Method| {
             calls
                 .iter()
@@ -4855,8 +4864,10 @@ fn kits_moved_waits_for_a_payment_out() {
             "{name}: {calls:?}"
         );
         assert!(
-            calls.iter().any(|e| matches!(e, Event::Call { wallet: Some(_), method, params }
-                if *method == Method::ListSinceBlock && *params == [json!(format!("{:064x}", 324_700))])),
+            calls.iter().any(
+                |e| matches!(e, Event::Call { wallet: Some(_), method, params }
+                if *method == Method::ListSinceBlock && *params == since_tip)
+            ),
             "{name}: {calls:?}"
         );
         match said {

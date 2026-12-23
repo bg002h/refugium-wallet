@@ -394,7 +394,12 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
     // After `listunspent`, so a payment made between the two calls is listed.
     let unconfirmed_out = match tip_hash(&tip_raw).filter(|_| call.payments_out) {
-        Some(hash) => payment_out(&send(n, Method::ListSinceBlock, vec![json!(hash)])?),
+        Some(hash) => {
+            // The last `true` is `include_change`: without it a payment whose outputs are all
+            // N's own change has no entry at all.
+            let since = vec![json!(hash), json!(1), json!(true), json!(true), json!(true)];
+            payment_out(&send(n, Method::ListSinceBlock, since)?)
+        }
         None => None,
     };
     let (members, confirmed_outputs, confirmed_outpoints, mut coins, coin_outpoints) =
