@@ -113,6 +113,39 @@ fn focused(app: &AppWindow) -> String {
     hit.join(" | ")
 }
 
+/// Runs `f` on the UI thread and waits for its result.
+fn on_ui<T: Send + 'static>(
+    weak: &slint::Weak<AppWindow>,
+    f: impl FnOnce(&AppWindow) -> T + Send + 'static,
+) -> T {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let weak = weak.clone();
+    slint::invoke_from_event_loop(move || {
+        tx.send(f(&weak.unwrap())).unwrap();
+    })
+    .unwrap();
+    rx.recv().unwrap()
+}
+
+/// Sends one Tab or Shift+Tab and waits until the window has acted on it: the
+/// ring leaves its stop (every such key in these rows moves it). Then 250 ms,
+/// so that a second move would show. The next key is not sent before this
+/// returns, so a slow frame cannot make a read see a later key. A ring that
+/// never moves is left to the row's assertions after 60 s.
+fn press(xdotool: &str, weak: &slint::Weak<AppWindow>, key: &str) {
+    let from = on_ui(weak, focused);
+    let st = std::process::Command::new(xdotool)
+        .args(["key", "--delay", "80", key])
+        .status()
+        .unwrap();
+    assert!(st.success(), "xdotool key {key}");
+    let until = Instant::now() + Duration::from_secs(60);
+    while on_ui(weak, focused) == from && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    std::thread::sleep(Duration::from_millis(250));
+}
+
 #[test]
 #[ignore = "W-38 diagnosis: needs an Xvfb on DISPLAY and W38_XDOTOOL"]
 fn w38_real_x11_shift_tab_on_minted() {
@@ -217,21 +250,22 @@ fn w38_real_x11_shift_tab_on_minted() {
     let driver = std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(800));
         for (name, args) in steps {
-            let st = std::process::Command::new(&xdotool)
-                .args(&args)
-                .status()
-                .unwrap();
-            assert!(st.success(), "xdotool {args:?}");
-            std::thread::sleep(Duration::from_millis(250));
-            let w = weak.clone();
+            if name == "focus" {
+                let st = std::process::Command::new(&xdotool)
+                    .args(&args)
+                    .status()
+                    .unwrap();
+                assert!(st.success(), "xdotool {args:?}");
+                std::thread::sleep(Duration::from_millis(250));
+            } else {
+                press(&xdotool, &weak, args[args.len() - 1]);
+            }
             let r = rec.clone();
             let name = name.to_owned();
-            slint::invoke_from_event_loop(move || {
-                let f = w.upgrade().map(|a| focused(&a)).unwrap_or_default();
+            on_ui(&weak, move |a| {
+                let f = focused(a);
                 r.lock().unwrap().push(format!("{name} -> {f}"));
-            })
-            .unwrap();
-            std::thread::sleep(Duration::from_millis(100));
+            });
         }
         *d.lock().unwrap() = true;
         slint::invoke_from_event_loop(|| {
@@ -373,23 +407,15 @@ fn wired(renderer: &str, screen: &str, want: &[&str]) {
             .unwrap();
         assert!(st.success(), "xdotool {focus:?}");
         for key in names {
-            let st = std::process::Command::new(&xdotool)
-                .args(["key", "--delay", "80", key])
-                .status()
-                .unwrap();
-            assert!(st.success(), "xdotool key {key}");
-            std::thread::sleep(Duration::from_millis(250));
-            let (w, r, rec) = (weak.clone(), r.clone(), rec.clone());
+            press(&xdotool, &weak, key);
+            let (r, rec) = (r.clone(), rec.clone());
             let shift = key == "shift+Tab";
-            slint::invoke_from_event_loop(move || {
-                let f = w.upgrade().map(|a| focused(&a)).unwrap_or_default();
-                r.lock().unwrap().push(f);
+            on_ui(&weak, move |a| {
+                r.lock().unwrap().push(focused(a));
                 if shift {
                     *rec.lock().unwrap() = mr_gui::modifiers::resync_record();
                 }
-            })
-            .unwrap();
-            std::thread::sleep(Duration::from_millis(100));
+            });
         }
         slint::invoke_from_event_loop(|| {
             let _ = slint::quit_event_loop();
