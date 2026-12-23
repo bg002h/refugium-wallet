@@ -42,8 +42,8 @@ use record::{Form, KitsRecord, PersonState, Role, SeedEntry, Where};
 use request::WriteError;
 use states::State;
 
-/// The page is hidden until the last step of the plan.
-pub const KITS_PAGE: bool = false;
+/// The Kits page and its buttons are shown.
+pub const KITS_PAGE: bool = true;
 /// The address a heir downloads this program from; this version has none.
 pub const DOWNLOAD_ADDRESS: Option<&str> = None;
 /// The command of KP-20.
