@@ -123,6 +123,7 @@ pub struct Packing {
 fn is_title(typed: &str, letter: char) -> bool {
     let typed = typed.trim();
     let short = format!("SEED {letter}");
+    // not words: matched with the plate title the holder types.
     typed.eq_ignore_ascii_case(&short) || typed.eq_ignore_ascii_case(&format!("{short}: DEVICE"))
 }
 

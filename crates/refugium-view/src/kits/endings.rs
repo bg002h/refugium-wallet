@@ -86,9 +86,9 @@ impl Ending {
             Ending::Two { whole } => words::KP_45.replace(
                 "<10 characters, or the whole code>",
                 if *whole {
-                    "the whole code"
+                    words::THE_WHOLE_CODE
                 } else {
-                    "10 characters"
+                    words::CHARACTERS_10
                 },
             ),
         })

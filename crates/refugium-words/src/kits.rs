@@ -203,3 +203,39 @@ pub const UNTICK: &str = "Take the tick off";
 /// Spec 6.2: what a card is.
 pub const CARD_WALLET: &str = "the wallet card";
 pub const CARD_KEY: &str = "<name>'s key";
+
+// Words of refugium-view `kits/check.rs` (Studio P0, B-18).
+pub const AN_OLD_KIT: &str = "an old kit";
+pub const IT_WAS_WRITTEN_FOR_A_DIFFERENT_VERSION: &str = "it was written for a different version";
+pub const YOUR_OWN_COPY: &str = "your own copy";
+
+// Words of refugium-view `kits/endings.rs` (Studio P0, B-18).
+pub const THE_WHOLE_CODE: &str = "the whole code";
+pub const CHARACTERS_10: &str = "10 characters";
+
+// Words of refugium-view `kits/files.rs` (Studio P0, B-18).
+pub fn cards_and_keys_refugium(name: impl std::fmt::Display, p1: impl std::fmt::Display) -> String {
+    format!("{name}: cards and keys, Refugium {}\n", p1)
+}
+pub fn card(
+    p1: impl std::fmt::Display,
+    p2: impl std::fmt::Display,
+    title: impl std::fmt::Display,
+) -> String {
+    format!("\nCARD {}/{}: {title}\n", p1, p2)
+}
+
+// Words of refugium-view `kits/mod.rs` (Studio P0, B-18).
+pub fn seat_at(p1: impl std::fmt::Display) -> String {
+    format!(", seat @{}", p1)
+}
+pub const KEY_CHECK_NUMBER: &str = ": key, check number";
+pub const KEY_ONLY: &str = ": key";
+pub const CHECK_NUMBER: &str = ": check number";
+pub fn seed_seat(letter: impl std::fmt::Display, seat: impl std::fmt::Display) -> String {
+    format!("SEED {letter}, seat @{seat}")
+}
+pub const THE_WALLET_CARD: &str = "the wallet card";
+pub fn s_key(p1: impl std::fmt::Display) -> String {
+    format!("{}'s key", p1)
+}

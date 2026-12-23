@@ -247,6 +247,7 @@ fn lock_text(way: &Way, there: bool) -> String {
 /// `<day month year>` of a Unix time.
 fn date_of(secs: i64) -> String {
     chrono::DateTime::from_timestamp(secs, 0)
+        // not words: a chrono format.
         .map(|t| t.format("%-d %B %Y").to_string())
         .unwrap_or_default()
 }
@@ -303,7 +304,7 @@ fn own_line(
                     .then(|| every.join(", "))
                     .into_iter()
                     .chain(of_groups)
-                    .reduce(|a, b| format!("{a}, and {b}"))
+                    .reduce(words::and)
                     .unwrap_or_default()
             });
         } else {

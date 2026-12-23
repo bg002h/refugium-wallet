@@ -299,7 +299,7 @@ fn refusal<T>(o: &api::Outcome<T>) -> Option<String> {
         Ok((code, _)) => {
             let err = o.stderr();
             let line = err.lines().find(|l| l.starts_with("mr: "));
-            Some(line.map_or_else(|| format!("exit code {code}"), first_line))
+            Some(line.map_or_else(|| pages::exit_code(code), first_line))
         }
         Err(f) => Some(first_line(&f.message)),
     }
@@ -479,6 +479,7 @@ pub fn address_refusal(
 /// `2043-09-29` as `September 2043`.
 fn month(date: &str) -> String {
     chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d")
+        // not words: a chrono format.
         .map(|d| d.format("%B %Y").to_string())
         .unwrap_or_else(|_| date.to_owned())
 }
@@ -662,6 +663,7 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
 fn kit_block(records: &[Record], name: &str, set: &str) -> Option<String> {
     let form = people::same_form(name);
     // Notes of another card's set are no notes.
+    // not words: matched with a line of mr's kit notes.
     let ours = format!("set id {set}");
     for notes in super::text_of(records, KIND_KIT_NOTES) {
         let mut block: Vec<&str> = Vec::new();
@@ -1172,11 +1174,12 @@ const SQUARE_NAME: usize = 20;
 /// PK16's placeholder, printed by a debug build while there is no address.
 const ADDRESS_PLACE: &str = "<address>";
 /// KP-50 names every wallet: the run is on every wallet of the card.
-const EVERY_WALLET: &str = "every wallet";
+const EVERY_WALLET: &str = pages::EVERY_WALLET;
 
 /// `2026-12-21` as `21 December 2026`.
 fn day_of(today: &str) -> String {
     chrono::NaiveDate::parse_from_str(today, "%Y-%m-%d")
+        // not words: a chrono format.
         .map(|d| d.format("%-d %B %Y").to_string())
         .unwrap_or_else(|_| today.to_owned())
 }

@@ -380,14 +380,17 @@ pub(crate) fn device_reason(body: &str) -> Option<String> {
     // shell or for another person's path, so it has its own words.
     let own = [
         (
+            // not words: mr's refusal line.
             "the record's xpub is at depth",
             words::DEVICE_KEY_OTHER_PATH,
         ),
         (
+            // not words: mr's refusal line.
             "the record's path has no hardened step",
             words::DEVICE_KEY_NO_HARDENED_STEP,
         ),
         (
+            // not words: mr's refusal line.
             "the brackets begin with an origin path",
             words::DEVICE_KEY_NO_FINGERPRINT,
         ),

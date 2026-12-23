@@ -103,15 +103,15 @@ pub fn missing_text(missing: &[Missing]) -> String {
         .map(|m| {
             let mut s = format!("SEED {}", m.letter);
             if m.shared {
-                s.push_str(&format!(", seat @{}", m.seat));
+                s.push_str(&words::seat_at(m.seat));
             }
             if let Some(name) = &m.name {
                 s.push_str(&format!(" ({name})"));
             }
             s.push_str(match (m.key, m.check) {
-                (true, true) => ": key, check number",
-                (true, false) => ": key",
-                _ => ": check number",
+                (true, true) => words::KEY_CHECK_NUMBER,
+                (true, false) => words::KEY_ONLY,
+                _ => words::CHECK_NUMBER,
             });
             s
         })
@@ -209,7 +209,7 @@ pub struct KitsModel {
 /// (spec 6.1).
 pub fn seed_label(letter: char, seat: u8, of_letter: usize) -> String {
     if of_letter > 1 {
-        format!("SEED {letter}, seat @{seat}")
+        words::seed_seat(letter, seat)
     } else {
         format!("SEED {letter}")
     }
@@ -753,7 +753,7 @@ impl KitsModel {
             None => WALLET_CARD.to_owned(),
             Some(seat) => {
                 let who = self.people.iter().find(|p| p.seats().contains(&seat));
-                format!("{}'s key", who.map_or("", |p| p.name.as_str()))
+                words::s_key(who.map_or("", |p| p.name.as_str()))
             }
         }
     }
@@ -771,7 +771,7 @@ impl KitsModel {
     }
 }
 
-const WALLET_CARD: &str = "the wallet card";
+const WALLET_CARD: &str = words::THE_WALLET_CARD;
 
 /// The people a record of this card holds, when its seats give each seed one of them.
 fn people_of(r: &KitsRecord, seeds: &[Seed]) -> Option<Vec<Person>> {
