@@ -1061,3 +1061,41 @@ fn kits_pack_two_seeds_one_letter() {
     p.answer(true);
     assert!(matches!(p.screen(), Screen::SecondPlate(_)));
 }
+
+/// Two seeds of one letter: the box's two plates are asked, and lacking, by their seats.
+#[test]
+fn kits_pack_two_of_a_letter_show_seats() {
+    let mut m = shared_people(["al", "al", "al"], 2);
+    let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A'), (2, 'C')]);
+    let mut p = m.start_pack(al).unwrap();
+    assert_eq!(
+        p.type_title("SEED C").unwrap_err(),
+        "SEED C is the title of another plate of al. The plate of SEED A is needed now."
+    );
+    let mut asked = Vec::new();
+    for letter in ['A', 'A', 'C'] {
+        p.type_title(&format!("SEED {letter}")).unwrap();
+        // KP-58c, at a twin.
+        if matches!(p.screen(), Screen::Envelope(_)) {
+            p.answer(true);
+        }
+        let Screen::SecondPlate(text) = p.screen() else {
+            panic!("no KP-60: {:?}", p.screen());
+        };
+        asked.push(text.clone());
+        p.answer(false);
+    }
+    assert!(asked[0].contains("SEED A, seat @0"), "{asked:?}");
+    assert!(asked[1].contains("SEED A, seat @1"), "{asked:?}");
+    assert!(
+        asked[2].contains("SEED C") && !asked[2].contains("seat @"),
+        "{asked:?}"
+    );
+    assert_eq!(
+        p.screen(),
+        &Screen::PutBack(
+            "Put them back in your backup box. al's kit needs a second plate of SEED A, seat @0, SEED A, seat @1 and SEED C."
+                .into()
+        )
+    );
+}

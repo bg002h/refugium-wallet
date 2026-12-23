@@ -1222,3 +1222,14 @@ mod tests {
         assert_eq!(line(&[0, 1], 1), "Spend from W together with Bob and Cara.");
     }
 }
+
+#[cfg(test)]
+mod seeds_said_tests {
+    #[test]
+    fn kits_unchecked_seeds_of_one_letter_show_seats() {
+        assert_eq!(
+            super::seeds_said(&[('E', 0), ('E', 1), ('F', 2)]),
+            "SEED E, seat @0, SEED E, seat @1 and SEED F"
+        );
+    }
+}
