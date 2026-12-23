@@ -134,12 +134,9 @@ pub fn print_file_name(set: &str, name: &str) -> String {
 /// The printed list (spec 6.2): a title, then each card's title and one code per line.
 /// `titles` stand beside `cards`: what each card is.
 pub fn print_text(set: &str, name: &str, cards: &[KitCard], titles: &[String]) -> String {
-    let mut out = format!(
-        "{name}: cards and keys, Refugium {}\n",
-        set.get(..8).unwrap_or(set)
-    );
+    let mut out = words::cards_and_keys_refugium(name, set.get(..8).unwrap_or(set));
     for (i, (c, title)) in cards.iter().zip(titles).enumerate() {
-        out.push_str(&format!("\nCARD {}/{}: {title}\n", i + 1, cards.len()));
+        out.push_str(&words::card(i + 1, cards.len(), title));
         for s in &c.strings {
             out.push_str(s);
             out.push('\n');

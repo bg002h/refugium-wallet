@@ -158,3 +158,14 @@ pub const KP_87: &str =
     "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";
 /// On a given or packed row after the coins moved.
 pub const KP_83: &str = "<name> holds an old kit. It opens empty wallets. Make the new kit on the new Refugium's Kits page.";
+
+// Words of refugium-view `kits/gone.rs` (Studio P0, B-18).
+pub fn or_whichever_comes_first(p1: impl std::fmt::Display) -> String {
+    format!(" or {}, whichever comes first", p1)
+}
+pub fn or_whichever_comes_first_2(p1: impl std::fmt::Display) -> String {
+    format!(", or {}, whichever comes first", p1)
+}
+pub fn act_today(line: impl std::fmt::Display) -> String {
+    format!("**Act today.** {line}")
+}

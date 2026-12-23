@@ -1029,6 +1029,19 @@ const SPEC_TEXTS: &[(&str, &str)] = &[
         "Choose where to save <name>'s cards and keys",
     ),
     (words::TITLE_CHECK, "Choose the check file"),
+    // Pieces of the page's sentences, moved out of refugium-view (Studio P0, B-18).
+    (words::AN_OLD_KIT, "an old kit"),
+    (
+        words::IT_WAS_WRITTEN_FOR_A_DIFFERENT_VERSION,
+        "it was written for a different version",
+    ),
+    (words::YOUR_OWN_COPY, "your own copy"),
+    (words::THE_WHOLE_CODE, "the whole code"),
+    (words::CHARACTERS_10, "10 characters"),
+    (words::KEY_CHECK_NUMBER, ": key, check number"),
+    (words::KEY_ONLY, ": key"),
+    (words::CHECK_NUMBER, ": check number"),
+    (words::THE_WALLET_CARD, "the wallet card"),
 ];
 
 #[test]

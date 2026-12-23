@@ -59,7 +59,7 @@ pub enum CheckRefusal {
 }
 
 /// The reason of another version (spec 6.4).
-const OTHER_VERSION: &str = "it was written for a different version";
+const OTHER_VERSION: &str = words::IT_WAS_WRITTEN_FOR_A_DIFFERENT_VERSION;
 
 impl CheckRefusal {
     /// The refusal's text.
@@ -80,7 +80,7 @@ impl CheckRefusal {
                     "<gone, an old kit, given or packed>",
                     match state {
                         State::Gone => "gone",
-                        State::OldKit => "an old kit",
+                        State::OldKit => words::AN_OLD_KIT,
                         State::Given => "given",
                         _ => "packed",
                     },
@@ -179,7 +179,7 @@ impl CheckFound {
                 match self.file.copy {
                     CopyKind::Steel => "steel",
                     CopyKind::Paper => "paper",
-                    CopyKind::Have => "your own copy",
+                    CopyKind::Have => words::YOUR_OWN_COPY,
                 },
             )
     }

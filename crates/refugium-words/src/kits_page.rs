@@ -279,3 +279,14 @@ pub const OWNER_CHECK_EVERY: &str = "CHECK EVERY WALLET, EVEN IF ONE IS EMPTY. I
 pub const BOX_SETTLE: &str = "IF YOU SETTLE THE OWNER'S AFFAIRS. Throw nothing away. Never type a seed plate into a phone, a website or a computer that goes online.";
 /// Added when there are co-signers.
 pub const BOX_TALK: &str = " Talk to <names> first.";
+
+// Words of refugium-view `kits/cover.rs` (Studio P0, B-18).
+pub fn and(a: impl std::fmt::Display, b: impl std::fmt::Display) -> String {
+    format!("{a}, and {b}")
+}
+
+// Words of refugium-view `kits/page.rs` (Studio P0, B-18).
+pub fn exit_code(code: impl std::fmt::Display) -> String {
+    format!("exit code {code}")
+}
+pub const EVERY_WALLET: &str = "every wallet";

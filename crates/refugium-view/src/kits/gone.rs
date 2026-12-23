@@ -167,6 +167,7 @@ fn later_key(height: Option<i64>, date: Option<i64>, tip: Option<Tip>) -> (u8, i
 /// `3 May 2044`.
 fn day_text(secs: i64) -> String {
     chrono::DateTime::from_timestamp(secs, 0)
+        // not words: a chrono format.
         .map(|t| t.format("%-d %B %Y").to_string())
         .unwrap_or_default()
 }
@@ -228,11 +229,11 @@ fn line_of(way: &Way, date: Option<i64>, coins: Option<&[(u64, u64)]>, synced: b
                 Some((_, height)) => {
                     let block = mr_codec::tip::fmt_int(i128::from(height));
                     if let Some(date) = date {
-                        let either = format!(", or {}, whichever comes first", day_text(date));
+                        let either = words::or_whichever_comes_first_2(day_text(date));
                         let with = if way.months.is_some() && synced {
                             format!("{KP_82_MONTHS}{either}")
                         } else {
-                            format!(" or {}, whichever comes first", day_text(date))
+                            words::or_whichever_comes_first(day_text(date))
                         };
                         line = line.replace(KP_82_MONTHS, &with);
                     }
@@ -651,11 +652,7 @@ pub fn somebody_else(
             "<CV lines for both people's seats together, Now first>",
             &can,
         );
-    let line = if now {
-        format!("**Act today.** {line}")
-    } else {
-        line
-    };
+    let line = if now { words::act_today(line) } else { line };
     Some(vec![line, kp_75(model)])
 }
 
