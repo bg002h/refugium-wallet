@@ -368,6 +368,14 @@ fn apply_person(
         }
         Move::Unpack { .. } => {
             need(now == State::Packed)?;
+            // KP-66 breaks the seal of an old bag: nobody checked the cards that come out
+            // of it, so no tick counts for them, and the page goes as when KP-11 changes.
+            let bag = p.packed.as_ref().is_some_and(|k| k.how == Pack::Bag);
+            if bag && p.oldbag == Some(true) {
+                p.oldbag = Some(false);
+                p.ticks.fill(false);
+                p.page = None;
+            }
             p.packed = None;
         }
         Move::Gone { how, .. } => {
