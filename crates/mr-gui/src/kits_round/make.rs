@@ -1,5 +1,6 @@
 //! Make the page (spec 8.1, 8.6): one read of the node at the press, the page built on a worker
 //! thread, and the dialog that saves it. An answer for a page that was left is dropped.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

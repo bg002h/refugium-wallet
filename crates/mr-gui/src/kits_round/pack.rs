@@ -1,5 +1,6 @@
 //! Pack, give and the yearly look (spec 9): the questions one at a time. Every rule is
 //! refugium-view's `kits::pack`; this file shows a screen and hands back what was pressed.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
 
 use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
