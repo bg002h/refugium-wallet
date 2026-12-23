@@ -581,6 +581,24 @@ impl BalanceModel {
         self.latest_counted(restore, node).map(|c| &c.epochs)
     }
 
+    /// The money of the latest read that [`Self::grid_read`] does not hold, as lines: Balance's
+    /// own, and one for newly mined coins.
+    pub fn not_placed(&self, restore: &RestoreModel, node: &Node) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .balance(restore, node, Duration::ZERO)
+            .sums
+            .map(|s| s.unplaced.into_iter().chain(s.core_line).collect())
+            .unwrap_or_default();
+        if let Some(mined) = self
+            .latest_counted(restore, node)
+            .and_then(|c| c.immature)
+            .filter(|&v| v > 0)
+        {
+            out.push(refugium_words::kits_care::KP_86_MINED.replace("<amount>", &sbtc(mined)));
+        }
+        out
+    }
+
     /// The latest read with amounts as the grid takes it (design/SPEC_grid.md GR-21 item 11):
     /// every receive member with its label and counted outputs, `<R>` by shape, and the tip,
     /// d(k) and o(k) of the read; `None` without a read with amounts.
@@ -630,6 +648,7 @@ impl BalanceModel {
         // A funded member with no place, or with the label of an earlier one, was passed over
         // above.
         let complete = c.difference == 0
+            && c.immature == Some(0)
             && c.members.iter().enumerate().all(|(i, m)| {
                 (m.confirmed == 0 && m.unconfirmed == 0)
                     || (grid_place(&m.label).is_some()

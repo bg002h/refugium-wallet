@@ -13,7 +13,7 @@ use refugium_words::kits_care as words;
 use refugium_words::kits_page as page_words;
 
 use super::cover::{self, Facts, Way};
-use super::page::{self, NoPage, Seen};
+use super::page::{self, Seen};
 use super::people::{self, Person};
 use super::record::{GoneHow, Role, Where};
 use super::{KitsModel, NodeView, seed_names};
@@ -431,13 +431,12 @@ fn blocks(
             },
             None => match nothing_alone(seen, k, held, all) {
                 Ok(line) => ((Urgency::Never, 0, 0), line),
-                Err(()) => (
-                    (Urgency::Unknown, 0, 0),
-                    format!("<w>: {}", page_words::FAILED),
-                ),
+                Err(()) => ((Urgency::Unknown, 0, 0), words::DANGER_UNKNOWN.to_owned()),
             },
         };
-        match lines.iter_mut().find(|l| l.1 == line) {
+        // A line that names an amount is that wallet's own, whatever the amount.
+        let own = line.contains(crate::balance::amount::unit());
+        match lines.iter_mut().find(|l| !own && l.1 == line) {
             Some(l) => {
                 l.0 = l.0.min(rank);
                 l.2.push(wallet.name.clone());
@@ -499,8 +498,13 @@ pub fn amounts_of(model: &KitsModel, read: &GridRead) -> Option<Held> {
     held_of(model, read).filter(|_| read.complete)
 }
 
-/// KP-87 when another person is counted, then the blocks of 10.3. `None`: the card could not be
-/// read.
+/// The line for a card that cannot be read at all: it stands for every wallet.
+fn unknown(model: &KitsModel) -> String {
+    words::DANGER_UNKNOWN.replace("<w>", &cover::and_list(&model.read.names))
+}
+
+/// KP-87 when another person is counted, then the blocks of 10.3. `None`: there is no person
+/// `i`.
 pub fn danger_lines(
     records: &[Record],
     model: &KitsModel,
@@ -514,10 +518,11 @@ pub fn danger_lines(
     if !others.is_empty() {
         out.push(words::KP_87.replace("<names>", &cover::and_list(&others)));
     }
-    blocks_for(records, model, node, coins, &held, model.people()).map(|b| {
-        out.extend(b);
-        out
-    })
+    match blocks_for(records, model, node, coins, &held, model.people()) {
+        Some(blocks) => out.extend(blocks),
+        None => out.push(unknown(model)),
+    }
+    Some(out)
 }
 
 /// The blocks of 10.3 for the seats `held`, with `people` as those who could sign with them.
@@ -591,14 +596,7 @@ pub fn page_lines(
     if gone == Some(GoneHow::Destroyed) && !copied {
         return out;
     }
-    match danger_lines(records, model, i, node, coins) {
-        Some(lines) => out.extend(lines),
-        None => {
-            if let NoPage::Failed(text) = page::failed() {
-                out.push(text);
-            }
-        }
-    }
+    out.extend(danger_lines(records, model, i, node, coins).unwrap_or_default());
     out.push(kp_75(model));
     out
 }
@@ -615,7 +613,7 @@ pub fn somebody_else(
     let (them, _) = page::one_name(model.people(), other)?;
     let mut held = me.seats();
     held.extend(them.seats());
-    let (can, now) = page::on_stack(|| {
+    let said = page::on_stack(|| {
         let seen = read(records, model, node, &held)?;
         let facts = Facts {
             wallets: seen.wallets,
@@ -631,7 +629,10 @@ pub fn somebody_else(
             }
         }
         Some((lines.join(" "), now))
-    })?;
+    });
+    let Some((can, now)) = said else {
+        return Some(vec![unknown(model), kp_75(model)]);
+    };
     let line = words::KP_77
         .replace("<name>", &me.name)
         .replace("<other>", &them.name)

@@ -139,6 +139,11 @@ pub const KP_81_MORE: &str = "More becomes at risk as it rests longer.";
 pub const KP_85: &str = "Is every wallet of this Refugium empty? Coins sent to an old address later can still be spent by old kits. Keep the old card. [Yes] [No]";
 /// Coins are still seen.
 pub const KP_86: &str = "<w> still holds <amount>. Move it first.";
+/// Core counts newly mined coins, which no list of coins holds.
+pub const KP_86_MINED: &str =
+    "Bitcoin Core also counts <amount> in newly mined coins that cannot be spent yet.";
+/// A wallet for which it cannot be worked out what the seed can do.
+pub const DANGER_UNKNOWN: &str = "**Act today.** This program cannot tell what the seed can do in <w>. Treat it as able to spend everything there now, and move the coins.";
 /// Other people's seeds are counted too.
 pub const KP_87: &str =
     "The seeds of <names> may be in wrong hands too. The lines below count all of them together.";

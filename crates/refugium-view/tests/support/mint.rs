@@ -12,9 +12,21 @@ pub fn create(template: String, letters: Vec<char>, roles: &[&str]) -> String {
 
 /// [`create`] for a card made at `time`: its dates may lie behind the tests' clock.
 pub fn create_at(time: u64, template: String, letters: Vec<char>, roles: &[&str]) -> String {
-    let secp = bitcoin::secp256k1::Secp256k1::new();
     let mut req = CreateRequest::default();
     req.template = Some(template);
+    create_from(req, time, letters, roles)
+}
+
+/// [`create`] of a card with several wallets: `shapes` is a `--shapes` file.
+#[allow(dead_code)]
+pub fn create_shapes(shapes: &std::path::Path, letters: Vec<char>, roles: &[&str]) -> String {
+    let mut req = CreateRequest::default();
+    req.shapes = Some(shapes.to_owned());
+    create_from(req, 1_797_805_524, letters, roles)
+}
+
+fn create_from(mut req: CreateRequest, time: u64, letters: Vec<char>, roles: &[&str]) -> String {
+    let secp = bitcoin::secp256k1::Secp256k1::new();
     req.keys.keys = letters
         .iter()
         .enumerate()

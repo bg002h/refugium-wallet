@@ -98,6 +98,8 @@ pub(crate) struct Counted {
     pub(crate) coin_outpoints: Vec<Vec<Option<(String, u64)>>>,
     /// `mine.trusted` plus `mine.untrusted_pending` less the members' total.
     pub(crate) difference: i128,
+    /// `mine.immature`: newly mined coins, in no `listunspent` reply. `None`: not readable.
+    pub(crate) immature: Option<u64>,
     /// d(k), o(k) and the tip of this read (SP-7).
     pub(crate) epochs: EpochValues,
 }
@@ -192,13 +194,15 @@ fn outputs(raw: &RawValue) -> Option<Vec<Output>> {
         .collect()
 }
 
-/// `mine.trusted` plus `mine.untrusted_pending`, in satoshis.
-fn core_total(raw: &RawValue) -> Option<u64> {
+/// `mine.trusted` plus `mine.untrusted_pending`, and `mine.immature` where it can be read, in
+/// satoshis.
+fn core_total(raw: &RawValue) -> Option<(u64, Option<u64>)> {
     let top = object(raw)?;
     let mine = object(top.get("mine")?)?;
     let trusted = sats(mine.get("trusted")?.get())?;
     let pending = sats(mine.get("untrusted_pending")?.get())?;
-    trusted.checked_add(pending)
+    let immature = mine.get("immature").and_then(|v| sats(v.get()));
+    Some((trusted.checked_add(pending)?, immature))
 }
 
 /// The split (§12.2): an output counts when its `parent_descs` include the
@@ -352,7 +356,8 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
     let raw = send(n, Method::ListUnspent, vec![json!(0)])?;
     let outs = outputs(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::ListUnspent)))?;
     let raw = send(n, Method::GetBalances, vec![])?;
-    let core = core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
+    let (core, immature) =
+        core_total(&raw).ok_or(Stop::Outcome(Outcome::Unreadable(Method::GetBalances)))?;
     let (members, confirmed_outputs, confirmed_outpoints, mut coins, coin_outpoints) =
         count(&call.descriptors, &outs);
     block_times(job, n, &mut coins, &coin_outpoints);
@@ -371,6 +376,7 @@ fn calls(call: &ReadCall, job: &mut JobRun<'_>, api: &dyn AddressApi) -> Result<
         coins,
         coin_outpoints,
         difference,
+        immature,
         epochs: epoch_calls(
             &call.card,
             call.refuges.len().max(1),

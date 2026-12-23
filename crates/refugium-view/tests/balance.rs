@@ -1080,6 +1080,29 @@ fn balance_unplaced_member_line() {
     assert!(!grid.complete, "money the grid does not hold");
 }
 
+/// Newly mined coins are in no `listunspent` reply: Core counting any, or giving no readable
+/// figure, leaves the grid read incomplete while Balance reads as before.
+#[test]
+fn balance_grid_read_immature_is_incomplete() {
+    let complete = |immature: &str| {
+        let (m, mut node, sc) = watching_fast();
+        let mut b = BalanceModel::new();
+        let reply =
+            balances("0.00000000", "0.00000000").replace("\"immature\": 0.00000000", immature);
+        script_read(&sc, TIP_HEIGHT, &unspent(&[]), &reply);
+        read(&mut b, &m, &mut node, &sc).unwrap();
+        assert!(
+            view(&b, &m, &node).sums.is_some(),
+            "{immature}: the read ends"
+        );
+        b.grid_read(&m, &node).expect("a grid read").complete
+    };
+    assert!(complete("\"immature\": 0.00000000"));
+    assert!(!complete("\"immature\": 50.00000000"), "mined coins");
+    assert!(!complete("\"other\": 0.00000000"), "no member");
+    assert!(!complete("\"immature\": \"x\""), "unreadable");
+}
+
 /// A grid read is complete only when Core's total agrees and every funded member has a place:
 /// each of the two alone makes it incomplete.
 #[test]

@@ -686,6 +686,14 @@ const CARE_TEXTS: &[(&str, &str)] = &[
     ),
     (care::KP_86, "<w> still holds <amount>. Move it first."),
     (
+        care::KP_86_MINED,
+        "Bitcoin Core also counts <amount> in newly mined coins that cannot be spent yet.",
+    ),
+    (
+        care::DANGER_UNKNOWN,
+        "**Act today.** This program cannot tell what the seed can do in <w>. Treat it as able to spend everything there now, and move the coins.",
+    ),
+    (
         care::KP_87,
         "The seeds of <names> may be in wrong hands too. The lines below count all of them together.",
     ),
@@ -4041,6 +4049,66 @@ fn family_descriptors(blocks: u32, mediantime: u32) -> Vec<serde_json::Value> {
 /// Balance read made at the press, not the tip of the Connect or the Check.
 #[test]
 fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
+    let (w, html) = watched_page("watched-tip", "0.00000000");
+    let right = page_by_hand(Some(Vec::new()), "watched-tip-by-hand");
+    if html != right {
+        let _ = std::fs::write(w.dir.join("got.html"), &html);
+        let _ = std::fs::write(w.dir.join("want.html"), &right);
+    }
+    assert!(
+        html == right,
+        "not the page of the read's tip, see {}",
+        w.dir.display()
+    );
+}
+
+/// P-B171: a page made from a read that Core's total does not agree with takes every epoch,
+/// not the epochs the read saw coins in.
+#[test]
+fn kits_page_of_an_incomplete_read_has_every_epoch() {
+    let (w, html) = watched_page("watched-incomplete", "0.00050000");
+    let every = page_by_hand(None, "watched-every-epoch");
+    let seen = page_by_hand(Some(Vec::new()), "watched-seen-epochs");
+    assert!(every != seen, "the row cannot tell the two apart");
+    assert!(
+        html == every,
+        "not every epoch's policy, see {}",
+        w.dir.display()
+    );
+}
+
+/// The page fay's person page makes by hand at the watched tests' later tip.
+fn page_by_hand(coins: Option<Vec<std::collections::BTreeSet<u64>>>, dir: &str) -> String {
+    let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
+    let node = NodeView {
+        state: "Synced".into(),
+        tip: Some(Tip {
+            blocks: 1_250_000,
+            mediantime,
+        }),
+        coins,
+    };
+    let mut seams = support::seams();
+    seams.node = node.clone();
+    let records = fay_answered();
+    let m = KitsModel::open(&records, seams, None, false).unwrap();
+    let press = refugium_view::kits::page::Press {
+        node: &node,
+        address: None,
+        release: false,
+    };
+    let who = support::who(&m, "fay");
+    let p = refugium_view::kits::page::make_page(&records, &m, who, &press, &|_| {
+        Some("<svg></svg>".into())
+    })
+    .unwrap();
+    let dir = support::scratch(dir);
+    no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
+}
+
+/// Fay's page saved in the window of a watched setup: opened at block 324,700, pressed when the
+/// read says block 1,250,000, no coin and Core's `trusted`.
+fn watched_page(name: &str, trusted_at_the_press: &str) -> (Win, String) {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4061,61 +4129,30 @@ fn kits_page_of_a_watched_setup_uses_the_reads_tip() {
             "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
     );
     // The Balance read of the opening.
-    let balance = |blocks: u64| {
+    let balance = |blocks: u64, trusted: &str| {
         sc.reply(Method::GetBlockchainInfo, chain(blocks));
         sc.reply(Method::GetWalletInfo, usable.clone());
         sc.reply_text(Method::ListUnspent, "[]");
         sc.reply_text(
             Method::GetBalances,
-            "{\"mine\": {\"trusted\": 0.00000000, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}",
+            &format!(
+                "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
+            ),
         );
     };
-    balance(324_700);
-    let w = kits_page_on("watched-tip", fay_answered(), &sc);
+    balance(324_700, "0.00000000");
+    let w = kits_page_on(name, fay_answered(), &sc);
     settle(&w.app);
     open_person(&w, "fay");
     wait(&w, "the page's button", |w| row(w, "page").enabled);
     sc.clear();
     // Months later, at the press.
-    let mediantime = chain(1_250_000)["mediantime"].as_u64().unwrap();
-    balance(1_250_000);
+    balance(1_250_000, trusted_at_the_press);
     press_make_page(&w);
     wait(&w, "the save dialog", dialog);
     let html = no_squares(&std::fs::read_to_string(save_page(&w)).unwrap());
     let html = html.replace("\r", "");
-    let made = |blocks: u64| {
-        let node = NodeView {
-            state: "Synced".into(),
-            tip: Some(Tip { blocks, mediantime }),
-            coins: Some(Vec::new()),
-        };
-        let mut seams = support::seams();
-        seams.node = node.clone();
-        let records = fay_answered();
-        let m = KitsModel::open(&records, seams, None, false).unwrap();
-        let press = refugium_view::kits::page::Press {
-            node: &node,
-            address: None,
-            release: false,
-        };
-        let who = support::who(&m, "fay");
-        let p = refugium_view::kits::page::make_page(&records, &m, who, &press, &|_| {
-            Some("<svg></svg>".into())
-        })
-        .unwrap();
-        let dir = support::scratch(&format!("watched-tip-{blocks}"));
-        no_squares(&std::fs::read_to_string(p.save(&dir).unwrap()).unwrap())
-    };
-    let right = made(1_250_000);
-    if html != right {
-        let _ = std::fs::write(w.dir.join("got.html"), &html);
-        let _ = std::fs::write(w.dir.join("want.html"), &right);
-    }
-    assert!(
-        html == right,
-        "not the page of the read's tip, see {}",
-        w.dir.display()
-    );
+    (w, html)
 }
 
 /// Spec 11: no field of packing and giving takes a seed or a private key, and what is typed in
@@ -4422,6 +4459,11 @@ fn kits_moved_waits_for_a_read() {
 /// The person page of a lost kit on a watched setup: every read of the coins answers
 /// `unspent` and `trusted`. KP-85 is asked.
 fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
+    watched(name, unspent, trusted, "0.00000000")
+}
+
+/// [`watched_empty`] with Core's `immature` too.
+fn watched(name: &str, unspent: &str, trusted: &str, immature: &str) -> Win {
     let set = support::model_of(&support::family_setup())
         .record()
         .set
@@ -4441,7 +4483,7 @@ fn watched_empty(name: &str, unspent: &str, trusted: &str) -> Win {
             "descriptors": family_descriptors(324_700, u32::try_from(now() - 600).unwrap()) }),
     );
     let balances = format!(
-        "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": 0.00000000}}}}"
+        "{{\"mine\": {{\"trusted\": {trusted}, \"untrusted_pending\": 0.00000000, \"immature\": {immature}}}}}"
     );
     for _ in 0..4 {
         sc.reply(Method::GetBlockchainInfo, chain(324_700));
@@ -4478,6 +4520,24 @@ fn kits_moved_needs_a_complete_read() {
     settle(&w.app);
     let said = refugium_view::balance::core_line("0.00050000");
     assert!(warns(&w, &said), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+/// P-B170: newly mined coins that `listunspent` leaves out: `moved` is not stored.
+#[test]
+fn kits_moved_sees_mined_coins() {
+    let w = watched("moved-mined", "[]", "0.00000000", "50.00000000");
+    let before = file_bytes(&w);
+    press_row(&w, "empty-yes");
+    settle(&w.app);
+    assert!(
+        warns(
+            &w,
+            "Bitcoin Core also counts 50.00000000 sBTC in newly mined coins that cannot be spent yet."
+        ),
+        "{}",
+        page(&w)
+    );
     assert_eq!(file_bytes(&w), before);
 }
 

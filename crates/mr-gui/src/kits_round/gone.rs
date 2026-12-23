@@ -10,7 +10,6 @@ use refugium_view::app::kits_care_words as care;
 use refugium_view::dashboard::grid::GridRead;
 use refugium_view::kits::gone::{self, Held, Looked, Moved};
 use refugium_view::kits::moves::Move;
-use refugium_view::kits::page::NoPage;
 use refugium_view::kits::record::{GoneHow, Role};
 use refugium_view::kits::states::State;
 use refugium_view::kits::{KitsModel, NodeView};
@@ -255,13 +254,9 @@ fn somebody(c: &Shared, i: usize, other: usize) -> Vec<String> {
     let Ok(model) = page.model.as_ref() else {
         return Vec::new();
     };
-    match gone::somebody_else(&page.records, model, i, other, &node) {
-        Some(lines) => lines.into_iter().take(1).collect(),
-        None => match refugium_view::kits::page::failed() {
-            NoPage::Failed(text) => vec![text],
-            _ => Vec::new(),
-        },
-    }
+    gone::somebody_else(&page.records, model, i, other, &node)
+        .map(|lines| lines.into_iter().take(1).collect())
+        .unwrap_or_default()
 }
 
 /// The node as the lines take it: a tip only when synced.

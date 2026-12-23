@@ -157,6 +157,67 @@ fn kits_danger_block_or_date() {
     });
 }
 
+/// P-B168: a line that names an amount is one wallet's own, whatever the amount; lines
+/// without one are joined.
+#[test]
+fn kits_danger_equal_amounts() {
+    deep(|| {
+        let shapes = scratch("danger-equal-amounts").join("shapes.txt");
+        std::fs::write(
+            &shapes,
+            "template wsh(or_d(pk(@0),and_v(v:pk(@1),older(4320))))\nslots none\n\n\
+             template wsh(or_d(pk(@0),and_v(v:pk(@2),older(4320))))\nslots none\n",
+        )
+        .unwrap();
+        let records = minted(&create_shapes(
+            &shapes,
+            vec!['O', 'H', 'G'],
+            &["ann=creator:O", "hal=heir:H,G"],
+        ));
+        let records = with(&records, |people, _| {
+            gone(person(people, "hal"), GoneHow::Lost)
+        });
+        for sum in [0, 100_000] {
+            let held = vec![Some(vec![(sum, 5_000)]), Some(vec![(sum, 5_000)])];
+            let said = danger(&records, "hal", &now(), Some(&held));
+            let lines: Vec<&str> = said.lines().collect();
+            assert_eq!(lines.len(), 2, "{said}");
+            let amount = format!("At risk now: 0.00{sum:06} sBTC.");
+            assert!(lines.iter().all(|l| l.contains(&amount)), "{said}");
+            assert_ne!(lines[0], lines[1]);
+        }
+        let said = danger(&records, "hal", &off(), None);
+        assert_eq!(said.lines().count(), 1, "{said}");
+    });
+}
+
+/// What is said of a wallet when it cannot be worked out who could sign.
+fn cannot_tell(wallets: &str) -> String {
+    format!(
+        "**Act today.** This program cannot tell what the seed can do in {wallets}. Treat it as \
+         able to spend everything there now, and move the coins."
+    )
+}
+
+/// P-B169: a card that cannot be read at all says the same of every wallet, then KP-75.
+#[test]
+fn kits_danger_card_not_read() {
+    let records = family_with("hal", |p| gone(p, GoneHow::Lost));
+    let model = model_of(&records);
+    let hal = who(&model, "hal");
+    let all = cannot_tell("Solo with heir, Family 2of3 and Estate 3of5");
+    let said = |lines: Vec<String>| -> Vec<String> { lines.into_iter().map(short).collect() };
+
+    let lines = said(page_lines(&[], &model, hal, &now(), None));
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines[1], all);
+    assert_eq!(lines[2], short(kp_75(&model)));
+
+    let fay = who(&model, "fay");
+    let lines = said(somebody_else(&[], &model, hal, fay, &now()).expect("lines"));
+    assert_eq!(lines, [all, short(kp_75(&model))]);
+}
+
 /// With no node, a date the clock has passed has come.
 #[test]
 fn kits_danger_date_passed_without_a_node() {
@@ -207,8 +268,8 @@ fn kits_danger_wallet_without_an_answer() {
     assert_eq!(
         lines,
         [
-            "Estate 3of5: The page could not be made. Nothing was saved. Close the Refugium, open \
-             it again and try once more.",
+            "**Act today.** This program cannot tell what the seed can do in Estate 3of5. Treat \
+             it as able to spend everything there now, and move the coins.",
             "It cannot spend alone. With one more of cara it can spend from Family 2of3. Make new \
              wallets without this seed and move the coins.",
         ]

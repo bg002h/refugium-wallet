@@ -167,6 +167,8 @@ struct Read {
     keys: BTreeMap<u8, Key>,
     checks: BTreeSet<u8>,
     wallets: Vec<Wallet>,
+    /// Each wallet's title part, as Balance shows it, in the order of `wallets`.
+    names: Vec<String>,
     card: Vec<String>,
 }
 
@@ -866,8 +868,10 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     );
 
     let mut wallets = Vec::new();
+    let mut shape_words = Vec::new();
     for k in 0..decoded.shape_count() {
         let shape = decoded.shape(k).ok()?;
+        shape_words.push(crate::balance::title::shape_words(shape.evaluator(), false));
         let coins = node
             .coins
             .as_ref()
@@ -904,6 +908,10 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
         keys,
         checks,
         wallets,
+        names: crate::balance::title::refuge_titles(
+            &crate::balance::title::kit_note_names(&notes, decoded.shape_count()),
+            &shape_words,
+        ),
         card,
     })
 }

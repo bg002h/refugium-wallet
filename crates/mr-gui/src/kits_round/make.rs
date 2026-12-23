@@ -5,7 +5,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use refugium_node::core::Method;
 use refugium_node::job::{JobKind, JobRun};
@@ -166,14 +165,9 @@ fn balance_read<T: Send + 'static>(c: &Shared, keep: T, then: After<T>) -> Resul
                 let grid = handle
                     .as_ref()
                     .and_then(|h| h.with_model(|r| node.with_ref(|n| model.grid_read(r, n))));
-                // What the read could not place, in Balance's own words.
+                // What the read could not place, as lines.
                 let rest = handle
-                    .and_then(|h| {
-                        h.with_model(|r| {
-                            node.with_ref(|n| model.balance(r, n, Duration::ZERO).sums)
-                        })
-                    })
-                    .map(|s| s.unplaced.into_iter().chain(s.core_line).collect())
+                    .map(|h| h.with_model(|r| node.with_ref(|n| model.not_placed(r, n))))
                     .unwrap_or_default();
                 node.changed();
                 then(app, c, keep, grid, rest);
@@ -216,7 +210,9 @@ fn read(app: &AppWindow, c: &Shared, job: Job) {
                 blocks: g.epochs.blocks,
                 mediantime: g.epochs.mediantime,
             });
-            let coins = grid.map(|g| {
+            // Which epochs hold coins is known only from a complete read; else every epoch
+            // up to the one in use is taken.
+            let coins = grid.filter(|g| g.complete).map(|g| {
                 let set = g.set_id;
                 (
                     set,
