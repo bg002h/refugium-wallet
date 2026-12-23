@@ -4864,3 +4864,25 @@ fn kits_new_wallets_opens_create() {
     );
     assert_eq!(file_bytes(&w), before);
 }
+
+/// The person page of a lost kit, opened from the list, says what a complete watched read holds,
+/// and only a complete one.
+#[test]
+fn kits_gone_page_says_the_amount() {
+    let listed = family_descriptors(324_700, u32::try_from(now() - 600).unwrap());
+    let parent = listed[0]["desc"].as_str().unwrap();
+    let unspent = format!(
+        "[{{\"txid\": \"{:064x}\", \"vout\": 0, \"amount\": 0.00100000, \"confirmations\": 3, \"parent_descs\": [\"{parent}\"]}}]",
+        7
+    );
+    for (name, total, known) in [
+        ("amount-complete", "0.00100000", true),
+        ("amount-incomplete", "0.00150000", false),
+    ] {
+        let w = watched_empty(name, &unspent, total);
+        press_row(&w, "empty-no");
+        settle(&w.app);
+        assert_eq!(warns(&w, "At risk now: 0.00000000 sBTC"), known, "{name}: {}", page(&w));
+        assert_eq!(warns(&w, "At risk now: not known"), !known, "{name}: {}", page(&w));
+    }
+}

@@ -842,3 +842,26 @@ fn kits_somebody_else_lines() {
     let lines = somebody_else(&records, &model, gus, fay, &now()).unwrap();
     assert!(lines[0].starts_with("Get it back today."), "{}", lines[0]);
 }
+
+/// Two block heights and two dates on one wallet: the lowest of each is said.
+#[test]
+fn kits_danger_lowest_block_and_date() {
+    deep(|| {
+        let records = lost_on(
+            1_797_805_524,
+            "wsh(or_d(pk(@0),or_i(and_v(v:pk(@1),after(500000)),and_v(v:pk(@2),after(400000)))))",
+            &['O', 'H', 'G'],
+            &["ann=creator:O", "hal=heir:H,G"],
+        );
+        let said = danger(&records, "hal", &off(), None);
+        assert!(said.contains("before block 400,000."), "{said}");
+        let records = lost_on(
+            1_797_805_524,
+            "wsh(or_d(pk(@0),or_i(and_v(v:pk(@1),after(1900000000)),and_v(v:pk(@2),after(1830000000)))))",
+            &['O', 'H', 'G'],
+            &["ann=creator:O", "hal=heir:H,G"],
+        );
+        let said = danger(&records, "hal", &off(), None);
+        assert!(said.contains("before 28 December 2027."), "{said}");
+    });
+}

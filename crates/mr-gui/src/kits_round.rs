@@ -1746,6 +1746,7 @@ fn press(app: &AppWindow, c: &Shared, id: &str) {
             if start {
                 do_move(app, c, &Move::Keep(Keep::Kits), Done::Nothing);
             }
+            gone::look(app, c);
         }
         "box" => {
             if let (Some(seat), Some(person)) = (seat, current(c)) {
