@@ -674,8 +674,15 @@ fn records(h: &Held, notes: Option<String>) -> Vec<Record> {
 const NOT_THIS: &str =
     "That is not what is on this kit. Is this the right bag? Do not give it yet.";
 
+/// What `mr upgrade` printed for three seeds of one letter on the same keys (public, signet).
+const THREE_A: &str = include_str!("fixtures/kits_care/three_a_card.txt");
+
 /// The shared-letter card (seats 0 and 1 are SEED A, seat 2 SEED C), its seats named.
 fn shared_people(by_seat: [&str; 3], owner: u8) -> KitsModel {
+    people_of_print(SHARED_LETTER, by_seat, owner)
+}
+
+fn people_of_print(print: &str, by_seat: [&str; 3], owner: u8) -> KitsModel {
     let mut names = Names {
         by_seat: (0..).zip(by_seat.map(str::to_owned)).collect(),
         owner,
@@ -686,8 +693,59 @@ fn shared_people(by_seat: [&str; 3], owner: u8) -> KitsModel {
             names.one_person.insert((*n).to_owned());
         }
     }
-    let records = records(&held(SHARED_LETTER, true), None);
+    let records = records(&held(print, true), None);
     KitsModel::open(&records, seams(), Some(&names), false).expect("the page opens")
+}
+
+/// Another person has the letter too: KP-58a stays, and a twin is asked KP-58c after it.
+#[test]
+fn kits_three_seeds_one_letter() {
+    let envelope = |other: &str, name: &str| {
+        format!(
+            "{other}'s seed plate has the same title. Did this one come out of the envelope marked {name}, SECRET? [Yes] [No, or not sure]"
+        )
+    };
+    let twin = "bob has two different seeds with the title SEED A. Are both plates in front of you, and are their words different? [Yes] [No, or not sure]";
+    let mut m = people_of_print(THREE_A, ["bob", "cara", "bob"], 1);
+    let bob = ready(&mut m, "bob", &[(0, 'A'), (2, 'A')]);
+    let cara = ready(&mut m, "cara", &[(1, 'A')]);
+
+    // Every envelope question bob is asked, answering yes but to the one at `no`.
+    let asked = |no: Option<usize>| {
+        let mut p = m.start_pack(bob).unwrap();
+        let mut texts = Vec::new();
+        loop {
+            match p.screen().clone() {
+                Screen::Title { .. } => p.type_title("SEED A").unwrap(),
+                Screen::Envelope(t) => {
+                    texts.push(t);
+                    p.answer(no != Some(texts.len() - 1));
+                }
+                Screen::SecondPlate(_) => p.answer(true),
+                _ => break,
+            }
+        }
+        (texts, p)
+    };
+    let of_cara = envelope("cara", "BOB");
+    assert_eq!(asked(None).0, [of_cara.as_str(), &of_cara, twin]);
+    assert!(matches!(asked(None).1.screen(), Screen::Close { .. }));
+    for no in 0..3 {
+        let p = asked(Some(no)).1;
+        assert_eq!(
+            p.screen(),
+            &Screen::DoNotPack(
+                "Do not pack it. On the offline computer run the kit sitting for bob again, choose have, and type this plate as the second copy.".into()
+            ),
+            "{no}"
+        );
+        assert!(p.finish(&m, "").is_err());
+    }
+    assert_eq!(m.state(bob), Some(State::ReadyToPack));
+
+    let mut p = m.start_pack(cara).unwrap();
+    p.type_title("SEED A").unwrap();
+    assert_eq!(p.screen(), &Screen::Envelope(envelope("bob", "CARA")));
 }
 
 /// Pack a pouch, answering yes to every question.
@@ -801,16 +859,31 @@ fn kits_oldbag_unpack_checks_the_cards() {
             sealed: true,
         },
     );
+    // Cards ticked for another bag than the old one.
+    tick(&mut m, fay, 0);
     read_check(&mut m, fay, entry(FAY, 'E'));
     do_move(&mut m, Move::PageMade { person: fay });
     pack(&mut m, fay, "B9", &['E']);
     do_move(&mut m, Move::Unpack { person: fay });
-    assert_ne!(m.state(fay), Some(State::ReadyToPack));
+    let state = m.person_state(fay).unwrap();
+    assert!(state.ticks.iter().all(|t| !t), "{:?}", state.ticks);
+    assert_eq!(state.page, None);
     assert_eq!(m.old_bag_cards_row(fay), None);
+    let mut all: Vec<Unmet> = (1..=m.cards(fay).len()).map(Unmet::Card).collect();
+    all.push(Unmet::Page);
+    assert_eq!(m.start_pack(fay).unwrap_err(), PackRefusal::Unmet(all));
     tick(&mut m, fay, 0);
+    do_move(&mut m, Move::PageMade { person: fay });
     let mut p = m.start_pack(fay).unwrap();
     pack_through(&mut p, &['E']);
     assert!(close(&p).0[0].starts_with("Put every plate, every card"));
+
+    // A bag that was not an old one keeps its ticks and its page.
+    let mut m = family_model();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    pack(&mut m, fay, "B9", &['E']);
+    do_move(&mut m, Move::Unpack { person: fay });
+    assert_eq!(m.state(fay), Some(State::ReadyToPack));
 }
 
 #[test]
@@ -943,12 +1016,13 @@ fn kits_pack_two_seeds_one_letter() {
     let al = ready(&mut m, "al", &[(0, 'A'), (1, 'A')]);
     let at_second = |m: &KitsModel| {
         let mut p = m.start_pack(al).unwrap();
+        // No other person has SEED A: no KP-58a, at either seed.
         p.type_title("SEED A").unwrap();
-        let Screen::Envelope(first) = p.screen().clone() else {
-            panic!("{:?}", p.screen());
-        };
-        assert!(first.starts_with("al's seed plate has the same title."));
-        p.answer(true);
+        assert!(
+            matches!(p.screen(), Screen::SecondPlate(_)),
+            "{:?}",
+            p.screen()
+        );
         p.answer(true);
         p.type_title("SEED A").unwrap();
         p

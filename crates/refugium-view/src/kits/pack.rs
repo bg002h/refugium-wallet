@@ -93,7 +93,8 @@ struct Ask {
     seat: u8,
     letter: char,
     title: String,
-    envelope: Option<String>,
+    /// KP-58a and KP-58c, as they apply, asked one after the other.
+    envelope: Vec<String>,
     second: String,
 }
 
@@ -108,6 +109,8 @@ pub struct Packing {
     letters: Vec<char>,
     asks: Vec<Ask>,
     at: usize,
+    /// The envelope question of that seed.
+    envelope_at: usize,
     /// The seeds with no second plate in the box.
     lacking: Vec<char>,
     screen: Screen,
@@ -171,7 +174,8 @@ impl Packing {
                 .replace("<name>", &self.name)
                 .replace("<L>", &ask.letter.to_string()));
         }
-        self.screen = match &ask.envelope {
+        self.envelope_at = 0;
+        self.screen = match ask.envelope.first() {
             Some(text) => Screen::Envelope(text.clone()),
             None => Screen::SecondPlate(ask.second.clone()),
         };
@@ -184,7 +188,13 @@ impl Packing {
             return;
         };
         match self.screen {
-            Screen::Envelope(_) if yes => self.screen = Screen::SecondPlate(ask.second.clone()),
+            Screen::Envelope(_) if yes => {
+                self.envelope_at += 1;
+                self.screen = match ask.envelope.get(self.envelope_at) {
+                    Some(text) => Screen::Envelope(text.clone()),
+                    None => Screen::SecondPlate(ask.second.clone()),
+                };
+            }
             Screen::Envelope(_) => {
                 self.screen = Screen::DoNotPack(words::KP_58B.replace("<name>", &self.name));
             }
@@ -426,6 +436,7 @@ impl KitsModel {
             letters: person.seeds.iter().map(|s| s.letter).collect(),
             asks,
             at: 0,
+            envelope_at: 0,
             lacking: Vec::new(),
             screen: Screen::CannotFind,
             close,
@@ -460,19 +471,23 @@ impl KitsModel {
         } else {
             words::KP_60
         };
-        let envelope = if twin {
-            Some(
-                words::KP_58C
-                    .replace("<name>", &person.name)
-                    .replace("<L>", &seed.letter.to_string()),
-            )
-        } else {
-            self.same_letter(seed, None).map(|o| {
+        // Another person's plate with this title (KP-58a), then the person's own (KP-58c).
+        let mut envelope: Vec<String> = self
+            .same_letter(seed, Some(i))
+            .map(|o| {
                 words::KP_58A
                     .replace("<other>", &o.name)
                     .replace("<NAME>", &person.name.to_uppercase())
             })
-        };
+            .into_iter()
+            .collect();
+        if twin {
+            envelope.push(
+                words::KP_58C
+                    .replace("<name>", &person.name)
+                    .replace("<L>", &seed.letter.to_string()),
+            );
+        }
         Ask {
             seat: seed.seat(),
             letter: seed.letter,
