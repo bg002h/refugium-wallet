@@ -41,11 +41,20 @@ fn wait_seconds(kind: LockKind, value: i64) -> i128 {
     }
 }
 
-fn who(keys: usize, m: usize) -> String {
+/// A multi-key path of `keys` keys: "<m>-of-<keys>" when the number needed is
+/// known, else only its number of keys.
+fn of_keys(keys: usize, m: Option<usize>) -> String {
+    match m {
+        Some(m) => format!("{m}-of-{keys}"),
+        None => refugium_words::balance::keys_2(keys),
+    }
+}
+
+fn who(keys: usize, m: Option<usize>) -> String {
     if keys == 1 {
         LEAD_ONE.to_owned()
     } else {
-        format!("{m}-of-{keys}")
+        of_keys(keys, m)
     }
 }
 
@@ -66,13 +75,13 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
     for (i, (p, q)) in paths.iter().enumerate() {
         let n = p.keys.len();
         let m = match q {
-            Quorum::Sets(s) => s.iter().map(|x| x.len()).min().unwrap_or(n),
+            Quorum::Sets(s) => Some(s.iter().map(|x| x.len()).min().unwrap_or(n)),
             // No seat is in two groups or also in `mand`: mr refuses a repeated `@j`.
             Quorum::Groups { mand, groups } => {
-                mand.len() + groups.iter().map(|(k, _)| k).sum::<usize>()
+                Some(mand.len() + groups.iter().map(|(k, _)| k).sum::<usize>())
             }
-            // The number is not known here, and what to print is not yet decided.
-            Quorum::Over => n,
+            // Past the cap with no k-of form: the number needed is not known.
+            Quorum::Over => None,
         };
         if i == 0 {
             lead = if n == 0 { NO_KEY.to_owned() } else { who(n, m) };
@@ -93,7 +102,7 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
         } else if n == 0 {
             keyless.push(NO_KEY_PATH.to_owned());
         } else {
-            multi.push(format!("{m}-of-{n}"));
+            multi.push(of_keys(n, m));
         }
     }
     let mut rest = multi;

@@ -3,7 +3,7 @@
 // the content.
 import { Motion, Theme } from "theme.slint";
 import { ActionNotice, Brand, IceButton, NavItem, NetworkBand, IceGround, Dot, FadeInText, PageKeys, Paging, PulseDot } from "widgets.slint";
-import { Route, ProfileItem, ShellBridge } from "bridge.slint";
+import { Route, ProfileItem, ShellBridge, KitsBridge } from "bridge.slint";
 import { StartScreen } from "start.slint";
 import { PlaceholderScreen } from "screens/placeholder.slint";
 import { DashboardScreen } from "dashboard/dashboard.slint";
@@ -23,6 +23,7 @@ import { ExplainerModal, HelpBridge, OffModal, SettingsPage } from "help.slint";
 import { WalletScreen } from "wallet.slint";
 import { OverviewBridge, SlAddDialog, SlReopenQuestion, SlRefugeDelete } from "round/overview.slint";
 import { SaveLoadBridge, SlDeleteQuestion, SlItemList, SlMintQuestion, SlOpenDialog, SlOpenQuestionSaved, SlOpenQuestionUnsaved, SlSaveDialog } from "round/save_dialog.slint";
+import { KitsPage } from "round/kits.slint";
 import { YourScreens, YourScreensHost } from "yours/host.slint";
 
 component Sidebar inherits Rectangle {
@@ -620,6 +621,23 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        // The Kits page (kits spec 5.1): Plates is chosen on the rail; Close and Esc return to
+        // the page it was opened from.
+        if ShellBridge.route == Route.rail-kits: kits-keys := PageKeys {
+            esc: true;
+            escaped => { KitsBridge.close(); }
+            paged(k) => { kits-page.page(k); }
+            init => { self.focus(); }
+            RailFrame {
+                shown: ShellBridge.rail-shown;
+                selected: ShellBridge.rail-selected;
+                picked(i) => { root.rail-picked(i); }
+                VerticalLayout {
+                    StartFlowHeader { back => { root.switch-profile(); } }
+                    kits-page := KitsPage { vertical-stretch: 1; }
+                }
+            }
+        }
         if ShellBridge.route == Route.finding-your-way: finding-keys := PageKeys {
             esc: true;
             escaped => { ShellBridge.close-page(); }
@@ -644,6 +662,7 @@ export component AppWindow inherits Window {
             && ShellBridge.route != Route.rail-plates && ShellBridge.route != Route.rail-signers
             && ShellBridge.route != Route.rail-settings && ShellBridge.route != Route.tour
             && ShellBridge.route != Route.finding-your-way && ShellBridge.route != Route.manual-page
+            && ShellBridge.route != Route.rail-kits
             && ShellBridge.route != Route.glossary-page && ShellBridge.route != Route.wallet
             && !root.profile-chrome: VerticalLayout {
             StartFlowHeader { back => { root.switch-profile(); } }

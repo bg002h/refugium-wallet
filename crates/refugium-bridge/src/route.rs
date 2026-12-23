@@ -46,6 +46,8 @@ pub enum Route {
     RailSigners,
     /// The icon rail's Settings page (SP-3).
     RailSettings,
+    /// The Kits page (kits spec 5.1), opened by the button "Kits"; the rail shows Plates.
+    RailKits,
     /// "How Refugium works" (SP-6, SP-13): the unbuilt tour.
     Tour,
     /// "Finding your way" (SP-13), opened from the tour page.
@@ -69,7 +71,7 @@ pub enum Route {
 impl Route {
     /// Every route, in declaration order: the app's own screen list (UI
     /// D24-E31's Tab rows, REQUIRED (b)).
-    pub const ALL: [Route; 27] = [
+    pub const ALL: [Route; 28] = [
         Route::Start,
         Route::Overview,
         Route::Receive,
@@ -89,6 +91,7 @@ impl Route {
         Route::RailPlates,
         Route::RailSigners,
         Route::RailSettings,
+        Route::RailKits,
         Route::Tour,
         Route::FindingYourWay,
         Route::ManualPage,
@@ -132,6 +135,7 @@ impl Route {
             Route::RailPlates => "Plates",
             Route::RailSigners => "Signers",
             Route::RailSettings => "Settings",
+            Route::RailKits => "Kits",
             Route::Tour => "How Refugium works",
             Route::FindingYourWay => "Finding your way",
             Route::ManualPage => "Recovery manual",
@@ -158,6 +162,7 @@ impl Route {
                 | Route::RailPlates
                 | Route::RailSigners
                 | Route::RailSettings
+                | Route::RailKits
                 | Route::Tour
                 | Route::FindingYourWay
                 | Route::ManualPage

@@ -53,6 +53,7 @@ bridges = [
     "CreateBridge",
     "DashboardBridge",
     "GridBridge",
+    "KitsBridge",
     "NodeBridge",
     "RestoreBridge",
     "RoundBridge",
@@ -98,6 +99,7 @@ screens = [
     "restore/step-4",
     "restore/step-5",
     "restore/step-6",
+    "rail-kits",
 ]
 not_screens = [
     "start",
@@ -146,6 +148,7 @@ files = [
     "round/send.slint",
     "wallet.slint",
     "round/create.slint",
+    "round/kits.slint",
     "round/restore.slint",
     "round/save_dialog.slint",
 ]

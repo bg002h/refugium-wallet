@@ -159,3 +159,37 @@ pub const BUTTON_PACK: &str = "Pack it";
 pub const BUTTON_CONTINUE: &str = "Continue";
 /// Spec 5.5, S8.
 pub const BUTTON_START: &str = "Start";
+
+/// Spec 11, shown after the last check.
+pub const KP_92: &str = "The stick still holds the kit files. They cannot spend, but they show your balances. Delete them when all kits are done.";
+/// Spec 5.1: the file windows.
+pub const TITLE_REQUEST: &str = "Choose where to save the kit request";
+pub const TITLE_PLANS: &str = "Choose where to save the kit files";
+pub const TITLE_PRINT: &str = "Choose where to save <name>'s cards and keys";
+pub const TITLE_CHECK: &str = "Choose the check file";
+/// Spec 5.2: the owner's row.
+pub const OWN_SPARE_SET: &str = "Your own spare set";
+/// Spec 6: from a person's page to the list.
+pub const ALL_KITS: &str = "All kits";
+/// Spec 5.4: a file window answered while another save ran.
+pub const NOT_SAVED_BUSY: &str =
+    "The file was not saved: another save was running. Press the button again.";
+/// Spec 6.2: the six steps.
+pub const STEP_SEED: &str = "1 Seed plate";
+pub const STEP_SAVE: &str = "2 Save and load";
+pub const STEP_CUT: &str = "3 Cut";
+pub const STEP_CHECK: &str = "4 Check";
+pub const STEP_PAGE: &str = "5 Page";
+pub const STEP_PACK: &str = "6 Pack";
+/// Spec 6.2 and 6.3: the buttons.
+pub const SAVE_REQUEST: &str = "Save the kit request";
+pub const READ_CHECK: &str = "Read a check file";
+pub const SAVE_KITS: &str = "Save the kit files";
+pub const PRINT: &str = "Print <name>'s cards and keys instead";
+pub const STEEL: &str = "Cut <name>'s cards on steel instead";
+pub const MAKE_PAGE: &str = "Make <name>'s page";
+pub const WHOLE_LINE: &str = "Check a whole line";
+pub const UNTICK: &str = "Take the tick off";
+/// Spec 6.2: what a card is.
+pub const CARD_WALLET: &str = "the wallet card";
+pub const CARD_KEY: &str = "<name>'s key";

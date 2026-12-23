@@ -1587,6 +1587,18 @@ impl SaveSession {
         Err(failure)
     }
 
+    /// The open item's records, for the Kits page; `None` with no open item, or while a save holds
+    /// the file.
+    pub fn kits_records(&self) -> Option<Vec<Record>> {
+        let item = self.item?;
+        if self.running {
+            return None;
+        }
+        let items = &self.file.as_ref()?.body().items;
+        let found = items.iter().find(|i| i.id == item)?;
+        Some(found.records.clone())
+    }
+
     /// A save's result (also a Delete's).
     pub fn finish_save(&mut self, done: SaveDone) {
         let SaveDone {

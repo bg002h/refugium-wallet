@@ -73,6 +73,7 @@ impl Ctl {
     /// The work was replaced or its screen left: a chooser still open answers nothing.
     pub(crate) fn drop_chooser_answers(&mut self) {
         self.sit.drop_chooser_answers();
+        self.save.kits.drop_chooser_answers();
     }
 }
 

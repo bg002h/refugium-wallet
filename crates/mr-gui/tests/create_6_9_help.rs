@@ -915,6 +915,7 @@ fn c69p_e_def_every_route() {
         Route::RailPlates,
         Route::RailSigners,
         Route::RailSettings,
+        Route::RailKits,
         Route::FindingYourWay,
         Route::ManualPage,
         Route::GlossaryPage,

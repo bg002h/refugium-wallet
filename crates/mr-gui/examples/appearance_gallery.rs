@@ -435,6 +435,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         (Route::RailPlates, "plates"),
         (Route::RailSigners, "signers"),
         (Route::RailSettings, "settings"),
+        (Route::RailKits, "kits"),
         (Route::Tour, "tour"),
         (Route::FindingYourWay, "finding-your-way"),
         (Route::ManualPage, "manual"),
