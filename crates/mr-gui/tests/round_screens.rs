@@ -5533,8 +5533,8 @@ const C_MUTED: Color = Color::from_rgb_u8(0xB7, 0xCB, 0xE4);
 const C_CAPTION: Color = Color::from_rgb_u8(0x8F, 0xA8, 0xC8);
 const C_AMBER: Color = Color::from_rgb_u8(0xF2, 0xB3, 0x5B);
 const C_ON_FROST: Color = Color::from_rgb_u8(0x05, 0x21, 0x3F);
-const SANS: &str = "IBM Plex Sans";
-const MONO: &str = "IBM Plex Mono";
+const SANS: &str = "Refugium Sans";
+const MONO: &str = "Refugium Mono";
 const CINZEL: &str = "Cinzel";
 /// The flow and step of a tour window named "Create step N…" or "Restore
 /// step N…".

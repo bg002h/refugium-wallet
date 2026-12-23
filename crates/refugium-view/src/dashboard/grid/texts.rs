@@ -489,7 +489,7 @@ fn hover_lines(row: &Row, c: &Cell, _blocks: u64, dating: Dating) -> Vec<String>
         if c.first.is_some_and(|f| f.slot > 0) {
             v.push(t("T-GR-44").to_owned());
         }
-        // Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled; canvas https://claude.ai/artifact/W2PA3Xy4LikEyE93VHZnPt
+        // Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled
         v.push(t("T-GR-98").to_owned());
     }
     v.push(t("T-GR-45").to_owned());

@@ -2858,7 +2858,8 @@ fn grid_cell_tags_by_first_coins() {
 /// GR-17.4: the code that draws T-GR-98 and the key's T-GR-86 line each carry the variant boards comment next to the text.
 #[test]
 fn grid_variant_explainer_cites_boards() {
-    let comment = "Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled; canvas https://claude.ai/artifact/W2PA3Xy4LikEyE93VHZnPt";
+    let comment =
+        "Variant boards: VariantA (the marks), VariantsFableA, VariantsRuledV3, VariantHiddenRuled";
     // SP-2.2: the words file and the old `texts.rs` together hold what the old file held.
     let texts_src = [
         include_str!("../../refugium-words/src/grid.rs"),
@@ -2881,6 +2882,11 @@ fn grid_variant_explainer_cites_boards() {
     assert!(
         near(GRID_SRC, "GridBridge.key[12]"),
         "the key's T-GR-86 line carries the comment"
+    );
+    // The sources are public: the comment names the boards, not the canvas.
+    assert!(
+        !texts_src.contains("claude.ai") && !GRID_SRC.contains("claude.ai"),
+        "no claude.ai link in the source"
     );
 }
 
