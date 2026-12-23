@@ -67,7 +67,12 @@ pub fn shape_words(ev: &Evaluator, roles_known: bool) -> String {
         let n = p.keys.len();
         let m = match q {
             Quorum::Sets(s) => s.iter().map(|x| x.len()).min().unwrap_or(n),
-            _ => n,
+            // No seat is in two groups or also in `mand`: mr refuses a repeated `@j`.
+            Quorum::Groups { mand, groups } => {
+                mand.len() + groups.iter().map(|(k, _)| k).sum::<usize>()
+            }
+            // The number is not known here, and what to print is not yet decided.
+            Quorum::Over => n,
         };
         if i == 0 {
             lead = if n == 0 { NO_KEY.to_owned() } else { who(n, m) };
