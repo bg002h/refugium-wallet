@@ -1192,12 +1192,50 @@ fn restore_step4_says_what_a_seat_check_is() {
              Refugium was minted with. Seat checks are optional: without them Check still runs, \
              and if nothing ties every seat's key to this wallet it says so in amber, and \
              Receive can refuse to give an address until you add them. Your kit notes print one \
-             line for each seat check, with a value such as `--seat-check 2137a84b:@0=sc:c400-…`. \
+             line for each seat check, with a value such as `--seat-check 52f7710e:@0=sc:c0f3-…`. \
              Paste that line, or only its value, into its own entry; use Add another for the next \
              one."
         ),
         "step 4 shows no seat-check intro"
     );
+    // The example is the beginning of what mr prints for the restore set today.
+    let printed = restore_set_verify_stdout();
+    let example = refugium_view::restore::SEAT_CHECK_INTRO
+        .split('`')
+        .nth(1)
+        .and_then(|s| s.strip_prefix("--seat-check "))
+        .and_then(|s| s.strip_suffix('…'))
+        .expect("the intro quotes one example");
+    let (set_id, check) = example.split_once(":@0=").expect("seat @0's example");
+    assert!(
+        printed.contains(&format!("set id: {set_id}")),
+        "mr prints no set id beginning {set_id}:\n{printed}"
+    );
+    assert!(
+        printed.contains(&format!("seat @0: filled by plate 1, {check}")),
+        "mr prints no seat check beginning {check} for seat @0:\n{printed}"
+    );
+}
+
+/// What `mr verify` prints for the restore set with its two plates.
+fn restore_set_verify_stdout() -> String {
+    use mr_codec::api::{KeyRequest, Network, ScriptedIo, VerifyRequest};
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            // `VerifyRequest` is `Drop`, so no `..Default::default()`.
+            let mut req = VerifyRequest::default();
+            req.card = vec![CARD.to_owned()];
+            req.keys = KeyRequest {
+                keys: vec![format!("@0={PLATE0}"), format!("@1={PLATE1}")],
+                ..Default::default()
+            };
+            let mut io = ScriptedIo::new("");
+            mr_codec::api::verify(req, Network::Signet, &mut io).stdout()
+        })
+        .unwrap()
+        .join()
+        .unwrap()
 }
 
 /// Canvas C3d item 1 (G5-N9): the Restore step rail is a compact list too.
