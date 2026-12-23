@@ -1379,6 +1379,16 @@ fn person_page(r: &mut Rows, page: &Page, model: &KitsModel, i: usize) {
         gone::buttons(r, model, i, &now);
         return;
     }
+    open_kit(r, page, model, i, now);
+    gone::buttons(r, model, i, &now);
+}
+
+/// The steps of a kit that is not packed yet.
+fn open_kit(r: &mut Rows, page: &Page, model: &KitsModel, i: usize, now: State) {
+    let (Some(person), Some(state)) = (model.people().get(i), model.person_state(i)) else {
+        return;
+    };
+    let name = person.name.clone();
     let mut seeds: Vec<&Seed> = person.seeds.iter().collect();
     seeds.sort_by_key(|s| s.seat());
     let all: Vec<&Seed> = model.people().iter().flat_map(|p| &p.seeds).collect();

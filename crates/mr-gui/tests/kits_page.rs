@@ -4563,6 +4563,34 @@ fn kits_moved_sees_a_coin() {
     assert_eq!(file_bytes(&w), before);
 }
 
+/// P-B172: [This kit is gone] is on the person page of every state from the second plate on:
+/// not started, ready, packed, given, and the owner's.
+#[test]
+fn kits_gone_on_every_open_page() {
+    let answered = records_after(support::family_setup(), |m| {
+        let person = support::who(m, "hal");
+        support::do_move(m, Move::InBox { person, seat: 7 });
+    });
+    let cases = [
+        ("not-asked", support::family_setup(), "hal"),
+        ("answered", answered, "hal"),
+        (
+            "ready",
+            ready(support::family_setup(), "hal", &[(7, 'H')]),
+            "hal",
+        ),
+        ("given", hal_given(), "hal"),
+        ("owner", support::family_setup(), "Your own spare set"),
+    ];
+    for (id, records, name) in cases {
+        let w = kits_page(&format!("gone-open-{id}"), records);
+        open_person(&w, name);
+        assert!(has_row(&w, "gone"), "{id}: {}", page(&w));
+        press_row(&w, "gone");
+        assert!(has_row(&w, "gone-lost"), "{id}: {}", page(&w));
+    }
+}
+
 /// P-B164: while a Save as runs no kits change is made; the busy sentence is said and the
 /// question stays.
 #[test]
