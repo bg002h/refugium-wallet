@@ -11,7 +11,7 @@ use refugium_view::kits::KitsModel;
 use refugium_view::kits::moves::Move;
 use refugium_view::kits::pack::{Answered, Giving, PackRefusal, Packing, Screen, Unmet};
 use refugium_view::kits::people::Names;
-use refugium_view::kits::record::{Form, GivenWord, Pack, Role, SeedEntry};
+use refugium_view::kits::record::{Form, GivenWord, GoneHow, Pack, Role, SeedEntry};
 use refugium_view::kits::states::State;
 use refugium_view::saveload::format::Record;
 
@@ -996,6 +996,22 @@ fn kits_pack_changed_kit_starts_again() {
     let g = m.giving(fay).unwrap();
     do_move(&mut m, Move::Unpack { person: fay });
     pack(&mut m, fay, "B8", &['E']);
+    assert_eq!(g.answer(&m, "A7").unwrap_err(), CHANGED);
+
+    // While giving: the kit is said to be destroyed, the bag as it was.
+    let mut m = family_model();
+    let fay = ready(&mut m, "fay", &[(FAY, 'E')]);
+    pack(&mut m, fay, "A7", &['E']);
+    let g = m.giving(fay).unwrap();
+    let packed = m.person_state(fay).unwrap().packed.clone();
+    do_move(
+        &mut m,
+        Move::Gone {
+            person: fay,
+            how: GoneHow::Destroyed,
+        },
+    );
+    assert_eq!(m.person_state(fay).unwrap().packed, packed);
     assert_eq!(g.answer(&m, "A7").unwrap_err(), CHANGED);
 
     // Between the two questions of a pouch.

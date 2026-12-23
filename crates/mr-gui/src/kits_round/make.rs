@@ -550,3 +550,27 @@ pub(super) fn box_answer(app: &AppWindow, c: &Shared, verb: &str, seat: Option<u
         start(app, c, None, answers);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kits_page_every_refusal_has_its_text() {
+        let t = |s: &str| s.to_owned();
+        for refusal in [
+            NoPage::Waits(t("waits")),
+            NoPage::DoesNotOpen(t("does not open")),
+            NoPage::NoAddress(t("no address")),
+            NoPage::NoSquare(t("no square")),
+            NoPage::Failed(t("failed")),
+        ] {
+            let shown = format!("{refusal:?}");
+            let said = texts(refusal);
+            assert_eq!(said.len(), 1, "{shown}");
+            assert!(shown.contains(&said[0]), "{shown}");
+        }
+        let two = vec![t("first path"), t("second path")];
+        assert_eq!(texts(NoPage::Unwritten(two.clone())), two);
+    }
+}

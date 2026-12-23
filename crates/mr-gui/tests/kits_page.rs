@@ -3085,3 +3085,173 @@ fn kits_save_failed_after_close_is_said() {
     settle(&w.app);
     assert_eq!(failed(&w), 0, "{}", page(&w));
 }
+
+#[test]
+fn kits_unchecked_restore_has_no_button() {
+    init();
+    let dir = support::scratch("unchecked-restore");
+    let ops = support::ops();
+    let svc = support::services(ops.clone());
+    // A Restore item (kind 2) with the family's cards, its Check not passed.
+    refugium_view::saveload::file::OpenFile::create(
+        &svc,
+        &dir.join("r.dat"),
+        refugium_view::saveload::format::Password::new("pw"),
+        2,
+        // A Restore draft on step 5 (record kind 0x0008).
+        [support::setup(), vec![support::record(8, vec![5])]].concat(),
+    )
+    .unwrap()
+    .close();
+    let w = window_of("unchecked-restore-w", support::setup(), false);
+    open_path(&w, &dir.join("r.dat"));
+    assert_eq!(route(&w), Route::Restore);
+    plates_page(&w);
+    assert!(!has_button(&w, "Kits"), "{:?}", route(&w));
+}
+
+#[test]
+fn kits_dashboard_opens_and_closes() {
+    let w = window("dashboard-close", fay_answered());
+    open_file(&w);
+    plates_page(&w);
+    w.app.invoke_open_profile(0);
+    w.app
+        .global::<DashboardBridge>()
+        .set_setups(slint::ModelRc::new(slint::VecModel::from(vec![
+            mr_gui::ui::SetupItem::default(),
+        ])));
+    settle(&w.app);
+    assert_eq!(route(&w), Route::Overview);
+    press(&w, "Kits");
+    assert_eq!(route(&w), Route::RailKits);
+    press(&w, "Close");
+    assert_eq!(route(&w), Route::Overview);
+}
+
+#[test]
+fn kits_refusal_note_stays() {
+    let w = kits_page("note-stays", support::setup());
+    let label = name_label('F');
+    type_in(&w, &label, "Bob & Sue");
+    enter_in(&w, &label);
+    let refusal = words::KP_96.replace("<character>", "&");
+    let other = name_label('E');
+    type_in(&w, &other, "Fay");
+    assert_eq!(row(&w, "name:2").note.as_str(), refusal, "{}", page(&w));
+}
+
+#[test]
+fn kits_rail_leaves_no_typed_text() {
+    let records = records_after(support::family_setup(), both_heirs_checked);
+    let w = kits_page("rail-wipe", records);
+    open_person(&w, "fay");
+    for id in ["end", "arranged"] {
+        type_in(&w, &field_label(&w, id), TYPED);
+    }
+    assert!(rows_hold(&w, TYPED) > 0, "{}", page(&w));
+    plates_page(&w);
+    assert_eq!(rows_hold(&w, TYPED), 0, "{}", page(&w));
+}
+
+/// Fay's page with the node synced and one read of it to be answered.
+fn synced_fay(name: &str) -> (Win, ScriptedCore) {
+    let sc = ScriptedCore::new();
+    let w = kits_page_on(name, fay_answered(), &sc);
+    open_person(&w, "fay");
+    let _ = sc.clone().synced(now());
+    w.app.global::<NodeBridge>().invoke_connect();
+    wait(&w, "a synced node", |w| row(w, "page").enabled);
+    sc.clear();
+    sc.reply(Method::GetBlockchainInfo, chain(331_300));
+    (w, sc)
+}
+
+fn save_as(w: &Win, path: &Path) {
+    type_in(
+        w,
+        refugium_view::create::SAVE_FIELD_LABEL,
+        &path.display().to_string(),
+    );
+    press(w, "Save");
+}
+
+#[test]
+fn kits_page_file_asks_before_replacing() {
+    let (w, _sc) = synced_fay("page-replace");
+    let before = file_bytes(&w);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    let b = w.app.global::<KitsBridge>();
+    // The open save file is refused, and nothing is written.
+    save_as(&w, &w.dir.join("w.dat"));
+    assert_eq!(
+        b.get_save_message().as_str(),
+        refugium_view::saveload::texts::T29
+    );
+    assert_eq!(file_bytes(&w), before);
+    // Another file that is there is asked about first.
+    let old = w.dir.join("old.html");
+    std::fs::write(&old, "old").unwrap();
+    save_as(&w, &old);
+    assert!(b.get_save_ask_replace());
+    assert_eq!(std::fs::read_to_string(&old).unwrap(), "old");
+    assert_eq!(file_bytes(&w), before);
+    press(&w, "Replace");
+    let got = std::fs::read_to_string(&old).unwrap();
+    let m = support::model_of(&on_disk(&w));
+    let fay = m.person_state(support::who(&m, "fay")).unwrap();
+    assert!(fay.page.is_some());
+}
+
+#[test]
+fn kits_page_save_failed_marks_nothing() {
+    let (w, _sc) = synced_fay("page-fail");
+    let before = file_bytes(&w);
+    press_row(&w, "page");
+    wait(&w, "the save dialog", dialog);
+    w.ops.full.store(true, Ordering::SeqCst);
+    let path = w.dir.join("page.html");
+    save_as(&w, &path);
+    assert!(path.exists(), "{}", page(&w));
+    assert!(warns(&w, "w.dat"), "{}", page(&w));
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_page_late_answer_is_dropped() {
+    let (w, _sc) = synced_fay("page-late");
+    let before = file_bytes(&w);
+    let b = w.app.global::<KitsBridge>();
+    // Another page shows before the answer is taken.
+    b.invoke_press("page".into());
+    b.invoke_press("list".into());
+    for _ in 0..200 {
+        settle(&w.app);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!dialog(&w), "{}", page(&w));
+    open_person(&w, "fay");
+    assert!(!dialog(&w), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert_eq!(file_bytes(&w), before);
+}
+
+#[test]
+fn kits_page_failed_read_is_said() {
+    let (w, sc) = synced_fay("page-no-read");
+    let before = file_bytes(&w);
+    sc.clear();
+    sc.fail(
+        Method::GetBlockchainInfo,
+        refugium_node::core::Failure::CookieMissing,
+    );
+    press_row(&w, "page");
+    wait(&w, "the read's answer", |w| {
+        warns(w, "The page waits for a synced node (Node: ")
+            || warns(w, "The page could not be made. Nothing was saved.")
+    });
+    assert!(!dialog(&w), "{}", page(&w));
+    assert_eq!(written(&w), Vec::<String>::new());
+    assert_eq!(file_bytes(&w), before);
+}

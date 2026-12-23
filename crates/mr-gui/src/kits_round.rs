@@ -2161,6 +2161,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn kits_check_file_read_stops_at_the_bound() {
+        let path = std::env::temp_dir().join(format!("kits-check-bound-{}", std::process::id()));
+        std::fs::write(&path, vec![b'x'; 200_000]).unwrap();
+        let read = read_check_file(&path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(read.len(), 65_537);
+    }
+
+    #[test]
     fn kits_seeds_with_one_letter_show_their_seats() {
         let seeds = [('A', 0), ('A', 1), ('C', 2)].map(|(letter, seat)| Seed {
             letter,
