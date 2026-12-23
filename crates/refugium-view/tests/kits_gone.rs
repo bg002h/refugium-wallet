@@ -191,6 +191,43 @@ fn kits_danger_equal_amounts() {
     });
 }
 
+/// P-B176: of two waits in one path the longer one counts: that is when the person can spend.
+#[test]
+fn kits_yearly_two_waits_one_path() {
+    deep(|| {
+        let shapes = scratch("yearly-two-waits").join("shapes.txt");
+        std::fs::write(
+            &shapes,
+            "template wsh(or_d(pk(@0),and_v(v:pk(@1),and_v(v:older(10000),older(60000)))))\n\
+             slots none\n",
+        )
+        .unwrap();
+        let records = minted(&create_shapes(
+            &shapes,
+            vec!['O', 'H'],
+            &["ann=creator:O", "hal=heir:H"],
+        ));
+        let records = with(&records, |people, _| {
+            let p = person(people, "hal");
+            given(p);
+            p.given.as_mut().unwrap().day = "2020-01-01".to_owned();
+        });
+        let model = model_of(&records);
+        let said = model.yearly_look(&records, who(&model, "hal")).unwrap();
+        assert!(said.contains("rested there for 375 days."), "{said}");
+        assert!(!said.contains("62 days"), "{said}");
+
+        // And what a gone kit can take says the same wait.
+        let lost = with(&records, |people, _| {
+            gone(person(people, "hal"), GoneHow::Lost)
+        });
+        let said = danger(&lost, "hal", &now(), None);
+        let text = |blocks: i128| mr_codec::hot::blocks_wait_text(blocks);
+        assert!(said.contains(&text(60_000)), "{said}");
+        assert!(!said.contains(&text(10_000)), "{said}");
+    });
+}
+
 /// What is said of a wallet when it cannot be worked out who could sign.
 fn cannot_tell(wallets: &str) -> String {
     format!(
