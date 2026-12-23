@@ -156,14 +156,14 @@ pub(super) fn or_list(items: &[String]) -> String {
     list(items, "or")
 }
 
-fn count_word(n: usize) -> String {
+pub(super) fn count_word(n: usize) -> String {
     match crate::balance::title::COUNT_WORDS.get(n) {
         Some(w) if !w.is_empty() => (*w).to_owned(),
         _ => n.to_string(),
     }
 }
 
-fn choose(n: usize, k: usize) -> usize {
+pub(super) fn choose(n: usize, k: usize) -> usize {
     (0..k).fold(1, |acc, i| acc * (n - i) / (i + 1))
 }
 
@@ -189,7 +189,7 @@ pub(super) fn seeds_by_seat(person: &Person) -> Vec<super::people::Seed> {
 #[derive(Clone, Debug)]
 pub(super) struct Line {
     wallet: usize,
-    text: String,
+    pub(super) text: String,
     /// The plates that sign it: the alternatives.
     plates: Vec<BTreeSet<usize>>,
     /// Unlocked and this person's alone (CV-01).

@@ -1,1 +1,576 @@
-//! A later part of the Kits page; filled by a later step of the plan.
+//! A kit that is gone, a broken seal and a kit in the wrong hands (spec 10): the lines.
+//!
+//! A line may begin `**Act today.**`: the words between the stars are bold, and part of the text.
+//! A wallet is never left out without a word; what cannot be counted reads as the whole wallet.
+#![deny(clippy::unwrap_used, clippy::expect_used)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use mr_codec::paths::LockKind;
+use refugium_words::kits as kit_words;
+use refugium_words::kits_page as page_words;
+use refugium_words::kits_care as words;
+
+use super::cover::{self, Facts, Way};
+use super::page::{self, NoPage, Seen};
+use super::people::{self, Person};
+use super::record::{GoneHow, Role, Where};
+use super::{KitsModel, NodeView, seed_names};
+use crate::saveload::format::Record;
+
+/// Each wallet's counted coins of the last read: (satoshis, confirmations).
+pub type Held = Vec<Vec<(u64, u64)>>;
+
+const KP_81_WAIT: &str = "for <W> blocks (<d1> to <d2> days)";
+const KP_82_MONTHS: &str = ", expected between <month year> and <month year>";
+const KP_82_BLOCK: &str = "block <H>";
+
+/// Whether the person's seed may be in wrong hands: a kit lost, or a `seals` entry with `ok`
+/// false. Nothing once the coins are said to be in new wallets.
+fn suspect(model: &KitsModel, at: &[usize]) -> bool {
+    model.record().moved.is_none()
+        && at.iter().filter_map(|&j| model.person_state(j)).any(|s| {
+            s.gone.as_ref().is_some_and(|g| g.how == GoneHow::Lost) || s.seals.iter().any(|s| !s.ok)
+        })
+}
+
+/// Every seat whose seed is counted with `me`'s, and the names of the other people counted.
+fn counted(model: &KitsModel, me: &Person) -> (BTreeSet<u8>, Vec<String>) {
+    let mut seats = me.seats();
+    let mine = people::same_form(&me.name);
+    let mut names: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = vec![mine];
+    for i in 0..model.people().len() {
+        let Some((other, at)) = page::one_name(model.people(), i) else {
+            continue;
+        };
+        let form = people::same_form(&other.name);
+        if seen.contains(&form) {
+            continue;
+        }
+        seen.push(form);
+        if suspect(model, &at) {
+            seats.extend(other.seats());
+            names.push(other.name);
+        }
+    }
+    (seats, names)
+}
+
+/// The names of the people, each once, without the owner's.
+fn not_the_owner(all: &[Person]) -> Vec<String> {
+    let owners: Vec<String> = all
+        .iter()
+        .filter(|p| p.role == Role::Owner)
+        .map(|p| people::same_form(&p.name))
+        .collect();
+    let mut out: Vec<(String, String)> = Vec::new();
+    for p in all {
+        let form = people::same_form(&p.name);
+        if !owners.contains(&form) && !out.iter().any(|(f, _)| *f == form) {
+            out.push((form, p.name.clone()));
+        }
+    }
+    out.into_iter().map(|(_, n)| n).collect()
+}
+
+/// KP-75, without its two buttons.
+pub fn kp_75(model: &KitsModel) -> String {
+    words::KP_75
+        .split(" [")
+        .next()
+        .unwrap_or_default()
+        .replace(
+            "<names of every person but the owner>",
+            &cover::and_list(&not_the_owner(model.people())),
+        )
+}
+
+/// How soon a line has to be acted on: KP-80 first, KP-84 last.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Urgency {
+    Now,
+    Rested,
+    Later,
+    Never,
+}
+
+/// How urgent a path the counted seeds sign alone is, and the value it is ranked by: the shorter
+/// wait, or the lower block or date.
+fn urgency(way: &Way) -> (Urgency, i64) {
+    match (way.wait, way.until) {
+        (_, Some((_, v))) if !way.reached => (Urgency::Later, v),
+        (Some((kind, v)), _) => (
+            Urgency::Rested,
+            if kind == LockKind::Blocks {
+                v.saturating_mul(600)
+            } else {
+                v.saturating_mul(512)
+            },
+        ),
+        _ => (Urgency::Now, 0),
+    }
+}
+
+/// KP-81's `<amount>` and the sentence it adds.
+fn at_risk(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> (String, bool) {
+    if !synced {
+        return (words::KP_81_NO_NODE.to_owned(), false);
+    }
+    let (Some((LockKind::Blocks, wait)), Some(coins)) = (way.wait, coins) else {
+        return (words::KP_81_DAYS.to_owned(), false);
+    };
+    let wait = u64::try_from(wait).unwrap_or(0).max(1);
+    let old = coins
+        .iter()
+        .filter(|(_, c)| *c >= wait)
+        .fold(0u64, |a, (s, _)| a.saturating_add(*s));
+    (
+        crate::balance::sbtc(old),
+        coins.iter().any(|(_, c)| *c < wait),
+    )
+}
+
+/// One wallet's line, its `<w>` still to be named.
+fn line_of(way: &Way, coins: Option<&[(u64, u64)]>, synced: bool) -> String {
+    match urgency(way).0 {
+        Urgency::Now => words::KP_80.to_owned(),
+        Urgency::Rested => {
+            let wait = match way.wait {
+                Some((LockKind::Blocks, v)) => {
+                    format!("for {}", mr_codec::hot::blocks_wait_text(i128::from(v)))
+                }
+                Some((_, v)) => format!("for {}", page_words::ABOUT_DAYS)
+                    .replace("<D>", &(i128::from(v) * 512 / 86_400).to_string()),
+                None => String::new(),
+            };
+            let (amount, more) = at_risk(way, coins, synced);
+            // The amount's own full stop, where it has one, ends the sentence.
+            let amount = amount.strip_suffix('.').unwrap_or(&amount).to_owned();
+            let mut line = words::KP_81
+                .replace(KP_81_WAIT, &wait)
+                .replace("<amount>", &amount);
+            if more {
+                line.push(' ');
+                line.push_str(words::KP_81_MORE);
+            }
+            line
+        }
+        Urgency::Later | Urgency::Never => {
+            let mut line = words::KP_82.to_owned();
+            match way.until {
+                Some((LockKind::Time, secs)) => {
+                    line = line.replace(KP_82_MONTHS, "").replace(
+                        KP_82_BLOCK,
+                        &chrono::DateTime::from_timestamp(secs, 0)
+                            .map(|t| t.format("%-d %B %Y").to_string())
+                            .unwrap_or_default(),
+                    );
+                }
+                Some((_, height)) => {
+                    let block = mr_codec::tip::fmt_int(i128::from(height));
+                    match (&way.months, synced) {
+                        (Some((a, b)), true) => {
+                            line = line
+                                .replacen("<month year>", a, 1)
+                                .replacen("<month year>", b, 1);
+                        }
+                        _ => line = line.replace(KP_82_MONTHS, ""),
+                    }
+                    line = line.replace("<H>", &block);
+                    if !synced {
+                        line.push(' ');
+                        line.push_str(words::KP_82_NO_NODE);
+                    }
+                }
+                None => {}
+            }
+            line
+        }
+    }
+}
+
+/// The people's seats a `name` form holds, for the coalitions of KP-84.
+fn others_of(all: &[Person], held: &BTreeSet<u8>) -> Vec<(String, BTreeSet<u8>)> {
+    let mut out: Vec<(String, String, BTreeSet<u8>)> = Vec::new();
+    for p in all {
+        let form = people::same_form(&p.name);
+        let seats: BTreeSet<u8> = p.seats().difference(held).copied().collect();
+        if seats.is_empty() {
+            continue;
+        }
+        match out.iter_mut().find(|(f, _, _)| *f == form) {
+            Some((_, _, s)) => s.extend(seats),
+            None => out.push((form, p.name.clone(), seats)),
+        }
+    }
+    // Seats rising, as the cover's lines name people.
+    out.sort_by_key(|(_, _, s)| s.first().copied());
+    out.into_iter().map(|(_, n, s)| (n, s)).collect()
+}
+
+/// The next `k`-subset of `0..n` after `at`, rising; `false` when there is none.
+fn next_subset(at: &mut [usize], n: usize) -> bool {
+    let k = at.len();
+    for i in (0..k).rev() {
+        if at[i] < n - k + i {
+            at[i] += 1;
+            for j in i + 1..k {
+                at[j] = at[j - 1] + 1;
+            }
+            return true;
+        }
+    }
+    false
+}
+
+/// Who more has to sign: the fewest people with whom `signs` is true, and their names. With more
+/// than four, one coalition that signs and that loses the power without any one of its people.
+fn coalitions(n: usize, signs: &dyn Fn(&[usize]) -> bool) -> Vec<Vec<usize>> {
+    for k in 1..=n.min(4) {
+        let mut at: Vec<usize> = (0..k).collect();
+        let mut found = Vec::new();
+        loop {
+            if signs(&at) {
+                found.push(at.clone());
+            }
+            if !next_subset(&mut at, n) {
+                break;
+            }
+        }
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    let mut all: Vec<usize> = (0..n).collect();
+    if !signs(&all) {
+        return Vec::new();
+    }
+    for i in (0..n).rev() {
+        let fewer: Vec<usize> = all.iter().copied().filter(|&p| p != i).collect();
+        if signs(&fewer) {
+            all = fewer;
+        }
+    }
+    vec![all]
+}
+
+/// KP-84 for wallet `k`, its `<w>` still to be named; `None` when nobody can sign it at all.
+fn nothing_alone(seen: &Seen, k: usize, held: &BTreeSet<u8>, all: &[Person]) -> Option<String> {
+    let card = mr_codec::app::common::read_card(&seen.read.card, seen.read.network).ok()?;
+    let shape = card.shape(k).ok()?;
+    let seats = shape.seats();
+    let epoch = *seen.read.wallets.get(k)?.epoch.as_ref().unwrap_or(&0);
+    let paths = shape.evaluator().member_key_sets(epoch, 0).ok()?;
+    let others = others_of(all, held);
+    let signs = |who: &[usize]| {
+        let mut with = held.clone();
+        for &p in who {
+            with.extend(others[p].1.iter().copied());
+        }
+        let local: BTreeSet<u8> = (0..)
+            .zip(&seats)
+            .filter(|(_, seat)| with.contains(seat))
+            .map(|(j, _)| j)
+            .collect();
+        // Only a path the counted seeds are on: "with more of them it can spend".
+        paths
+            .iter()
+            .filter(|(path, _)| {
+                path.keys
+                    .iter()
+                    .filter_map(|j| seats.get(usize::from(*j)))
+                    .any(|seat| held.contains(seat))
+            })
+            .any(|(path, _)| {
+                matches!(
+                    shape.evaluator().min_signers_within(0, path, &local),
+                    Ok(Some(_))
+                )
+            })
+    };
+    let found = coalitions(others.len(), &signs);
+    let first = found.first()?;
+    let size = first.len();
+    let mut union: Vec<usize> = found.iter().flatten().copied().collect();
+    union.sort_unstable();
+    union.dedup();
+    // "<k> of <names>" only when every k of them will do; else one set that does.
+    let every = found.len() == cover::choose(union.len(), size);
+    let names: Vec<String> = if every { &union } else { first }
+        .iter()
+        .map(|&p| others[p].0.clone())
+        .collect();
+    Some(
+        words::KP_84
+            .replace("<k>", &cover::count_word(size))
+            .replace("<names>", &cover::and_list(&names)),
+    )
+}
+
+/// The blocks of 10.3 for the seats `held`, the most urgent first, equal lines joined.
+fn blocks(
+    seen: &Seen,
+    held: &BTreeSet<u8>,
+    all: &[Person],
+    coins: Option<&Held>,
+    synced: bool,
+) -> Vec<String> {
+    let mut lines: Vec<(Urgency, i64, String, Vec<String>)> = Vec::new();
+    for (k, wallet) in seen.wallets.iter().enumerate() {
+        if wallet.ways.iter().all(|w| w.spend.seats.is_disjoint(held)) {
+            continue;
+        }
+        let own_coins = coins.and_then(|c| c.get(k)).map(Vec::as_slice);
+        // A wallet the read holds no coin of has nothing at risk yet, which is a number.
+        let own_coins = own_coins.or(coins.map(|_| [].as_slice()));
+        let first = wallet
+            .ways
+            .iter()
+            .filter(|w| w.spend.alone(held))
+            .min_by_key(|w| urgency(w));
+        let (rank, value, line) = match first {
+            Some(way) => {
+                let (rank, value) = urgency(way);
+                (rank, value, line_of(way, own_coins, synced))
+            }
+            None => match nothing_alone(seen, k, held, all) {
+                Some(line) => (Urgency::Never, 0, line),
+                None => continue,
+            },
+        };
+        match lines.iter_mut().find(|l| l.2 == line) {
+            Some(l) => l.3.push(wallet.name.clone()),
+            None => lines.push((rank, value, line, vec![wallet.name.clone()])),
+        }
+    }
+    lines.sort_by_key(|l| (l.0, l.1));
+    lines
+        .into_iter()
+        .map(|(_, _, line, names)| line.replace("<w>", &cover::and_list(&names)))
+        .collect()
+}
+
+/// The card read with the seats `held` asked about.
+fn read(
+    records: &[Record],
+    model: &KitsModel,
+    node: &NodeView,
+    held: &BTreeSet<u8>,
+) -> Option<Seen> {
+    page::see(records, node, model.people(), std::slice::from_ref(held))
+}
+
+/// KP-87 when another person is counted, then the blocks of 10.3. `None`: the card could not be
+/// read.
+pub fn danger_lines(
+    records: &[Record],
+    model: &KitsModel,
+    i: usize,
+    node: &NodeView,
+    coins: Option<&Held>,
+) -> Option<Vec<String>> {
+    let (me, _) = page::one_name(model.people(), i)?;
+    let (held, others) = counted(model, &me);
+    let synced = node.tip.is_some();
+    let mut out = Vec::new();
+    if !others.is_empty() {
+        out.push(words::KP_87.replace("<names>", &cover::and_list(&others)));
+    }
+    page::on_stack(|| {
+        let seen = read(records, model, node, &held)?;
+        Some(blocks(
+            &seen,
+            &held,
+            model.people(),
+            coins.filter(|_| synced),
+            synced,
+        ))
+    })
+    .map(|b| {
+        out.extend(b);
+        out
+    })
+}
+
+/// KP-73 when the person's every seed was only with them.
+fn all_brought(model: &KitsModel, me: &Person, at: &[usize]) -> Option<String> {
+    let brought = |seat: u8| {
+        at.iter()
+            .filter_map(|&j| model.person_state(j))
+            .any(|s| s.wheres.get(&seat) == Some(&Where::Person))
+    };
+    let seeds = cover::seeds_by_seat(me);
+    if seeds.is_empty() || !seeds.iter().all(|s| brought(s.seat())) {
+        return None;
+    }
+    let letters: Vec<char> = seeds.iter().map(|s| s.letter).collect();
+    Some(
+        words::KP_73
+            .replace("SEED <L>", &seed_names(&letters))
+            .replace("<name>", &me.name),
+    )
+}
+
+/// What the person's page says of a gone kit or a seed that may be copied; empty when neither.
+pub fn page_lines(
+    records: &[Record],
+    model: &KitsModel,
+    i: usize,
+    node: &NodeView,
+    coins: Option<&Held>,
+) -> Vec<String> {
+    let Some((me, at)) = page::one_name(model.people(), i) else {
+        return Vec::new();
+    };
+    let states: Vec<_> = at.iter().filter_map(|&j| model.person_state(j)).collect();
+    let gone = states.iter().find_map(|s| s.gone.as_ref()).map(|g| g.how);
+    let copied = states.iter().any(|s| s.seals.iter().any(|s| !s.ok));
+    let named = |t: &str| t.replace("<name>", &me.name);
+    if model.record().moved.is_some() {
+        return match gone {
+            Some(_) => vec![named(kit_words::KP_98)],
+            None => Vec::new(),
+        };
+    }
+    let mut out = Vec::new();
+    let brought = all_brought(model, &me, &at);
+    match gone {
+        Some(GoneHow::Destroyed) => match &brought {
+            Some(kp_73) => out.push(kp_73.clone()),
+            None if copied => out.push(words::KP_74.to_owned()),
+            None => return vec![words::KP_71.to_owned()],
+        },
+        Some(GoneHow::Lost) => out.push(named(words::KP_72)),
+        None if copied => out.push(words::KP_76.to_owned()),
+        None => return Vec::new(),
+    }
+    // Destroyed with the only plates, and nobody else ever had them: nothing more to say.
+    if gone == Some(GoneHow::Destroyed) && !copied {
+        return out;
+    }
+    match danger_lines(records, model, i, node, coins) {
+        Some(lines) => out.extend(lines),
+        None => {
+            if let NoPage::Failed(text) = page::failed() {
+                out.push(text);
+            }
+        }
+    }
+    out.push(kp_75(model));
+    out
+}
+
+/// KP-77 and KP-75: `other` got the kit of person `i`. `None`: the card could not be read.
+pub fn somebody_else(
+    records: &[Record],
+    model: &KitsModel,
+    i: usize,
+    other: usize,
+    node: &NodeView,
+) -> Option<Vec<String>> {
+    let (me, _) = page::one_name(model.people(), i)?;
+    let (them, _) = page::one_name(model.people(), other)?;
+    let mut held = me.seats();
+    held.extend(them.seats());
+    let (can, now) = page::on_stack(|| {
+        let seen = read(records, model, node, &held)?;
+        let facts = Facts {
+            wallets: seen.wallets,
+            people: model.people(),
+            creator: page::creator(records),
+        };
+        let said = cover::said(&facts, &held, &BTreeMap::new());
+        let now = said.now.iter().any(|l| l.today);
+        let mut lines: Vec<String> = Vec::new();
+        for l in said.now.iter().chain(&said.later) {
+            if !lines.contains(&l.text) {
+                lines.push(l.text.clone());
+            }
+        }
+        Some((lines.join(" "), now))
+    })?;
+    let line = words::KP_77
+        .replace("<name>", &me.name)
+        .replace("<other>", &them.name)
+        .replace("<CV lines for both people's seats together, Now first>.", &can)
+        .replace("<CV lines for both people's seats together, Now first>", &can);
+    let line = if now {
+        format!("**Act today.** {line}")
+    } else {
+        line
+    };
+    Some(vec![line, kp_75(model)])
+}
+
+/// The text of a refused [Make a new kit]: KP-73 or KP-74.
+pub fn refused_new_kit(model: &KitsModel, i: usize, seed_only_with_them: bool) -> Option<String> {
+    let (me, at) = page::one_name(model.people(), i)?;
+    if seed_only_with_them {
+        all_brought(model, &me, &at)
+    } else {
+        Some(words::KP_74.to_owned())
+    }
+}
+
+/// KP-86, one line for each wallet the read still sees coins in; empty: `moved` may be stored.
+pub fn still_held(records: &[Record], model: &KitsModel, node: &NodeView, coins: Option<&Held>) -> Vec<String> {
+    let Some(coins) = coins else {
+        return Vec::new();
+    };
+    let titles = page::on_stack(|| read(records, model, node, &BTreeSet::new()).map(|s| s.titles))
+        .unwrap_or_default();
+    coins
+        .iter()
+        .enumerate()
+        .filter_map(|(k, c)| {
+            let sum = c.iter().fold(0u64, |a, (s, _)| a.saturating_add(*s));
+            (sum > 0).then(|| {
+                words::KP_86
+                    .replace("<w>", titles.get(k).map_or("", String::as_str))
+                    .replace("<amount>", &crate::balance::sbtc(sum))
+            })
+        })
+        .collect()
+}
+
+/// KP-76a, without its buttons.
+pub fn question(model: &KitsModel, i: usize) -> Option<String> {
+    let (me, _) = page::one_name(model.people(), i)?;
+    let text = if me.seeds.len() > 1 {
+        words::KP_76A_SEVERAL
+    } else {
+        words::KP_76A
+    };
+    Some(
+        text.split(" [")
+            .next()
+            .unwrap_or_default()
+            .replace("<name>", &me.name),
+    )
+}
+
+/// Whether the person's seed may be copied: the broken seal then goes straight to KP-76.
+pub fn copied(model: &KitsModel, i: usize) -> bool {
+    page::one_name(model.people(), i).is_some_and(|(_, at)| {
+        at.iter()
+            .filter_map(|&j| model.person_state(j))
+            .any(|s| s.seals.iter().any(|s| !s.ok))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kits_coalitions_are_fewest_first() {
+        assert_eq!(
+            coalitions(3, &|w| w.len() >= 2),
+            vec![vec![0, 1], vec![0, 2], vec![1, 2]]
+        );
+        // Past four, one set that signs and needs every one of its people.
+        assert_eq!(coalitions(7, &|w| w.len() >= 6), vec![vec![0, 1, 2, 3, 4, 5]]);
+        assert!(coalitions(3, &|_| false).is_empty());
+    }
+}

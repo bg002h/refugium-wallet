@@ -1,0 +1,489 @@
+//! Spec 10: a kit that is gone, a broken seal, a kit in the wrong hands, new wallets. The
+//! published test family (signet) and cards minted here from public test seeds.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+mod support {
+    #[allow(dead_code)]
+    pub mod family;
+    pub mod kits;
+    pub mod mint;
+}
+use std::collections::BTreeSet;
+
+use refugium_node::node::Tip;
+use refugium_view::kits::gone::{
+    Held, danger_lines, kp_75, page_lines, question, refused_new_kit, somebody_else, still_held,
+};
+use refugium_view::kits::moves::{Move, Refusal};
+use refugium_view::kits::record::{
+    Given, GivenWord, Gone, GoneHow, Keep, KitsRecord, PersonState, Seal, Where,
+};
+use refugium_view::kits::states::{KitShape, State, state};
+use refugium_view::kits::{KitsModel, NodeView};
+use refugium_view::saveload::format::Record;
+use support::kits::*;
+use support::mint::*;
+
+fn synced(height: u64, time: u64) -> NodeView {
+    NodeView {
+        state: "Synced".to_owned(),
+        tip: Some(Tip {
+            blocks: height,
+            mediantime: time,
+        }),
+        coins: None,
+    }
+}
+
+fn now() -> NodeView {
+    synced(331_300, 1_797_805_524)
+}
+
+fn off() -> NodeView {
+    NodeView::default()
+}
+
+/// The setup with its stored record changed by `f`.
+fn with(records: &[Record], f: impl FnOnce(&mut Vec<PersonState>, &KitsModel)) -> Vec<Record> {
+    let model = model_of(records);
+    let mut stored: KitsRecord = model.record().clone();
+    stored.keep = Some(Keep::Kits);
+    f(&mut stored.people, &model);
+    let mut out: Vec<Record> = records.iter().filter(|r| r.kind != KITS).cloned().collect();
+    out.push(record(KITS, stored.to_bytes()));
+    out
+}
+
+fn person<'a>(people: &'a mut [PersonState], name: &str) -> &'a mut PersonState {
+    people.iter_mut().find(|p| p.name == name).expect(name)
+}
+
+fn given(p: &mut PersonState) {
+    p.given = Some(Given {
+        day: "2026-12-20".to_owned(),
+        word: GivenWord::Title,
+    });
+}
+
+fn gone(p: &mut PersonState, how: GoneHow) {
+    given(p);
+    p.gone = Some(Gone {
+        day: "2026-12-21".to_owned(),
+        how,
+    });
+}
+
+fn seal(p: &mut PersonState, ok: bool) {
+    p.seals.push(Seal {
+        day: "2026-12-22".to_owned(),
+        ok,
+    });
+}
+
+/// The family with `name` changed by `f`.
+fn family_with(name: &str, f: impl FnOnce(&mut PersonState)) -> Vec<Record> {
+    with(&family_setup(), |people, _| f(person(people, name)))
+}
+
+/// The wallets' titles as the covers' goldens shorten them.
+fn short(s: String) -> String {
+    s.replace("Owner and heir or emergency key", "Solo with heir")
+        .replace("2-of-3 and heir or emergency key", "Family 2of3")
+        .replace("3-of-5 and two heirs or emergency keys", "Estate 3of5")
+}
+
+fn danger(records: &[Record], name: &str, node: &NodeView, coins: Option<&Held>) -> String {
+    let model = model_of(records);
+    let lines = danger_lines(records, &model, who(&model, name), node, coins)
+        .expect("the card is read");
+    short(lines.join("\n"))
+}
+
+fn page(records: &[Record], name: &str) -> String {
+    let model = model_of(records);
+    short(page_lines(records, &model, who(&model, name), &now(), None).join("\n"))
+}
+
+/// Solo with heir, Family 2of3, Estate 3of5.
+fn coins() -> Held {
+    vec![
+        vec![],
+        vec![],
+        vec![(100_000, 65_535), (20_000, 70_000), (7, 10)],
+    ]
+}
+
+#[test]
+fn kits_danger_lines() {
+    let lost = |name: &str| family_with(name, |p| gone(p, GoneHow::Lost));
+    // Hal: a waiting time alone. The amount is the coins that are old enough.
+    let hal = danger(&lost("hal"), "hal", &now(), Some(&coins()));
+    assert_eq!(
+        hal,
+        "**Act today.** It can spend, alone, any money that has rested in Estate 3of5 for 65,535 \
+         blocks (409 to 501 days). At risk now: 0.00120000 sBTC. Open Estate 3of5 and choose \
+         Refresh the wait. Then make new wallets without this seed and move the coins. More \
+         becomes at risk as it rests longer."
+    );
+    let hal = danger(&lost("hal"), "hal", &off(), None);
+    assert!(
+        hal.contains(
+            "At risk now: not known, because no node is connected. Treat it as everything in \
+             Estate 3of5. Open"
+        ),
+        "{hal}"
+    );
+    // Fay: from a block. One line for the three wallets.
+    let fay = danger(&lost("fay"), "fay", &now(), Some(&coins()));
+    assert_eq!(
+        fay,
+        "It cannot spend from Solo with heir, Family 2of3 and Estate 3of5 alone before block \
+         1,260,000, expected between September 2043 and July 2045. Make new wallets without \
+         this seed and move the coins well before then."
+    );
+    let fay = danger(&lost("fay"), "fay", &off(), None);
+    assert!(
+        fay.ends_with(
+            "before block 1,260,000. Make new wallets without this seed and move the coins well \
+             before then. No node is connected, so this program cannot see whether that block \
+             has come."
+        ),
+        "{fay}"
+    );
+    // The height has passed.
+    let late = synced(1_261_000, 2_356_000_000);
+    let fay = danger(&lost("fay"), "fay", &late, None);
+    assert!(
+        fay.starts_with("**Act today.** It can spend everything in Solo with heir"),
+        "{fay}"
+    );
+    // Coins of epochs 0 and 1: the lowest block of the two.
+    let mut two = synced(1_250_000, 2_350_000_000);
+    two.coins = Some(vec![BTreeSet::from([0, 1]); 3]);
+    let fay = danger(&lost("fay"), "fay", &two, None);
+    assert!(fay.contains("before block 1,260,000,"), "{fay}");
+    // Bob: nothing alone.
+    let bob = danger(&lost("bob"), "bob", &now(), Some(&coins()));
+    assert_eq!(
+        bob,
+        "It cannot spend alone. With one more of cara and dan it can spend from Family 2of3. \
+         Make new wallets without this seed and move the coins.\nIt cannot spend alone. With two \
+         more of cara, dan, eve and gus it can spend from Estate 3of5. Make new wallets without \
+         this seed and move the coins."
+    );
+    // Cara's kit was lost too: the two seeds count together.
+    let both = with(&family_setup(), |people, _| {
+        gone(person(people, "cara"), GoneHow::Lost);
+        gone(person(people, "bob"), GoneHow::Lost);
+    });
+    let bob = danger(&both, "bob", &now(), Some(&coins()));
+    assert!(
+        bob.starts_with(
+            "The seeds of cara may be in wrong hands too. The lines below count all of them \
+             together.\n**Act today.** It can spend everything in Family 2of3, alone, now. Move \
+             the coins at once.\nIt cannot spend alone. With one more of dan, eve and gus it can \
+             spend from Estate 3of5."
+        ),
+        "{bob}"
+    );
+}
+
+/// A path with a block and a waiting time: KP-82 before the block, KP-81 from then on.
+#[test]
+fn kits_danger_block_and_wait() {
+    std::thread::Builder::new()
+        .stack_size(mr_codec::par::STACK_BYTES)
+        .spawn(|| {
+            let records = minted(&create(
+                "wsh(or_d(pk(@0),and_v(v:pk(@1),and_v(v:after(400000),older(4320)))))".to_owned(),
+                vec!['O', 'H'],
+                &["ann=creator:O", "hal=heir:H"],
+            ));
+            let records = with(&records, |people, _| {
+                gone(person(people, "hal"), GoneHow::Lost)
+            });
+            let before = danger(&records, "hal", &now(), None);
+            assert!(before.starts_with("It cannot spend from "), "{before}");
+            assert!(before.contains("before block 400,000,"), "{before}");
+            let after = danger(&records, "hal", &synced(400_000, 1_850_000_000), None);
+            assert!(
+                after.starts_with("**Act today.** It can spend, alone, any money that has rested"),
+                "{after}"
+            );
+            assert!(after.contains("for 4,320 blocks (27 to 33 days)"), "{after}");
+            // A node, but no read of this setup: the amount is the whole wallet.
+            assert!(after.contains("At risk now: not known. Treat it as everything in"), "{after}");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn kits_gone_and_moved() {
+    // Lost.
+    let records = family_with("fay", |p| gone(p, GoneHow::Lost));
+    let text = page(&records, "fay");
+    assert!(text.starts_with("Someone may have fay's seed.\nIt cannot spend from"), "{text}");
+    assert!(
+        text.ends_with(
+            "Every kit you already gave out stops working when the coins have moved. New kits \
+             are needed for: fay, hal, gus, cara, bob, dan and eve. Do not stop until they have \
+             them."
+        ),
+        "{text}"
+    );
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    assert_eq!(
+        try_move(&mut model, &Move::NewKit { person: fay }),
+        Err(Refusal::CoinsNotMoved)
+    );
+    assert_eq!(
+        refused_new_kit(&model, fay, false).as_deref(),
+        Some(
+            "A new kit for these wallets would hold a seed that someone else may have. Make new \
+             wallets first."
+        )
+    );
+
+    // The heir opened it and nobody else had the plate: no later line names her.
+    let mut model = model_of(&family_with("fay", given));
+    let fay = who(&model, "fay");
+    do_move(&mut model, Move::HandedBack { person: fay });
+    let mut stored = model.record().clone();
+    gone(person(&mut stored.people, "bob"), GoneHow::Lost);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let bob = danger(&records, "bob", &now(), None);
+    assert!(!bob.contains("fay"), "{bob}");
+
+    // Somebody else got fay's kit; a year later her seal is closed; then bob's kit is lost.
+    let mut model = model_of(&family_with("fay", given));
+    let fay = who(&model, "fay");
+    do_move(&mut model, Move::SomebodyElse { person: fay });
+    do_move(&mut model, Move::SealClosed { person: fay });
+    let mut stored = model.record().clone();
+    gone(person(&mut stored.people, "bob"), GoneHow::Lost);
+    let mut records = family_setup();
+    records.push(record(KITS, stored.to_bytes()));
+    let bob = danger(&records, "bob", &now(), None);
+    assert!(bob.starts_with("The seeds of fay may be in wrong hands too."), "{bob}");
+    // "It is open or gone" now: KP-76 with no question first.
+    let text = page(&records, "fay");
+    assert!(text.starts_with("Someone may have copied this seed."), "{text}");
+
+    // Then her kit is destroyed: KP-74, and nothing changes. So after KP-76a No.
+    for no in [Move::SomebodyElse { person: 0 }, Move::SealOpen { person: 0 }] {
+        let mut model = model_of(&family_with("fay", given));
+        let fay = who(&model, "fay");
+        let no = match no {
+            Move::SomebodyElse { .. } => Move::SomebodyElse { person: fay },
+            _ => Move::SealOpen { person: fay },
+        };
+        do_move(&mut model, no);
+        do_move(
+            &mut model,
+            Move::Gone {
+                person: fay,
+                how: GoneHow::Destroyed,
+            },
+        );
+        let before = model.record().clone();
+        assert_eq!(
+            try_move(&mut model, &Move::NewKit { person: fay }),
+            Err(Refusal::CoinsNotMoved)
+        );
+        assert_eq!(model.record(), &before);
+        let mut records = family_setup();
+        records.push(record(KITS, before.to_bytes()));
+        let text = page(&records, "fay");
+        assert!(text.starts_with("A new kit for these wallets"), "{text}");
+    }
+
+    // Destroyed, seal whole: the same kit again, from the start.
+    let records = family_with("fay", |p| gone(p, GoneHow::Destroyed));
+    assert_eq!(
+        page(&records, "fay"),
+        "Then make the same kit again. The cards and the page can be made here; the seed plate \
+         comes from your box."
+    );
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    do_move(&mut model, Move::NewKit { person: fay });
+    let p = model.person_state(fay).unwrap();
+    let shape = KitShape {
+        seeds: vec![1],
+        cards: model.cards(fay).iter().map(|c| c.strings.len()).collect(),
+    };
+    assert_eq!(state(p, &shape, false), State::NotStarted);
+
+    // The coins are in new wallets: not while one is seen.
+    let records = with(&family_setup(), |people, _| {
+        given(person(people, "bob"));
+        gone(person(people, "fay"), GoneHow::Lost);
+    });
+    let mut model = model_of(&records);
+    let held = vec![vec![(100_000, 1)], vec![], vec![]];
+    assert_eq!(
+        still_held(&records, &model, &now(), Some(&held))
+            .into_iter()
+            .map(short)
+            .collect::<Vec<_>>(),
+        ["Solo with heir still holds 0.00100000 sBTC. Move it first."]
+    );
+    assert!(still_held(&records, &model, &now(), Some(&vec![vec![]; 3])).is_empty());
+    do_move(&mut model, Move::Moved);
+    let mut records = family_setup();
+    records.push(record(KITS, model.record().to_bytes()));
+    let (bob, fay) = (who(&model, "bob"), who(&model, "fay"));
+    let shape = KitShape {
+        seeds: vec![2],
+        cards: vec![],
+    };
+    assert_eq!(
+        state(model.person_state(bob).unwrap(), &shape, true),
+        State::OldKit
+    );
+    assert_eq!(
+        page(&records, "fay"),
+        "fay's kit is gone. It opened wallets that are empty now. Make the new kit on the new \
+         Refugium's Kits page."
+    );
+    assert!(try_move(&mut model, &Move::NewKit { person: fay }).is_err());
+    assert_eq!(kp_75(&model).matches("New kits are needed for").count(), 1);
+}
+
+/// fay holds SEED E (seat 1) and SEED H (seat 7).
+fn two_seeds() -> Vec<Record> {
+    let mut kits: Vec<(&str, &str, Vec<char>)> = FAMILY
+        .iter()
+        .map(|(n, l, r)| (*n, *r, vec![*l]))
+        .collect();
+    kits.pop();
+    kits[1].2.push('H');
+    let kits: Vec<(&str, &str, &[char])> = kits.iter().map(|(n, r, l)| (*n, *r, &l[..])).collect();
+    let mut records = setup();
+    records.push(record(KIT_NOTES, notes(&kits)));
+    records
+}
+
+#[test]
+fn kits_brought_gone() {
+    let wheres = |p: &mut PersonState, seat1: Where, seat7: Where| {
+        p.wheres.insert(1, seat1);
+        p.wheres.insert(7, seat7);
+    };
+    // The broken seal answered yes: only the brought seed is asked about again.
+    let records = with(&two_seeds(), |people, _| {
+        let p = person(people, "fay");
+        wheres(p, Where::InBox, Where::Person);
+        given(p);
+        p.page = Some("2026-12-20".to_owned());
+    });
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    assert_eq!(
+        question(&model, fay).as_deref(),
+        Some(
+            "Did fay open it, and is fay sure that nobody else had any of fay's seed plates?"
+        )
+    );
+    do_move(&mut model, Move::HandedBack { person: fay });
+    let p = model.person_state(fay).unwrap();
+    assert_eq!(p.wheres.get(&1), Some(&Where::InBox));
+    assert_eq!(p.wheres.get(&7), None);
+    assert_eq!(p.page, None);
+    assert_eq!(p.oldbag, Some(false), "KP-11 is not asked again");
+
+    // Destroyed with one brought seed: the same kit again, `where` kept.
+    let records = with(&two_seeds(), |people, _| {
+        let p = person(people, "fay");
+        wheres(p, Where::InBox, Where::Person);
+        gone(p, GoneHow::Destroyed);
+    });
+    assert!(page(&records, "fay").starts_with("Then make the same kit again."));
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    do_move(&mut model, Move::NewKit { person: fay });
+    let p = model.person_state(fay).unwrap();
+    assert_eq!(p.wheres.get(&1), Some(&Where::InBox));
+    assert_eq!(p.wheres.get(&7), Some(&Where::Person));
+
+    // Destroyed with both brought: no plate of either.
+    let records = with(&two_seeds(), |people, _| {
+        let p = person(people, "fay");
+        wheres(p, Where::Person, Where::Person);
+        gone(p, GoneHow::Destroyed);
+    });
+    assert_eq!(
+        page(&records, "fay"),
+        "You have no plate of SEED E and SEED H, so this kit cannot be made again. If fay's \
+         signing device still works, move the coins now to new wallets."
+    );
+    let mut model = model_of(&records);
+    let fay = who(&model, "fay");
+    assert_eq!(
+        try_move(&mut model, &Move::NewKit { person: fay }),
+        Err(Refusal::EverySeedBrought)
+    );
+    assert!(
+        refused_new_kit(&model, fay, true)
+            .unwrap()
+            .starts_with("You have no plate of SEED E and SEED H,")
+    );
+
+    // The lines count both seats: the waiting time of seat 7 is Estate's most urgent.
+    let records = with(&two_seeds(), |people, _| {
+        let p = person(people, "fay");
+        wheres(p, Where::InBox, Where::Person);
+        gone(p, GoneHow::Lost);
+    });
+    let text = danger(&records, "fay", &now(), None);
+    assert!(
+        text.starts_with(
+            "**Act today.** It can spend, alone, any money that has rested in Estate 3of5"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("It cannot spend from Solo with heir and Family 2of3 alone before block"),
+        "{text}"
+    );
+    let model = model_of(&records);
+    let (fay, bob) = (who(&model, "fay"), who(&model, "bob"));
+    let lines = somebody_else(&records, &model, fay, bob, &now())
+        .unwrap()
+        .join("\n");
+    assert!(lines.contains("that has rested there for 65,535 blocks"), "{lines}");
+}
+
+/// KP-77: the lines of both people's seats, "Act today." with a line that needs nothing more.
+#[test]
+fn kits_somebody_else_lines() {
+    let records = family_with("bob", given);
+    let model = model_of(&records);
+    let (bob, cara) = (who(&model, "bob"), who(&model, "cara"));
+    let lines = somebody_else(&records, &model, bob, cara, &now()).unwrap();
+    let lines: Vec<String> = lines.into_iter().map(short).collect();
+    assert!(
+        lines[0].starts_with(
+            "**Act today.** Get it back today. They may have copied the seed. With bob's seed, \
+             cara can: Spend from Family 2of3 alone."
+        ),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        lines[0].ends_with(
+            " Make new wallets without bob's seed and move the coins, even if you get the kit \
+             back."
+        ),
+        "{}",
+        lines[0]
+    );
+    assert_eq!(lines[1], kp_75(&model));
+    // Nothing alone together: no "Act today.".
+    let (gus, fay) = (who(&model, "gus"), who(&model, "fay"));
+    let lines = somebody_else(&records, &model, gus, fay, &now()).unwrap();
+    assert!(lines[0].starts_with("Get it back today."), "{}", lines[0]);
+}

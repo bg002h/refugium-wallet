@@ -152,7 +152,7 @@ impl Page {
 }
 
 /// `f` on a thread with the stack `mr`'s calls need.
-fn on_stack<T: Send>(f: impl FnOnce() -> Option<T> + Send) -> Option<T> {
+pub(super) fn on_stack<T: Send>(f: impl FnOnce() -> Option<T> + Send) -> Option<T> {
     std::thread::scope(|scope| {
         std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
@@ -183,7 +183,7 @@ fn check_values(records: &[Record], set: &str) -> Vec<SeatCheckArg> {
 
 /// Person `i` with every seed their name holds, and the places of those entries: one name is one
 /// person (ruling 85), also where `mr`'s notes give a name one kit for each of two parts.
-fn one_name(people: &[Person], i: usize) -> Option<(Person, Vec<usize>)> {
+pub(super) fn one_name(people: &[Person], i: usize) -> Option<(Person, Vec<usize>)> {
     let mut person = people.get(i)?.clone();
     let form = people::same_form(&person.name);
     let at: Vec<usize> = (0..people.len())
@@ -201,7 +201,7 @@ fn one_name(people: &[Person], i: usize) -> Option<(Person, Vec<usize>)> {
 }
 
 /// The creator as `mr`'s notes name them, for a creator who holds no seed.
-fn creator(records: &[Record]) -> String {
+pub(super) fn creator(records: &[Record]) -> String {
     super::text_of(records, KIND_KIT_NOTES)
         .flat_map(str::lines)
         .find_map(|l| l.strip_prefix("kit ")?.strip_suffix(" (creator):"))
@@ -474,19 +474,26 @@ fn month(date: &str) -> String {
 }
 
 /// What the builder reads of the card for one press.
-struct Seen {
-    read: Read,
-    wallets: Vec<WalletFacts>,
+pub(super) struct Seen {
+    pub(super) read: Read,
+    pub(super) wallets: Vec<WalletFacts>,
     /// Each wallet's title part, as Balance shows it.
-    titles: Vec<String>,
+    pub(super) titles: Vec<String>,
     /// Each wallet's epochs that count: those with a coin and the one in use.
     epochs: Vec<BTreeSet<u64>>,
 }
 
 /// The wallets with their locks at the lowest block over the epochs that count.
-fn see(records: &[Record], node: &NodeView, people: &[Person]) -> Option<Seen> {
+pub(super) fn see(
+    records: &[Record],
+    node: &NodeView,
+    people: &[Person],
+    extra: &[BTreeSet<u8>],
+) -> Option<Seen> {
     let mut read = super::read_item(records, node)?;
-    super::ask_over(&mut read, people);
+    let mut asked = super::paths::asked(people);
+    asked.extend_from_slice(extra);
+    super::ask_over(&mut read, &asked);
     let decoded = mr_codec::app::common::read_card(&read.card, read.network).ok()?;
     let notes: String = super::text_of(records, KIND_KIT_NOTES)
         .collect::<Vec<_>>()
@@ -630,7 +637,7 @@ pub fn unwritten(records: &[Record], model: &KitsModel, i: usize, node: &NodeVie
         return Vec::new();
     };
     on_stack(|| {
-        let seen = see(records, node, model.people())?;
+        let seen = see(records, node, model.people(), &[])?;
         let facts = Facts {
             wallets: seen.wallets,
             people: model.people(),
@@ -899,7 +906,7 @@ fn parts(
     wallet_of_refusal: impl Fn(&str, &str) -> NoPage,
 ) -> Option<Result<Parts, NoPage>> {
     let tip = press.node.tip?;
-    let seen = see(records, press.node, people)?;
+    let seen = see(records, press.node, people, &[])?;
     let facts = Facts {
         wallets: seen.wallets.clone(),
         people,
@@ -1102,7 +1109,7 @@ pub fn box_page(
         .map(|s| s.seat)
         .collect();
     let (cover, unchecked) = on_stack(|| {
-        let seen = see(records, node, people)?;
+        let seen = see(records, node, people, &[])?;
         let facts = Facts {
             wallets: seen.wallets,
             people,

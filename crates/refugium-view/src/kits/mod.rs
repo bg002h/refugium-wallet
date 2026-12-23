@@ -324,7 +324,7 @@ impl KitsModel {
         };
         people::sort(&mut people);
         let mut read = read;
-        ask_over(&mut read, &people);
+        ask_over(&mut read, &paths::asked(&people));
         let mut model = KitsModel {
             record: kept.unwrap_or_else(|| KitsRecord::new(&read.set, &read.digest)),
             read,
@@ -908,14 +908,13 @@ fn read_item(records: &[Record], node: &NodeView) -> Option<Read> {
     })
 }
 
-/// A path past `mr`'s cap with no k-of form is read from the tree for the people's own sets.
+/// A path past `mr`'s cap with no k-of form is read from the tree for the seat sets of `asked`.
 /// Such a card is decoded a second time; every other card is left as read.
-fn ask_over(read: &mut Read, people: &[Person]) {
+fn ask_over(read: &mut Read, asked: &[BTreeSet<u8>]) {
     let over = |p: &Spend| p.sets.is_empty() && p.groups.is_none();
     if !read.wallets.iter().flat_map(|w| &w.paths).any(over) {
         return;
     }
-    let asked = paths::asked(people);
     std::thread::scope(|scope| {
         let spawned = std::thread::Builder::new()
             .stack_size(mr_codec::par::STACK_BYTES)
@@ -927,7 +926,7 @@ fn ask_over(read: &mut Read, people: &[Person]) {
                     let seats = shape.seats();
                     let found = shape.evaluator().member_key_sets(epoch, 0).ok()?;
                     for (spend, (path, _)) in wallet.paths.iter_mut().zip(&found) {
-                        spend.ask(shape.evaluator(), path, &seats, &asked);
+                        spend.ask(shape.evaluator(), path, &seats, asked);
                     }
                 }
                 Some(())
